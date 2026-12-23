@@ -18,10 +18,10 @@ const session = (role: string): SessionView => ({
   twoFactor: { enabled: false, required: false },
 });
 
-const keysOn = { announcements: true, agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: true };
+const keysOn = { agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: true };
 const UNITS: Record<string, { name: string; keys: Record<string, boolean> }> = {
   u1: { name: "Unidade Centro", keys: { ...keysOn, studentRecord: false } },
-  u2: { name: "Unidade Norte", keys: { ...keysOn, announcements: false } },
+  u2: { name: "Unidade Norte", keys: { ...keysOn, studentContacts: false } },
 };
 const unitHandler = http.get("/api/v1/units/:id", ({ params }) => {
   const u = UNITS[params.id as string];
@@ -74,19 +74,19 @@ describe("PermissionsTablePage", () => {
     expect(groups.reduce((n, g) => n + within(g).getAllByRole("row").length - 1, 0)).toBe(30);
     expect(within(groups[0]).getByRole("rowheader", { name: /^Aulas Experimentais$/i })).toBeInTheDocument();
     expect(within(groups[1]).getByRole("rowheader", { name: /^Estorno, renegociação, cancelar cobrança$/i })).toBeInTheDocument();
-    expect(within(groups[2]).getByRole("rowheader", { name: /^Feriados e Recessos$/i })).toBeInTheDocument();
+    expect(within(groups[2]).getByRole("rowheader", { name: /^Eventos da Agenda$/i })).toBeInTheDocument();
     expect(within(groups[5]).getByRole("rowheader", { name: /^Assinatura e Faturas$/i })).toBeInTheDocument();
   });
 
   it.each([
     ["u1", "Desligada Nesta Unidade", "Ligada Nesta Unidade"],
     ["u2", "Ligada Nesta Unidade", "Desligada Nesta Unidade"],
-  ])("CA6: em %s a ficha e os comunicados mostram o estado da chave, com link para a aba", async (id, record, announcements) => {
+  ])("CA6: em %s a ficha e os contatos mostram o estado da chave, com link para a aba", async (id, record, contacts) => {
     setup("COORDINATOR", `/configuracoes/unidades/${id}/permissoes`);
     await ready();
     for (const [name, text] of [
       [/^Alunos: abrir a ficha/i, record],
-      [/^Comunicados/, announcements],
+      [/^Alunos: contatos e emerg/i, contacts],
     ] as const) {
       const link = within(cells(name)[2]).getByRole("link", { name: text });
       expect(link).toHaveAttribute("href", `/configuracoes/unidades/${id}?aba=teacher`);

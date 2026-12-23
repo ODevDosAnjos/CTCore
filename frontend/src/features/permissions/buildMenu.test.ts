@@ -23,7 +23,7 @@ describe("buildMenu", () => {
 
   it("CA11: nível NONE some, grupo vazio some e a ordem é a do catálogo; portal não tem menu", () => {
     const menu = buildMenu(mockPermissions("TEACHER"), t, allAvailable);
-    expect(menu.find((g) => g.id === "operation")!.items.map((i) => i.id)).toEqual(["agenda", "announcements", "graduation", "trialClasses"]);
+    expect(menu.find((g) => g.id === "operation")!.items.map((i) => i.id)).toEqual(["agenda", "graduation", "trialClasses"]);
     expect(buildMenu(mockPermissions("STUDENT"), t, allAvailable)).toEqual([]);
     expect(buildMenu(mockPermissions(undefined), t, allAvailable)).toEqual([]);
   });
@@ -36,8 +36,8 @@ describe("buildMenu", () => {
     const announcements = it_("announcements", "/operacao/comunicados");
     // issue 105: o Professor tem leitura de GRADUATION, mas não usa este menu (moldura do portal, issue 789) e a rota o leva ao Início.
     const graduation = it_("graduation", "/graduacao");
-    expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda, announcements, graduation])]);
-    const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("requests", "/operacao/pedidos"), announcements, it_("noClassDays", "/feriados-e-recessos"), graduation]);
+    expect(bare(buildMenu(mockPermissions("TEACHER"), t))).toEqual([home, grp("operation", [agenda, graduation])]);
+    const operation = grp("operation", [agenda, it_("classes", "/turmas"), it_("requests", "/operacao/pedidos"), announcements, graduation]);
     const people = grp("people", [it_("students", "/alunos"), it_("teachers", "/professores")]);
     const administrators = it_("administrators", "/administradores");
     const finance = grp("finance", [it_("collections", "/cobrancas"), it_("overdue", "/cobrancas/atrasados"), it_("dailyReceipts", "/cobrancas/recebimentos"), it_("plans", "/planos"), it_("benefits", "/beneficios")]);
@@ -51,11 +51,9 @@ describe("buildMenu", () => {
     expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [org, units])]);
   });
 
-  it("issue 657 (CA13): o item do menu é Feriados e Recessos, na rota nova", () => {
-    const pt = JSON.parse(readFileSync(join(process.cwd(), "src/i18n/pt-BR.json"), "utf8"));
-    const item = buildMenu(mockPermissions("COORDINATOR"), t).flatMap((g) => g.items).find((i) => i.id === "noClassDays")!;
-    expect(item.href).toBe("/feriados-e-recessos");
-    expect(pt.menu.items.noClassDays).toBe("Feriados e Recessos");
+  it("issue 909 (CA10): o menu não tem Feriados e Recessos", () => {
+    const ids = buildMenu(mockPermissions("COORDINATOR"), t).flatMap((g) => g.items).map((i) => i.id);
+    expect(ids).not.toContain("noClassDays");
   });
 
   it("T1: item sem tela não entra, Assinatura entra para o Coordenador (issue 128), nenhum item traz disabled; grupo traz o ícone", () => {

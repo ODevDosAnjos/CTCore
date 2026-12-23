@@ -95,6 +95,9 @@ export const routes: AppRoute[] = [
 
   { ...m("agenda", "/agenda", "AGENDA_VIEW", "operation", "CalendarDays"), teacher: true },
   sub("lesson", "/agenda/aulas/:id", "agenda", "AGENDA_VIEW", { parent: "agenda", teacher: true }),
+  // Issue 909: painéis do Evento (Seminário, Reunião, Outro) e do Recesso, em gaveta sobre a Agenda como o da aula.
+  sub("agendaEvent", "/agenda/eventos/:id", "agenda", "AGENDA_VIEW", { parent: "agenda", teacher: true }),
+  sub("recess", "/agenda/recessos/:id", "agenda", "NO_CLASS_DAYS", { parent: "agenda" }),
   // A ficha pela aula abre só com "ver ficha do aluno" (issue 789, D3); é tela irmã da agenda (RNF-59, issue 801), com "Voltar para a aula" no lugar da trilha.
   sub("teacherRecord", "/agenda/aulas/:id/alunos/:studentId", "agenda", "STUDENT_RECORD", { roles: ["TEACHER"], teacher: true }),
   m("classes", "/turmas", "CLASSES_MANAGE", "operation", "LayoutGrid"),
@@ -105,11 +108,12 @@ export const routes: AppRoute[] = [
   m("requests", "/operacao/pedidos", "STUDENT_MANAGE", "operation", "Inbox"),
   sub("requestsOld", "/pedidos", "requests", "STUDENT_MANAGE", { redirect: "/operacao/pedidos" }),
   m("announcements", "/operacao/comunicados", "ANNOUNCEMENTS", "operation", "Megaphone"),
-  sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS", { teacher: true }),
+  sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS"),
   sub("announcementsOld", "/comunicados", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados" }),
-  sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo", teacher: true }),
-  m("noClassDays", "/feriados-e-recessos", "NO_CLASS_DAYS", "operation", "CalendarOff"),
-  sub("noClassDaysOld", "/dias-sem-aula", "noClassDays", "NO_CLASS_DAYS", { redirect: "/feriados-e-recessos" }),
+  sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo" }),
+  // Issue 909: Feriados e Recessos saiu do menu; o Recesso é um tipo de Evento da Agenda e os endereços antigos levam a ela.
+  sub("noClassDaysOld", "/feriados-e-recessos", "agenda", "AGENDA_VIEW", { redirect: "/agenda" }),
+  sub("noClassDaysOlder", "/dias-sem-aula", "agenda", "AGENDA_VIEW", { redirect: "/agenda" }),
   m("graduation", "/graduacao", "GRADUATION", "operation", "Award"),
   // RF-GRA-03 (issue 107): tela irmã da lista, com trilha.
   sub("graduationBatch", "/graduacao/lote", "graduation", "GRADUATION", { trail: "graduationBatch.trail" }),
@@ -223,7 +227,6 @@ export const portalTabs: PortalTabDef[] = [
   { id: "finance", routeId: "portalFinance", icon: "Wallet", roles: PORTAL },
   { id: "notices", routeId: "portalAnnouncements", icon: "Bell", roles: PORTAL, full: true },
   { id: "notices", routeId: "teacherNotices", icon: "Bell", roles: ["TEACHER"] },
-  { id: "send", routeId: "newAnnouncement", icon: "Megaphone", roles: ["TEACHER"] },
 ];
 
 /** O mesmo critério do menu (D1): perfil da área e permissão do servidor diferente de NONE. */

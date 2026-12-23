@@ -50,7 +50,7 @@ function setup(opts: { role?: string; charges?: () => Response | Promise<Respons
       HttpResponse.json({
         charge: charge(), toleranceDays: 5, composition: { plan: null, planCents: 12000, benefitType: null, benefitCents: 0, amountCents: 12000 },
         payer: { id: "s1", name: "Ana Souza", kind: "STUDENT" }, origin: null, replacedBy: [], reason: null, canceledAt: null, canceledBy: null, payments: [], reminders: [], refunds: [],
-        actions: { cancel: true, renegotiate: true, registerPayment: false, sendReminder: false, refund: false },
+        actions: { cancel: true, renegotiate: true, registerPayment: false, refund: false },
       }),
     ),
   );
@@ -112,7 +112,7 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     const dialog = await openTab(user);
     await user.click(await within(dialog).findByRole("button", { name: /Abrir: Jiu-Jitsu · 03\/2026/ }));
     const panelCharge = await screen.findByRole("dialog", { name: /Jiu-Jitsu · 03\/2026/i });
-    expect(within(panelCharge).queryByRole("link", { name: "Ver Aluno" })).toBeNull();
+    expect(within(panelCharge).queryByRole("link", { name: /Ana|Bruno|Souza|Lima/ })).toBeNull();
     expect(currentLocation().search).toBe("?aba=financeiro&cobranca=c1");
     act(() => history(-1));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Jiu-Jitsu · 03\/2026/i })).toBeNull());

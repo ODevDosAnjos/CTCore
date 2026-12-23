@@ -19,17 +19,19 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await expect(nav.getByRole("link", { name: "Agenda" })).toBeVisible();
   await open(page, "/agenda"); // o link recarrega a página e a sessão simulada se perderia
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
-  await expect(page.getByText("Sem Aula").first()).toBeVisible();
+  await expect(page.getByText("Sem Aula", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Jiu-Jitsu Adulto").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Próxima Semana" }).click();
   await expect(page.getByText("Sem Aula", { exact: true })).toHaveCount(0); // exato: o menu tem outros textos com "sem aula"
   await expect(page.getByText("Jiu-Jitsu Adulto").first()).toBeVisible();
   await page.getByRole("button", { name: "Hoje" }).click();
-  await expect(page.getByText("Sem Aula").first()).toBeVisible();
+  await expect(page.getByText("Sem Aula", { exact: true }).first()).toBeVisible();
 
   // RF-AGE-02: clicar numa aula abre o painel dela em gaveta sobre a agenda.
   await page.getByRole("button", { name: "Próxima Semana" }).click();
+  await expect(page).toHaveURL(/semana=/); // a semana nova na tela antes de clicar
+  await expect(page.getByText("Sem Aula", { exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).first().click();
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Jiu-Jitsu Adulto" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Avisar Turma" })).toBeVisible();
@@ -56,10 +58,10 @@ for (const dia of ["2026-11-23", "2026-11-24", "2026-11-25"]) test(`@critical Co
   await expect(page.getByText("Aviso Pronto")).toBeVisible();
   await expect(page.getByText("Cancelada").first()).toBeVisible();
 
-  // RF-AGE-04: o Coordenador cria uma aula avulsa e a vê na agenda.
+  // RF-AGE-04: o Coordenador cria uma aula avulsa (tipo Aula de Novo evento) e a vê na agenda.
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
-  await page.getByRole("button", { name: "Nova aula avulsa" }).click();
-  const adhoc = page.getByRole("dialog", { name: "Nova Aula Avulsa" });
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const adhoc = page.getByRole("dialog", { name: "Novo Evento" });
   await adhoc.getByLabel("Modalidade").selectOption({ label: "Jiu-Jitsu" });
   await adhoc.getByLabel("Início").fill("06:30");
   await adhoc.getByLabel("Término").fill("07:30");
@@ -81,8 +83,8 @@ test("Janelas avulsas a 360 px sem rolagem lateral", async ({ page }) => {
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/agenda");
-  await page.getByRole("button", { name: "Nova aula avulsa" }).click();
-  const dlg = page.getByRole("dialog", { name: "Nova Aula Avulsa" });
+  await page.getByRole("button", { name: "Novo evento" }).click();
+  const dlg = page.getByRole("dialog", { name: "Novo Evento" });
   await expect(dlg.getByRole("button", { name: "Criar aula" })).toBeVisible();
   expect((await dlg.boundingBox())!.width).toBeLessThanOrEqual(360);
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
@@ -93,4 +95,21 @@ test("Janelas avulsas a 360 px sem rolagem lateral", async ({ page }) => {
   await expect(c.getByRole("button", { name: "Criar cobrança" })).toBeVisible();
   expect((await c.boundingBox())!.width).toBeLessThanOrEqual(360);
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+});
+
+// Issue 908: a semana sem aula mostra o quadro com "Sem aulas" nas sete colunas, dentro da moldura.
+test("@critical Agenda numa semana sem aula mostra o quadro com Sem aulas", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-11-24T12:00:00") });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await page.waitForFunction("window.__mswOverride");
+  const vazia = { units: [], unit: null, teachers: [], modalities: [], lessons: [], noClassDays: [], events: [] };
+  await page.evaluate(`window.__mswOverride({ method: "get", path: "/agenda", status: 200, body: ${JSON.stringify(vazia)} })`);
+  await open(page, "/agenda");
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /\d\d\/\d\d$/ })).toHaveCount(7);
+  await expect(page.getByText("Sem aulas", { exact: true })).toHaveCount(7);
 });

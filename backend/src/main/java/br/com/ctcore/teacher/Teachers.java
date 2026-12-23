@@ -69,7 +69,7 @@ public class Teachers {
             String status, List<ModalityRef> modalities, List<UnitRef> units, List<ClassRef> classes,
             List<UpcomingClass> upcomingClasses, List<UpcomingClass> substitutions, java.time.OffsetDateTime lastAccessAt, String access,
             String cpf, String postalCode, String street, String number, String complement, String district, String city, String state,
-            Management management, @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) br.com.ctcore.organization.LastChange lastChange) {}
+            Management management, br.com.ctcore.payable.TeacherPay.Remuneration remuneration, @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) br.com.ctcore.organization.LastChange lastChange) {}
 
     /** RN-ACE-27: a chave "Também faz gestão nesta unidade" de cada unidade do professor ao alcance de quem lê. */
     public record ManagementUnit(UUID unitId, String name, boolean enabled, boolean invitePending) {}
@@ -87,8 +87,10 @@ public class Teachers {
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
     private final FileStorage storage;
+    private final br.com.ctcore.payable.TeacherPay pay;
 
-    public Teachers(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, FileStorage storage) {
+    public Teachers(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, FileStorage storage, br.com.ctcore.payable.TeacherPay pay) {
+        this.pay = pay;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -229,6 +231,7 @@ public class Teachers {
                 lastAccess(who.organizationId(), b.accountId()), b.access(), b.cpf(), a == null ? null : a.postalCode(), a == null ? null : a.street(),
                 a == null ? null : a.number(), a == null ? null : a.complement(), a == null ? null : a.district(), a == null ? null : a.city(),
                 a == null ? null : a.state(), management(who, id, b.accountId()),
+                who.role() == Role.COORDINATOR ? pay.read(who.organizationId(), id) : null,
                 br.com.ctcore.organization.LastChange.find(jdbc, who.organizationId(), "teacher", id, LAST_CHANGE_ACTIONS));
     }
 

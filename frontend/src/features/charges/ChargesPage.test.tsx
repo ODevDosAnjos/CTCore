@@ -48,7 +48,7 @@ const paid = charge({
 });
 const fee = charge({ id: "c3", student: { id: "s3", name: "Maria Lima", photoUrl: null }, type: "ENROLLMENT_FEE", modality: null, referenceMonth: null, description: "Taxa de Matrícula", status: "PENDING", daysLate: null });
 const counts = { overdue: 4, dueToday: 2, inReview: 1, paidMonth: 7, all: 128 };
-const totals = (count: number, amountCents: number) => ({ count, amountCents, paidCents: 18090, openCents: amountCents - 18090 });
+const totals = (count: number, amountCents: number) => ({ count, amountCents, paidCents: 18090, openCents: amountCents - 18090, overdueCents: 12000 });
 
 let calls: URLSearchParams[];
 
@@ -85,54 +85,55 @@ const ready = () => screen.findByRole("heading", { name: /^Cobranças$/i, level:
 const tableRow = (name: string) => screen.getAllByText(name).map((e) => e.closest("tr")).find(Boolean)!;
 
 describe("ChargesPage (RF-COB-01)", () => {
-  it("#652 CA1: o cabeçalho tem Recebimentos do dia, Prévia da geração e Ver atrasados no mesmo formato; a linha das abas não repete Ver atrasados", async () => {
-    setup();
+  it("#912 CA1: no alto só o título e a ação Nova; sem Recebimentos, Prévia da Geração nem Ver Atrasados", async () => {
+    setup("ADMINISTRATOR");
     await ready();
     await screen.findAllByText("Ana Souza");
+    expect(screen.getAllByRole("button", { name: /^Nova cobrança$/i })).toHaveLength(1);
     const header = screen.getByRole("heading", { name: /^Cobranças$/i, level: 1 }).closest("header")!;
-    const links = ["Recebimentos", "Prévia da Geração", "Ver Atrasados"].map((name) => within(header).getByRole("link", { name }));
-    expect(links[2]).toHaveAttribute("href", "/cobrancas/atrasados");
-    expect(new Set(links.map((l) => l.className)).size).toBe(1);
-    expect(links.every((l) => l.querySelector("svg"))).toBe(true);
-    expect(screen.getAllByRole("link", { name: /^Ver Atrasados$/i })).toHaveLength(1);
+    for (const name of ["Recebimentos", "Prévia da Geração", "Ver Atrasados"]) expect(within(header).queryByRole("link", { name })).toBeNull();
   });
 
-  it("CA6: colunas com aluno (foto ou avatar), referência em duas linhas, valor, vencimento, situação com dias, meio com valor pago e sem coluna Unidade; pede vencimento decrescente", async () => {
+  it("CA6: colunas com aluno (foto ou avatar), Tipo, Modalidade e Mês separados, valor, vencimento, situação com dias, meio sem valor e sem coluna Unidade; pede vencimento decrescente", async () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
     const row = tableRow("Ana Souza");
     expect(within(row).getByText("AS")).toBeInTheDocument();
-    expect(within(row).getByText("Jiu-Jitsu · 03/2026")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Tipo$/ })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Modalidade$/ })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Mês$/ })).toBeInTheDocument();
+    expect(within(row).getByText("Jiu-Jitsu")).toBeInTheDocument();
+    expect(within(row).getByText("03/2026")).toBeInTheDocument();
     expect(within(row).getByText("Mensalidade")).toBeInTheDocument();
     expect(within(row).getByText(/120,00/)).toBeInTheDocument();
     expect(within(row).getByText("05/03/2026")).toBeInTheDocument();
     expect(within(row).getByText("Em Atraso")).toBeInTheDocument();
     expect(within(row).getByText("25 dias")).toBeInTheDocument();
-    expect(within(row).getByText("—")).toBeInTheDocument();
+    expect(within(row).getAllByText("—")).toHaveLength(1);
     expect(screen.getByRole("columnheader", { name: /^Criado por$/i })).toBeInTheDocument();
     expect(within(row).getByText("Bia Admin")).toBeInTheDocument();
     expect(within(row).queryByText("Centro")).toBeNull();
     expect(screen.queryByRole("columnheader", { name: /^Unidade$/i })).toBeNull();
     const other = tableRow("João Pereira");
     expect(within(other).getByText("Paga")).toBeInTheDocument();
-    expect(within(other).getByText(/^Pix · .*180,90/)).toBeInTheDocument();
+    expect(within(other).getByText(/^Pix/)).toBeInTheDocument();
+    expect(within(other).queryByText(/180,90/)).toBeNull();
+    expect(within(tableRow("Maria Lima")).getAllByText("—")).toHaveLength(3);
     expect(within(other).queryByText(/dias?$/)).toBeNull();
     expect(within(other).getByText("Sistema")).toBeInTheDocument();
     expect(document.querySelector("img[src='https://files.example/foto.png']")).not.toBeNull();
-    expect(within(tableRow("Maria Lima")).getAllByText(/^Taxa de matrícula$/i)).toHaveLength(2);
+    expect(within(tableRow("Maria Lima")).getByText(/^Taxa de matrícula$/i)).toBeInTheDocument();
     // RNF-51: sem ordem escolhida a rota usa a criação, a mais recente primeiro.
     expect(calls.at(-1)!.get("sort")).toBe("createdAt,desc");
     expect(calls.at(-1)!.get("size")).toBe("25");
   });
 
-  it("CA1 (R1): sem subtítulo, os quatro botões; sem Exportar CSV; Nova cobrança abre a janela; somem os botões antigos", async () => {
+  it("CA1 (R1): sem subtítulo; sem Exportar CSV; Nova cobrança abre a janela; somem os botões antigos", async () => {
     const user = userEvent.setup();
     setup("ADMINISTRATOR");
     await ready();
     expect(screen.queryByText(/sem juros, multa/)).toBeNull();
-    expect(screen.getAllByRole("link", { name: /^Recebimentos$/i }).map((l) => l.getAttribute("href"))).toContain("/cobrancas/recebimentos");
-    expect(screen.getByRole("link", { name: /^Prévia da Geração$/i })).toHaveAttribute("href", "/cobrancas/previa");
     expect(screen.queryByRole("button", { name: /^Exportar CSV$/i })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Gerar próximas mensalidades$/i })).toBeNull();
@@ -227,10 +228,10 @@ describe("ChargesPage (RF-COB-01)", () => {
     const table = screen.getByRole("table");
     expect(table.querySelector("tfoot")).toBeNull();
     expect(summary.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(summary).getByText("Cobranças").parentElement).toHaveTextContent("30");
-    expect(within(summary).getByText("Total do filtro").parentElement).toHaveTextContent(/3\.600,00/);
-    expect(within(summary).getByText("Em aberto").parentElement).toHaveTextContent(/3\.419,10/);
-    expect(within(summary).getByText("Pago").parentElement).toHaveTextContent(/180,90/);
+    expect(within(summary).getByText("30 cobranças")).toBeInTheDocument();
+    expect(within(summary).getByText("R$ 3.600,00")).toBeInTheDocument();
+    expect(within(summary).getByRole("button", { name: /Em aberto/ })).toHaveTextContent(/3\.419,10.*120,00 em atraso/);
+    expect(within(summary).getByRole("button", { name: /Pago/ })).toHaveTextContent(/180,90/);
     expect(screen.getByText("26–30 de 30")).toBeInTheDocument();
     const again = await openFilters(user);
     await user.click(within(again).getByRole("radio", { name: /^Vence hoje/i }));
@@ -393,13 +394,47 @@ describe("ChargesPage · celular (R7)", () => {
     expect(await screen.findByText("Cobrança não encontrada.")).toBeInTheDocument();
   });
 
+  it("#912 CA3, CA4: o Total fecha com Pago, Em aberto e Outras (só quando maior que zero), e Em aberto mostra o que está em atraso", async () => {
+    // Pago 400, Em aberto 800 (200 em atraso) e uma cancelada de 300: Total 1.500.
+    const t = { count: 5, amountCents: 150000, paidCents: 40000, openCents: 80000, overdueCents: 20000 };
+    setup("COORDINATOR", () => HttpResponse.json({ items: [charge()], page: 1, size: 25, total: 5, counts, totals: t }));
+    const summary = await screen.findByLabelText("Totais da lista");
+    expect(within(summary).getByText("R$ 1.500,00")).toBeInTheDocument();
+    expect(within(summary).getByText("5 cobranças")).toBeInTheDocument();
+    expect(within(summary).getByText("Outras")).toBeInTheDocument();
+    expect(within(summary).getByText("R$ 300,00")).toBeInTheDocument();
+    expect(within(summary).getByText(/canceladas, renegociadas e estornadas/)).toBeInTheDocument();
+    expect(within(summary).getByRole("button", { name: /Em aberto/ })).toHaveTextContent("R$ 200,00 em atraso");
+  });
+
+  it("#912 CA4: sem cancelada, renegociada nem estornada o Outras não aparece", async () => {
+    setup("COORDINATOR", () => HttpResponse.json({ items: [charge()], page: 1, size: 25, total: 2, counts, totals: { count: 2, amountCents: 120000, paidCents: 40000, openCents: 80000, overdueCents: 0 } }));
+    const summary = await screen.findByLabelText("Totais da lista");
+    expect(within(summary).queryByText("Outras")).toBeNull();
+  });
+
+  it("#912 CA5: Em aberto aplica os quatro status no endereço e fica marcado; de novo tira; Pago aplica PAID,PAID_LATE", async () => {
+    const user = userEvent.setup();
+    setup();
+    const open = await screen.findByRole("button", { name: /Em aberto/ });
+    expect(open).toHaveAttribute("aria-pressed", "false");
+    await user.click(open);
+    await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("PENDING,DUE_TODAY,OVERDUE,IN_REVIEW"));
+    expect(await screen.findByRole("button", { name: /Em aberto/ })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: /Em aberto/ }));
+    await waitFor(() => expect(calls.at(-1)!.has("status")).toBe(false));
+    await user.click(screen.getByRole("button", { name: /Pago/ }));
+    await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("PAID,PAID_LATE"));
+    expect(await screen.findByRole("button", { name: /Pago/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("CA8: no celular os totais do filtro ficam acima dos cartões", async () => {
     setDeviceNarrow(true);
     setup("COORDINATOR", () => HttpResponse.json({ items: [charge()], page: 1, size: 25, total: 11, counts, totals: totals(11, 191000) }), "/cobrancas?quick=OVERDUE");
     await screen.findByText("Ana Souza");
     const summary = screen.getByLabelText("Totais da lista");
-    expect(within(summary).getByText("Cobranças").parentElement).toHaveTextContent("11");
-    expect(within(summary).getByText("Total do filtro").parentElement).toHaveTextContent(/1\.910,00/);
+    expect(within(summary).getByText("11 cobranças")).toBeInTheDocument();
+    expect(within(summary).getByText("R$ 1.910,00")).toBeInTheDocument();
   });
 
   it.each([
@@ -426,7 +461,6 @@ describe("botões de criação (RF-COB-07, CA1, CA2)", () => {
     await screen.findAllByText("Ana Souza");
     // As permissões chegam depois das linhas (e o cache da primeira montagem ainda diz FULL): espera o botão sair.
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Nova cobrança$/i })).toBeNull());
-    expect(screen.getAllByRole("link", { name: /^Recebimentos$/i }).length).toBeGreaterThan(0);
   });
 
   it("criar a avulsa fecha a janela e recarrega a lista", async () => {

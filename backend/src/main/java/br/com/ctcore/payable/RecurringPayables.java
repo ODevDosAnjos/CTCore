@@ -36,8 +36,10 @@ public class RecurringPayables {
     /** Quantas contas nasceram nesta execução. */
     public int runUnit(UUID org, UUID unit) {
         YearMonth month = YearMonth.from(payables.today(org, unit));
-        List<Last> lasts = jdbc.sql("select distinct on (recurrence_id) id, due_on, due_day, recurrence_active from payable "
-                + "where organization_id = :org and unit_id = :unit and recurrence_id is not null order by recurrence_id, due_on desc, created_at desc")
+        // A cadeia da remuneração (RN-PRO-10) segue o cadastro do professor, que pode ter mudado a unidade que paga e o dia.
+        List<Last> lasts = jdbc.sql("select id, due_on, due_day, recurrence_active from (select distinct on (p.recurrence_id) p.id, p.due_on, coalesce(t.pay_due_day, p.due_day) as due_day, "
+                + "p.recurrence_active, coalesce(t.pay_unit_id, p.unit_id) as unit_id from payable p left join teacher t on t.organization_id = p.organization_id and t.pay_recurrence_id = p.recurrence_id "
+                + "where p.organization_id = :org and p.recurrence_id is not null order by p.recurrence_id, p.due_on desc, p.created_at desc) newest where unit_id = :unit")
                 .param("org", org).param("unit", unit).query((rs, n) -> new Last(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getInt(3), rs.getBoolean(4))).list();
         int created = 0;
         for (Last last : lasts) {
@@ -45,9 +47,11 @@ public class RecurringPayables {
             UUID id = UUID.randomUUID();
             LocalDate due = month.atDay(Math.min(last.dueDay(), month.lengthOfMonth()));
             int inserted = jdbc.sql("insert into payable (id, organization_id, unit_id, description, category, category_text, teacher_id, amount_cents, reference_amount_cents, due_on, due_day, "
-                    + "kind, observation, recurrence_id, recurrence_active, source_payable_id) select :id, organization_id, unit_id, description, category, category_text, teacher_id, "
-                    + "case when kind = 'FIXED' then amount_cents end, case when kind = 'VARIABLE' then coalesce(amount_cents, reference_amount_cents) end, :due, due_day, kind, "
-                    + "observation, recurrence_id, true, id from payable where id = :source on conflict (source_payable_id) where source_payable_id is not null do nothing")
+                    + "kind, observation, recurrence_id, recurrence_active, source_payable_id) select :id, p.organization_id, coalesce(t.pay_unit_id, p.unit_id), p.description, p.category, p.category_text, p.teacher_id, "
+                    + "case when coalesce(t.pay_kind, p.kind) = 'FIXED' then coalesce(t.pay_amount_cents, p.amount_cents) end, "
+                    + "case when coalesce(t.pay_kind, p.kind) = 'VARIABLE' then coalesce(p.amount_cents, p.reference_amount_cents) end, :due, coalesce(t.pay_due_day, p.due_day), coalesce(t.pay_kind, p.kind), "
+                    + "p.observation, p.recurrence_id, true, p.id from payable p left join teacher t on t.organization_id = p.organization_id and t.pay_recurrence_id = p.recurrence_id and t.pay_kind <> 'NONE' "
+                    + "where p.id = :source on conflict (source_payable_id) where source_payable_id is not null do nothing")
                     .param("id", id).param("due", due).param("source", last.id()).update();
             if (inserted == 1) {
                 audit.record(org, new AuditEntry(SYSTEM, "payable.generated", "payable", id.toString(), unit, null, Map.of("dueOn", due.toString(), "sourcePayableId", last.id().toString()), null, null));

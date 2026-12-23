@@ -56,7 +56,7 @@ public class ChargeActions {
     /** RF-PAG-08 (issue 104): um estorno; {@code reason} e {@code reasonText} nulos na contestação perdida (origem CHARGEBACK), feita pelo sistema. */
     public record RefundView(long amountCents, String kind, String origin, String reason, String reasonText, OffsetDateTime refundedAt, Named refundedBy) {}
 
-    public record Actions(boolean cancel, boolean renegotiate, boolean registerPayment, boolean sendReminder, boolean refund) {}
+    public record Actions(boolean cancel, boolean renegotiate, boolean registerPayment, boolean refund) {}
 
     public record ReminderView(String kind, String channel, String status, String reason, OffsetDateTime createdAt, Named sentBy) {}
 
@@ -153,7 +153,7 @@ public class ChargeActions {
                 row.amountCents()), payer, origin, replaced, x.reasonCode(), x.reason(), x.canceledAt(),
                 x.canceledBy() == null ? null : new Named(x.canceledBy(), x.canceledByName()),
                 x.renegotiatedBy() == null ? null : new Named(x.renegotiatedBy(), x.renegotiatedByName()), x.renegotiatedAt(), payments, refunds, reminders,
-                new Actions(open, open, open, open, "PAID".equals(x.status())));
+                new Actions(open, open, open, "PAID".equals(x.status())));
     }
 
     private static Ref ref(java.sql.ResultSet rs, int n) throws java.sql.SQLException {

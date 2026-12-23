@@ -1,5 +1,5 @@
 import { useFormErrors } from "@/components/fields/useFormErrors";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
@@ -12,6 +12,7 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { DateField } from "@/components/ui/date-field";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
+import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import type { LessonDetail } from "./useLesson";
 
 interface Choice {
@@ -19,8 +20,9 @@ interface Choice {
   name: string;
 }
 
-// RF-AGE-04: aula avulsa (sem turma). Modalidades e professores vêm da Agenda; o servidor reconfere tudo (RN-PRO-06, RN-AGE-07, RN-AGE-12).
-export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }: { unit: Choice; modalities: Choice[]; teachers: Choice[]; onClose: () => void; onSaved: (created: LessonDetail, notify: boolean) => void }) {
+// RF-AGE-04: Evento do tipo Aula, a aula avulsa (sem turma). Modalidades e professores vêm da Agenda; o servidor reconfere tudo (RN-PRO-06, RN-AGE-07, RN-AGE-12).
+// `header` traz a escolha do tipo do Novo evento (issue 909).
+export function NewLessonDialog({ unit, modalities, teachers, header, onClose, onSaved }: { unit: Choice; modalities: Choice[]; teachers: Choice[]; header?: ReactNode; onClose: () => void; onSaved: (created: LessonDetail, notify: boolean) => void }) {
   const { t } = useTranslation();
   const classes = useActiveClasses(unit.id);
   const [modalityId, setModality] = useState("");
@@ -31,6 +33,8 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
   const [onlyClass, setOnlyClass] = useState(false);
   const [classId, setClassId] = useState("");
   const [notify, setNotify] = useState(false);
+  // RN-COM-01: quem não envia comunicado (o Professor) não vê "Avisar os alunos".
+  const canNotify = useOptionalPermissions()?.permissions?.ANNOUNCEMENTS !== "NONE";
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const formId = useId();
@@ -95,6 +99,7 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
         ) : undefined
       }
     >
+      {header && <div className="mb-4">{header}</div>}
       <p className="mb-4 text-sm text-muted-foreground">{unit.name}</p>
       {empty && <EmptyState title={t("agenda.new.emptyTitle")} text={t("agenda.new.emptyText")} />}
       {!empty && classes.status === "loading" && <LoadingState />}
@@ -146,7 +151,7 @@ export function NewLessonDialog({ unit, modalities, teachers, onClose, onSaved }
               error={errors.visibilityClassId}
             />
           )}
-          <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.new.notify")} description={t("agenda.new.notifyHelp")} />
+          {canNotify && <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.new.notify")} description={t("agenda.new.notifyHelp")} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>
       )}

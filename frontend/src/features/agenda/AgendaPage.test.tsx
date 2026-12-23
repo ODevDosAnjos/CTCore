@@ -57,7 +57,8 @@ const data = (over: Partial<AgendaData> = {}): AgendaData => ({
     lesson({ id: "l2", date: addDays(sunday(), 1), class: { id: "c2", name: "Judô Infantil" }, modality: { id: "m2", name: "Judô" }, startsAt: "18:00", endsAt: "19:00", status: "CANCELLED", cancelReason: "Chuva forte" }),
     lesson({ id: "l3", date: addDays(sunday(), 2), substitute: true, teacher: { id: "t2", name: "João Pereira" } }),
   ],
-  noClassDays: [{ startsOn: addDays(sunday(), 3), endsOn: addDays(sunday(), 3), reason: "Feriado local" }],
+  noClassDays: [{ id: "h1", origin: "HOLIDAY", startsOn: addDays(sunday(), 3), endsOn: addDays(sunday(), 3), reason: "Feriado local" }],
+  events: [],
   ...over,
 });
 
@@ -100,49 +101,36 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("AgendaPage", () => {
-  it("CA3, CA6, CA7: grade da semana com turma, professor, selos, cancelada riscada e Sem aula com o motivo", async () => {
+  it("CA1, CA3, CA9, CA11 (issue 908): quadro com turma, professor, alunos, selos, cancelada riscada, Sem Aula com o motivo e sem legenda", async () => {
     setup();
     await ready();
     const cell = (await screen.findAllByText("Jiu-Jitsu Adulto"))[0].closest("li")!;
     expect(within(cell).getByText("Ana Souza")).toBeInTheDocument();
     expect(within(cell).getByText("19h–20h")).toBeInTheDocument();
+    expect(within(cell).getByText("10 alunos")).toBeInTheDocument();
+    expect(within(cell).queryByText("Centro")).toBeNull(); // uma unidade só
     const cancelled = screen.getByText("Judô Infantil").closest("li")!;
     expect(screen.getByText("Judô Infantil")).toHaveClass("line-through");
     expect(within(cancelled).getByText("Cancelada")).toBeInTheDocument();
     expect(screen.getByText("Substituição")).toBeInTheDocument();
-    const off = screen.getByText("Sem Aula").closest("li")!;
-    expect(off).toHaveAttribute("data-no-class");
-    expect(within(off).getByText("Feriado local")).toBeInTheDocument();
-    expect(screen.getByLabelText("Dom " + Number(sunday().slice(8)))).toBeInTheDocument();
-    expect(screen.getByText("Jiu-Jitsu", { selector: "li" })).toBeInTheDocument(); // legenda
+    const off = screen.getByText("Sem Aula").closest("[data-no-class]")!;
+    expect(within(off as HTMLElement).getByText("Feriado local")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: `Dom ${brShort(sunday())}` })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Modalidades" })).toBeNull();
     expect(calls[0].get("from")).toBe(sunday());
     expect(calls[0].get("to")).toBe(addDays(sunday(), 6));
   });
 
-  it("CA5: escala de 7h a 21h, cartão a 2 px e a 522 px com 74 px e 48 px; aula às 22h estende a escala", async () => {
-    const day = sunday();
-    setup({
-      view: data({
-        lessons: [
-          lesson({ id: "a", date: day, startsAt: "07:00", endsAt: "08:30" }),
-          lesson({ id: "b", date: day, startsAt: "17:00", endsAt: "18:00", class: { id: "c9", name: "Boxe" } }),
-        ],
-        noClassDays: [],
-      }),
-    });
+  it("CA5, CA6: com mais de uma unidade em Todas o cartão mostra a unidade; o link leva à gaveta mantendo ?semana=", async () => {
+    const user = userEvent.setup();
+    setup({ view: data({ units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }], lessons: [lesson({}), lesson({ id: "l1b", date: addDays(sunday(), 7) })] }) });
     await ready();
-    const a = (await screen.findByText("Jiu-Jitsu Adulto")).closest("li")!;
-    expect(a).toHaveStyle({ top: "2px", height: "74px" });
-    expect(screen.getByText("Boxe").closest("li")).toHaveStyle({ top: "522px", height: "48px" });
-    expect(screen.getByText("7h–8h30")).toBeInTheDocument();
-    expect(screen.getByLabelText("Dom " + Number(day.slice(8)))).toHaveStyle({ height: "780px" });
-  });
-
-  it("CA5: uma aula às 22h estende a escala até 23h", async () => {
-    setup({ view: data({ lessons: [lesson({ startsAt: "22:00", endsAt: "23:00" })], noClassDays: [] }) });
-    await ready();
-    await screen.findByText("Jiu-Jitsu Adulto");
-    expect(screen.getByLabelText("Dom " + Number(sunday().slice(8)))).toHaveStyle({ height: "832px" });
+    const cell = (await screen.findAllByText("Jiu-Jitsu Adulto"))[0].closest("li")!;
+    expect(within(cell).getByText("Centro")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Próxima Semana" }));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), 7)));
+    const link = (await screen.findAllByRole("link", { name: /Jiu-Jitsu Adulto/ }))[0];
+    expect(link.getAttribute("href")).toBe(`/agenda/aulas/l1b?semana=${addDays(todayIso(), 7)}`);
   });
 
   it("CA6: aula avulsa e experimentais ganham selo; sem experimental, nenhum", async () => {
@@ -153,12 +141,13 @@ describe("AgendaPage", () => {
     expect(screen.queryAllByText(/experimental/)).toHaveLength(1);
   });
 
-  it("CA1, CA2: cabeçalho com subtítulo da unidade, Feriados e Recessos, Nova aula avulsa e sem parágrafo de introdução", async () => {
+  it("CA1, CA2 (issue 909): cabeçalho com Novo evento no lugar de Nova aula avulsa e de Feriados e Recessos, sem parágrafo de introdução", async () => {
     setup();
     await ready();
-    expect(await screen.findByRole("button", { name: "Nova aula avulsa" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Novo evento" })).toBeInTheDocument();
     expect(screen.queryByText(/8 semanas sempre criadas/)).toBeNull();
-    expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).getByRole("link", { name: "Feriados e Recessos" })).toHaveAttribute("href", "/feriados-e-recessos");
+    expect(screen.queryByRole("link", { name: "Feriados e Recessos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Nova aula avulsa" })).toBeNull();
     expect(screen.queryByText(/As aulas da semana da sua unidade/)).toBeNull();
   });
 
@@ -170,7 +159,7 @@ describe("AgendaPage", () => {
     expect(header.querySelector("p")).toBeNull();
   });
 
-  it("issue 655 CA1: numa quarta, a grade vai de domingo a sábado, a primeira coluna é Dom e as semanas andam de domingo em domingo", async () => {
+  it("issue 655 CA1: numa quarta, o quadro vai de domingo a sábado e as semanas andam de domingo em domingo", async () => {
     vi.setSystemTime(new Date("2026-11-25T15:00:00Z"));
     const user = userEvent.setup();
     setup();
@@ -178,15 +167,12 @@ describe("AgendaPage", () => {
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-22"));
     expect(calls.at(-1)!.get("to")).toBe("2026-11-28");
     await screen.findByText("Substituição");
-    const columns = screen.getAllByRole("list").filter((l) => l.hasAttribute("data-day"));
-    expect(columns[0]).toHaveAccessibleName("Dom 22");
-    expect(columns[6]).toHaveAccessibleName("Sáb 28");
-    await user.click(screen.getByRole("radio", { name: "Próxima Semana" }));
-    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-29"));
+    const columns = screen.getAllByRole("region", { name: /^(Dom|Seg|Ter|Qua|Qui|Sex|Sáb) / });
+    expect(columns[0]).toHaveAccessibleName("Dom 22/11");
+    expect(columns[6]).toHaveAccessibleName("Sáb 28/11");
     await user.click(screen.getByRole("button", { name: "Próxima Semana" }));
-    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-12-06"));
-    await user.click(screen.getByRole("radio", { name: "Esta Semana" }));
-    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-22"));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-29"));
+    await user.click(screen.getByRole("button", { name: "Semana Anterior" }));
     await user.click(screen.getByRole("button", { name: "Semana Anterior" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-11-15"));
   });
@@ -199,25 +185,24 @@ describe("AgendaPage", () => {
     expect(calls.at(-1)!.get("to")).toBe("2026-11-28");
   });
 
-  it("CA2: o Professor sem Feriados e Recessos não vê o link", async () => {
+  it("CA2 (issue 909): o Professor também vê Novo evento, só com a opção Aula", async () => {
+    const user = userEvent.setup();
     setup({ role: "TEACHER" });
     await ready();
     await screen.findByText("Substituição");
-    expect(within(screen.getByRole("heading", { level: 1 }).closest("header")!).queryByRole("link", { name: "Feriados e Recessos" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Novo evento" }));
+    const dialog = await screen.findByRole("dialog", { name: "Novo Evento" });
+    expect(within(dialog).queryByRole("radio", { name: "Recesso" })).toBeNull();
+    expect(within(dialog).queryByRole("radio", { name: "Seminário" })).toBeNull();
   });
 
-  it("CA3: Esta semana marcada, Próxima semana avança 7 dias e a marca muda; setas movem 7 dias; faixa por extenso", async () => {
+  it("CA8 (issue 908): só Hoje e as setas; a faixa do período acompanha", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Substituição");
-    expect(screen.getByRole("radio", { name: "Esta Semana" })).toBeChecked();
-    await user.click(screen.getByRole("radio", { name: "Próxima Semana" }));
-    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), 7)));
-    expect(screen.getByRole("radio", { name: "Próxima Semana" })).toBeChecked();
+    expect(screen.queryByRole("radio", { name: /Semana/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Próxima Semana" }));
-    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), 14)));
-    expect(screen.getByRole("radio", { name: "Esta Semana" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Próxima Semana" })).not.toBeChecked();
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), 7)));
     await user.click(screen.getByRole("button", { name: "Hoje" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(sunday()));
     await user.click(screen.getByRole("button", { name: "Semana Anterior" }));
@@ -270,91 +255,26 @@ describe("AgendaPage", () => {
     expect(screen.queryByLabelText("Unidade")).toBeNull();
   });
 
-  it("CA14: a 360 px mostra só o dia, setas cruzam a semana, Hoje volta ao dia atual e dia sem aulas mostra o vazio", async () => {
+  it("CA7: a 360 px mostra o dia de hoje, os botões trocam o dia, as setas andam a semana mantendo o dia e Hoje volta", async () => {
     const user = userEvent.setup();
     setup({ width: 360 });
     await ready();
     const today = todayIso();
-    expect(await screen.findByRole("region", { name: new RegExp(brShort(today)) })).toBeInTheDocument();
-    expect(screen.queryByRole("table")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Dia Anterior" }));
-    await user.click(screen.getByRole("button", { name: "Dia Anterior" }));
+    const region = (iso: string) => screen.findByRole("region", { name: new RegExp(brShort(iso)) });
+    expect(await region(today)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `Qui ${Number(addDays(today, 1).slice(8))}` }));
+    expect(await region(addDays(today, 1))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Próxima Semana" }));
+    expect(await region(addDays(today, 8))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Hoje" }));
-    expect(screen.getByRole("button", { name: "Próximo Dia" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Próximo Dia" }));
-    expect(await screen.findByRole("region", { name: new RegExp(brShort(addDays(today, 1))) })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Esta Semana" }));
-    expect(await screen.findByRole("region", { name: new RegExp(brShort(addDays(today, 1))) })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Hoje" }));
-    expect(await screen.findByRole("region", { name: new RegExp(brShort(today)) })).toBeInTheDocument();
+    expect(await region(today)).toBeInTheDocument();
   });
 
-  it("CA14: a lista do dia mostra cancelada riscada, selo e Sem aula com o motivo", async () => {
-    const day = todayIso();
-    setup({
-      width: 360,
-      view: data({
-        lessons: [lesson({ id: "x1", date: day, status: "CANCELLED", cancelReason: "Chuva", substitute: true }), lesson({ id: "x2", date: day, startsAt: "20:00", endsAt: "21:00", class: { id: "c3", name: "Boxe Noite" } })],
-        noClassDays: [{ startsOn: day, endsOn: day, reason: "Feriado local" }],
-      }),
-    });
+  it("CA10: no celular o Professor tem Hoje e as setas, sem Filtros", async () => {
+    setup({ role: "TEACHER", width: 390 });
     await ready();
-    expect(await screen.findByText("Cancelada")).toBeInTheDocument();
-    expect(screen.getByText("Jiu-Jitsu Adulto")).toHaveClass("line-through");
-    expect(screen.getByText("Substituição")).toBeInTheDocument();
-    expect(screen.getByText(/sem aula · Feriado local/)).toBeInTheDocument();
-    expect(screen.getByText("Boxe Noite")).toBeInTheDocument();
-  });
-
-  it("CA9, celular: cabeçalho do dia, hora grande com até, N alunos, aviso de dia sem aula, pílulas e Nova aula avulsa ao pé", async () => {
-    const day = todayIso();
-    setup({
-      width: 390,
-      view: data({
-        lessons: [lesson({ id: "m1", date: day, startsAt: "07:00", endsAt: "08:30", activeStudents: 12, trialClasses: 1 })],
-        noClassDays: [{ startsOn: addDays(day, 1), endsOn: addDays(day, 1), reason: "Feriado local" }],
-      }),
-    });
-    await ready();
-    const card = (await screen.findByText("Jiu-Jitsu Adulto")).closest("li")!;
-    expect(within(card).getByText("7h")).toBeInTheDocument();
-    expect(within(card).getByText("até 8h30")).toBeInTheDocument();
-    expect(within(card).getByText("Ana Souza · 12 alunos")).toBeInTheDocument();
-    expect(within(card).getByText("1 experimental")).toBeInTheDocument();
-    expect(screen.getByText(/^1 aula · Centro$/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Filtros/ })).toBeInTheDocument();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Próximo Dia" }));
-    expect(await screen.findByText(/sem aula · Feriado local/)).toBeInTheDocument();
-    const buttons = screen.getAllByRole("button", { name: "Nova aula avulsa" });
-    expect(buttons).toHaveLength(1);
-  });
-
-  it("CA10, celular: o Professor vê só título com setas, sem pílulas, com unidade, chevron e selo de substituição", async () => {
-    const day = todayIso();
-    setup({
-      role: "TEACHER",
-      width: 390,
-      view: data({
-        lessons: [
-          lesson({ id: "p1", date: day, activeStudents: 8, trialClasses: 2 }),
-          lesson({ id: "p2", date: day, startsAt: "20:00", endsAt: "21:00", substitute: true, class: { id: "c5", name: "Boxe" }, activeStudents: 5 }),
-        ],
-        noClassDays: [],
-      }),
-    });
-    await ready();
-    const a = (await screen.findByText("Jiu-Jitsu Adulto")).closest("li")!;
-    expect(within(a).getByText("Centro · 8 alunos · 2 experimentais")).toBeInTheDocument();
-    expect(within(screen.getByText("Boxe").closest("li")!).getByText("Substituição")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Hoje" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Filtros/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Hoje" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Dia Anterior" })).toBeInTheDocument();
-  });
-
-  it("CA14: dia sem aulas na lista mostra o estado vazio", async () => {
-    setup({ width: 360, view: data({ lessons: [], noClassDays: [] }) });
-    expect(await screen.findByText("Nenhuma Aula Neste Período")).toBeInTheDocument();
   });
 
   it("CA15: carregando, vazio, erro com Tentar de novo e sem permissão", async () => {
@@ -372,7 +292,8 @@ describe("AgendaPage", () => {
     const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByText("Nenhuma Aula Neste Período")).toBeInTheDocument();
+    expect(await screen.findAllByText("Sem aulas")).toHaveLength(7);
+    expect(screen.queryByText(/Nenhuma Aula/)).toBeNull();
   });
 
   it("CA15: sem permissão quando o servidor responde 403", async () => {

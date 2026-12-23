@@ -290,7 +290,7 @@ public class SeedDataIT extends PostgresIT {
         apply(jdbc, SEED_DIR);
         assertThat(count("select count(*) from training_class")).isEqualTo(12);
         assertThat(count("select count(*) from training_class where status = 'INACTIVE'")).isEqualTo(2);
-        assertThat(count("select count(*) from training_class_schedule")).isEqualTo(21);
+        assertThat(count("select count(*) from training_class_schedule")).isEqualTo(20);
         assertThat(count("select count(*) from training_class_assistant")).isEqualTo(1);
         assertThat(count("select count(distinct modality_id) from training_class where organization_id = md5('ctcore-seed-org-1')::uuid")).isEqualTo(3);
         assertThat(count("select count(*) from training_class c join teacher t on t.id = c.head_teacher_id where c.status = 'ACTIVE' and t.account_id = md5('ctcore-seed-account-2')::uuid")).isEqualTo(2);

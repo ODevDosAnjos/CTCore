@@ -70,6 +70,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
           consentDeclaredByManagement: false,
           unitIds: ["u1"],
           modalities: [{ modalityId: "m1", levelId: "l2", degree: 2 }, { modalityId: "m2", levelId: null, degree: null }],
+          remuneration: { kind: "NONE", amountCents: null, dueDay: null, unitId: null },
         },
       },
       { method: "POST", url: "/teachers/n1/access", body: { unitIds: ["u1"] } },

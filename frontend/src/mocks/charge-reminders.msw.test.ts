@@ -58,7 +58,7 @@ describe("em atraso e lembretes x OpenAPI (RF-COB-06, #79, CA30)", () => {
     await login("ana@exemplo.com");
     const id = await overdue();
     const list = await (await send("GET", "/charges/overdue")).json();
-    expect(Object.keys(list).sort()).toEqual(["items", "page", "size", "total", "totalCents"]);
+    expect(Object.keys(list).sort()).toEqual(["items", "page", "size", "total", "totalCents", "totals"]);
     expect(list.total).toBe(1);
     expect(list.totalCents).toBe(list.items[0].amountCents);
     expect(Object.keys(list.items[0]).sort()).toEqual([...openapi.components.schemas.OverdueCharge.required].sort());
@@ -74,14 +74,13 @@ describe("em atraso e lembretes x OpenAPI (RF-COB-06, #79, CA30)", () => {
     expect(await (await remind([id])).json()).toEqual({ results: [{ chargeId: id, result: "SENT" }] });
     expect((await (await remind([id])).json()).results[0].result).toBe("RECENT");
     const panel = await (await send("GET", `/charges/${id}`)).json();
-    expect(panel.actions.sendReminder).toBe(true);
+    expect(panel.actions).not.toHaveProperty("sendReminder");
     expect(panel.reminders).toHaveLength(1);
     expect(Object.keys(panel.reminders[0]).sort()).toEqual([...openapi.components.schemas.ChargeReminder.required].sort());
     expect(panel.reminders[0]).toMatchObject({ kind: "MANUAL", channel: "EMAIL", status: "SENT", reason: null });
     expect((await (await send("GET", "/charges/overdue")).json()).items[0].lastReminder).toMatchObject({ channel: "EMAIL", status: "SENT", reason: null });
     await send("POST", `/charges/${id}/payments`, { method: "CASH" });
     expect((await (await remind([id])).json()).results[0].result).toBe("NOT_OPEN");
-    expect((await (await send("GET", `/charges/${id}`)).json()).actions.sendReminder).toBe(false);
   });
 
   it("o Administrador da unidade vê a cobrança e envia o lembrete; filtrar por outra unidade dá lista vazia", async () => {

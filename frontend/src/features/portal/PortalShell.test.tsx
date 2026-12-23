@@ -13,7 +13,7 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { PortalShellData } from "./usePortalShell";
 
 // O Início do portal (#89) lê /portal/home; estes testes só olham a moldura e o termo.
-const emptyHome = { reduced: false, students: [], familyOpenCents: 0, selectedStudentId: null, charges: { items: [], nextDueOn: null }, lessons: [], announcements: { unreadCount: 0, items: [] }, belts: [] };
+const emptyHome = { reduced: false, students: [], familyOpenCents: 0, selectedStudentId: null, charges: { items: [], nextDueOn: null, payer: true }, lessons: [], announcements: { unreadCount: 0, items: [] }, belts: [] };
 
 const emptyFinance = { reduced: false, students: [], selectedStudentId: null, scope: "STUDENT", year: 2026, years: [], familyOpenCents: 0, open: [], history: [] };
 
@@ -281,7 +281,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
   it.each(["/", "/conta", "/portal/pedidos"])("CA13: %s usa a moldura nova, com um só cabeçalho", async (path) => {
     setup(path);
     await ready();
-    if (path === "/") await screen.findByText("Tudo em Dia"); // deixa a leitura do Início terminar antes de o teste acabar
+    if (path === "/") await screen.findByRole("heading", { level: 1 }); // deixa a leitura do Início terminar antes de o teste acabar
     expect(screen.getAllByRole("banner").filter((h) => !h.closest("main"))).toHaveLength(1); // o header do PageHeader fica dentro do main
     expect(tabs()).toHaveLength(4);
   });
@@ -316,7 +316,7 @@ describe("PortalShell: Professor na moldura do portal (#789)", () => {
     server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("TEACHER"), ...over } })));
   const names = (nav: HTMLElement) => within(nav).getAllByRole("link").map((a) => [label(a), a.getAttribute("href")]);
 
-  it("CA1, CA2: barra do portal com a marca, as quatro abas na ordem (no alto e embaixo), sem menu lateral, sino nem seletor de unidade", async () => {
+  it("CA1, CA2: barra do portal com a marca, as três abas na ordem (no alto e embaixo), sem aba de envio, sem menu lateral, sino nem seletor de unidade", async () => {
     teacherPerms();
     setup("/", { role: "TEACHER", data: shell({ unreadAnnouncements: 3 }) });
     await ready();
@@ -324,9 +324,9 @@ describe("PortalShell: Professor na moldura do portal (#789)", () => {
       ["Início", "/"],
       ["Agenda", "/agenda"],
       ["Avisos 3", "/avisos"],
-      ["Enviar Comunicado", "/operacao/comunicados/novo"],
     ].map(([n, h]) => [expect.stringContaining(n), h]));
-    expect(within(screen.getByRole("navigation", { name: /^Portal, abas$/i, hidden: true })).getAllByRole("link", { hidden: true })).toHaveLength(4);
+    expect(within(screen.getByRole("navigation", { name: /^Portal, abas$/i, hidden: true })).getAllByRole("link", { hidden: true })).toHaveLength(3);
+    expect(screen.queryByRole("link", { name: /Enviar comunicado|^Enviar$/, hidden: true })).toBeNull();
     expect(current()).toEqual(["Início"]);
     expect(account()).toHaveTextContent("Professor");
     expect(screen.queryByRole("navigation", { name: /^Menu Principal$/i })).toBeNull();
@@ -334,8 +334,8 @@ describe("PortalShell: Professor na moldura do portal (#789)", () => {
     expect(screen.queryByRole("button", { name: /Unidade ativa/i })).toBeNull();
   });
 
-  it("CA2: sem a permissão de comunicados a quarta aba não existe, no alto nem embaixo", async () => {
-    teacherPerms({ ANNOUNCEMENTS: "NONE" });
+  it("CA2: o Professor não tem a aba de envio, no alto nem embaixo, nem com a permissão antiga ligada", async () => {
+    teacherPerms({ ANNOUNCEMENTS: "FULL" });
     setup("/", { role: "TEACHER" });
     await ready();
     expect(tabs().map(label)).toEqual([expect.stringContaining("Início"), "Agenda", expect.stringContaining("Avisos")]);

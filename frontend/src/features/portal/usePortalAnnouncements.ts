@@ -21,7 +21,6 @@ export interface AnnouncementItem {
 }
 export interface AnnouncementDetail extends AnnouncementItem {
   body: string;
-  imageUrl: string | null;
   authorRole: "COORDINATOR" | "ADMINISTRATOR" | "TEACHER" | null;
   timeZone: string;
 }

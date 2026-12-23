@@ -27,7 +27,6 @@ const full: AnnouncementTargets = {
     { id: "k2", name: "Judô Infantil", unitId: "u1", modalityId: "m2" },
   ],
 };
-const teacher: AnnouncementTargets = { organization: false, units: [], modalities: [], classes: [full.classes[0]] };
 const preview = (recipients: number) => HttpResponse.json({ recipients, students: recipients, adults: recipients - 2, guardians: 2, portal: recipients, email: recipients - 1, channels: ["PORTAL"] });
 const failure = (status: number, code: string, fields: { field: string; message: string }[] = []) => HttpResponse.json({ code, message: "m", fields, traceId: "t" }, { status });
 
@@ -100,9 +99,9 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   });
 
 
-  it("CA1, CA5, CA9: Unidade › Modalidade › Turma só com o próprio nome; o Professor vê só Turma, com as turmas dele", async () => {
+  it("CA1, CA5, CA9: Unidade › Modalidade › Turma só com o próprio nome", async () => {
     const user = userEvent.setup();
-    const { unmount } = setup();
+    setup();
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     expect(fields()).toEqual(["ann-unit"]);
@@ -120,27 +119,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(await screen.findByText("Vai para 8 alunos de Jiu-Jitsu, turma Jiu-Jitsu Adulto, Unidade Centro")).toBeInTheDocument();
     await user.selectOptions(field("Unidade"), "Organização Inteira");
     expect(fields()).toEqual(["ann-unit"]);
-    unmount();
-    setup({ role: "TEACHER", targets: teacher });
-    await ready();
-    await screen.findByRole("combobox", { name: /^Turma$/i });
-    expect(fields()).toEqual(["ann-class"]);
-    expect(optionNames("Turma")).toEqual(["Escolha a Turma", "Jiu-Jitsu Adulto"]);
-  });
 
-  it("CA4: o Professor escolhe só a turma; sem ela, Enviar fica desabilitado, e o envio é CLASS", async () => {
-    const user = userEvent.setup();
-    setup({ role: "TEACHER", targets: teacher });
-    await ready();
-    await screen.findByRole("combobox", { name: /^Turma$/i });
-    expect(screen.getByRole("button", { name: /^Enviar comunicado$/i })).toBeDisabled();
-    await user.selectOptions(field("Turma"), "Jiu-Jitsu Adulto");
-    expect(await screen.findByText("Vai para 8 alunos da turma Jiu-Jitsu Adulto")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Título"), "Aviso");
-    await user.type(screen.getByLabelText("Texto"), "Corpo");
-    await user.click(screen.getByRole("button", { name: /^Enviar comunicado$/i }));
-    await waitFor(() => expect(creates).toHaveLength(1));
-    expect(creates[0]).toMatchObject({ targetKind: "CLASS", classId: "k1" });
   });
 
   it("CA6: a frase só unidade, com 1 aluno, contando e com erro", async () => {
@@ -214,8 +193,8 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     const chips = within(screen.getByRole("group", { name: /^Tipo$/i })).getAllByRole("radio").map((r) => r.closest("label")?.textContent);
-    expect(chips).toEqual(["Aula Cancelada", "Aula Avulsa", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
-    await user.click(screen.getByRole("radio", { name: /^Aula avulsa$/i }));
+    expect(chips).toEqual(["Aula Cancelada", "Evento", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
+    await user.click(screen.getByRole("radio", { name: /^Evento$/i }));
     expect(screen.getByLabelText("Título")).toHaveValue("Aula Avulsa");
     expect(screen.getByLabelText("Texto")).toHaveValue("Teremos uma aula avulsa de Jiu-Jitsu Adulto no dia 03/11/2026, às 19:00.");
     await user.type(screen.getByLabelText("Título"), " extra");
@@ -477,8 +456,6 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const second = setup({ targetsResponse: () => failure(403, "FORBIDDEN") });
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     second.unmount();
-    setup({ role: "TEACHER", targets: { organization: false, units: [], modalities: [], classes: [] } });
-    expect(await screen.findByText("Você não tem turmas liberadas para enviar comunicado.")).toBeInTheDocument();
   });
 
   it("CA25: a 360 px o axe não acusa violação nos dois temas", async () => {
@@ -493,74 +470,18 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     }
   });
 
-  describe("imagem (issue 658, CA18, CA19, CA20)", () => {
-    let uploads: File[];
-    beforeEach(() => {
-      uploads = [];
-      // O arquivo enviado é lido do FormData (o corpo multipart com o File do jsdom não é lido pelo Node).
-      const append = FormData.prototype.append as (name: string, value: string | Blob, filename?: string) => void;
-      vi.spyOn(FormData.prototype, "append").mockImplementation(function (this: FormData, name: string, value: string | Blob, ...rest: [string?]) {
-        if (name === "file") uploads.push(value as File);
-        return append.call(this, name, value, ...rest);
-      });
-      server.use(http.post("/api/v1/announcements/image", () => HttpResponse.json({ name: "announcement-1.png", url: "/a.png" })));
-      // jsdom não decodifica imagem: o decodificador devolve 4000 x 3000 e o canvas guarda o tamanho desenhado.
-      vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 4000, height: 3000, close: vi.fn() })));
-      HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage: vi.fn() })) as never;
-      HTMLCanvasElement.prototype.toBlob = vi.fn(function (this: HTMLCanvasElement, cb: BlobCallback, type: string) {
-        cb(new Blob([`${this.width}x${this.height}`], { type }));
-      }) as never;
-    });
-    afterEach(() => {
-      vi.unstubAllGlobals();
-      vi.restoreAllMocks();
-    });
-    const png = () => new File(["x".repeat(100)], "faixa.png", { type: "image/png" });
-    const page = async () => {
-      setup({ path: "/operacao/comunicados/novo?classId=k1" });
-      await ready();
-      await screen.findByRole("combobox", { name: /^Unidade$/i });
-    };
-
-    it("CA18, CA19: escolher envia a imagem reduzida a 1600 x 1200 e mostra a prévia com Trocar e Remover", async () => {
-      const user = userEvent.setup();
-      await page();
-      await user.upload(screen.getByLabelText("Imagem (Opcional)"), png());
-      expect(await screen.findByRole("button", { name: /^Trocar$/i })).toBeInTheDocument();
-      expect(screen.getByText("faixa.png")).toBeInTheDocument();
-      expect(uploads).toHaveLength(1);
-      expect(await uploads[0].text()).toBe("1600x1200");
-      await user.click(screen.getByRole("button", { name: /^Remover$/i }));
-      expect(screen.queryByText("faixa.png")).toBeNull();
-    });
-
-    it("CA18: soltar e colar uma imagem enviam; colar texto num campo não é interceptado", async () => {
-      await page();
-      fireEvent.drop(screen.getByTestId("file-drop-zone"), { dataTransfer: { files: [png()] } });
-      expect(await screen.findByText("faixa.png")).toBeInTheDocument();
-      await userEvent.setup().click(screen.getByRole("button", { name: /^Remover$/i }));
-      const title = screen.getByLabelText("Título");
-      const text = createEvent.paste(title, { clipboardData: { files: [], getData: () => "Aviso" } });
-      fireEvent(title, text);
-      expect(text.defaultPrevented).toBe(false);
-      expect(uploads).toHaveLength(1);
-      const image = createEvent.paste(title, { clipboardData: { files: [png()], getData: () => "" } });
-      fireEvent(title, image);
-      expect(image.defaultPrevented).toBe(true);
-      expect(await screen.findByText("faixa.png")).toBeInTheDocument();
-      expect(uploads).toHaveLength(2);
-    });
-
-    it("CA20: GIF ou PDF escolhido, solto ou colado mostra o erro de formato e nada vai à API", async () => {
-      const user = userEvent.setup({ applyAccept: false });
-      await page();
-      await user.upload(screen.getByLabelText("Imagem (Opcional)"), new File(["g"], "a.gif", { type: "image/gif" }));
-      expect(await screen.findByText("Envie uma imagem JPG, PNG ou WebP.")).toBeInTheDocument();
-      fireEvent.drop(screen.getByTestId("file-drop-zone"), { dataTransfer: { files: [new File(["p"], "a.pdf", { type: "application/pdf" })] } });
-      fireEvent.paste(screen.getByLabelText("Texto"), { clipboardData: { files: [new File(["p"], "b.pdf", { type: "application/pdf" })], getData: () => "" } });
-      await waitFor(() => expect(screen.getByText("Envie uma imagem JPG, PNG ou WebP.")).toBeInTheDocument());
-      expect(uploads).toHaveLength(0);
-    });
+  it("RN-COM-05 (issue 911): não há campo de imagem, e colar um arquivo não chama o servidor", async () => {
+    let uploads = 0;
+    server.use(http.post("/api/v1/announcements/image", () => ((uploads += 1), new HttpResponse(null, { status: 405 }))));
+    setup({ path: "/operacao/comunicados/novo?classId=k1" });
+    await ready();
+    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    expect(screen.queryByLabelText(/Imagem/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("file-drop-zone")).not.toBeInTheDocument();
+    const paste = createEvent.paste(screen.getByLabelText("Título"), { clipboardData: { files: [new File(["x"], "faixa.png", { type: "image/png" })], getData: () => "" } });
+    fireEvent(screen.getByLabelText("Título"), paste);
+    expect(paste.defaultPrevented).toBe(false);
+    expect(uploads).toBe(0);
   });
 
   it("R14/R15: a coluna Prévia mostra como aparece no portal; Portal é travado", async () => {

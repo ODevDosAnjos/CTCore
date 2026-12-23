@@ -111,6 +111,19 @@ class BlockWarningIT extends ReminderBase {
     }
 
     @Test
+    @DisplayName("913 CA7: o aviso de cobrança nova aberto não dispensa o SMS de bloqueio")
+    void openedNoticeStillSendsSms() {
+        var t = tenant();
+        UUID c = monthly(t, adult(t, "rem-novaaberta@example.com"));
+        UUID message = UUID.randomUUID();
+        adminJdbc().update("insert into email_message (id, to_email, template, subject, status, created_at, opened_at) values (?, 'rem-novaaberta@example.com', 'CHARGE_CREATED', 's', 'SENT', now(), now())", message);
+        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, email_message_id, created_at) "
+                + "values (?, ?, ?, 'CHARGE_CREATED', 'EMAIL', 'SENT', ?, now())", UUID.randomUUID(), t.orgId(), c, message);
+        job().runOnce();
+        assertThat(sms()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("CA12: com 3 SMS no mês o e-mail sai e o SMS não (SMS_LIMIT); SMS do mês anterior não conta")
     void monthlyLimit() {
         var t = tenant();

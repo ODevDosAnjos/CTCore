@@ -24,36 +24,32 @@ class NoClassDayReadIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA1: lista dias que não terminaram, com aviso e aulas canceladas; sem sugestões (issue 657)")
+    @DisplayName("CA1 (issue 909, R9): GET /{id} traz o recesso com aviso e aulas canceladas; feriado automático não tem painel (404)")
     void lists() throws Exception {
         var t = tenant();
         var coord = who(t, Role.COORDINATOR);
-        // RN-AGE-10: só edita antes do dia; feriado de hoje não serve (canEdit falso)
-        LocalDate holiday = Holidays.next12Months(TODAY.plusDays(1)).get(0).date();
+        // RN-AGE-10: só edita antes do dia
+        LocalDate first = TODAY.plusDays(4);
         UUID future = UUID.randomUUID();
-        day(t, future, holiday, holiday, "Feriado confirmado");
-        day(t, UUID.randomUUID(), TODAY.minusDays(3), TODAY.minusDays(1), "Terminou ontem");
+        day(t, future, first, first, "Recesso confirmado");
+        UUID holiday = UUID.randomUUID();
+        day(t, holiday, TODAY.plusDays(8), TODAY.plusDays(8), "Feriado");
+        adminJdbc().update("update no_class_day set origin = 'HOLIDAY' where id = ?", holiday);
         UUID ana = teacher(t, "Ana", null);
         UUID c = klass(t, "Judô", modality(t, "Judô"), ana, "ACTIVE");
-        UUID l = lesson(t, c, ana, holiday, "19:00", "20:00", true, false);
+        UUID l = lesson(t, c, ana, first, "19:00", "20:00", true, false);
         adminJdbc().update("update lesson set no_class_day_id = ? where id = ?", future, l);
 
-        JsonNode v = body(get(PATH, coord), 200);
-        assertThat(v.get("units")).hasSize(1);
-        assertThat(v.get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
-        assertThat(v.get("days")).hasSize(1);
-        JsonNode d = v.get("days").get(0);
+        JsonNode d = body(get(PATH + "/" + future, coord), 200);
         assertThat(d.get("reason").isNull()).isTrue();
-        assertThat(d.get("reasonText").asText()).isEqualTo("Feriado confirmado");
+        assertThat(d.get("reasonText").asText()).isEqualTo("Recesso confirmado");
         assertThat(d.get("origin").asText()).isEqualTo("UNIT");
         assertThat(d.get("allClasses").asBoolean()).isTrue();
         assertThat(d.get("notice").get("status").asText()).isEqualTo("NOT_NOTIFIED");
         assertThat(d.get("cancelledLessons").asInt()).isEqualTo(1);
         assertThat(d.get("canEdit").asBoolean()).isTrue();
-        assertThat(d.get("unitsInBatch").asInt()).isEqualTo(1);
-        assertThat(d.get("notice").get("sentAt").isNull()).isTrue();
-        assertThat(v.has("suggestions")).isFalse();
-        assertThat(v.get("holidays")).isEmpty();
+        assertThat(d.get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
+        assertThat(get(PATH + "/" + holiday, coord).getStatus()).isEqualTo(404);
     }
 
     @Test
@@ -62,17 +58,21 @@ class NoClassDayReadIT extends NoClassDayBase {
         var t = tenant();
         var other = tenant();
         var second = secondUnit(t);
+        UUID mine = UUID.randomUUID(), inSecond = UUID.randomUUID(), foreign = UUID.randomUUID();
+        day(t, mine, TODAY.plusDays(4), TODAY.plusDays(4), "Minha");
+        day(second, inSecond, TODAY.plusDays(4), TODAY.plusDays(4), "Outra unidade");
+        day(other, foreign, TODAY.plusDays(4), TODAY.plusDays(4), "De outra organização");
         for (Role r : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            assertThat(get(PATH, who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
+            assertThat(get(PATH + "/" + mine, who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
             assertThat(get(PATH + "/preview?unitIds=" + t.unitId() + "&startsOn=" + TODAY + "&endsOn=" + TODAY, who(t, r)).getStatus()).isEqualTo(403);
         }
-        assertThat(get(PATH, null).getStatus()).isEqualTo(401);
+        assertThat(get(PATH + "/" + mine, null).getStatus()).isEqualTo(401);
         var admin = admin(t, t.unitId());
-        assertThat(get(PATH + "?unitId=" + second.unitId(), admin).getStatus()).isEqualTo(404);
-        assertThat(get(PATH + "?unitId=" + other.unitId(), who(t, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        assertThat(get(PATH + "/" + mine, admin).getStatus()).isEqualTo(200);
+        assertThat(get(PATH + "/" + inSecond, admin).getStatus()).isEqualTo(404);
+        assertThat(get(PATH + "/" + foreign, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(404);
         assertThat(get(PATH + "/preview?unitIds=" + second.unitId() + "&startsOn=" + TODAY + "&endsOn=" + TODAY, admin).getStatus()).isEqualTo(404);
-        assertThat(body(get(PATH, admin), 200).get("units")).hasSize(1);
-        assertThat(body(get(PATH, who(t, Role.COORDINATOR)), 200).get("units")).hasSize(2);
+        assertThat(get(PATH + "/" + inSecond, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
     }
 
     @Test

@@ -106,3 +106,53 @@ describe("TeacherForm (RN-PRO-03, RF-PRO-03, issue 660)", () => {
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });
+
+describe("Remuneração no cadastro do professor (RN-PRO-10, issue 926)", () => {
+  it("o Coordenador escolhe o fixo, vê os erros de campo e o PUT leva a remuneração", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/professores/t1/editar" });
+    await screen.findByLabelText("Nome Completo *");
+    expect(screen.getByRole("radio", { name: /^Não Recebe pelo Sistema$/i })).toBeChecked();
+    expect(screen.queryByLabelText("Unidade que Paga *")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: /^Valor Fixo Mensal$/i }));
+    // Uma unidade só marcada: já vem escolhida.
+    expect(screen.getByLabelText("Unidade que Paga *")).toHaveValue("u1");
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
+    expect(screen.getByText("Informe o valor.")).toBeInTheDocument();
+    expect(screen.getByText("Informe um dia de 1 a 31.")).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    await user.type(screen.getByLabelText("Valor Mensal *"), "180000");
+    await user.type(screen.getByLabelText("Dia do Vencimento *"), "15");
+    expect(await axeViolations(document.body)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
+    await screen.findByRole("heading", { name: /^Ana Souza$/i, level: 1 });
+    expect(sent[0]).toMatchObject({ body: { remuneration: { kind: "FIXED", amountCents: 180000, dueDay: 15, unitId: "u1" } } });
+  });
+
+  it("R11: o dia inválido mostra o erro ao sair do campo, sem salvar", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/professores/t1/editar" });
+    await screen.findByLabelText("Nome Completo *");
+    await user.click(screen.getByRole("radio", { name: /^Valor Variável$/i }));
+    await user.type(screen.getByLabelText("Dia do Vencimento *"), "45");
+    expect(screen.queryByText("Informe um dia de 1 a 31.")).toBeNull();
+    await user.tab();
+    expect(screen.getByText("Informe um dia de 1 a 31.")).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+
+  it("na variável não há valor; o Administrador não vê o cartão nem envia o campo", async () => {
+    const user = userEvent.setup();
+    const view = setup({ path: "/professores/t1/editar" });
+    await screen.findByLabelText("Nome Completo *");
+    await user.click(screen.getByRole("radio", { name: /^Valor Variável$/i }));
+    expect(screen.queryByLabelText("Valor Mensal *")).toBeNull();
+    view.unmount();
+    setup({ path: "/professores/t1/editar", role: "ADMINISTRATOR" });
+    await screen.findByLabelText("Nome Completo *");
+    expect(screen.queryByRole("radio", { name: /^Valor Fixo Mensal$/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
+    await screen.findByRole("heading", { name: /^Ana Souza$/i, level: 1 });
+    expect(sent[0].body).not.toHaveProperty("remuneration");
+  });
+});

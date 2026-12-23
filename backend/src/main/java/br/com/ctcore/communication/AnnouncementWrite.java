@@ -10,8 +10,6 @@ import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.communication.AnnouncementTargets.Destination;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
-import br.com.ctcore.organization.LogoImage;
-import br.com.ctcore.storage.FileStorage;
 import java.sql.Types;
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -31,7 +29,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-/** RF-COM-02: prévia, criação (enviar agora ou agendar) e imagem do comunicado. Permissão e destino em {@link AnnouncementTargets}; texto em {@link AnnouncementText}. */
+/** RF-COM-02: prévia, criação (enviar agora ou agendar) do comunicado. Permissão e destino em {@link AnnouncementTargets}; texto em {@link AnnouncementText}. */
 @Service
 public class AnnouncementWrite {
     /** Entrada de {@code preview} e de {@code POST /announcements}; datas e horas chegam como texto para o erro apontar o campo. */
@@ -42,13 +40,10 @@ public class AnnouncementWrite {
 
     public record Created(UUID id, String status, Integer recipients) {}
 
-    public record Image(String name, String url) {}
-
     /** RN-COM-07 (D5). */
     public static final int DAILY_LIMIT = 20;
     private static final java.util.Locale PT_BR = java.util.Locale.forLanguageTag("pt-BR");
     private static final String DEFAULT_ZONE = "America/Sao_Paulo";
-    private static final String IMAGE_PREFIX = "announcement-";
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -56,12 +51,11 @@ public class AnnouncementWrite {
     private final AnnouncementRecipients recipients;
     private final AnnouncementSender sender;
     private final AuditService audit;
-    private final FileStorage storage;
     private final Clock clock;
     private final MessageSource messages;
 
     public AnnouncementWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, AnnouncementTargets targets, AnnouncementRecipients recipients,
-            AnnouncementSender sender, AuditService audit, FileStorage storage, Clock clock, MessageSource messages) {
+            AnnouncementSender sender, AuditService audit, Clock clock, MessageSource messages) {
         this.messages = messages;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -69,7 +63,6 @@ public class AnnouncementWrite {
         this.recipients = recipients;
         this.sender = sender;
         this.audit = audit;
-        this.storage = storage;
         this.clock = clock;
     }
 
@@ -114,6 +107,8 @@ public class AnnouncementWrite {
     /** R3, R4, R7, R8: valida, confere o destino, respeita o limite do dia, grava e, sem {@code sendAt}, envia na hora. */
     public Created create(AccountPrincipal who, Draft d, String ip) {
         targets.requireAnnouncements(who);
+        // RN-COM-05 (issue 911): o campo segue no Draft só para ser recusado; campo desconhecido seria ignorado sem aviso.
+        if (d.imageName() != null && !d.imageName().isBlank()) throw new ApiValidationException("imageName", "comunicado não tem imagem");
         String type = d.type();
         if (type == null || !Announcements.TYPES.contains(type)) throw new ApiValidationException("type", "tipo de comunicado inválido");
         String title = d.title() == null ? "" : d.title().strip();
@@ -146,13 +141,12 @@ public class AnnouncementWrite {
         OffsetDateTime at = sendAt;
         return transactions.execute(() -> {
             Destination dest = targets.resolve(who, d.targetKind(), d.classId(), d.modalityId(), d.unitId());
-            if (d.imageName() != null && !d.imageName().isBlank()) checkImage(d.imageName());
             if (pinnedUntil != null && pinnedUntil.isBefore(now.atZoneSameInstant(ZoneId.of(zoneOf(who.organizationId(), dest.unitId()))).toLocalDate())) {
                 throw new ApiValidationException("pinnedUntil", "não pode ser anterior a hoje");
             }
             if (d.noClassDayId() != null) checkDay(who.organizationId(), d.noClassDayId(), dest.unitId());
             if (at != null) checkWindow(who.organizationId(), dest.unitId(), at, aboutDate, aboutTime, d.noClassDayId());
-            Created created = insert(who.organizationId(), who.accountId(), dest, type, title, body, channels, blankToNull(d.imageName()), pinnedUntil, at, now, d.noClassDayId());
+            Created created = insert(who.organizationId(), who.accountId(), dest, type, title, body, channels, pinnedUntil, at, now, d.noClassDayId());
             if (d.noClassDayId() != null) linkDay(who.organizationId(), d.noClassDayId(), at);
             Map<String, Object> after = new LinkedHashMap<>();
             after.put("title", title);
@@ -221,10 +215,10 @@ public class AnnouncementWrite {
      * modo é NONE); NOW envia na hora e o remetente põe o dia em "Enviado".
      */
     public void noClassDayNotice(UUID org, UUID author, DayNotice n) {
-        Boolean sent = jdbc.sql("select sent_at is not null from announcement where organization_id = :org and no_class_day_id = :day").param("org", org).param("day", n.dayId())
+        Boolean sent = jdbc.sql("select sent_at is not null from announcement where organization_id = :org and no_class_day_id = :day and no_class_day_phase = 'MAIN'").param("org", org).param("day", n.dayId())
                 .query(Boolean.class).optional().orElse(null);
         if (Boolean.TRUE.equals(sent)) return;
-        if (sent != null) jdbc.sql("delete from announcement where organization_id = :org and no_class_day_id = :day").param("org", org).param("day", n.dayId()).update();
+        if (sent != null) jdbc.sql("delete from announcement where organization_id = :org and no_class_day_id = :day and no_class_day_phase = 'MAIN'").param("org", org).param("day", n.dayId()).update();
         if ("NONE".equals(n.mode())) return;
         boolean classes = !n.classIds().isEmpty();
         Destination dest = new Destination(classes ? "CLASSES" : "UNIT", null, null, n.unitId(), classes ? n.classIds() : null);
@@ -232,40 +226,56 @@ public class AnnouncementWrite {
         OffsetDateTime now = now();
         OffsetDateTime at = "SCHEDULED".equals(n.mode()) ? n.sendAt().atOffset(ZoneOffset.UTC) : null;
         Created created = insert(org, author, dest, "NO_CLASS_DAY", messages.getMessage("announcement.noClassDay.title", null, PT_BR),
-                messages.getMessage("announcement.noClassDay.body", new Object[] {when, n.reason()}, PT_BR), List.of("PORTAL", "EMAIL"), null, null, at, now, n.dayId());
+                messages.getMessage("announcement.noClassDay.body", new Object[] {when, n.reason()}, PT_BR), List.of("PORTAL", "EMAIL"), null, at, now, n.dayId());
         if (at == null) sender.dispatch(org, created.id(), now);
     }
 
-    /** R11: dia desfeito. O comunicado ainda agendado sai; se já foi enviado e o pedido marcou avisar, sai "Aviso geral" de aulas de volta para o mesmo destino. */
-    public void noClassDayRemoved(UUID org, UUID author, UUID dayId, boolean notify) {
-        var old = jdbc.sql("select id, sent_at is not null, target_kind, class_id, modality_id, unit_id, array(select class_id from announcement_class c "
-                + "where c.organization_id = a.organization_id and c.announcement_id = a.id) from announcement a where a.organization_id = :org and a.no_class_day_id = :day")
-                .param("org", org).param("day", dayId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getBoolean(2), rs.getString(3),
-                        rs.getObject(4, UUID.class), rs.getObject(5, UUID.class), rs.getObject(6, UUID.class), rs.getArray(7).getArray()}).optional().orElse(null);
-        if (old == null) return;
-        if (!(Boolean) old[1]) {
-            jdbc.sql("delete from announcement where organization_id = :org and id = :id").param("org", org).param("id", old[0]).update();
-            return;
-        }
-        if (!notify) return;
-        List<UUID> classes = List.of((UUID[]) old[6]);
-        Destination dest = new Destination((String) old[2], (UUID) old[3], (UUID) old[4], (UUID) old[5], "CLASSES".equals(old[2]) ? classes : null);
-        OffsetDateTime now = now();
-        Created created = insert(org, author, dest, "GENERAL", messages.getMessage("announcement.classesBack.title", null, PT_BR),
-                messages.getMessage("announcement.classesBack.body", null, PT_BR), List.of("PORTAL", "EMAIL"), null, null, null, now, null);
-        sender.dispatch(org, created.id(), now);
+    /**
+     * Issue 909 (RN-AGE-10): o aviso da véspera do recesso, agendado em {@code n.sendAt()}. Refaz o ainda não enviado; sem horário (menos de um dia para o
+     * início) só apaga o antigo. O aviso da hora (MAIN) não é tocado.
+     */
+    public void noClassDayEve(UUID org, UUID author, DayNotice n) {
+        jdbc.sql("delete from announcement where organization_id = :org and no_class_day_id = :day and no_class_day_phase = 'EVE' and sent_at is null")
+                .param("org", org).param("day", n.dayId()).update();
+        if (n.sendAt() == null) return;
+        boolean classes = !n.classIds().isEmpty();
+        Destination dest = new Destination(classes ? "CLASSES" : "UNIT", null, null, n.unitId(), classes ? n.classIds() : null);
+        insert(org, author, dest, "NO_CLASS_DAY", messages.getMessage("announcement.noClassDayEve.title", null, PT_BR),
+                messages.getMessage("announcement.noClassDayEve.body", new Object[] {period(n.start(), n.end()), n.reason()}, PT_BR), List.of("PORTAL", "EMAIL"), null,
+                n.sendAt().atOffset(ZoneOffset.UTC), now(), n.dayId(), "EVE");
     }
 
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s;
+    /**
+     * R11, R8 (issue 909): dia desfeito. Os comunicados ainda agendados saem; se o da hora já foi enviado e o pedido marcou avisar, sai "Aviso geral" de aulas de
+     * volta para o mesmo destino.
+     */
+    public void noClassDayRemoved(UUID org, UUID author, UUID dayId, boolean notify) {
+        var sentMain = jdbc.sql("select target_kind, class_id, modality_id, unit_id, array(select class_id from announcement_class c "
+                + "where c.organization_id = a.organization_id and c.announcement_id = a.id) from announcement a where a.organization_id = :org and a.no_class_day_id = :day "
+                + "and a.no_class_day_phase = 'MAIN' and a.sent_at is not null")
+                .param("org", org).param("day", dayId).query((rs, n) -> new Object[] {rs.getString(1), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
+                        rs.getObject(4, UUID.class), rs.getArray(5).getArray()}).optional().orElse(null);
+        jdbc.sql("delete from announcement where organization_id = :org and no_class_day_id = :day and sent_at is null").param("org", org).param("day", dayId).update();
+        if (sentMain == null || !notify) return;
+        List<UUID> classes = List.of((UUID[]) sentMain[4]);
+        Destination dest = new Destination((String) sentMain[0], (UUID) sentMain[1], (UUID) sentMain[2], (UUID) sentMain[3], "CLASSES".equals(sentMain[0]) ? classes : null);
+        OffsetDateTime now = now();
+        Created created = insert(org, author, dest, "GENERAL", messages.getMessage("announcement.classesBack.title", null, PT_BR),
+                messages.getMessage("announcement.classesBack.body", null, PT_BR), List.of("PORTAL", "EMAIL"), null, null, now, null);
+        sender.dispatch(org, created.id(), now);
     }
 
     /**
      * Grava a linha (agendada para {@code sendAt} ou, sem ele, para agora: o envio logo a seguir a reivindica) com o limite do dia (R8). O envio na hora
      * fica a cargo de quem chama, depois da auditoria.
      */
-    Created insert(UUID org, UUID author, Destination dest, String type, String title, String body, List<String> channels, String image, LocalDate pinnedUntil,
+    Created insert(UUID org, UUID author, Destination dest, String type, String title, String body, List<String> channels, LocalDate pinnedUntil,
             OffsetDateTime sendAt, OffsetDateTime now, UUID noClassDayId) {
+        return insert(org, author, dest, type, title, body, channels, pinnedUntil, sendAt, now, noClassDayId, "MAIN");
+    }
+
+    Created insert(UUID org, UUID author, Destination dest, String type, String title, String body, List<String> channels, LocalDate pinnedUntil,
+            OffsetDateTime sendAt, OffsetDateTime now, UUID noClassDayId, String phase) {
         OffsetDateTime when = sendAt != null ? sendAt : now;
         String zone = zoneOf(org, dest.unitId());
         jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))").param("key", org + ":" + (dest.unitId() == null ? "ORGANIZATION" : dest.unitId())).query().singleRow();
@@ -273,12 +283,11 @@ public class AnnouncementWrite {
         if (author != null && usedOn(org, dest.unitId(), zone, when.atZoneSameInstant(ZoneId.of(zone)).toLocalDate()) >= DAILY_LIMIT) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_DAILY_LIMIT);
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into announcement (id, organization_id, unit_id, target_kind, class_id, modality_id, type, title, body, channels, scheduled_for, author_account_id, "
-                + "image_name, pinned_until, no_class_day_id) values (:id, :org, :unit, :kind, :class, :mod, :type, :title, :body, cast(:channels as text[]), :when, :author, "
-                + ":image, :pinned, :day)")
+                + "pinned_until, no_class_day_id, no_class_day_phase) values (:id, :org, :unit, :kind, :class, :mod, :type, :title, :body, cast(:channels as text[]), :when, :author, "
+                + ":pinned, :day, :phase)")
                 .param("id", id).param("org", org).param("unit", dest.unitId(), Types.OTHER).param("kind", dest.kind()).param("class", dest.classId(), Types.OTHER)
                 .param("mod", dest.modalityId(), Types.OTHER).param("type", type).param("title", title).param("body", body)
-                .param("channels", "{" + String.join(",", channels) + "}").param("when", when).param("author", author, Types.OTHER).param("image", image, Types.VARCHAR)
-                .param("pinned", pinnedUntil, Types.DATE).param("day", noClassDayId, Types.OTHER).update();
+                .param("channels", "{" + String.join(",", channels) + "}").param("when", when).param("author", author, Types.OTHER).param("pinned", pinnedUntil, Types.DATE).param("day", noClassDayId, Types.OTHER).param("phase", phase).update();
         if (dest.classIds() != null) {
             for (UUID classId : dest.classIds()) {
                 jdbc.sql("insert into announcement_class (organization_id, announcement_id, class_id) values (:org, :id, :class)").param("org", org).param("id", id)
@@ -286,34 +295,5 @@ public class AnnouncementWrite {
             }
         }
         return new Created(id, sendAt == null ? "SENT" : "SCHEDULED", null);
-    }
-
-    /** O nome precisa ser de uma imagem de comunicado guardada nesta organização (a pasta é a do contexto). */
-    private void checkImage(String name) {
-        try {
-            if (!name.startsWith(IMAGE_PREFIX)) throw new IllegalArgumentException("name");
-            storage.readUrl(name);
-        } catch (IllegalArgumentException | FileStorage.NotFound e) {
-            throw new ApiValidationException("imageName", "imagem não encontrada");
-        }
-    }
-
-    /** R9: mesma validação da logo (formato pelos bytes, até 5 MB), sem exigir 512 x 512; guarda no armazenamento da organização. */
-    public Image uploadImage(AccountPrincipal who, byte[] content, String ip) {
-        targets.requireAnnouncements(who);
-        LogoImage image;
-        try {
-            image = LogoImage.parse(content, false);
-        } catch (IllegalArgumentException e) {
-            throw new ApiValidationException("file", e.getMessage());
-        }
-        String name = IMAGE_PREFIX + UUID.randomUUID() + "." + image.extension();
-        storage.put(name, image.bytes(), image.contentType());
-        transactions.execute(() -> {
-            audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "announcement.image.upload", "announcement", name,
-                    null, Map.of(), Map.of("image", name), null, ip));
-            return null;
-        });
-        return new Image(name, storage.readUrl(name));
     }
 }

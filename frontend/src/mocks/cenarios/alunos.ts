@@ -99,5 +99,7 @@ export function alunosCenario(ctx: Ctx) {
       klass(ID.classJuvenil, "Judô Juvenil", centro, judo, "Juvenil", [[3, "17:00", "18:00"], [5, "17:00", "18:00"]], ctx.teachers.joao, 15),
     ],
   };
-  return { students, guardianCpfs, enrollments, aceitos, sul, planSul, classes };
+  // Faixa atual na lista (issue 899): [aluno, modalidade, nível, grau]; Lucas fica sem graduação no Judô e quem não está aqui, sem graduação.
+  const belts: [string, string, string, number][] = [[ID.bruno, jiu, "Azul", 2], [ID.carla, judo, "Branca", 1], [ID.diego, jiu, "Branca", 0], [ID.joao, jiu, "Roxa", 3], [ID.lucas, jiu, "Azul", 0]];
+  return { students, guardianCpfs, enrollments, aceitos, sul, planSul, classes, belts };
 }

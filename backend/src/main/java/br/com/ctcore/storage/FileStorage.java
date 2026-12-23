@@ -1,5 +1,6 @@
 package br.com.ctcore.storage;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -26,6 +27,9 @@ public interface FileStorage {
 
     /** NotFound se o arquivo não existir na organização. */
     void delete(String name);
+
+    /** Nomes dos arquivos da organização que começam com {@code prefix}. */
+    List<String> list(String prefix);
 
     /**
      * Arquivos da conta (a foto), em pasta própria e válidos em todas as organizações. O {@code accountId} vem sempre da

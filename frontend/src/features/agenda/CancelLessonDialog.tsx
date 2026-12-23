@@ -11,7 +11,7 @@ import { ApiError } from "@/lib/api";
 import { br, weekday } from "./agendaDates";
 import { LessonSummaryCard } from "./LessonSummaryCard";
 import type { LessonDetail } from "./useLesson";
-import { lessonName } from "./LessonCard";
+import { lessonName } from "./lessonText";
 import { cancelLesson, type CancelCode } from "./useLessonActions";
 
 

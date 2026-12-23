@@ -20,7 +20,7 @@ class PortalScheduleIT extends PortalTermBase {
 
     @AfterEach
     void cleanSchedule() {
-        for (String table : new String[] {"lesson", "no_class_day_class", "announcement_class", "announcement", "no_class_day"}) {
+        for (String table : new String[] {"agenda_event", "lesson", "no_class_day_class", "announcement_class", "announcement", "no_class_day"}) {
             adminJdbc().update("delete from " + table);
         }
     }
@@ -73,6 +73,28 @@ class PortalScheduleIT extends PortalTermBase {
         List<String> out = new ArrayList<>();
         lessons.forEach(n -> out.add(n.get("id").asText()));
         return out;
+    }
+
+    @Test
+    @DisplayName("Issue 909 CA4, CA5: Seminário e Outro da unidade chegam ao portal; Reunião e evento de outra unidade nunca")
+    void events() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        UUID s = student(t, "Aluno Um", "1990-01-01", acc);
+        enroll(t, s, "ACTIVE", 0);
+        String insert = "insert into agenda_event (id, organization_id, unit_id, kind, title, event_date, starts_at, ends_at) values (?, ?, ?, ?, ?, ?::date, '10:00', '11:00')";
+        UUID seminar = UUID.randomUUID(), meeting = UUID.randomUUID(), other = UUID.randomUUID(), elsewhere = UUID.randomUUID();
+        adminJdbc().update(insert, seminar, t.orgId(), t.unitId(), "SEMINAR", "Seminário aberto", "2026-11-04");
+        adminJdbc().update(insert, other, t.orgId(), t.unitId(), "OTHER", "Churrasco", "2026-11-05");
+        adminJdbc().update(insert, meeting, t.orgId(), t.unitId(), "MEETING", "Reunião da equipe", "2026-11-04");
+        adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "SEMINAR", "Outra semana", "2026-11-12");
+        Tenant second = tenant();
+        adminJdbc().update(insert, elsewhere, second.orgId(), second.unitId(), "SEMINAR", "De outra organização", "2026-11-04");
+
+        JsonNode events = schedule(t, acc, Role.STUDENT, "?week=" + WEEK).get("events");
+        assertThat(ids(events)).containsExactly(seminar.toString(), other.toString());
+        assertThat(events.get(0).get("title").asText()).isEqualTo("Seminário aberto");
+        assertThat(events.get(0).get("kind").asText()).isEqualTo("SEMINAR");
     }
 
     @Test

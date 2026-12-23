@@ -155,7 +155,7 @@ class AnnouncementsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA5: o Professor vê o da turma dele (titular ou auxiliar) e o que enviou, não o da turma de outro; sem a permissão ligada na unidade, 403")
+    @DisplayName("CA5: o Professor lê o da turma dele (titular ou auxiliar) e o que enviou, não o da turma de outro, com a posição 0 ligada ou não (issue 904, RN-COM-01)")
     void teacherScope() throws Exception {
         Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
@@ -171,7 +171,7 @@ class AnnouncementsIT extends AnnouncementBase {
         assertThat(titles("?sort=date,desc", teacher)).containsExactly("Da minha turma", "Da turma auxiliar", "Enviado por mim");
         assertThat(titles("?classId=" + theirs, teacher)).isEmpty();
         adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", t.unitId());
-        assertThat(send(HttpMethod.GET, "/announcements", teacher).getStatus()).isEqualTo(403);
+        assertThat(titles("?sort=date,desc", teacher)).containsExactly("Da minha turma", "Da turma auxiliar", "Enviado por mim");
     }
 
     @Test
@@ -224,7 +224,7 @@ class AnnouncementsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA10: o Professor cancela só o agendado dele; o de outro autor (mesmo da turma dele) é 403; Administrador de outra unidade e Professor sem permissão: 403")
+    @DisplayName("CA10: o Professor não cancela nem o agendado dele (403, issue 904); Administrador de outra unidade: 403")
     void cancelScope() throws Exception {
         Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
@@ -236,10 +236,10 @@ class AnnouncementsIT extends AnnouncementBase {
         assertThat(send(HttpMethod.DELETE, "/announcements/" + others, teacher).getStatus()).isEqualTo(403);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + all, accountIn(t, Role.ADMINISTRATOR, t.unitId())).getStatus()).isEqualTo(403);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + others, accountIn(t, Role.ADMINISTRATOR, secondUnit(t))).getStatus()).isEqualTo(403);
+        assertThat(send(HttpMethod.DELETE, "/announcements/" + own, teacher).getStatus()).isEqualTo(403);
         adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", t.unitId());
         assertThat(send(HttpMethod.DELETE, "/announcements/" + own, teacher).getStatus()).isEqualTo(403);
-        adminJdbc().update("update unit_settings set teacher_permissions = '{true,true,true,true,false}' where unit_id = ?", t.unitId());
-        assertThat(send(HttpMethod.DELETE, "/announcements/" + own, teacher).getStatus()).isEqualTo(204);
+        assertThat(send(HttpMethod.DELETE, "/announcements/" + own, coordinator).getStatus()).isEqualTo(204);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + all, coordinator).getStatus()).isEqualTo(204);
         assertThat(count("select count(*) from announcement")).isEqualTo(1);
     }

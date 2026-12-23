@@ -1,5 +1,5 @@
 import { pickReason } from "@/test/reason";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -28,12 +28,12 @@ const detail = (over: Partial<ChargeDetail> = {}): ChargeDetail => ({
   charge: row(), createdOn: "2026-02-20", toleranceDays: 5,
   composition: { plan: { id: "p1", name: "Plano Mensal" }, planCents: 15000, benefitType: "PERCENT", benefitCents: 3000, amountCents: 12000 },
   payer: { id: "s1", name: "Ana Souza", kind: "STUDENT", email: "ana@example.test" }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedBy: null, renegotiatedAt: null, payments: [], refunds: [], reminders: [],
-  actions: { cancel: true, renegotiate: true, registerPayment: false, sendReminder: false, refund: false }, ...over,
+  actions: { cancel: true, renegotiate: true, registerPayment: false, refund: false }, ...over,
 });
 const paidDetail = detail({
   charge: row({ status: "PAID", payment: { method: "CASH", paidAt: "2026-03-04T15:00:00Z", amountCents: 12000 } }),
   payments: [{ id: "p1", amountCents: 12000, method: "CASH", origin: "MANAGEMENT", paidAt: "2026-03-04T15:00:00Z", registeredBy: { id: "a", name: "Bia Admin" }, observation: "No balcão", status: "CONFIRMED", receipt: { number: 7, code: "ABC123", suffix: "", canceled: false }, refundedCents: 0 }],
-  actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false },
+  actions: { cancel: false, renegotiate: false, registerPayment: false, refund: false },
 });
 
 let posts: { url: string; body: unknown }[];
@@ -85,7 +85,7 @@ const drawerBack = async () => {
 // R7: a ação visível é o botão do rodapé; as outras ficam no "⋯" "Ações de <cobrança>".
 async function doAction(user: ReturnType<typeof userEvent.setup>, panel: HTMLElement | Promise<HTMLElement>, name: RegExp) {
   const p = await panel;
-  await waitFor(() => expect(within(p).queryAllByRole("button", { name: /^(Ações de |Registrar|Enviar L|Renegociar|Ver Aluno|Estornar|Cancelar Cobr)/ }).length).toBeGreaterThan(0));
+  await waitFor(() => expect(within(p).queryAllByRole("button", { name: /^(Ações de |Registrar|Renegociar|Estornar|Cancelar Cobr)/ }).length).toBeGreaterThan(0));
   const direct = within(p).queryByRole("button", { name });
   if (direct) return user.click(direct);
   await user.click(within(p).getByRole("button", { name: /^Ações de / }));
@@ -114,7 +114,7 @@ function watchDownloads() {
 }
 
 const sectionTitles = (panel: HTMLElement) => within(panel).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-const SECTIONS = ["Composição", "Pagamentos e Recibos", "Lembretes Enviados", "Origem e Histórico"];
+const SECTIONS = ["Composição", "Pagamentos e Recibos", "Avisos Enviados", "Origem e Histórico"];
 
 describe("ChargePanel (RF-COB-02)", () => {
   it.each([
@@ -205,13 +205,13 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(panel).getByText(/Vencimento 05\/03\/2026 · gerada em 20\/02\/2026/)).toBeInTheDocument();
     expect(within(panel).queryByText(/a composição não muda/)).toBeNull();
     expect(within(panel).getByText("Nenhum Pagamento Registrado")).toBeInTheDocument();
-    expect(within(panel).getByText("Nenhum Lembrete Enviado")).toBeInTheDocument();
+    expect(within(panel).getByText("Nenhum Aviso Enviado")).toBeInTheDocument();
     // Renegociar é a primeira ação liberada que não destrói; Cancelar fica por último no "⋯", em vermelho.
     expect(within(panel).getByRole("button", { name: /^Renegociar$/i })).toBeEnabled();
     await userEvent.click(within(panel).getByRole("button", { name: /^Ações de / }));
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Ver Aluno", "Cancelar cobrança"]);
-    expect(items[1]).toHaveClass("text-danger-foreground");
+    expect(items.map((i) => i.textContent)).toEqual(["Cancelar cobrança"]);
+    expect(items[0]).toHaveClass("text-danger-foreground");
     expect(within(panel).queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
     expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete$/i })).toBeNull();
     for (const b of within(panel).getAllByRole("button")) expect(b).toBeEnabled();
@@ -219,8 +219,8 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(panel).getByRole("heading", { name: /^Composição$/i })).toBeInTheDocument();
   });
 
-  it("CA4/CA5 (#895): pendente tem Registrar Pagamento visível e o ⋯ com lembrete, renegociar, ver aluno e, por último, cancelar; tudo numa linha só", async () => {
-    setup({ detail: () => HttpResponse.json(detail({ actions: { cancel: true, renegotiate: true, registerPayment: true, sendReminder: true, refund: false } })) });
+  it("CA4/CA5 (#895): pendente tem Registrar Pagamento visível e o ⋯ com renegociar e, por último, cancelar; tudo numa linha só", async () => {
+    setup({ detail: () => HttpResponse.json(detail({ actions: { cancel: true, renegotiate: true, registerPayment: true, refund: false } })) });
     const user = userEvent.setup();
     const panel = await openPanel(user);
     const pay = await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i });
@@ -230,27 +230,26 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(footer).getAllByRole("button")[0]).toBe(pay);
     await user.click(within(footer).getByRole("button", { name: /^Ações de / }));
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Enviar Lembrete", "Renegociar", "Ver Aluno", "Cancelar cobrança"]);
-    expect(items[3]).toHaveClass("text-danger-foreground");
-    await user.click(items[3]);
+    expect(items.map((i) => i.textContent)).toEqual(["Renegociar", "Cancelar cobrança"]);
+    expect(items[1]).toHaveClass("text-danger-foreground");
+    await user.click(items[1]);
     expect(await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i })).toBeInTheDocument();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 
-  it("CA4 (#895): paga com estorno liberado: a visível é Ver Aluno, sem Registrar Pagamento e sem botão desabilitado", async () => {
+  it("CA4 (#895): paga com estorno liberado: só o ⋯ com Estornar, sem Registrar Pagamento", async () => {
     setup({ detail: () => HttpResponse.json({ ...paidDetail, actions: { ...paidDetail.actions, refund: true } }) });
     const panel = await openPanel();
-    expect(await within(panel).findByRole("button", { name: /^Ver Aluno$/i })).toBeEnabled();
-    expect(within(panel).queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
-    await userEvent.click(within(panel).getByRole("button", { name: /^Ações de / }));
+    await userEvent.click(await within(panel).findByRole("button", { name: /^Ações de / }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Estornar"]);
+    expect(within(panel).queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
   });
 
-  it("#895: Ver Aluno da gaveta leva à ficha do aluno", async () => {
-    setup({ detail: () => HttpResponse.json({ ...paidDetail, actions: { ...paidDetail.actions, refund: true } }) });
+  it("913 CA9: o nome do aluno na gaveta leva à ficha", async () => {
+    setup();
     const panel = await openPanel();
-    await userEvent.click(await within(panel).findByRole("button", { name: /^Ver Aluno$/i }));
-    await waitFor(() => expect(currentLocation().pathname).toMatch(/^\/alunos\//));
+    await userEvent.click(await within(panel).findByRole("link", { name: "Ana Souza" }));
+    await waitFor(() => expect(currentLocation().pathname).toBe("/alunos/s1"));
   });
 
   it("CA1/CA15: cobrança paga mostra pagamento com recibo e não oferece Cancelar nem Renegociar", async () => {
@@ -300,7 +299,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const ref = { id: "n1", type: "INSTALLMENT" as const, referenceMonth: "2026-03-01", dueOn: "2026-04-05", amountCents: 6000, status: "OPEN" as const };
     setup({
       detail: () =>
-        HttpResponse.json(detail({ charge: row({ status: "RENEGOTIATED" }), replacedBy: [ref], origin: { ...ref, id: "o0", type: "MONTHLY" }, reason: null, reasonText: "Acordo", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Bia" }, renegotiatedBy: { id: "c", name: "Carla" }, renegotiatedAt: "2026-03-09T15:00:00Z", actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })),
+        HttpResponse.json(detail({ charge: row({ status: "RENEGOTIATED" }), replacedBy: [ref], origin: { ...ref, id: "o0", type: "MONTHLY" }, reason: null, reasonText: "Acordo", canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Bia" }, renegotiatedBy: { id: "c", name: "Carla" }, renegotiatedAt: "2026-03-09T15:00:00Z", actions: { cancel: false, renegotiate: false, registerPayment: false, refund: false } })),
     });
     const panel = await openPanel();
     expect(await within(panel).findByText("Substituída por:")).toBeInTheDocument();
@@ -509,34 +508,35 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(currentLocation().search).toBe("");
   });
 
-  it("CA28: Enviar lembrete confirma, chama a rota com a cobrança, mostra o resultado e recarrega o painel com o histórico", async () => {
-    const user = userEvent.setup();
-    let sent = false;
-    const open = { ...detail().actions, sendReminder: true };
+  it("913 CA6: os avisos aparecem com data e hora, o mais recente primeiro, e não há Enviar Lembrete", async () => {
     setup({
       detail: () =>
         HttpResponse.json(
           detail({
-            actions: open,
-            reminders: sent ? [{ kind: "MANUAL", channel: "EMAIL", status: "SENT", reason: null, createdAt: "2026-03-10T15:00:00Z", sentBy: { id: "a", name: "Bia Admin" } }] : [],
+            reminders: [
+              { kind: "SCHEDULED", channel: "EMAIL", status: "SKIPPED", reason: "NO_ADDRESS", createdAt: "2026-03-02T12:00:00Z", sentBy: null },
+              { kind: "CHARGE_CREATED", channel: "EMAIL", status: "SENT", reason: null, createdAt: "2026-02-20T12:00:00Z", sentBy: null },
+            ],
           }),
         ),
-      post: () => {
-        sent = true;
-        return HttpResponse.json({ results: [{ chargeId: "c1", result: "SENT" }] });
-      },
     });
-    const panel = await openPanel(user);
-    expect(await within(panel).findByText("Nenhum Lembrete Enviado")).toBeInTheDocument();
-    await doAction(user, panel, /^Enviar Lembrete$/i);
-    const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
-    await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
-    expect(await within(dialog).findByText("Enviado")).toBeInTheDocument();
-    expect(posts).toEqual([{ url: "/api/v1/charges/reminders", body: { chargeIds: ["c1"] } }]);
-    await user.click(within(dialog).getAllByRole("button", { name: /^Fechar$/i })[0]);
-    const back = await drawerBack();
-    expect(await within(back).findByText(/Enviado por Bia Admin · E-mail/)).toBeInTheDocument();
-    expect(within(back).queryByText("Nenhum Lembrete Enviado")).toBeNull();
+    const panel = await openPanel();
+    expect(await within(panel).findByText(/3 dias antes do vencimento · E-mail · Sem e-mail/i)).toBeInTheDocument();
+    const items = within(panel).getByText(/Cobrança Nova · E-mail/).closest("ul")!.querySelectorAll("li");
+    expect(items[1]).toHaveTextContent(/Cobrança Nova · E-mail\s*20\/02\/2026.*\d{2}h\d{2}/);
+    expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete$/i })).toBeNull();
+  });
+
+  it("913 CA1: a avulsa mostra o item cobrado com o valor, sem benefício nem travessão; sem descrição usa o tipo", async () => {
+    for (const [description, label] of [["Kimono da equipe", "Kimono da equipe"], [null, "Avulsa"]] as const) {
+      const d = detail({ charge: row({ type: "ONE_OFF", modality: null, referenceMonth: null, description }), composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 10000 } });
+      setup({ detail: () => HttpResponse.json(d) });
+      const table = await within(await openPanel()).findByRole("table", { name: "Composição" });
+      expect(within(table).getByRole("row", { name: new RegExp(`^${label} R\\$\\s100,00$`) })).toBeInTheDocument();
+      expect(within(table).getAllByRole("row")).toHaveLength(3);
+      expect(table).not.toHaveTextContent("—");
+      cleanup();
+    }
   });
 
   it("CA8 (#895): o resumo da cobrança fica na tela quando os dados recarregam e o valor novo entra no mesmo bloco", async () => {
@@ -544,7 +544,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const reload = gate();
     let hold = false;
     let held = 0;
-    const first = detail({ actions: { ...detail().actions, sendReminder: true } });
+    const first = detail();
     setup({
       detail: async () => {
         if (hold) {
@@ -557,12 +557,11 @@ describe("ChargePanel (RF-COB-02)", () => {
     const panel = await openPanel(user);
     const table = await within(panel).findByRole("table", { name: "Composição" });
     expect(within(table).getAllByText("R$ 120,00")).not.toHaveLength(0);
-    await doAction(user, panel, /^Enviar Lembrete$/i);
-    const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
-    await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
-    await within(dialog).findByText("Enviado");
+    await doAction(user, panel, /^Cancelar Cobrança$/i);
+    const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
+    await pickReason(user, within(dialog), "OTHER", "Mudou de cidade");
     hold = true;
-    await user.click(within(dialog).getAllByRole("button", { name: /^Fechar$/i })[0]);
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
     const back = await drawerBack();
     await waitFor(() => expect(held).toBeGreaterThan(0));
     // recarregando: o bloco segue na tela, sem "Carregando"
@@ -574,30 +573,8 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(back).queryByText(/Carregando/)).toBeNull();
   });
 
-  it("CA28: o histórico mostra o motivo de quem não recebeu e a ação não aparece quando o servidor não a libera", async () => {
-    setup({ detail: () => HttpResponse.json(detail({ reminders: [{ kind: "SCHEDULED", channel: "EMAIL", status: "SKIPPED", reason: "NO_ADDRESS", createdAt: "2026-03-02T12:00:00Z", sentBy: null }], actions: { ...detail().actions, sendReminder: false } })) });
-    const panel = await openPanel();
-    expect(await within(panel).findByText(/3 dias antes do vencimento · E-mail · Sem e-mail/i)).toBeInTheDocument();
-    expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete$/i })).toBeNull();
-  });
-
-  it("CA28: erro do servidor no envio mostra a mensagem e a janela segue aberta; a janela passa no axe nos dois temas", async () => {
-    for (const dark of [false, true]) {
-      setDevicePrefersDark(dark);
-      const { unmount } = setup({ detail: () => HttpResponse.json(detail({ actions: { ...detail().actions, sendReminder: true } })), post: () => HttpResponse.json({ code: "X", fields: [] }, { status: 500 }) });
-      const user = userEvent.setup();
-      const panel = await openPanel(user);
-      await doAction(user, panel, /^Enviar Lembrete$/i);
-      const dialog = await screen.findByRole("dialog", { name: /^Enviar Lembrete$/i });
-      await user.click(within(dialog).getByRole("button", { name: /^Enviar$/i }));
-      expect(await within(dialog).findByRole("alert")).toHaveTextContent("Nada foi salvo");
-      expect(await axeViolations(dialog)).toEqual([]);
-      unmount();
-    }
-  });
-
   it("R13: cobrança em conferência avisa do comprovante e leva à tela de conferência", async () => {
-    setup({ detail: () => HttpResponse.json(detail({ charge: row({ status: "IN_REVIEW" }), actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: false } })) });
+    setup({ detail: () => HttpResponse.json(detail({ charge: row({ status: "IN_REVIEW" }), actions: { cancel: false, renegotiate: false, registerPayment: false, refund: false } })) });
     const panel = await openPanel();
     expect(await within(panel).findByText(/comprovante de Pix aguardando conferência/)).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: /^Abrir Conferência$/i })).toHaveAttribute("href", "/cobrancas/conferencia");

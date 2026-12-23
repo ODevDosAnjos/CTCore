@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
-import br.com.ctcore.isolation.OrganizationContext;
-import br.com.ctcore.storage.FileStorage;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -20,7 +18,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-POR-06, RN-POR-01, RN-POR-02, RN-POR-06, RN-POR-08, RN-COM-08, RN-INA-08: aba Avisos do portal (lista, abrir, marcar todos), com banco real. */
 class PortalAnnouncementsIT extends PortalTermBase {
-    @Autowired FileStorage storage;
 
     @AfterEach
     void cleanAnnouncements() {
@@ -47,16 +44,16 @@ class PortalAnnouncementsIT extends PortalTermBase {
         return adminJdbc().queryForObject("select modality_id from enrollment_modality where id = ?", UUID.class, row);
     }
 
-    private UUID notice(Tenant t, String kind, UUID unit, UUID klass, UUID modality, String sentAt, LocalDate pinnedUntil, String image) {
+    private UUID notice(Tenant t, String kind, UUID unit, UUID klass, UUID modality, String sentAt, LocalDate pinnedUntil) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into announcement (id, organization_id, unit_id, target_kind, class_id, modality_id, type, title, body, scheduled_for, sent_at, recipient_count, "
-                + "author_account_id, pinned_until, image_name) values (?, ?, ?, ?, ?, ?, 'GENERAL', ?, 'Corpo <b>fictício</b>', ?::timestamptz, ?::timestamptz, ?, ?, ?, ?)",
-                id, t.orgId(), unit, kind, klass, modality, "Aviso " + id, sentAt == null ? "2099-01-01T12:00:00Z" : null, sentAt, sentAt == null ? null : 3, author(), pinnedUntil, image);
+                + "author_account_id, pinned_until) values (?, ?, ?, ?, ?, ?, 'GENERAL', ?, 'Corpo <b>fictício</b>', ?::timestamptz, ?::timestamptz, ?, ?, ?)",
+                id, t.orgId(), unit, kind, klass, modality, "Aviso " + id, sentAt == null ? "2099-01-01T12:00:00Z" : null, sentAt, sentAt == null ? null : 3, author(), pinnedUntil);
         return id;
     }
 
     private UUID notice(Tenant t, String kind, UUID unit, UUID klass, UUID modality, String sentAt) {
-        return notice(t, kind, unit, klass, modality, sentAt, null, null);
+        return notice(t, kind, unit, klass, modality, sentAt, null);
     }
 
     private JsonNode list(Tenant t, UUID account, Role role, String query) throws Exception {
@@ -160,7 +157,7 @@ class PortalAnnouncementsIT extends PortalTermBase {
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         enroll(t, s, "ACTIVE", 0);
         LocalDate today = adminJdbc().queryForObject("select (now() at time zone 'America/Sao_Paulo')::date", LocalDate.class);
-        UUID oldPinned = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z", today, null);
+        UUID oldPinned = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z", today);
         UUID newer = notice(t, "ORGANIZATION", null, null, null, "2026-02-01T12:00:00Z");
         UUID newest = notice(t, "ORGANIZATION", null, null, null, "2026-03-01T12:00:00Z");
         assertThat(ids(list(t, acc, Role.STUDENT, ""))).containsExactly(oldPinned.toString(), newest.toString(), newer.toString());
@@ -212,7 +209,7 @@ class PortalAnnouncementsIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("CA4, CA5, CA10: abrir traz o texto e a imagem, grava uma leitura do aluno; repetir não duplica nem audita; dois responsáveis contam uma; sem título no registro")
+    @DisplayName("CA4, CA5, CA10: abrir traz o texto (sem imagem), grava uma leitura do aluno; repetir não duplica nem audita; dois responsáveis contam uma; sem título no registro")
     void open() throws Exception {
         Tenant t = tenant();
         UUID a1 = account("mae@portal.example"), a2 = account("pai@portal.example");
@@ -222,15 +219,11 @@ class PortalAnnouncementsIT extends PortalTermBase {
         guardian(t, a2, "11144477735", false, minor);
         enroll(t, minor, "ACTIVE", 0);
         enroll(t, other, "ACTIVE", 0);
-        String image = "aviso-" + UUID.randomUUID() + ".png";
-        try (var ignored = OrganizationContext.open(portal(t, a1, Role.GUARDIAN))) {
-            storage.put(image, new byte[] {1, 2, 3}, "image/png");
-        }
-        UUID id = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z", null, image);
+        UUID id = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z");
 
         JsonNode detail = open(t, a1, Role.GUARDIAN, id, null);
         assertThat(detail.get("body").asText()).isEqualTo("Corpo <b>fictício</b>");
-        assertThat(detail.get("imageUrl").asText()).contains(image);
+        assertThat(detail.has("imageUrl")).isFalse();
         assertThat(detail.get("unread").asBoolean()).isFalse();
         var opened = adminJdbc().queryForMap("select student_id, account_id, opened_at from announcement_read where announcement_id = ?", id);
         assertThat(opened.get("student_id")).isEqualTo(minor);
@@ -246,10 +239,6 @@ class PortalAnnouncementsIT extends PortalTermBase {
 
         open(t, oa, Role.STUDENT, id, null);
         assertThat(count("announcement_read")).isEqualTo(2);
-
-        // Arquivo ausente: o aviso abre sem imagem.
-        UUID noFile = notice(t, "ORGANIZATION", null, null, null, "2026-01-02T12:00:00Z", null, "ausente.png");
-        assertThat(open(t, a1, Role.GUARDIAN, noFile, null).get("imageUrl").isNull()).isTrue();
     }
 
     @Test
@@ -270,7 +259,7 @@ class PortalAnnouncementsIT extends PortalTermBase {
         }
         LocalDate until = LocalDate.of(2099, 10, 17);
 
-        UUID klass = notice(t, "CLASS", t.unitId(), jiu.klass(), null, "2026-01-03T12:00:00Z", until, null);
+        UUID klass = notice(t, "CLASS", t.unitId(), jiu.klass(), null, "2026-01-03T12:00:00Z", until);
         UUID mod = notice(t, "MODALITY", null, null, jm, "2026-01-02T12:00:00Z");
         UUID org = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z");
         adminJdbc().update("update announcement set body = ? where id = ?", "  Linha um\n\n   linha dois " + "x".repeat(200), klass);

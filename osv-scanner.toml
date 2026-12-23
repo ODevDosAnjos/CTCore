@@ -10,3 +10,15 @@ reason = "Sem correção na 6.2.x; SSE com fragmentos não é usado"
 id = "GHSA-pc63-qcmh-9cmg"
 ignoreUntil = 2027-04-15
 reason = "Sem correção na 6.2.x; XsltView não é usada"
+
+# Spring Boot 3.5.16 e spring-web 6.2.19 sem correção na linha (#1033). Conferido em 22/12/2026.
+# Reavaliar na migração para o Boot 4 ou quando sair correção nas linhas 3.5/6.2.
+[[IgnoredVulns]]
+id = "GHSA-qrf8-rpgm-gx6r"
+ignoreUntil = 2027-02-15
+reason = "Sem correção na linha 3.5; EndpointRequest e PathRequest não são usados"
+
+[[IgnoredVulns]]
+id = "GHSA-53cv-4frm-9p27"
+ignoreUntil = 2027-02-15
+reason = "Sem correção na linha 6.2; o adaptador reativo do Jetty (WebFlux) não é usado"
