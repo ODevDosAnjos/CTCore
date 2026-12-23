@@ -129,7 +129,7 @@ class ChargeReminderSendIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA21: o painel traz o automático e o manual, mais recente primeiro, com quem enviou; sendReminder só na aberta")
+    @DisplayName("CA21: o painel traz o automático e o manual, mais recente primeiro, com quem enviou; sem a ação sendReminder (issue 913)")
     void panel() throws Exception {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
@@ -147,10 +147,6 @@ class ChargeReminderSendIT extends ChargeActionsBase {
         assertThat(d.get("reminders").get(0).get("createdAt").asText()).isNotBlank();
         assertThat(d.get("reminders").get(1).get("kind").asText()).isEqualTo("SCHEDULED");
         assertThat(d.get("reminders").get(1).get("sentBy").isNull()).isTrue();
-        assertThat(d.get("actions").get("sendReminder").asBoolean()).isTrue();
-        for (String status : new String[] {"PAID", "CANCELED", "RENEGOTIATED", "IN_REVIEW"}) {
-            UUID other = charge(t, s, -2, status);
-            assertThat(ok(send(HttpMethod.GET, "/charges/" + other, null, admin), 200).get("actions").get("sendReminder").asBoolean()).as(status).isFalse();
-        }
+        assertThat(d.get("actions").has("sendReminder")).isFalse();
     }
 }

@@ -1,7 +1,7 @@
 # 913 — Gaveta da cobrança: item da avulsa, avisos enviados e nome do aluno que leva à ficha
 
 Origem: issue #913 (Sprint 11.6, depois de #895), RF-COB-02, RN-COB-17, RN-COM-11. Branch: `item/913-gaveta-cobranca-item-avisos-aluno`.
-Tempos: especificar 2 · construir 31 · verificar 58 (regressão 56) · entregar 3
+Tempos: especificar 2 · construir 35 (1 correção) · verificar 105 (regressão 102, 2 rodadas) · entregar 3
 
 <!-- Fase 2: especificação. -->
 
@@ -76,6 +76,13 @@ Testes do item: os acima. A suíte inteira não rodou (é da verificação e do 
 Desvios: a V112 também troca a chave estrangeira `charge_reminder.email_message_id` para `on delete set null`. Sem isso, a limpeza de `email_message` com mais de 30 dias (`EmailRetryJob`) falha ao apagar mensagem referenciada; o defeito já existia com os lembretes, e o aviso de toda cobrança o tornaria regra. O mock de envio manual só considera `MANUAL` no `RECENT`, como o servidor.
 Referências visuais: `cobranca-painel-{1440,390}-{claro,escuro}.png` (regeradas) e `cobranca-painel-avulsa-{1440,390}-{claro,escuro}.png` (novas)
 
+### Correção da entrega
+
+Categoria da causa: produto. CI pegou o que o local não pegou: `ChargeReminderSendIT.panel` (IT antigo, fora da lista de T1) ainda lia `actions.sendReminder`, que o item tirou do contrato.
+
+- O teste passa a afirmar que o detalhe não traz `actions.sendReminder` — arquivos: `ChargeReminderSendIT.java` — prova: `mvnw verify -Dit.test='ChargeReminderSendIT,EmailServiceIT' -Djacoco.skip=true` → 15 testes, 0 falhas
+- Instável fora do item: `EmailServiceIT.concurrentRuns` falhou no mesmo CI ("expected 1, actual 0": a linha de `email_message` sumiu durante o teste) e passou local, sem mudança; o item não toca `mail/`. Assunto da issue 698 (ITs de mail com relógio fixo), aberta.
+
 ## Verificação
 
 ### Rodada 1 — OK — 23/12/2026, estado b234752e13d7a2686b2cca53917343d7a1e8f817
@@ -110,6 +117,27 @@ Instáveis: visual `cobranca-painel` 1440 claro — falhou 1 vez ("Failed to tak
 Achados (nenhum obrigatório):
 - sugestão, código, `ChargePanel.tsx`, comentário de `reminderKind` — a frase "o aviso de bloqueio e o manual dizem o que são" ficou duplicada.
 - sugestão, especificação, `docs/especificacao/10-cobrancas.md` RF-COB-02 — a primeira frase ainda lista "Lembretes enviados" (texto anterior ao item) e a data de alteração não foi atualizada.
+
+### Rodada 2 — OK — 23/12/2026, estado 2b2a5f25f07f7d1a497f4a330be69f58a0117caf
+
+Depois da correção da entrega. Desde a rodada 1 mudaram só `ChargeReminderSendIT.java` (do item), este arquivo e o que veio da `dev` com o #908 (agenda; fora do item).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA2 | PASSOU | mantido da rodada 1; `npm test` e visual `cobranca-painel*` rodados de novo |
+| CA3 | PASSOU | `ChargeReminderSendIT` 5/5 e `ChargePanelIT` (detalhe sem `actions.sendReminder`); e2e |
+| CA4 a CA8 | PASSOU | mantido da rodada 1; ITs do item e `npm test` rodados de novo, verdes |
+| CA9, CA10 | PASSOU | e2e `cobrancas.spec.ts` e visual rodados de novo |
+
+Comandos:
+- `mvnw test` → 226, 0 falhas; `mvnw verify -Dit.test=<os cinco do item, ChargeReminderSendIT e EmailServiceIT>` → 43, 0 falhas; `numeracao.sh` → sem repetição
+- `npm run lint`, `typecheck`, `build` → sem erro; `npm test` em 6 partes (`vitest run --shard=N/6 --maxWorkers=4`) → 392 arquivos, 4517 testes, 0 falhas
+- `npm run e2e -- e2e/cobrancas.spec.ts` → 2 passaram; `e2e:full` do spec → 6 passaram
+- Visual no Docker, sem `--update-snapshots`: `-g "cobranca-(cancelar|painel|registrar|estornar|renegociar)|ficha-aluno-financeiro"` → 28 passaram; `-g "cobrancas|cobranca-avulsa"` → 52 passaram
+- `mvnw verify` completo fica no CI; no CI anterior do PR (1042) foram 1510 ITs com só as duas falhas anotadas na correção
+
+Instáveis: `EmailServiceIT.concurrentRuns` — falhou 1 vez no CI do PR e passou local na correção e nesta rodada; fora do item (`mail/` não mudou).
+Achados obrigatórios: nenhum. Continuam as duas sugestões da rodada 1.
 
 ## Entrega
 
