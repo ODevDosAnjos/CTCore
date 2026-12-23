@@ -1,7 +1,7 @@
 # 927 — Teste instável: e2e comprovantes.spec.ts:76 falha 1 vez em 2 execuções
 
 Origem: issue #927. Branch: `item/927-e2e-comprovantes-instavel`.
-Tempos: especificar 8 (2 rodadas) · construir 50 · verificar 35 (regressão 30)
+Tempos: especificar 8 (2 rodadas) · construir 50 · verificar 35 (regressão 30) · entregar 14
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -92,3 +92,12 @@ Sugestões:
 - S2: `e2e/pedidos-aprovar.spec.ts` e `e2e/portal-pedidos.spec.ts` têm o mesmo clique em "Depois" com 3 s e `catch` (já anotado em "Construção").
 
 Resultado: OK.
+
+## 9. Entrega
+
+- O e2e `@critical` "gestão recusa e confirma comprovantes" passa a esperar a janela "Nova Modalidade" e a fechá-la pelo teclado, sem prazo próprio e sem engolir a falha. Só muda `frontend/e2e/comprovantes.spec.ts`.
+- Causas: (1) a janela podia abrir depois dos 3 s engolidos, no meio do passo seguinte; (2) clicar no X do aviso é clique fora e fecha a janela junto.
+- Verificação (rodada 1, OK): atraso temporário de 3,5 s e 4 s falha antes e passa depois; 20/20 com `--workers=1` e 20/20 com `--workers=4`; `lint`, `typecheck`, `build` e `test:estrutura` verdes. O e2e inteiro é do CI.
+- Limitação: `pedidos-aprovar.spec.ts` e `portal-pedidos.spec.ts` têm o mesmo clique com 3 s e `catch`, fora deste item.
+
+Closes #927
