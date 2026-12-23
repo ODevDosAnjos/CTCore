@@ -85,13 +85,13 @@ export interface StudentInput {
 // Espelha StudentRow e StudentList do OpenAPI (RF-ALU-01). CPF, e-mail, telefone, endereço e emergência nunca vêm na lista.
 export type StudentSeal = "INCOMPLETE_REGISTRATION" | "EMAIL_PROBLEM" | "BIRTHDAY_TODAY" | "NEW" | "SCHOLARSHIP" | "TERM_PENDING";
 export type EnrollmentStatus = "NONE" | "ACTIVE" | "FORMER";
-// Modalidade ativa na linha da lista (StudentRowModality); o nível é nulo até a graduação do aluno (D13).
+// Modalidade ativa na linha da lista (StudentRowModality); level é a faixa atual (issue 899), nula sem graduação ou com a graduação desligada.
 export interface StudentRowModality {
   id: string;
   unit: { id: string; name: string };
   modality: { id: string; name: string };
   primaryClass: { id: string; name: string };
-  level: { id: string; name: string } | null;
+  level: { id: string; name: string; color: string; secondaryColor: string | null; degree: number } | null;
 }
 // Lista simples de turma ou aula (StudentSimple): sem CPF, contato, valores nem selos.
 export interface StudentSimple {

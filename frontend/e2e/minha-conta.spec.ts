@@ -46,13 +46,14 @@ const ABAS = [
   ["notificacoes", "Notificações"],
   ["privacidade", "Privacidade"],
 ] as const;
+// #905, RF-POR-07: o Aluno e o Responsável têm também a aba Meus Dados, depois de Perfil.
+const ABAS_PORTAL = [ABAS[0], ["meus-dados", "Meus Dados"], ...ABAS.slice(1)] as const;
 
-for (const [area, email, conteudo] of [
-  ["gestão", "ana@exemplo.com", ["Meus Vínculos", "Sessões Ativas", "Sino da Gestão", "Baixar Meus Dados"]],
-  ["portal", "aluno@exemplo.com", ["Meus Vínculos", "Sessões Ativas", "Preferências de E-mail", "Baixar Meus Dados"]],
+for (const [area, email, abas, conteudo] of [
+  ["gestão", "ana@exemplo.com", ABAS, ["Meus Vínculos", "Sessões Ativas", "Sino da Gestão", "Baixar Meus Dados"]],
+  ["portal", "aluno@exemplo.com", ABAS_PORTAL, ["Meus Vínculos", "Dados Pessoais", "Sessões Ativas", "Preferências de E-mail", "Baixar Meus Dados"]],
 ] as const) {
   test(`Minha conta (${area}): as abas dentro da moldura, F5 e 360 px`, async ({ page }) => {
-    const abas = ABAS;
     await login(page, email);
     await page.getByRole("button", { name: /Menu da conta/i }).click();
     await page.getByRole("menuitem", { name: "Minha Conta" }).click();

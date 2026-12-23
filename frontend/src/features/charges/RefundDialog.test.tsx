@@ -21,7 +21,7 @@ const detail = (p: ChargePayment = payment()): ChargeDetail => ({
   },
   createdOn: "2026-12-01", toleranceDays: 0, composition: { plan: null, planCents: 15000, benefitType: null, benefitCents: 0, amountCents: 15000 },
   payer: { id: "s1", name: "Bruno Lima", kind: "STUDENT", email: null }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null,
-  renegotiatedBy: null, renegotiatedAt: null, payments: [p], refunds: [], reminders: [], actions: { cancel: false, renegotiate: false, registerPayment: false, sendReminder: false, refund: true },
+  renegotiatedBy: null, renegotiatedAt: null, payments: [p], refunds: [], reminders: [], actions: { cancel: false, renegotiate: false, registerPayment: false, refund: true },
 });
 
 function setup(d = detail(), reply: () => Response = () => HttpResponse.json(d)) {

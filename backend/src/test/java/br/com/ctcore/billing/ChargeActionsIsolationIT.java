@@ -71,6 +71,7 @@ class ChargeActionsIsolationIT extends ChargeActionsBase {
         UUID inB = open(b, student(b), 1000);
         var coordinatorA = account(a, Role.COORDINATOR);
         UUID inA = open(a, student(a), 1000);
+        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, created_at) values (?, ?, ?, 'CHARGE_CREATED', 'EMAIL', 'SENT', now())", UUID.randomUUID(), b.orgId(), inB);
         assertThat(attempt(inB, coordinatorA)).containsExactly(404, 404, 404);
         assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(inA, inB), null, LocalDate.now().plusDays(5).toString(), 1, "DUE_DATE_CHANGE"), coordinatorA).getStatus())
                 .isEqualTo(404);
@@ -82,6 +83,8 @@ class ChargeActionsIsolationIT extends ChargeActionsBase {
         try (var ignored = OrganizationContext.open(coordinatorA)) {
             long rows = transactions.execute(() -> jdbc.sql("select count(*) from charge where id = :id").param("id", inB).query(Long.class).single());
             assertThat(rows).isZero();
+            long notices = transactions.execute(() -> jdbc.sql("select count(*) from charge_reminder where charge_id = :id").param("id", inB).query(Long.class).single());
+            assertThat(notices).isZero();
             assertThat(transactions.execute(() -> jdbc.sql("update charge set status = 'CANCELED' where id = :id").param("id", inB).update())).isZero();
         }
         var principal = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, Set.of(a.unitId()));

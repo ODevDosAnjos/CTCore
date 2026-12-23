@@ -1,12 +1,8 @@
 // R10 (RNF-57): texto que ainda cita função de fora da 1.0 porque a tela inteira sai em outra issue.
 // Uma linha por chave, com o motivo e a issue que remove. A lista só diminui.
 const U921 = "#921: Divulgação e Nome curto saem das telas de Unidade";
-const C920 = "#920: Configurações › Visão geral e Termos sem versão saem da tela";
 
 export const funcoesFora1Excecoes: Record<string, string> = {
-  "terms.history.emptyText": C920,
-  "settingsOverview.rows.directory": C920,
-  "settingsOverview.rows.trialLimit": C920,
   "units.shortName": U921,
   "units.adjust": U921,
   "units.new.shortName": U921,

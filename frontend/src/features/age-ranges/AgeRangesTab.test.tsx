@@ -180,6 +180,7 @@ describe("AgeRangesTab", () => {
     await user.click(screen.getByRole("button", { name: /^Editar Juvenil$/i }));
     const dialog = await screen.findByRole("dialog", { name: /^Editar Faixa Etária$/i });
     expect(within(dialog).getByLabelText("Idade Máxima (Opcional)")).toHaveValue("17");
+    for (const label of ["Idade Mínima", "Idade Máxima (Opcional)"]) expect(within(dialog).getByLabelText(label)).toHaveClass("text-center"); // 920 CA6
     const name = within(dialog).getByLabelText("Nome da Faixa");
     await user.clear(name);
     await user.type(name, "Teen");

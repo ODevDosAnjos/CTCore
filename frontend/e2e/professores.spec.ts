@@ -263,3 +263,22 @@ test("Ficha e Novo professor a 360 px sem rolagem lateral", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Cancelar" })).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });
+
+// RN-PRO-10 (issue 926): o cartão Remuneração no cadastro, dentro da moldura e sem rolagem lateral a 360 px.
+test("@critical Coordenador informa a remuneração do professor", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/professores/00000000-0000-0000-0000-000000000501/editar");
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await page.getByRole("radio", { name: "Valor Fixo Mensal" }).check();
+  await page.getByLabel("Unidade que Paga *").selectOption({ label: "Unidade Centro" });
+  await page.getByLabel("Dia do Vencimento *").fill("15");
+  await page.getByLabel("Valor Mensal *").fill("180000");
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
+});

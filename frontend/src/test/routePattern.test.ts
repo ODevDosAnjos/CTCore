@@ -41,7 +41,7 @@ describe("RNF-56: padrão de rotas", () => {
 
   it("CA6: as abas do portal têm rota", () => {
     const hrefs = portalTabs.map((tab) => routeById(tab.routeId).path);
-    expect(hrefs.length).toBe(7);
+    expect(hrefs.length).toBe(6);
     expect(hrefs.flatMap(semRota)).toEqual([]);
   });
 

@@ -1,4 +1,4 @@
-import { longDate, methodRows, registrarRows, shiftDay } from "./receiptRows";
+import { longDate, methodRows, registrarRows } from "./receiptRows";
 
 const m = (method: string, count: number, totalCents: number, feePassedCents = 0) => ({ method, count, totalCents, feePassedCents });
 
@@ -24,6 +24,5 @@ describe("receiptRows (RF-COB-08, D2)", () => {
 
   it("data por extenso em português, sem -feira", () => {
     expect(longDate("2026-10-08")).toBe("Quinta, 8 de outubro de 2026");
-    expect(shiftDay("2026-10-01", -1)).toBe("2026-09-30");
   });
 });

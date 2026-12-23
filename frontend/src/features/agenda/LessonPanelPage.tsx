@@ -17,7 +17,7 @@ import { br, hourLabel, weekday } from "./agendaDates";
 import { CancelLessonDialog } from "./CancelLessonDialog";
 import { CorrectTeacherDialog } from "./CorrectTeacherDialog";
 import { EditLessonDialog, type EditSaved } from "./EditLessonDialog";
-import { cancelReasonText, lessonName } from "./LessonCard";
+import { cancelReasonText, lessonName } from "./lessonText";
 import { useLesson, type LessonDetail } from "./useLesson";
 import { teachAnyway } from "./useLessonActions";
 import { ApiError } from "@/lib/api";

@@ -29,7 +29,7 @@ export const MATRIX: MatrixRow[] = [
   row("agendaEdit", "AGENDA_EDIT", "operation", ["FULL/ALL", "FULL/UNITS", "FULL/CLASSES#1"]),
   row("noClassDays", "NO_CLASS_DAYS", "operation"),
   row("graduation", "GRADUATION", "students", ["FULL/ALL", "FULL/UNITS", "READ/CLASSES"]),
-  row("announcements", "ANNOUNCEMENTS", "communication", ["FULL/ALL", "FULL/UNITS", "FULL/CLASSES#0"]),
+  row("announcements", "ANNOUNCEMENTS", "communication", ["FULL/ALL", "FULL/UNITS", "NONE"]),
   row("trial", "TRIAL_CLASSES", "students", ["FULL/ALL", "FULL/UNITS", "READ/CLASSES#3"]),
   row("teachers", "TEACHERS", "people"),
   row("staffUsers", "STAFF_USERS", "people", COORD_ONLY),
@@ -59,8 +59,8 @@ export function sealOf(grant: string): Seal {
   return "none";
 }
 
-/** Chave da unidade de que a célula depende (`#n` é o índice em TEACHER_KEYS), ou null. */
+/** Chave da unidade de que a célula depende (`#n` é a posição em teacher_permissions do servidor; a 0 está reservada desde a issue 904, por isso n - 1 em TEACHER_KEYS), ou null. */
 export function teacherKeyOf(grant: string): TeacherKey | null {
   const n = /#(\d+)$/.exec(grant)?.[1];
-  return n === undefined ? null : (TEACHER_KEYS[Number(n)] ?? null);
+  return n === undefined ? null : (TEACHER_KEYS[Number(n) - 1] ?? null);
 }

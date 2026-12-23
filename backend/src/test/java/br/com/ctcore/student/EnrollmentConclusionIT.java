@@ -443,15 +443,15 @@ class EnrollmentConclusionIT extends OrganizationBase {
         assertThat(mails).hasSize(1);
         assertThat(mails.get(0).get("subject")).isEqualTo("Boas-vindas à " + unit);
 
-        // texto próprio da organização
+        // texto próprio salvo antes não vale mais (issue 920, D1)
         adminJdbc().update("insert into text_model (id, organization_id, key, subject, body, updated_by_account_id) values (?, ?, 'WELCOME', 'Oi {nome}', 'Corpo {unidade}', ?)",
                 UUID.randomUUID(), t.orgId(), c.accountId());
         var minor = student(t, null, LocalDate.now().minusYears(10));
         br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
         br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, false);
         ok(post(minor, "conclude", body(modality(o, 10)), c), 201);
-        var own = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email like 'gen-%'");
-        assertThat(own).hasSize(2).allSatisfy(m -> assertThat(m.get("subject")).isEqualTo("Oi Responsável"));
+        var guardians = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email like 'gen-%'");
+        assertThat(guardians).hasSize(2).allSatisfy(m -> assertThat(m.get("subject")).isEqualTo("Boas-vindas à " + unit));
 
         // falha no envio do convite: nenhuma boas-vindas e a matrícula fica
         doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any());

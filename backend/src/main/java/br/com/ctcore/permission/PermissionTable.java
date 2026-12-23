@@ -15,9 +15,12 @@ public final class PermissionTable {
     private static final Grant ALL_FULL = new Grant(FULL, Scope.ALL), UNIT_FULL = new Grant(FULL, Scope.UNITS), CLASS_FULL = new Grant(FULL, Scope.CLASSES);
     private static final Grant ALL_READ = new Grant(READ, Scope.ALL), CLASS_READ = new Grant(READ, Scope.CLASSES);
     private static final Map<Role, Map<Permission, Grant>> TABLE = new EnumMap<>(Role.class);
-    /** Índice da permissão do Professor em unit_settings.teacher_permissions (D3); as demais linhas não dependem dela. */
+    /**
+     * Índice da permissão do Professor em unit_settings.teacher_permissions (D3); as demais linhas não dependem dela.
+     * A posição 0 (antes "comunicados") está reservada e sem efeito desde a issue 904 (RN-COM-01): o servidor grava sempre false nela.
+     */
     private static final Map<Permission, Integer> TEACHER_FLAG = Map.of(
-            ANNOUNCEMENTS, 0, AGENDA_EDIT, 1, STUDENT_CONTACTS, 2, TRIAL_CLASSES, 3, STUDENT_RECORD, 4);
+            AGENDA_EDIT, 1, STUDENT_CONTACTS, 2, TRIAL_CLASSES, 3, STUDENT_RECORD, 4);
 
     static {
         for (Role r : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR, Role.TEACHER}) {
@@ -38,7 +41,7 @@ public final class PermissionTable {
         row(AGENDA_EDIT, ALL_FULL, UNIT_FULL, CLASS_FULL);
         row(NO_CLASS_DAYS, ALL_FULL, UNIT_FULL, Grant.NONE);
         row(GRADUATION, ALL_FULL, UNIT_FULL, CLASS_READ);
-        row(ANNOUNCEMENTS, ALL_FULL, UNIT_FULL, CLASS_FULL);
+        row(ANNOUNCEMENTS, ALL_FULL, UNIT_FULL, Grant.NONE);
         row(TRIAL_CLASSES, ALL_FULL, UNIT_FULL, CLASS_READ);
         row(TEACHERS, ALL_FULL, UNIT_FULL, Grant.NONE);
         row(STAFF_USERS, ALL_FULL, Grant.NONE, Grant.NONE);

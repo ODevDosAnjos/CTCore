@@ -26,6 +26,8 @@ class StudentListEnrollmentIT extends OrganizationBase {
 
     @AfterEach
     void clean() {
+        adminJdbc().update("delete from student_graduation");
+        adminJdbc().update("delete from graduation_level");
         EnrollmentFixtures.clean(adminJdbc());
     }
 
@@ -136,6 +138,53 @@ class StudentListEnrollmentIT extends OrganizationBase {
         assertThat(get("?classId=" + UUID.randomUUID(), c).getStatus()).isEqualTo(404);
         assertThat(get("?unitId=" + other.unitId(), c).getStatus()).isEqualTo(404);
         assertThat(get("?status=OUTRO", c).getStatus()).isEqualTo(400);
+    }
+
+    private UUID level(Tenant t, UUID modality, String name, int position) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into graduation_level (id, organization_id, modality_id, position, name, color, secondary_color, max_degree, kids) values (?, ?, ?, ?, ?, '#112233', ?, 4, false)",
+                id, t.orgId(), modality, position, name, position == 1 ? "#445566" : null);
+        return id;
+    }
+
+    private void graduate(Tenant t, UUID student, UUID modality, UUID level, int degree, String date, boolean corrected, UUID account) {
+        adminJdbc().update("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, has_proof, registered_by_account_id, corrected) "
+                + "values (?, ?, ?, ?, ?, ?, date '" + date + "', false, false, ?, ?)", UUID.randomUUID(), t.orgId(), student, modality, level, degree, account, corrected);
+    }
+
+    @Test
+    @DisplayName("CA7 (#899, R6): level traz a faixa atual (nível, cores e grau) da graduação mais recente não corrigida; sem graduação, corrigida só ou graduação desligada: nulo")
+    void currentBelt() throws Exception {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID acc = admin(t).accountId();
+        UUID ana = student(t, t.unitId(), "Ana"), bia = student(t, t.unitId(), "Bia");
+        var jiu = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), ana, t.unitId(), "ACTIVE", 0, null);
+        var judo = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), ana, t.unitId(), "ACTIVE", 1, null);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), bia, t.unitId(), "ACTIVE", 0, null);
+        UUID jm = adminJdbc().queryForObject("select modality_id from enrollment_modality where id = ?", UUID.class, jiu.row());
+        UUID dm = adminJdbc().queryForObject("select modality_id from enrollment_modality where id = ?", UUID.class, judo.row());
+        UUID white = level(t, jm, "Branca", 0), blue = level(t, jm, "Azul", 1), purple = level(t, jm, "Roxa", 2), dmLevel = level(t, dm, "Amarela", 0);
+        adminJdbc().update("update organization_modality set graduation_enabled = true where organization_id = ? and modality_id = ?", t.orgId(), jm);
+        graduate(t, ana, jm, white, 0, "2024-01-10", false, acc);
+        graduate(t, ana, jm, blue, 2, "2025-03-10", false, acc);
+        graduate(t, ana, jm, purple, 1, "2026-01-10", true, acc);
+        graduate(t, ana, dm, dmLevel, 1, "2025-03-10", false, acc);
+
+        JsonNode b = body("", c);
+        for (JsonNode m : item(b, "Ana").get("modalities")) {
+            if (m.get("modality").get("id").asText().equals(jm.toString())) {
+                JsonNode l = m.get("level");
+                assertThat(l.get("name").asText()).isEqualTo("Azul");
+                assertThat(l.get("color").asText()).isEqualTo("#112233");
+                assertThat(l.get("secondaryColor").asText()).isEqualTo("#445566");
+                assertThat(l.get("degree").asInt()).isEqualTo(2);
+                assertThat(l.get("id").asText()).isEqualTo(blue.toString());
+            } else {
+                assertThat(m.get("level").isNull()).as("graduação desligada").isTrue();
+            }
+        }
+        assertThat(item(b, "Bia").get("modalities").get(0).get("level").isNull()).isTrue();
     }
 
     @Test

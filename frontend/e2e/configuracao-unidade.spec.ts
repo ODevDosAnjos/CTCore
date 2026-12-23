@@ -178,7 +178,10 @@ test("@critical tabela de permissões: selos, estado das chaves e volta à aba P
   const ficha = page.getByRole("row", { name: /^Alunos: abrir a ficha/i });
   await expect(ficha.getByText("Tudo", { exact: true })).toBeVisible();
   await expect(ficha.getByRole("link", { name: "Desligada Nesta Unidade" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /^Comunicados/ }).getByRole("link", { name: "Ligada Nesta Unidade" })).toBeVisible();
+  // issue 904: comunicados deixou de ser chave da unidade, então a linha não tem selo nem link de estado
+  const comunicados = page.getByRole("row", { name: /^Comunicados/ });
+  await expect(comunicados).toBeVisible();
+  await expect(comunicados.getByRole("link")).toHaveCount(0);
 
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.getByRole("heading", { name: "Alunos", level: 2 })).toBeVisible();

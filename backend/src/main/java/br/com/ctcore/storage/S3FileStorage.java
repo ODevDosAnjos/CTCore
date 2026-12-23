@@ -2,6 +2,7 @@ package br.com.ctcore.storage;
 
 import br.com.ctcore.isolation.OrganizationContext;
 import java.net.URI;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
@@ -104,6 +105,14 @@ public class S3FileStorage implements FileStorage {
         var key = key(name);
         requireExists(key, name);
         return presign(key);
+    }
+
+    @Override
+    public List<String> list(String prefix) {
+        var full = key(prefix);
+        int folder = full.length() - prefix.length();
+        return client.listObjectsV2Paginator(b -> b.bucket(props.getBucket()).prefix(full)).contents().stream()
+                .map(o -> o.key().substring(folder)).toList();
     }
 
     @Override

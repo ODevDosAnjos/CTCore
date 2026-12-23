@@ -23,16 +23,17 @@ const valid = { targetKind: "CLASS", classId: CLASS, type: "GENERAL", title: "Av
 const fieldOf = async (res: Response) => ((await res.json()).fields as { field: string }[])[0]?.field;
 
 describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => {
-  it("o contrato declara as quatro rotas novas e o código do limite", () => {
+  it("o contrato declara as três rotas e o código do limite, sem rota de imagem", () => {
     expect(Object.keys(openapi.paths["/announcements/targets"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
     expect(Object.keys(openapi.paths["/announcements/preview"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "403", "404"]));
     expect(Object.keys(openapi.paths["/announcements"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "403", "404", "409"]));
-    expect(Object.keys(openapi.paths["/announcements/image"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "403"]));
+    expect(Object.keys(openapi.paths)).not.toContain("/announcements/image");
+    expect(Object.keys(openapi.components.schemas.AnnouncementDraft.properties)).not.toContain("imageName");
     expect(openapi.components.schemas.Error.properties.code.enum).toContain("ANNOUNCEMENT_DAILY_LIMIT");
   });
 
-  it("sem sessão 401; Aluno 403 nas quatro rotas", async () => {
-    for (const [method, path] of [["GET", "/announcements/targets"], ["POST", "/announcements/preview"], ["POST", "/announcements"], ["POST", "/announcements/image"]]) {
+  it("sem sessão 401; Aluno 403 nas três rotas", async () => {
+    for (const [method, path] of [["GET", "/announcements/targets"], ["POST", "/announcements/preview"], ["POST", "/announcements"]]) {
       expect((await fetch(`/api/v1${path}`, { method, headers: json })).status, path).toBe(401);
     }
     await login("varios@exemplo.com", STUDENT_LINK);
@@ -41,7 +42,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect((await post("/announcements", valid)).status).toBe(403);
   });
 
-  it("destinos: o Coordenador vê tudo; o Administrador, a unidade dele; o Professor, só as turmas dele", async () => {
+  it("destinos: o Coordenador vê tudo; o Administrador, a unidade dele; o Professor não acessa (403, issue 904)", async () => {
     await login("ana@exemplo.com");
     const all = await (await get("/announcements/targets")).json();
     expect(all.organization).toBe(true);
@@ -55,9 +56,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect(admin.organization).toBe(false);
     expect(admin.units).toHaveLength(1);
     await login("varios@exemplo.com", TEACHER_LINK);
-    const teacher = await (await get("/announcements/targets")).json();
-    expect(teacher).toMatchObject({ units: [], modalities: [], organization: false });
-    expect(teacher.classes.map((c: { id: string }) => c.id)).toEqual([CLASS]);
+    expect((await get("/announcements/targets")).status).toBe(403);
   });
 
   it("prévia: conta pessoas e canais, PUSH e WhatsApp 400, outro destino 404 e turma desativada 400", async () => {
@@ -100,18 +99,18 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
       [{ channels: ["PUSH"] }, "channels"],
       [{ pinnedUntil: "2020-01-01" }, "pinnedUntil"],
       [{ sendAt: "2020-01-01T10:00:00Z" }, "sendAt"],
-      [{ imageName: "../segredo.png" }, "imageName"],
+      [{ imageName: "announcement-ab12.png" }, "imageName"],
     ];
     for (const [over, field] of cases) {
       const res = await post("/announcements", { ...valid, ...over });
       expect([res.status, await fieldOf(res)], JSON.stringify(over)).toEqual([400, field]);
     }
-    expect((await post("/announcements", { ...valid, body: "[ok](https://exemplo.test)", imageName: "announcement-ab12.png" })).status).toBe(201);
+    expect((await post("/announcements", { ...valid, body: "[ok](https://exemplo.test)" })).status).toBe(201);
   });
 
-  it("alcance: o Professor só envia à turma dele; o Administrador não envia a todas as unidades nem a outra unidade", async () => {
+  it("alcance: o Professor não envia (403); o Administrador não envia a todas as unidades nem a outra unidade", async () => {
     await login("varios@exemplo.com", TEACHER_LINK);
-    expect((await post("/announcements", valid)).status).toBe(201);
+    expect((await post("/announcements", valid)).status).toBe(403);
     expect((await post("/announcements", { ...valid, classId: OTHER_CLASS })).status).toBe(403);
     expect((await post("/announcements", { ...valid, targetKind: "UNIT", unitId: UNIT })).status).toBe(403);
     expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(403);
@@ -134,28 +133,6 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(201);
   });
 
-  it("imagem: aceita uma imagem e recusa vazio, grande ou outro tipo", async () => {
-    await login("ana@exemplo.com");
-    // FormData e File do jsdom não passam pelo fetch do Node; o corpo multipart vai montado à mão (como no teste da logo).
-    const send = (type: string, size: number) =>
-      fetch("/api/v1/announcements/image", {
-        method: "POST",
-        headers: { "Content-Type": "multipart/form-data; boundary=x" },
-        body: `--x
-Content-Disposition: form-data; name="file"; filename="a.bin"
-Content-Type: ${type}
-
-${"a".repeat(size)}
---x--
-`,
-      });
-    const ok = await send("image/png", 10);
-    expect(ok.status).toBe(200);
-    expect(await ok.json()).toMatchObject({ name: expect.stringMatching(/^announcement-.+.png$/), url: expect.any(String) });
-    for (const res of [await send("image/png", 0), await send("text/plain", 10), await send("image/png", 5 * 1024 * 1024 + 1)]) {
-      expect([res.status, await fieldOf(res)]).toEqual([400, "file"]);
-    }
-  });
 });
 
 describe("comunicados x OpenAPI (issue 658): tipos novos e janela do agendamento", () => {

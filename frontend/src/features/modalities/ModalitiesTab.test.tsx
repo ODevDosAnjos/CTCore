@@ -147,7 +147,8 @@ describe("ModalitiesTab", () => {
     expect(names("Disponíveis para Ativar")).toEqual(["Judô", "Jiu-Jitsu"]);
     expect(within(block("Disponíveis para Ativar")).getAllByText("Catálogo ctcore")).toHaveLength(2);
     expect(screen.queryByText(/Variações como No-Gi, Kids ou Competição ficam no nome da turma\./)).toBeNull();
-    expect(screen.getByRole("button", { name: /^Não Achei Minha Modalidade$/i })).toBeInTheDocument();
+    // 920 CA6: o pedido fica abaixo de "Disponíveis"
+    expect(block("Disponíveis para Ativar").compareDocumentPosition(screen.getByRole("button", { name: /^Não Achei Minha Modalidade$/i }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await user.click(within(block("Disponíveis para Ativar")).getByRole("button", { name: /Ativar\s*Judô/ }));
     await waitFor(() => expect(names("Suas Modalidades")).toEqual(["Boxe", "Judô"]));
     expect(names("Disponíveis para Ativar")).toEqual(["Jiu-Jitsu"]);

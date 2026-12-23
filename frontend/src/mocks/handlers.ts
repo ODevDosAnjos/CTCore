@@ -164,6 +164,7 @@ const seedScenarios = () => {
   mockStudents = [...mockStudents, ...a.students];
   Object.assign(guardianCpfs, a.guardianCpfs);
   Object.assign(mockEnrollments, a.enrollments);
+  for (const [student, modality, level, degree] of a.belts) scenarioBelts.set(`${student}:${modality}`, { level, degree });
   for (const id of a.aceitos) portalAccepted.set(id, `${dayShift(-30)}T12:00:00.000Z`);
   units = [...units, a.sul];
   mockPlans = [...mockPlans, a.planSul];
@@ -189,6 +190,7 @@ const seedScenarios = () => {
   const l = listasCenario({ centro: ADMIN_UNIT, norte: UNIT_NORTE, sul: a.sul.id, modalities: modalityCatalog, teachers: { ana: TEACHER_ANA, joao: TEACHER_JOAO }, accountId: session.account.id, classJudoInfantil: "00000000-0000-0000-0000-000000000602", dayShift });
   for (const [id, edit] of l.lessonEdits) lessonEdits.set(id, edit);
   mockAdhoc = [...mockAdhoc, ...l.adhoc];
+  mockEvents = [...mockEvents, ...l.events];
   mockTeachers = [...mockTeachers, ...l.teachers];
   Object.assign(teacherContacts, l.contacts);
   staff = [...staff, ...l.staff];
@@ -279,9 +281,10 @@ export const resetMockSession = () => {
   lessonEdits.clear();
   mockAdhoc = [];
   mockNoClassDays = [];
-  mockSkippedNotices.clear();
+  mockEvents = [];
   mockTaughtAnyway.clear();
   teacherContacts = initialTeacherContacts();
+  teacherPays = {};
   teacherResends = 0;
   teacherRemoved = {};
   mockStudents = initialStudents();
@@ -304,12 +307,12 @@ export const resetMockSession = () => {
   activeModalities.clear();
   unitModalities.clear();
   graduations.clear();
+  scenarioBelts.clear();
   mockGraduationRecords = [];
   correctedSeeds.clear();
   modalityRequests = [];
   ageRanges = initialAgeRanges();
   termsVersions = { ENROLLMENT: [], IMAGE_USE: [] };
-  textCustoms = {};
   mockNotifications = initialNotifications();
   notificationReceiveAll = false;
   portalAccepted.clear();
@@ -341,7 +344,6 @@ const initialOrganization = {
 // RF-ORG-01: faixas das regras da organização (as mesmas do servidor).
 const ruleRanges: [string, number, number][] = [
   ["deactivationDays", 15, 90],
-  ["formerStudentRetentionMonths", 1, 60],
   ["trialRetentionMonths", 1, 60],
 ];
 // RNF-15: If-Match com a versão lida; ausente ou não numérico é 428, versão diferente da atual é 409.
@@ -447,7 +449,7 @@ let ageRanges = initialAgeRanges();
 // Termos da organização (RF-MAT-05), em memória: sem publicação vale o texto padrão como versão 0. Texto igual ao atual ou fora de 20 a 20000 é 400.
 type MockTermsVersion = { version: number; body: string; reaccept: boolean; publishedAt: string | null; publishedBy: string | null; acceptances: number };
 const TERMS_TEMPLATES: Record<string, string> = {
-  ENROLLMENT: "TERMO DE MATRÍCULA\n\nUnidade: {unidade}\nRazão social: {razao_social}\nCNPJ ou CPF: {cnpj}\nEndereço: {endereco}\n\nAo matricular-se, o aluno declara conhecer e aceitar o regulamento da academia.",
+  ENROLLMENT: "TERMO DE MATRÍCULA\n\nAo matricular-se, o aluno declara conhecer e aceitar o regulamento da academia.",
   IMAGE_USE: "TERMO DE USO DE IMAGEM\n\nO aluno autoriza o uso de fotos e vídeos das aulas nos canais da academia.",
 };
 let termsVersions: Record<string, MockTermsVersion[]> = { ENROLLMENT: [], IMAGE_USE: [] };
@@ -463,60 +465,31 @@ const termUnit = (id: string) => {
   const [legalName, document] = u.cnpj ? [u.legalName, u.cnpj] : [subscriptionBilling.holderName, subscriptionBilling.holderDocument];
   const cep = u.postalCode?.replace(/^(\d{5})(\d{3})$/, "$1-$2");
   const raw = [u.name, legalName ?? "", formatDocument(document ?? ""), [u.address, u.city, cep && `CEP ${cep}`].filter(Boolean).join(", ")];
+  const values: Record<string, string> = Object.fromEntries(TERM_FIELDS.map((f, i) => [f, raw[i] || "não informado"]));
   return {
     id,
     name: u.name,
-    values: Object.fromEntries(TERM_FIELDS.map((f, i) => [f, raw[i] || "não informado"])),
+    values,
+    header: `Unidade: ${values.unidade}\nRazão social: ${values.razao_social}\nCNPJ ou CPF: ${values.cnpj}\nEndereço: ${values.endereco}`,
     missing: TERM_FIELDS.filter((_, i) => !raw[i]),
   };
 };
-const fillTerm = (text: string, unitId: string) => {
-  const { values } = termUnit(unitId);
-  return text.replace(/\{([a-z_]+)\}/g, (all, f: string) => (Object.hasOwn(values, f) ? values[f] : all));
-};
-const termFieldsError = (text: string) => {
-  if ([...text.matchAll(/\{([^{}]*)}/g)].some((m) => !TERM_FIELDS.includes(m[1]))) return "campo automático desconhecido";
-  return /[{}]/.test(text.replace(/\{[^{}]*}/g, "")) ? "chave { } sem fecho" : null;
-};
-// Textos dos modelos de e-mail (RF-COM-03, #83), em memória: sem texto próprio vale o da plataforma. Mesmas validações do servidor.
-type MockTextModel = { group: string; fields: string[]; subject: string; body: string };
-const REMINDER_FIELDS = ["nome", "valor", "vencimento", "unidade", "descricao", "link_pagamento"];
-const TEXT_MODELS: Record<string, MockTextModel> = {
-  REMINDER_BEFORE: { group: "REMINDERS", fields: REMINDER_FIELDS, subject: "Lembrete: sua cobrança vence em breve", body: "Lembrete de cobrança: {descricao}, no valor de {valor}, com vencimento em {vencimento}." },
-  REMINDER_DUE: { group: "REMINDERS", fields: REMINDER_FIELDS, subject: "Lembrete: sua cobrança vence hoje", body: "Sua cobrança vence hoje: {descricao}, no valor de {valor}, com vencimento em {vencimento}." },
-  REMINDER_OVERDUE: { group: "REMINDERS", fields: REMINDER_FIELDS, subject: "Lembrete: você tem uma cobrança em atraso", body: "Há uma cobrança em atraso: {descricao}, no valor de {valor}, com vencimento em {vencimento}. Procure a academia para regularizar." },
-  WELCOME: { group: "WELCOME", fields: ["nome", "unidade"], subject: "Bem-vindo(a) à {unidade}", body: "Olá, {nome}! Seja bem-vindo(a) à {unidade}. Estamos felizes em ter você com a gente." },
-  ANNOUNCEMENT_CANCELED_CLASS: { group: "ANNOUNCEMENTS", fields: ["unidade", "turma", "data", "horario"], subject: "Aula cancelada", body: "A aula de {turma} do dia {data}, às {horario}, foi cancelada. Avisaremos quando houver reposição." },
-  ANNOUNCEMENT_TEACHER_CHANGE: { group: "ANNOUNCEMENTS", fields: ["unidade", "turma", "data"], subject: "Troca de professor", body: "A aula de {turma} terá outro professor a partir de {data}." },
-  ANNOUNCEMENT_SCHEDULE_CHANGE: { group: "ANNOUNCEMENTS", fields: ["unidade", "turma", "data", "horario"], subject: "Mudança de horário", body: "A aula de {turma} muda de horário a partir de {data}. O novo horário é {horario}." },
-  ANNOUNCEMENT_NO_CLASS_DAY: { group: "ANNOUNCEMENTS", fields: ["unidade", "periodo", "motivo"], subject: "Dia sem aula", body: "Não haverá aula em {periodo}: {motivo}." },
-  ANNOUNCEMENT_GENERAL: { group: "ANNOUNCEMENTS", fields: ["unidade"], subject: "Aviso geral", body: "" },
-};
-type MockTextCustom = { subject: string; body: string; updatedAt: string; updatedBy: string };
-let textCustoms: Record<string, MockTextCustom> = {};
-const textItem = (key: string) => {
-  const m = TEXT_MODELS[key];
-  const c = textCustoms[key];
-  return {
-    key,
-    group: m.group,
-    fields: m.fields,
-    platform: { subject: m.subject, body: m.body },
-    custom: c ? { subject: c.subject, body: c.body } : null,
-    updatedAt: c?.updatedAt ?? null,
-    updatedBy: c?.updatedBy ?? null,
-  };
-};
-const checkText = (key: string, field: "subject" | "body", text: string, max: number): Response | null => {
-  const bad = (message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
-  if (!text) return bad("obrigatório");
-  if (text.length > max) return bad(`no máximo ${max} caracteres`);
-  for (const m of text.matchAll(/\{([^{}]*)\}/g)) if (!TEXT_MODELS[key].fields.includes(m[1])) return bad(`campo automático desconhecido: {${m[1]}}`);
-  if (/[{}]/.test(text.replace(/\{[^{}]*\}/g, ""))) return bad("chave { } sem fecho");
-  if (field === "body" && TEXT_MODELS[key].group === "ANNOUNCEMENTS") {
-    for (const l of text.matchAll(/\[[^\]]*\]\(([^)\s]*)\)/g)) if (!/^https?:\/\//i.test(l[1])) return bad("o link precisa começar com http:// ou https://");
-  }
-  return null;
+// Textos publicados com campos: a linha que é só rótulo + campo sai (o cabeçalho já a traz); o campo solto vira o nome comum.
+const FIELD_LINE = /^[ \t]*(?:[^{}:\r\n]{1,40}:[ \t]*)?\{(?:unidade|razao_social|cnpj|endereco)\}[ \t]*[.;]?[ \t]*(?:\r?\n|$)/gm;
+const TERM_NOUNS: Record<string, string> = { unidade: "unidade", razao_social: "contratante", cnpj: "CNPJ do contratante", endereco: "endereço do contratante" };
+const fillTerm = (text: string, values: Record<string, string>) =>
+  text.includes("{")
+    ? text.replace(FIELD_LINE, "").replace(/(\r?\n){3,}/g, "\n\n").trim().replace(/\{([a-z_]+)\}/g, (all, f: string) => (Object.hasOwn(values, f) ? values[f] : all))
+    : text;
+// Textos iniciais dos comunicados (RF-COM-02, RN-COM-12): os da plataforma, iguais para todas as organizações.
+const ANNOUNCEMENT_TEMPLATES: Record<string, { title: string; body: string }> = {
+  CANCELED_CLASS: { title: "Aula cancelada", body: "A aula de {turma} do dia {data}, às {horario}, foi cancelada. Avisaremos quando houver reposição." },
+  TEACHER_CHANGE: { title: "Troca de professor", body: "A aula de {turma} terá outro professor a partir de {data}." },
+  SCHEDULE_CHANGE: { title: "Mudança de horário", body: "A aula de {turma} muda de horário a partir de {data}. O novo horário é {horario}." },
+  NO_CLASS_DAY: { title: "Dia sem aula", body: "Não haverá aula em {periodo}: {motivo}." },
+  GENERAL: { title: "Aviso geral", body: "" },
+  EXTRA_CLASS: { title: "Aula avulsa", body: "Teremos uma aula avulsa de {turma} no dia {data}, às {horario}." },
+  OTHER: { title: "", body: "" },
 };
 // "Usada em" (RF-MOD-04): turmas da faixa, ativas ou não; até dois nomes em ordem. Última alteração fixa do simulado (RF-ORG-08).
 const usedIn = (r: MockAgeRange) => {
@@ -920,7 +893,7 @@ const defaultUnitSettings = () => ({
   remindersEnabled: true,
   remindersHour: 9,
   trialLimit: 2,
-  teacherPermissions: { announcements: true, agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: false },
+  teacherPermissions: { agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: false },
   directoryEnabled: false,
   trialLinkEnabled: true,
   selfRegistrationLinkEnabled: true,
@@ -1080,7 +1053,7 @@ const teacherDetail = (t: MockTeacher) => {
     .filter((c) => c.status === "ACTIVE" && (c.head === id || c.assistants.includes(id)))
     .map((c) => ({ id: c.id, name: c.name, role: c.head === id ? "HEAD" : "ASSISTANT", modalityId: c.modalityId, unitName: units.find((u) => u.id === c.unitId)?.name ?? "", schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })) }));
   // Último acesso fixo para quem tem conta ativa; o simulado não gera aulas, então substituições e próximas aulas vêm vazias.
-  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, management: teacherManagement(t) };
+  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
 };
 // RN-ACE-27: o vínculo de Administrador da mesma conta é a linha de /users com o e-mail do cadastro (aberta: PENDING ou ACTIVE).
 const adminRowOf = (t: MockTeacher) => {
@@ -1159,6 +1132,7 @@ const TEACHER_HOME_ROSTER = [
   { id: "00000000-0000-0000-0000-0000000009a2", name: "Bruno Lima" },
   { id: "00000000-0000-0000-0000-0000000009a3", name: "Carla Dias" },
   { id: "00000000-0000-0000-0000-0000000009a4", name: "Diego Rocha" },
+  { id: "00000000-0000-0000-0000-0000000009a5", name: "Elisa Nunes" },
 ];
 const TEACHER_JOAO = "00000000-0000-0000-0000-000000000502";
 const TEACHER_MARCOS = "00000000-0000-0000-0000-000000000503";
@@ -1224,10 +1198,24 @@ let mockAdhoc: MockAdhoc[] = [];
 // RF-AGE-05: dias sem aula lançados no simulado. As aulas deles não têm linha própria: nascem canceladas pelo dia que as cobre (como o gerador do servidor).
 type MockDay = { id: string; unitId: string; startsOn: string; endsOn: string; reason: string; reasonCode?: string; reasonText?: string | null; origin: "COORDINATOR" | "UNIT"; classIds: string[]; noticeMode: string; noticeAt: string | null; batchId?: string; sentAt?: string; createdBy?: { id: string; name: string } | null };
 // RN-AGE-09 (issue 657): feriados nacionais automáticos em toda unidade, como o servidor: cancelam as aulas de turma dos próximos 56 dias
-// e o aviso sai 7 dias antes, às 9h. Aqui ficam só o "Não Avisar" (unidade|data) e as aulas dadas mesmo assim.
-const mockSkippedNotices = new Set<string>();
+// e o aviso sai 7 dias antes, às 9h. Aqui ficam só as aulas dadas mesmo assim.
 const mockTaughtAnyway = new Set<string>();
 let mockNoClassDays: MockDay[] = [];
+// RF-AGE-04 (issue 909): Evento do tipo Seminário, Reunião ou Outro; o Aula fica em mockAdhoc e o Recesso em mockNoClassDays, como no servidor.
+export type MockEvent = { id: string; unitId: string; kind: "SEMINAR" | "MEETING" | "OTHER"; title: string; date: string; startsAt: string; endsAt: string; notes: string | null; createdBy: { id: string; name: string } | null };
+let mockEvents: MockEvent[] = [];
+const eventView = (e: MockEvent) => ({
+  id: e.id,
+  kind: e.kind,
+  unit: { id: e.unitId, name: units.find((u) => u.id === e.unitId)!.name },
+  title: e.title,
+  date: e.date,
+  startsAt: e.startsAt,
+  endsAt: e.endsAt,
+  notes: e.notes,
+  canEdit: activeRole() === "COORDINATOR" || activeRole() === "ADMINISTRATOR",
+  createdBy: e.createdBy,
+});
 // RF-AGE-01 (#688, #692): o dia sem aula do cenário é a sexta (sem Jiu-Jitsu Adulto) da semana, de segunda a domingo, do relógio do mock; com o relógio em 24/11/2026 é 27/11.
 const fmtLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const syntheticHoliday = () => {
@@ -1429,28 +1417,12 @@ const dayItem = (d: MockDay, today: string) => ({
   origin: d.origin,
   allClasses: d.classIds.length === 0,
   classes: d.classIds.map((id) => mockClasses.find((c) => c.id === id)!).map((c) => ({ id: c.id, name: c.name })),
-  notice: { mode: d.noticeMode, sendAt: d.noticeAt, status: d.sentAt ? "SENT" : d.noticeMode === "SCHEDULED" ? "SCHEDULED" : "NOT_NOTIFIED", sentAt: d.sentAt ?? null },
+  notice: { mode: d.noticeMode, sendAt: d.noticeAt, status: d.sentAt ? "SENT" : "NOT_NOTIFIED", sentAt: d.sentAt ?? null },
   cancelledLessons: dayLessons(d.unitId, d.startsOn, d.endsOn, d.classIds, today).length,
   canEdit: d.startsOn > today,
   unitsInBatch: d.batchId ? mockNoClassDays.filter((x) => x.batchId === d.batchId).length : 1,
   createdBy: d.createdBy ?? null,
 });
-// RN-AGE-09: o feriado automático da unidade, com as aulas que ele cancelou e o aviso (7 dias antes, às 9h; sem aula afetada, fica "Não avisado").
-const holidayItem = (unitId: string, h: { code: string; date: string }, today: string) => {
-  let affectedLessons = 0;
-  const weekday = ((new Date(`${h.date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
-  for (const c of mockClasses.filter((k) => k.status === "ACTIVE" && k.unitId === unitId)) {
-    for (const [, startsAt] of c.schedule.filter(([d]) => d === weekday)) if (holidayCancels(`${c.id}-${h.date}-${startsAt}`, h.date, today)) affectedLessons++;
-  }
-  const [y, m, d] = h.date.split("-").map(Number);
-  const sendAt = new Date(y, m - 1, d - 7, 9).toISOString();
-  const skipped = mockSkippedNotices.has(`${unitId}|${h.date}`);
-  const sent = !skipped && affectedLessons > 0 && Date.parse(sendAt) <= Date.now();
-  const notice = skipped
-    ? { mode: "NONE", sendAt: null, status: "NOT_NOTIFIED", sentAt: null }
-    : { mode: "SCHEDULED", sendAt, status: sent ? "SENT" : affectedLessons > 0 ? "SCHEDULED" : "NOT_NOTIFIED", sentAt: sent ? sendAt : null };
-  return { id: holidayId(unitId, h.date), code: h.code, date: h.date, affectedLessons, notice };
-};
 // Valida como o servidor (400, 404 de unidade, 422/404 de turma) e devolve as unidades já resolvidas ou a resposta de erro.
 const dayPlan = (b: DayBody, unitIds: string[], full: boolean) => {
   const today = todayLocal();
@@ -1472,6 +1444,18 @@ const dayPlan = (b: DayBody, unitIds: string[], full: boolean) => {
   return { today, units: unitIds, classIds };
 };
 const dayClash = (unitId: string, start: string, end: string, self?: string) => mockNoClassDays.some((d) => d.unitId === unitId && d.id !== self && d.startsOn <= end && d.endsOn >= start);
+// RF-AGE-04: validação do Evento como no servidor (400 com o campo): tipo, título de 1 a 80, data, horários e início fora do passado.
+const eventBad = (b: Partial<MockEvent>) => {
+  if (!b.kind || !["SEMINAR", "MEETING", "OTHER"].includes(b.kind)) return classBad("kind", "use SEMINAR, MEETING ou OTHER");
+  if (!b.title?.trim() || b.title.trim().length > 80) return classBad("title", "informe o título, com até 80 caracteres");
+  if (!b.date || !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || Number.isNaN(Date.parse(`${b.date}T12:00:00Z`))) return classBad("date", "data inválida, use yyyy-MM-dd");
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!b.startsAt || !time.test(b.startsAt)) return classBad("startsAt", "horário HH:mm");
+  if (!b.endsAt || !time.test(b.endsAt) || b.endsAt <= b.startsAt) return classBad("endsAt", "o término precisa ser depois do início");
+  if (b.date < todayLocal()) return classBad("date", "o início não pode ficar no passado");
+  if ((b.notes ?? "").length > 500) return classBad("notes", "até 500 caracteres");
+  return null;
+};
 const dayConflict = () => error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "startsOn", message: "já existe dia sem aula neste período" }]);
 // Rótulos fixos do simulado (os da tela vêm do pt-BR).
 const VARIATION_LABELS: Record<string, string> = { GI: "Gi", NO_GI: "No-Gi", BEGINNER: "Iniciante", INTERMEDIATE: "Intermediário", ADVANCED: "Avançado", COMPETITION: "Competição", WOMEN: "Feminino" };
@@ -1487,6 +1471,7 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const slots = b.schedule ?? [];
   if (slots.length === 0 || new Set(slots.map((s) => s.weekday)).size !== slots.length || slots.some((s) => !Number.isInteger(s.weekday) || s.weekday! < 1 || s.weekday! > 7 || !time.test(s.startsAt ?? "") || !time.test(s.endsAt ?? "") || s.endsAt! <= s.startsAt!)) return classBad("schedule");
+  if (new Set(slots.map((s) => `${s.startsAt}-${s.endsAt}`)).size > 1) return classBad("schedule", "o mesmo horário em todos os dias");
   if (b.capacity == null || !Number.isInteger(b.capacity) || b.capacity < 1 || b.capacity > 30) return classBad("capacity", "de 1 a 30");
   // RN-TUR-05: ativo, da unidade e que ensina a modalidade da turma.
   const usable = (id: string) => mockTeachers.some((t) => t.id === id && t.status === "ACTIVE" && t.units.some((u) => u.id === unitId) && t.modalities.some((m) => m.id === b.modalityId));
@@ -1513,7 +1498,27 @@ const teacherOptions = () =>
       return { id: m.id, name: m.name, graduationEnabled: g.enabled, levels: g.enabled ? g.levels.map(({ id, name, maxDegree }) => ({ id, name, maxDegree })) : [] };
     });
 type TeacherPersonal = { cpf: string | null; postalCode: string | null; street: string | null; number: string | null; complement: string | null; district: string | null; city: string | null; state: string | null };
-type TeacherInput = Partial<TeacherPersonal> & { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; unitIds?: string[]; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[] };
+type TeacherInput = Partial<TeacherPersonal> & { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; unitIds?: string[]; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[]; remuneration?: MockPay };
+type MockPay = { kind: string; amountCents: number | null; dueDay: number | null; unitId: string | null };
+const NO_PAY: MockPay = { kind: "NONE", amountCents: null, dueDay: null, unitId: null };
+// RN-PRO-10: remuneração por professor. A conta a pagar é lançada só pelo servidor.
+let teacherPays: Record<string, MockPay> = {};
+// Só o Coordenador envia; a unidade que paga é uma das do professor. Devolve a resposta de erro ou nada.
+const payBad = (pay: MockPay | undefined, unitIds: string[], active: boolean) => {
+  if (!pay) return;
+  if (activeRole() !== "COORDINATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+  if (pay.kind === "NONE") return;
+  if (pay.kind !== "FIXED" && pay.kind !== "VARIABLE") return teacherBad("remuneration.kind", "tipo inválido");
+  if (!active) return teacherBad("remuneration.kind", "professor inativo não recebe");
+  if (pay.kind === "FIXED" ? !(Number(pay.amountCents) >= 1 && Number(pay.amountCents) <= 100_000_000) : pay.amountCents != null) return teacherBad("remuneration.amountCents", "valor inválido");
+  if (!(Number(pay.dueDay) >= 1 && Number(pay.dueDay) <= 31)) return teacherBad("remuneration.dueDay", "de 1 a 31");
+  if (!unitIds.includes(pay.unitId ?? "")) return teacherBad("remuneration.unitId", "escolha uma unidade ativa do professor");
+};
+// Grava o que veio (ausente mantém) e encerra quando a unidade que paga deixa de ser do professor.
+const savePay = (id: string, pay: MockPay | undefined, unitIds: string[]) => {
+  const next = pay ? (pay.kind === "NONE" ? NO_PAY : pay) : (teacherPays[id] ?? NO_PAY);
+  teacherPays[id] = next.unitId && !unitIds.includes(next.unitId) ? NO_PAY : next;
+};
 const teacherBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 // Devolve o cadastro validado ou a resposta de erro. `current` é o professor editado (null na criação): o Administrador mantém as unidades de fora do alcance dele.
 const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
@@ -1640,8 +1645,8 @@ const receiptByCode = (code: string) => {
   if (old) return { r, suffix: old.suffix, amountCents: old.amountCents, note: old.note ?? null, canceledAt: old.canceledAt as string | null };
   return { r, suffix: r.suffix ?? "", amountCents: r.amountCents - refundedOf(r) + (totalRefund(r)?.amountCents ?? 0), note: r.note ?? null, canceledAt: totalRefund(r)?.refundedAt ?? null };
 };
-// RF-COB-06 (#79): histórico de lembretes por cobrança, em memória; só o envio manual por e-mail existe no simulado.
-export type MockReminder = { chargeId: string; kind: "MANUAL"; channel: "EMAIL"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | null; createdAt: string; sentBy: { id: string; name: string | null } };
+// RF-COB-06 (#79): histórico de lembretes por cobrança, em memória; o simulado envia só o manual; o aviso de cobrança nova vem do cenário.
+export type MockReminder = { chargeId: string; kind: "MANUAL" | "CHARGE_CREATED"; channel: "EMAIL"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | null; createdAt: string; sentBy: { id: string; name: string | null } | null };
 let mockReminders: MockReminder[] = [];
 const remindersOf = (id: string) => mockReminders.filter((r) => r.chargeId === id).map((r) => ({ kind: r.kind, channel: r.channel, status: r.status, reason: r.reason, createdAt: r.createdAt, sentBy: r.sentBy })).reverse();
 // Pagador: responsável financeiro do menor, senão o próprio aluno.
@@ -1693,7 +1698,7 @@ const chargeDetail = (c: MockCharge) => {
         }]
       : [],
     refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
-    reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, sendReminder: open, refund: c.status === "PAID" },
+    reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, refund: c.status === "PAID" },
   };
 };
 const cancelMock = (c: MockCharge, body: { reason?: unknown; reasonText?: unknown }) => {
@@ -2185,7 +2190,7 @@ const portalHome = (studentId: string | null) => {
     .map((c) => ({ id: c.id, studentId: c.studentId, description: c.description, referenceMonth: c.referenceMonth, dueOn: c.dueOn, amountCents: c.amountCents, situation: sit(c), canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId) }));
   const nextDueOn = all.filter((c) => sit(c) === "PENDING").map((c) => c.dueOn).sort()[0] ?? null;
   const open = (id: string) => homeCharges(id).reduce((sum, c) => sum + c.amountCents, 0);
-  const base = { reduced, students: cards.map((c) => ({ ...c, openCents: open(c.id) })), familyOpenCents: cards.reduce((sum, c) => sum + open(c.id), 0), selectedStudentId: selected, charges: { items, nextDueOn } };
+  const base = { reduced, students: cards.map((c) => ({ ...c, openCents: open(c.id) })), familyOpenCents: cards.reduce((sum, c) => sum + open(c.id), 0), selectedStudentId: selected, charges: { items, nextDueOn, payer: true } };
   if (reduced) return HttpResponse.json({ ...base, lessons: [], announcements: { unreadCount: 0, items: [] }, belts: [] });
   const jiu = homeRef("Jiu-Jitsu");
   const judo = homeRef("Judô");
@@ -2210,16 +2215,15 @@ const portalHome = (studentId: string | null) => {
     const own = mockGraduationRecords.find((r) => r.studentId === selected && r.modalityId === b.modality.id && !r.corrected);
     return own ? { ...b, levelName: own.row.current.name, color: own.row.current.color, degree: own.degree, achievedOn: own.achievedOn, isNew: own.notify } : b;
   });
-  return HttpResponse.json({ ...base, lessons, announcements, belts: updated });
+  return HttpResponse.json({ ...base, lessons: lessons.map((l) => ({ ...l, teacherName: "Professor Fictício" })), announcements, belts: updated });
 };
 // Avisos do portal (#93), em memória. `reach` são os alunos que o aviso alcança; "lido" é por aluno e "limpo" (Marcar todos como lidos) por conta, sem virar leitura.
 // Sem `modality`, o aviso alcança o aluno por qualquer modalidade dele. O sino (`/portal/shell`), o Início e a lista saem do mesmo estado.
-const NOTICE_IMAGE = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='%23dbeafe'/></svg>";
 const portalNotices = [
-  { id: "00000000-0000-0000-0000-0000000007e1", title: "Mudança de horário no sábado", body: "A aula de sábado será às 10h.\nTexto fictício <b>sem HTML</b>.", type: "SCHEDULE_CHANGE", daysAgo: 1, pinned: true, kind: "UNIT", names: ["Unidade Centro"], modality: null as string | null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], image: NOTICE_IMAGE as string | null, unit: "Unidade Centro" as string | null },
-  { id: "00000000-0000-0000-0000-0000000007e2", title: "Exame de faixa em dezembro", body: "O exame de faixa de Jiu-Jitsu será em dezembro (texto fictício).", type: "GENERAL", daysAgo: 2, pinned: false, kind: "MODALITY", names: ["Jiu-Jitsu"], modality: "Jiu-Jitsu", reach: [STUDENT_ADULT, STUDENT_MINOR], image: null, unit: null },
-  { id: "00000000-0000-0000-0000-0000000007e3", title: "Recesso de fim de ano", body: "A academia fecha de 24 a 31 de dezembro (texto fictício).", type: "GENERAL", daysAgo: 3, pinned: false, kind: "ORGANIZATION", names: [] as string[], modality: null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], image: null, unit: null },
-  { id: "00000000-0000-0000-0000-0000000007e4", title: "Judô Infantil sem aula na quarta", body: "Sem aula na quarta (texto fictício).", type: "CANCELED_CLASS", daysAgo: 4, pinned: false, kind: "CLASS", names: ["Judô Infantil"], modality: "Judô", reach: [CHILD_TWO], image: null, unit: "Unidade Centro" },
+  { id: "00000000-0000-0000-0000-0000000007e1", title: "Mudança de horário no sábado", body: "A aula de sábado será às 10h.\nTexto fictício <b>sem HTML</b>.", type: "SCHEDULE_CHANGE", daysAgo: 1, pinned: true, kind: "UNIT", names: ["Unidade Centro"], modality: null as string | null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: "Unidade Centro" as string | null },
+  { id: "00000000-0000-0000-0000-0000000007e2", title: "Exame de faixa em dezembro", body: "O exame de faixa de Jiu-Jitsu será em dezembro (texto fictício).", type: "GENERAL", daysAgo: 2, pinned: false, kind: "MODALITY", names: ["Jiu-Jitsu"], modality: "Jiu-Jitsu", reach: [STUDENT_ADULT, STUDENT_MINOR], unit: null },
+  { id: "00000000-0000-0000-0000-0000000007e3", title: "Recesso de fim de ano", body: "A academia fecha de 24 a 31 de dezembro (texto fictício).", type: "GENERAL", daysAgo: 3, pinned: false, kind: "ORGANIZATION", names: [] as string[], modality: null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: null },
+  { id: "00000000-0000-0000-0000-0000000007e4", title: "Judô Infantil sem aula na quarta", body: "Sem aula na quarta (texto fictício).", type: "CANCELED_CLASS", daysAgo: 4, pinned: false, kind: "CLASS", names: ["Judô Infantil"], modality: "Judô", reach: [CHILD_TWO], unit: "Unidade Centro" },
 ];
 const noticeRead = new Set<string>();
 const noticeDismissed = new Set<string>();
@@ -2274,7 +2278,7 @@ const portalOpenNotice = (id: string, studentId: string | null) => {
   const found = noticesFor(selected).find((n) => n.id === id);
   if (!cards.some((c) => c.id === selected) || !found || current.account.email === REDUCED_ACCOUNT) return error(404, "NOT_FOUND", "Não encontrado.");
   noticeRead.add(`${selected}:${id}`);
-  return HttpResponse.json({ ...noticeItem(found, selected), body: found.body, imageUrl: found.image, authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
+  return HttpResponse.json({ ...noticeItem(found, selected), body: found.body, authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
 };
 const portalReadAll = () => {
   if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ dismissed: 0 });
@@ -2469,7 +2473,8 @@ const termText = (kind: "ENROLLMENT" | "IMAGE_USE") => {
 const pendingTerm = (s: StudentDetail) => {
   const oldest = (mockEnrollments[s.id]?.modalities ?? []).filter((m) => m.status === "ACTIVE").sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0];
   const { version, body } = termText("ENROLLMENT");
-  const filled = fillTerm(body, oldest?.unitId ?? s.registeredUnitId);
+  const unit = termUnit(oldest?.unitId ?? s.registeredUnitId);
+  const filled = `${unit.header}\n\n${fillTerm(body, unit.values)}`;
   const hash = String([...filled].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 0));
   return { version, body: filled, hash };
 };
@@ -2578,6 +2583,16 @@ const ageOf = (birth: string) => {
   return now.getFullYear() - b.getFullYear() - (now < new Date(now.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
 };
 const covers = (r: MockAgeRange, age: number) => age >= r.minAge && (r.maxAge === null || age <= r.maxAge);
+// Faixa atual na linha da lista (RF-ALU-01, issue 899): nula sem graduação ou com a graduação desligada na modalidade, como o servidor.
+const scenarioBelts = new Map<string, { level: string; degree: number }>();
+const rowBelt = (studentId: string, modalityId: string) => {
+  if (graduations.get(modalityId)?.enabled === false) return null;
+  const levels = registrationLevels(modalityId);
+  const extra = scenarioBelts.get(`${studentId}:${modalityId}`);
+  const now = currentGraduation(studentId, modalityId) ?? (extra && { levelId: levels.find((l) => l.name === extra.level)?.id ?? "", degree: extra.degree });
+  const level = now && levels.find((l) => l.id === now.levelId);
+  return now && level ? { id: level.id, name: level.name, color: level.color, secondaryColor: level.secondaryColor, degree: now.degree } : null;
+};
 const studentRowOf = (s: StudentDetail): StudentRow => {
   const age = ageOf(s.birthDate);
   const own = [...ageRanges].filter((r) => covers(r, age)).sort((a, b) => b.minAge - a.minAge)[0];
@@ -2588,7 +2603,7 @@ const studentRowOf = (s: StudentDetail): StudentRow => {
     createdAt: "2026-01-10T12:00:00Z", seals: sealsOf(s), status: enrollmentStatus(s.id), financialStatus: studentOverdue(s.id) ? "OVERDUE" : "CURRENT",
     modalities: (mockEnrollments[s.id]?.modalities ?? []).filter((m) => m.status === "ACTIVE").map((m) => ({
       id: m.id, unit: { id: m.unitId, name: units.find((u) => u.id === m.unitId)?.name ?? "" }, modality: { id: m.modalityId, name: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "" },
-      primaryClass: { id: m.primaryClassId, name: mockClasses.find((c) => c.id === m.primaryClassId)?.name ?? "" }, level: null,
+      primaryClass: { id: m.primaryClassId, name: mockClasses.find((c) => c.id === m.primaryClassId)?.name ?? "" }, level: rowBelt(s.id, m.modalityId),
     })),
   };
 };
@@ -2649,10 +2664,10 @@ const initialAnnouncements = (): MockAnnouncement[] => [
   { id: "00000000-0000-0000-0000-000000000a04", date: "2099-02-01T12:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "TEACHER_CHANGE", title: "Professor substituto", author: "Vera", authorId: many.account.id, scheduled: true, recipients: 0, reads: 0 },
 ];
 let mockAnnouncements = initialAnnouncements();
-// 401 sem sessão; 403 no portal (a gestão toda tem ANNOUNCEMENTS). O Professor vê o que enviou e o das turmas dele (TEACHER_ANA); o Administrador, as da unidade dele.
-const announcementAccess = () => {
+// 401 sem sessão; 403 no portal. Issue 904 (RN-COM-01): o Professor só lê a lista (`readOnly`), o que enviou antes e o das turmas dele (TEACHER_ANA); as demais rotas dão 403 a ele. O Administrador vê as da unidade dele.
+const announcementAccess = (readOnly = false) => {
   if (!loggedIn) return unauthenticated();
-  return isPortal() ? error(403, "FORBIDDEN", "Sem permissão.") : null;
+  return isPortal() || (!readOnly && activeRole() === "TEACHER") ? error(403, "FORBIDDEN", "Sem permissão.") : null;
 };
 const announcementInReach = (a: MockAnnouncement) => {
   const role = activeRole();
@@ -3324,6 +3339,8 @@ export const routes: Route[] = [
           const value = body.rules[key];
           if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) fields.push({ field: `rules.${key}`, message: `use um valor de ${min} a ${max}` });
         }
+        const retention = body.rules.formerStudentRetentionMonths;
+        if (![3, 6, 12, organization.rules.formerStudentRetentionMonths].includes(retention as number)) fields.push({ field: "rules.formerStudentRetentionMonths", message: "use 3, 6 ou 12 meses" });
         if (!["plan", "allowed", "denied"].includes(String(body.rules.crossUnitTraining))) fields.push({ field: "rules.crossUnitTraining", message: "use plan, allowed ou denied" });
         if (typeof body.rules.notifyGraduation !== "boolean") fields.push({ field: "rules.notifyGraduation", message: "obrigatório" });
       }
@@ -3412,52 +3429,6 @@ export const routes: Route[] = [
     method: "get",
     path: "/organization/admin-two-factor",
     resolver: () => organizationAccess(true) ?? HttpResponse.json(adminTwoFactor),
-  },
-  {
-    // RF-ORG-10: Visão geral, do mesmo estado das abas. Coordenador: unidades ativas e a equipe; Administrador: a dele e people nulo.
-    method: "get",
-    path: "/organization/overview",
-    resolver: () => {
-      const denied = unitSettingsRole();
-      if (denied) return denied;
-      const coordinator = activeRole() === "COORDINATOR";
-      const count = (...flags: boolean[]) => flags.filter(Boolean).length;
-      const ref = (id: string) => ({ id, name: units.find((u) => u.id === id)?.name ?? "" });
-      const columns = units
-        .filter((u) => u.active && (coordinator || u.id === ADMIN_UNIT))
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((u) => {
-          const s = unitDetail(u.id).settings;
-          const r = s.reminders;
-          const p = s.teacherPermissions;
-          return {
-            id: u.id,
-            name: u.name,
-            shortName: u.shortName,
-            administratorCount: staff.filter((x) => x.role === "ADMINISTRATOR" && x.status === "ACTIVE" && x.unitIds.includes(u.id)).length,
-            enrollmentFeeEnabled: s.enrollmentFeeEnabled,
-            enrollmentFeeCents: s.enrollmentFeeCents,
-            dueDay: s.dueDay,
-            remindersOn: s.remindersEnabled ? count(r.before.enabled, r.due.enabled, r.afterFirst.enabled, r.afterSecond.enabled) : 0,
-            directoryEnabled: s.directoryEnabled,
-            linksOn: count(s.trialLinkEnabled, s.selfRegistrationLinkEnabled),
-            portalRequestsOn: count(...PORTAL_SWITCHES.map((k) => s.portalRequests[k])),
-            trialLimit: s.trialLimit,
-            teacherPermissionsOn: count(p.announcements, p.agendaEdit, p.studentContacts, p.trialClasses, p.studentRecord),
-            modalities: modalityCatalog.filter((m) => activeModalities.has(m.id) && unitModalities.get(u.id)?.has(m.id)).map(({ id, name }) => ({ id, name })),
-          };
-        });
-      const people = coordinator
-        ? [
-            { linkId: current.activeLinkId, name: current.account.name, role: "COORDINATOR", units: [], twoFactorEnabled: current.twoFactor.enabled, lastAccessAt: "2026-10-29T09:00:00Z" as string | null },
-            ...staff
-              .filter((x) => x.role === "ADMINISTRATOR" && x.status === "ACTIVE")
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((x) => ({ linkId: x.linkId, name: x.name, role: "ADMINISTRATOR", units: x.unitIds.map(ref), twoFactorEnabled: false, lastAccessAt: x.lastAccessAt })),
-          ]
-        : null;
-      return HttpResponse.json({ units: columns, people });
-    },
   },
   {
     method: "put",
@@ -3633,8 +3604,9 @@ export const routes: Route[] = [
       const kind = params.kind as string;
       if (!(kind in TERMS_TEMPLATES)) return error(404, "NOT_FOUND", "Não encontrado.");
       const reachable = kind !== "ENROLLMENT" ? [] : units.filter((u) => u.active && (activeRole() !== "ADMINISTRATOR" || u.id === ADMIN_UNIT));
-      const preview = reachable.sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((u) => termUnit(u.id));
-      return HttpResponse.json({ canManage: activeRole() === "COORDINATOR", current: termsCurrent(kind), versions: termsVersions[kind], units: preview });
+      const preview = reachable.sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((u) => termUnit(u.id)).map(({ id, name, header, missing }) => ({ id, name, header, missing }));
+      const stored = termsCurrent(kind);
+      return HttpResponse.json({ canManage: activeRole() === "COORDINATOR", current: { ...stored, body: fillTerm(stored.body, TERM_NOUNS) }, versions: termsVersions[kind], units: preview });
     },
   },
   {
@@ -3648,52 +3620,12 @@ export const routes: Route[] = [
       const input = (await request.json()) as { body?: string; reaccept?: boolean };
       const text = input.body?.trim() ?? "";
       if (text.length < 20 || text.length > 20000) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "de 20 a 20000 caracteres" }]);
-      const badField = kind === "ENROLLMENT" ? termFieldsError(text) : null;
-      if (badField) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: badField }]);
+      if (/[{}]/.test(text)) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "não use chaves { }" }]);
       if (typeof input.reaccept !== "boolean") return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "reaccept", message: "obrigatório" }]);
-      if (text === termsCurrent(kind).body.trim()) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "igual ao texto atual" }]);
+      if (text === fillTerm(termsCurrent(kind).body, TERM_NOUNS).trim()) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "igual ao texto atual" }]);
       const created = { version: termsCurrent(kind).version + 1, body: text, reaccept: input.reaccept, publishedAt: new Date().toISOString(), publishedBy: current.account.name, acceptances: 0 };
       termsVersions[kind] = [created, ...termsVersions[kind]];
       return HttpResponse.json(created, { status: 201 });
-    },
-  },
-  {
-    method: "get",
-    path: "/organization/texts",
-    resolver: () => {
-      const denied = organizationAccess(false);
-      if (denied) return denied;
-      return HttpResponse.json({ canManage: activeRole() === "COORDINATOR", models: Object.keys(TEXT_MODELS).map(textItem) });
-    },
-  },
-  {
-    method: "put",
-    path: "/organization/texts/{key}",
-    resolver: async ({ request, params }) => {
-      const denied = organizationAccess(true);
-      if (denied) return denied;
-      const key = params.key as string;
-      if (!(key in TEXT_MODELS)) return error(404, "NOT_FOUND", "Não encontrado.");
-      const input = (await request.json()) as { subject?: string; body?: string };
-      const subject = input.subject?.trim() ?? "";
-      const body = input.body?.trim() ?? "";
-      const invalid = checkText(key, "subject", subject, TEXT_MODELS[key].group === "ANNOUNCEMENTS" ? 120 : 150) ?? checkText(key, "body", body, 2000);
-      if (invalid) return invalid;
-      if (subject === TEXT_MODELS[key].subject && body === TEXT_MODELS[key].body) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "igual ao texto da plataforma" }]);
-      textCustoms[key] = { subject, body, updatedAt: new Date().toISOString(), updatedBy: current.account.name };
-      return HttpResponse.json(textItem(key));
-    },
-  },
-  {
-    method: "delete",
-    path: "/organization/texts/{key}",
-    resolver: ({ params }) => {
-      const denied = organizationAccess(true);
-      if (denied) return denied;
-      const key = params.key as string;
-      if (!(key in TEXT_MODELS)) return error(404, "NOT_FOUND", "Não encontrado.");
-      delete textCustoms[key];
-      return new HttpResponse(null, { status: 204 });
     },
   },
   {
@@ -4023,38 +3955,42 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-INI-03: aulas de hoje e amanhã do Professor do simulado (TEACHER_ANA): titular ou auxiliar, avulsas dele e uma substituição amanhã (sem atalho
-    // para abrir: o substituto só abre no dia). Só o Professor; os demais perfis 403.
+    // RF-INI-03: próxima aula e demais dos próximos 7 dias do Professor do simulado (TEACHER_ANA): titular ou auxiliar, avulsas dele e uma substituição
+    // amanhã (sem atalho para abrir: o substituto só abre no dia). Só o Professor; os demais perfis 403.
     method: "get",
     path: "/home/teacher",
     resolver: () => {
       if (!loggedIn) return unauthenticated();
       if (activeRole() !== "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
       const today = todayLocal();
-      const days = [["TODAY", today], ["TOMORROW", addDays(today, 1)]] as const;
+      // 56 dias, a janela do gerador de aulas.
+      const days = Array.from({ length: 56 }, (_, i) => addDays(today, i));
       const unit = units.find((u) => u.id === ADMIN_UNIT)!;
       const roster = (c: MockClass) =>
         (c.scenario?.roster ?? TEACHER_HOME_ROSTER).map((s, i) => ({ id: s.id, name: s.name, photoUrl: null, ...(SIMPLE_BELTS[i % 5] ?? { belt: null, beltColor: null, beltSecondaryColor: null, degree: 0 }) }));
-      const shape = (day: string, l: ReturnType<typeof mockLesson> | ReturnType<typeof adhocLesson>, c: MockClass | undefined, substitute: boolean, canOpen: boolean) => {
+      const shape = (l: ReturnType<typeof mockLesson> | ReturnType<typeof adhocLesson>, c: MockClass | undefined, substitute: boolean, canOpen: boolean) => {
         const students = c && l.status !== "CANCELLED" ? roster(c) : [];
         return {
-          id: l.id, day, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", class: l.class, title: l.title,
+          id: l.id, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", class: l.class, title: l.title,
           unit: l.unit, modality: l.modality, substitute, replaces: substitute && c ? classRow(c).head : null, canOpen,
-          activeStudents: c ? (c.scenario?.roster ?? TEACHER_HOME_ROSTER).length : 0, students,
+          activeStudents: c ? (c.scenario?.roster ?? TEACHER_HOME_ROSTER).length : 0, students: canOpen ? students : [], // RN-PRO-06
         };
       };
-      const lessons = days.flatMap(([day, date]) => {
+      const lessons = days.flatMap((date, i) => {
         const weekday = ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
         const own = mockClasses
           .filter((c) => c.status === "ACTIVE" && c.unitId === unit.id && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA)))
-          .flatMap((c) => c.schedule.filter(([d]) => d === weekday).map(([wd, from, to]) => shape(day, applyEdit(mockLesson(c, unit, date, wd, from, to, today)), c, false, true)));
-        const adhoc = mockAdhoc.filter((a) => a.unitId === unit.id && a.date === date && a.teacherId === TEACHER_ANA).map((a) => shape(day, applyEdit(adhocLesson(a, today)), undefined, false, true));
-        const sub = day === "TOMORROW" ? mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === unit.id && c.head !== TEACHER_ANA && !c.assistants.includes(TEACHER_ANA)).slice(0, 1) : [];
-        const subs = sub.map((c) => shape(day, { ...mockLesson(c, unit, date, weekday, "18:00", "19:00", today), status: "SCHEDULED" }, c, true, false));
+          .flatMap((c) => c.schedule.filter(([d]) => d === weekday).map(([wd, from, to]) => shape(applyEdit(mockLesson(c, unit, date, wd, from, to, today)), c, false, true)));
+        const adhoc = mockAdhoc.filter((a) => a.unitId === unit.id && a.date === date && a.teacherId === TEACHER_ANA).map((a) => shape(applyEdit(adhocLesson(a, today)), undefined, false, true));
+        const sub = i === 1 ? mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === unit.id && c.head !== TEACHER_ANA && !c.assistants.includes(TEACHER_ANA)).slice(0, 1) : [];
+        const subs = sub.map((c) => shape({ ...mockLesson(c, unit, date, weekday, "18:00", "19:00", today), status: "SCHEDULED" }, c, true, false));
         return [...own, ...adhoc, ...subs];
       });
       lessons.sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt));
-      return HttpResponse.json({ lessons, unitCount: new Set(lessons.map((l) => l.unit.id)).size });
+      const time = new Date().toTimeString().slice(0, 5);
+      const next = lessons.find((l) => !l.cancelled && (l.date > today || l.endsAt > time)) ?? null;
+      const week = lessons.filter((l) => l !== next && l.date <= addDays(today, 6)).map((l) => ({ ...l, activeStudents: undefined, students: undefined })); // o JSON omite undefined
+      return HttpResponse.json({ next, week, unitCount: new Set([...(next ? [next] : []), ...week].map((l) => l.unit.id)).size });
     },
   },
   {
@@ -4826,9 +4762,9 @@ export const routes: Route[] = [
       }
       const holiday = syntheticHoliday();
       const noClassDays = [
-        ...(from <= holiday && holiday <= to ? [{ startsOn: holiday, endsOn: holiday, reason: "Feriado sintético" }] : []),
-        ...nextHolidays(today).filter((h) => h.date >= from && h.date <= to).map((h) => ({ startsOn: h.date, endsOn: h.date, reason: HOLIDAY_NAMES[h.code] })),
-        ...mockNoClassDays.filter((d) => d.unitId === unit.id && d.classIds.length === 0 && d.startsOn <= to && d.endsOn >= from).map((d) => ({ startsOn: d.startsOn, endsOn: d.endsOn, reason: d.reason })),
+        ...(from <= holiday && holiday <= to ? [{ id: holidayId(unit.id, holiday), origin: "HOLIDAY", startsOn: holiday, endsOn: holiday, reason: "Feriado sintético" }] : []),
+        ...nextHolidays(today).filter((h) => h.date >= from && h.date <= to).map((h) => ({ id: holidayId(unit.id, h.date), origin: "HOLIDAY", startsOn: h.date, endsOn: h.date, reason: HOLIDAY_NAMES[h.code] })),
+        ...mockNoClassDays.filter((d) => d.unitId === unit.id && d.classIds.length === 0 && d.startsOn <= to && d.endsOn >= from).map((d) => ({ id: d.id, origin: d.origin, startsOn: d.startsOn, endsOn: d.endsOn, reason: d.reason })),
       ];
       return HttpResponse.json({
         units: sorted.map(({ id, name }) => ({ id, name })),
@@ -4840,6 +4776,8 @@ export const routes: Route[] = [
           .map(({ id, name }) => ({ id, name })),
         lessons: lessons.sort((a, b) => `${(a as { date: string; startsAt: string }).date}${(a as { startsAt: string }).startsAt}`.localeCompare(`${(b as { date: string }).date}${(b as { startsAt: string }).startsAt}`)),
         noClassDays,
+        // Issue 909: Seminário, Reunião e Outro da unidade no período; a Reunião só vai para quem é da equipe (aqui, todo perfil da gestão).
+        events: mockEvents.filter((e) => e.unitId === unit.id && e.date >= from && e.date <= to).sort((a, b) => `${a.date}${a.startsAt}`.localeCompare(`${b.date}${b.startsAt}`)).map(eventView),
       });
     },
   },
@@ -4952,26 +4890,74 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-AGE-05, RN-AGE-09: recessos da unidade que ainda não terminaram e os feriados nacionais automáticos dos próximos 12 meses.
+    // RF-AGE-05 (issue 909): painel do Recesso; o feriado automático não tem painel (404), nem o dia de outra unidade fora do alcance.
     method: "get",
-    path: "/no-class-days",
-    resolver: ({ request }) => {
+    path: "/no-class-days/{id}",
+    resolver: ({ params }) => {
+      if (params.id === "preview") return undefined; // segue para a rota da prévia
       const denied = dayAccess();
       if (denied) return denied;
-      const reach = [...dayReach()].sort((a, b) => a.name.localeCompare(b.name));
-      const unitId = new URL(request.url).searchParams.get("unitId");
-      const unit = unitId ? reach.find((u) => u.id === unitId) : reach[0];
-      if (unitId && !unit) return error(404, "NOT_FOUND", "Não encontrado.");
-      const refs = reach.map(({ id, name }) => ({ id, name }));
-      if (!unit) return HttpResponse.json({ units: refs, unit: null, days: [], holidays: [] });
-      const today = todayLocal();
-      const mine = mockNoClassDays.filter((d) => d.unitId === unit.id && d.endsOn >= today).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
-      return HttpResponse.json({
-        units: refs,
-        unit: { id: unit.id, name: unit.name },
-        days: mine.map((d) => dayItem(d, today)),
-        holidays: nextHolidays(today).map((h) => holidayItem(unit.id, h, today)),
-      });
+      const found = mockNoClassDays.find((d) => d.id === params.id && dayReach().some((u) => u.id === d.unitId));
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      return HttpResponse.json(dayItem(found, todayLocal()));
+    },
+  },
+  {
+    // RF-AGE-04 (issue 909): Evento do tipo Seminário, Reunião ou Outro. Só Coordenador e Administrador gravam; validação como no servidor.
+    method: "post",
+    path: "/agenda/events",
+    resolver: async ({ request }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const b = (await request.json().catch(() => ({}))) as Partial<MockEvent> & { unitId?: string };
+      const unit = units.find((u) => u.id === b.unitId && u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
+      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
+      const bad = eventBad(b);
+      if (bad) return bad;
+      const made: MockEvent = { id: crypto.randomUUID(), unitId: unit.id, kind: b.kind!, title: b.title!.trim(), date: b.date!, startsAt: b.startsAt!, endsAt: b.endsAt!, notes: b.notes?.trim() || null, createdBy: { id: session.account.id, name: session.account.name } };
+      mockEvents = [...mockEvents, made];
+      return HttpResponse.json(eventView(made), { status: 201 });
+    },
+  },
+  {
+    method: "get",
+    path: "/agenda/events/{id}",
+    resolver: ({ params }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR" && role !== "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
+      const found = mockEvents.find((e) => e.id === params.id && (role === "COORDINATOR" || e.unitId === ADMIN_UNIT));
+      return found ? HttpResponse.json(eventView(found)) : error(404, "NOT_FOUND", "Não encontrado.");
+    },
+  },
+  {
+    method: "put",
+    path: "/agenda/events/{id}",
+    resolver: async ({ request, params }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const found = mockEvents.find((e) => e.id === params.id && (role === "COORDINATOR" || e.unitId === ADMIN_UNIT));
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      const b = (await request.json().catch(() => ({}))) as Partial<MockEvent>;
+      const bad = eventBad(b);
+      if (bad) return bad;
+      Object.assign(found, { kind: b.kind!, title: b.title!.trim(), date: b.date!, startsAt: b.startsAt!, endsAt: b.endsAt!, notes: b.notes?.trim() || null });
+      return HttpResponse.json(eventView(found));
+    },
+  },
+  {
+    method: "delete",
+    path: "/agenda/events/{id}",
+    resolver: ({ params }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const found = mockEvents.find((e) => e.id === params.id && (role === "COORDINATOR" || e.unitId === ADMIN_UNIT));
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      mockEvents = mockEvents.filter((e) => e.id !== found.id);
+      return new HttpResponse(null, { status: 204 });
     },
   },
   {
@@ -5001,7 +4987,6 @@ export const routes: Route[] = [
       const plan = dayPlan(b, b.unitIds ?? [], true);
       if (plan instanceof Response) return plan;
       if (plan.units.some((id) => dayClash(id, b.startsOn!, b.endsOn!))) return dayConflict();
-      const mode = b.notice?.mode ?? "NONE";
       const batchId = crypto.randomUUID();
       const made: MockDay[] = plan.units.map((unitId) => ({
         batchId,
@@ -5014,8 +4999,10 @@ export const routes: Route[] = [
         reasonText: reasonStored(b.reason, b.reasonText).reasonText,
         origin: activeRole() === "COORDINATOR" ? "COORDINATOR" : "UNIT",
         classIds: plan.classIds,
-        noticeMode: mode,
-        noticeAt: mode === "SCHEDULED" ? new Date(b.notice!.sendAt!).toISOString() : null,
+        // RN-AGE-10 (issue 909): o aviso da hora sai na criação; o da véspera fica no servidor.
+        noticeMode: "NOW",
+        noticeAt: null,
+        sentAt: new Date().toISOString(),
         createdBy: { id: session.account.id, name: session.account.name },
       }));
       mockNoClassDays = [...mockNoClassDays, ...made];
@@ -5023,22 +5010,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-AGE-09: "Não Avisar" no feriado automático; 409 se o aviso já saiu; 404 fora do alcance.
-    method: "post",
-    path: "/no-class-days/{id}/skip-notice",
-    resolver: ({ params }) => {
-      const denied = dayAccess();
-      if (denied) return denied;
-      const found = holidayById(params.id as string);
-      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
-      const today = todayLocal();
-      if (holidayItem(found.unitId, nextHolidays(today).find((h) => h.date === found.date)!, today).notice.status === "SENT") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-      mockSkippedNotices.add(`${found.unitId}|${found.date}`);
-      return new HttpResponse(null, { status: 204 });
-    },
-  },
-  {
-    // RF-AGE-05: só dia futuro (início depois de hoje, senão 409); troca período, motivo, turmas e aviso; a unidade e a origem não mudam.
+    // RF-AGE-05: só dia futuro (início depois de hoje, senão 409); troca período, motivo e turmas; a unidade e a origem não mudam.
     method: "put",
     path: "/no-class-days/{id}",
     resolver: async ({ request, params }) => {
@@ -5052,7 +5024,6 @@ export const routes: Route[] = [
       const plan = dayPlan(b, [found.unitId], true);
       if (plan instanceof Response) return plan;
       if (dayClash(found.unitId, b.startsOn!, b.endsOn!, found.id)) return dayConflict();
-      const mode = b.notice?.mode ?? "NONE";
       Object.assign(found, {
         startsOn: b.startsOn!,
         endsOn: b.endsOn!,
@@ -5060,14 +5031,12 @@ export const routes: Route[] = [
         reasonCode: b.reason,
         reasonText: reasonStored(b.reason, b.reasonText).reasonText,
         classIds: plan.classIds,
-        noticeMode: mode,
-        noticeAt: mode === "SCHEDULED" ? new Date(b.notice!.sendAt!).toISOString() : null,
       });
       return HttpResponse.json(dayItem(found, plan.today));
     },
   },
   {
-    // RF-AGE-05: desfaz um dia futuro; `notify` só fica registrado até a Sprint 09. As aulas voltam porque o simulado as deriva do dia.
+    // RF-AGE-05: desfaz um dia futuro; `notify` (padrão verdadeiro) manda o aviso de aulas de volta no servidor. As aulas voltam porque o simulado as deriva do dia.
     method: "delete",
     path: "/no-class-days/{id}",
     resolver: ({ params }) => {
@@ -5119,12 +5088,16 @@ export const routes: Route[] = [
       if (!loggedIn) return unauthenticated();
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const made = teacherFromInput((await request.json().catch(() => ({}))) as TeacherInput, null);
+      const body = (await request.json().catch(() => ({}))) as TeacherInput;
+      const made = teacherFromInput(body, null);
       if (made instanceof Response) return made;
+      const refused = payBad(body.remuneration, made.units.map((u) => u.id), true);
+      if (refused) return refused;
       const { contact, ...fields } = made;
       const created: MockTeacher = { id: crypto.randomUUID(), photoUrl: null, classCount: 0, status: "ACTIVE", access: "NONE", ...fields };
       mockTeachers = [...mockTeachers, created];
       teacherContacts[created.id] = contact;
+      savePay(created.id, body.remuneration, created.units.map((u) => u.id));
       return HttpResponse.json(teacherDetail(created), { status: 201 });
     },
   },
@@ -5135,8 +5108,11 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = teacherFor(params.id as string);
       if (found instanceof HttpResponse) return found;
-      const made = teacherFromInput((await request.json().catch(() => ({}))) as TeacherInput, found);
+      const body = (await request.json().catch(() => ({}))) as TeacherInput;
+      const made = teacherFromInput(body, found);
       if (made instanceof Response) return made;
+      const refused = payBad(body.remuneration, made.units.map((u) => u.id), found.status === "ACTIVE");
+      if (refused) return refused;
       // RN-PRO-09: tirar uma modalidade em que é titular ou auxiliar de turma ativa é recusado, listando as turmas.
       const kept = new Set(made.modalities.map((m) => m.id));
       const blocking = mockClasses
@@ -5146,6 +5122,7 @@ export const routes: Route[] = [
       if (blocking.length > 0) return error(409, "TEACHER_MODALITY_IN_USE", "Há turmas ativas.", blocking.map((name) => ({ field: "class", message: name })));
       const { contact, ...fields } = made;
       Object.assign(found, fields);
+      savePay(found.id, body.remuneration, found.units.map((u) => u.id));
       teacherContacts[found.id] = contact;
       return HttpResponse.json(teacherDetail(found));
     },
@@ -5321,6 +5298,7 @@ export const routes: Route[] = [
       swaps.forEach(([klass, next]) => (klass.head = next));
       mockClasses.filter((c) => c.status === "ACTIVE").forEach((c) => (c.assistants = c.assistants.filter((a) => a !== found.id)));
       found.status = "INACTIVE";
+      delete teacherPays[found.id];
       if (found.access === "PENDING" || found.access === "ACTIVE") found.access = "ENDED";
       return HttpResponse.json(teacherDetail(found));
     },
@@ -5853,7 +5831,7 @@ export const routes: Route[] = [
       if (studentId && !mockStudents.some((s) => s.id === studentId && studentInReach(s))) return error(404, "NOT_FOUND", "Não encontrado.");
       if (unitIds?.some((id) => !units.some((u) => u.id === id)) || modalityIds?.some((id) => !modalityCatalog.some((m) => m.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       if (role === "ADMINISTRATOR" && unitIds && !unitIds.every((id) => id === ADMIN_UNIT))
-        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: 0, paidCents: 0, openCents: 0 } });
+        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: 0, paidCents: 0, openCents: 0, overdueCents: 0 } });
       const today = isoDay(new Date());
       const rowOf = (c: MockCharge) => ({
         c, row: mockEnrollments[c.studentId]?.modalities.find((m) => m.id === c.modalityRowId), name: mockStudents.find((s) => s.id === c.studentId)!.name,
@@ -5889,6 +5867,7 @@ export const routes: Route[] = [
         amountCents: found.reduce((sum, r) => sum + r.c.amountCents, 0),
         paidCents: sumOf(["PAID", "PAID_LATE"]),
         openCents: sumOf(["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW"]),
+        overdueCents: sumOf(["OVERDUE"]),
       };
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size).map((r) => r.view), page, size, total: found.length, counts, totals });
     },
@@ -5934,6 +5913,8 @@ export const routes: Route[] = [
       const unitId = multi(p, "unitId");
       for (const v of unitId ?? []) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) bad.push({ field: "unitId", message: "id inválido" });
       bad.push(...multiBad(p, ["unitId"]));
+      const faixa = p.get("faixa");
+      if (faixa !== null && !["UP_TO_30", "OVER_30"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       if (unitId?.some((id) => !units.some((u) => u.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const today = isoDay(new Date());
@@ -5944,18 +5925,21 @@ export const routes: Route[] = [
         .map((c) => {
           const v = chargeRowView(c, today);
           const payer = payerOf(c.studentId);
-          const last = mockReminders.filter((r) => r.chargeId === c.id).pop();
+          const last = mockReminders.filter((r) => r.chargeId === c.id && r.kind !== "CHARGE_CREATED").pop();
           return {
             id: c.id, student: v.student, unit: v.unit, modality: v.modality, type: c.type, referenceMonth: c.referenceMonth, description: c.description, amountCents: c.amountCents, dueOn: c.dueOn,
             daysLate: days(today, c.dueOn), daysToBlock: c.daysToBlock ?? null, lastReminder: last ? { at: last.createdAt, channel: last.channel, status: last.status, reason: last.reason } : null, payer: { name: payer.name, phone: payer.phone },
           };
         })
         .filter((r) => teacherKey(r.student.name).includes(q))
+        .filter((r) => !faixa || (faixa === "UP_TO_30" ? r.daysLate <= 30 : r.daysLate > 30))
         .sort((a, b) => {
           const by = sortField === "amount" ? a.amountCents - b.amountCents : sortField === "student" ? teacherKey(a.student.name).localeCompare(teacherKey(b.student.name)) : a.daysLate - b.daysLate;
           return (sortDir === "asc" ? by : -by) || a.id.localeCompare(b.id);
         });
-      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, totalCents: found.reduce((sum, r) => sum + r.amountCents, 0) });
+      const range = (rows: typeof found) => ({ count: rows.length, amountCents: rows.reduce((sum, r) => sum + r.amountCents, 0) });
+      const totals = { ...range(found), students: new Set(found.map((r) => r.student.id)).size, upTo30: range(found.filter((r) => r.daysLate <= 30)), over30: range(found.filter((r) => r.daysLate > 30)) };
+      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, totalCents: totals.amountCents, totals });
     },
   },
   {
@@ -5974,7 +5958,7 @@ export const routes: Route[] = [
       const now = Date.now();
       const results = found.map((c) => {
         if (c!.status !== "OPEN") return { chargeId: c!.id, result: "NOT_OPEN" };
-        if (mockReminders.some((r) => r.chargeId === c!.id && r.status === "SENT" && now - Date.parse(r.createdAt) < 86_400_000)) return { chargeId: c!.id, result: "RECENT" };
+        if (mockReminders.some((r) => r.chargeId === c!.id && r.kind === "MANUAL" && r.status === "SENT" && now - Date.parse(r.createdAt) < 86_400_000)) return { chargeId: c!.id, result: "RECENT" };
         const payer = payerOf(c!.studentId);
         const reason = !payer.email ? "NO_ADDRESS" : payer.problem ? "EMAIL_PROBLEM" : null;
         mockReminders.push({ chargeId: c!.id, kind: "MANUAL", channel: "EMAIL", status: reason ? "SKIPPED" : "SENT", reason, createdAt: new Date(now).toISOString(), sentBy: { id: session.account.id, name: session.account.name } });
@@ -6170,14 +6154,24 @@ export const routes: Route[] = [
       if (!unitId || !/^[0-9a-f-]{36}$/i.test(unitId)) return studentBad("unitId", "obrigatório");
       const localDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
       const today = localDay(new Date());
-      const date = q.get("date") || today;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return studentBad("date", "use AAAA-MM-DD");
-      if (date > today) return studentBad("date", "não pode ser futura");
+      const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+      const wantedFrom = q.get("from") || "";
+      const wantedTo = q.get("to") || "";
+      if (wantedFrom && !isDay(wantedFrom)) return studentBad("from", "use AAAA-MM-DD");
+      if (wantedTo && !isDay(wantedTo)) return studentBad("to", "use AAAA-MM-DD");
+      const from = wantedFrom || wantedTo || today;
+      const to = wantedTo || from;
+      if (to < from) return studentBad("to", "anterior ao início");
       const reach = activeRole() === "COORDINATOR" || unitId === ADMIN_UNIT;
       // Fora do alcance, since = today: não revela a criação da unidade.
       const since = reach ? (unitCreatedOn.get(unitId) ?? UNIT_CREATED_ON) : today;
-      if (reach && date < since) return studentBad("date", "anterior à criação da unidade");
-      const ofDay = mockReceipts.filter((r) => reach && r.unitId === unitId && localDay(new Date(r.paidAt)) === date);
+      if (reach) {
+        if (from > today) return studentBad("from", "não pode ser futura");
+        if (to > today) return studentBad("to", "não pode ser futura");
+        if (from < since) return studentBad("from", "anterior à criação da unidade");
+        if ((Date.parse(to) - Date.parse(from)) / 86_400_000 >= 366) return studentBad("to", "intervalo de no máximo 366 dias");
+      }
+      const ofDay = mockReceipts.filter((r) => reach && r.unitId === unitId && localDay(new Date(r.paidAt)) >= from && localDay(new Date(r.paidAt)) <= to);
       const payments = ofDay
         .sort((a, b) => b.paidAt.localeCompare(a.paidAt) || b.code.localeCompare(a.code))
         .map((r) => {
@@ -6197,7 +6191,8 @@ export const routes: Route[] = [
         return [...groups.values()];
       };
       return HttpResponse.json({
-        date,
+        from,
+        to,
         today,
         since,
         totalCents: payments.reduce((t, p) => t + p.amountCents, 0),
@@ -6968,7 +6963,7 @@ export const routes: Route[] = [
       const sunday = addDays(base, -new Date(`${base}T12:00:00Z`).getUTCDay());
       const monday = addDays(sunday, 1);
       const head = { reduced: false, students: cards.map((c) => ({ id: c.id, name: c.name, self: c.self })), studentId: selected, scope, weekStart: sunday, weekEnd: addDays(sunday, 6), today, timezone: "America/Sao_Paulo" };
-      if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ ...head, reduced: true, lessons: [], noClassDays: [] });
+      if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ ...head, reduced: true, lessons: [], noClassDays: [], events: [] });
       const jiu = homeRef("Jiu-Jitsu");
       const judo = homeRef("Judô");
       const lesson = (id: string, day: number, startsAt: string, endsAt: string, title: string, kind: string, modality: { id: string; name: string }, unit: string, over: object = {}) => {
@@ -6987,7 +6982,9 @@ export const routes: Route[] = [
               lesson("4", 5, "10:00", "11:00", "Seminário de guarda", "ADHOC", jiu, CENTRO, { substitute: true, changed: true, teacherName: "Prof. Marta Teste" }),
             ];
       const noClassDays = selected === CHILD_TWO ? [] : [{ date: addDays(monday, 2), reason: "Reforma do tatame", unit: homeUnit(CENTRO) }];
-      return HttpResponse.json({ ...head, lessons: scope === "MAIN" ? lessons.filter((l) => l.kind === "MAIN") : lessons, noClassDays });
+      // Issue 909: Seminário e Outro da semana no portal; a Reunião nunca chega ao aluno (RN-AGE-14).
+      const events = scope === "MAIN" || selected === CHILD_TWO ? [] : mockEvents.filter((e) => e.kind !== "MEETING" && e.date >= head.weekStart && e.date <= head.weekEnd).map((e) => ({ id: e.id, kind: e.kind, date: e.date, startsAt: e.startsAt, endsAt: e.endsAt, title: e.title, notes: e.notes, unit: homeUnit(CENTRO) }));
+      return HttpResponse.json({ ...head, lessons: scope === "MAIN" ? lessons.filter((l) => l.kind === "MAIN") : lessons, noClassDays, events });
     },
   },
   {
@@ -7323,7 +7320,7 @@ export const routes: Route[] = [
     method: "get",
     path: "/announcements",
     resolver: ({ request }) => {
-      const denied = announcementAccess();
+      const denied = announcementAccess(true);
       if (denied) return denied;
       const p = new URL(request.url).searchParams;
       const page = Number(p.get("page") ?? 1);
@@ -7411,22 +7408,13 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-COM-02, RN-COM-12 (#83): o título e o texto em uso de cada tipo de comunicado.
+    // RF-COM-02, RN-COM-12 (#83): o título e o texto inicial de cada tipo de comunicado.
     method: "get",
     path: "/announcements/templates",
     resolver: () => {
       const denied = announcementAccess();
       if (denied) return denied;
-      const templates = Object.fromEntries(
-        Object.keys(TEXT_MODELS).filter((k) => TEXT_MODELS[k].group === "ANNOUNCEMENTS").map((k) => {
-          const i = textItem(k);
-          return [k.replace("ANNOUNCEMENT_", ""), { title: (i.custom ?? i.platform).subject, body: (i.custom ?? i.platform).body }];
-        }),
-      );
-      // Issue 658 (D3): "Aula avulsa" com o texto fixo da plataforma e "Outro" vazio, fora de Configurações › Textos.
-      templates.EXTRA_CLASS = { title: "Aula avulsa", body: "Teremos uma aula avulsa de {turma} no dia {data}, às {horario}." };
-      templates.OTHER = { title: "", body: "" };
-      return HttpResponse.json({ templates });
+      return HttpResponse.json({ templates: ANNOUNCEMENT_TEMPLATES });
     },
   },
   {
@@ -7508,7 +7496,7 @@ export const routes: Route[] = [
         const starts = [body.aboutDate && `${body.aboutDate}T${body.aboutTime ?? "00:00"}:00-03:00`, day && `${day}T00:00:00-03:00`].filter(Boolean).map((s) => Date.parse(s as string));
         if (starts.some((s) => when.getTime() > s)) return fieldBad("sendAt", "precisa ser antes do início do fato");
       }
-      if (body.imageName && !/^announcement-[0-9a-f-]+\.(png|jpg|jpeg|webp)$/i.test(body.imageName)) return fieldBad("imageName", "imagem não encontrada");
+      if (body.imageName?.trim()) return fieldBad("imageName", "comunicado não tem imagem");
       const target = announcementTarget(body);
       if (target instanceof Response) return target;
       const iso = when.toISOString();
@@ -7525,23 +7513,6 @@ export const routes: Route[] = [
       return HttpResponse.json({ id: created.id, status: scheduled ? "SCHEDULED" : "SENT", recipients: scheduled ? null : target.recipients }, { status: 201 });
     },
   },
-  {
-    // RF-COM-02 (#82): guarda a imagem do comunicado. O simulado não guarda o arquivo: devolve o nome e a imagem de 1 pixel. Vazio, grande ou que não é imagem: 400 em `file`.
-    method: "post",
-    path: "/announcements/image",
-    resolver: async ({ request }) => {
-      const denied = announcementAccess();
-      if (denied) return denied;
-      // Multipart lido como texto (o parser do Node não aceita o File do jsdom nos testes): cabeçalho da parte, linha em branco, conteúdo.
-      const raw = await request.text();
-      const part = /Content-Type:\s*(\S+)\r?\n\r?\n([\s\S]*?)\r?\n--/i.exec(raw);
-      if (!raw.includes('name="file"') || !part|| !part[1].startsWith("image/") || part[2].length === 0 || part[2].length > 5 * 1024 * 1024) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "file", message: "envie uma imagem de até 5 MB" }]);
-      }
-      return HttpResponse.json({ name: `announcement-${crypto.randomUUID()}.png`, url: MOCK_LOGO });
-    },
-  },
-
   ...signupRoutes,
   ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
   ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),

@@ -86,7 +86,7 @@ export function ListPage<T>({ sections = [], period, quick, primaryAction, colum
                 }
               />
             )}
-            {primaryAction && <div className="flex items-center [&>*]:h-10! [&>*]:min-h-10!">{primaryAction}</div>}
+            {primaryAction && <div className="flex items-center gap-2 [&>*]:h-10! [&>*]:min-h-10!">{primaryAction}</div>}
           </div>
         );
       }}

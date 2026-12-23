@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Avatar } from "@/components/ui/avatar";
 import type { RowAction } from "@/components/query/RowMenu";
@@ -11,8 +11,7 @@ import { CancelChargeDialog } from "./CancelChargeDialog";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { receiptNumber, useReceiptDownload } from "@/features/payments/usePayment";
 import { RefundDialog } from "./RefundDialog";
-import { RenegotiateDialog } from "./RenegotiateDialog";
-import { SendReminderDialog } from "./SendReminderDialog";
+import { useOpenRenegotiate } from "./RenegotiatePage";
 import { reasonLabel } from "@/features/reasons/reasonLabel";
 import type { ChargeDetail, ChargeRef, ChargeReminder } from "./types";
 import { useChargeDetail } from "./useChargeActions";
@@ -59,9 +58,9 @@ function Refs({ refs }: { refs: ChargeRef[] }) {
   );
 }
 
-// Lembrete: o automático diz quantos dias antes ou depois do vencimento foi enviado; o aviso de bloqueio e o manual dizem o que são.
+// Aviso: o de cobrança nova, o de bloqueio e o manual dizem o que são; o automático diz quantos dias antes ou depois do vencimento foi enviado; o aviso de bloqueio e o manual dizem o que são.
 function reminderKind(t: (k: string, o?: Record<string, unknown>) => string, r: ChargeReminder, dueOn: string) {
-  if (r.kind === "BLOCK_WARNING") return t("charges.panel.reminderKind.BLOCK_WARNING");
+  if (r.kind === "BLOCK_WARNING" || r.kind === "CHARGE_CREATED") return t(`charges.panel.reminderKind.${r.kind}`);
   if (r.kind === "MANUAL") return t("charges.panel.reminderKind.MANUAL", { name: r.sentBy?.name ?? t("format.empty") });
   const before = relativeDay(r.createdAt, dueOn) ?? 0;
   return before > 0 ? t("charges.panel.reminderKind.before", { count: before }) : before < 0 ? t("charges.panel.reminderKind.after", { count: -before }) : t("charges.panel.reminderKind.today");
@@ -86,14 +85,17 @@ function Body({ d }: { d: ChargeDetail }) {
 
       <Block title={t("charges.panel.composition")}>
         <Table label={t("charges.panel.composition")} head={[{ text: t("charges.panel.item") }, { text: t("charges.panel.value"), right: true }]}>
+          {/* Sem plano (avulsa, parcela, taxa), a linha é o próprio item cobrado (issue 913). */}
           <tr>
-            <td className={`${TD} break-words`}>{composition.plan?.name ?? t("format.empty")}</td>
-            <td className={`${TD} text-right tabular-nums`}>{composition.plan ? formatCurrency(composition.planCents) : t("format.empty")}</td>
+            <td className={`${TD} break-words`}>{composition.plan?.name ?? (charge.description || t(`charges.types.${charge.type}`))}</td>
+            <td className={`${TD} text-right tabular-nums`}>{formatCurrency(composition.plan ? composition.planCents : composition.amountCents)}</td>
           </tr>
-          <tr>
-            <td className={TD}>{t("charges.panel.benefit")}</td>
-            <td className={`${TD} text-right tabular-nums`}>{composition.benefitCents > 0 ? `− ${formatCurrency(composition.benefitCents)}` : t("format.empty")}</td>
-          </tr>
+          {(composition.plan || composition.benefitCents > 0) && (
+            <tr>
+              <td className={TD}>{t("charges.panel.benefit")}</td>
+              <td className={`${TD} text-right tabular-nums`}>{composition.benefitCents > 0 ? `− ${formatCurrency(composition.benefitCents)}` : t("format.empty")}</td>
+            </tr>
+          )}
           <tr className="font-semibold">
             <td className={TD}>{t("charges.panel.final")}</td>
             <td className={`${TD} text-right tabular-nums`}>{formatCurrency(composition.amountCents)}</td>
@@ -150,15 +152,15 @@ function Body({ d }: { d: ChargeDetail }) {
         ) : (
           <ul className="flex flex-col divide-y divide-divider text-sm">
             {d.reminders.map((r, i) => (
-              <li key={i} className="flex gap-3 py-2.5">
-                <span className="w-10 shrink-0 text-muted-foreground">{formatDate(r.createdAt).slice(0, 5)}</span>
-                <span className="min-w-0 break-words">
+              <li key={i} className="flex flex-col py-2.5">
+                <span className="break-words">
                   {t("charges.panel.reminderLine", {
                     kind: reminderKind(t, r, charge.dueOn),
                     channel: t(`charges.reminder.channel.${r.channel}`),
                   })}
                   {r.status === "SKIPPED" && ` · ${t(`charges.reminder.status.${r.reason ?? r.status}`)}`}
                 </span>
+                <span className="text-muted-foreground">{formatDateTime(r.createdAt)}</span>
               </li>
             ))}
           </ul>
@@ -198,19 +200,17 @@ function Body({ d }: { d: ChargeDetail }) {
   );
 }
 
-type Dialog = "cancel" | "renegotiate" | "pay" | "remind" | "refund";
+type Dialog = "cancel" | "pay" | "refund";
 type Open = (dialog: Dialog) => void;
 
 // RNF-57 e R7: só entram as ações que o servidor libera (`actions`). A visível é a primeira não destrutiva (D2 da issue 895);
 // as demais vão para o "⋯" e as destrutivas (estornar, cancelar) ficam por último.
-function chargeActions(d: ChargeDetail, studentLink: boolean, open: Open, goStudent: () => void, t: (k: string) => string) {
+function chargeActions(d: ChargeDetail, open: Open, renegotiate: (id: string) => void, t: (k: string) => string) {
   const { actions } = d;
   const list: (DrawerAction & { key: string; danger?: boolean })[] = [];
   const add = (on: boolean, key: string, label: string, onClick: () => void, danger?: boolean) => on && list.push({ key, label, onClick, danger });
   add(actions.registerPayment, "pay", t("charges.panel.registerPayment"), () => open("pay"));
-  add(actions.sendReminder, "remind", t("charges.panel.sendReminder"), () => open("remind"));
-  add(actions.renegotiate, "renegotiate", t("charges.panel.renegotiate"), () => open("renegotiate"));
-  add(studentLink, "student", t("charges.panel.seeStudent"), goStudent);
+  add(actions.renegotiate, "renegotiate", t("charges.panel.renegotiate"), () => renegotiate(d.charge.id));
   add(actions.refund, "refund", t("charges.panel.refund"), () => open("refund"), true);
   add(actions.cancel, "cancel", t("charges.panel.cancelLabel"), () => open("cancel"), true);
   const first = list.find((a) => !a.danger);
@@ -222,9 +222,9 @@ function chargeActions(d: ChargeDetail, studentLink: boolean, open: Open, goStud
 export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id: string; onClose: () => void; onChanged?: () => void; studentLink?: boolean }) {
   const { t } = useTranslation();
   const reference = useReference();
-  const navigate = useNavigate();
   const { status, data, reload } = useChargeDetail(id);
   const [dialog, setDialog] = useState<Dialog>();
+  const openRenegotiate = useOpenRenegotiate();
   const [paid, setPaid] = useState(false);
   const done = () => {
     reload();
@@ -263,13 +263,19 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
             <div className="flex items-center gap-2">
               <Avatar name={charge.student.name} decorative size="sm" />
               <div className="flex flex-col">
-                <span className="break-words text-sm font-medium">{charge.student.name}</span>
+                {studentLink ? (
+                  <Link to={`/alunos/${charge.student.id}`} className="inline-flex min-h-11 items-center break-words text-sm font-medium underline">
+                    {charge.student.name}
+                  </Link>
+                ) : (
+                  <span className="break-words text-sm font-medium">{charge.student.name}</span>
+                )}
                 <span className="break-words text-xs text-muted-foreground">{t("charges.panel.subtitle", { unit: charge.unit.name, payer })}</span>
               </div>
             </div>
           )
         }
-        {...(data ? chargeActions(data, studentLink, setDialog, () => navigate(`/alunos/${data.charge.student.id}`), t) : {})}
+        {...(data ? chargeActions(data, setDialog, openRenegotiate, t) : {})}
       >
         {body}
       </Drawer>
@@ -287,9 +293,7 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
           }}
         />
       )}
-      {data && dialog === "remind" && <SendReminderDialog targets={[{ id: data.charge.id, label: reference(data.charge) }]} onClose={() => setDialog(undefined)} onDone={done} />}
       {data && dialog === "refund" && <RefundDialog detail={data} onClose={() => setDialog(undefined)} onDone={done} />}
-      {data && dialog === "renegotiate" && <RenegotiateDialog charge={data.charge} onClose={() => setDialog(undefined)} onDone={done} />}
     </>
   );
 }

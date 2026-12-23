@@ -59,35 +59,40 @@ async function enroll(page: Page): Promise<string> {
 
 const noSideScroll = (page: Page) => page.evaluate("document.documentElement.scrollWidth <= window.innerWidth");
 
-// RF-COB-01 (issue 652, CA1): "Ver Atrasados" fica no cabeçalho, ao lado de Recebimentos e Prévia, e leva à tela dentro da moldura.
-test("Cobranças: Ver atrasados no cabeçalho leva aos atrasados dentro da moldura", async ({ page }) => {
+// RF-COB-01, RF-COB-06 (issue 912): Em atraso e Recebimentos saem do cabeçalho e ficam no menu lateral; os dois abrem dentro da moldura.
+test("Cobranças: sem botões de navegação no cabeçalho; Atrasos e Recebimentos pelo menu, dentro da moldura", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await open(page, "/cobrancas");
   const header = page.locator("header").filter({ has: page.getByRole("heading", { name: "Cobranças", level: 1 }) });
-  for (const name of ["Recebimentos", "Prévia da Geração", "Ver Atrasados"]) await expect(header.getByRole("link", { name })).toBeVisible();
-  await header.getByRole("link", { name: "Ver Atrasados" }).click();
+  for (const name of ["Recebimentos", "Prévia da Geração", "Ver Atrasados"]) await expect(header.getByRole("link", { name })).toHaveCount(0);
+  const menu = page.getByRole("navigation", { name: "Menu Principal" });
+  await menu.getByRole("link", { name: "Atrasos" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
   await expect(page.getByRole("heading", { name: "Atrasos", level: 1 })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(menu).toBeVisible();
+  await menu.getByRole("link", { name: "Recebimentos" }).click();
+  await expect(page).toHaveURL(/\/cobrancas\/recebimentos$/);
+  await expect(page.getByRole("heading", { name: "Recebimentos", level: 1 })).toBeVisible();
 });
 
-// RF-COB-08 (issue 652, CA10): o calendário vai até hoje da unidade; data futura digitada mostra o aviso e não troca o dia.
-test("Recebimentos do dia: data futura é recusada", async ({ page }) => {
+// RF-COB-08 (issue 912): período no filtro, no endereço; fora do que o servidor aceita mostra o aviso e não pede.
+test("Recebimentos: período no endereço e período fora do limite é recusado", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-10-20T12:00:00") });
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await open(page, "/cobrancas/recebimentos");
   await pickUnit(page);
-  const field = page.getByLabel("Data", { exact: true });
-  await expect(field).toHaveValue("2026-10-20");
-  await expect(field).toHaveAttribute("max", "2026-10-20");
-  await expect(page.getByRole("button", { name: "Próximo Dia" })).toHaveCount(0);
-  await field.fill("2026-10-21");
-  await expect(page.getByRole("alert").filter({ hasText: "Escolha uma data entre" })).toContainText("e hoje.");
+  await expect(page.getByRole("button", { name: "Hoje", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Terça, 20 de outubro de 2026")).toBeVisible();
-  await field.fill("2026-10-18");
-  await expect(page.getByText("Domingo, 18 de outubro de 2026")).toBeVisible();
+  await page.getByRole("button", { name: "Escolher Datas" }).click();
+  await page.getByLabel("Início", { exact: true }).fill("2026-10-18");
+  await expect(page).toHaveURL(/from=2026-10-18/);
+  await page.getByLabel("Fim", { exact: true }).fill("2026-10-20");
+  await expect(page.getByText("De 18/10/2026 a 20/10/2026")).toBeVisible();
+  await expect(page).toHaveURL(/to=2026-10-20/);
+  await page.getByLabel("Fim", { exact: true }).fill("2026-10-21");
+  await expect(page.getByRole("alert").filter({ hasText: "Escolha um período entre" })).toContainText("até 366 dias");
 });
 
 // RF-COB-03 (issue 652, CA13): "Ver Alunos" mostra os valores em reais numa coluna à direita.
@@ -107,12 +112,13 @@ test("Prévia da geração: Ver alunos com os valores em reais", async ({ page }
 });
 
 // RNF-56 (issue 652, CA14): as telas mexidas abrem dentro da moldura e não rolam para o lado a 360 px.
-test("Cobranças, Recebimentos, Prévia e painel dentro da moldura e sem rolagem lateral a 360 px", async ({ page }) => {
+test("Cobranças, Atrasos, Recebimentos, Prévia e painel dentro da moldura, sem rolagem lateral e sem violação no axe a 360 px", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await login(page);
   const charge = await enroll(page);
   for (const [path, title] of [
     ["/cobrancas", "Cobranças"],
+    ["/cobrancas/atrasados", "Atrasos"],
     ["/cobrancas/recebimentos", "Recebimentos"],
     ["/cobrancas/previa", "Prévia da Geração"],
   ]) {
@@ -120,6 +126,7 @@ test("Cobranças, Recebimentos, Prévia e painel dentro da moldura e sem rolagem
     await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
     expect(await noSideScroll(page), path).toBe(true);
+    expect(await violations(page), path).toEqual([]);
   }
   await open(page, `/cobrancas/${charge}`);
   const panel = page.getByRole("dialog").first();
@@ -143,10 +150,43 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await violations(page)).toEqual([]);
     await gaveta.getByRole("button", { name: /^Ações de / }).click();
     const itens = await page.getByRole("menuitem").allInnerTexts();
-    expect(itens.at(-1)).toBe("Cancelar cobrança");
+    expect(itens).toEqual(["Renegociar", "Cancelar cobrança"]); // issue 913: sem Enviar Lembrete nem Ver Aluno
     expect(await noSideScroll(page)).toBe(true);
     await page.getByRole("menuitem", { name: "Cancelar cobrança" }).click();
     await expect(page.getByRole("dialog", { name: /Cancelar/ })).toBeVisible(); // a janela do cancelamento (tem campos: D4, sem o par Não/Sim)
     expect(await violations(page)).toEqual([]);
+    // issue 913: o nome do aluno leva à ficha, dentro da moldura.
+    await page.keyboard.press("Escape");
+    await gaveta.getByRole("link").first().click();
+    await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+$/);
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+  });
+}
+
+// RN-COB-09, RNF-59 (issue 914): Renegociar é tela. Abre pela gaveta, dentro da moldura, a 360 px; 1 parcela com valor novo (claro) e 3 parcelas (escuro); axe nos dois temas.
+for (const [scheme, parcels] of [["light", "1"], ["dark", "3"]] as const) {
+  test(`@critical Renegociar a 360 px pela gaveta, com ${parcels} parcela(s) (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await login(page);
+    const id = await enroll(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page, `/cobrancas/${id}`);
+    await page.getByRole("dialog").first().getByRole("button", { name: /^Ações de / }).click();
+    await page.getByRole("menuitem", { name: "Renegociar" }).click();
+    await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}/renegociar$`));
+    await expect(page.getByRole("heading", { name: "Renegociar", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible(); // dentro da moldura
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    if (parcels === "1") await page.getByLabel(/Novo Valor/).fill("5000");
+    else await page.getByRole("combobox", { name: "Parcelas" }).selectOption(parcels);
+    await page.getByLabel(/Primeiro Vencimento/).fill("2099-01-31");
+    await page.getByRole("combobox", { name: /Motivo/ }).selectOption("OTHER");
+    await page.getByRole("textbox", { name: /Descreva o Motivo/ }).fill("Acordo");
+    if (parcels === "3") await expect(page.getByRole("table", { name: "Prévia das Parcelas" }).getByRole("row")).toHaveCount(4);
+    expect(await noSideScroll(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Renegociar", exact: true }).click();
+    await expect(page.getByText("Cobrança renegociada.").first()).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}$`));
   });
 }

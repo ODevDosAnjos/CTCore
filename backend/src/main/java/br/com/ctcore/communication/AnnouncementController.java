@@ -1,14 +1,11 @@
 package br.com.ctcore.communication;
 
-import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.mail.TextModels;
 import jakarta.servlet.http.HttpServletRequest;
-import java.io.IOException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,12 +13,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
-/** RF-COM-01 e RF-COM-02: lista, cancelamento, destinos, prévia, criação e imagem de comunicados. */
+/** RF-COM-01 e RF-COM-02: lista, cancelamento, destinos, prévia e criação de comunicados. */
 @RestController
 class AnnouncementController {
     private final Announcements announcements;
@@ -61,11 +56,11 @@ class AnnouncementController {
         return targets.targets(who);
     }
 
-    /** RN-COM-04, RN-COM-12: o título e o texto em uso de cada tipo (o da organização ou o da plataforma); lê quem pode enviar comunicado. */
+    /** RN-COM-04, RN-COM-12: o título e o texto inicial de cada tipo; lê quem pode enviar comunicado. */
     @GetMapping("/api/v1/announcements/templates")
     TextModels.Templates templates(@AuthenticationPrincipal AccountPrincipal who) {
         targets.requireAnnouncements(who);
-        return texts.announcementTemplates(who.organizationId());
+        return texts.announcementTemplates();
     }
 
     @PostMapping("/api/v1/announcements/preview")
@@ -77,13 +72,6 @@ class AnnouncementController {
     @ResponseStatus(HttpStatus.CREATED)
     AnnouncementWrite.Created create(@AuthenticationPrincipal AccountPrincipal who, @RequestBody AnnouncementWrite.Draft body, HttpServletRequest request) {
         return write.create(who, body, request.getRemoteAddr());
-    }
-
-    @PostMapping(value = "/api/v1/announcements/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    AnnouncementWrite.Image image(@AuthenticationPrincipal AccountPrincipal who, @RequestPart(value = "file", required = false) MultipartFile file,
-            HttpServletRequest request) throws IOException {
-        if (file == null) throw new ApiValidationException("file", "obrigatório");
-        return write.uploadImage(who, file.getBytes(), request.getRemoteAddr());
     }
 
     @DeleteMapping("/api/v1/announcements/{id}")

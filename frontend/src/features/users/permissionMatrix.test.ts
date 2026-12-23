@@ -24,8 +24,7 @@ const t = ptBR.permissionsTable;
 const rows = t.rows as Record<string, { label: string }>;
 
 // Especificação 02 já à frente do código (#888). Apagar a entrada quando a issue entrar:
-// announcements: Professor sem Comunicados no CSV e no MATRIX (#904); noClassDays: rótulo "Eventos da agenda" em pt-BR.json (#909).
-const AGUARDA: Record<string, string> = { announcements: "#904", noClassDays: "#909" };
+const AGUARDA: Record<string, string> = {};
 
 describe("permissionMatrix", () => {
   it("CA1: 30 linhas na ordem de 02, cada rótulo igual à primeira coluna sem o trecho entre parênteses, sem studentsFull", () => {
@@ -59,7 +58,7 @@ describe("permissionMatrix", () => {
       "none",
     ]);
     expect(teacherKeyOf("FULL/CLASSES#4")).toBe("studentRecord");
-    expect(teacherKeyOf("FULL/CLASSES#0")).toBe("announcements");
+    expect(teacherKeyOf("FULL/CLASSES#1")).toBe("agendaEdit");
     expect(teacherKeyOf("FULL/CLASSES")).toBeNull();
   });
 

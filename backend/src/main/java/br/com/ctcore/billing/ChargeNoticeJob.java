@@ -3,6 +3,7 @@ package br.com.ctcore.billing;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import java.sql.Types;
 import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -22,7 +23,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * RN-COM-11 (D3, D4): avisa o pagador, uma vez, de cada cobrança em aberto que vence em até 10 dias. Uma transação por cobrança: o
- * {@code notified_at} e a linha de e-mail saem juntos, e o erro de uma cobrança vai ao log sem dado pessoal e não impede as outras.
+ * {@code notified_at}, a linha de e-mail e o registro em {@code charge_reminder} ({@code CHARGE_CREATED}, issue 913) saem juntos, e o erro de uma cobrança vai ao log sem dado pessoal e não impede as outras.
  * Sem auditoria: é efeito de sistema (D9). ponytail: janela e periodicidade fixas aqui; viram configuração se a especificação os definir.
  */
 @Component
@@ -83,15 +84,27 @@ public class ChargeNoticeJob {
                 + "left join guardian g on g.organization_id = c.organization_id and g.id = c.payer_guardian_id left join account ga on ga.id = g.account_id "
                 + "where c.id = :id and c.organization_id = :org").param("id", id).param("org", org).query().singleRow();
         String to = (String) row.get("email");
-        if (to == null || !to.contains("@")) return 1;
+        if (to == null || !to.contains("@")) {
+            record(org, id, "NO_ADDRESS", null, now);
+            return 1;
+        }
         boolean diff = "READJUSTMENT_DIFF".equals(row.get("type"));
         String description = row.get("description") != null ? (String) row.get("description")
                 : row.get("reference_month") != null ? "Mensalidade " + ((java.sql.Date) row.get("reference_month")).toLocalDate().format(DateTimeFormatter.ofPattern("MM/yyyy"))
                 : "Cobrança";
-        email.send(org, to.strip(), diff ? EmailTemplate.READJUSTMENT_DIFF : EmailTemplate.CHARGE_CREATED, payLink(baseUrl, id), description,
+        UUID message = email.send(org, to.strip(), diff ? EmailTemplate.READJUSTMENT_DIFF : EmailTemplate.CHARGE_CREATED, payLink(baseUrl, id), description,
                 NumberFormat.getCurrencyInstance(PT_BR).format(((Number) row.get("amount_cents")).longValue() / 100.0),
                 ((java.sql.Date) row.get("due_on")).toLocalDate().format(DATE));
+        boolean skipped = "SKIPPED".equals(jdbc.sql("select status from email_message where id = :id").param("id", message).query(String.class).single());
+        record(org, id, skipped ? "EMAIL_PROBLEM" : null, message, now);
         return 1;
+    }
+
+    /** RF-COB-02: o que a gaveta lista em "Avisos enviados"; {@code reason} nulo quando saiu. Sem endereço nem texto. */
+    private void record(UUID org, UUID chargeId, String reason, UUID message, OffsetDateTime now) {
+        jdbc.sql("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, reason, email_message_id, created_at) "
+                + "values (:id, :org, :c, 'CHARGE_CREATED', 'EMAIL', :st, :reason, :m, :now)").param("id", UUID.randomUUID()).param("org", org).param("c", chargeId)
+                .param("st", reason == null ? "SENT" : "SKIPPED").param("reason", reason, Types.VARCHAR).param("m", message, Types.OTHER).param("now", now).update();
     }
 
     /** RN-COB-21 (D6): link "Pagar agora" dos e-mails de cobrança; não expira e não leva segredo, só o id da cobrança (abrir exige a sessão da pessoa). */

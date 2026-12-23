@@ -52,8 +52,8 @@ class ChargeController {
     @GetMapping("/api/v1/charges/overdue")
     OverdueCharges.OverdueList overdue(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
             @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
-            @RequestParam(required = false) String sort) {
-        return overdue.list(who, new OverdueCharges.Filter(q, unitId), PageRequest.of(page, size, sort, OverdueCharges.SORT_FIELDS));
+            @RequestParam(required = false) String sort, @RequestParam(required = false) String faixa) {
+        return overdue.list(who, new OverdueCharges.Filter(q, unitId, faixa), PageRequest.of(page, size, sort, OverdueCharges.SORT_FIELDS));
     }
 
     /** RF-COB-06: lembrete manual por e-mail de uma ou mais cobranças; o resultado vem por cobrança. */

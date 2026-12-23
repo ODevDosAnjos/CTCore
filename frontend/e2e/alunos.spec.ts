@@ -136,6 +136,25 @@ test("Alunos a 360 px sem rolagem lateral", async ({ page }) => {
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });
 
+// RF-ALU-01 (issue 899): dentro da moldura a lista tem a coluna Modalidades e Faixa e não repete idade e unidade abaixo do nome; a 360 px não rola de lado.
+test("Alunos mostram Modalidades e Faixa sem repetir idade e unidade abaixo do nome", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/alunos");
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Modalidades e Faixa" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Graduação" })).toHaveCount(0);
+  const row = page.getByRole("row", { name: /Aluno Adulto Fictício/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByText(/anos · /)).toHaveCount(0);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+});
+
 async function loginAna(page: Page) {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/entrar");

@@ -33,7 +33,7 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings settings() {
-        return new Settings(10, false, 0L, fees(), null, four(true, 3, 3, 10), new TeacherPermissions(true, true, true, true, false),
+        return new Settings(10, false, 0L, fees(), null, four(true, 3, 3, 10), new TeacherPermissions(true, true, true, false),
                 false, true, true, true, 9, 2, ON, new OnlineMethodSwitches(true, true, true, true, true), true);
     }
 
@@ -195,9 +195,9 @@ class UnitUpdateValidationTest {
     @DisplayName("CA14: permissões do Professor nulas ou incompletas e liga/desliga ausentes são recusados")
     void flags() {
         refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), null, false)), "settings.teacherPermissions");
-        refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), new TeacherPermissions(true, null, true, true, false), false)),
+        refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), new TeacherPermissions(null, true, true, false), false)),
                 "settings.teacherPermissions.agendaEdit");
-        refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), new TeacherPermissions(true, true, true, true, null), false)),
+        refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), new TeacherPermissions(true, true, true, null), false)),
                 "settings.teacherPermissions.studentRecord");
         refuses(valid(s -> with(s, s.dueDay(), false, 0L, s.feesCents(), null, s.reminders(), s.teacherPermissions(), null)),
                 "settings.directoryEnabled");

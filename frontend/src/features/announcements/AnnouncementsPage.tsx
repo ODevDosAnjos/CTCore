@@ -27,7 +27,8 @@ function useCells() {
     target: (a: AnnouncementItem) => t(`announcements.targetList.${a.target.kind}`, { name: a.target.name }),
     // Linha de apoio do cartão: a turma pelo nome; os demais destinos pelo texto da lista.
     cardTarget: (a: AnnouncementItem) => (a.target.kind === "CLASS" && a.target.name ? a.target.name : t(`announcements.targetList.${a.target.kind}`, { name: a.target.name })),
-    date: (a: AnnouncementItem) => (a.status === "SCHEDULED" ? t("announcements.dateScheduled", { date: day(a.date) }) : t("announcements.dateSent", { date: day(a.date), time: formatTime(a.date) })),
+    date: (a: AnnouncementItem) => day(a.date),
+    time: (a: AnnouncementItem) => formatTime(a.date),
     cardDate: (a: AnnouncementItem) => (a.status === "SCHEDULED" ? t("announcements.dateScheduledMobile", { date: day(a.date), time: formatTime(a.date).replace("h00", "h") }) : day(a.date)),
     recipients: (a: AnnouncementItem) => (a.recipients === null ? t("format.empty") : String(a.recipients)),
     // D2: o percentual é reads / recipients arredondado, calculado aqui; no agendado, traço.
@@ -90,6 +91,7 @@ function Content() {
 
   const columns: Column<AnnouncementItem>[] = [
     { key: "date", label: t("announcements.columns.date"), sortable: true, render: cells.date },
+    { key: "time", label: t("announcements.columns.time"), render: cells.time },
     { key: "target", label: t("announcements.columns.target"), render: cells.target },
     {
       key: "title",

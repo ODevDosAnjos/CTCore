@@ -20,7 +20,6 @@ import { NewUnitPage } from "@/features/units/NewUnitPage";
 import { LegacyUnitRedirect } from "@/features/units/LegacyUnitRedirect";
 import { UnitSettingsPage } from "@/features/units/UnitSettingsPage";
 import { SettingsIndexPage } from "@/features/units/SettingsIndexPage";
-import { SettingsOverviewPage } from "@/features/units/SettingsOverviewPage";
 import { UnitsPage } from "@/features/units/UnitsPage";
 import { AdministratorHomePage } from "@/features/home/AdministratorHomePage";
 import { TeacherHomePage } from "@/features/home/TeacherHomePage";
@@ -34,6 +33,7 @@ import { StudentEditPage } from "@/features/students/StudentEditPage";
 import { ChargesPage } from "@/features/charges/ChargesPage";
 import { ChargePanelPage } from "@/features/charges/ChargePanelPage";
 import { ChargePreviewPage } from "@/features/charges/ChargePreviewPage";
+import { RenegotiatePage } from "@/features/charges/RenegotiatePage";
 import { DailyReceiptsPage } from "@/features/charges/DailyReceiptsPage";
 import { OverduePage } from "@/features/charges/OverduePage";
 import { PaymentProofsPage } from "@/features/payment-proofs/PaymentProofsPage";
@@ -55,7 +55,7 @@ import { GraduationBatchPage } from "@/features/graduations/GraduationBatchPage"
 import { GraduationsPage } from "@/features/graduations/GraduationsPage";
 import { AgendaPage } from "@/features/agenda/AgendaPage";
 import { LessonPanelPage } from "@/features/agenda/LessonPanelPage";
-import { NoClassDaysPage } from "@/features/noClassDays/NoClassDaysPage";
+import { EventPanelPage, RecessPanelPage } from "@/features/agenda/EventPanelPage";
 import { PermissionsTablePage } from "@/features/users/PermissionsTablePage";
 import { AdministratorsPage } from "@/features/users/AdministratorsPage";
 import { AdministratorPanel } from "@/features/users/AdministratorPanel";
@@ -133,10 +133,12 @@ const screens: Record<string, ReactNode> = {
   classPanel: <ClassPanel />,
   classNew: <ClassNewPage />,
   classEdit: <ClassEditPage />,
-  noClassDays: <NoClassDaysPage />,
+  agendaEvent: <EventPanelPage />,
+  recess: <RecessPanelPage />,
   collections: <ChargesPage />,
   chargePanel: <ChargePanelPage />,
   chargePreview: <ChargePreviewPage />,
+  chargeRenegotiate: <RenegotiatePage />,
   dailyReceipts: <DailyReceiptsPage />,
   overdue: <OverduePage />,
   paymentProofs: <PaymentProofsPage />,
@@ -152,7 +154,6 @@ const screens: Record<string, ReactNode> = {
   teacherNotices: <TeacherNoticesPage />,
   news: <NewsPage />,
   settings: <SettingsIndexPage />,
-  settingsOverview: <SettingsOverviewPage />,
   organizationSettings: <OrganizationSettingsPage />,
   subscription: <SubscriptionPage />,
   dataSecurity: <DataSecurityPage />,

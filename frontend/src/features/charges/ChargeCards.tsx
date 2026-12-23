@@ -31,22 +31,25 @@ export function ChargeStudent({ row }: { row: Pick<ChargeRow, "student"> }) {
   );
 }
 
-// Referência em duas linhas (modalidade e mês; embaixo o tipo). É o alvo do teclado que abre o painel (RF-COB-02); o clique na linha faz o mesmo.
-export function ReferenceCell({ row, onOpen }: { row: ChargeRow; onOpen: (id: string) => void }) {
+// Tipo da cobrança (coluna própria). É o alvo do teclado que abre o painel (RF-COB-02); o clique na linha faz o mesmo.
+export function TypeCell({ row, onOpen }: { row: ChargeRow; onOpen: (id: string) => void }) {
   const { t } = useTranslation();
   const reference = useReference();
   return (
     <button
       type="button"
       aria-label={t("charges.panel.open", { student: row.student.name, reference: reference(row) })}
-      className="flex min-h-11 flex-col justify-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-11 items-center text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={() => onOpen(row.id)}
     >
-      <span className="break-words text-sm">{reference(row)}</span>
-      <span className="text-xs text-muted-foreground">{t(`charges.types.${row.type}`)}</span>
+      {t(`charges.types.${row.type}`)}
     </button>
   );
 }
+
+// Modalidade e mês de referência (MM/AAAA) em colunas separadas; sem eles, traço.
+export const modalityText = (r: ChargeRow) => r.modality?.name;
+export const monthText = (r: ChargeRow) => (r.referenceMonth ? `${r.referenceMonth.slice(5, 7)}/${r.referenceMonth.slice(0, 4)}` : undefined);
 
 // Situação com os dias de atraso embaixo (só em atraso).
 export function StatusCell({ row }: { row: ChargeRow }) {
@@ -59,11 +62,11 @@ export function StatusCell({ row }: { row: ChargeRow }) {
   );
 }
 
-// Meio: nome e valor pago ("Pix · R$ 180,90"); sem pagamento, traço.
+// Meio: só o nome ("Pix"), sem o valor (R1); sem pagamento, traço.
 export function MethodCell({ row }: { row: ChargeRow }) {
   const { t } = useTranslation();
   if (!row.payment) return <>{t("format.empty")}</>;
-  return <>{t("charges.methodValue", { method: t(`payments.method.${row.payment.method}`), amount: formatCurrency(row.payment.amountCents) })}</>;
+  return <>{t(`payments.method.${row.payment.method}`)}</>;
 }
 
 // Cartão do celular (canvas): avatar, nome, referência, valor à direita, selo e "venceu dd/mm · N dias".

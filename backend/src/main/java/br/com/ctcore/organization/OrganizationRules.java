@@ -8,16 +8,18 @@ import java.util.Set;
 /** RF-ORG-01: as cinco regras da organização (colunas de {@code organization_settings}) e as faixas aceitas. */
 public record OrganizationRules(int deactivationDays, int formerStudentRetentionMonths, int trialRetentionMonths,
         String crossUnitTraining, boolean notifyGraduation) {
+    /** RN-ORG-16: os prazos oferecidos para o acesso de ex-aluno; o valor já salvo fora deles se mantém até ser alterado. */
+    static final Set<Integer> RETENTION_OPTIONS = Set.of(3, 6, 12);
     static final Set<String> CROSS_UNIT = Set.of("plan", "allowed", "denied");
 
     /** Corpo do PATCH: campo ausente vira nulo e é recusado com o campo apontado ({@code rules.<campo>}). */
     public record Request(Integer deactivationDays, Integer formerStudentRetentionMonths, Integer trialRetentionMonths,
             String crossUnitTraining, Boolean notifyGraduation) {}
 
-    public static OrganizationRules validate(Request r) {
+    public static OrganizationRules validate(Request r, Integer currentRetention) {
         return new OrganizationRules(
                 range("deactivationDays", r.deactivationDays(), 15, 90),
-                range("formerStudentRetentionMonths", r.formerStudentRetentionMonths(), 1, 60),
+                retention(r.formerStudentRetentionMonths(), currentRetention),
                 range("trialRetentionMonths", r.trialRetentionMonths(), 1, 60),
                 crossUnit(r.crossUnitTraining()),
                 required("notifyGraduation", r.notifyGraduation()));
@@ -26,6 +28,14 @@ public record OrganizationRules(int deactivationDays, int formerStudentRetention
     private static int range(String field, Integer value, int min, int max) {
         if (value == null) throw new ApiValidationException("rules." + field, "obrigatório");
         if (value < min || value > max) throw new ApiValidationException("rules." + field, "use um valor de " + min + " a " + max);
+        return value;
+    }
+
+    private static int retention(Integer value, Integer current) {
+        if (value == null) throw new ApiValidationException("rules.formerStudentRetentionMonths", "obrigatório");
+        if (!RETENTION_OPTIONS.contains(value) && !value.equals(current)) {
+            throw new ApiValidationException("rules.formerStudentRetentionMonths", "use 3, 6 ou 12 meses");
+        }
         return value;
     }
 

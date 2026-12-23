@@ -51,6 +51,7 @@ export function QueryPage<T>({
   onSelectionChange,
   selectionBar,
   summary,
+  keepSummary,
   belowBar,
 }: {
   /** Modelo de Lista (RNF-51, `ListPage`): tabela em cartão que rola por dentro e rodapé fixo com a paginação única. */
@@ -63,7 +64,9 @@ export function QueryPage<T>({
   /** Barra de seleção da tela (ex.: o envio em lote); só é montada com linha marcada. Sem ela vale `SelectionBar`. */
   selectionBar?: (count: number) => ReactNode;
   /** Totais da lista acima da tabela (R5); calculados sobre o filtro inteiro (`counts`), recebe a página carregada. */
-  summary?: (page: Page<T>) => ReactNode;
+  summary?: (page: Page<T>, filters: { get: (k: string) => string; set: (k: string, v: string) => void }) => ReactNode;
+  /** Verdadeiro: o `summary` continua à vista quando o filtro não traz nada, para o atalho marcado poder ser desfeito. */
+  keepSummary?: boolean;
   /** Etiquetas dos filtros ligados, abaixo da barra (R3); recebe o mesmo que `filters`. */
   belowBar?: (p: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number>; total?: number; clear: () => void }) => ReactNode;
   /** Identifica a consulta da tela no cache (uma por tela, sem repetir); o escopo e o endereço entram na chave. */
@@ -196,16 +199,19 @@ export function QueryPage<T>({
   else if (state.s === "forbidden") body = <ForbiddenState variant={variant} />;
   else if (state.data!.total === 0 && hasFilter)
     body = (
-      <EmptyState
-        variant={variant}
-        title={tx?.noResultTitle ?? t("query.noResultTitle")}
-        text={tx?.noResultText ?? t("query.noResultText")}
-        action={
-          <Button className="min-h-11" onClick={clear}>
-            {t("query.clear")}
-          </Button>
-        }
-      />
+      <>
+        {keepSummary && summary?.(state.data!, { get: getF, set: (k, v) => set({ [k]: v }) })}
+        <EmptyState
+          variant={variant}
+          title={tx?.noResultTitle ?? t("query.noResultTitle")}
+          text={tx?.noResultText ?? t("query.noResultText")}
+          action={
+            <Button className="min-h-11" onClick={clear}>
+              {t("query.clear")}
+            </Button>
+          }
+        />
+      </>
     );
   else if (state.data!.total === 0) body = <EmptyState variant={variant} title={tx?.emptyTitle} text={tx?.emptyText} action={emptyAction} />;
   else {
@@ -220,7 +226,7 @@ export function QueryPage<T>({
     body = (
       <>
         {selected.length > 0 && (selectionBar ? selectionBar(selected.length) : <SelectionBar count={selected.length} />)}
-        {summary?.(state.data!)}
+        {summary?.(state.data!, { get: getF, set: (k, v) => set({ [k]: v }) })}
         {!(cardsOnly && narrow) && (
           <div
             ref={tableRef}

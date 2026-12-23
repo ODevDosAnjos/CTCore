@@ -174,6 +174,8 @@ class PortalHomeIT extends PortalTermBase {
         JsonNode view = home(a, parent, Role.GUARDIAN, "");
         assertThat(view.get("charges").get("items")).isEmpty();
         assertThat(view.get("familyOpenCents").asLong()).isZero();
+        assertThat(view.get("charges").get("payer").asBoolean()).isFalse();
+        assertThat(own.get("charges").get("payer").asBoolean()).isTrue();
         assertThat(view.get("students").get(0).get("openCents").asLong()).isZero();
 
         adminJdbc().update("delete from term_acceptance where student_id = ?", sx);
@@ -223,7 +225,12 @@ class PortalHomeIT extends PortalTermBase {
         assertThat(list.get(0).get("cancelReason").asText()).isEqualTo("Feriado");
         assertThat(list.get(1).get("changed").asBoolean()).isTrue();
         assertThat(list.get(2).get("changed").asBoolean()).isFalse();
-        assertThat(list.get(0).get("title").asText()).startsWith("T");
+        // issue 907: nome sem dias nem hora, com a variação, e o professor (RN-POR-06a).
+        String name = adminJdbc().queryForObject("select name from modality where id = ?", String.class, modality);
+        adminJdbc().update("update training_class set variation = 'ADVANCED', name = ? where id = ?", name + " · Avançado · Seg 19h", e.klass());
+        assertThat(home(t, acc, Role.STUDENT, "").get("lessons").get(0).get("title").asText()).isEqualTo(name + " · Avançado");
+        assertThat(list.get(0).get("teacherName").asText())
+                .isEqualTo(adminJdbc().queryForObject("select name from teacher where id = ?", String.class, e.teacher()));
         assertThat(list.get(0).get("modality").get("id").asText()).isEqualTo(modality.toString());
 
         adminJdbc().update("delete from lesson");

@@ -6,7 +6,6 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.integration.SmsSender;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
-import br.com.ctcore.mail.TextModels;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.UUID;
@@ -22,7 +21,6 @@ class ProofBlockDateIT extends ChargeActionsBase {
     @Autowired JdbcClient jdbc;
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
-    @Autowired TextModels texts;
     @Autowired SmsSender sms;
     @Autowired MessageSource messages;
 
@@ -36,7 +34,7 @@ class ProofBlockDateIT extends ChargeActionsBase {
 
     private int run() {
         Clock clock = Clock.fixed(today().atTime(15, 0).atZone(ZoneId.of("America/Sao_Paulo")).toInstant(), ZoneId.of("UTC"));
-        return new ReminderJob(transactions, jdbc, new ReminderSender(jdbc, email, clock, texts, "https://app.test/"), new BlockWarningSms(jdbc, sms, messages, clock), clock).runOnce();
+        return new ReminderJob(transactions, jdbc, new ReminderSender(jdbc, email, clock, "https://app.test/"), new BlockWarningSms(jdbc, sms, messages, clock), clock).runOnce();
     }
 
     private int history(UUID charge) {

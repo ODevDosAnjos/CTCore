@@ -95,7 +95,9 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
     const sent = tableRow("Aula de sexta cancelada");
-    expect(within(sent).getByText("20/10 · 10h00")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Horário$/i })).toBeInTheDocument();
+    expect(within(sent).getByText("20/10")).toBeInTheDocument();
+    expect(within(sent).getByText("10h00")).toBeInTheDocument();
     expect(within(sent).getByText("Turma · Jiu-Jitsu Adulto")).toBeInTheDocument();
     expect(within(sent).getByText("Aula Cancelada")).toBeInTheDocument();
     expect(within(sent).getByText("Ana")).toBeInTheDocument();
@@ -105,7 +107,9 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const scheduled = tableRow("Recesso de Fim de Ano");
     expect(within(scheduled).getByText(/^todas as unidades$/i)).toBeInTheDocument();
     expect(within(scheduled).getByText(/^Agendado$/i)).toBeInTheDocument();
-    expect(within(scheduled).getByText(/^agendado 02\/11$/i)).toBeInTheDocument();
+    expect(within(scheduled).getByText("02/11")).toBeInTheDocument();
+    expect(within(scheduled).getByText("09h00")).toBeInTheDocument();
+    expect(within(scheduled).queryByText(/agendado \d/i)).not.toBeInTheDocument();
     expect(within(scheduled).getAllByText("—")).toHaveLength(2);
     expect(calls.at(-1)!.get("sort")).toBe("date,desc");
     expect(screen.getAllByRole("link", { name: /^Novo comunicado$/i })[0]).toHaveAttribute("href", "/operacao/comunicados/novo");
@@ -242,7 +246,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const dialog = await openFilters(user);
     for (const label of ["Hoje", "Ontem", "7 Dias", "15 Dias", "30 Dias", "Escolher Datas"]) expect(within(dialog).getByRole("button", { name: label })).toBeInTheDocument();
     for (const group of ["Autor", "Unidade", "Modalidade", "Turma", "Tipo"]) expect(within(dialog).getByRole("group", { name: group })).toBeInTheDocument();
-    expect(options(dialog, "Tipo")).toEqual(["Aula Cancelada", "Aula Avulsa", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
+    expect(options(dialog, "Tipo")).toEqual(["Aula Cancelada", "Evento", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
     await waitFor(() => expect(options(dialog, "Autor")).toEqual(["Ana", "Vera"]));
     await check(user, dialog, "Autor", "Ana");
     await check(user, dialog, "Autor", "Vera");

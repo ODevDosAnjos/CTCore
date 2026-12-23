@@ -59,8 +59,12 @@ class DailyReceiptsIT extends OrganizationBase {
     }
 
     private DailyReceipts.Day day(AccountPrincipal who, UUID unit, String date) {
+        return day(who, unit, date, null);
+    }
+
+    private DailyReceipts.Day day(AccountPrincipal who, UUID unit, String date, String to) {
         try (var ignored = OrganizationContext.open(who)) {
-            return service().day(who, unit, date);
+            return service().period(who, unit, date, to);
         }
     }
 
@@ -96,7 +100,7 @@ class DailyReceiptsIT extends OrganizationBase {
 
         var d = day(admin, t.unitId(), null);
 
-        assertThat(d.date()).isEqualTo(LocalDate.parse("2026-10-20"));
+        assertThat(d.from()).isEqualTo(LocalDate.parse("2026-10-20"));
         assertThat(d.totalCents()).isEqualTo(35000);
         assertThat(d.count()).isEqualTo(3);
         assertThat(d.byMethod()).extracting(DailyReceipts.ByMethod::method, DailyReceipts.ByMethod::count, DailyReceipts.ByMethod::totalCents)
@@ -189,27 +193,27 @@ class DailyReceiptsIT extends OrganizationBase {
         pay(adminJdbc(), t, "Hoje", 500, "CASH", "MANAGEMENT", Instant.now().toString(), admin.accountId(), "CONFIRMED");
         String url = "/api/v1/billing/daily-receipts?unitId=" + t.unitId();
 
-        for (String bad : new String[] {"/api/v1/billing/daily-receipts", "/api/v1/billing/daily-receipts?unitId=x", url + "&date=31/12", url + "&date=2999-01-01"}) {
+        for (String bad : new String[] {"/api/v1/billing/daily-receipts", "/api/v1/billing/daily-receipts?unitId=x", url + "&from=31/12", url + "&from=2999-01-01"}) {
             var r = call(MockMvcRequestBuilders.get(bad), admin).getResponse();
             assertThat(r.getStatus()).as(bad).isEqualTo(400);
-            assertThat(r.getContentAsString()).contains(bad.contains("date=") ? "date" : "unitId");
+            assertThat(r.getContentAsString()).contains(bad.contains("from=") ? "from" : "unitId");
         }
         assertThat(call(MockMvcRequestBuilders.get(url), null).getResponse().getStatus()).isEqualTo(401);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(call(MockMvcRequestBuilders.get(url), account(t, role, "X")).getResponse().getStatus()).as(role.name()).isEqualTo(403);
         }
-        JsonNode ok = json.readTree(call(MockMvcRequestBuilders.get(url + "&date="), admin).getResponse().getContentAsString());
+        JsonNode ok = json.readTree(call(MockMvcRequestBuilders.get(url + "&from="), admin).getResponse().getContentAsString());
         assertThat(ok.get("count").asInt()).isEqualTo(1);
         assertThat(call(MockMvcRequestBuilders.get(url), account(t, Role.COORDINATOR, "C")).getResponse().getStatus()).isEqualTo(200);
 
-        var foreign = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/billing/daily-receipts?unitId=" + other.unitId() + "&date=2026-01-01"), admin).getResponse().getContentAsString());
+        var foreign = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/billing/daily-receipts?unitId=" + other.unitId() + "&from=2026-01-01"), admin).getResponse().getContentAsString());
         assertThat(foreign.get("count").asInt()).isZero();
-        assertThat(foreign.get("date").asText()).isEqualTo("2026-01-01");
-        assertThat(day(admin, other.unitId(), null).date()).isEqualTo(LocalDate.parse("2026-10-20"));
+        assertThat(foreign.get("from").asText()).isEqualTo("2026-01-01");
+        assertThat(day(admin, other.unitId(), null).from()).isEqualTo(LocalDate.parse("2026-10-20"));
     }
 
     @Test
-    @DisplayName("#652 CA11: data futura ou anterior à criação da unidade é 400 no campo date; o primeiro dia responde com today e since no fuso da unidade; unidade de fora não revela a criação")
+    @DisplayName("#652 CA11: data futura ou anterior à criação da unidade é 400 no campo from; o primeiro dia responde com today e since no fuso da unidade; unidade de fora não revela a criação")
     void calendarBounds() throws Exception {
         var t = tenant();
         var other = tenant();
@@ -219,10 +223,10 @@ class DailyReceiptsIT extends OrganizationBase {
 
         for (String bad : new String[] {"2026-10-21", "2026-10-14"}) {
             assertThatThrownBy(() -> day(admin, t.unitId(), bad)).as(bad).isInstanceOfSatisfying(ApiValidationException.class,
-                    e -> assertThat(e.fields).extracting(f -> f.field()).containsExactly("date"));
+                    e -> assertThat(e.fields).extracting(f -> f.field()).containsExactly("from"));
         }
         var first = day(admin, t.unitId(), "2026-10-15");
-        assertThat(first.date()).isEqualTo(LocalDate.parse("2026-10-15"));
+        assertThat(first.from()).isEqualTo(LocalDate.parse("2026-10-15"));
         assertThat(first.today()).isEqualTo(LocalDate.parse("2026-10-20"));
         assertThat(first.since()).isEqualTo(LocalDate.parse("2026-10-15"));
 
@@ -230,11 +234,43 @@ class DailyReceiptsIT extends OrganizationBase {
         assertThat(foreign.since()).isEqualTo(foreign.today()).isEqualTo(LocalDate.parse("2026-10-20"));
 
         String url = "/api/v1/billing/daily-receipts?unitId=" + t.unitId();
-        var before = call(MockMvcRequestBuilders.get(url + "&date=2026-10-14"), admin).getResponse();
+        var before = call(MockMvcRequestBuilders.get(url + "&from=2026-10-14"), admin).getResponse();
         assertThat(before.getStatus()).isEqualTo(400);
-        assertThat(before.getContentAsString()).contains("date");
-        JsonNode body = json.readTree(call(MockMvcRequestBuilders.get(url + "&date=2026-10-15"), admin).getResponse().getContentAsString());
+        assertThat(before.getContentAsString()).contains("from");
+        JsonNode body = json.readTree(call(MockMvcRequestBuilders.get(url + "&from=2026-10-15"), admin).getResponse().getContentAsString());
         assertThat(body.get("since").asText()).isEqualTo("2026-10-15");
         assertThat(body.get("today").asText()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("#912 CA9: o período soma pagamentos de dias diferentes; to padrão é from; to antes de from, futuro, from antes da criação e mais de 366 dias são 400 no campo")
+    void period() throws Exception {
+        var t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR, "Ana Admin");
+        adminJdbc().update("update unit set created_at = timestamptz '2025-01-01T12:00:00Z' where id = ?", t.unitId());
+        pay(adminJdbc(), t, "Aluno A", 1000, "CASH", "MANAGEMENT", "2026-10-20T12:00:00Z", admin.accountId(), "CONFIRMED");
+        pay(adminJdbc(), t, "Aluno B", 2000, "PIX_KEY", "MANAGEMENT", "2026-10-14T12:00:00Z", admin.accountId(), "CONFIRMED");
+        pay(adminJdbc(), t, "Aluno C", 4000, "CASH", "MANAGEMENT", "2026-10-01T12:00:00Z", admin.accountId(), "CONFIRMED");
+
+        var week = day(admin, t.unitId(), "2026-10-14", "2026-10-20");
+        assertThat(week.from()).isEqualTo(LocalDate.parse("2026-10-14"));
+        assertThat(week.to()).isEqualTo(LocalDate.parse("2026-10-20"));
+        assertThat(week.totalCents()).isEqualTo(3000);
+        assertThat(week.count()).isEqualTo(2);
+        assertThat(day(admin, t.unitId(), "2026-10-14").count()).isEqualTo(1);
+        assertThat(day(admin, t.unitId(), null, "2026-10-20").count()).isEqualTo(1);
+        assertThat(day(admin, t.unitId(), "2026-10-01", "2026-10-20").totalCents()).isEqualTo(7000);
+        assertThat(day(admin, t.unitId(), "2025-10-20", "2026-10-20").count()).isEqualTo(3);
+
+        String[][] bad = {{"2026-10-20", "2026-10-19", "to"}, {"2026-10-20", "2026-10-21", "to"}, {"2026-10-21", "2026-10-21", "from"},
+                {"2024-12-31", "2025-01-02", "from"}, {"2025-10-19", "2026-10-20", "to"}};
+        for (String[] b : bad) {
+            assertThatThrownBy(() -> day(admin, t.unitId(), b[0], b[1])).as(b[0] + ".." + b[1]).isInstanceOfSatisfying(ApiValidationException.class,
+                    e -> assertThat(e.fields).extracting(x -> x.field()).containsExactly(b[2]));
+        }
+        String url = "/api/v1/billing/daily-receipts?unitId=" + t.unitId();
+        var r = call(MockMvcRequestBuilders.get(url + "&from=2026-10-20&to=2026-10-19"), admin).getResponse();
+        assertThat(r.getStatus()).isEqualTo(400);
+        assertThat(r.getContentAsString()).contains("to");
     }
 }

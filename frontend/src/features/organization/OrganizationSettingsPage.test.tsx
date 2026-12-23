@@ -304,7 +304,8 @@ describe("OrganizationSettingsPage: última alteração e edição simultânea (
   it("CA9: sem registro mostra 'Ainda sem alterações'", async () => {
     setup("COORDINATOR", empty);
     await ready();
-    expect(screen.getByText("Ainda sem alterações")).toBeInTheDocument();
+    // 920 CA6: abaixo do formulário
+    expect(screen.getByRole("button", { name: /^Salvar$/i }).compareDocumentPosition(screen.getByText("Ainda sem alterações"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("RNF-15: a gravação envia a versão lida no If-Match", async () => {
@@ -468,11 +469,11 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
 });
 
 describe("OrganizationSettingsPage: abas (#747)", () => {
-  it.each(["/configuracoes/organizacao", "/configuracoes/organizacao?aba=nada"])("CA2: %s mostra a aba Geral, com as seis abas na ordem e o h1 Organização", async (at) => {
+  it.each(["/configuracoes/organizacao", "/configuracoes/organizacao?aba=nada"])("CA2: %s mostra a aba Geral, com as cinco abas na ordem e o h1 Organização", async (at) => {
     setup("COORDINATOR", full, undefined, at);
     await ready();
     const list = screen.getByRole("tablist", { name: /^Seções da Organização$/i });
-    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Geral", "Regras", "Modalidades", "Faixas Etárias", "Termos", "Textos"]);
+    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Geral", "Regras", "Modalidades", "Faixas Etárias", "Termos"]);
     expect(tab("Geral")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByLabelText(/^Nome da organização/i)).toHaveValue("Academia Alfa");
   });
@@ -525,7 +526,7 @@ describe("OrganizationSettingsPage: abas (#747)", () => {
     const user = userEvent.setup();
     const first = setup("COORDINATOR", full);
     await ready();
-    for (const [name, id] of [["Regras", "regras"], ["Modalidades", "modalidades"], ["Faixas Etárias", "faixas-etarias"], ["Termos", "termos"], ["Textos", "textos"], ["Geral", "geral"], ["Faixas Etárias", "faixas-etarias"]]) {
+    for (const [name, id] of [["Regras", "regras"], ["Modalidades", "modalidades"], ["Faixas Etárias", "faixas-etarias"], ["Termos", "termos"], ["Geral", "geral"], ["Faixas Etárias", "faixas-etarias"]]) {
       await user.click(tab(name));
       await ready();
       expect(currentLocation().search).toBe(`?aba=${id}`);

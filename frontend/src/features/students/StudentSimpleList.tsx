@@ -22,7 +22,7 @@ const initials = (name: string) =>
 export type SimpleStudent = Pick<StudentSimple, "id" | "name" | "photoUrl" | "belt" | "beltColor" | "beltSecondaryColor" | "degree"> & { blocked?: boolean };
 
 // Linha do aluno (foto ou iniciais, nome, faixa); a mesma no painel da aula e no Início do Professor. Sem `blocked`, o selo de situação não aparece.
-export function StudentSimpleRow({ s, recordHref }: { s: SimpleStudent; recordHref?: (id: string) => To }) {
+export function StudentSimpleRow({ s, recordHref, showNoBelt }: { s: SimpleStudent; recordHref?: (id: string) => To; showNoBelt?: boolean }) {
   const { t } = useTranslation();
   return (
     <li className="flex min-h-11 flex-wrap items-center gap-2">
@@ -40,8 +40,10 @@ export function StudentSimpleRow({ s, recordHref }: { s: SimpleStudent; recordHr
       ) : (
         <span className="min-w-0 break-words font-medium">{s.name}</span>
       )}
-      {s.belt && s.beltColor && (
+      {s.belt && s.beltColor ? (
         <GraduationBelt name={s.belt} color={s.beltColor} secondaryColor={s.beltSecondaryColor} degree={s.degree} label={s.belt} className="text-sm" />
+      ) : (
+        showNoBelt && <span className="text-sm text-muted-foreground">{t("students.simple.noBelt")}</span>
       )}
       {s.blocked !== undefined && (
         <Badge tone={s.blocked ? "danger" : "ok"} className="ml-auto">

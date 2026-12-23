@@ -74,16 +74,18 @@ class PermissionsIT extends PostgresIT {
     void teacherFlagsAreIndependent() {
         Org o = org();
         var teacher = who(o, Role.TEACHER, o.unit());
-        Permission[] star = {Permission.ANNOUNCEMENTS, Permission.AGENDA_EDIT, Permission.STUDENT_CONTACTS, Permission.TRIAL_CLASSES, Permission.STUDENT_RECORD};
-        for (int on = 0; on < 5; on++) {
-            StringBuilder v = new StringBuilder("{");
-            for (int i = 0; i < 5; i++) v.append(i == 0 ? "" : ",").append(i == on);
+        Permission[] star = {Permission.AGENDA_EDIT, Permission.STUDENT_CONTACTS, Permission.TRIAL_CLASSES, Permission.STUDENT_RECORD};
+        for (int on = 0; on < 4; on++) {
+            StringBuilder v = new StringBuilder("{false");
+            for (int i = 0; i < 4; i++) v.append(",").append(i == on);
             flags(o.unit(), v.append("}").toString());
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 4; i++) {
                 assertThat(permissions.grant(teacher, star[i], o.unit())).isEqualTo(i == on ? PermissionTable.grant(Role.TEACHER, star[i]).access() : Access.NONE);
             }
         }
+        // issue 904 (RN-COM-01): a posição 0 reservada, mesmo ligada, não libera comunicado ao Professor.
         flags(o.unit(), "{true,true,true,true,false}");
+        assertThat(permissions.grant(teacher, Permission.ANNOUNCEMENTS, o.unit())).isEqualTo(Access.NONE);
         assertThat(permissions.grant(teacher, Permission.STUDENT_CONTACTS, o.unit())).isEqualTo(Access.READ);
         assertThat(permissions.grant(teacher, Permission.COLLECTIONS, o.unit())).isEqualTo(Access.NONE);
     }
@@ -106,13 +108,13 @@ class PermissionsIT extends PostgresIT {
     void effectiveTeacher() {
         Org o = org();
         UUID u2 = extraUnit(o);
-        flags(o.unit(), "{true,false,false,false,false}");
+        flags(o.unit(), "{false,false,false,true,false}");
         flags(u2, "{false,false,true,false,false}");
         var eff = permissions.effective(who(o, Role.TEACHER, o.unit(), u2));
-        assertThat(eff.get(Permission.ANNOUNCEMENTS)).isEqualTo(Access.FULL);
+        assertThat(eff.get(Permission.ANNOUNCEMENTS)).isEqualTo(Access.NONE);
         assertThat(eff.get(Permission.STUDENT_CONTACTS)).isEqualTo(Access.READ);
         assertThat(eff.get(Permission.AGENDA_EDIT)).isEqualTo(Access.NONE);
-        assertThat(eff.get(Permission.TRIAL_CLASSES)).isEqualTo(Access.NONE);
+        assertThat(eff.get(Permission.TRIAL_CLASSES)).isEqualTo(Access.READ);
         assertThat(eff.get(Permission.REPORTS)).isEqualTo(Access.OWN);
         assertThat(eff.get(Permission.COLLECTIONS)).isEqualTo(Access.NONE);
         assertThat(eff).hasSize(Permission.values().length);

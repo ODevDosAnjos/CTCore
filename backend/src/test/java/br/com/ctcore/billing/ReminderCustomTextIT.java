@@ -10,7 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-/** RN-COM-12 (#83): o lembrete usa o texto próprio da organização, preenchido e escapado; sem texto próprio sai como antes; uma organização não usa o texto da outra. */
+/** RN-COM-12: o lembrete sai com o texto da plataforma, mesmo para a organização que tinha texto próprio salvo (issue 920, D1). */
 class ReminderCustomTextIT extends ReminderBase {
     @Autowired Outbox outbox;
 
@@ -36,29 +36,12 @@ class ReminderCustomTextIT extends ReminderBase {
     }
 
     @Test
-    @DisplayName("CA7: o texto próprio sai com nome, descrição, valor, data e unidade; {link_pagamento} sai com o link da cobrança no portal (issue 98, CA8); o nome com <b> sai escapado")
-    void customText() {
-        var t = tenant();
-        custom(t, "REMINDER_BEFORE", "Olá, {nome}", "Olá, {nome}: {descricao} de {valor} vence em {vencimento} ({unidade}). {link_pagamento}");
-        UUID s = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Maria <b>Souza");
-        adminJdbc().update("update student set email = 'rem-custom-a@example.com' where id = ?", s);
-        UUID c = charge(t, s, "2026-10-08", "OPEN");
-        assertThat(job().runOnce()).isEqualTo(1);
-        var m = sent("rem-custom-a@example.com");
-        assertThat(m.subject()).isEqualTo("Olá, Maria <b>Souza");
-        assertThat(m.content()).contains("Olá, Maria &lt;b&gt;Souza: ", "150,00", "vence em 08/10/2026 (Unit).").doesNotContain("<b>").doesNotContain("{");
-        assertThat(m.content()).contains("https://app.test/portal/financeiro?cobranca=" + c);
-        assertThat(mails("rem-custom-a%")).singleElement().satisfies(r -> assertThat(r).containsEntry("template", "REMINDER_BEFORE").containsEntry("status", "SENT"));
-    }
-
-    @Test
-    @DisplayName("CA8, CA9: sem texto próprio o e-mail sai com o texto de antes, mesmo que outra organização tenha o dela")
+    @DisplayName("CA3: com uma linha em text_model o lembrete sai com o texto da plataforma e o link da cobrança no portal")
     void platformText() {
-        var a = tenant();
-        var b = tenant();
-        custom(a, "REMINDER_BEFORE", "Assunto de A", "Texto de A {nome}");
-        UUID s = adult(b, "rem-custom-b@example.com");
-        UUID c = charge(b, s, "2026-10-08", "OPEN");
+        var t = tenant();
+        custom(t, "REMINDER_BEFORE", "Assunto de A", "Texto de A {nome}");
+        UUID s = adult(t, "rem-custom-b@example.com");
+        UUID c = charge(t, s, "2026-10-08", "OPEN");
         assertThat(job().runOnce()).isEqualTo(1);
         var m = sent("rem-custom-b@example.com");
         assertThat(m.subject()).isEqualTo("Lembrete: sua cobrança vence em breve");

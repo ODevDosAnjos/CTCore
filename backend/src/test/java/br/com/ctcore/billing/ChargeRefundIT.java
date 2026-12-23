@@ -313,7 +313,7 @@ class ChargeRefundIT extends ChargeActionsBase {
         assertThat(pdfText(send(HttpMethod.GET, "/public/receipts/" + original + "/pdf", null, null).getContentAsByteArray()))
                 .contains("Recibo nº 1 ", "Recibo cancelado em 08/12/2026", "Valor: R$ 150,00");
 
-        JsonNode day = ok(send(HttpMethod.GET, "/billing/daily-receipts?unitId=" + t.unitId() + "&date=2026-12-08", null, admin), 200);
+        JsonNode day = ok(send(HttpMethod.GET, "/billing/daily-receipts?unitId=" + t.unitId() + "&from=2026-12-08", null, admin), 200);
         assertThat(day.get("payments")).hasSize(1);
         assertThat(day.get("payments").get(0).get("receiptNumber").asInt()).isEqualTo(1);
         assertThat(day.get("payments").get(0).get("receiptSuffix").asText()).isEqualTo("A");

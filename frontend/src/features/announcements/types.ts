@@ -33,7 +33,7 @@ export interface AnnouncementList {
   total: number;
 }
 
-// Espelham AnnouncementTargets, AnnouncementDraft, AnnouncementPreview, AnnouncementCreated e AnnouncementImage (RF-COM-02).
+// Espelham AnnouncementTargets, AnnouncementDraft, AnnouncementPreview, AnnouncementCreated (RF-COM-02).
 export type AnnouncementChannel = "PORTAL" | "EMAIL";
 
 export interface AnnouncementTargets {
@@ -52,7 +52,6 @@ export interface AnnouncementDraft {
   title?: string;
   body?: string;
   channels: AnnouncementChannel[];
-  imageName?: string;
   pinnedUntil?: string;
   sendAt?: string;
   noClassDayId?: string;
@@ -75,11 +74,6 @@ export interface AnnouncementCreated {
   id: string;
   status: "SCHEDULED" | "SENT";
   recipients: number | null;
-}
-
-export interface AnnouncementImage {
-  name: string;
-  url: string;
 }
 
 // Espelha AnnouncementTemplates do OpenAPI (RN-COM-12): o título e o texto em uso de cada tipo, com {campo} por preencher.

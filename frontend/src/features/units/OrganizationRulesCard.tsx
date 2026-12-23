@@ -10,13 +10,14 @@ export type RulesTab = "data" | "payments" | "reminders" | "links" | "teacher";
 export type RulesState = { status: string; view?: { rules: OrganizationRules }; retry: () => void };
 
 // D2: aba da Organização onde a regra de cada aba se altera.
-const ORG_TAB: Partial<Record<RulesTab, string>> = { data: "modalidades", payments: "regras", reminders: "textos", links: "regras" };
+const ORG_TAB: Partial<Record<RulesTab, string>> = { data: "modalidades", payments: "regras", links: "regras" };
 const LINK = "w-fit text-sm font-medium underline underline-offset-2";
 
 // RF-ORG-04 (issue 635): no fim de cada aba da unidade, só leitura, as regras da organização que valem para ela (lidas de GET /organization).
 export function OrganizationRulesCard({ tab, unitId, state, coordinator }: { tab: RulesTab; unitId: string; state: RulesState; coordinator: boolean }) {
   const { t } = useTranslation();
-  if (state.status === "forbidden") return null; // D4: sem leitura, sem cartão
+  // D4: sem leitura, sem cartão. Lembretes não tem regra da organização (os textos são os da plataforma, RN-COM-12).
+  if (state.status === "forbidden" || tab === "reminders") return null;
   const rules = state.view?.rules;
   const row = (label: string, value: string) => (
     <div key={label} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
@@ -26,7 +27,6 @@ export function OrganizationRulesCard({ tab, unitId, state, coordinator }: { tab
   );
   const body = () => {
     if (tab === "data") return <p className="text-sm">{t("unitSettings.orgRules.modalities")}</p>;
-    if (tab === "reminders") return <p className="text-sm">{t("unitSettings.orgRules.reminderTexts")}</p>;
     if (tab === "teacher") return <p className="text-sm">{t("unitSettings.orgRules.permissionsFixed")}</p>;
     if (state.status === "loading" || !rules)
       return (

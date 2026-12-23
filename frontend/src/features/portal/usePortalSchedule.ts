@@ -28,6 +28,17 @@ export interface ScheduleNoClassDay {
   reason: string;
   unit: { id: string; name: string };
 }
+/** Issue 909: Seminário ou Outro da unidade (a Reunião nunca chega ao portal). */
+export interface ScheduleEvent {
+  id: string;
+  kind: "SEMINAR" | "OTHER";
+  date: string;
+  startsAt: string;
+  endsAt: string;
+  title: string;
+  notes: string | null;
+  unit: { id: string; name: string };
+}
 export interface PortalScheduleData {
   reduced: boolean;
   students: { id: string; name: string; self: boolean }[];
@@ -39,6 +50,7 @@ export interface PortalScheduleData {
   timezone: string;
   lessons: ScheduleLesson[];
   noClassDays: ScheduleNoClassDay[];
+  events: ScheduleEvent[];
 }
 
 /** Agenda da semana do aluno escolhido (nulo: o primeiro cartão; semana nula: a de hoje). Sem cópia local (D8). */

@@ -65,8 +65,6 @@ class AnnouncementsRouteIT extends AnnouncementBase {
         assertThat(authorIds(other)).containsExactly(other.accountId().toString());
         assertThat(authorIds(accountIn(a, Role.ADMINISTRATOR, a.unitId()))).containsExactly(coordinator.accountId().toString());
         assertThat(authorIds(accountIn(a, Role.ADMINISTRATOR))).isEmpty();
-        assertThat(authorIds(teacherAccount)).containsExactly(teacherAccount.accountId().toString());
-        adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", a.unitId());
         for (AccountPrincipal who : new AccountPrincipal[] {teacherAccount, account(a, Role.STUDENT), account(a, Role.GUARDIAN)}) {
             assertThat(send(HttpMethod.GET, "/announcements/authors", who).getStatus()).as(who.role().name()).isEqualTo(403);
         }
@@ -80,12 +78,12 @@ class AnnouncementsRouteIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("Professor de outra organização e Administrador sem unidade em comum não cancelam; só a gestão com alcance cancela")
+    @DisplayName("Professor (403, issue 904) e Administrador sem unidade em comum não cancelam; só a gestão com alcance cancela")
     void profilesOnCancel() throws Exception {
         Tenant a = tenant(), b = tenant();
         AccountPrincipal coordinatorA = account(a, Role.COORDINATOR);
         UUID id = scheduledToUnit(a, coordinatorA, "Da A");
-        assertThat(send(HttpMethod.DELETE, "/announcements/" + id, account(b, Role.TEACHER)).getStatus()).isEqualTo(404);
+        assertThat(send(HttpMethod.DELETE, "/announcements/" + id, account(b, Role.TEACHER)).getStatus()).isEqualTo(403);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + id, account(b, Role.ADMINISTRATOR)).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + id, accountIn(a, Role.ADMINISTRATOR, a.unitId())).getStatus()).isEqualTo(204);
     }

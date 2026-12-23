@@ -8,10 +8,11 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { PaymentDialog } from "./PaymentDialog";
 import type { HomeCharge } from "./usePortalHome";
 
-type Props = { items: HomeCharge[]; nextDueOn: string | null; onChanged: () => void };
+type Props = { items: HomeCharge[]; onChanged: () => void; heading?: "h2" | "h3"; labelledBy?: string };
 
-// RF-POR-02, RN-POR-04: a cobrança que pede ação em destaque ("Pagar" abre a janela de pagamento, que cai no Pix com comprovante com o online fora; issue 98) ou "Tudo em dia".
-export function PortalChargeCard({ items, nextDueOn, onChanged }: Props) {
+// RF-POR-02, RN-POR-04: a cobrança que pede ação em destaque ("Pagar" abre a janela de pagamento, que cai no Pix com comprovante com o online fora; issue 98) ou "Tudo em dia"
+// (só no Financeiro reduzido; o Início troca o cartão vazio por uma linha, issue 907).
+export function PortalChargeCard({ items, onChanged, heading: level = "h2", labelledBy }: Props) {
   const { t } = useTranslation();
   const [paying, setPaying] = useState<string>();
   const main = items.find((c) => c.canPay) ?? items[0];
@@ -19,8 +20,7 @@ export function PortalChargeCard({ items, nextDueOn, onChanged }: Props) {
 
   if (!main)
     return (
-      <Card heading="h2" title={t("portalHome.charges.title")} actions={<Badge tone="ok">{t("portalHome.charges.upToDate")}</Badge>}>
-        {nextDueOn && <p className="text-muted-foreground">{t("portalHome.charges.nextDue", { date: formatDate(nextDueOn) })}</p>}
+      <Card heading={level} labelledBy={labelledBy} title={t("portalHome.charges.title")} actions={<Badge tone="ok">{t("portalHome.charges.upToDate")}</Badge>}>
         <Link to="/portal/financeiro" className={`${buttonVariants({ variant: "secondary" })} mt-3 min-h-11 w-full`}>
           {t("portalHome.charges.viewFinance")}
         </Link>
@@ -31,7 +31,7 @@ export function PortalChargeCard({ items, nextDueOn, onChanged }: Props) {
   const heading = main.modality ? [main.modality.name, month].filter(Boolean).join(" · ") : (main.description ?? t("portalHome.charges.generic"));
   const what = main.description ?? heading;
   return (
-    <Card heading="h2" title={heading} actions={<StatusBadge status={main.situation} label={t(`portalHome.charges.situation.${main.situation}`)} />}>
+    <Card heading={level} labelledBy={labelledBy} title={heading} actions={<StatusBadge status={main.situation} label={t(`portalHome.charges.situation.${main.situation}`)} />}>
       <p className="text-3xl font-semibold">{formatCurrency(main.amountCents)}</p>
       <p className="text-muted-foreground">{t(main.situation === "OVERDUE" ? "portalHome.charges.overdueOn" : "portalHome.charges.dueOn", { date: formatDate(main.dueOn) })}</p>
       {others.length > 0 && <p className="text-muted-foreground">{t("portalHome.charges.alsoOpen", { value: formatCurrency(others.reduce((sum, c) => sum + c.amountCents, 0)) })}</p>}
