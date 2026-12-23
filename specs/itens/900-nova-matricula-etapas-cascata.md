@@ -46,7 +46,7 @@ Fora do escopo: foto, "Como conheceu" e gênero (entram pela ficha ou pelo porta
 
 ## 4. Plano técnico
 
-- Dados: migração `V114__enrollment_draft_by_cpf.sql` (usar o próximo número livre da `dev`): recria `enrollment_draft(id uuid pk, organization_id, cpf text not null, step, data jsonb, updated_at, updated_by, unique(organization_id, cpf))`, com RLS forçada e a mesma política da V74; copia da tabela antiga as linhas de aluno com CPF (tirar o `force row level security` de `enrollment_draft` e `student` só durante a cópia e repor) (D2).
+- Dados: migração `V115__enrollment_draft_by_cpf.sql` (usar o próximo número livre da `dev`): recria `enrollment_draft(id uuid pk, organization_id, cpf text not null, step, data jsonb, updated_at, updated_by, unique(organization_id, cpf))`, com RLS forçada e a mesma política da V74; copia da tabela antiga as linhas de aluno com CPF (tirar o `force row level security` de `enrollment_draft` e `student` só durante a cópia e repor) (D2).
 - API (contrato em `docs/openapi.yaml`):
   - `GET /api/v1/enrollment-drafts?cpf=` (404 sem rascunho), `PUT /api/v1/enrollment-drafts` (`cpf`, `step`, `data`), `DELETE /api/v1/enrollment-drafts?cpf=` (204, idempotente). Saem as três rotas `/students/{id}/enrollment/draft`. `/students/lookup` continua devolvendo `draftStep`, agora juntando por CPF.
   - `POST /api/v1/enrollments/preview` (`birthDate`, `modalities`, `units`) e `POST /api/v1/enrollments/conclude` (`student`: campos de `StudentInput` sem `registeredUnitId` e `referral`; `modalities`, `units`) para aluno novo; 201 como a conclusão atual.
@@ -101,7 +101,7 @@ Todas são decisão do agente (registrar na issue com `decidido pelo agente` as 
 
 ## Construção
 
-- T1 — arquivos: `V114__enrollment_draft_by_cpf.sql`, `EnrollmentDrafts`, `NewEnrollmentController`, `Students`, `StudentAnonymization`, `infra/seed/27-rascunho-matricula.sql`, `docs/openapi.yaml` — prova: `verify -Dit.test=EnrollmentDraftIT,StudentAnonymizationIT` → 4/4 e 6/6; `SeedDataIT` 29/29
+- T1 — arquivos: `V115__enrollment_draft_by_cpf.sql`, `EnrollmentDrafts`, `NewEnrollmentController`, `Students`, `StudentAnonymization`, `infra/seed/27-rascunho-matricula.sql`, `docs/openapi.yaml` — prova: `verify -Dit.test=EnrollmentDraftIT,StudentAnonymizationIT` → 4/4 e 6/6; `SeedDataIT` 29/29
 - T2 — arquivos: `EnrollmentConclusion`, `OriginProof`, `StudentGuardians`, `StudentRegistration`, `Enrollments`, `ApiExceptionHandler`, `EnrollmentNewStudentIT` — prova: `verify -Dit.test=EnrollmentNewStudentIT` → 5/5; `test -Dtest='OpenApiContractTest,ContractRoutesTest'` → 4/4 e 3/3
 - T3 — arquivos: `frontend/src/features/students/enrollment-wizard/{StepStudent,GuardianCard,EnrollmentWizardPage,useEnrollmentDraft,api,types,request}`, `src/mocks/handlers.ts`, `pt-BR.json` — prova: `npx vitest run` (pasta do assistente, MSW, `ApprovedFlow`, `baseComponentClasses`) → 13 arquivos, 113/113
 - T4 — arquivos: `frontend/src/features/students/enrollment-wizard/{StepModalities,ClassWarnings}.tsx`; apagados `AssistantSummary*` — prova: a mesma execução acima → passou
@@ -217,3 +217,5 @@ Como foi verificado (rodada 2, OK, estado b0a2b237): `lint`, `typecheck`, `build
 Decisões: as D1 a D9 e a suposição de ocupação estão na seção "Decisões" acima.
 
 Limitações: sugestões da rodada 1 que não bloqueiam seguem abertas (falha de `discardDraft` engolida em `restart`; modalidades mantidas ao trocar o CPF depois de retomar pessoa nova; `EnrollmentNewStudentIT` depende do relógio real; cartão de modalidade aberto por "Alterar" perde o aviso da etapa). Nota: `origin/dev` trouxe #917 (migração V114) depois do ponto de partida; a mesclagem é feita nesta entrega.
+
+Renumeração: a migração do item virou `V115__enrollment_draft_by_cpf.sql` ao trazer a `dev` (que já usa V114 com #917); o número é o próximo livre da `dev`.
