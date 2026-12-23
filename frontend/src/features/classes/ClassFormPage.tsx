@@ -1,6 +1,6 @@
 import { useFormErrors } from "@/components/fields/useFormErrors";
 import { useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { NumberField } from "@/components/fields/fields";
@@ -25,7 +25,6 @@ import { createClass, updateClass, useClass, useClassOptions, type ClassDetail, 
 
 type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | "capacity" | "head" | "assistants" | "form";
 type Errors = Partial<Record<FieldName, string>>;
-type Row = { key: number; weekday: number; from: string; to: string };
 // Campo do servidor -> campo da tela.
 const FIELD: Record<string, FieldName> = { unitId: "unit", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", capacity: "capacity", headTeacherId: "head", assistantIds: "assistants" };
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -90,10 +89,6 @@ export function ClassEditPage() {
   );
 }
 
-let rowKey = 0;
-const initialRows = (klass?: ClassDetail): Row[] => (klass?.schedule ?? []).map((s) => ({ key: ++rowKey, weekday: s.weekday, from: s.startsAt, to: s.endsAt }));
-const byDay = (rows: Row[]) => [...rows].sort((a, b) => a.weekday - b.weekday).map((r) => ({ weekday: r.weekday, startsAt: r.from, endsAt: r.to }));
-
 function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; klass?: ClassDetail; onClose: () => void; onSaved: (saved: ClassDetail) => void }) {
   const { t } = useTranslation();
   const scope = useUnitScope();
@@ -103,7 +98,10 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   const unit = options.units.find((u) => u.id === unitId);
   const [variation, setVariation] = useState(klass?.variation ?? "");
   const [ageRangeId, setAgeRangeId] = useState(klass?.ageRange?.id ?? "");
-  const [rows, setRows] = useState(() => initialRows(klass));
+  // RN-TUR-01: um horário só para todos os dias marcados.
+  const [days, setDays] = useState(() => (klass?.schedule ?? []).map((s) => s.weekday));
+  const [from, setFrom] = useState(klass?.schedule[0]?.startsAt ?? "19:00");
+  const [to, setTo] = useState(klass?.schedule[0]?.endsAt ?? "20:00");
   const [capacity, setCapacity] = useState(klass?.capacity?.toString() ?? "");
   const [modalityId, setModalityId] = useState(klass?.modality.id ?? "");
   const unitTeachers = unit?.teachers ?? [];
@@ -122,14 +120,14 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   );
   const [busy, setBusy] = useState(false);
 
-  const schedule = byDay(rows);
+  const schedule = DAYS.filter((d) => days.includes(d)).map((weekday) => ({ weekday, startsAt: from, endsAt: to }));
   const changed = !!klass && JSON.stringify(schedule) !== JSON.stringify(klass.schedule);
   // R14: com o titular fora, só o nome, a Modalidade, o titular e os auxiliares aparecem até escolher outro.
   const compact = !!klass && headGone && !headId;
   // Prévia do nome (RN-TUR-01), no mesmo formato do servidor; na edição, o nome atual até mudar faixa, variação ou horários.
   const modalityName = klass?.modality.name ?? unit?.modalities.find((m) => m.id === modalityId)?.name;
   const unchanged = !!klass && !changed && ageRangeId === (klass.ageRange?.id ?? "") && variation === (klass.variation ?? "");
-  const complete = schedule.length > 0 && schedule.every((s) => s.startsAt);
+  const complete = schedule.length > 0 && !!from;
   const generated = unchanged
     ? klass.name
     : modalityName && complete
@@ -165,11 +163,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
     setAssistants((a) => a.filter(teaches));
   }
 
-  const setRow = (key: number, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  // Um horário por dia (RF-TUR-03): o dia já usado não é oferecido nas outras linhas.
-  const freeDays = DAYS.filter((d) => !rows.some((r) => r.weekday === d));
-  const addRow = () => freeDays.length && setRows((all) => [...all, { key: ++rowKey, weekday: freeDays[0], from: "19:00", to: "20:00" }]);
-
   // Erro de campo só depois de tentar salvar, e some quando o valor fica válido (RNF-50); o do servidor vale até o próximo envio.
   const form = useFormErrors(validate);
   const errors: Errors = { ...serverErrors, ...form.visible };
@@ -181,7 +174,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
     if (!headId) found.head = t("classes.form.headRequired");
     if (compact) return found;
     if (schedule.length === 0) found.schedule = t("classes.form.scheduleRequired");
-    else if (schedule.some((s) => !s.startsAt || !s.endsAt || s.endsAt <= s.startsAt)) found.schedule = t("classes.form.scheduleOrder");
+    else if (!from || !to || to <= from) found.schedule = t("classes.form.scheduleOrder");
     const cap = capacity.trim();
     if (!(/^\d+$/.test(cap) && Number(cap) >= 1 && Number(cap) <= LIMITS.capacity.max)) found.capacity = t("classes.form.capacityInvalid");
     return found;
@@ -305,62 +298,29 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
         </FormCard>
         {!compact && (
           <FormCard title={t("classes.form.sections.schedule")}>
-          <fieldset aria-describedby={errors.schedule ? "class-schedule-erro" : undefined} className="flex flex-col gap-2">
-            <legend className="sr-only">{t("classes.form.schedule")}</legend>
-            {rows.length > 0 && (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted-foreground">
-                    <th className="pb-1 font-medium">{t("classes.form.day")}</th>
-                    <th className="pb-1 font-medium">{t("classes.form.start")}</th>
-                    <th className="pb-1 font-medium">{t("classes.form.end")}</th>
-                    <th className="pb-1">
-                      <span className="sr-only">{t("classes.form.removeColumn")}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    const day = t(`classes.weekdaysLong.${r.weekday}`);
-                    return (
-                      <tr key={r.key}>
-                        <td className="py-1 pr-2">
-                          <Select className="min-h-11" aria-label={t("classes.form.dayOf", { day })} value={r.weekday} onChange={(e) => setRow(r.key, { weekday: Number(e.target.value) })}>
-                            {DAYS.filter((d) => d === r.weekday || freeDays.includes(d)).map((d) => (
-                              <option key={d} value={d}>
-                                {t(`classes.weekdaysLong.${d}`)}
-                              </option>
-                            ))}
-                          </Select>
-                        </td>
-                        <td className="py-1 pr-2">
-                          <Input type="time" className="min-h-11" aria-label={t("classes.form.from", { day })} value={r.from} onChange={(e) => setRow(r.key, { from: e.target.value })} />
-                        </td>
-                        <td className="py-1 pr-2">
-                          <Input type="time" className="min-h-11" aria-label={t("classes.form.to", { day })} value={r.to} onChange={(e) => setRow(r.key, { to: e.target.value })} />
-                        </td>
-                        <td className="py-1">
-                          <Button type="button" variant="ghost" size="icon" aria-label={t("classes.form.removeRow", { day })} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}>
-                            <Trash2 aria-hidden />
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
+          <div className="flex flex-col gap-2">
+            <fieldset aria-describedby={errors.schedule ? "class-schedule-erro" : undefined}>
+              <legend className="mb-1 text-sm font-medium">{t("classes.form.days")}</legend>
+              <div className="flex flex-wrap gap-x-4">
+                {DAYS.map((d) => (
+                  <Checkbox
+                    key={d}
+                    label={t(`classes.weekdaysLong.${d}`)}
+                    checked={days.includes(d)}
+                    onChange={(e) => setDays((all) => (e.target.checked ? [...all, d] : all.filter((x) => x !== d)))}
+                  />
+                ))}
+              </div>
+            </fieldset>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field label={t("classes.form.start")}>{(c) => <Input {...c} type="time" className="min-h-11" value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
+              <Field label={t("classes.form.end")}>{(c) => <Input {...c} type="time" className="min-h-11" value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
+            </div>
             {errors.schedule && (
               <p id="class-schedule-erro" className="text-xs text-danger-foreground">
                 {errors.schedule}
               </p>
             )}
-            <div>
-              <Button type="button" variant="secondary" className="min-h-11" disabled={freeDays.length === 0} onClick={addRow}>
-                <Plus aria-hidden />
-                {t("classes.form.addRow")}
-              </Button>
-            </div>
             {holidays.length > 0 && <Banner tone="warn">{t("classes.form.holidays", { list: holidays.join("; ") })}</Banner>}
             {changed && (
               <>
@@ -368,7 +328,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
                 <Checkbox label={t("classes.form.notify")} checked={notify} onChange={(e) => setNotify(e.target.checked)} />
               </>
             )}
-          </fieldset>
+          </div>
           </FormCard>
         )}
         <FormCard title={t("classes.form.sections.team")}>

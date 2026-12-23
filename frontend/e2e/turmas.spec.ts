@@ -78,8 +78,7 @@ test("@critical Coordenador cria uma turma", async ({ page }) => {
   await dialog.getByLabel("Capacidade").pressSequentially("31");
   await expect(dialog.getByLabel("Capacidade")).toHaveValue("3");
   await dialog.getByLabel("Capacidade").fill("25");
-  await dialog.getByRole("button", { name: "Adicionar Horário" }).click();
-  await dialog.getByLabel("Dia do Horário de Segunda-feira").selectOption({ label: "Sexta-feira" });
+  await dialog.getByRole("checkbox", { name: "Sexta-feira" }).check();
   // Issue 656: sem campo de nome; a janela mostra o nome gerado.
   await expect(dialog.getByRole("textbox", { name: "Nome da Turma" })).toHaveCount(0);
   await expect(dialog.getByRole("status", { name: "Nome da Turma" })).toHaveText("Judô · Sex 19h");

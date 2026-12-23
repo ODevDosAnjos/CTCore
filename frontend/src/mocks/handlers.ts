@@ -1492,6 +1492,7 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const slots = b.schedule ?? [];
   if (slots.length === 0 || new Set(slots.map((s) => s.weekday)).size !== slots.length || slots.some((s) => !Number.isInteger(s.weekday) || s.weekday! < 1 || s.weekday! > 7 || !time.test(s.startsAt ?? "") || !time.test(s.endsAt ?? "") || s.endsAt! <= s.startsAt!)) return classBad("schedule");
+  if (new Set(slots.map((s) => `${s.startsAt}-${s.endsAt}`)).size > 1) return classBad("schedule", "o mesmo horário em todos os dias");
   if (b.capacity == null || !Number.isInteger(b.capacity) || b.capacity < 1 || b.capacity > 30) return classBad("capacity", "de 1 a 30");
   // RN-TUR-05: ativo, da unidade e que ensina a modalidade da turma.
   const usable = (id: string) => mockTeachers.some((t) => t.id === id && t.status === "ACTIVE" && t.units.some((u) => u.id === unitId) && t.modalities.some((m) => m.id === b.modalityId));

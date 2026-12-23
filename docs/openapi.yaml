@@ -2780,8 +2780,8 @@ paths:
       description: |
         Nasce `ACTIVE` na `unitId` informada. O `name` é gerado pelo servidor (RN-TUR-01), "Modalidade · Faixa etária · Variação · dias e hora de início"
         (ex.: "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h"), sem a faixa e a variação quando não houver; `name` enviado é ignorado. O nome gerado é único
-        entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `variation` opcional, da lista fixa (outro valor: 400 em `variation`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um horário (um por dia de 1 a 7, `HH:mm`,
-        término depois do início); `capacity` obrigatória, de 1 a 30, e nunca bloqueia matrícula (RN-TUR-02); `headTeacherId` obrigatório; titular e auxiliares são
+        entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `variation` opcional, da lista fixa (outro valor: 400 em `variation`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um dia (um item por dia de 1 a 7, `HH:mm`,
+        término depois do início; `startsAt` e `endsAt` iguais em todos os itens, senão 400 em `schedule`); `capacity` obrigatória, de 1 a 30, e nunca bloqueia matrícula (RN-TUR-02); `headTeacherId` obrigatório; titular e auxiliares são
         professores ativos da unidade que ensinam a modalidade da turma (RN-TUR-05; outro: 400 em `headTeacherId` ou `assistantIds`). O Administrador só cria em unidade dele (outra: 403).
         Grava `class.created`. Sem presença nem frequência (RN-TUR-06).
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -2817,6 +2817,7 @@ paths:
       summary: Edita a turma (RF-TUR-03). Coordenador e Administrador.
       description: |
         Substitui os campos de `ClassInput`, menos `unitId` (ignorado: a unidade não muda); horários e auxiliares são o conjunto completo.
+        `startsAt` e `endsAt` são iguais em todos os itens de `schedule` (senão 400 em `schedule`).
         Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Capacidade abaixo dos alunos ativos salva
         (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro e `notifyClass` (padrão verdadeiro) vai para a
         auditoria; as aulas futuras e o comunicado são de outros itens. Grava `class.updated`, sem o link do grupo.

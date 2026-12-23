@@ -113,6 +113,9 @@ public class TrainingClassWrite {
             }
             out.add(new TrainingClasses.Slot(s.weekday(), s.startsAt(), s.endsAt()));
         }
+        if (out.stream().map(s -> s.startsAt() + s.endsAt()).distinct().count() > 1) { // RN-TUR-01 (#910)
+            throw new ApiValidationException("schedule", "o mesmo horário em todos os dias");
+        }
         out.sort(Comparator.comparingInt(TrainingClasses.Slot::weekday));
         return out;
     }

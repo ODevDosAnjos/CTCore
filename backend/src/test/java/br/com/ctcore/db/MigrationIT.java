@@ -347,6 +347,93 @@ class MigrationIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("#910 CA5, CA6, CA7: a V110 separa a turma ativa com horários diferentes sem perder aluno, aula, auxiliar nem recesso; a uniforme e a desativada ficam")
+    void v110ClassSingleTime() {
+        jdbc.execute("drop schema if exists v110_check cascade");
+        var config = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas("v110_check").createSchemas(true)
+                .locations("classpath:db/migration");
+        config.target("109").load().migrate();
+        UUID org = UUID.randomUUID();
+        UUID unit = UUID.randomUUID();
+        UUID teacher = UUID.randomUUID();
+        UUID assistant = UUID.randomUUID();
+        UUID split = UUID.randomUUID();
+        UUID uniform = UUID.randomUUID();
+        UUID inactive = UUID.randomUUID();
+        UUID primary = UUID.randomUUID();
+        UUID extra = UUID.randomUUID();
+        UUID recess = UUID.randomUUID();
+        UUID jj = jdbc.queryForObject("select id from v110_check.modality where name = 'Jiu-Jitsu'", UUID.class);
+        jdbc.update("insert into v110_check.organization (id, name) values (?, 'Academia Fictícia')", org);
+        jdbc.update("insert into v110_check.unit (id, organization_id, name, short_name) values (?, ?, 'Unidade', ?)", unit, org, "u-" + unit);
+        for (UUID id : List.of(teacher, assistant)) {
+            jdbc.update("insert into v110_check.teacher (id, organization_id, name, name_key) values (?, ?, 'Prof', ?)", id, org, "prof " + id);
+        }
+        jdbc.update("insert into v110_check.no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (?, ?, ?, '2026-12-23', '2026-12-23', 'Recesso')",
+                recess, org, unit);
+        String klass = "insert into v110_check.training_class (id, organization_id, unit_id, name, name_key, modality_id, capacity, head_teacher_id, status) "
+                + "values (?, ?, ?, ?, lower(?), ?, 20, ?, ?)";
+        jdbc.update(klass, split, org, unit, "Antiga", "Antiga", jj, teacher, "ACTIVE");
+        // Já tem o nome que a turma de quarta ganharia: a separada leva " (2)".
+        jdbc.update(klass, uniform, org, unit, "Jiu-Jitsu · Qua 17h", "Jiu-Jitsu · Qua 17h", jj, teacher, "ACTIVE");
+        jdbc.update(klass, inactive, org, unit, "Desativada", "Desativada", jj, teacher, "INACTIVE");
+        String slot = "insert into v110_check.training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at) values (?, ?, ?, ?::time, ?::time)";
+        jdbc.update(slot, org, split, 3, "17:00", "18:00");
+        jdbc.update(slot, org, split, 6, "09:00", "10:00");
+        jdbc.update(slot, org, uniform, 3, "17:00", "18:00");
+        jdbc.update(slot, org, inactive, 1, "10:00", "11:00");
+        jdbc.update(slot, org, inactive, 2, "12:00", "13:00");
+        jdbc.update("insert into v110_check.training_class_assistant (organization_id, class_id, teacher_id) values (?, ?, ?)", org, split, assistant);
+        jdbc.update("insert into v110_check.no_class_day_class (organization_id, no_class_day_id, class_id) values (?, ?, ?)", org, recess, split);
+        // 2026-12-02 é quarta e 2026-12-05 é sábado; a última foi movida de sábado (12/12) para segunda.
+        for (String lesson : new String[] {"'2026-12-02', '17:00', '18:00', null", "'2026-12-05', '09:00', '10:00', null",
+                "'2026-12-14', '09:00', '10:00', '2026-12-12'"}) {
+            jdbc.update("insert into v110_check.lesson (id, organization_id, unit_id, class_id, teacher_id, lesson_date, starts_at, ends_at, original_date) "
+                    + "values (gen_random_uuid(), '" + org + "', '" + unit + "', '" + split + "', '" + teacher + "', " + lesson + ")");
+        }
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            try (var st = c.createStatement()) {
+                // Só para montar as matrículas: sem as chaves estrangeiras de matrícula, aluno e plano, que não importam aqui.
+                st.execute("set session_replication_role = replica");
+                String enrollment = "insert into v110_check.enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, "
+                        + "plan_id, status, started_at) values ('%s', '" + org + "', gen_random_uuid(), gen_random_uuid(), '" + unit + "', '" + jj + "', '%s', "
+                        + "gen_random_uuid(), 'ACTIVE', now())";
+                st.execute(enrollment.formatted(primary, split));
+                st.execute(enrollment.formatted(extra, uniform));
+                st.execute("insert into v110_check.enrollment_modality_class (organization_id, modality_row_id, class_id) values ('" + org + "', '" + extra + "', '" + split + "')");
+                st.execute("set session_replication_role = origin");
+            }
+            return null;
+        });
+
+        config.target("110").load().migrate();
+
+        UUID copy = jdbc.queryForObject("select id from v110_check.training_class where id not in (?, ?, ?)", UUID.class, split, uniform, inactive);
+        String row = "select concat_ws('|', c.name, c.name_key, c.status, c.unit_id, c.modality_id, c.capacity, c.head_teacher_id, "
+                + "(select string_agg(concat_ws(' ', s.weekday, s.starts_at, s.ends_at), ',') from v110_check.training_class_schedule s where s.class_id = c.id), "
+                + "(select string_agg(a.teacher_id::text, ',') from v110_check.training_class_assistant a where a.class_id = c.id)) "
+                + "from v110_check.training_class c where c.id = ?";
+        String same = String.join("|", "ACTIVE", unit.toString(), jj.toString(), "20", teacher.toString());
+        // Empate de dias: a original fica com o primeiro da semana.
+        assertThat(jdbc.queryForObject(row, String.class, split))
+                .isEqualTo("Jiu-Jitsu · Qua 17h (2)|jiu-jitsu · qua 17h (2)|" + same + "|3 17:00:00 18:00:00|" + assistant);
+        assertThat(jdbc.queryForObject(row, String.class, copy))
+                .isEqualTo("Jiu-Jitsu · Sáb 9h|jiu-jitsu · sab 9h|" + same + "|6 09:00:00 10:00:00|" + assistant);
+        assertThat(jdbc.queryForList("select lesson_date || ' ' || class_id from v110_check.lesson order by lesson_date", String.class))
+                .containsExactly("2026-12-02 " + split, "2026-12-05 " + copy, "2026-12-14 " + copy);
+        assertThat(jdbc.queryForList("select id || ' ' || primary_class_id from v110_check.enrollment_modality", String.class))
+                .containsExactlyInAnyOrder(primary + " " + split, extra + " " + uniform);
+        assertThat(jdbc.queryForList("select modality_row_id || ' ' || class_id from v110_check.enrollment_modality_class", String.class))
+                .containsExactlyInAnyOrder(primary + " " + copy, extra + " " + split, extra + " " + copy);
+        assertThat(jdbc.queryForList("select class_id from v110_check.no_class_day_class", UUID.class)).containsExactlyInAnyOrder(split, copy);
+        assertThat(jdbc.queryForObject("select name from v110_check.training_class where id = ?", String.class, uniform)).isEqualTo("Jiu-Jitsu · Qua 17h");
+        assertThat(jdbc.queryForObject("select concat_ws('|', name, (select count(*) from v110_check.training_class_schedule where class_id = c.id)) "
+                + "from v110_check.training_class c where id = ?", String.class, inactive)).isEqualTo("Desativada|2");
+    }
+
+    @Test
     @DisplayName("CA4: id uuid gerado pelo banco volta como UUID, diferente a cada linha")
     void uuidGeneratedByDatabase() {
         jdbc.execute("create table it_uuid (id uuid primary key default gen_random_uuid(), n int)");
