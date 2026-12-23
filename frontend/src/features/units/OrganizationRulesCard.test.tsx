@@ -55,12 +55,12 @@ describe("OrganizationRulesCard (RF-ORG-04, issue 635)", () => {
     expect(within(card()).getByText("1 mês")).toBeInTheDocument();
   });
 
-  it("CA3: Dados, Lembretes e Permissões do Professor terminam com o texto da regra da aba; a tabela de permissões é link para os dois perfis", () => {
+  it("CA3: Dados e Permissões do Professor terminam com o texto da regra da aba e Lembretes não tem cartão; a tabela de permissões é link para os dois perfis", () => {
     show("data");
     expect(within(card()).getByText("As modalidades e a graduação são da organização.")).toBeInTheDocument();
     cleanup();
     show("reminders");
-    expect(within(card()).getByText(/Os textos dos lembretes são da organização/)).toBeInTheDocument();
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
     cleanup();
     for (const coordinator of [true, false]) {
       const { unmount } = show("teacher", ready(), coordinator);
@@ -74,14 +74,13 @@ describe("OrganizationRulesCard (RF-ORG-04, issue 635)", () => {
   it.each([
     ["payments", "regras"],
     ["links", "regras"],
-    ["reminders", "textos"],
     ["data", "modalidades"],
   ] as const)("CA5: o Coordenador vê Alterar em Organização na aba %s, para ?aba=%s", (tab, aba) => {
     show(tab);
     expect(change()).toHaveAttribute("href", `/configuracoes/organizacao?aba=${aba}`);
   });
 
-  it.each(["data", "payments", "reminders", "links", "teacher"] as const)("CA6: o Administrador vê o cartão da aba %s sem Alterar em Organização", (tab) => {
+  it.each(["data", "payments", "links", "teacher"] as const)("CA6: o Administrador vê o cartão da aba %s sem Alterar em Organização", (tab) => {
     show(tab, ready(), false);
     expect(card()).toBeInTheDocument();
     expect(change()).not.toBeInTheDocument();

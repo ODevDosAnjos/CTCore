@@ -16,11 +16,10 @@ export function OrganizationPane({ canEdit, children }: { canEdit: boolean; chil
   if (!api.view) return <ErrorState onRetry={api.retry} />;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <LastChange value={api.view.lastChange} />
-      </div>
       {!canEdit && <Banner tone="info">{t("organization.readOnly")}</Banner>}
       {children(api.view, api)}
+      {/* R5: o texto de estado vem depois do conteúdo. */}
+      <LastChange value={api.view.lastChange} />
     </div>
   );
 }

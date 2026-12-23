@@ -90,8 +90,10 @@ class PortalTermsIT extends PortalTermBase {
         UUID north = unit(t, "Norte", "Norte Ltda", "11222333000181", "Rua Norte, 1"), south = unit(t, "Sul", "Sul Ltda", "11444777000161", "Rua Sul, 2");
         UUID accN = account("norte@portal.example"), accS = account("sul@portal.example");
         UUID a = enrolledAt(t, "Aluno Norte", accN, north), b = enrolledAt(t, "Aluno Sul", accS, south);
-        var expected = java.util.Map.of(a, "Contratante: Norte | Norte Ltda | 11.222.333/0001-81 | Rua Norte, 1, Cidade Fictícia, CEP 20000-000.",
-                b, "Contratante: Sul | Sul Ltda | 11.444.777/0001-61 | Rua Sul, 2, Cidade Fictícia, CEP 20000-000.");
+        var expected = java.util.Map.of(a, "Unidade: Norte\nRazão social: Norte Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Norte, 1, Cidade Fictícia, CEP 20000-000\n\n"
+                + "Contratante: Norte | Norte Ltda | 11.222.333/0001-81 | Rua Norte, 1, Cidade Fictícia, CEP 20000-000.",
+                b, "Unidade: Sul\nRazão social: Sul Ltda\nCNPJ ou CPF: 11.444.777/0001-61\nEndereço: Rua Sul, 2, Cidade Fictícia, CEP 20000-000\n\n"
+                        + "Contratante: Sul | Sul Ltda | 11.444.777/0001-61 | Rua Sul, 2, Cidade Fictícia, CEP 20000-000.");
         for (var entry : java.util.Map.of(a, accN, b, accS).entrySet()) {
             var who = portal(t, entry.getValue(), Role.STUDENT);
             var shown = term(who);
@@ -146,17 +148,17 @@ class PortalTermsIT extends PortalTermBase {
         var second = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, older, "ACTIVE", 1, null);
         adminJdbc().update("update enrollment_modality set started_at = now() - interval '30 days' where id = ?", second.row());
         var who = portal(t, acc, Role.STUDENT);
-        assertThat(term(who).get("body").asText()).startsWith("Contratante: Antiga |");
+        assertThat(term(who).get("body").asText()).contains("Contratante: Antiga |");
 
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id = ?", second.row());
-        assertThat(term(who).get("body").asText()).startsWith("Contratante: Recente |");
+        assertThat(term(who).get("body").asText()).contains("Contratante: Recente |");
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id = ?", first.row());
-        assertThat(term(who).get("body").asText()).startsWith("Contratante: Unit |");
+        assertThat(term(who).get("body").asText()).contains("Contratante: Unit |");
 
         assertThat(post(who, s, acceptance(1, term(who))).getStatus()).isEqualTo(201);
         adminJdbc().update("update enrollment_modality set status = 'ACTIVE', ended_at = null where id = ?", second.row());
         assertThat(body(get(who, "/term"))).isEmpty();
-        assertThat(stored(s)).startsWith("Contratante: Unit |");
+        assertThat(stored(s)).contains("Contratante: Unit |");
     }
 
     @Test

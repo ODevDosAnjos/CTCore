@@ -313,7 +313,6 @@ export const resetMockSession = () => {
   modalityRequests = [];
   ageRanges = initialAgeRanges();
   termsVersions = { ENROLLMENT: [], IMAGE_USE: [] };
-  textCustoms = {};
   mockNotifications = initialNotifications();
   notificationReceiveAll = false;
   portalAccepted.clear();
@@ -345,7 +344,6 @@ const initialOrganization = {
 // RF-ORG-01: faixas das regras da organização (as mesmas do servidor).
 const ruleRanges: [string, number, number][] = [
   ["deactivationDays", 15, 90],
-  ["formerStudentRetentionMonths", 1, 60],
   ["trialRetentionMonths", 1, 60],
 ];
 // RNF-15: If-Match com a versão lida; ausente ou não numérico é 428, versão diferente da atual é 409.
@@ -451,7 +449,7 @@ let ageRanges = initialAgeRanges();
 // Termos da organização (RF-MAT-05), em memória: sem publicação vale o texto padrão como versão 0. Texto igual ao atual ou fora de 20 a 20000 é 400.
 type MockTermsVersion = { version: number; body: string; reaccept: boolean; publishedAt: string | null; publishedBy: string | null; acceptances: number };
 const TERMS_TEMPLATES: Record<string, string> = {
-  ENROLLMENT: "TERMO DE MATRÍCULA\n\nUnidade: {unidade}\nRazão social: {razao_social}\nCNPJ ou CPF: {cnpj}\nEndereço: {endereco}\n\nAo matricular-se, o aluno declara conhecer e aceitar o regulamento da academia.",
+  ENROLLMENT: "TERMO DE MATRÍCULA\n\nAo matricular-se, o aluno declara conhecer e aceitar o regulamento da academia.",
   IMAGE_USE: "TERMO DE USO DE IMAGEM\n\nO aluno autoriza o uso de fotos e vídeos das aulas nos canais da academia.",
 };
 let termsVersions: Record<string, MockTermsVersion[]> = { ENROLLMENT: [], IMAGE_USE: [] };
@@ -467,60 +465,31 @@ const termUnit = (id: string) => {
   const [legalName, document] = u.cnpj ? [u.legalName, u.cnpj] : [subscriptionBilling.holderName, subscriptionBilling.holderDocument];
   const cep = u.postalCode?.replace(/^(\d{5})(\d{3})$/, "$1-$2");
   const raw = [u.name, legalName ?? "", formatDocument(document ?? ""), [u.address, u.city, cep && `CEP ${cep}`].filter(Boolean).join(", ")];
+  const values: Record<string, string> = Object.fromEntries(TERM_FIELDS.map((f, i) => [f, raw[i] || "não informado"]));
   return {
     id,
     name: u.name,
-    values: Object.fromEntries(TERM_FIELDS.map((f, i) => [f, raw[i] || "não informado"])),
+    values,
+    header: `Unidade: ${values.unidade}\nRazão social: ${values.razao_social}\nCNPJ ou CPF: ${values.cnpj}\nEndereço: ${values.endereco}`,
     missing: TERM_FIELDS.filter((_, i) => !raw[i]),
   };
 };
-const fillTerm = (text: string, unitId: string) => {
-  const { values } = termUnit(unitId);
-  return text.replace(/\{([a-z_]+)\}/g, (all, f: string) => (Object.hasOwn(values, f) ? values[f] : all));
-};
-const termFieldsError = (text: string) => {
-  if ([...text.matchAll(/\{([^{}]*)}/g)].some((m) => !TERM_FIELDS.includes(m[1]))) return "campo automático desconhecido";
-  return /[{}]/.test(text.replace(/\{[^{}]*}/g, "")) ? "chave { } sem fecho" : null;
-};
-// Textos dos modelos de e-mail (RF-COM-03, #83), em memória: sem texto próprio vale o da plataforma. Mesmas validações do servidor.
-type MockTextModel = { group: string; fields: string[]; subject: string; body: string };
-const REMINDER_FIELDS = ["nome", "valor", "vencimento", "unidade", "descricao", "link_pagamento"];
-const TEXT_MODELS: Record<string, MockTextModel> = {
-  REMINDER_BEFORE: { group: "REMINDERS", fields: REMINDER_FIELDS, subject: "Lembrete: sua cobrança vence em breve", body: "Lembrete de cobrança: {descricao}, no valor de {valor}, com vencimento em {vencimento}." },
-  REMINDER_DUE: { group: "REMINDERS", fields: REMINDER_FIELDS, subject: "Lembrete: sua cobrança vence hoje", body: "Sua cobrança vence hoje: {descricao}, no valor de {valor}, com vencimento em {vencimento}." },
-  REMINDER_OVERDUE: { group: "REMINDERS", fields: REMINDER_FIELDS, subject: "Lembrete: você tem uma cobrança em atraso", body: "Há uma cobrança em atraso: {descricao}, no valor de {valor}, com vencimento em {vencimento}. Procure a academia para regularizar." },
-  WELCOME: { group: "WELCOME", fields: ["nome", "unidade"], subject: "Bem-vindo(a) à {unidade}", body: "Olá, {nome}! Seja bem-vindo(a) à {unidade}. Estamos felizes em ter você com a gente." },
-  ANNOUNCEMENT_CANCELED_CLASS: { group: "ANNOUNCEMENTS", fields: ["unidade", "turma", "data", "horario"], subject: "Aula cancelada", body: "A aula de {turma} do dia {data}, às {horario}, foi cancelada. Avisaremos quando houver reposição." },
-  ANNOUNCEMENT_TEACHER_CHANGE: { group: "ANNOUNCEMENTS", fields: ["unidade", "turma", "data"], subject: "Troca de professor", body: "A aula de {turma} terá outro professor a partir de {data}." },
-  ANNOUNCEMENT_SCHEDULE_CHANGE: { group: "ANNOUNCEMENTS", fields: ["unidade", "turma", "data", "horario"], subject: "Mudança de horário", body: "A aula de {turma} muda de horário a partir de {data}. O novo horário é {horario}." },
-  ANNOUNCEMENT_NO_CLASS_DAY: { group: "ANNOUNCEMENTS", fields: ["unidade", "periodo", "motivo"], subject: "Dia sem aula", body: "Não haverá aula em {periodo}: {motivo}." },
-  ANNOUNCEMENT_GENERAL: { group: "ANNOUNCEMENTS", fields: ["unidade"], subject: "Aviso geral", body: "" },
-};
-type MockTextCustom = { subject: string; body: string; updatedAt: string; updatedBy: string };
-let textCustoms: Record<string, MockTextCustom> = {};
-const textItem = (key: string) => {
-  const m = TEXT_MODELS[key];
-  const c = textCustoms[key];
-  return {
-    key,
-    group: m.group,
-    fields: m.fields,
-    platform: { subject: m.subject, body: m.body },
-    custom: c ? { subject: c.subject, body: c.body } : null,
-    updatedAt: c?.updatedAt ?? null,
-    updatedBy: c?.updatedBy ?? null,
-  };
-};
-const checkText = (key: string, field: "subject" | "body", text: string, max: number): Response | null => {
-  const bad = (message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
-  if (!text) return bad("obrigatório");
-  if (text.length > max) return bad(`no máximo ${max} caracteres`);
-  for (const m of text.matchAll(/\{([^{}]*)\}/g)) if (!TEXT_MODELS[key].fields.includes(m[1])) return bad(`campo automático desconhecido: {${m[1]}}`);
-  if (/[{}]/.test(text.replace(/\{[^{}]*\}/g, ""))) return bad("chave { } sem fecho");
-  if (field === "body" && TEXT_MODELS[key].group === "ANNOUNCEMENTS") {
-    for (const l of text.matchAll(/\[[^\]]*\]\(([^)\s]*)\)/g)) if (!/^https?:\/\//i.test(l[1])) return bad("o link precisa começar com http:// ou https://");
-  }
-  return null;
+// Textos publicados com campos: a linha que é só rótulo + campo sai (o cabeçalho já a traz); o campo solto vira o nome comum.
+const FIELD_LINE = /^[ \t]*(?:[^{}:\r\n]{1,40}:[ \t]*)?\{(?:unidade|razao_social|cnpj|endereco)\}[ \t]*[.;]?[ \t]*(?:\r?\n|$)/gm;
+const TERM_NOUNS: Record<string, string> = { unidade: "unidade", razao_social: "contratante", cnpj: "CNPJ do contratante", endereco: "endereço do contratante" };
+const fillTerm = (text: string, values: Record<string, string>) =>
+  text.includes("{")
+    ? text.replace(FIELD_LINE, "").replace(/(\r?\n){3,}/g, "\n\n").trim().replace(/\{([a-z_]+)\}/g, (all, f: string) => (Object.hasOwn(values, f) ? values[f] : all))
+    : text;
+// Textos iniciais dos comunicados (RF-COM-02, RN-COM-12): os da plataforma, iguais para todas as organizações.
+const ANNOUNCEMENT_TEMPLATES: Record<string, { title: string; body: string }> = {
+  CANCELED_CLASS: { title: "Aula cancelada", body: "A aula de {turma} do dia {data}, às {horario}, foi cancelada. Avisaremos quando houver reposição." },
+  TEACHER_CHANGE: { title: "Troca de professor", body: "A aula de {turma} terá outro professor a partir de {data}." },
+  SCHEDULE_CHANGE: { title: "Mudança de horário", body: "A aula de {turma} muda de horário a partir de {data}. O novo horário é {horario}." },
+  NO_CLASS_DAY: { title: "Dia sem aula", body: "Não haverá aula em {periodo}: {motivo}." },
+  GENERAL: { title: "Aviso geral", body: "" },
+  EXTRA_CLASS: { title: "Aula avulsa", body: "Teremos uma aula avulsa de {turma} no dia {data}, às {horario}." },
+  OTHER: { title: "", body: "" },
 };
 // "Usada em" (RF-MOD-04): turmas da faixa, ativas ou não; até dois nomes em ordem. Última alteração fixa do simulado (RF-ORG-08).
 const usedIn = (r: MockAgeRange) => {
@@ -2607,7 +2576,8 @@ const termText = (kind: "ENROLLMENT" | "IMAGE_USE") => {
 const pendingTerm = (s: StudentDetail) => {
   const oldest = (mockEnrollments[s.id]?.modalities ?? []).filter((m) => m.status === "ACTIVE").sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0];
   const { version, body } = termText("ENROLLMENT");
-  const filled = fillTerm(body, oldest?.unitId ?? s.registeredUnitId);
+  const unit = termUnit(oldest?.unitId ?? s.registeredUnitId);
+  const filled = `${unit.header}\n\n${fillTerm(body, unit.values)}`;
   const hash = String([...filled].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 0));
   return { version, body: filled, hash };
 };
@@ -3472,6 +3442,8 @@ export const routes: Route[] = [
           const value = body.rules[key];
           if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) fields.push({ field: `rules.${key}`, message: `use um valor de ${min} a ${max}` });
         }
+        const retention = body.rules.formerStudentRetentionMonths;
+        if (![3, 6, 12, organization.rules.formerStudentRetentionMonths].includes(retention as number)) fields.push({ field: "rules.formerStudentRetentionMonths", message: "use 3, 6 ou 12 meses" });
         if (!["plan", "allowed", "denied"].includes(String(body.rules.crossUnitTraining))) fields.push({ field: "rules.crossUnitTraining", message: "use plan, allowed ou denied" });
         if (typeof body.rules.notifyGraduation !== "boolean") fields.push({ field: "rules.notifyGraduation", message: "obrigatório" });
       }
@@ -3560,52 +3532,6 @@ export const routes: Route[] = [
     method: "get",
     path: "/organization/admin-two-factor",
     resolver: () => organizationAccess(true) ?? HttpResponse.json(adminTwoFactor),
-  },
-  {
-    // RF-ORG-10: Visão geral, do mesmo estado das abas. Coordenador: unidades ativas e a equipe; Administrador: a dele e people nulo.
-    method: "get",
-    path: "/organization/overview",
-    resolver: () => {
-      const denied = unitSettingsRole();
-      if (denied) return denied;
-      const coordinator = activeRole() === "COORDINATOR";
-      const count = (...flags: boolean[]) => flags.filter(Boolean).length;
-      const ref = (id: string) => ({ id, name: units.find((u) => u.id === id)?.name ?? "" });
-      const columns = units
-        .filter((u) => u.active && (coordinator || u.id === ADMIN_UNIT))
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((u) => {
-          const s = unitDetail(u.id).settings;
-          const r = s.reminders;
-          const p = s.teacherPermissions;
-          return {
-            id: u.id,
-            name: u.name,
-            shortName: u.shortName,
-            administratorCount: staff.filter((x) => x.role === "ADMINISTRATOR" && x.status === "ACTIVE" && x.unitIds.includes(u.id)).length,
-            enrollmentFeeEnabled: s.enrollmentFeeEnabled,
-            enrollmentFeeCents: s.enrollmentFeeCents,
-            dueDay: s.dueDay,
-            remindersOn: s.remindersEnabled ? count(r.before.enabled, r.due.enabled, r.afterFirst.enabled, r.afterSecond.enabled) : 0,
-            directoryEnabled: s.directoryEnabled,
-            linksOn: count(s.trialLinkEnabled, s.selfRegistrationLinkEnabled),
-            portalRequestsOn: count(...PORTAL_SWITCHES.map((k) => s.portalRequests[k])),
-            trialLimit: s.trialLimit,
-            teacherPermissionsOn: count(p.agendaEdit, p.studentContacts, p.trialClasses, p.studentRecord),
-            modalities: modalityCatalog.filter((m) => activeModalities.has(m.id) && unitModalities.get(u.id)?.has(m.id)).map(({ id, name }) => ({ id, name })),
-          };
-        });
-      const people = coordinator
-        ? [
-            { linkId: current.activeLinkId, name: current.account.name, role: "COORDINATOR", units: [], twoFactorEnabled: current.twoFactor.enabled, lastAccessAt: "2026-10-29T09:00:00Z" as string | null },
-            ...staff
-              .filter((x) => x.role === "ADMINISTRATOR" && x.status === "ACTIVE")
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((x) => ({ linkId: x.linkId, name: x.name, role: "ADMINISTRATOR", units: x.unitIds.map(ref), twoFactorEnabled: false, lastAccessAt: x.lastAccessAt })),
-          ]
-        : null;
-      return HttpResponse.json({ units: columns, people });
-    },
   },
   {
     method: "put",
@@ -3781,8 +3707,9 @@ export const routes: Route[] = [
       const kind = params.kind as string;
       if (!(kind in TERMS_TEMPLATES)) return error(404, "NOT_FOUND", "Não encontrado.");
       const reachable = kind !== "ENROLLMENT" ? [] : units.filter((u) => u.active && (activeRole() !== "ADMINISTRATOR" || u.id === ADMIN_UNIT));
-      const preview = reachable.sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((u) => termUnit(u.id));
-      return HttpResponse.json({ canManage: activeRole() === "COORDINATOR", current: termsCurrent(kind), versions: termsVersions[kind], units: preview });
+      const preview = reachable.sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((u) => termUnit(u.id)).map(({ id, name, header, missing }) => ({ id, name, header, missing }));
+      const stored = termsCurrent(kind);
+      return HttpResponse.json({ canManage: activeRole() === "COORDINATOR", current: { ...stored, body: fillTerm(stored.body, TERM_NOUNS) }, versions: termsVersions[kind], units: preview });
     },
   },
   {
@@ -3796,52 +3723,12 @@ export const routes: Route[] = [
       const input = (await request.json()) as { body?: string; reaccept?: boolean };
       const text = input.body?.trim() ?? "";
       if (text.length < 20 || text.length > 20000) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "de 20 a 20000 caracteres" }]);
-      const badField = kind === "ENROLLMENT" ? termFieldsError(text) : null;
-      if (badField) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: badField }]);
+      if (/[{}]/.test(text)) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "não use chaves { }" }]);
       if (typeof input.reaccept !== "boolean") return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "reaccept", message: "obrigatório" }]);
-      if (text === termsCurrent(kind).body.trim()) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "igual ao texto atual" }]);
+      if (text === fillTerm(termsCurrent(kind).body, TERM_NOUNS).trim()) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "igual ao texto atual" }]);
       const created = { version: termsCurrent(kind).version + 1, body: text, reaccept: input.reaccept, publishedAt: new Date().toISOString(), publishedBy: current.account.name, acceptances: 0 };
       termsVersions[kind] = [created, ...termsVersions[kind]];
       return HttpResponse.json(created, { status: 201 });
-    },
-  },
-  {
-    method: "get",
-    path: "/organization/texts",
-    resolver: () => {
-      const denied = organizationAccess(false);
-      if (denied) return denied;
-      return HttpResponse.json({ canManage: activeRole() === "COORDINATOR", models: Object.keys(TEXT_MODELS).map(textItem) });
-    },
-  },
-  {
-    method: "put",
-    path: "/organization/texts/{key}",
-    resolver: async ({ request, params }) => {
-      const denied = organizationAccess(true);
-      if (denied) return denied;
-      const key = params.key as string;
-      if (!(key in TEXT_MODELS)) return error(404, "NOT_FOUND", "Não encontrado.");
-      const input = (await request.json()) as { subject?: string; body?: string };
-      const subject = input.subject?.trim() ?? "";
-      const body = input.body?.trim() ?? "";
-      const invalid = checkText(key, "subject", subject, TEXT_MODELS[key].group === "ANNOUNCEMENTS" ? 120 : 150) ?? checkText(key, "body", body, 2000);
-      if (invalid) return invalid;
-      if (subject === TEXT_MODELS[key].subject && body === TEXT_MODELS[key].body) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "body", message: "igual ao texto da plataforma" }]);
-      textCustoms[key] = { subject, body, updatedAt: new Date().toISOString(), updatedBy: current.account.name };
-      return HttpResponse.json(textItem(key));
-    },
-  },
-  {
-    method: "delete",
-    path: "/organization/texts/{key}",
-    resolver: ({ params }) => {
-      const denied = organizationAccess(true);
-      if (denied) return denied;
-      const key = params.key as string;
-      if (!(key in TEXT_MODELS)) return error(404, "NOT_FOUND", "Não encontrado.");
-      delete textCustoms[key];
-      return new HttpResponse(null, { status: 204 });
     },
   },
   {
@@ -7592,22 +7479,13 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-COM-02, RN-COM-12 (#83): o título e o texto em uso de cada tipo de comunicado.
+    // RF-COM-02, RN-COM-12 (#83): o título e o texto inicial de cada tipo de comunicado.
     method: "get",
     path: "/announcements/templates",
     resolver: () => {
       const denied = announcementAccess();
       if (denied) return denied;
-      const templates = Object.fromEntries(
-        Object.keys(TEXT_MODELS).filter((k) => TEXT_MODELS[k].group === "ANNOUNCEMENTS").map((k) => {
-          const i = textItem(k);
-          return [k.replace("ANNOUNCEMENT_", ""), { title: (i.custom ?? i.platform).subject, body: (i.custom ?? i.platform).body }];
-        }),
-      );
-      // Issue 658 (D3): "Aula avulsa" com o texto fixo da plataforma e "Outro" vazio, fora de Configurações › Textos.
-      templates.EXTRA_CLASS = { title: "Aula avulsa", body: "Teremos uma aula avulsa de {turma} no dia {data}, às {horario}." };
-      templates.OTHER = { title: "", body: "" };
-      return HttpResponse.json({ templates });
+      return HttpResponse.json({ templates: ANNOUNCEMENT_TEMPLATES });
     },
   },
   {

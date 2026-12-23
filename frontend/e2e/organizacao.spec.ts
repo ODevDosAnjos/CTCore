@@ -64,9 +64,8 @@ test("@critical configurações da organização: Coordenador edita e Administra
   await expect(page.getByRole("button", { name: /Nova faixa|Editar/ })).toHaveCount(0);
   await page.getByRole("tab", { name: "Termos" }).click();
   await expect(page.getByRole("tab", { name: "Termo de Matrícula", selected: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Publicar versão/ })).toHaveCount(0);
-  await page.getByRole("tab", { name: "Textos" }).click();
-  await expect(page.getByRole("button", { name: "Salvar texto" })).toBeDisabled();
+  await expect(page.getByTestId("terms-header")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Publicar/ })).toHaveCount(0);
 });
 
 // #747: Organização reúne o que vale para a organização inteira em abas, dentro da moldura, com a aba e o tipo de termo no endereço.
@@ -77,7 +76,7 @@ test("@critical organização em abas: moldura, troca de aba, tipo de termo apó
   const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Organização" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("tablist", { name: "Seções da Organização" }).getByRole("tab")).toHaveText(["Geral", "Regras", "Modalidades", "Faixas Etárias", "Termos", "Textos"]);
+  await expect(page.getByRole("tablist", { name: "Seções da Organização" }).getByRole("tab")).toHaveText(["Geral", "Regras", "Modalidades", "Faixas Etárias", "Termos"]);
 
   await page.getByRole("tab", { name: "Termos" }).click();
   await expect(page).toHaveURL(/\/configuracoes\/organizacao\?aba=termos$/);
@@ -89,10 +88,8 @@ test("@critical organização em abas: moldura, troca de aba, tipo de termo apó
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
   await expect(nav).toBeVisible();
 
-  await open(page, "/configuracoes/textos");
-  await expect(page).toHaveURL(/\/configuracoes\/organizacao\?aba=textos$/);
-  await expect(page.getByRole("tab", { name: "Textos", selected: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Modelos de Texto" })).toBeVisible();
+  await open(page, "/configuracoes/organizacao?aba=textos"); // a aba não existe mais: abre Geral
+  await expect(page.getByRole("tab", { name: "Geral", selected: true })).toBeVisible();
 });
 
 // RF-ORG-01 (issue 798): a aba Regras abre dentro da moldura pelo endereço, o Coordenador edita e salva, o valor fica ao voltar à tela
@@ -105,7 +102,8 @@ test("@critical organização, aba Regras: abrir pelo endereço, editar, salvar,
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Regras", selected: true })).toBeVisible();
   for (const group of ["Cobrança", "Alunos", "Aulas Experimentais"]) await expect(page.getByRole("heading", { name: group, level: 2 })).toBeVisible();
-  await page.getByLabel("Prazo para Bloquear por Atraso").fill("45");
+  await page.getByRole("radio", { name: "Outro" }).check();
+  await page.getByLabel("Quantidade de Dias").fill("20");
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Dados salvos.")).toBeVisible();
   // Sair e voltar à tela refaz a consulta ao "servidor" simulado (recarregar a página o reiniciaria).
@@ -113,7 +111,7 @@ test("@critical organização, aba Regras: abrir pelo endereço, editar, salvar,
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/organizacao?aba=regras");
   await expect(page.getByRole("tab", { name: "Regras", selected: true })).toBeVisible();
-  await expect(page.getByLabel("Prazo para Bloquear por Atraso")).toHaveValue("45");
+  await expect(page.getByLabel("Quantidade de Dias")).toHaveValue("20");
   await page.setViewportSize({ width: 360, height: 740 });
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -124,30 +122,31 @@ test("@critical organização, aba Regras: abrir pelo endereço, editar, salvar,
   await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await open(page, "/configuracoes/organizacao?aba=regras");
-  await expect(page.getByLabel("Prazo para Bloquear por Atraso")).toBeDisabled();
+  await expect(page.getByRole("radio", { name: "30 dias" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Salvar" })).toHaveCount(0);
 });
 
-// RN-MAT-21 (issue 769): no editor, dentro da moldura, o campo entra no texto e a prévia acompanha a unidade escolhida, sem rolagem a 360 px.
-test("@critical termos: inserir campo automático e trocar a unidade da prévia", async ({ page }) => {
+// RN-MAT-21: dentro da moldura, o cabeçalho acompanha a unidade escolhida e o corpo é publicado, sem rolagem a 360 px.
+test("@critical termos: trocar a unidade do cabeçalho e publicar o corpo", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  // Segunda unidade ativa, para a prévia ter o que trocar.
+  // Segunda unidade ativa, para o seletor aparecer.
   await page.evaluate('fetch("/api/v1/units", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Unidade Sul" }) })');
   await open(page, "/configuracoes/organizacao?aba=termos");
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
 
-  const editor = page.getByLabel("Texto do Termo");
-  await editor.fill("Contratante deste termo de matrícula: ");
-  await page.getByRole("button", { name: "Inserir o Campo Nome da unidade" }).click();
-  await expect(editor).toHaveValue("Contratante deste termo de matrícula: {unidade}");
-  const preview = page.getByTestId("terms-preview");
-  await expect(preview).toHaveText("Contratante deste termo de matrícula: Unidade Centro");
-  await page.getByLabel("Unidade da Prévia").selectOption({ label: "Unidade Sul" });
-  await expect(preview).toHaveText("Contratante deste termo de matrícula: Unidade Sul");
+  const header = page.getByTestId("terms-header");
+  await expect(header).toContainText("Unidade: Unidade Centro");
+  await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Sul" });
+  await expect(header).toContainText("Unidade: Unidade Sul");
+
+  await page.getByLabel("Texto do Termo").fill("Contratante deste termo de matrícula.");
+  await page.getByLabel(/Só para Novos Alunos/).check();
+  await page.getByRole("button", { name: "Salvar e Publicar" }).click();
+  await expect(page.getByText("Termo publicado.")).toBeVisible();
 
   await page.setViewportSize({ width: 360, height: 740 });
-  await expect(preview).toBeVisible();
+  await expect(header).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });
 

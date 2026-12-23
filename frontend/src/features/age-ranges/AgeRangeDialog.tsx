@@ -22,7 +22,7 @@ function FieldInput({ id, label, value, error, numeric, onChange }: { id: Field;
       </label>
       <Input
         id={`age-range-${id}`}
-        className={inputClass}
+        className={numeric ? `${inputClass} text-center` : inputClass}
         value={value}
         autoComplete="off"
         inputMode={numeric ? "numeric" : undefined}
