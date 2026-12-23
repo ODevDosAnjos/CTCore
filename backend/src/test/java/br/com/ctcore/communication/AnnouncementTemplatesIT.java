@@ -22,6 +22,7 @@ class AnnouncementTemplatesIT extends AnnouncementBase {
     @DisplayName("CA3: mesmo com linha em text_model vem o texto da plataforma; Professor lê; Aluno 403; anônimo 401")
     void templates() throws Exception {
         Tenant t = tenant();
+        Tenant other = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
         adminJdbc().update("insert into text_model (id, organization_id, key, subject, body, updated_by_account_id) values (?, ?, 'ANNOUNCEMENT_GENERAL', 'Meu aviso', 'Meu texto de {unidade}', ?)",
                 UUID.randomUUID(), t.orgId(), coordinator.accountId());

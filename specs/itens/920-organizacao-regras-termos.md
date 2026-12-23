@@ -2,7 +2,7 @@
 
 Origem: issue #920 (Sprint 11.6 · Telas, item P33; módulo: configurações); RF-ORG-01, RF-ORG-10, RN-ORG-16 (`docs/especificacao/01`), RN-MAT-12, RN-MAT-14, RN-MAT-21, RF-MAT-05 (`09`), RN-INA-01 (`12`), RN-COM-12 e RF-COM-03 (`13`); decisões 57 a 60 de `docs/auditoria/decisoes-canvas.md`; R4, R5, R8 e R9 de `docs/design/README.md`. Depende de #892, #894 e #954 (fechadas). Branch: `item/920-organizacao-regras-termos`.
 
-Tempos: especificar 8 (estimado)
+Tempos: especificar 8 (estimado) · construir 55 (só a retomada; o tempo da sessão anterior não foi registrado)
 
 ## 1. Objetivo
 
@@ -59,22 +59,22 @@ Fora do escopo: a tela de aceite do portal, inclusive o número de versão que e
 
 Etapa 1 — saídas
 
-- [ ] T1 Remover Visão geral (front, servidor, contrato, MSW, e2e `configuracoes-visao-geral.spec.ts`, `SettingsOverviewIT`, casos visuais `configuracoes-visao-geral*` e imagens; `busca-global*` passa a abrir `/configuracoes/unidades`). CA1. Prova: `npx vitest related` (rotas, menu, `SettingsIndexPage`, `GlobalSearch`), `ContractRoutesTest`.
-- [ ] T2 Remover Textos (aba, rota, `features/texts`, MSW, controller, texto próprio nos envios, link no cartão da unidade), adaptando `TextModelsIT`, `TextModelsTest`, `ReminderCustomTextIT`, `AnnouncementTemplatesIT`, `EnrollmentConclusionIT`, `organizacao.spec.ts`, `UnitSettingsPage.test.tsx` e o caso de texts em `telas.visual.ts`. CA2, CA3. Prova: esses testes e ITs, `shell.test.ts`, `routePattern.test.ts`.
+- [x] T1 Remover Visão geral (front, servidor, contrato, MSW, e2e `configuracoes-visao-geral.spec.ts`, `SettingsOverviewIT`, casos visuais `configuracoes-visao-geral*` e imagens; `busca-global*` passa a abrir `/configuracoes/unidades`). CA1. Prova: `npx vitest related` (rotas, menu, `SettingsIndexPage`, `GlobalSearch`), `ContractRoutesTest`.
+- [x] T2 Remover Textos (aba, rota, `features/texts`, MSW, controller, texto próprio nos envios, link no cartão da unidade), adaptando `TextModelsIT`, `TextModelsTest`, `ReminderCustomTextIT`, `AnnouncementTemplatesIT`, `EnrollmentConclusionIT`, `organizacao.spec.ts`, `UnitSettingsPage.test.tsx` e o caso de texts em `telas.visual.ts`. CA2, CA3. Prova: esses testes e ITs, `shell.test.ts`, `routePattern.test.ts`.
 
 Etapa 2 — Regras e ordem na tela
 
-- [ ] T3 Opções das Regras no servidor, contrato, MSW e `RulesCard`. CA4, CA5. Prova: IT da organização (opções, "Outro", valor antigo), `RulesTab.test.tsx`, `RulesCard.test.tsx`.
-- [ ] T4 `LastChange` no fim, "Não achei" no fim e idades centralizadas. CA6. Prova: testes de `OrganizationSettingsPage`, `ModalitiesTab`, `AgeRangesTab`.
+- [x] T3 Opções das Regras no servidor, contrato, MSW e `RulesCard`. CA4, CA5. Prova: IT da organização (opções, "Outro", valor antigo), `RulesTab.test.tsx`, `RulesCard.test.tsx`.
+- [x] T4 `LastChange` no fim, "Não achei" no fim e idades centralizadas. CA6. Prova: testes de `OrganizationSettingsPage`, `ModalitiesTab`, `AgeRangesTab`.
 
 Etapa 3 — Termos
 
-- [ ] T5 Cabeçalho, corpo sem campos e recusa de chaves no servidor, contrato e MSW. CA7 a CA10. Prova: `TermsIT`, `PortalTermsIT`, `terms.msw.test.ts`.
-- [ ] T6 Tela de Termos. CA7, CA8, CA10. Prova: `TermsTab.test.tsx`, caso de termos em `organizacao.spec.ts`.
+- [x] T5 Cabeçalho, corpo sem campos e recusa de chaves no servidor, contrato e MSW. CA7 a CA10. Prova: `TermsIT`, `PortalTermsIT`, `terms.msw.test.ts`.
+- [x] T6 Tela de Termos. CA7, CA8, CA10. Prova: `TermsTab.test.tsx`, caso de termos em `organizacao.spec.ts`.
 
 Etapa 4 — visual
 
-- [ ] T7 Atualizar `termosCanvas` e regerar as referências (`npm run test:visual:docker -- --update-snapshots --workers=2`), conferindo caso a caso que só mudou o que está em "Telas" e listando no PR. CA11. Prova: a própria geração e axe nos testes das telas.
+- [x] T7 Atualizar `termosCanvas` e regerar as referências (`npm run test:visual:docker -- --update-snapshots --workers=2`), conferindo caso a caso que só mudou o que está em "Telas" e listando no PR. CA11. Prova: a própria geração e axe nos testes das telas.
 
 ## 6. Decisões
 
@@ -86,3 +86,21 @@ Etapa 4 — visual
 - D6: o número de versão que o portal mostra fica para a #906, que refaz a tela de aceite.
 - D7: não é `sozinho`: o menu perde um item, sem mudar o componente da moldura (mesmo critério da #912).
 - Suposição: não há produção, então os textos antigos afetados por D1 e D2 são só de staging e seed. Se houvesse dado real, D2 pediria revisão do texto pelo Coordenador antes de valer.
+
+## 7. Construção
+
+Retomada de outra sessão: o código de T1 a T7 estava no commit `8fe89871`, seguido da mesclagem da `dev` (`e5342495`), sem tarefa marcada. Cada tarefa foi conferida pelas provas abaixo, sobre o código mesclado.
+
+- T1 a T6 (arquivos: os do commit `8fe89871`):
+  - `npm run lint` e `npm run typecheck`: passam.
+  - `npx vitest --run` nos testes criados ou alterados pelo item, mais `routePattern`, `noInternalAnchors`, `baseComponentClasses` e `telasCanvas421`: 19 arquivos, 405 testes, passam.
+  - `mvnw verify -Djacoco.skip=true` com `OrganizationRulesTest`, `TextModelsTest`, `OpenApiContractTest`, `ContractRoutesTest` e os ITs `ProofBlockDateIT`, `ReminderCustomTextIT`, `ReminderJobIT`, `AnnouncementTemplatesIT`, `TextModelsIT`, `CoordinationTransferKeepUnitsIT`, `OrganizationProfileIT`, `EnrollmentConclusionIT`, `PortalTermsIT`, `TermsIT`, `SeedDataIT`: 12 unitários e 111 de integração, passam (ver a nota da `V112` abaixo).
+  - `npx playwright test organizacao.spec.ts`: 7 passam.
+- T7: `npm run test:visual:docker -- -g "configuracoes|busca-global|modalidades-aviso" --workers=2`, em três partes (156 casos). Dez referências estavam antigas (ainda mostravam "Visão Geral" no menu) e foram regeradas: `configuracoes-permissoes` (1440), `configuracoes-unidade-professor` (1440), `busca-global`, `busca-global-vazia` e `busca-global-inicial`, nos dois temas. Os demais casos passam. A primeira execução, inteira, passou dos 10 minutos; o container `ctcore-visual` dela foi removido. Os quatro casos `configuracoes-unidade-pagamentos-admin`/`-expirado` falharam só nela e passaram na execução em partes.
+
+Desvios:
+
+- `npx vitest related` sobre os arquivos alterados passou dos 10 minutos (alcança quase a suíte inteira) e foi trocado pelos testes do item.
+- `AnnouncementTemplatesIT` não compilava (o commit tirou a linha `Tenant other = tenant();`); a linha voltou.
+
+Não é do item: a `origin/dev` está com duas migrações `V112` (`V112__charge_created_notice.sql`, da #913, e `V112__teacher_pay.sql`, da #926). O Flyway não sobe e o `bash infra/scripts/numeracao.sh` reprova. Para rodar os ITs, `V112__teacher_pay.sql` foi renomeada para `V113` só na pasta de trabalho e restaurada depois. Precisa de correção na `dev` antes da entrega deste item.
