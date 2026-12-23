@@ -43,6 +43,7 @@ class PlanRateNoticeIT extends OrganizationBase {
             rows[i] = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 10, 15000);
         }
         UUID plan = adminJdbc().queryForObject("select plan_id from enrollment_modality where id = ?", UUID.class, rows[0]);
+        br.com.ctcore.student.EnrollmentFixtures.classesEverySixDays(adminJdbc(), t.orgId(), adminJdbc().queryForObject("select modality_id from plan where id = ?", UUID.class, plan));
         adminJdbc().update("update enrollment_modality set plan_id = ? where id in (?, ?)", plan, rows[1], rows[2]);
         UUID minor = adminJdbc().queryForObject("select student_id from enrollment_modality where id = ?", UUID.class, rows[2]);
         return new Setup(t, plan, BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true));

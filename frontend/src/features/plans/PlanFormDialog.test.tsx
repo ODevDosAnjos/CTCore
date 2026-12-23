@@ -20,8 +20,8 @@ const session = (role: string): SessionView => ({
 const options = (cross: PlanOptions["crossUnitTraining"] = "plan"): PlanOptions => ({
   crossUnitTraining: cross,
   units: [
-    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu" }, { id: "m2", name: "Judô" }] },
-    { id: "u2", name: "Norte", modalities: [{ id: "m2", name: "Judô" }] },
+    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu", classDays: 3 }, { id: "m2", name: "Judô", classDays: 3 }] },
+    { id: "u2", name: "Norte", modalities: [{ id: "m2", name: "Judô", classDays: 0 }] },
   ],
   ageRanges: [
     { id: "a1", name: "Infantil" },
@@ -216,13 +216,15 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(d.getByText("Unidade: Centro")).toBeInTheDocument();
     expect(await d.findByText(/Última alteração em 12\/09\/2026 .* por Marcos Leão/)).toBeInTheDocument();
     expect(d.getByRole("radio", { name: /^Não$/i })).toBeChecked();
-    expect(d.queryByText(/afetados a partir/i)).toBeNull();
+    // R12: o aviso de alunos afetados existe desde a abertura; as escolhas de cobrança só aparecem com valor novo.
+    expect(await d.findByText(/afetados a partir/i)).toBeInTheDocument();
+    expect(d.queryByText(/Cobranças Já Geradas/i)).toBeNull();
     await user.selectOptions(d.getByLabelText("Faixa Etária"), "a3");
     expect(d.getByRole("status", { name: /^Nome do plano$/i })).toHaveTextContent("Jiu-Jitsu · 2x por semana · Adulto");
     await user.click(d.getByRole("button", { name: /^Salvar plano$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(sent).toEqual([{ method: "PUT", url: "/plans/p1", body: { ageRangeId: "a3", valueCents: 15000, weeklyFrequency: 2, validOtherUnits: false } }]);
-    expect(impactCalls).toEqual([]);
+    expect([...new Set(impactCalls)]).toEqual(["15000"]); // só o valor atual, para o aviso fixo
   });
 
   it("CA7: sem alteração anterior mostra Ainda sem alterações", async () => {
@@ -278,6 +280,55 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     view.unmount();
     setup({ cross: "denied" });
     expect(await (await openEdit(user)).findByText("Definido nas regras da organização.")).toBeInTheDocument();
+  });
+
+  it("CA5: a frequência vai de 1x até os dias com turma e Livre; sem turma só Livre; na edição a atual continua listada", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Jiu-Jitsu · 2x por semana");
+    await user.click(await screen.findByRole("button", { name: /^Novo plano$/i }));
+    const d = within(await dialog());
+    const freq = () => within(d.getByLabelText("Frequência")).getAllByRole("option").map((o) => o.textContent);
+    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
+    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
+    expect(freq()).toEqual(["1x por Semana", "2x por Semana", "3x por Semana", "Livre"]);
+    await user.selectOptions(d.getByLabelText("Frequência"), "3");
+    await user.selectOptions(d.getByLabelText(/^Unidade/), "u2");
+    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m2");
+    expect(freq()).toEqual(["Livre"]);
+    expect(d.getByLabelText("Frequência")).toHaveValue("");
+  });
+
+  it("CA5: edição de plano 5x com 3 dias de turma mantém 5x listado e selecionado", async () => {
+    const user = userEvent.setup();
+    setup();
+    rows = [plan({ weeklyFrequency: 5, name: "Jiu-Jitsu · 5x por semana" })];
+    window.history.replaceState(null, "", "/planos");
+    const [open] = await screen.findAllByRole("button", { name: /^(Ações do|Editar o) plano Jiu-Jitsu · 5x por semana$/i });
+    await user.click(open);
+    if (/^Ações/.test(open.getAttribute("aria-label") ?? "")) await user.click(screen.getByRole("menuitem", { name: "Editar" }));
+    const d = within(await dialog());
+    expect(within(await d.findByLabelText("Frequência")).getAllByRole("option").map((o) => o.textContent)).toEqual(["1x por Semana", "2x por Semana", "3x por Semana", "5x por Semana", "Livre"]);
+    expect(d.getByLabelText("Frequência")).toHaveValue("5");
+  });
+
+  it("CA7: o aviso de alunos afetados existe ao abrir e não some nem vira Calculando ao digitar valores seguidos, inclusive vazio", async () => {
+    const user = userEvent.setup();
+    setup();
+    const d = await openEdit(user);
+    expect(await d.findByText(/58 alunos afetados/i)).toBeInTheDocument();
+    const value = d.getByLabelText(/^Novo valor/i);
+    const seen: boolean[] = [];
+    const watch = new MutationObserver(() => seen.push(d.queryByText(/alunos afetados/i) !== null && d.queryByText(/Calculando/i) === null));
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await user.clear(value);
+    await user.type(value, "20000");
+    await user.clear(value);
+    await user.type(value, "21000");
+    watch.disconnect();
+    expect(d.getByText(/58 alunos afetados/i)).toBeInTheDocument();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every(Boolean)).toBe(true);
   });
 
   it("CA10: Desativar plano no rodapé abre a confirmação e a janela de edição fecha", async () => {

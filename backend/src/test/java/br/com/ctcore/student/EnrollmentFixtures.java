@@ -24,6 +24,14 @@ public final class EnrollmentFixtures {
         return id;
     }
 
+    /** RN-PLA-02: a turma ativa da modalidade passa a ter horário de segunda a sábado, para o plano poder ter qualquer frequência. */
+    public static void classesEverySixDays(JdbcTemplate db, UUID org, UUID modality) {
+        for (int d = 1; d <= 6; d++) {
+            db.update("insert into training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at) select organization_id, id, ?, time '18:00', time '19:00' "
+                    + "from training_class where organization_id = ? and modality_id = ? and status = 'ACTIVE' on conflict do nothing", d, org, modality);
+        }
+    }
+
     /** RN-PLA-07 (#653): a unidade tem um só plano ativo por modalidade, frequência e faixa etária; cada plano de teste ganha uma faixa própria. */
     public static UUID planAgeRange(JdbcTemplate db, UUID org, UUID plan) {
         UUID id = UUID.randomUUID();
