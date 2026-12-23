@@ -162,3 +162,31 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
   });
 }
+
+// RN-COB-09, RNF-59 (issue 914): Renegociar é tela. Abre pela gaveta, dentro da moldura, a 360 px; 1 parcela com valor novo (claro) e 3 parcelas (escuro); axe nos dois temas.
+for (const [scheme, parcels] of [["light", "1"], ["dark", "3"]] as const) {
+  test(`@critical Renegociar a 360 px pela gaveta, com ${parcels} parcela(s) (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await login(page);
+    const id = await enroll(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page, `/cobrancas/${id}`);
+    await page.getByRole("dialog").first().getByRole("button", { name: /^Ações de / }).click();
+    await page.getByRole("menuitem", { name: "Renegociar" }).click();
+    await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}/renegociar$`));
+    await expect(page.getByRole("heading", { name: "Renegociar", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible(); // dentro da moldura
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    if (parcels === "1") await page.getByLabel(/Novo Valor/).fill("5000");
+    else await page.getByRole("combobox", { name: "Parcelas" }).selectOption(parcels);
+    await page.getByLabel(/Primeiro Vencimento/).fill("2099-01-31");
+    await page.getByRole("combobox", { name: /Motivo/ }).selectOption("OTHER");
+    await page.getByRole("textbox", { name: /Descreva o Motivo/ }).fill("Acordo");
+    if (parcels === "3") await expect(page.getByRole("table", { name: "Prévia das Parcelas" }).getByRole("row")).toHaveCount(4);
+    expect(await noSideScroll(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Renegociar", exact: true }).click();
+    await expect(page.getByText("Cobrança renegociada.").first()).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}$`));
+  });
+}

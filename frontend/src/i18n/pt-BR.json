@@ -4902,20 +4902,19 @@
     },
     "renegotiate": {
       "title": "Renegociar",
+      "notAllowed": "Esta Cobrança Não Pode Ser Renegociada",
+      "notAllowedText": "Só cobranças em aberto podem ser renegociadas.",
+      "chargeColumn": "Aluno e Referência",
+      "terms": "Novas Condições",
+      "why": "Justificativa",
       "done": "Cobrança renegociada.",
-      "effect": "Divida em até 6 parcelas ou mude valor e vencimento.",
       "chosen": "Cobrança Escolhida",
       "original": "{{student}} · {{reference}}",
       "dueOn": "Vencimento",
       "value": "Valor",
-      "totalRow": "Total",
-      "how": "Como",
-      "howSingle": "Alterar Valor e Vencimento",
-      "howSplit": "Dividir em Parcelas",
       "installments": "Parcelas",
-      "single": "1 (Novo Valor e Vencimento)",
+      "single": "1 parcela",
       "parcels": "{{n}} parcelas",
-      "splitOption": "{{n}}x de {{amount}}",
       "newValue": "Novo Valor",
       "firstDueOn": "Primeiro Vencimento",
       "preview": "Prévia das Parcelas",
@@ -4927,10 +4926,8 @@
       "summaryPortal": "{{name}} recebe as parcelas no portal e por e-mail.",
       "submit": "Renegociar",
       "errors": {
-        "firstDueOn": "Informe o primeiro vencimento.",
         "past": "O vencimento não pode ser anterior a hoje.",
-        "amount": "Informe um valor de pelo menos R$ 0,01 por parcela.",
-        "reason": "Informe o motivo."
+        "amount": "Informe um valor de pelo menos R$ 0,01 por parcela."
       }
     }
   },

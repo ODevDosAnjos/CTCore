@@ -2,10 +2,12 @@ import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { SessionProvider } from "@/features/auth/SessionProvider";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
+import { currentLocation, LocationProbe } from "@/test/location";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { ChargeRowMenu } from "./ChargeRowMenu";
@@ -25,7 +27,10 @@ const setup = (over: Partial<ChargeRow> = {}) => {
     <ThemeProvider>
 <ToastProvider>
       <SessionProvider>
-        <ChargeRowMenu row={row(over)} label="Ações da cobrança de Ana Souza" onOpen={onOpen} onDone={onDone} />
+        <MemoryRouter initialEntries={["/cobrancas?status=OVERDUE"]}>
+          <LocationProbe />
+          <ChargeRowMenu row={row(over)} label="Ações da cobrança de Ana Souza" onOpen={onOpen} onDone={onDone} />
+        </MemoryRouter>
       </SessionProvider>
     </ToastProvider>
 </ThemeProvider>,
@@ -46,18 +51,27 @@ describe("ChargeRowMenu (D6, CA17)", () => {
     expect(screen.queryByRole("menuitem", { name: /^Estornar$/i })).toBeNull();
   });
 
-  it("Registrar Pagamento, Renegociar e Cancelar cobrança abrem a janela certa e fecham o menu", async () => {
+  it("Registrar Pagamento e Cancelar cobrança abrem a janela certa e fecham o menu", async () => {
     const user = userEvent.setup();
     setup();
-    for (const [item, title] of [["Registrar Pagamento", "Registrar Pagamento"], ["Renegociar", "Renegociar"], ["Cancelar cobrança", "Cancelar cobrança"]] as const) {
+    for (const [item, back] of [["Registrar Pagamento", "Cancelar"], ["Cancelar cobrança", "Voltar"]] as const) {
       await openMenu(user);
       await user.click(screen.getByRole("menuitem", { name: item }));
       expect(screen.queryByRole("menu")).toBeNull();
-      const dialog = await screen.findByRole("dialog", { name: new RegExp(`^${title}$`, "i") });
-      await user.click(within(dialog).getByRole("button", { name: title === "Renegociar" ? "Cancelar" : title === "Cancelar cobrança" ? "Voltar" : "Cancelar" }));
+      const dialog = await screen.findByRole("dialog", { name: new RegExp(`^${item}$`, "i") });
+      await user.click(within(dialog).getByRole("button", { name: back }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     }
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("914 CA1: Renegociar leva à tela, sem janela, guardando o endereço de origem", async () => {
+    const user = userEvent.setup();
+    setup();
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Renegociar" }));
+    expect(currentLocation()).toMatchObject({ pathname: "/cobrancas/c1/renegociar", state: { from: "/cobrancas?status=OVERDUE" } });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("ao concluir o cancelamento a lista é recarregada", async () => {
