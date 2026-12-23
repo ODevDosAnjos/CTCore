@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -224,7 +225,8 @@ class StudentRegistrationIT extends OrganizationBase {
         var rows = adminJdbc().queryForList("select entity_id || coalesce(after_data::text, '') from audit_log where organization_id = ? and action = 'student.created'",
                 String.class, t.orgId());
         assertThat(rows).hasSize(1);
-        assertThat(rows.get(0)).contains(id).contains("informado").doesNotContain(CPF).doesNotContain("ficticia.example").doesNotContain("91234")
+        assertThat(rows.get(0)).contains(id);
+        assertThat(withoutRandom(rows.get(0))).contains("informado").doesNotContain(CPF).doesNotContain("ficticia.example").doesNotContain("91234")
                 .doesNotContain("Rua Fictícia").doesNotContain("01001");
     }
 }

@@ -1,5 +1,6 @@
 package br.com.ctcore.platform;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.Codes;
@@ -90,6 +91,6 @@ class PlatformAlertsIT extends PlatformBase {
                 UUID.randomUUID(), n, UUID.randomUUID());
 
         String text = new ObjectMapper().findAndRegisterModules().writeValueAsString(read());
-        assertThat(text).contains("Mesmo CNPJ").doesNotContain(DOCUMENT, "11.222", "98888", "21988887777", PAYER, "pagador", "Sigiloso", "12345678909", "77776666");
+        assertThat(withoutRandom(text)).contains("Mesmo CNPJ").doesNotContain(DOCUMENT, "11.222", "98888", "21988887777", PAYER, "pagador", "Sigiloso", "12345678909", "77776666");
     }
 }

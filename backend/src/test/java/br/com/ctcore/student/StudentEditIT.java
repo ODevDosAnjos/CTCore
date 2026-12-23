@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -285,7 +286,7 @@ class StudentEditIT extends OrganizationBase {
         edit(t, id, body("Aluno Renomeado", OTHER_CPF).put("street", "Rua Secreta").put("email", "outro@ficticia.example").put("phone", "11999990000"), 200);
         var rows = audits(t, "student.updated");
         assertThat(rows).hasSize(1);
-        assertThat(rows.get(0)).contains("Aluno Auditado").contains("Aluno Renomeado").contains("alterado").doesNotContain(CPF).doesNotContain(OTHER_CPF)
+        assertThat(withoutRandom(rows.get(0))).contains("Aluno Auditado").contains("Aluno Renomeado").contains("alterado").doesNotContain(CPF).doesNotContain(OTHER_CPF)
                 .doesNotContain("ficticia.example").doesNotContain("91234").doesNotContain("99999").doesNotContain("Rua Secreta").doesNotContain("01001");
         var meta = adminJdbc().queryForMap("select actor_id, entity_id, unit_id from audit_log where organization_id = ? and action = 'student.updated'", t.orgId());
         assertThat(meta.get("entity_id")).isEqualTo(id);
