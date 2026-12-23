@@ -2,7 +2,7 @@
 
 Origem: issue #918 (Sprint 11.6 · Telas, item P31). Regras: RN-BEN-09, RF-BEN-02 (`docs/especificacao/07-planos-e-beneficios.md`, já alteradas), RF-BEN-03, decisão 61 em `docs/auditoria/decisoes-canvas.md`, R6, R7 e R12 de `docs/design/README.md`.
 Módulo: planos e benefícios. Telas que este item pode mudar: janelas "Conceder benefício" (aberta por Benefícios, pela ficha do aluno e pela prévia de cobranças) e "Editar benefício"; na lista Benefícios e no histórico, só o texto do motivo "Família". Nenhuma outra.
-Tempos: especificar 5 min · construir 28 min (2 rodadas) · verificar 47 min (regressão 43 min, 2 rodadas) · entregar ENTREGAR_MIN
+Tempos: especificar 5 min · construir 28 min (2 rodadas) · verificar 47 min (regressão 43 min, 2 rodadas) · entregar 9 min
 
 ## 1. Objetivo
 
