@@ -21,7 +21,7 @@ test("@critical Coordenador vê o feriado na Agenda e dá a aula mesmo assim", a
   await expect(page).toHaveURL(/\/agenda$/);
   await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
   await open(page, "/agenda?semana=2026-11-02");
-  await expect(page.getByText("Sem Aula").first()).toBeVisible();
+  await expect(page.getByText("Sem Aula", { exact: true }).first()).toBeVisible();
   await page.getByRole("link", { name: /Jiu-Jitsu Adulto/ }).filter({ hasText: "Cancelada" }).first().click();
   const panel = page.getByRole("dialog");
   await expect(panel.getByRole("heading", { name: "Jiu-Jitsu Adulto" })).toBeVisible();

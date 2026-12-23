@@ -11,7 +11,7 @@ import { Field, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { ApiError } from "@/lib/api";
 import { br, weekday } from "./agendaDates";
-import { lessonName } from "./LessonCard";
+import { lessonName } from "./lessonText";
 import type { LessonDetail } from "./useLesson";
 import { editLesson, useUnitTeachers } from "./useLessonActions";
 
