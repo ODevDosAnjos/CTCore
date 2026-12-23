@@ -1,7 +1,7 @@
 # 1037 — Teste instável: e2e navegacao-sem-recarregar (gestão no desktop) estoura 60 s
 
 Origem: issue #1037. Branch: `item/1037-e2e-navegacao-sem-recarregar-timeout`.
-Tempos: especificar 16 · construir 3 · verificar 6 (regressão 4)
+Tempos: especificar 16 · construir 3 · verificar 6 (regressão 4) · entregar 5
 
 ## 1. Objetivo
 
@@ -63,3 +63,12 @@ Comandos (em `frontend/`):
 - Back-end e visual: não se aplicam (nenhum arquivo do back-end nem de tela alterado).
 
 A causa descrita confere com `Sidebar.tsx` (o grupo aberto é redefinido quando `activeId` muda); a sonda da especificação não foi repetida. A base avançou só com a #927, que não toca este spec. Sem achados obrigatórios nem sugestões.
+
+## 9. Entrega
+
+Corrige o e2e `@critical` "gestão no desktop" que estourava 60 s; a espera nova vale também para os outros dois casos do spec. Só o teste muda.
+
+- **Causa:** o endereço muda no clique, mas a tela e o menu só mudam quando a transição do React Router termina. O teste abria o grupo seguinte do menu nesse intervalo, e o menu o fechava de novo.
+- **Mudança:** em `visita`, depois do `toHaveURL`, o spec espera o link clicado ficar com `aria-current="page"`. Sem tempo limite maior, nova tentativa nem espera fixa.
+- **Verificado:** `lint`, `typecheck`, `build`, `test:estrutura` e o spec com `--repeat-each=10` (30 de 30). Depois de trazer a `dev` (#927): os mesmos comandos verdes e o spec com 3 de 3. Back-end e visual não se aplicam.
+- **Decisões:** corrigir o teste, não o menu nem o roteador (D1, D2). Nenhuma referência visual regerada; 1 arquivo contável.
