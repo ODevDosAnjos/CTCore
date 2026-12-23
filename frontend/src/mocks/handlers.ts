@@ -1157,6 +1157,7 @@ const TEACHER_HOME_ROSTER = [
   { id: "00000000-0000-0000-0000-0000000009a2", name: "Bruno Lima" },
   { id: "00000000-0000-0000-0000-0000000009a3", name: "Carla Dias" },
   { id: "00000000-0000-0000-0000-0000000009a4", name: "Diego Rocha" },
+  { id: "00000000-0000-0000-0000-0000000009a5", name: "Elisa Nunes" },
 ];
 const TEACHER_JOAO = "00000000-0000-0000-0000-000000000502";
 const TEACHER_MARCOS = "00000000-0000-0000-0000-000000000503";
@@ -4061,38 +4062,42 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-INI-03: aulas de hoje e amanhã do Professor do simulado (TEACHER_ANA): titular ou auxiliar, avulsas dele e uma substituição amanhã (sem atalho
-    // para abrir: o substituto só abre no dia). Só o Professor; os demais perfis 403.
+    // RF-INI-03: próxima aula e demais dos próximos 7 dias do Professor do simulado (TEACHER_ANA): titular ou auxiliar, avulsas dele e uma substituição
+    // amanhã (sem atalho para abrir: o substituto só abre no dia). Só o Professor; os demais perfis 403.
     method: "get",
     path: "/home/teacher",
     resolver: () => {
       if (!loggedIn) return unauthenticated();
       if (activeRole() !== "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
       const today = todayLocal();
-      const days = [["TODAY", today], ["TOMORROW", addDays(today, 1)]] as const;
+      // 56 dias, a janela do gerador de aulas.
+      const days = Array.from({ length: 56 }, (_, i) => addDays(today, i));
       const unit = units.find((u) => u.id === ADMIN_UNIT)!;
       const roster = (c: MockClass) =>
         (c.scenario?.roster ?? TEACHER_HOME_ROSTER).map((s, i) => ({ id: s.id, name: s.name, photoUrl: null, ...(SIMPLE_BELTS[i % 5] ?? { belt: null, beltColor: null, beltSecondaryColor: null, degree: 0 }) }));
-      const shape = (day: string, l: ReturnType<typeof mockLesson> | ReturnType<typeof adhocLesson>, c: MockClass | undefined, substitute: boolean, canOpen: boolean) => {
+      const shape = (l: ReturnType<typeof mockLesson> | ReturnType<typeof adhocLesson>, c: MockClass | undefined, substitute: boolean, canOpen: boolean) => {
         const students = c && l.status !== "CANCELLED" ? roster(c) : [];
         return {
-          id: l.id, day, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", class: l.class, title: l.title,
+          id: l.id, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", class: l.class, title: l.title,
           unit: l.unit, modality: l.modality, substitute, replaces: substitute && c ? classRow(c).head : null, canOpen,
-          activeStudents: c ? (c.scenario?.roster ?? TEACHER_HOME_ROSTER).length : 0, students,
+          activeStudents: c ? (c.scenario?.roster ?? TEACHER_HOME_ROSTER).length : 0, students: canOpen ? students : [], // RN-PRO-06
         };
       };
-      const lessons = days.flatMap(([day, date]) => {
+      const lessons = days.flatMap((date, i) => {
         const weekday = ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
         const own = mockClasses
           .filter((c) => c.status === "ACTIVE" && c.unitId === unit.id && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA)))
-          .flatMap((c) => c.schedule.filter(([d]) => d === weekday).map(([wd, from, to]) => shape(day, applyEdit(mockLesson(c, unit, date, wd, from, to, today)), c, false, true)));
-        const adhoc = mockAdhoc.filter((a) => a.unitId === unit.id && a.date === date && a.teacherId === TEACHER_ANA).map((a) => shape(day, applyEdit(adhocLesson(a, today)), undefined, false, true));
-        const sub = day === "TOMORROW" ? mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === unit.id && c.head !== TEACHER_ANA && !c.assistants.includes(TEACHER_ANA)).slice(0, 1) : [];
-        const subs = sub.map((c) => shape(day, { ...mockLesson(c, unit, date, weekday, "18:00", "19:00", today), status: "SCHEDULED" }, c, true, false));
+          .flatMap((c) => c.schedule.filter(([d]) => d === weekday).map(([wd, from, to]) => shape(applyEdit(mockLesson(c, unit, date, wd, from, to, today)), c, false, true)));
+        const adhoc = mockAdhoc.filter((a) => a.unitId === unit.id && a.date === date && a.teacherId === TEACHER_ANA).map((a) => shape(applyEdit(adhocLesson(a, today)), undefined, false, true));
+        const sub = i === 1 ? mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === unit.id && c.head !== TEACHER_ANA && !c.assistants.includes(TEACHER_ANA)).slice(0, 1) : [];
+        const subs = sub.map((c) => shape({ ...mockLesson(c, unit, date, weekday, "18:00", "19:00", today), status: "SCHEDULED" }, c, true, false));
         return [...own, ...adhoc, ...subs];
       });
       lessons.sort((a, b) => a.date.localeCompare(b.date) || a.startsAt.localeCompare(b.startsAt));
-      return HttpResponse.json({ lessons, unitCount: new Set(lessons.map((l) => l.unit.id)).size });
+      const time = new Date().toTimeString().slice(0, 5);
+      const next = lessons.find((l) => !l.cancelled && (l.date > today || l.endsAt > time)) ?? null;
+      const week = lessons.filter((l) => l !== next && l.date <= addDays(today, 6)).map((l) => ({ ...l, activeStudents: undefined, students: undefined })); // o JSON omite undefined
+      return HttpResponse.json({ next, week, unitCount: new Set([...(next ? [next] : []), ...week].map((l) => l.unit.id)).size });
     },
   },
   {
