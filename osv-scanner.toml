@@ -22,3 +22,10 @@ reason = "Sem correção na linha 3.5; EndpointRequest e PathRequest não são u
 id = "GHSA-53cv-4frm-9p27"
 ignoreUntil = 2027-02-15
 reason = "Sem correção na linha 6.2; o adaptador reativo do Jetty (WebFlux) não é usado"
+
+# spring-beans 6.2.19, DoS por data binding, sem correção na linha (#1070). Conferido em 23/12/2026.
+# Reavaliar na migração para o Boot 4 ou quando sair 6.2.20.
+[[IgnoredVulns]]
+id = "GHSA-96vf-qc2m-7q49"
+ignoreUntil = 2027-02-15
+reason = "Sem correção na linha 6.2; nenhuma rota liga dados do usuário a objetos pelo data binding"
