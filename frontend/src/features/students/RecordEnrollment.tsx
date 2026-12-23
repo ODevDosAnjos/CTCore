@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DataTable, type Column } from "@/components/query/DataTable";
+import { RowCard } from "@/components/query/RowCard";
+import { RowMenu } from "@/components/query/RowMenu";
+import { useBelowSm } from "@/components/query/useBelowSm";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { StatusBadge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { GrantBenefitDialog } from "@/features/benefits/GrantBenefitDialog";
 import { ChangeClassDialog } from "./ChangeClassDialog";
@@ -16,61 +19,55 @@ import type { Enrollment, EnrollmentModality } from "./types";
 export const MAX_ACTIVE = 10;
 type Action = { kind: "class" | "plan" | "transfer" | "end" | "benefit"; row: EnrollmentModality };
 
-function Line({ label, value }: { label: string; value: string }) {
+// Turma principal e, embaixo, os outros horários; plano e, embaixo, o próximo.
+function Classes({ row }: { row: EnrollmentModality }) {
+  const { t } = useTranslation();
   return (
-    <div className="flex flex-col">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words">{value}</dd>
-    </div>
+    <>
+      <span className="block break-words">{row.primaryClass.name}</span>
+      {row.otherClasses.length > 0 && (
+        <span className="block break-words text-muted-foreground">
+          {t("students.record.enrollment.otherClasses")}: {row.otherClasses.map((c) => c.name).join(", ")}
+        </span>
+      )}
+    </>
   );
 }
 
-function ModalityCard({ row, onAction, canGrant }: { row: EnrollmentModality; onAction: (a: Action) => void; canGrant: boolean }) {
+function Plan({ row }: { row: EnrollmentModality }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <span className="block break-words">{row.plan.name}</span>
+      {row.nextPlan && <span className="block text-muted-foreground">{t("students.record.enrollment.nextPlan", { plan: row.nextPlan.name })}</span>}
+    </>
+  );
+}
+
+function Situation({ row }: { row: EnrollmentModality }) {
   const { t } = useTranslation();
   const k = "students.record.enrollment.";
   const active = row.status === "ACTIVE";
   return (
-    <li className="flex flex-col gap-2 rounded-md border p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="font-medium">{row.modality.name}</p>
-        <StatusBadge status={active ? "ACTIVE" : "ENDED"} label={t(active ? `${k}active` : `${k}ended`)} />
-        {active && row.closureRequestedAt && <StatusBadge status="PENDING" label={t(`${k}closureRequested`)} />}
-      </div>
-      <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-        <Line label={t(`${k}unit`)} value={row.unit.name} />
-        <Line label={t(`${k}primaryClass`)} value={row.primaryClass.name} />
-        <Line label={t(`${k}otherClasses`)} value={row.otherClasses.map((c) => c.name).join(", ") || "—"} />
-        <Line label={t(`${k}planLabel`)} value={row.plan.name} />
-        <Line label={t(`${k}dueDay`)} value={t(`${k}dueDayValue`, { day: row.dueDay })} />
-      </dl>
-      {row.nextPlan && <p className="text-sm">{t(`${k}nextPlan`, { plan: row.nextPlan.name })}</p>}
-      {active && !row.canEdit && <p className="text-sm text-muted-foreground">{t(`${k}readOnly`)}</p>}
-      {active && (
-        <div className="flex flex-wrap gap-2">
-          {row.canEdit && (
-            <>
-              <Button writes type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "class", row })}>
-{t(`${k}actions.class`)}
-</Button>
-              <Button writes type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "plan", row })}>
-{t(`${k}actions.plan`)}
-</Button>
-              {canGrant && (
-                <Button writes type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "benefit", row })}>
-{t(`${k}actions.benefit`)}
-</Button>
-              )}
-              <Button writes type="button" variant="outline" className="min-h-11" onClick={() => onAction({ kind: "transfer", row })}>
-{t(`${k}actions.transfer`)}
-</Button>
-              <Button writes type="button" variant="danger" className="min-h-11" onClick={() => onAction({ kind: "end", row })}>
-{t(`${k}actions.end`)}
-</Button>
-            </>
-          )}
-        </div>
-      )}
-    </li>
+    <span className="flex flex-col items-start gap-1">
+      <StatusBadge status={active ? "ACTIVE" : "ENDED"} label={t(active ? `${k}active` : `${k}ended`)} />
+      {active && row.closureRequestedAt && <StatusBadge status="PENDING" label={t(`${k}closureRequested`)} />}
+      {active && !row.canEdit && <span className="text-sm text-muted-foreground">{t(`${k}readOnly`)}</span>}
+    </span>
+  );
+}
+
+// Ações da modalidade no "⋯" (issue 901); encerrada ou só de leitura não tem menu.
+function Actions({ row, onAction, canGrant }: { row: EnrollmentModality; onAction: (a: Action) => void; canGrant: boolean }) {
+  const { t } = useTranslation();
+  if (row.status !== "ACTIVE" || !row.canEdit) return null;
+  const kinds: Action["kind"][] = canGrant ? ["class", "plan", "benefit", "transfer", "end"] : ["class", "plan", "transfer", "end"];
+  return (
+    <RowMenu
+      always
+      label={t("record.actionsOf", { name: `${row.modality.name}, ${row.unit.name}` })}
+      actions={kinds.map((kind) => ({ key: kind, label: t(`students.record.enrollment.actions.${kind}`), danger: kind === "end", onSelect: () => onAction({ kind, row }) }))}
+    />
   );
 }
 
@@ -78,6 +75,7 @@ function ModalityCard({ row, onAction, canGrant }: { row: EnrollmentModality; on
 export function RecordEnrollment({ studentId, studentName, enrollment, canGrant = false, onChanged }: { studentId: string; studentName: string; enrollment: ReturnType<typeof useEnrollment>; canGrant?: boolean; onChanged: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const narrow = useBelowSm();
   const [action, setAction] = useState<Action>();
   const { status, data, reload } = enrollment;
   if (status === "loading" || status === "idle") return <LoadingState />;
@@ -97,18 +95,56 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
     onClose: () => setAction(undefined),
     onDone: done,
   };
+  const k = "students.record.";
+  const actions = (row: EnrollmentModality) => <Actions row={row} onAction={setAction} canGrant={canGrant} />;
+  const dueDay = (row: EnrollmentModality) => t(`${k}enrollment.dueDayValue`, { day: row.dueDay });
+  const columns: Column<EnrollmentModality>[] = [
+    { key: "modality", label: t(`${k}summary.modalityCol`), render: (m) => <span className="font-medium">{m.modality.name}</span> },
+    { key: "unit", label: t(`${k}enrollment.unit`), render: (m) => m.unit.name },
+    { key: "class", label: t(`${k}summary.classCol`), render: (m) => <Classes row={m} /> },
+    { key: "plan", label: t(`${k}enrollment.planLabel`), render: (m) => <Plan row={m} /> },
+    { key: "due", label: t(`${k}enrollment.dueDay`), render: dueDay },
+    { key: "status", label: t(`${k}summary.statusCol`), render: (m) => <Situation row={m} /> },
+    { key: "actions", label: t("query.rowActions"), hideLabel: true, align: "end", render: actions },
+  ];
   return (
     <>
-      {canAdd && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <NewEnrollmentLink studentId={studentId} label={t("students.record.enrollment.add")} disabled={activeCount >= MAX_ACTIVE} />
-        </div>
-      )}
-      <ul className="flex flex-col gap-3">
-        {data.modalities.map((row) => (
-          <ModalityCard key={row.id} row={row} onAction={setAction} canGrant={canGrant} />
-        ))}
-      </ul>
+      <div className="flex flex-col gap-4">
+        {canAdd && (
+          <div className="flex justify-end">
+            <NewEnrollmentLink studentId={studentId} label={t("students.record.enrollment.add")} disabled={activeCount >= MAX_ACTIVE} />
+          </div>
+        )}
+        {narrow ? (
+          <ul className="flex flex-col gap-2">
+            {data.modalities.map((m) => (
+              <li key={m.id} className="rounded-card border bg-card p-3">
+                <RowCard
+                  title={m.modality.name}
+                  meta={
+                    <>
+                      <span>{m.unit.name}</span>
+                      <span>
+                        <Classes row={m} />
+                      </span>
+                      <span>
+                        <Plan row={m} />
+                      </span>
+                      <span>
+                        {t(`${k}enrollment.dueDay`)}: {dueDay(m)}
+                      </span>
+                    </>
+                  }
+                  badge={<Situation row={m} />}
+                  action={actions(m)}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <DataTable columns={columns} rows={data.modalities} rowKey={(m) => m.id} order="" onOrder={() => {}} />
+        )}
+      </div>
       {action?.kind === "class" && <ChangeClassDialog {...props} row={action.row} />}
       {action?.kind === "plan" && <ChangePlanDialog {...props} row={action.row} />}
       {action?.kind === "benefit" && (

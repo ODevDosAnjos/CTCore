@@ -6,9 +6,11 @@ import { StatusBadge } from "@/components/ui/badge";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import type { ChargeList } from "@/features/charges/types";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { ActiveBenefits } from "./ActiveBenefits";
 import { CopyInviteLink } from "./CopyInviteLink";
 import { isOverdue } from "./StudentFinancialTab";
 import type { EnrollmentModality, StudentRecord } from "./types";
+import type { useStudentBenefits } from "./useStudentRecord";
 
 function Line({ label, value }: { label: string; value: ReactNode }) {
   const { t } = useTranslation();
@@ -40,6 +42,7 @@ export function RecordSummary({
   modalities,
   charges,
   canCollect,
+  benefits,
   canManage,
   onChanged,
 }: {
@@ -47,6 +50,8 @@ export function RecordSummary({
   modalities?: EnrollmentModality[];
   charges?: ChargeList;
   canCollect?: boolean;
+  /** RF-ALU-03 (issue 901): só com a permissão de Benefícios; entram no cartão Financeiro. */
+  benefits?: ReturnType<typeof useStudentBenefits>;
   /** RN-ACE-26: gestão que pode copiar o link do convite do aluno adulto; `onChanged` recarrega a ficha. */
   canManage?: boolean;
   onChanged?: () => void;
@@ -125,6 +130,12 @@ export function RecordSummary({
               <Line label={t(`${k}nextDue`)} value={due && t(`${k}nextDueValue`, { count: due.count, date: formatDate(due.dueOn), amount: formatCurrency(due.cents) })} />
             )}
           </RecordFields>
+          {benefits && (
+            <div className="mt-3 flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">{t("students.record.benefits.title")}</h3>
+              <ActiveBenefits benefits={benefits} />
+            </div>
+          )}
         </RecordSection>
       )}
       {record.minor && (

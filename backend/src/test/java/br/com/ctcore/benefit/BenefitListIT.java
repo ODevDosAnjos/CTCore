@@ -270,6 +270,31 @@ class BenefitListIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("901 CA4: studentId filtra o aluno dentro da organização e do alcance; Professor 403; valor que não é UUID dá 400")
+    void byStudent() throws Exception {
+        var t = tenant();
+        var other = tenant();
+        UUID second = unit(t, "Zona Sul");
+        UUID ana = benefit(t, enrolled(t, t.unitId(), "Ana", 0, 10000), "PERCENT", 10);
+        benefit(t, enrolled(t, t.unitId(), "Bia", 0, 10000), "PERCENT", 10);
+        UUID eva = benefit(t, enrolled(t, second, "Eva", 0, 10000), "AMOUNT", 3000);
+        UUID foreign = benefit(other, enrolled(other, other.unitId(), "Alheio", 0, 10000), "PERCENT", 10);
+        var coord = who(t, Role.COORDINATOR);
+        assertThat(names(list("?studentId=" + studentOf(ana) + "&status=ACTIVE", coord))).containsExactly("Ana");
+        assertThat(list("?studentId=" + studentOf(ana), coord).get("counts").get("active").asInt()).isEqualTo(1);
+        assertThat(list("?studentId=" + studentOf(foreign), coord).get("items")).isEmpty();
+        var admin = who(t, Role.ADMINISTRATOR);
+        assertThat(list("?studentId=" + studentOf(eva), admin).get("items")).isEmpty();
+        assertThat(names(list("?studentId=" + studentOf(ana), admin))).containsExactly("Ana");
+        assertThat(status("?studentId=" + studentOf(ana), who(t, Role.TEACHER))).isEqualTo(403);
+        assertThat(status("?studentId=x", coord)).isEqualTo(400);
+    }
+
+    private UUID studentOf(UUID benefit) {
+        return adminJdbc().queryForObject("select student_id from benefit where id = ?", UUID.class, benefit);
+    }
+
+    @Test
     @DisplayName("CA3: o banco recusa 0%, 101%, desconto de 0 centavo e tipo desconhecido")
     void checks() {
         var t = tenant();

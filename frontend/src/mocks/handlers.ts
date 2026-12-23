@@ -610,8 +610,17 @@ const publicBenefit = (b: MockBenefit) => {
 };
 /** D9: o início do benefício; o mock não guarda a data da concessão, vale hoje. */
 const benefitStart = () => isoDay(new Date());
-const visibleBenefits = (role: string | undefined) =>
-  benefitRows.filter((b) => role === "COORDINATOR" || b.unit.id === ADMIN_UNIT).map(publicBenefit);
+// 901 (D5): benefícios do aluno da ficha (cenário); só saem no filtro por aluno, para não mudar as telas de Benefícios e Planos.
+const RECORD_STUDENT = "00000000-0000-0000-0000-000000000721";
+const recordBenefits = (): MockBenefit[] =>
+  [
+    { id: "00000000-0000-0000-0000-000000000706", student: "Bruno Alves Fictício", planIndex: 1, type: "PERCENT", value: 20, reason: "Atleta da equipe", validUntil: "2027-12-31", status: "ACTIVE" },
+    { id: "00000000-0000-0000-0000-000000000707", student: "Bruno Alves Fictício", planIndex: 0, type: "PERCENT", value: 10, reason: "Convênio encerrado", validUntil: null, status: "ENDED" },
+  ].map((b) => ({ ...benefitRow(b), student: { id: RECORD_STUDENT, name: b.student }, rowId: null }));
+const visibleBenefits = (role: string | undefined, studentId: string | null = null) =>
+  [...benefitRows, ...(studentId === RECORD_STUDENT ? recordBenefits() : [])]
+    .filter((b) => (role === "COORDINATOR" || b.unit.id === ADMIN_UNIT) && (!studentId || b.student.id === studentId))
+    .map(publicBenefit);
 // RF-GRA-01 (#105): graduações registradas, só leitura; a mais recente primeiro (a posição é a criação). A graduação de origem não entra.
 const gradBelt = (name: string, color: string, degree: number) => ({ name, color, secondaryColor: null, degree });
 const GRAD_LEVELS = ["Branca", "Azul", "Roxa"].map((name, i) => ({ id: `00000000-0000-0000-0000-000000000b0${i + 1}`, name }));
@@ -4467,6 +4476,8 @@ export const routes: Route[] = [
       if (status !== null && !["ACTIVE", "EXPIRED", "ENDED", "CLOSED"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
+      const studentId = p.get("studentId");
+      if (studentId !== null && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(studentId)) bad.push({ field: "studentId", message: "valor inválido" });
       bad.push(...multiBad(p, ["modalityId", "unitId"]), ...periodBad(p));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
@@ -4474,7 +4485,7 @@ export const routes: Route[] = [
       const unitId = multi(p, "unitId");
       const from = p.get("from"), to = p.get("to");
       // RF-BEN-01: as contagens das abas usam busca, tipo, modalidade e unidade, sem a situação.
-      const scoped = visibleBenefits(role)
+      const scoped = visibleBenefits(role, studentId)
         .filter((b) => teacherKey(b.student.name).includes(q) && (!type || b.type === type))
         .filter((b) => !modalityId || modalityId.includes(b.modality.id))
         .filter((b) => !unitId || unitId.includes(b.unit.id));
