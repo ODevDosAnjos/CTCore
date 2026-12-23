@@ -4281,7 +4281,14 @@
       "payPortalGuardian": "Responsável Paga pelo Portal",
       "payPortalStudent": "Aluno Paga pelo Portal",
       "inviteGoes": "O convite do portal sai ao concluir, para {{who}}.",
-      "conclude": "Concluir Matrícula"
+      "conclude": "Concluir Matrícula",
+      "change": "Alterar",
+      "guardian": "Responsável",
+      "guardians": "Responsáveis",
+      "cpf": "CPF",
+      "email": "E-mail",
+      "phone": "Celular",
+      "emergency": "Contato de Emergência"
     },
     "done": {
       "title": "{{name}} está matriculado",
@@ -4294,7 +4301,7 @@
         "NO_EMAIL": "Sem convite: o aluno não tem e-mail cadastrado."
       },
       "inviteSentTo": "O convite do portal foi enviado para {{email}} (vale 7 dias).",
-      "payNowText": "Para quem pagou no balcão: dinheiro, Pix na chave, maquininha ou transferência.",
+      "payNowText": "Pago no balcão: dinheiro, Pix, maquininha ou transferência.",
       "noCharges": "Nenhuma cobrança foi criada: o valor final é zero.",
       "forbidden": "Sem permissão para registrar pagamentos. O aluno paga pelo portal.",
       "monthly": "Mensalidade",
@@ -4306,8 +4313,8 @@
       "register": "Registrar Pagamento",
       "portal": "Aluno Paga pelo Portal",
       "portalText": "A cobrança de {{value}} já está no portal.",
-      "back": "Pronto, Voltar aos Alunos",
-      "record": "Abrir Ficha de {{name}}"
+      "back": "Voltar aos Alunos",
+      "record": "Abrir Ficha"
     },
     "table": {
       "charge": "Cobrança",

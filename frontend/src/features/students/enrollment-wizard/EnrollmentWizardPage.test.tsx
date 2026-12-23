@@ -164,7 +164,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
     await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
     await screen.findByRole("heading", { name: /está matriculado/ });
-    await user.click(screen.getByRole("button", { name: /^Pronto, Voltar aos Alunos$/i }));
+    await user.click(screen.getByRole("button", { name: /^Voltar aos Alunos$/i }));
     expect(exit).toHaveBeenCalledWith(expect.objectContaining({ charges: expect.any(Array) }));
     expect(window.location.pathname).toBe("/operacao/pedidos");
   });
@@ -252,6 +252,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
     expect(await screen.findByRole("button", { name: /^Adicionar Modalidade$/i })).toBeDisabled();
     expect(screen.getByText("O aluno pode ter no máximo 10 modalidades ativas.")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 200)); // a gravação do rascunho em voo termina antes do reset do simulado
   });
 
   it("CA20: sem unidade e modalidade escolhidas não avança; sem modalidade oferecida diz o que fazer", async () => {
@@ -363,7 +364,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(screen.getByText(/Sem convite: o aluno é menor/)).toBeInTheDocument();
     expect(screen.getAllByText("Nenhuma cobrança foi criada: o valor final é zero.").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /^Registrar pagamento$/i })).toBeNull();
-    await user.click(screen.getByRole("button", { name: /^Pronto, Voltar aos Alunos$/i }));
+    await user.click(screen.getByRole("button", { name: /^Voltar aos Alunos$/i }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: /está matriculado/ })).toBeNull());
   });
 

@@ -293,6 +293,8 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
             onPayNow={setPayNow}
             onUnitChange={(id, d) => setDrafts((p) => ({ ...p, [id]: d }))}
             onInvalid={fail}
+            onEditStudent={presetId ? undefined : () => go(0)}
+            onEditModalities={() => go(1)}
           />
         </>
       )}

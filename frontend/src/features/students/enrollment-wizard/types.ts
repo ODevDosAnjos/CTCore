@@ -203,7 +203,10 @@ export interface PersonInfo {
   district: string | null;
   city: string | null;
   state: string | null;
-  guardians: { name: string; phone: string; financial: boolean }[];
+  emergencyName?: string | null;
+  emergencyRelationship?: string | null;
+  emergencyPhone?: string | null;
+  guardians: { name: string; email?: string; phone: string; financial: boolean }[];
 }
 
 /** Espelha NewStudentInput do OpenAPI. */

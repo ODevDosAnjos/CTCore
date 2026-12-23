@@ -44,10 +44,15 @@ describe("StepDone (CA19, CA20)", () => {
     expect(screen.getByRole("heading", { name: /^Ana Souza está matriculado$/i })).toBeInTheDocument();
     expect(screen.getByText(/Ativo desde hoje na turma Jiu-Jitsu Adulto\. O convite do portal foi enviado para ana@aluno\.example \(vale 7 dias\)\./)).toBeInTheDocument();
     expect(screen.getByText("A cobrança de R$ 230,00 já está no portal.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^Pronto, Voltar aos Alunos$/i }));
-    await userEvent.click(screen.getByRole("button", { name: /^Abrir Ficha de Ana Souza$/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^Voltar aos Alunos$/i }));
+    await userEvent.click(screen.getByRole("button", { name: /^Abrir Ficha$/i }));
     expect(onBack).toHaveBeenCalled();
     expect(onRecord).toHaveBeenCalled();
+  });
+
+  it("CA15: sem a palavra boleto na conclusão", () => {
+    setup(result("SENT"));
+    expect(document.body.textContent).not.toMatch(/boleto/i);
   });
 
   it("só SENT traz a validade", () => {
