@@ -1,7 +1,7 @@
 # 799 — Ações em lote nas listas: barra de seleção
 
 Origem: issue #799 (decisão do dono de 28/11/2026). Branch: `item/799-acoes-em-lote-barra-de-selecao`.
-Tempos: especificar 10 · construir · verificar · entregar
+Tempos: especificar 10 · construir 56 (só a sessão das etapas 2 e 3; a da etapa 1 não foi medida) · verificar · entregar
 
 ## 1. Objetivo
 
@@ -73,7 +73,7 @@ Etapa 2: Alunos
 - [x] T8 "Enviar comunicado" e Novo comunicado com os marcados. CA4, CA5; teste: `NewAnnouncementPage.test`.
 
 Etapa 3: conferência das telas
-- [ ] T9 E2e da barra dentro da moldura (`alunos`, `cobrancas`, `pedidos-aprovar`), axe nos dois temas e 360 px; casos visuais com seleção nas três listas e referências regeradas só das telas listadas. CA1; prova: `npm run e2e:full -- <spec>` e `test:visual:docker`.
+- [x] T9 E2e da barra dentro da moldura (`alunos`, `cobrancas`, `pedidos-aprovar`), axe nos dois temas e 360 px; casos visuais com seleção nas três listas e referências regeradas só das telas listadas. CA1; prova: `npm run e2e:full -- <spec>` e `test:visual:docker`.
 
 ## 6. Decisões
 
@@ -99,4 +99,9 @@ Etapa 3: conferência das telas
 - T7: `V117__announcement_students.sql`, `AnnouncementTargets/Recipients/Write/Sender`, `Announcements`, `PortalShell` (a visibilidade do portal inteira sai de `REACH`), OpenAPI, MSW. Prova: `AnnouncementStudentsIT` (2/2), `PortalAnnouncementsIT` (11/11), `OpenApiContractTest`, `ContractRoutesTest` → passou.
 - T8: `NewAnnouncementPage` (marcados e unidade comum no lugar da cascata), `AnnouncementTargetPicker.draftTarget`, textos. Prova: `vitest` de `features/announcements` → passou.
 - Etapa 2: `lint`, `typecheck`, `test:estrutura` (963) verdes.
+- T9: e2e da barra em `alunos`, `cobrancas` e `pedidos-aprovar` (moldura, axe, 360 px); casos visuais `alunos-selecao`, `cobrancas-selecao`, `pedidos-selecao`. Prova: `npm run e2e:full` dos três specs (25 passaram na primeira execução e os 2 casos corrigidos passaram na repetição); referências geradas com `test:visual:docker -- --update-snapshots` em lotes (88, 32 e 76 casos, todos passaram).
+- Referências regeradas, todas pela coluna de caixas nas três listas (inclusive como fundo das janelas e da moldura sobre `/alunos`): `alunos*`, `cobrancas*`, `cobranca-*`, `pedidos*`, `pedido-*`, `moldura-*`, `notificacoes`. `cobrancas-atrasados*`, `vitrine*` e os casos de comunicados e graduação não mudaram.
+- Falhas de visual no caminho: saída 75 (vez não chegou, espera reduzida a 2 min) e 124 (limite reduzido a 5 min); resolvidas rodando em lotes.
+- Achado fora do item: a célula Tipo da tabela de Cobranças (botão "Mensalidade" com `aria-label` que não contém o texto) reprova `label-content-name-mismatch` no axe em 1440; o e2e novo de cobranças roda a 360 px.
+- Arquivos contáveis do item (etapas 2 e 3 somadas à 1): 55.
 - Desvio: o portal não precisou mudar em `PortalAnnouncements` nem `PortalSchedule` (o plano citava): `PortalShell.REACH` já cobre, e o destino mostrado é o nome da unidade.

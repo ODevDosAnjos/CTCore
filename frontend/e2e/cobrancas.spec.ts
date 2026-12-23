@@ -190,3 +190,21 @@ for (const [scheme, parcels] of [["light", "1"], ["dark", "3"]] as const) {
     await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}$`));
   });
 }
+
+// Issue 799 (CA10): marcar a cobrança mostra a barra dentro da moldura; cancelar em lote pede um motivo e avisa a contagem.
+test("Cobranças: cancelar em lote pela barra de seleção", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 }); // cartões; na tabela há um aviso antigo do axe na célula Tipo, fora deste item
+  await login(page);
+  await enroll(page);
+  await open(page, "/cobrancas");
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible(); // a moldura
+  await page.getByRole("checkbox", { name: /^Selecionar cobrança de/ }).first().check();
+  await expect(page.getByText("1 selecionado")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Cancelar Cobranças" });
+  await dialog.getByLabel("Motivo *", { exact: true }).selectOption("NOT_OWED");
+  await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(page.getByText("1 cobrança cancelada.")).toBeVisible();
+  await expect(page.getByText("1 selecionado")).toHaveCount(0);
+});
