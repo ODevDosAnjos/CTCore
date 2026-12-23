@@ -11,7 +11,6 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -25,8 +24,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-AGE-04: POST /agenda/lessons (aula avulsa) e a leitura, edição e cancelamento dela, com banco real. */
 class AgendaLessonAdhocIT extends AgendaBase {
     @Autowired ObjectMapper json;
-
-    static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
 
     /** Outros testes contam a auditoria de edição e cancelamento no banco inteiro: esta classe devolve o que gravou. */
     @org.junit.jupiter.api.AfterEach

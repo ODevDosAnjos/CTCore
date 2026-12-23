@@ -2,13 +2,35 @@ package br.com.ctcore.agenda;
 
 import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.organization.OrganizationBase;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 
 /** Dados sintéticos de turma e aula, com banco real, para os testes de #49. */
+@Import(AgendaBase.FixedClock.class)
 abstract class AgendaBase extends OrganizationBase {
+    /** Issue 1040: o servidor e o teste leem o mesmo instante (quarta, 12:00 em São Paulo), sem virada de dia no meio da execução. */
+    static final Instant NOW = Instant.parse("2027-06-16T15:00:00Z");
+    static final LocalDate TODAY = LocalDate.ofInstant(NOW, ZoneId.of("America/Sao_Paulo"));
+
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock agendaClock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
+
     @AfterEach
     void clean() {
         adminJdbc().update("delete from agenda_event");

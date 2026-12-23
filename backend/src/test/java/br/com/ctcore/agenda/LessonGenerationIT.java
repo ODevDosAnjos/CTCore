@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RN-AGE-01, RN-AGE-02: geração e regeneração de aulas, com banco real. */
 class LessonGenerationIT extends AgendaBase {
-    static final Instant NOW = Instant.parse("2026-03-10T15:00:00Z"); // terça, 12:00 em São Paulo
+    static final Instant RUN_AT = Instant.parse("2026-03-10T15:00:00Z"); // terça, 12:00 em São Paulo
     static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
 
     @Autowired LessonGenerator generator;
@@ -62,7 +62,7 @@ class LessonGenerationIT extends AgendaBase {
         slot(t, off, 1, "19:00", "20:00");
 
         LocalDate today = LocalDate.of(2026, 3, 10);
-        int created = generate(t, NOW);
+        int created = generate(t, RUN_AT);
         assertThat(created).isEqualTo(expected(today, 1, 3)).isEqualTo(16);
         assertThat(lessons(active)).isEqualTo(16);
         assertThat(lessons(off)).isZero();
@@ -70,12 +70,12 @@ class LessonGenerationIT extends AgendaBase {
         assertThat(adminJdbc().queryForObject("select max(lesson_date) from lesson where class_id = ?", LocalDate.class, active)).isEqualTo(LocalDate.of(2026, 5, 4));
         assertThat(adminJdbc().queryForObject("select count(*) from lesson where teacher_id = ? and not cancelled and not substitute", Integer.class, head)).isEqualTo(16);
 
-        assertThat(generate(t, NOW)).isZero();
+        assertThat(generate(t, RUN_AT)).isZero();
         assertThat(lessons(active)).isEqualTo(16);
 
         // 11/03: a janela termina em 05/05 (terça), dia sem horário da turma: nada novo; em 12/03 entra 06/05 (quarta).
-        assertThat(generate(t, NOW.plusSeconds(86400))).isZero();
-        assertThat(generate(t, NOW.plusSeconds(2 * 86400))).isEqualTo(1);
+        assertThat(generate(t, RUN_AT.plusSeconds(86400))).isZero();
+        assertThat(generate(t, RUN_AT.plusSeconds(2 * 86400))).isEqualTo(1);
         assertThat(lessons(active)).isEqualTo(17);
 
         // Um registro por execução que criou aulas; as que não criaram nada não gravam.
@@ -102,8 +102,8 @@ class LessonGenerationIT extends AgendaBase {
         assertThat(lessons(cb)).isEqualTo(56);
         LocalDate minA = adminJdbc().queryForObject("select min(lesson_date) from lesson where class_id = ?", LocalDate.class, ca);
         LocalDate minB = adminJdbc().queryForObject("select min(lesson_date) from lesson where class_id = ?", LocalDate.class, cb);
-        assertThat(minA).isEqualTo(LocalDate.now(ZoneId.of("Pacific/Kiritimati")));
-        assertThat(minB).isEqualTo(LocalDate.now(ZoneId.of("Pacific/Pago_Pago")));
+        assertThat(minA).isEqualTo(LocalDate.ofInstant(NOW, ZoneId.of("Pacific/Kiritimati")));
+        assertThat(minB).isEqualTo(LocalDate.ofInstant(NOW, ZoneId.of("Pacific/Pago_Pago")));
         assertThat(minA).isAfter(minB);
         assertThat(adminJdbc().queryForObject("select count(*) from lesson where organization_id = ? and class_id = ?", Integer.class, a.orgId(), cb)).isZero();
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'lesson.generated' and organization_id in (?, ?)", Integer.class, a.orgId(), b.orgId())).isEqualTo(2);
@@ -143,7 +143,7 @@ class LessonGenerationIT extends AgendaBase {
         allWeekdays(t, c);
         adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (?, ?, ?, ?, ?, ?)",
                 UUID.randomUUID(), t.orgId(), t.unitId(), LocalDate.of(2026, 3, 15), LocalDate.of(2026, 3, 16), "Feriado local");
-        generate(t, NOW);
+        generate(t, RUN_AT);
         assertThat(adminJdbc().queryForList("select lesson_date::text, cancel_reason from lesson where class_id = ? and cancelled and cancel_reason_code = 'OTHER' order by lesson_date", c).stream().map(Object::toString).toList())
                 .containsExactly("{lesson_date=2026-03-15, cancel_reason=Feriado local}", "{lesson_date=2026-03-16, cancel_reason=Feriado local}");
         assertThat(adminJdbc().queryForObject("select count(*) from lesson where class_id = ? and not cancelled", Integer.class, c)).isEqualTo(51);
@@ -188,7 +188,7 @@ class LessonGenerationIT extends AgendaBase {
         UUID head = teacher(t, "Ana", null);
         UUID judo = modality(t, "Judô");
         adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id, level_id, degree) values (?, ?, ?, null, 0)", t.orgId(), head, judo);
-        int weekday = freeWeekday(LocalDate.now(ZoneId.of("UTC")));
+        int weekday = freeWeekday(TODAY);
         UUID id = UUID.fromString(create(t, head, judo, weekday).get("id").asText());
         assertThat(lessons(id)).isEqualTo(8);
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'lesson.generated' and entity_id = ?", Integer.class, t.orgId(), id.toString())).isEqualTo(1);
@@ -196,13 +196,13 @@ class LessonGenerationIT extends AgendaBase {
         List<UUID> future = adminJdbc().queryForList("select id from lesson where class_id = ? order by lesson_date", UUID.class, id);
         adminJdbc().update("update lesson set manually_edited = true where id = ?", future.get(2));
         adminJdbc().update("update lesson set cancelled = true, cancel_reason = 'Chuva' where id = ?", future.get(3));
-        UUID past = lesson(t, id, head, LocalDate.now().minusDays(20), "19:00", "20:00", false, false);
+        UUID past = lesson(t, id, head, TODAY.minusDays(20), "19:00", "20:00", false, false);
 
         // PUT com os mesmos horários não mexe em nenhuma aula.
         var same = body(t, head, judo, weekday);
         var r = call(MockMvcRequestBuilders.put("/api/v1/classes/" + id).contentType("application/json").content(json.writeValueAsString(same)), who(t, Role.COORDINATOR)).getResponse();
         assertThat(r.getStatus()).isEqualTo(200);
-        assertThat(adminJdbc().queryForList("select id from lesson where class_id = ? and lesson_date > current_date order by lesson_date", UUID.class, id)).isEqualTo(future);
+        assertThat(adminJdbc().queryForList("select id from lesson where class_id = ? and lesson_date > ? order by lesson_date", UUID.class, id, TODAY)).isEqualTo(future);
 
         int other = weekday % 7 + 1;
         r = call(MockMvcRequestBuilders.put("/api/v1/classes/" + id).contentType("application/json").content(json.writeValueAsString(body(t, head, judo, other))), who(t, Role.COORDINATOR)).getResponse();
