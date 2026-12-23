@@ -7,7 +7,6 @@ import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -25,7 +24,6 @@ class AgendaLessonEditIT extends AgendaBase {
     @Autowired br.com.ctcore.isolation.OrganizationTransactions transactions;
     static final br.com.ctcore.audit.AuditActor SYSTEM = new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.SYSTEM, null, null);
 
-    static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
     static final String NO_AGENDA_EDIT = "update unit_settings set teacher_permissions = '{true,false,true,true,false}' where unit_id = ?";
 
     private static Map<String, Object> body(String scope, LocalDate date, String from, String to, UUID teacher) {
@@ -167,7 +165,7 @@ class AgendaLessonEditIT extends AgendaBase {
         slot(t, c, day.getDayOfWeek().getValue(), "19:00", "20:00");
         UUID l = lesson(t, c, ana, day, "19:00", "20:00", false, false);
         ok(put(l, body("THIS", day.plusDays(1), "19:00", "20:00", ana), who(t, Role.COORDINATOR)));
-        transactions.provision(t.orgId(), () -> generator.forOrganization(t.orgId(), java.time.Instant.now(), SYSTEM, "DAILY_JOB"));
+        transactions.provision(t.orgId(), () -> generator.forOrganization(t.orgId(), NOW, SYSTEM, "DAILY_JOB"));
         assertThat(adminJdbc().queryForObject("select count(*) from lesson where class_id = ? and lesson_date = ?", Integer.class, c, day.plusDays(1))).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select count(*) from lesson where class_id = ? and lesson_date = ?", Integer.class, c, day)).isZero();
     }

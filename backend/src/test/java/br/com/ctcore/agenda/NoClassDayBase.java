@@ -6,8 +6,6 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +20,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 abstract class NoClassDayBase extends AgendaBase {
     @Autowired ObjectMapper json;
 
-    static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
     static final String PATH = "/api/v1/no-class-days";
 
     @AfterEach
