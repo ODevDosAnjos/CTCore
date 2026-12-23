@@ -313,6 +313,7 @@ export const casos: Caso[] = [
   { nome: "professor-remover-acesso", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Remover acesso" }] }, // #610: sem canvas (a janela nasceu depois do desenho; segue a especificação e os componentes base, D-610)
   { nome: "professor-modalidade-recusa", rota: "/professores/00000000-0000-0000-0000-000000000502/editar", perfil: ana, passos: [{ clicar: "Judô", papel: "checkbox" }] }, // issue 660: a edição é tela, não mais janela
   { nome: "professor-editar", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana }, // issue 660: modelo Formulário, sem canvas
+  { nome: "professor-editar-remuneracao", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana, passos: [{ clicar: "Valor Fixo Mensal", papel: "radio" }, { preencher: ["Dia do Vencimento *", "15"] }, { preencher: ["Valor Mensal *", "180000"] }] }, // issue 926: RN-PRO-10, o cartão Remuneração no fixo
   { nome: "portal-revogar-imagem", rota: "/conta?aba=meus-dados", perfil: aluno, passos: [{ clicar: "Termos e uso de imagem", seExistir: true }, { clicar: "Revogar" }], informacoesCanvas: true },
   { nome: "turma-desativar", rota: "/turmas/00000000-0000-0000-0000-000000000602", perfil: ana, passos: [{ clicar: "Desativar" }] },
   // issue 801: Nova turma e Editar turma são telas (modelo Formulário); a ficha da turma é tela com abas.
