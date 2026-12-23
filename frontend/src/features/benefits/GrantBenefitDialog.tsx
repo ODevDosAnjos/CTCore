@@ -71,6 +71,7 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
       size="md"
       scrim="canvas"
       cancelLabel={t(`${k}cancel`)}
+      cancelVariant="secondary"
       submitLabel={t(`${k}submit`)}
       submitAriaLabel={t(`${k}submitLabel`)}
       canSubmit={canSubmit}

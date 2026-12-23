@@ -60,7 +60,7 @@ public final class Reasons {
             Map.entry("VALUE_CORRECTION", "Correção de valor"), Map.entry("DUE_DATE_CHANGE", "Mudança de vencimento"),
             Map.entry("PROMOTION", "Promoção"), Map.entry("RETURNING_STUDENT", "Aluno que voltou"), Map.entry("PARTNERSHIP", "Parceria ou convênio"),
             Map.entry("COURTESY", "Cortesia"), Map.entry("ATHLETE_SCHOLARSHIP", "Bolsa atleta"), Map.entry("ACADEMY_TEACHER", "Professor da academia"),
-            Map.entry("FAMILY", "Família"), Map.entry("FINANCIAL_SITUATION", "Situação financeira"),
+            Map.entry("FAMILY", "Desconto Familiar"), Map.entry("FINANCIAL_SITUATION", "Situação financeira"),
             Map.entry("AGREED_TERM_ENDED", "Fim do prazo combinado"), Map.entry("CONDITION_CHANGED", "Mudança de condição"),
             Map.entry("TEACHER_UNAVAILABLE", "Professor indisponível"), Map.entry("HOLIDAY", "Feriado"), Map.entry("ACADEMY_EVENT", "Evento na academia"),
             Map.entry("YEAR_END_BREAK", "Recesso de fim de ano"), Map.entry("VACATION", "Férias"), Map.entry("EVENT", "Evento"),

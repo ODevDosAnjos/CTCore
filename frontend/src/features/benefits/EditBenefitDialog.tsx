@@ -29,11 +29,12 @@ export function EditBenefitDialog({ benefit, onClose, onDone }: { benefit: Benef
       size="md"
       scrim="canvas"
       cancelLabel={t("benefits.edit.cancel")}
+      cancelVariant="secondary"
       submitLabel={t("benefits.edit.submit")}
       canSubmit={preview.status === "ready" && draftReady(draft, planCents)}
       errorPrefix="benefits.edit.errors."
       footerNote={
-        <Button writes type="button" variant="ghost" className="min-h-11" onClick={() => setEnding(true)}>
+        <Button writes type="button" variant="danger" className="min-h-11" aria-label={t("benefits.edit.endLabel")} onClick={() => setEnding(true)}>
           {t("benefits.edit.end")}
         </Button>
       }

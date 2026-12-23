@@ -104,7 +104,7 @@ describe("janela Editar benefício (RF-BEN-03, RN-BEN-03)", () => {
   it("#654 CA12: Encerrar benefício troca pela janela de encerrar (sem janela sobre janela) e Voltar reabre a edição", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "Encerrar Benefício" }));
+    await user.click(screen.getByRole("button", { name: "Encerrar benefício" }));
     const end = await screen.findByRole("dialog", { name: "Encerrar Benefício" });
     expect(screen.queryByRole("dialog", { name: "Editar Benefício" })).toBeNull();
     expect(within(end).getByRole("combobox", { name: /Motivo/ })).toBeInTheDocument();
@@ -113,6 +113,24 @@ describe("janela Editar benefício (RF-BEN-03, RN-BEN-03)", () => {
     expect(await screen.findByRole("dialog", { name: "Editar Benefício" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Encerrar Benefício" })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("#918 CA1/CA4/CA5/CA6: resumo sem sumir ao trocar o tipo, motivo Desconto Familiar na grade e botões com contorno", async () => {
+    const user = userEvent.setup();
+    setup();
+    const summary = () => screen.getByText("Resumo").parentElement!;
+    await screen.findByText("Nova mensalidade: R$ 105,00");
+    const reason = screen.getByRole("combobox", { name: /Motivo/ });
+    expect(within(reason).getByRole("option", { name: "Desconto Familiar" })).toBeInTheDocument();
+    expect(within(reason).queryByRole("option", { name: "Família" })).toBeNull();
+    expect(reason.closest(".grid")).toContainElement(screen.getByLabelText("Validade"));
+    await user.click(screen.getByRole("radio", { name: /Desconto em reais/i }));
+    expect(summary()).toHaveTextContent("Escolha a modalidade e informe o valor para ver a nova mensalidade.");
+    expect(summary()).not.toHaveTextContent("Nova mensalidade:");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveClass("border");
+    const end = screen.getByRole("button", { name: "Encerrar benefício" });
+    expect(end).toHaveClass("border", "text-danger-foreground");
+    expect(end).toHaveTextContent(/^Encerrar$/);
   });
 
   it.each([

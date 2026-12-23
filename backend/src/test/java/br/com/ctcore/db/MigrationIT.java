@@ -296,6 +296,63 @@ class MigrationIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("#918 CA2: a V116 dá o código FAMILY ao texto antigo \"Família\" e não mexe em outro texto nem em benefício com código")
+    void v116FamilyDiscountReason() throws java.io.IOException {
+        jdbc.execute("drop schema if exists v116_check cascade");
+        var config = Flyway.configure()
+                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas("v116_check").createSchemas(true)
+                .locations("classpath:db/migration");
+        config.target("115").load().migrate();
+        UUID org = UUID.randomUUID();
+        String[][] cases = {
+                {"'Família'", "null", "FAMILY|null"},
+                {"'  FAMÍLIA '", "null", "FAMILY|null"},
+                {"'familia'", "null", "FAMILY|null"},
+                {"'Situação financeira da família'", "null", "null|Situação financeira da família"},
+                {"'Família'", "'OTHER'", "OTHER|Família"}};
+        UUID[] ids = new UUID[cases.length];
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            try (var st = c.createStatement()) {
+                st.execute("set session_replication_role = replica");
+                st.execute("insert into v116_check.organization (id, name) values ('" + org + "', 'Academia Fictícia')");
+                for (int i = 0; i < cases.length; i++) {
+                    ids[i] = UUID.randomUUID();
+                    st.execute(("insert into v116_check.benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, "
+                            + "reason_code, granted_by_account_id, status) values ('%s', '%s', gen_random_uuid(), gen_random_uuid(), "
+                            + "gen_random_uuid(), 'PERCENT', 30, %s, %s, gen_random_uuid(), 'ACTIVE')").formatted(ids[i], org, cases[i][0], cases[i][1]));
+                }
+                st.execute("set session_replication_role = origin");
+            }
+            return null;
+        });
+
+        // O script roda como um dono sem superusuário, barrado pela "force row level security": sem tirá-la, o update não acha linha.
+        jdbc.execute("create role v116_owner nosuperuser nobypassrls");
+        jdbc.execute("grant usage on schema v116_check to v116_owner");
+        jdbc.execute("alter table v116_check.benefit owner to v116_owner");
+        String script;
+        try (var in = getClass().getResourceAsStream("/db/migration/V116__family_discount_reason.sql")) {
+            script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
+            try (var st = c.createStatement()) {
+                st.execute("set role v116_owner");
+                st.execute("set search_path to v116_check");
+                st.execute(script);
+                st.execute("reset search_path");
+                st.execute("reset role");
+            }
+            return null;
+        });
+
+        String row = "select concat_ws('|', coalesce(reason_code, 'null'), coalesce(reason, 'null')) from v116_check.benefit where id = ?";
+        for (int i = 0; i < cases.length; i++) {
+            assertThat(jdbc.queryForObject(row, String.class, ids[i])).as(cases[i][0]).isEqualTo(cases[i][2]);
+        }
+    }
+
+    @Test
     @DisplayName("#656 CA12: a V73 gera os nomes das turmas, deduz a variação do nome antigo, põe capacidade 30, desativa a que colide e recusa capacidade e variação inválidas")
     void v73ClassGeneratedName() {
         jdbc.execute("drop schema if exists v73_check cascade");
