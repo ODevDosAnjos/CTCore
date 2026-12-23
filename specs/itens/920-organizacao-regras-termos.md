@@ -2,7 +2,7 @@
 
 Origem: issue #920 (Sprint 11.6 · Telas, item P33; módulo: configurações); RF-ORG-01, RF-ORG-10, RN-ORG-16 (`docs/especificacao/01`), RN-MAT-12, RN-MAT-14, RN-MAT-21, RF-MAT-05 (`09`), RN-INA-01 (`12`), RN-COM-12 e RF-COM-03 (`13`); decisões 57 a 60 de `docs/auditoria/decisoes-canvas.md`; R4, R5, R8 e R9 de `docs/design/README.md`. Depende de #892, #894 e #954 (fechadas). Branch: `item/920-organizacao-regras-termos`.
 
-Tempos: especificar 8 (estimado) · construir 55 (só a retomada; o tempo da sessão anterior não foi registrado; mais 18 na correção, 1 rodada) · verificar 97 (regressão 88; 2 rodadas)
+Tempos: especificar 8 (estimado) · construir 55 (só a retomada; o tempo da sessão anterior não foi registrado; mais 18 na correção, 1 rodada) · verificar 97 (regressão 88; 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -180,3 +180,23 @@ Comandos:
 Achados obrigatórios: nenhum. As três sugestões da rodada 1 continuam valendo.
 
 Resultado: OK.
+
+## 9. Entrega
+
+Closes #920
+
+Configurações enxuga: saem Visão geral e Textos (os e-mails e comunicados passam a usar o texto da plataforma), as regras de bloqueio por atraso e de acesso de ex-aluno viram opções prontas e o termo de matrícula ganha cabeçalho automático, é editado sem campos e não mostra versões (a versão continua sendo guardada a cada publicação).
+
+Verificação: rodada 2 `OK` (lint, typecheck, build, testes rápidos dos dois lados, 12 ITs, e2e das telas e 156 casos visuais sem atualizar). Contrato, MSW e referências visuais atualizados junto. Sem migração.
+
+Decisões do agente (detalhe na seção 6 e na issue):
+
+- Texto próprio já salvo em Textos deixa de valer; a tabela `text_model` não é apagada.
+- Termo publicado antes com campos não é reescrito: a linha "rótulo: campo" sai no editor e no aceite, e campo no meio de frase vira nome comum no editor.
+- Valor antigo de acesso de ex-aluno (ex.: 24 meses) continua como opção enquanto for o salvo.
+
+Limitações: rolar até a aba ativa (componente base `Tabs`) e o número de versão no aceite do portal (#906) ficam fora.
+
+Testes vistos na verificação: `PortalStates.test.tsx` (403 em `/conta?aba=meus-dados`) é instável, falhou uma vez e passou ao repetir. `TeacherNewPage.test.tsx` CA5 falha também na `dev` sem este item (#879).
+
+Referências visuais regeradas (menu lateral sem "Visão geral" e mudanças das telas do item): `busca-global*` e `modalidades-aviso*` (1440 e 390), e `configuracoes*` (telas de Configurações, unidade incluída). Removidas: `configuracoes-textos*` e `configuracoes-visao-geral*`.
