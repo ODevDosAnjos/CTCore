@@ -17,8 +17,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -48,12 +50,12 @@ public class MonthlyGeneration {
 
     public record Created(UUID id, UUID modalityRowId, String type, UUID unitId, LocalDate referenceMonth, LocalDate dueOn, int toleranceDays, long amountCents) {}
 
-    public record Line(UUID studentId, String student, UUID modalityRowId, String modality, String plan, long discountCents, long amountCents, LocalDate referenceMonth,
-            boolean adjustable) {}
+    public record Line(UUID studentId, String student, UUID modalityRowId, String modality, String unit, String plan, long discountCents, long amountCents,
+            LocalDate referenceMonth, boolean adjustable) {}
 
     public record Day(LocalDate dueOn, LocalDate generatesOn, int count, long totalCents, long previousTotalCents, List<Line> lines) {}
 
-    public record Skipped(UUID studentId, String student, String modality, LocalDate referenceMonth, String reason) {}
+    public record Skipped(UUID studentId, String student, String modality, String unit, LocalDate referenceMonth, String reason) {}
 
     public record Preview(LocalDate referenceMonth, List<Day> days, int count, long totalCents, long previousMonthTotalCents, List<Skipped> skipped) {}
 
@@ -160,37 +162,68 @@ public class MonthlyGeneration {
         return run;
     }
 
-    /** RF-COB-03: as mensalidades que nascem no próximo dia 1º (mês seguinte ao corrente, no fuso da unidade), sem gravar nada. */
+    private record Unit(UUID id, String name) {}
+
+    /** RF-COB-03: as mensalidades que nascem no próximo dia 1º (mês seguinte ao corrente, no fuso da unidade), sem gravar nada. Sem unidade: todas ao alcance. */
     public Preview preview(AccountPrincipal who, UUID unitId) {
         if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        if (permissions.grant(who, Permission.COLLECTIONS, unitId) == Access.NONE) {
-            return new Preview(LocalDate.now(clock).withDayOfMonth(1).plusMonths(1), List.of(), 0, 0, 0, List.of());
-        }
+        LocalDate fallback = LocalDate.now(clock).withDayOfMonth(1).plusMonths(1);
+        if (unitId != null && permissions.grant(who, Permission.COLLECTIONS, unitId) == Access.NONE) return new Preview(fallback, List.of(), 0, 0, 0, List.of());
         return transactions.execute(() -> {
-            LocalDate today = today(unitId);
-            LocalDate ref = today.withDayOfMonth(1).plusMonths(1);
-            List<Line> lines = new ArrayList<>();
+            List<Unit> units = jdbc.sql("select id, name from unit where organization_id = :org and " + (unitId == null ? "active" : "id = :unit") + " order by name, id")
+                    .params(unitId == null ? Map.of("org", who.organizationId()) : Map.of("org", who.organizationId(), "unit", unitId))
+                    .query((rs, n) -> new Unit(rs.getObject(1, UUID.class), rs.getString(2))).list();
+            if (unitId == null) units = units.stream().filter(u -> permissions.grant(who, Permission.COLLECTIONS, u.id()) != Access.NONE).toList();
+            LocalDate month = fallback;
+            Map<LocalDate, List<Line>> lines = new TreeMap<>();
+            Map<LocalDate, Long> previousByDay = new HashMap<>();
             List<Skipped> skipped = new ArrayList<>();
-            LocalDate dueOn = null;
-            long total = 0;
-            for (Planned p : plan(who.organizationId(), unitId, today, ref, null, false)) {
-                var v = p.value();
-                dueOn = p.dueOn();
-                if (v.amountCents() == 0) {
-                    skipped.add(new Skipped(p.row().studentId(), p.row().student(), p.row().modality(), p.ref(), "FULL_BENEFIT"));
-                    continue;
+            long total = 0, previousTotal = 0;
+            int count = 0;
+            for (Unit unit : units) {
+                LocalDate today = today(unit.id());
+                LocalDate ref = today.withDayOfMonth(1).plusMonths(1);
+                month = ref;
+                LocalDate dueOn = null;
+                for (Planned p : plan(who.organizationId(), unit.id(), today, ref, null, false)) {
+                    var v = p.value();
+                    if (v.amountCents() == 0) {
+                        skipped.add(new Skipped(p.row().studentId(), p.row().student(), p.row().modality(), unit.name(), p.ref(), "FULL_BENEFIT"));
+                        continue;
+                    }
+                    dueOn = p.dueOn();
+                    // D5: só se cancela pela prévia a mensalidade para a qual o ponteiro já aponta.
+                    lines.computeIfAbsent(dueOn, d -> new ArrayList<>()).add(new Line(p.row().studentId(), p.row().student(), p.row().id(), p.row().modality(), unit.name(),
+                            p.planName(), v.benefitCents(), v.amountCents(), p.ref(), ref.equals(p.row().pointer())));
+                    total += v.amountCents();
+                    count++;
                 }
-                // D5: só se cancela pela prévia a mensalidade para a qual o ponteiro já aponta.
-                lines.add(new Line(p.row().studentId(), p.row().student(), p.row().id(), p.row().modality(), p.planName(), v.benefitCents(), v.amountCents(), p.ref(),
-                        ref.equals(p.row().pointer())));
-                total += v.amountCents();
+                skipped.addAll(closed(who.organizationId(), unit, ref));
+                long previous = jdbc.sql("select coalesce(sum(amount_cents), 0) from charge where organization_id = :org and unit_id = :unit "
+                        + "and type = 'MONTHLY' and reference_month = :ref and status <> 'CANCELED'")
+                        .param("org", who.organizationId()).param("unit", unit.id()).param("ref", ref.minusMonths(1)).query(Long.class).single();
+                previousTotal += previous;
+                if (dueOn != null) previousByDay.merge(dueOn, previous, Long::sum);
             }
-            long previous = jdbc.sql("select coalesce(sum(amount_cents), 0) from charge where organization_id = :org and unit_id = :unit "
-                    + "and type = 'MONTHLY' and reference_month = :ref and status <> 'CANCELED'")
-                    .param("org", who.organizationId()).param("unit", unitId).param("ref", ref.minusMonths(1)).query(Long.class).single();
-            List<Day> days = lines.isEmpty() ? List.of() : List.of(new Day(dueOn, ref, lines.size(), total, previous, lines));
-            return new Preview(ref, days, lines.size(), total, previous, skipped);
+            LocalDate ref = month;
+            List<Day> days = lines.entrySet().stream().map(e -> new Day(e.getKey(), e.getKey().withDayOfMonth(1), e.getValue().size(),
+                    e.getValue().stream().mapToLong(Line::amountCents).sum(), previousByDay.get(e.getKey()), e.getValue())).toList();
+            return new Preview(ref, days, count, total, previousTotal, skipped);
         });
+    }
+
+    /** RN-COB-04: quem não entra por encerramento, pedido (aberto) ou feito no mês corrente sem nova matrícula ativa na mesma modalidade. */
+    private List<Skipped> closed(UUID org, Unit unit, LocalDate ref) {
+        return jdbc.sql("select em.student_id, s.name, m.name, case when em.status = 'ACTIVE' then 'END_REQUESTED' else 'MODALITY_ENDED' end "
+                + "from enrollment_modality em join student s on s.id = em.student_id and s.organization_id = em.organization_id "
+                + "join modality m on m.id = em.modality_id join unit u on u.id = em.unit_id "
+                + "where em.organization_id = :org and em.unit_id = :unit and ("
+                + "(em.status = 'ACTIVE' and " + Charges.closing("em") + " and (em.next_charge_ref is null or em.next_charge_ref <= cast(:ref as date))) "
+                + "or (em.status = 'ENDED' and date_trunc('month', em.ended_at at time zone u.timezone) = cast(:current as date) "
+                + "and not exists (select 1 from enrollment_modality a where a.organization_id = em.organization_id and a.student_id = em.student_id "
+                + "and a.modality_id = em.modality_id and a.status = 'ACTIVE'))) order by s.name, em.id")
+                .param("org", org).param("unit", unit.id()).param("ref", ref).param("current", ref.minusMonths(1))
+                .query((rs, n) -> new Skipped(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), unit.name(), ref, rs.getString(4))).list();
     }
 
     private static AuditActor actor(AccountPrincipal who) {

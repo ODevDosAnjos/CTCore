@@ -24,6 +24,7 @@ const line = (n: number, over: Partial<PreviewLine> = {}): PreviewLine => ({
   student: `Aluno ${n}`,
   modalityRowId: `r${n}`,
   modality: "Jiu-Jitsu",
+  unit: "Centro",
   plan: "Mensal",
   discountCents: 0,
   amountCents: 10000,
@@ -39,7 +40,7 @@ const data = (over: Partial<GenerationPreview> = {}): GenerationPreview => ({
   count: 5,
   totalCents: 48000,
   previousMonthTotalCents: 33000,
-  skipped: [{ studentId: "s9", student: "Bia Bolsista", modality: "Judô", referenceMonth: "2099-12-01", reason: "FULL_BENEFIT" }],
+  skipped: [{ studentId: "s9", student: "Bia Bolsista", modality: "Judô", unit: "Centro", referenceMonth: "2099-12-01", reason: "FULL_BENEFIT" }],
   ...over,
 });
 
@@ -170,7 +171,7 @@ describe("ChargePreviewPage (RF-COB-03)", () => {
     setup({
       preview: () =>
         HttpResponse.json(
-          data({ skipped: reasons.map((reason, i) => ({ studentId: `k${i}`, student: `Fulano ${i}`, modality: "Judô", referenceMonth: "2099-12-01", reason })) }),
+          data({ skipped: reasons.map((reason, i) => ({ studentId: `k${i}`, student: `Fulano ${i}`, modality: "Judô", unit: "Centro", referenceMonth: "2099-12-01", reason })) }),
         ),
     });
     await ready();
