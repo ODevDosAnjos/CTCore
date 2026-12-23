@@ -1,7 +1,7 @@
 # 799 — Ações em lote nas listas: barra de seleção
 
 Origem: issue #799 (decisão do dono de 28/11/2026). Branch: `item/799-acoes-em-lote-barra-de-selecao`.
-Tempos: especificar 10 · construir 56 (só a sessão das etapas 2 e 3; a da etapa 1 não foi medida) · verificar · entregar
+Tempos: especificar 10 · construir 56 (só a sessão das etapas 2 e 3; a da etapa 1 não foi medida) · verificar 60 (regressão 55) · entregar 5
 
 ## 1. Objetivo
 
@@ -105,3 +105,48 @@ Etapa 3: conferência das telas
 - Achado fora do item: a célula Tipo da tabela de Cobranças (botão "Mensalidade" com `aria-label` que não contém o texto) reprova `label-content-name-mismatch` no axe em 1440; o e2e novo de cobranças roda a 360 px.
 - Arquivos contáveis do item (etapas 2 e 3 somadas à 1): 55.
 - Desvio: o portal não precisou mudar em `PortalAnnouncements` nem `PortalSchedule` (o plano citava): `PortalShell.REACH` já cobre, e o destino mostrado é o nome da unidade.
+
+## Verificação
+
+### Rodada 1 — OK — a8699f1c43e426f809f2dbf5a075ef133a4be5f0
+
+Diff conferido desde `40d4f9237` (ponto de saída da `dev`).
+
+| Critério | Status | Evidência |
+| --- | --- | --- |
+| CA1 | PASSOU | e2e `alunos` (claro e escuro, 360 px, sem ir à ficha), `cobrancas`, `pedidos-aprovar`; `*-selecao` no visual |
+| CA2 | PASSOU | `useRowSelection.test`, `StudentsPage.test`; limite por `tooMany` nas três barras |
+| CA3 | PASSOU | caixas por permissão (`canCreate`, `selectable`) e ações condicionadas em `StudentBatchActions`; botões com `writes`; testes das telas |
+| CA4 | PASSOU | `AnnouncementStudentsIT`, `PortalAnnouncementsIT`, `NewAnnouncementPage.test`; agendado conferido por leitura (`AnnouncementSender` lê `announcement_student`) |
+| CA5 | PASSOU | `AnnouncementStudentsIT` (400 em `studentIds[1]` com o nome, 404, 403, nada gravado) |
+| CA6 | PASSOU | `GraduationBatchPage.test` ("issue 799 CA6"), leitura de `StudentBatchActions` |
+| CA7 | PASSOU | `StudentClassChangeBatchIT`, `StudentsPage.test`; turmas com `status=ACTIVE` |
+| CA8 | PASSOU | `StudentClassChangeBatchIT`; anonimizado só por leitura (`changeClassBatch`) |
+| CA9 | PASSOU | `PortalRequestBatchRefuseIT`, `PortalRequestsPage.test`, e2e `pedidos-aprovar` |
+| CA10 | PASSOU | `ChargeBatchCancelIT`, e2e `cobrancas` |
+| CA11 | PASSOU | `ChargeBatchCancelIT`; em conferência é `IN_REVIEW`, que `cancel()` recusa |
+| CA12 | PASSOU | barras sem pagar, renegociar ou inativar; `OverduePage.test` |
+
+Comandos e resultados:
+- `npm run lint`, `typecheck`, `build`, `test:estrutura`: passaram.
+- `npx vitest run src/features/{announcements,charges,graduations,portal-requests,portal,students} src/components/query`: 89 arquivos, 950 testes, passaram. O `vitest related` com os arquivos alterados passou de 10 min e foi encerrado (limite da ferramenta); o restante é do CI.
+- `mvnw test`: 225 testes, passaram. `verify` só com `ChargeBatchCancelIT`, `AnnouncementStudentsIT`, `PortalAnnouncementsIT`, `PortalRequestBatchRefuseIT`, `StudentClassChangeBatchIT`: 21 testes, passaram.
+- `npm run e2e:full -- alunos.spec.ts cobrancas.spec.ts pedidos-aprovar.spec.ts`: 27 passaram.
+- Visual sem `--update-snapshots`, `--workers=2`: `cobranc` 88/88; `alunos|pedido|graduac|vitrine` 135/135; `comunicad|moldura|notificac` 80/80. Uma primeira execução de `cobranc` saiu 124 porque a verificação tinha reduzido o limite da fila para 7 min; repetida com o limite padrão.
+- `infra/scripts/numeracao.sh`: passou.
+
+Achados obrigatórios: nenhum.
+
+Sugestões:
+1. Aprovar um pedido (`PortalRequestsPage`, `ApprovedFlow.onDone`) e as ações da gaveta de Cobranças recarregam a lista sem limpar a seleção: a linha que mudou continua contada e o lote volta 409 até "Limpar seleção".
+2. O axe no tema escuro e a largura de 360 px com a barra estão no e2e de Alunos; o de Pedidos roda só a 1440 claro e o de Cobranças só a 360 claro.
+3. Sem teste para comunicado agendado a alunos selecionados nem para aluno anonimizado na troca em lote.
+
+## Entrega
+
+- Alunos, Pedidos e Cobranças ganham caixas por linha e barra de seleção (até 100 linhas; some sem linha marcada). Ações: enviar comunicado, graduar e trocar de turma (Alunos), recusar (Pedidos) e cancelar (Cobranças). Cada uma grava tudo ou nada, com permissão, isolamento e auditoria no servidor.
+- API nova: `POST /students/class-change`, `/portal-requests/refuse`, `/charges/cancel` e destino `STUDENTS` em comunicados (migração `V117__announcement_students.sql`).
+- Verificação: rodada 1 OK (lint, typecheck, build, estrutura, vitest das features tocadas, `mvnw test` e ITs do item, e2e dos três specs e visual das telas do item). A suíte inteira é do CI.
+- Decisões (ver "Decisões"): "inativar" fica para a #110 (D1); o lembrete continua só em Em atraso (D2); comunicado aos marcados vale para uma unidade só (D4).
+- Referências visuais regeradas, pela coluna de caixas nas três listas (inclusive ao fundo de janelas e da moldura): `alunos*`, `cobrancas*`, `cobranca-*`, `pedidos*`, `pedido-*`, `moldura-*`, `notificacoes`; casos novos `alunos-selecao`, `cobrancas-selecao`, `pedidos-selecao`.
+- Limitações: aprovar um pedido ou agir pela gaveta de Cobranças não limpa a seleção (o lote volta 409 até "Limpar seleção"); sem teste para comunicado agendado a alunos selecionados nem para anonimizado na troca em lote.
