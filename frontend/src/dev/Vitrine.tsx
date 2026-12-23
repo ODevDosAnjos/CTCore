@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Card, Section } from "@/components/Card";
+import { DayColumn } from "@/features/agenda/WeekBoard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Modal } from "@/components/Modal";
 import { SidePanel } from "@/components/SidePanel";
@@ -403,6 +404,24 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
       </Section>
       <Section heading="h2" title={`Ficha (${theme})`}>
         <FichaDemo theme={theme} />
+      </Section>
+      <Section heading="h2" title={`Agenda: coluna do dia (${theme})`}>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
+            <DayColumn
+              items={[
+                { id: "1", date: "2026-11-09", startsAt: "07:00", endsAt: "08:00", name: "Jiu-Jitsu · Adulto · Seg 7h", teacher: "Ana Souza", color: "hsl(210 60% 45%)", lines: ["12 alunos"], badges: [{ label: "Substituição", tone: "info" }] },
+                { id: "2", date: "2026-11-09", startsAt: "19:00", endsAt: "20:30", name: "Judô · Infantil", teacher: "Bruno Lima", color: "hsl(30 60% 45%)", cancelled: true },
+              ]}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <DayColumn items={[]} noClass={[{ id: "n", date: "2026-11-10", reason: "Feriado municipal" }]} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <DayColumn items={[]} />
+          </div>
+        </div>
       </Section>
       <Section heading="h2" title={`Estados (${theme})`}>
         <LoadingState />
