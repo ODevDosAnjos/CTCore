@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 
+@org.springframework.test.annotation.DirtiesContext // #590: fecha o contexto, senão as tarefas seguem rodando nos ITs seguintes
 @SpringBootTest(properties = "ctcore.scheduler.enabled=true")
 @Import(SchedulerLockIT.Tasks.class)
 class SchedulerLockIT extends PostgresIT {

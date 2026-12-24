@@ -22,6 +22,7 @@ class ReminderJobIT extends ReminderBase {
         try {
             assertThat(job().runOnce()).isEqualTo(1);
             assertThat(job().runOnce()).isZero();
+            job().run(); // entrada agendada: também não repete
         } finally {
             release(logs);
         }
