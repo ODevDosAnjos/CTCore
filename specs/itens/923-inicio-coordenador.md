@@ -1,7 +1,7 @@
 # 923 — Início do Coordenador: números do mês, Previsto para o dia 1º e pendências clicáveis
 
 Origem: issue #923 (Sprint 13; RF-INI-01, RN-INI-01 a 03, RN-INA-03; decisão do dono de 10 e 13/12/2026; comentários do dono com a nota P3 e os bloqueios vindos da #109). Branch: `item/923-inicio-coordenador`.
-Tempos: especificar 4 · construir ~38 (em duas sessões: ~15 até a pausa e 16 depois; 7 em 1 rodada de correção) · verificar 62 (regressão 57; 2 rodadas) · entregar 5
+Tempos: especificar 4 · construir ~46 (em duas sessões: ~15 até a pausa e 16 depois; 15 em 2 rodadas de correção) · verificar 100 (regressão 92; 3 rodadas) · entregar 5
 
 ## 1. Objetivo
 
@@ -154,6 +154,15 @@ Causa: produto.
 Testes do item: `npm run lint`, `npm run typecheck` → passaram; `npx vitest run` dos 4 arquivos do item → 77 passaram; `test -Dtest='OpenApiContractTest,ContractRoutesTest'` → passou; `verify -Dit.test=CoordinatorHomeIT` → 12 passaram
 Desvios: o plano técnico (§4) não lista os três totais novos de `CoordinatorHome`; o contrato é a referência (a construção não edita o §4). Os achados opcionais da rodada 1 não foram feitos.
 
+### Correção da entrega
+
+Rodada de correção 2. Causa: produto (visual); os outros dois vermelhos do CI do PR #1100 não são do item (ambiente e teste instável).
+
+- Visual do CI: 544 passaram e 12 falharam (`gestao-faixa-aviso` 1440 claro e escuro; `assinatura-faixa-atraso` e `assinatura-faixa-suspensa` 1440 e 390, claro e escuro; `assinatura-faixa-somente-leitura` 1440 claro e escuro). São o próprio Início do Coordenador com a faixa no topo, mudança pedida pelo item; o filtro `inicio` não os pegava. Referências regeradas — prova: `npm run test:visual:docker -- --update-snapshots -g "faixa-aviso|assinatura-faixa" --workers=2` → 20 passaram, só essas 12 mudaram (uma conferida à vista). CI pegou o que o local não pegou: casos visuais do Início cujo nome não tem `inicio` (achar os casos pela rota `/` em `visual/casos.ts`).
+- Telas que este item pode mudar: as referências do Início incluem também `gestao-faixa-aviso-*` e `assinatura-faixa-{atraso,somente-leitura,suspensa}-*`.
+- `frontend` do CI: 1 falha em 4550, `PortalStates` "sem permissão no 403" (teste instável já aberto, #1102; fora do diff) — prova: `npx vitest run src/features/portal/PortalStates.test.tsx` → 30 passaram.
+- `backend` do CI: `./mvnw -B verify` cortado aos 22 minutos, sem teste vermelho até o corte (`CoordinatorHomeIT` 12/12 em 17,6 s, `OverdueChargesIT` 8/8 em 4 s); nas runs recentes da `dev` o mesmo passo levou até 22 min. Ambiente: nada a corrigir no código, rodar o CI de novo.
+
 ### Rodada 2 — OK — 24/12/2026, estado 8dfab3c2a5e9f2b35f21a95cb7ccc0dc1b37bf12
 
 | Critério | Status | Evidência |
@@ -178,14 +187,38 @@ Comandos:
 
 Achados: nenhum obrigatório. As 4 sugestões da rodada 1 continuam opcionais.
 
+### Rodada 3 — OK — 24/12/2026, estado 0c50dabcf09ba02df6758d53e71663e65e551e84
+
+Confere a "Correção da entrega". Desde o estado da rodada 2 o item só mudou as 12 referências visuais e este arquivo; o resto do diff é a `dev` trazida por merge (#1011).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA2, CA3, CA4, CA5, CA10, R3 | PASSOU | `CoordinatorHomeIT` 12/12, `OverdueChargesIT` 8/8 e 77 testes do item no front |
+| CA6, CA8, CA11 | PASSOU | e2e do spec 6/6, testes da tela e visual |
+| CA7, CA9 | PASSOU | `CoordinatorHomePage.test` |
+| Visual do CI (12 casos) | PASSOU | referências novas batem sem atualizar; 3 abertas à vista (`somente-leitura-1440-claro`, `suspensa-390-escuro`, `gestao-faixa-aviso-1440-escuro`): o Início novo com a faixa no topo |
+
+Comandos:
+- `mvnw test` → 242/242; `verify -Dit.test=CoordinatorHomeIT,OverdueChargesIT` → 20/20
+- `npm run lint`, `typecheck`, `build` → passaram; `test:estrutura` → 965/965
+- `vitest run` dos 4 arquivos do item → 77/77; `vitest related` (CoordinatorHomePage, PaymentCases, OverduePage), em 2 shards → 1733 de 1734 (a falha está em "Instáveis")
+- `e2e:full -- e2e/inicio-coordenador.spec.ts` → 6/6
+- `test:visual:docker -- -g "inicio|faixa-aviso|assinatura-faixa|cobrancas-atrasados" --workers=2`, sem atualizar → 64/64: `inicio`, `inicio-administrador`, `inicio-professor`, `plataforma-inicio`, `portal-inicio-responsavel`, `portal-inicio-em-dia`, `gestao-faixa-aviso`, `assinatura-faixa-{atraso,somente-leitura,suspensa,administrador}`, `cobrancas-atrasados` e `cobrancas-atrasados-{faixa,selecao,envio}` (1440 e 390, claro e escuro) passaram (`visual-docker.sh` em LF só durante a execução, restaurado)
+- Rotas e telas: segue o padrão (`test:estrutura` verde e e2e da tela dentro da moldura)
+
+Instáveis:
+- `NewAnnouncementPage.test.tsx` "CA25: o campo de agendamento só aparece em Agendar..." — estouro de 20 s uma vez no `vitest related`; o arquivo sozinho passou 3 de 3 (30/30, `--maxWorkers=2`). Fora do diff do item.
+
+Achados: nenhum obrigatório. As 4 sugestões da rodada 1 continuam opcionais. Nota para a entrega: o passo `verify` do job `backend` do CI tem teto de 22 minutos e foi cortado no PR #1100; rodar de novo pode cortar outra vez.
+
 ## Entrega
 
 **O que muda:** o Início do Coordenador (RF-INI-01, RN-INI-01 a 03, RN-INA-03). Cartão "Números do mês" com recebido, percentual e previsto; "Previsto para o dia 1º"; pendências clicáveis que abrem a lista já filtrada, com total igual ao da lista; tabela por unidade (alunos ativos, pendências, mês anterior e recebido). Back-end em `home/CoordinatorHome.java`, filtro de "bloqueio em breve" em `billing/OverdueCharges.java`, contrato em `docs/openapi.yaml`, MSW e spec e2e.
 
-**Como foi verificado:** rodada 2 `OK` (estado `8dfab3c`). Testes do item: `CoordinatorHomeIT` 12/12, `OverdueChargesIT` 8/8, 77 unitários do front, `OpenApiContractTest` e `ContractRoutesTest`, e2e `inicio-coordenador.spec.ts` 6/6, visual 44/44 no Docker (`inicio`, `cobrancas-atrasados` e casos vizinhos, 1440 e 390, claro e escuro, sem atualizar referências).
+**Como foi verificado:** rodada 3 `OK` (estado `0c50dab`, depois da correção da entrega: 12 referências visuais novas). Testes do item: `CoordinatorHomeIT` 12/12, `OverdueChargesIT` 8/8, 77 unitários do front, `OpenApiContractTest` e `ContractRoutesTest`, e2e `inicio-coordenador.spec.ts` 6/6, visual 64/64 no Docker (`inicio`, `faixa-aviso`, `assinatura-faixa`, `cobrancas-atrasados` e casos vizinhos, 1440 e 390, claro e escuro, sem atualizar referências). Instável fora do diff, anotado na verificação: `NewAnnouncementPage.test.tsx` "CA25" (estouro de 20 s uma vez, passou isolado 3 de 3).
 
 **Decisões:** as do arquivo do item, seção "Decisões". Ponto que quem revisa precisa saber: o total de cada selo (alunos com termo pendente, cadastro incompleto e e-mail com problema) vem do servidor, distinto por aluno, e não da soma das unidades (achado 1 da rodada 1).
 
 **Limitações e sugestões não feitas:** unidade desativada aparece em "Todas" e não no Início; erro só da prévia derruba a tela inteira (o CA11 aceita); o teste MSW passa com lista vazia; reindentação do `<ul>` em `PaymentCases.tsx`. Referências visuais mostram só a primeira dobra; cartões e "Por unidade" ficam com o teste da tela e o e2e.
 
-**Base:** `origin/dev` trazido por `git merge` (commit `ec50efe6`, #1011), sem conflito. A regressão local não foi rodada de novo aqui: a da verificação vale, e o CI do PR roda sobre a branch já com a base.
+**Base:** `origin/dev` trazido por `git merge` nesta entrega (inclui #1011 e #1101), sem conflito. A regressão local não foi rodada de novo aqui: a da verificação vale, e o CI do PR roda sobre a branch já com a base. Atenção ao CI: o `verify` do job `backend` teve teto de 22 minutos cortado no PR #1100; se cortar de novo, é o mesmo teto (#1101), não o item.
