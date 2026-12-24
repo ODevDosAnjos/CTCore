@@ -22,7 +22,8 @@ export type NotificationType =
   | "SUBSCRIPTION_STATUS_CHANGE"
   | "SUBSCRIPTION_COURTESY_ENDING"
   | "SUBSCRIPTION_PRICE_CHANGE"
-  | "PLATFORM_NOTICE";
+  | "PLATFORM_NOTICE"
+  | "MODALITY_REACTIVATED";
 export interface AppNotification {
   id: string;
   type: NotificationType;

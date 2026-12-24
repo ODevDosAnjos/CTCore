@@ -89,12 +89,19 @@ public class Charges {
     }
 
     /**
+     * RN-INA-01, 02: a cobrança conta para o bloqueio (mensalidade, parcela ou diferença de reajuste em atraso, com meio de pagamento na unidade). Aliases
+     * {@code c}, {@code u} e {@code us} (unit_settings).
+     */
+    public static String blocking() {
+        return "(" + overdue("c", "u") + " and c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and us.payment_account_reference is not null)";
+    }
+
+    /**
      * RF-INI-01 (issue 923): em atraso e com bloqueio entre hoje e hoje + 5, pelas mesmas regras de {@code daysToBlock} dos Atrasos. Aliases {@code c},
      * {@code u}, {@code us} (unit_settings) e {@code os} (organization_settings).
      */
     public static String blockingSoon() {
-        return "(" + overdue("c", "u") + " and c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and us.payment_account_reference is not null and "
-                + BLOCK_DATE + " between " + today("u") + " and " + today("u") + " + 5)";
+        return "(" + blocking() + " and " + BLOCK_DATE + " between " + today("u") + " and " + today("u") + " + 5)";
     }
 
     /** Situação calculada (R2). Aliases {@code c} (cobrança), {@code u} (unidade dela) e {@code p} (pagamento confirmado). */

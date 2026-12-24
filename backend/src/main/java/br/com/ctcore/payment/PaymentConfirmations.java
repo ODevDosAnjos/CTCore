@@ -177,6 +177,7 @@ public class PaymentConfirmations {
                 closeCases(a, chargeId, "SETTLED");
                 after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", chargeId,
                         Map.of("studentName", done.studentName(), "amountCents", done.registered().amountCents())));
+                after.add(() -> payments.notifyReactivated(org, done));
                 // RF-PAG-06 (issue 102, D2): um e-mail por recibo, depois do commit; falha vira FAILED no ReceiptMailer e nunca desfaz o pagamento.
                 String to = payer != null ? payer : done.email();
                 after.add(() -> mailer.send(org, to, done.registered().receipt().code()));

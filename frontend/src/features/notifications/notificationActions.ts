@@ -30,6 +30,7 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
     SUBSCRIPTION_PRICE_CHANGE: hrefOf("subscription"),
     // RF-PNL-08: o aviso importante da plataforma; o texto completo está na faixa do topo do Início.
     PLATFORM_NOTICE: hrefOf("home"),
+    MODALITY_REACTIVATED: student,
   };
   return routes[n.type];
 }
@@ -64,4 +65,5 @@ export const NOTIFICATION_LOOK: Record<NotificationType, { icon: LucideIcon; ton
   SUBSCRIPTION_COURTESY_ENDING: { icon: FileText, tone: "warn" },
   SUBSCRIPTION_PRICE_CHANGE: { icon: FileText, tone: "warn" },
   PLATFORM_NOTICE: { icon: FileText, tone: "warn" },
+  MODALITY_REACTIVATED: { icon: Users, tone: "ok" },
 };

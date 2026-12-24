@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.deactivation.Reactivation;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.notification.NotificationType;
@@ -15,6 +16,7 @@ import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -36,7 +38,7 @@ public class Payments {
     public record Registered(UUID id, UUID chargeId, long amountCents, String method, OffsetDateTime paidAt, UUID registeredBy, String observation,
             Receipt receipt, String receiptEmail) {}
 
-    record Done(Registered registered, String email, UUID unitId, String studentName) {}
+    record Done(Registered registered, String email, UUID unitId, String studentName, List<Reactivation.Line> reactivated) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -45,9 +47,10 @@ public class Payments {
     private final Clock clock;
     private final ReceiptMailer mailer;
     private final Notifications notifications;
+    private final Reactivation reactivation;
 
     public Payments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit, Clock clock, ReceiptMailer mailer,
-            Notifications notifications) {
+            Notifications notifications, Reactivation reactivation) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -55,6 +58,7 @@ public class Payments {
         this.clock = clock;
         this.mailer = mailer;
         this.notifications = notifications;
+        this.reactivation = reactivation;
     }
 
     public Registered register(AccountPrincipal who, UUID chargeId, Input in, String ip) {
@@ -118,7 +122,14 @@ public class Payments {
                 + "left join guardian g on g.id = c.payer_guardian_id left join account ga on ga.id = g.account_id where c.id = :id")
                 .param("id", chargeId).query(String.class).optional().orElse(null);
         return new Done(new Registered(paymentId, chargeId, amount, method, paidAt, by, observation, new Receipt(number, code), "NOT_REQUESTED"), to, unit,
-                jdbc.sql("select name from student where id = :id").param("id", student).query(String.class).single());
+                jdbc.sql("select name from student where id = :id").param("id", student).query(String.class).single(),
+                // RN-INA-05: ponto único dos três caminhos (balcão, comprovante e online); roda na transação do pagamento, com a cobrança já paga.
+                reactivation.apply(org, student, actor));
+    }
+
+    /** Depois do commit: avisos da reativação (RN-INA-05, 10). */
+    void notifyReactivated(UUID org, Done done) {
+        reactivation.notify(org, done.reactivated());
     }
 
     /** Depois do commit: notificação (nunca desfaz o pagamento) e, se pedido, o e-mail do recibo. */
@@ -127,6 +138,7 @@ public class Payments {
         // RN-NOT-04: depois do commit; a notificação nunca desfaz o pagamento (falha engolida em publish).
         notifications.publish(who.organizationId(), done.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", r.chargeId(),
                 Map.of("studentName", done.studentName(), "amountCents", r.amountCents()));
+        notifyReactivated(who.organizationId(), done);
         if (!send) return r;
         String status = mailer.send(who.organizationId(), done.email(), r.receipt().code());
         return new Registered(r.id(), r.chargeId(), r.amountCents(), r.method(), r.paidAt(), r.registeredBy(), r.observation(), r.receipt(), status);

@@ -334,8 +334,7 @@ public class Enrollments {
                 + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                 + "join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
                 + "join organization_settings os on os.organization_id = c.organization_id "
-                + "where c.organization_id = :org and c.student_id = :s and c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') "
-                + "and c.enrollment_modality_id is not null and us.payment_account_reference is not null and " + Charges.overdue("c", "u")
+                + "where c.organization_id = :org and c.student_id = :s and c.enrollment_modality_id is not null and " + Charges.blocking()
                 + " group by c.enrollment_modality_id").param("org", org).param("s", studentId).param("now", OffsetDateTime.now(clock))
                 .query((rs, n) -> out.put(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class))).list();
         return out;

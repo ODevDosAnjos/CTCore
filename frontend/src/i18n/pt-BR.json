@@ -1507,6 +1507,8 @@
           "student_graduation_corrected": "Graduação Corrigida",
           "student_modality_added": "Modalidade Adicionada",
           "student_modality_ended": "Modalidade Encerrada",
+          "student_modality_blocked": "Modalidade Bloqueada por Atraso",
+          "student_modality_reactivated": "Modalidade Reativada",
           "student_modality_transferred": "Modalidade Transferida",
           "student_class_changed": "Turma Trocada",
           "student_plan_changed": "Plano Trocado",
@@ -6017,6 +6019,10 @@
       "PAYMENT_UNMATCHED": {
         "title": "Pagamento sem Baixa",
         "text": "O pagamento de {{amount}} de {{studentName}} foi recebido, mas não deu baixa na cobrança."
+      },
+      "MODALITY_REACTIVATED": {
+        "title": "Modalidade Reativada",
+        "text": "O pagamento reativou a modalidade de {{studentName}}."
       },
       "MP_DISCONNECTED": {
         "title": "Pagamentos Desconectados",
