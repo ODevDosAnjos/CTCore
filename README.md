@@ -101,7 +101,7 @@ O workflow `CI` (`.github/workflows/ci.yml`) roda em todo PR para `dev` e `main`
 | `image-backend` e `image-frontend` | a pasta muda | constroem as imagens (sem enviar), para o Dockerfile não quebrar sem ninguém ver |
 | `security` | sempre | gitleaks (segredos no histórico do PR; falso positivo só por impressão digital em `.gitleaksignore`, com o motivo) e OSV-Scanner (dependências Maven e npm com severidade alta, crítica ou sem nota; filtro em `infra/scripts/osv-high.sh`, provado por `osv-high.test.sh` no próprio job) |
 
-Cada job tem limite de tempo (`timeout-minutes`, logo após `runs-on`): `changes` e `ci-gate` 5 min; `security` 10 min; `frontend` 15 min; `e2e` 25 min; `image-backend` e `image-frontend` 20 min; `backend` 27 min (o passo do `verify` tem 22); `visual` 40 min por parte; em `publish.yml`, `changes` 10 min e `image` 20 min. Se um job passar a estourar, ajuste o `timeout-minutes` dele em `.github/workflows/ci.yml` ou `.github/workflows/publish.yml`.
+Cada job tem limite de tempo (`timeout-minutes`, logo após `runs-on`): `changes` e `ci-gate` 5 min; `security` 10 min; `frontend` 15 min; `e2e` 25 min; `image-backend` e `image-frontend` 20 min; `backend` 40 min (o passo do `verify` tem 35); `visual` 40 min por parte; em `publish.yml`, `changes` 10 min e `image` 20 min. Se um job passar a estourar, ajuste o `timeout-minutes` dele em `.github/workflows/ci.yml` ou `.github/workflows/publish.yml`.
 
 `docs/openapi.yaml`, `.github/` e `infra/scripts/changed-areas*` contam como mudança do back-end e do front-end; no PR para `main` rodam todas. A seleção é de `infra/scripts/changed-areas.sh` (prova local: `bash infra/scripts/changed-areas.test.sh`).
 
