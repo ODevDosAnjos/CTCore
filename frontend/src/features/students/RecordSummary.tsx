@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatPhone } from "@/components/fields/masks";
 import { RecordField, RecordFields, RecordSection } from "@/components/record/RecordSection";
-import { StatusBadge } from "@/components/ui/badge";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import type { ChargeList } from "@/features/charges/types";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { ActiveBenefits } from "./ActiveBenefits";
 import { CopyInviteLink } from "./CopyInviteLink";
 import { isOverdue } from "./StudentFinancialTab";
+import { isOpen, ModalitySituation } from "./modalitySituation";
 import type { EnrollmentModality, StudentRecord } from "./types";
 import type { useStudentBenefits } from "./useStudentRecord";
 
@@ -56,7 +56,7 @@ export function RecordSummary({
   canManage?: boolean;
   onChanged?: () => void;
 }) {
-  const active = (modalities ?? []).filter((m) => m.status === "ACTIVE");
+  const open = (modalities ?? []).filter(isOpen);
   const { t } = useTranslation();
   const k = "students.record.summary.";
   const a = record.address;
@@ -69,7 +69,7 @@ export function RecordSummary({
     <div className="flex flex-col gap-4">
       {modalities && (
         <RecordSection title={t(`${k}modalities`)}>
-          {active.length === 0 ? (
+          {open.length === 0 ? (
             <p className="text-muted-foreground">{t(`${k}noModalities`)}</p>
           ) : (
             <table className="w-full text-left text-sm">
@@ -81,7 +81,7 @@ export function RecordSummary({
                 </tr>
               </thead>
               <tbody>
-                {active.map((m) => (
+                {open.map((m) => (
                   <tr key={m.id} className="border-t border-divider">
                     <td className="py-2 pr-2">
                       <ModalityDot name={m.modality.name} />
@@ -90,7 +90,9 @@ export function RecordSummary({
                       {m.primaryClass.name} · {m.unit.name}
                     </td>
                     <td className="py-2">
-                      <StatusBadge status="ACTIVE" label={t(`${k}active`)} />
+                      <span className="flex flex-col items-start gap-1">
+                        <ModalitySituation row={m} />
+                      </span>
                     </td>
                   </tr>
                 ))}

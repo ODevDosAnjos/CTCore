@@ -25,7 +25,7 @@ public interface UnitDeactivationBlockers {
 
         @Override
         public int activeStudents(UUID unitId) {
-            return jdbc.sql("select count(distinct student_id) from enrollment_modality where unit_id = :id and status = 'ACTIVE'")
+            return jdbc.sql("select count(distinct student_id) from enrollment_modality where unit_id = :id and status <> 'ENDED'")
                     .param("id", unitId).query(Integer.class).single();
         }
 

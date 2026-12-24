@@ -11,6 +11,7 @@ import { GrantBenefitDialog } from "@/features/benefits/GrantBenefitDialog";
 import { ChangeClassDialog } from "./ChangeClassDialog";
 import { ChangePlanDialog } from "./ChangePlanDialog";
 import { EndModalityDialog } from "./EndModalityDialog";
+import { isOpen, ModalitySituation } from "./modalitySituation";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
 import { TransferDialog } from "./TransferDialog";
 import type { useEnrollment } from "./useStudentRecord";
@@ -47,21 +48,22 @@ function Plan({ row }: { row: EnrollmentModality }) {
 function Situation({ row }: { row: EnrollmentModality }) {
   const { t } = useTranslation();
   const k = "students.record.enrollment.";
-  const active = row.status === "ACTIVE";
+  const open = isOpen(row);
   return (
     <span className="flex flex-col items-start gap-1">
-      <StatusBadge status={active ? "ACTIVE" : "ENDED"} label={t(active ? `${k}active` : `${k}ended`)} />
-      {active && row.closureRequestedAt && <StatusBadge status="PENDING" label={t(`${k}closureRequested`)} />}
-      {active && !row.canEdit && <span className="text-sm text-muted-foreground">{t(`${k}readOnly`)}</span>}
+      <ModalitySituation row={row} />
+      {open && row.closureRequestedAt && <StatusBadge status="PENDING" label={t(`${k}closureRequested`)} />}
+      {open && !row.canEdit && <span className="text-sm text-muted-foreground">{t(`${k}readOnly`)}</span>}
     </span>
   );
 }
 
-// Ações da modalidade no "⋯" (issue 901); encerrada ou só de leitura não tem menu.
+// Ações da modalidade no "⋯" (issue 901); encerrada ou só de leitura não tem menu, e a bloqueada só encerra (RN-INA-04).
 function Actions({ row, onAction, canGrant }: { row: EnrollmentModality; onAction: (a: Action) => void; canGrant: boolean }) {
   const { t } = useTranslation();
-  if (row.status !== "ACTIVE" || !row.canEdit) return null;
-  const kinds: Action["kind"][] = canGrant ? ["class", "plan", "benefit", "transfer", "end"] : ["class", "plan", "transfer", "end"];
+  if (!isOpen(row) || !row.canEdit) return null;
+  const all: Action["kind"][] = canGrant ? ["class", "plan", "benefit", "transfer", "end"] : ["class", "plan", "transfer", "end"];
+  const kinds: Action["kind"][] = row.status === "ACTIVE" ? all : ["end"];
   return (
     <RowMenu
       always
@@ -82,9 +84,9 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
   if (status === "forbidden") return <ForbiddenState />;
   if (status === "error" || status === "notFound" || !data) return <ErrorState onRetry={reload} />;
   if (data.modalities.length === 0) return <EmptyState title={t("students.record.enrollment.emptyTitle")} text={t("students.record.enrollment.emptyText")} action={<NewEnrollmentLink studentId={studentId} />} />;
-  const activeCount = data.modalities.filter((m) => m.status === "ACTIVE").length;
+  const openCount = data.modalities.filter(isOpen).length;
   // D6: "Adicionar modalidade" some para quem só lê; ex-aluno sempre pode recomeçar pelo assistente.
-  const canAdd = data.status === "FORMER" || data.modalities.some((m) => m.status === "ACTIVE" && m.canEdit);
+  const canAdd = data.status === "FORMER" || data.modalities.some((m) => isOpen(m) && m.canEdit);
   const done = () => {
     if (action && action.kind !== "benefit") toast.success(t(`students.record.enrollment.toast.${action.kind}`));
     reload();
@@ -112,7 +114,7 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
       <div className="flex flex-col gap-4">
         {canAdd && (
           <div className="flex justify-end">
-            <NewEnrollmentLink studentId={studentId} label={t("students.record.enrollment.add")} disabled={activeCount >= MAX_ACTIVE} />
+            <NewEnrollmentLink studentId={studentId} label={t("students.record.enrollment.add")} disabled={openCount >= MAX_ACTIVE} />
           </div>
         )}
         {narrow ? (
@@ -155,13 +157,13 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
         />
       )}
       {action?.kind === "transfer" && <TransferDialog {...props} row={action.row} />}
-      {action?.kind === "end" && <EndModalityDialog {...props} studentName={studentName} row={action.row} others={data.modalities.filter((m) => m.status === "ACTIVE" && m.id !== action.row.id).map((m) => m.modality.name)} />}
+      {action?.kind === "end" && <EndModalityDialog {...props} studentName={studentName} row={action.row} others={data.modalities.filter((m) => isOpen(m) && m.id !== action.row.id).map((m) => m.modality.name)} />}
     </>
   );
 }
 
-// "Adicionar modalidade" (D6): há vaga (até 10 ativas) e a pessoa pode, ou ainda não há modalidade, ou o aluno é ex-aluno e recomeça pelo assistente.
+// "Adicionar modalidade" (D6): há vaga (até 10 em aberto) e a pessoa pode, ou ainda não há modalidade, ou o aluno é ex-aluno e recomeça pelo assistente.
 export function canAddModality(data: Enrollment): boolean {
-  const active = data.modalities.filter((m) => m.status === "ACTIVE");
-  return active.length < MAX_ACTIVE && (data.modalities.length === 0 || data.status === "FORMER" || active.some((m) => m.canEdit));
+  const open = data.modalities.filter(isOpen);
+  return open.length < MAX_ACTIVE && (data.modalities.length === 0 || data.status === "FORMER" || open.some((m) => m.canEdit));
 }

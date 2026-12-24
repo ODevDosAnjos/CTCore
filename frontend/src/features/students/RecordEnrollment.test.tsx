@@ -59,6 +59,16 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(await screen.findByRole("dialog", { name: /^Conceder benefício em Jiu-Jitsu$/i })).toBeInTheDocument();
   });
 
+  it("RN-INA-04: a modalidade bloqueada mostra Bloqueada, segue em aberto e só oferece Encerrar; a ativa em atraso mostra Bloqueia em", async () => {
+    const user = userEvent.setup();
+    show(result("ready", enrollmentOf([modalityRow({ status: "BLOCKED_OVERDUE" }), modalityRow({ id: "m2", modality: { id: "mod2", name: "Judô" }, blocksOn: "2027-01-10" })])), true);
+    expect(screen.getByText("Bloqueada")).toBeInTheDocument();
+    expect(screen.getByText("Ativa")).toBeInTheDocument();
+    expect(screen.getByText("Bloqueia em 10/01/2027")).toBeInTheDocument();
+    await openMenu(user);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Encerrar"]);
+  });
+
   it("CA1: encerrar a modalidade mostra o aviso de sucesso", async () => {
     const user = userEvent.setup();
     server.use(

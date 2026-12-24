@@ -84,13 +84,14 @@ export interface StudentInput {
 
 // Espelha StudentRow e StudentList do OpenAPI (RF-ALU-01). CPF, e-mail, telefone, endereço e emergência nunca vêm na lista.
 export type StudentSeal = "INCOMPLETE_REGISTRATION" | "EMAIL_PROBLEM" | "BIRTHDAY_TODAY" | "NEW" | "SCHOLARSHIP" | "TERM_PENDING";
-export type EnrollmentStatus = "NONE" | "ACTIVE" | "FORMER";
-// Modalidade ativa na linha da lista (StudentRowModality); level é a faixa atual (issue 899), nula sem graduação ou com a graduação desligada.
+export type EnrollmentStatus = "NONE" | "ACTIVE" | "INACTIVE" | "FORMER";
+// Modalidade não encerrada na linha da lista (StudentRowModality); level é a faixa atual (issue 899), nula sem graduação ou com a graduação desligada.
 export interface StudentRowModality {
   id: string;
   unit: { id: string; name: string };
   modality: { id: string; name: string };
   primaryClass: { id: string; name: string };
+  blocked: boolean;
   level: { id: string; name: string; color: string; secondaryColor: string | null; degree: number } | null;
 }
 // Lista simples de turma ou aula (StudentSimple): sem CPF, contato, valores nem selos.
@@ -124,7 +125,7 @@ export interface StudentList {
   page: number;
   size: number;
   total: number;
-  counts: { active: number; former: number; overdue: number };
+  counts: { active: number; former: number; overdue: number; blocked: number };
 }
 
 // Espelha StudentRecord e StudentHistoryEntry do OpenAPI (RF-ALU-03). Na ficha reduzida do Professor faltam birthDate, seals, cpf, address e, nos responsáveis, financial e access.
@@ -202,7 +203,9 @@ export interface EnrollmentModality {
   plan: EnrollmentNamed;
   nextPlan: EnrollmentNamed | null;
   dueDay: number;
-  status: "ACTIVE" | "ENDED";
+  status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED";
+  /** RN-INA-01: dia em que o atraso bloqueia a modalidade ativa; nulo sem atraso. */
+  blocksOn: string | null;
   startedAt: string;
   endedAt: string | null;
   canEdit: boolean;

@@ -125,7 +125,7 @@ public class PortalAccountDeletion {
     private Organization situation(UUID org, UUID account) {
         String name = jdbc.sql("select name from organization where id = :org").param("org", org).query(String.class).single();
         boolean active = jdbc.sql("select exists (select 1 from student s join enrollment_modality em on em.organization_id = s.organization_id and em.student_id = s.id "
-                + "and em.status = 'ACTIVE' where " + PortalShell.LINKED + ")").param("org", org).param("acc", account).query(Boolean.class).single();
+                + "and em.status <> 'ENDED' where " + PortalShell.LINKED + ")").param("org", org).param("acc", account).query(Boolean.class).single();
         long debt = jdbc.sql("select coalesce(sum(c.amount_cents), 0) from charge c where c.organization_id = :org and c.status in ('OPEN', 'IN_REVIEW') "
                 + "and c.student_id in (select s.id from student s where " + PortalShell.LINKED + ")").param("org", org).param("acc", account).query(Long.class).single();
         Open open = jdbc.sql("select requested_at, due_at from account_deletion_request where organization_id = :org and account_id = :acc and status = 'OPEN'")

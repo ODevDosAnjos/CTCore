@@ -36,8 +36,8 @@ const student = (over: Partial<StudentRow>): StudentRow => ({
   modalities: [],
   ...over,
 });
-const bjj = { id: "mod1", unit: { id: "u1", name: "Centro" }, modality: { id: "m1", name: "Jiu-Jitsu" }, primaryClass: { id: "k1", name: "Turma Noite" }, level: null };
-const judo = { id: "mod2", unit: { id: "u2", name: "Norte" }, modality: { id: "m3", name: "Judô" }, primaryClass: { id: "k2", name: "Turma Manhã" }, level: null };
+const bjj = { id: "mod1", unit: { id: "u1", name: "Centro" }, modality: { id: "m1", name: "Jiu-Jitsu" }, primaryClass: { id: "k1", name: "Turma Noite" }, blocked: false, level: null };
+const judo = { id: "mod2", unit: { id: "u2", name: "Norte" }, modality: { id: "m3", name: "Judô" }, primaryClass: { id: "k2", name: "Turma Manhã" }, blocked: false, level: null };
 const all = [student({ seals: ["INCOMPLETE_REGISTRATION", "BIRTHDAY_TODAY"], status: "ACTIVE", modalities: [bjj, judo] }), student({ id: "s2", name: "João Pereira", birthDate: "1990-03-10", age: 36, minor: false, ageRange: null, registeredUnit: { id: "u2", name: "Norte" } })];
 
 let calls: URLSearchParams[];
@@ -59,7 +59,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
       if (list) return list();
       const q = (p.get("q") ?? "").toLowerCase();
       const items = all.filter((s) => s.name.toLowerCase().includes(q));
-      return HttpResponse.json({ items, page: 1, size: 25, total: items.length, counts: { active: 3, former: 1, overdue: 2 } });
+      return HttpResponse.json({ items, page: 1, size: 25, total: items.length, counts: { active: 3, former: 1, overdue: 2, blocked: 1 } });
     }),
   );
   return render(
@@ -445,11 +445,22 @@ describe("StudentsPage", () => {
     setup();
     await screen.findByText("Ana Souza");
     const dialog = await openFilters(user);
-    expect(within(dialog).getAllByRole("radio").map((b) => b.closest("label")!.textContent)).toEqual(["Ativos 3", "Em Atraso 2", "Ex-alunos 1"]);
+    expect(within(dialog).getAllByRole("radio").map((b) => b.closest("label")!.textContent)).toEqual(["Ativos 3", "Em Atraso 2", "Bloqueados 1", "Ex-alunos 1"]);
     await user.click(within(dialog).getByRole("radio", { name: /^Ativos/ }));
     await user.click(within(dialog).getByRole("radio", { name: /^Em Atraso/ }));
     await waitFor(() => expect(calls.at(-1)!.get("financial")).toBe("OVERDUE"));
     expect(calls.at(-1)!.get("status")).toBeNull();
+  });
+
+  it("RF-INA-01: o filtro Bloqueados vai em status=BLOCKED; a linha mostra Inativo e marca a modalidade bloqueada", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", () => HttpResponse.json({ items: [student({ status: "INACTIVE", modalities: [{ ...bjj, blocked: true }] })], page: 1, size: 25, total: 1, counts: { active: 0, former: 0, overdue: 0, blocked: 1 } }));
+    const row = (await screen.findByText("Ana Souza")).closest("tr")!;
+    expect(within(row).getByText("Inativo")).toBeInTheDocument();
+    expect(within(row).getByText("Bloqueada")).toHaveAttribute("data-tone", "danger");
+    const dialog = await openFilters(user);
+    await user.click(within(dialog).getByRole("radio", { name: /^Bloqueados/ }));
+    await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("BLOCKED"));
   });
 
   it("#465 CA1: sem subtítulo nem contagem (antes e depois da resposta), sem Exportar CSV e Nova matrícula", async () => {
@@ -457,7 +468,7 @@ describe("StudentsPage", () => {
     const gate = new Promise<void>((r) => (release = r));
     setup("COORDINATOR", async () => {
       await gate;
-      return HttpResponse.json({ items: all, page: 1, size: 25, total: 2, counts: { active: 3, former: 1, overdue: 2 } });
+      return HttpResponse.json({ items: all, page: 1, size: 25, total: 2, counts: { active: 3, former: 1, overdue: 2, blocked: 1 } });
     });
     await ready();
     expect(screen.queryByText(/ficha por pessoa|carregando…/)).toBeNull();

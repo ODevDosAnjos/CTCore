@@ -257,14 +257,14 @@ public class TrainingClasses {
     /** RN-TUR-03: os primeiros alunos (por nome) que têm a turma como principal, com a modalidade. Roda na transação da organização. */
     List<Blocker> primaryStudentList(UUID classId, int limit) {
         return jdbc.sql("select s.id, s.name, md.name from enrollment_modality m join student s on s.organization_id = m.organization_id and s.id = m.student_id "
-                + "join modality md on md.id = m.modality_id where m.primary_class_id = :class and m.status = 'ACTIVE' order by s.name_key, s.name, s.id limit :limit")
+                + "join modality md on md.id = m.modality_id where m.primary_class_id = :class and m.status <> 'ENDED' order by s.name_key, s.name, s.id limit :limit")
                 .param("class", classId).param("limit", limit)
                 .query((rs, n) -> new Blocker(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3))).list();
     }
 
     /** Alunos ativos que têm esta turma como principal (RN-TUR-03). */
     int primaryStudents(UUID classId) {
-        return jdbc.sql("select count(*) from enrollment_modality where primary_class_id = :class and status = 'ACTIVE'")
+        return jdbc.sql("select count(*) from enrollment_modality where primary_class_id = :class and status <> 'ENDED'")
                 .param("class", classId).query(Integer.class).single();
     }
 

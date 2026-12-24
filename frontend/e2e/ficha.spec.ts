@@ -111,3 +111,32 @@ test("Ficha do aluno: benefícios ativos e aba Matrícula com ações no ⋯, a 
     expect(await violations(page)).toEqual([]);
   }
 });
+
+// Issue 109 (RF-INA-01): a situação de cada modalidade e o "Bloqueia em" no cabeçalho, no Resumo e na Matrícula.
+test("Ficha do aluno: modalidade bloqueada e Bloqueia em, a 360 px nos dois temas", async ({ page, msw }) => {
+  const row = (id: string, name: string, over: object) => ({
+    id, unit: { id: "u1", name: "Centro" }, modality: { id: `md-${id}`, name }, primaryClass: { id: "k1", name: "Turma Noite" }, otherClasses: [], plan: { id: "p1", name: "Plano Mensal" },
+    nextPlan: null, dueDay: 5, status: "ACTIVE", blocksOn: null, startedAt: "2026-01-10T12:00:00Z", endedAt: null, canEdit: true, closureRequestedAt: null, ...over,
+  });
+  await entrar(page);
+  await msw.override({
+    method: "get",
+    path: `/students/${ADULTO}/enrollment`,
+    status: 200,
+    body: { id: "e1", status: "ACTIVE", enrolledAt: "2026-01-10T12:00:00Z", reopenedAt: null, modalities: [row("m1", "Jiu-Jitsu", { blocksOn: "2027-01-10" }), row("m2", "Judô", { status: "BLOCKED_OVERDUE" })] },
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await abrir(page, `/alunos/${ADULTO}`);
+  const main = page.getByRole("main");
+  await expect(main.getByText("Jiu-Jitsu: Bloqueia em 10/01/2027")).toBeVisible();
+  await expect(main.getByText("Judô: Bloqueada")).toBeVisible();
+  await expect(main.getByText("Bloqueia em 10/01/2027", { exact: true })).toBeVisible();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+    expect(await violations(page)).toEqual([]);
+  }
+  await main.getByRole("tab", { name: "Matrícula" }).click();
+  await main.getByRole("button", { name: /^Ações de Judô, / }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Encerrar"]);
+});

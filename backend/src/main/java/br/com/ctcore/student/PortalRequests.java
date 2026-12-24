@@ -173,7 +173,7 @@ public class PortalRequests {
             List<Offer> offers = jdbc.sql("select u.id, u.name, md.id, md.name from unit u join unit_modality um on um.organization_id = u.organization_id and um.unit_id = u.id and um.offered "
                     + "join organization_modality om on om.organization_id = u.organization_id and om.modality_id = um.modality_id and om.active "
                     + "join modality md on md.id = um.modality_id where u.organization_id = :org and u.active "
-                    + "and not exists (select 1 from enrollment_modality em where em.organization_id = u.organization_id and em.student_id = :s and em.status = 'ACTIVE' "
+                    + "and not exists (select 1 from enrollment_modality em where em.organization_id = u.organization_id and em.student_id = :s and em.status <> 'ENDED' "
                     + "and em.modality_id = md.id) order by u.name, md.name, u.id")
                     .param("org", org).param("s", studentId)
                     .query((rs, n) -> new Offer(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class), rs.getString(4))).list();
@@ -217,7 +217,7 @@ public class PortalRequests {
                             .param("m", in.targetModalityId()).query(Long.class).single() > 0;
                     if (!offered) throw new ApiValidationException("targetModalityId", "modalidade inativa ou não oferecida pela unidade");
                     requireEnabled(in.kind(), in.targetUnitId());
-                    boolean has = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE' and modality_id = :m")
+                    boolean has = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status <> 'ENDED' and modality_id = :m")
                             .param("org", org).param("s", studentId).param("m", in.targetModalityId()).query(Long.class).single() > 0;
                     if (has) throw new ApiValidationException("targetModalityId", "o aluno já tem esta modalidade ativa");
                     unitId = targetUnit = in.targetUnitId();
