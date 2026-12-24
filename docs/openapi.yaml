@@ -2064,11 +2064,12 @@ paths:
       description: |
         Devolve, sem gravar nada, as mensalidades que nascem no próximo dia 1º (`referenceMonth`: o mês seguinte ao corrente, no fuso da unidade),
         todas com vencimento no dia da unidade (RN-COB-01): a quantidade e o total, cada linha com aluno, modalidade, plano, desconto e valor final;
-        o total das mensalidades (não canceladas) do mês corrente, para a diferença; e quem não será cobrado, com o motivo (`reason`). Sem escolha
-        de período. Unidade fora do alcance: prévia vazia.
+        o total das mensalidades (não canceladas) do mês corrente, para a diferença; e quem não será cobrado, com o motivo (`reason`): benefício
+        integral, encerramento solicitado ou modalidade encerrada no mês corrente sem nova matrícula ativa nela. Sem escolha de período. Sem `unitId`:
+        todas as unidades ativas ao alcance, com os dias de vencimento iguais somados. Unidade fora do alcance: prévia vazia.
       security: [{ sessionCookie: [] }]
       parameters:
-        - { name: unitId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
       responses:
         '200':
           description: A prévia.
@@ -7419,12 +7420,13 @@ components:
         referenceMonth: { type: string, format: date }
     GenerationPreviewLine:
       type: object
-      required: [studentId, student, modalityRowId, modality, plan, discountCents, amountCents, referenceMonth, adjustable]
+      required: [studentId, student, modalityRowId, modality, unit, plan, discountCents, amountCents, referenceMonth, adjustable]
       properties:
         studentId: { type: string, format: uuid }
         student: { type: string }
         modalityRowId: { type: string, format: uuid }
         modality: { type: string }
+        unit: { type: string, description: Nome da unidade. }
         plan: { type: string }
         discountCents: { type: integer, format: int64 }
         amountCents: { type: integer, format: int64 }
@@ -7445,22 +7447,23 @@ components:
               generatesOn: { type: string, format: date, description: 'O dia 1º do mês de referência (RN-COB-02).' }
               count: { type: integer }
               totalCents: { type: integer, format: int64 }
-              previousTotalCents: { type: integer, format: int64, description: 'Mensalidades (não canceladas) da unidade do mês corrente; o mesmo que previousMonthTotalCents.' }
+              previousTotalCents: { type: integer, format: int64, description: 'Mensalidades (não canceladas) do mês corrente das unidades que vencem neste dia.' }
               lines: { type: array, items: { $ref: '#/components/schemas/GenerationPreviewLine' } }
         count: { type: integer }
         totalCents: { type: integer, format: int64 }
-        previousMonthTotalCents: { type: integer, format: int64, description: 'Mensalidades (não canceladas) da unidade do mês corrente (o anterior ao mostrado).' }
+        previousMonthTotalCents: { type: integer, format: int64, description: 'Mensalidades (não canceladas) do mês corrente (o anterior ao mostrado) das unidades consultadas.' }
         skipped:
           type: array
           items:
             type: object
-            required: [studentId, student, modality, referenceMonth, reason]
+            required: [studentId, student, modality, unit, referenceMonth, reason]
             properties:
               studentId: { type: string, format: uuid }
               student: { type: string }
               modality: { type: string }
+              unit: { type: string }
               referenceMonth: { type: string, format: date }
-              reason: { type: string, description: "Motivo de não ser cobrado. Conhecidos: FULL_BENEFIT, OVERDUE_BLOCK, END_REQUESTED, MODALITY_ENDED. Valor novo deve ser tratado como \"Não será cobrado\"." }
+              reason: { type: string, description: "Motivo de não ser cobrado. Conhecidos: FULL_BENEFIT, END_REQUESTED, MODALITY_ENDED. Valor novo deve ser tratado como \"Não será cobrado\"." }
     DailyReceiptsPerson:
       type: object
       required: [id, name]

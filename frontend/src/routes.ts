@@ -120,13 +120,15 @@ export const routes: AppRoute[] = [
   m("trialClasses", "/aulas-experimentais", "TRIAL_CLASSES", "operation", "Ticket", "off"),
 
   m("collections", "/cobrancas", "COLLECTIONS", "finance", "Wallet"),
+  // RF-COB-03 (issue 915): a prévia da geração, com o nome novo; o endereço antigo leva a ele.
+  m("upcomingCharges", "/cobrancas/proximas-mensalidades", "COLLECTIONS", "finance", "CalendarClock"),
   m("overdue", "/cobrancas/atrasados", "COLLECTIONS", "finance", "ClockAlert"),
   m("dailyReceipts", "/cobrancas/recebimentos", "COLLECTIONS", "finance", "Receipt"),
   // RF-CPG-02 (issues 793 e 795): Financeiro › Contas a Pagar.
   m("payables", "/contas-a-pagar", "COLLECTIONS", "finance", "FileText"),
   sub("chargePanel", "/cobrancas/:id", "collections", "COLLECTIONS", { parent: "collections" }),
   sub("chargeRenegotiate", "/cobrancas/:id/renegociar", "collections", "COLLECTIONS", { trail: "charges.renegotiate.title" }),
-  sub("chargePreview", "/cobrancas/previa", "collections", "COLLECTIONS"),
+  sub("chargePreview", "/cobrancas/previa", "upcomingCharges", "COLLECTIONS", { redirect: "/cobrancas/proximas-mensalidades" }),
   sub("paymentProofs", "/cobrancas/conferencia", "collections", "COLLECTIONS"),
   m("plans", "/planos", "PLANS", "finance", "Layers"),
   sub("planPanel", "/planos/:id", "plans", "PLANS", { parent: "plans" }),

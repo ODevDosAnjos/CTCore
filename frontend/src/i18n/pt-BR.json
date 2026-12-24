@@ -466,6 +466,7 @@
       "graduation": "faixa, faixas, cinto, nível, grau, graduar, exame",
       "collections": "cobrança, cobranças, mensalidade, mensalidades, pagamento, financeiro, fatura",
       "overdue": "atraso, atrasos, inadimplência, devedores, vencidas",
+      "upcomingCharges": "próximas mensalidades, prévia da geração, previsto, dia 1º",
       "dailyReceipts": "recebimento, recebimentos, caixa, recibo, pagamentos do dia",
       "payables": "contas a pagar, conta, contas, despesa, despesas, aluguel, fornecedor",
       "plans": "plano, planos, preço, valor",
@@ -3396,6 +3397,7 @@
       "administrators": "Administradores",
       "collections": "Cobranças",
       "overdue": "Atrasos",
+      "upcomingCharges": "Próximas Mensalidades",
       "dailyReceipts": "Recebimentos",
       "payables": "Contas a Pagar",
       "plans": "Planos",
@@ -4845,50 +4847,37 @@
       }
     },
     "preview": {
-      "title": "Prévia da Geração",
-      "unit": "Unidade",
-      "chooseUnit": "Escolha uma Unidade",
-      "pickUnit": "Escolha uma Unidade",
-      "pickUnitText": "A prévia é feita por unidade. Escolha uma na lista acima.",
-      "birth": "Nascem em 1º de {{month}}, com vencimento no dia da unidade.",
-      "empty": "Nada a gerar em 1º de {{month}}",
+      "title": "Próximas Mensalidades",
+      "empty": "Nada a gerar no próximo dia 1º",
       "emptyText": "Quando houver mensalidades para o próximo mês, elas aparecem aqui antes do dia 1º.",
       "total": "Total Previsto",
       "diffNote": "{{diff}} em relação a {{month}}",
       "sameAs": "igual a {{month}}",
       "same": "igual",
       "count": "Mensalidades",
-      "skippedNote_one": "{{count}} aluno não será cobrado",
-      "skippedNote_other": "{{count}} alunos não serão cobrados",
-      "allCharged": "todos serão cobrados",
-      "byDay": "Por Dia de Vencimento",
+      "skipped": "Não Serão Cobrados",
       "columns": {
         "due": "Vencimento",
         "count": "Mensalidades",
         "total": "Total",
-        "diff": "Diferença para {{month}}",
+        "diff": "Diferença",
         "actions": "Ações",
         "student": "Aluno",
-        "plan": "Modalidade · Plano",
-        "discount": "Desconto",
-        "amount": "Valor"
-      },
-      "dayLabel": "Dia {{day}} · gera em {{date}}",
-      "cardLine": "{{count}} mensalidades · {{total}}",
-      "diffFor": "Diferença para {{month}}: {{diff}}",
-      "viewStudents": "Ver Alunos",
-      "viewStudentsDay": "Ver alunos do dia {{day}}",
-      "discount": "desconto de {{amount}}",
-      "skipped": "Quem Não Será Cobrado e por Quê",
-      "skippedColumns": {
-        "student": "Aluno",
+        "unit": "Unidade",
         "modality": "Modalidade",
+        "plan": "Plano",
+        "discount": "Desconto",
+        "amount": "Valor",
         "reason": "Motivo"
       },
-      "note": "Para ajustar um aluno antes da geração (aplicar benefício ou cancelar a mensalidade), abra “Ver alunos”.",
+      "dayChip": "Dia {{day}}",
+      "cardLine": "{{count}} mensalidades · {{total}}",
+      "diffFor": "Diferença: {{diff}}",
+      "discount": "desconto de {{amount}}",
+      "actionsFor": "Ações de {{student}}",
+      "searchStudent": "Buscar aluno",
       "reasons": {
-        "FULL_BENEFIT": "Bolsa de 100%",
-        "OVERDUE_BLOCK": "Modalidade Bloqueada por Atraso",
+        "FULL_BENEFIT": "Benefício Integral",
         "END_REQUESTED": "Encerramento Solicitado",
         "MODALITY_ENDED": "Modalidade Encerrada",
         "OTHER": "Não Será Cobrado"
@@ -4896,15 +4885,13 @@
       "cancel": {
         "title": "Cancelar Mensalidade",
         "done": "Mensalidade cancelada.",
-        "open": "Cancelar mensalidade de {{student}}",
         "summary": "{{student}} · {{modality}} · {{amount}}",
         "effect": "A mensalidade do mês fica cancelada e não será gerada. O motivo fica na auditoria.",
         "submit": "Cancelar",
         "submitLabel": "Cancelar mensalidade"
       },
       "benefit": {
-        "title": "Aplicar Benefício",
-        "open": "Aplicar benefício a {{student}}"
+        "title": "Aplicar Benefício"
       }
     },
     "actions": {

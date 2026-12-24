@@ -95,7 +95,7 @@ class ChargeController {
     }
 
     @GetMapping("/api/v1/billing/generation-preview")
-    MonthlyGeneration.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam UUID unitId) {
+    MonthlyGeneration.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
         return generation.preview(who, unitId);
     }
 

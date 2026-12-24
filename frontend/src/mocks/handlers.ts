@@ -6274,32 +6274,48 @@ export const routes: Route[] = [
       const denied = studentAccess();
       if (denied) return denied;
       const unitId = new URL(request.url).searchParams.get("unitId");
-      if (!unitId) return studentBad("unitId", "obrigatório");
       const current = firstOfMonth(isoDay(new Date()));
       const ref = nextMonth(current);
-      const reach = activeRole() === "COORDINATOR" || unitId === ADMIN_UNIT;
-      const dueOn = monthDue(ref, unitDueDay(unitId));
-      const lines: unknown[] = [];
+      const inReach = (id: string) => activeRole() === "COORDINATOR" || id === ADMIN_UNIT;
+      const scope = units.filter((u) => (unitId ? u.id === unitId : u.active) && inReach(u.id));
+      type PreviewLine = { dueOn: string; unitId: string; amountCents: number } & Record<string, unknown>;
+      const lines: PreviewLine[] = [];
       const skipped: unknown[] = [];
-      let totalCents = 0;
-      for (const [studentId, e] of Object.entries(mockEnrollments)) {
-        const student = mockStudents.find((s) => s.id === studentId);
-        for (const row of e.modalities) {
-          if (!reach || !student || row.unitId !== unitId || row.status !== "ACTIVE" || nextRefOf(row) > ref) continue;
-          const { plan, discount, amount } = rowMonthly(row);
-          if (!plan) continue;
-          const modality = modalityCatalog.find((m) => m.id === row.modalityId)?.name ?? "";
-          if (amount === 0) {
-            skipped.push({ studentId, student: student.name, modality, referenceMonth: ref, reason: "FULL_BENEFIT" });
-            continue;
+      const previousOf = (id: string) => mockCharges.filter((c) => c.type === "MONTHLY" && c.unitId === id && c.status !== "CANCELED" && c.referenceMonth === current).reduce((t, c) => t + c.amountCents, 0);
+      for (const unit of scope) {
+        for (const [studentId, e] of Object.entries(mockEnrollments)) {
+          const student = mockStudents.find((s) => s.id === studentId);
+          for (const row of e.modalities) {
+            if (!student || row.unitId !== unit.id) continue;
+            const modality = modalityCatalog.find((m) => m.id === row.modalityId)?.name ?? "";
+            const skip = (reason: string) => skipped.push({ studentId, student: student.name, modality, unit: unit.name, referenceMonth: ref, reason });
+            if (row.status === "ENDED") {
+              const again = e.modalities.some((m) => m.modalityId === row.modalityId && m.status === "ACTIVE");
+              if (!again && row.endedAt?.slice(0, 7) === current.slice(0, 7)) skip("MODALITY_ENDED");
+              continue;
+            }
+            if (nextRefOf(row) > ref) continue;
+            if (closureOpenAt(row.id)) {
+              skip("END_REQUESTED");
+              continue;
+            }
+            const { plan, discount, amount } = rowMonthly(row);
+            if (!plan) continue;
+            if (amount === 0) {
+              skip("FULL_BENEFIT");
+              continue;
+            }
+            lines.push({ dueOn: monthDue(ref, unitDueDay(unit.id)), unitId: unit.id, studentId, student: student.name, modalityRowId: row.id, modality, unit: unit.name, plan: plan.name, discountCents: discount, amountCents: amount, referenceMonth: ref, adjustable: nextRefOf(row) === ref });
           }
-          lines.push({ studentId, student: student.name, modalityRowId: row.id, modality, plan: plan.name, discountCents: discount, amountCents: amount, referenceMonth: ref, adjustable: nextRefOf(row) === ref });
-          totalCents += amount;
         }
       }
-      const previousMonthTotalCents = reach ? mockCharges.filter((c) => c.type === "MONTHLY" && c.unitId === unitId && c.status !== "CANCELED" && c.referenceMonth === current).reduce((t, c) => t + c.amountCents, 0) : 0;
-      const days = lines.length ? [{ dueOn, generatesOn: ref, count: lines.length, totalCents, previousTotalCents: previousMonthTotalCents, lines }] : [];
-      return HttpResponse.json({ referenceMonth: ref, days, count: lines.length, totalCents, previousMonthTotalCents, skipped });
+      const sum = (values: number[]) => values.reduce((t, v) => t + v, 0);
+      const days = [...new Set(lines.map((l) => l.dueOn))].sort().map((dueOn) => {
+        const ofDay = lines.filter((l) => l.dueOn === dueOn);
+        const previousTotalCents = sum([...new Set(ofDay.map((l) => l.unitId))].map(previousOf));
+        return { dueOn, generatesOn: ref, count: ofDay.length, totalCents: sum(ofDay.map((l) => l.amountCents)), previousTotalCents, lines: ofDay.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== "dueOn" && k !== "unitId"))) };
+      });
+      return HttpResponse.json({ referenceMonth: ref, days, count: lines.length, totalCents: sum(lines.map((l) => l.amountCents)), previousMonthTotalCents: sum(scope.map((u) => previousOf(u.id))), skipped });
     },
   },
   {

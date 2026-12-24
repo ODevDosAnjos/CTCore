@@ -125,6 +125,7 @@ export interface PreviewLine {
   student: string;
   modalityRowId: string;
   modality: string;
+  unit: string;
   plan: string;
   discountCents: number;
   amountCents: number;
@@ -143,6 +144,7 @@ export interface PreviewSkipped {
   studentId: string;
   student: string;
   modality: string;
+  unit: string;
   referenceMonth: string;
   reason: string;
 }

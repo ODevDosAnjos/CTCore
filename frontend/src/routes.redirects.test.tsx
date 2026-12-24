@@ -68,13 +68,13 @@ describe("menu da gestão por perfil (R5, R7, R10)", () => {
     expect(got.map(([g]) => g).slice(0, 4)).toEqual(["home", "people", "operation", "finance"]);
     expect(got).toContainEqual(["people", ["students", "teachers", "administrators"]]);
     expect(got).toContainEqual(["operation", ["agenda", "classes", "requests", "announcements", "graduation"]]);
-    expect(got).toContainEqual(["finance", ["collections", "overdue", "dailyReceipts", "payables", "plans", "benefits"]]);
+    expect(got).toContainEqual(["finance", ["collections", "upcomingCharges", "overdue", "dailyReceipts", "payables", "plans", "benefits"]]);
     expect(got.map(([g]) => g)).not.toContain("communication");
   });
 
   it("Administrador sem Benefícios não vê o item; grupo sem itens some", () => {
     const got = menu("ADMINISTRATOR", { BENEFITS: "NONE" });
-    expect(got).toContainEqual(["finance", ["collections", "overdue", "dailyReceipts", "payables", "plans"]]);
+    expect(got).toContainEqual(["finance", ["collections", "upcomingCharges", "overdue", "dailyReceipts", "payables", "plans"]]);
     const none = menu("ADMINISTRATOR", { COLLECTIONS: "NONE", PLANS: "NONE", BENEFITS: "NONE" });
     expect(none.map(([g]) => g)).not.toContain("finance");
   });
