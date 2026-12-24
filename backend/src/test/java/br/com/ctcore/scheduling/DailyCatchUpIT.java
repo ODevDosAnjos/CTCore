@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** #890: rodada das tarefas diárias na partida, com relógio fixo e tarefas de teste. */
+@org.springframework.test.annotation.DirtiesContext // #590: fecha o contexto, senão as tarefas seguem rodando nos ITs seguintes
 @org.springframework.boot.test.context.SpringBootTest(properties = "ctcore.scheduler.enabled=true")
 class DailyCatchUpIT extends PostgresIT {
 
