@@ -392,14 +392,16 @@ const mockEmails = [
   emailRow(3, "carla.dias@ctcore.test", "Nova cobrança da academia", "2026-10-18T11:00:00Z", "NOT_DELIVERED", "AUTOMATIC", null, true),
   emailRow(4, "ana.souza@ctcore.test", "Recibo do pagamento", "2026-10-15T18:30:00Z", "SENT", "AUTOMATIC"),
 ];
-function emailHistory(url: string) {
+/** Com `addresses` (aba da ficha), as linhas fictícias saem nos endereços do aluno; sem endereço, vazio. */
+function emailHistory(url: string, addresses?: string[]) {
   if (!loggedIn) return unauthenticated();
   const role = activeRole();
   if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
   const p = new URL(url).searchParams;
   const day = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const q = p.get("q")?.toLowerCase();
-  const found = mockEmails.filter(
+  const all = !addresses ? mockEmails : addresses.length ? mockEmails.map((e, i) => ({ ...e, recipient: addresses[i % addresses.length] })) : [];
+  const found = all.filter(
     (e) =>
       (!q || e.recipient.includes(q)) &&
       (!p.get("status") || e.status === p.get("status")) &&
@@ -2968,7 +2970,16 @@ const subscriptionNotice = () => (["OVERDUE", "READ_ONLY", "SUSPENDED", "CANCELE
 export const routes: Route[] = [
   // RF-COM-04 (issue 925): histórico de e-mails, da organização e de um aluno; Coordenador e Administrador.
   { method: "get", path: "/emails", resolver: ({ request }) => emailHistory(request.url) },
-  { method: "get", path: "/students/:id/emails", resolver: ({ request }) => emailHistory(request.url) },
+  {
+    method: "get",
+    path: "/students/{id}/emails",
+    resolver: ({ request, params }) => {
+      const s = studentFor(params.id as string);
+      if (s instanceof Response) return s;
+      const addresses = [s.email, ...(s.minor ? s.guardians.map((g) => g.email) : [])].filter((e): e is string => !!e);
+      return emailHistory(request.url, addresses);
+    },
+  },
   {
     method: "get",
     path: "/notifications",

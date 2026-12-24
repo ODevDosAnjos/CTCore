@@ -1,7 +1,7 @@
 # 925 — Envios: histórico dos e-mails enviados em Comunicados e na ficha do aluno
 
 Origem: issue #925. Branch: `item/925-envios`.
-Tempos: especificar 8
+Tempos: especificar 8 · construir 51 (só a etapa 2; a sessão da etapa 1 não anotou o tempo)
 
 ## 1. Objetivo
 
@@ -57,9 +57,9 @@ Etapa 1 — servidor
 - [x] T3 Anonimização (CA9) e seed. IT de anonimização; `SeedDataIT`.
 
 Etapa 2 — telas
-- [ ] T4 MSW, `EmailList` e aba em Comunicados (CA3 a CA5, CA10). Teste do componente e da aba, com relógio fixo.
-- [ ] T5 Aba na ficha (CA6, CA10). Teste da ficha (gestão vê, Professor não).
-- [ ] T6 E2e das duas abas dentro da moldura, casos visuais novos e referências afetadas; RF-COM-04 na especificação (CA10). `npm run test:estrutura`, `e2e:full -- comunicados ficha`, `test:visual:docker`.
+- [x] T4 MSW, `EmailList` e aba em Comunicados (CA3 a CA5, CA10). Teste do componente e da aba, com relógio fixo.
+- [x] T5 Aba na ficha (CA6, CA10). Teste da ficha (gestão vê, Professor não).
+- [x] T6 E2e das duas abas dentro da moldura, casos visuais novos e referências afetadas; RF-COM-04 na especificação (CA10). `npm run test:estrutura`, `e2e:full -- comunicados ficha`, `test:visual:docker`.
 
 ## 6. Decisões
 
@@ -88,3 +88,13 @@ Fase: construção (fase 3), interrompida pelo dono no meio da etapa 2 (front-en
 - Falta: fechar T4 e T5 com os testes, depois T6.
 - Atenção: `useListTo.ts` e `useQueryParams.ts` são arquivos compartilhados; conferir a necessidade da mudança.
 - Retomar com `construir 925`.
+
+### Etapa 2 — telas
+- T4: `features/emails/EmailList.tsx`, aba em `AnnouncementsPage.tsx`, `pt-BR.json`, `handlers.ts`, `useQueryParams.ts` (`QueryPrefix`: os filtros da aba são `envios.*`, porque o endereço é dividido com a lista de comunicados e com o caminho de volta da ficha) e `useListTo.ts`. Prova: `npx vitest run src/features/announcements/AnnouncementsPage.test.tsx` (CA3, CA4, CA5, CA10): 21 passaram.
+- T5: aba na ficha em `StudentRecordPanel.tsx`, só para a gestão. Prova: `npx vitest run src/features/students/StudentRecordPanel.test.tsx` (CA6; Professor sem a aba): 45 passaram.
+- T6: e2e em `comunicados.spec.ts` e `ficha.spec.ts`; casos visuais `comunicados-envios` e `ficha-aluno-envios`; RF-COM-04 na especificação. Provas: `npm run test:estrutura`: 963 passaram; `npm run e2e:full -- comunicados ficha.spec`: 9 passaram; `npm run test:visual:docker -- --update-snapshots -g "comunicados|ficha-aluno|aluno-" --workers=2`: 124 passaram (e `-g "envios"` de novo depois de ajustar a quebra de linha do cartão: 8 passaram).
+Testes do item: `lint`, `typecheck`, `build` e os testes acima passaram; servidor sem mudança nesta etapa (provas da etapa 1 acima).
+Regressão: não roda nesta fase.
+Desvios: (1) além de `comunicados*` e `ficha-aluno*`, mudaram as referências `aluno-trocar-plano`, `aluno-transferir-modalidade` e `aluno-desligar-responsavel` (1440 px), que são a mesma ficha com a barra de abas ao fundo; (2) `EmailList` memoriza a função de busca, porque a `QueryPage` refazia o pedido a cada nova identidade; (3) o MSW da ficha devolve os e-mails fictícios nos endereços do próprio aluno.
+Referências visuais: 8 novas (`comunicados-envios-*`, `ficha-aluno-envios-*`) e 42 regeradas (`comunicados`, `comunicados-cancelar`, `comunicados-limite`, `comunicados-celular`, `ficha-aluno*` e os três `aluno-*` acima), pela barra de abas nova.
+Arquivos contáveis: 36.

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ListPage } from "@/components/query/ListPage";
 import { RowCard } from "@/components/query/RowCard";
@@ -31,8 +32,10 @@ const fetchEmails = (path: string) => async (q: Query): Promise<Page<EmailItem>>
 };
 
 /** RF-COM-04: e-mails enviados, da organização (`/emails`) ou de um aluno (`/students/{id}/emails`). */
-export function EmailList({ path, now }: { path: string; now?: () => Date }) {
+export function EmailList({ path }: { path: string }) {
   const { t } = useTranslation();
+  // Identidade estável: a QueryPage busca de novo quando `fetchPage` muda.
+  const fetchPage = useMemo(() => fetchEmails(path), [path]);
   const status = (e: EmailItem) => (
     <span className="flex flex-wrap gap-1.5">
       <StatusBadge status={e.status === "SENT" ? "SENT" : "FAILED"} label={t(`emails.status.${e.status}`)} />
@@ -53,11 +56,10 @@ export function EmailList({ path, now }: { path: string; now?: () => Date }) {
       <ListPage<EmailItem>
         cacheKey={`emails:${path}`}
         columns={columns}
-        fetchPage={fetchEmails(path)}
+        fetchPage={fetchPage}
         rowKey={(e) => e.id}
         pagerOnlyIfNeeded
         period
-        now={now}
         searchPlaceholder={t("emails.search")}
         filterKeys={["status", "kind"]}
         sections={[
@@ -73,7 +75,7 @@ export function EmailList({ path, now }: { path: string; now?: () => Date }) {
                 <span className="font-semibold">{e.subject}</span>
               </span>
             }
-            meta={<span className="break-all">{[e.recipient, `${formatDate(e.sentAt)} ${formatTime(e.sentAt)}`, ...(e.read ? [t("emails.read")] : [])].join(" · ")}</span>}
+            meta={<span className="break-words">{[e.recipient, `${formatDate(e.sentAt)} ${formatTime(e.sentAt)}`, ...(e.read ? [t("emails.read")] : [])].join(" · ")}</span>}
           />
         )}
       />

@@ -140,3 +140,16 @@ test("Ficha do aluno: modalidade bloqueada e Bloqueia em, a 360 px nos dois tema
   await main.getByRole("button", { name: /^Ações de Judô, / }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Encerrar"]);
 });
+
+// Issue 925 (CA6, CA10): a aba Envios da ficha, dentro da moldura, só com os endereços do aluno.
+test("Ficha do aluno: aba Envios mostra os e-mails do responsável do menor e fica vazia para o adulto sem e-mail", async ({ page }) => {
+  await entrar(page);
+  await abrir(page, `/alunos/${MENOR}?aba=envios`);
+  const main = page.getByRole("main");
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(main.getByRole("tab", { name: "Envios", selected: true })).toBeVisible();
+  await expect(main.getByRole("cell", { name: "responsavel1@alfa.test" }).first()).toBeVisible();
+
+  await abrir(page, `/alunos/${ADULTO}?aba=envios`);
+  await expect(main.getByText("Nenhum E-mail Enviado")).toBeVisible();
+});

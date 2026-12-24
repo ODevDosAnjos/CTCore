@@ -4957,9 +4957,9 @@
     "emailProblem": "Com problema",
     "read": "Lido no portal",
     "search": "Buscar por e-mail",
-    "emptyTitle": "Nenhum e-mail enviado",
+    "emptyTitle": "Nenhum E-mail Enviado",
     "emptyText": "Os e-mails que o sistema enviar aparecem aqui.",
-    "noResultTitle": "Nenhum e-mail encontrado",
+    "noResultTitle": "Nenhum E-mail Encontrado",
     "noResultText": "Ajuste a busca ou os filtros."
   },
   "announcements": {
