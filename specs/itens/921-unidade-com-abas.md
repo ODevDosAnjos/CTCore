@@ -2,7 +2,7 @@
 
 Origem: issue #921 (Sprint 11.6 · Telas, item P34; módulo: configurações) e a nota herdada da P14 no comentário dela; RF-ORG-02, RF-ORG-04, RN-ORG-15 (`docs/especificacao/01`), RN-PAG-04a, RF-PAG-01 (`11`), RN-COB-17, RN-MAT-16a, RF-MOD-03; decisões 64 e 65 de `docs/auditoria/decisoes-canvas.md`; R1 a R15 de `docs/design/README.md`. Depende de #892, #894 e #919 (fechadas). Branch: `item/921-unidade-com-abas`.
 
-Tempos: especificar 2 · construir 42
+Tempos: especificar 2 · construir 42 · verificar 54 (regressão 48) (1 rodada) · entregar 5
 
 ## 1. Objetivo
 
@@ -135,3 +135,54 @@ Referências visuais (`frontend/visual/referencias`):
 - Apagadas: `configuracoes-unidade-lembretes`, `-lembretes-desligado`, `-links`, `-professor`.
 
 Não é do item: nada.
+
+## Verificação
+
+### Rodada 1 — OK — 24/12/2026, estado 71d5c1f043218dff9f19ce5a2000138bc11871b5
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `UnitRouteIT` (PATCH short-name 404), `UnitCreateIT` (sem `shortName` na criação; nome repetido), `UnitSettingsIT` (detalhe sem `shortName`); lista, `mine` e `reachable` pelos records e pelo contrato (`mvnw test`); `UnitsPage`/`NewUnitPage` no vitest; e2e; referência `configuracoes-unidades` com "Alunos Ativos" no centro e sem a coluna |
+| CA2 | PASSOU | `UnitSettingsPage.test` (CA1, CA8 `?aba=`) e e2e (`?aba=links` abre Dados) |
+| CA3 | PASSOU | `PaymentBanners.test`, `OverduePage.test`, `PermissionsTablePage.test` e e2e "Voltar à Unidade"; `notificationActions` segue `?aba=payments` |
+| CA4 | PASSOU | `UnitSettingsPage.test` (#638 CA8, #748 CA4, CA17) |
+| CA5 | PASSOU | `UnitSettingsPage.test` (#921 CA5/CA7), e2e das quatro abas; `OrganizationRulesCard` apagado |
+| CA6 | PASSOU | `UnitSettingsIT.timezoneFromPostalCode` (quatro fusos, sem CEP, corpo ignorado, auditoria) e `UnitCreateIT.timezoneFromPostalCode` |
+| CA7 | PASSOU | `UnitSettingsPage.test` (rodapé), e2e `modalidades` (grava na hora, recusa 409) |
+| CA8 | PASSOU | `UnitSettingsIT` (400 em `settings.onlineMethods` com `automaticDebit: true`); e2e sem "Débito Automático"; bloqueio na tela conferido por teste temporário (os quatro desligados: Salvar desabilitado, nenhum PUT), apagado depois |
+| CA9 | PASSOU | e2e (três seções na ordem, lembretes e pedidos), `UnitSettingsPage.test` (CA17 permissões; 409 lista as diferenças) |
+| CA10 | PASSOU | `UnitSettingsPage.test` CA17 (PUT mantém links, limite, `trialClasses`, `automaticDebit`) e CA8 (diretório) |
+| CA11 | PASSOU | vitest (estados e axe nos dois temas), e2e a 360 px na moldura, visual das telas |
+
+Comandos (em `frontend/` e `backend/`):
+
+- `npm run lint`, `typecheck`, `build`: passaram. `test:estrutura`: 959 testes, 0 falhas.
+- `mvnw test`: 242, 0 falhas.
+- ITs (`LastChangeIT`, `UnitCreateIT`, `UnitListIT`, `UnitRouteIT`, `UnitReachableIT`, `UnitSettingsRouteIT`, `UnitSettingsIT`): todos passaram; `UnitSettingsIT` só na 3ª execução (ver Instáveis).
+- `vitest related` (26 arquivos alterados, sem os compartilhados): 106 arquivos, 1752 testes, 0 falhas. Testes próprios (`features/units`, MSW, `i18n`, `visual`): 19 arquivos, 462, 0 falhas.
+- `e2e:full` dos 5 specs do item: 19 passaram.
+- Visual `-g "configuracoes-unidade|busca-global"`, sem atualizar: 65 passaram e 3 falharam (`regras` 1440 claro e escuro, `pagamentos-admin` 1440 escuro); os 4 casos 1440 desses dois nomes, repetidos 3 vezes com `--workers=1`: 4/4, 3/4 (`regras` escuro), 4/4. Todo caso bateu com a referência ao menos uma vez.
+- R1 a R15: nada novo achado nas telas mexidas ("Última alteração" no topo é anterior ao item).
+- `origin/dev` andou um commit (#736), sem arquivo em comum.
+
+Instáveis:
+
+- Visual `configuracoes-unidade-regras` 1440 (claro 1 falha em 4; escuro 2 em 4) e `-pagamentos-admin` 1440 escuro (1 em 4): "Failed to take two consecutive stable screenshots"; a altura do print inteiro alterna (1704/3016 e 1404/2383). Máquina com outros agentes usando o Docker. Mesma família da #707, cujo caso (`-professor`) este item substitui.
+- `UnitSettingsIT`: 2 de 3 execuções com o PostgreSQL do contêiner recusando conexão ("in recovery mode", "not yet accepting connections"); ambiente. 3ª: 21/21.
+
+Achados (nenhum obrigatório):
+
+- sugestão, código, `frontend/visual/casos.ts` (`-regras`, `-regras-desligado`) — estabilizar a captura de página inteira: o CI visual roda sem repetição; comentar na #707.
+- sugestão, código, `UnitSettingsPage.test.tsx` — não há teste permanente do bloqueio na tela com os quatro meios desligados (CA8).
+- sugestão, código, `frontend/src/i18n/pt-BR.json` (`payKinds`) — reformatação sem relação com o item.
+- sugestão, código, `visual/telas.visual.ts`, `e2e/{barra-360px,inicio-coordenador,unidade-do-topo}.spec.ts` e testes da agenda — dados simulados ainda mandam `shortName`, que a API não tem mais.
+
+## Entrega
+
+- O que muda: a unidade perde o Nome curto (lista, criação, detalhe, rota de PATCH e validação, contrato e MSW). A tela de configuração da unidade vira abas Dados, Modalidades, Recebimento e Regras, com o link `?aba=<id>`; Débito Automático sai dos meios online, e o fuso horário da unidade é derivado do CEP (`timezoneFromPostalCode`).
+- Verificação: rodada 1 OK no estado `71d5c1f043218dff9f19ce5a2000138bc11871b5`. Testes do item, lint, typecheck, build, `test:estrutura`, `mvnw test`, ITs da unidade, e2e dos cinco specs e a conferência visual das telas do item feitos na verificação.
+- Regressão local: não rodada na entrega (regra de "Quem roda o quê": a regressão reduzida é só da verificação; a prova do conjunto é o CI do PR).
+- Base: `origin/dev` avançou um commit (#736, e2e do portal, sem arquivo em comum); trazido por merge comum, sem conflito.
+- Instáveis já anotados na verificação: visual `configuracoes-unidade-regras` e `-pagamentos-admin` (captura de página inteira), e `UnitSettingsIT` por PostgreSQL do contêiner ainda subindo. Não bloqueiam; o CI do PR é a prova.
+- Decisões do agente registradas no próprio item (seção Decisões e issue com `decidido pelo agente`).
+- Limitação: o backlog é o GitHub (não há arquivo `specs/backlog.md`), então o passo de marcar `feito` no backlog não se aplica.
