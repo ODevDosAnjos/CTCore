@@ -209,6 +209,7 @@ class StudentGuardiansIT extends OrganizationBase {
         var mails = adminJdbc().queryForList("select subject || coalesce(body, '') from email_message where template = 'GUARDIAN_UNLINKED' and to_email = 'r1@ficticia.example'", String.class);
         assertThat(mails).hasSize(1);
         assertThat(mails.get(0)).doesNotContain("Filho").doesNotContain("Motivo reservado");
+        assertThat(adminJdbc().queryForObject("select organization_id from email_message where template = 'GUARDIAN_UNLINKED' and to_email = 'r1@ficticia.example'", java.util.UUID.class)).isEqualTo(t.orgId());
         ok(send(HttpMethod.POST, "/" + b + "/guardians/" + g + "/unlink", reason("GUARDIAN_REMOVED"), who), 200);
         assertThat(count("select count(*) from account_link l join account x on x.id = l.account_id where x.email = 'r1@ficticia.example' and l.status = 'ENDED'")).isEqualTo(1);
         assertThat(count("select count(*) from account_invite i join account x on x.id = i.account_id where x.email = 'r1@ficticia.example' and i.canceled_at is null and i.used_at is null")).isZero();

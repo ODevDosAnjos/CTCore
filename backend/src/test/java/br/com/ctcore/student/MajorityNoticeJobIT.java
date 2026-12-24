@@ -59,6 +59,7 @@ class MajorityNoticeJobIT extends OrganizationBase {
         assertThat(adminJdbc().queryForList("select id from student where majority_notice_at is not null", UUID.class)).containsExactlyInAnyOrder(due, late);
         assertThat(adminJdbc().queryForList("select to_email from email_message where template = 'STUDENT_MAJORITY' and to_email like '%majority.example'", String.class))
                 .containsExactlyInAnyOrder("g1@majority.example", "g3@majority.example");
+        assertThat(adminJdbc().queryForList("select organization_id from email_message where template = 'STUDENT_MAJORITY' and to_email like '%majority.example'", UUID.class)).containsOnly(t.orgId());
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'student.majority_notice' and actor_type = 'SYSTEM'",
                 Long.class, t.orgId())).isEqualTo(2);
         assertThat(adminJdbc().queryForList("select financial from student_guardian where student_id = ? order by financial desc", Boolean.class, due)).containsExactly(true, false);

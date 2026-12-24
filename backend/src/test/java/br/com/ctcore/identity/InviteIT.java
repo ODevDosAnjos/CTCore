@@ -45,7 +45,7 @@ class InviteIT extends PostgresIT {
     @BeforeEach
     void data() {
         AccountMailer mailer = new AccountMailer() {
-            public void invite(String to, String code) { mails.add(to); }
+            public void invite(java.util.UUID org, String to, String code) { mails.add(to); }
             public void passwordReset(String to, String code) {}
             public void passwordChanged(String to) {}
         };
@@ -246,7 +246,7 @@ class InviteIT extends PostgresIT {
         assertThat(one("select status from account where id = ?", issued.accountId())).isEqualTo("INVITED");
         assertThat(one("select role || status from account_link where id = ?", issued.linkId())).isEqualTo("GUARDIANPENDING");
         assertThat(one("select code_hash from account_invite where id = ?", issued.inviteId())).isEqualTo(Codes.hash(issued.code()));
-        invites.sendInvite("resp@x.com", issued.code());
+        invites.sendInvite(org, "resp@x.com", issued.code());
         assertThat(mails).containsExactly("resp@x.com");
 
         // Account that already exists elsewhere keeps its data; only the link and the invite are new.

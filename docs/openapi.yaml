@@ -5408,6 +5408,52 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /emails:
+    get:
+      summary: Histórico dos e-mails enviados pela organização (RF-COM-04). Coordenador e Administrador com a permissão de comunicados.
+      description: |
+        Situação `SENT` ("Enviado") ou `NOT_DELIVERED` ("Não entregue": falha, devolução ou endereço "Com problema", RN-COM-14); o que não saiu por outro motivo não
+        aparece. `read` é se a conta do destinatário abriu o comunicado no portal (nulo no e-mail automático). O Coordenador vê a organização; o Administrador, só os
+        endereços de alunos das unidades dele e dos responsáveis deles. Professor, portal: 403. Registro guardado por 12 meses. Só lê; não audita.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: from, in: query, required: false, description: "Primeiro dia (fuso America/Sao_Paulo), inclusivo.", schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: "Último dia, inclusivo.", schema: { type: string, format: date } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [SENT, NOT_DELIVERED] } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [ANNOUNCEMENT, AUTOMATIC] } }
+        - { name: q, in: query, required: false, description: "Trecho do e-mail do destinatário.", schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de e-mails, os mais recentes primeiro.
+          content: { application/json: { schema: { $ref: '#/components/schemas/EmailHistoryList' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /students/{id}/emails:
+    get:
+      summary: E-mails enviados a um aluno (RF-COM-04). Coordenador e Administrador com a gestão de alunos.
+      description: |
+        A mesma lista de `GET /emails`, só com os endereços atuais do aluno e, se menor, dos responsáveis. Fora do alcance do Administrador ou de outra organização: 404.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, description: "Primeiro dia (fuso America/Sao_Paulo), inclusivo.", schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: "Último dia, inclusivo.", schema: { type: string, format: date } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [SENT, NOT_DELIVERED] } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [ANNOUNCEMENT, AUTOMATIC] } }
+        - { name: q, in: query, required: false, description: "Trecho do e-mail do destinatário.", schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de e-mails, os mais recentes primeiro.
+          content: { application/json: { schema: { $ref: '#/components/schemas/EmailHistoryList' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
   /portal-requests:
     get:
       summary: Lista de pedidos do portal da gestão (RF-MAT-04). Coordenador e Administrador.
@@ -9275,6 +9321,25 @@ components:
           type: array
           items: { type: object, required: [id, name, unitId], properties: { id: { type: string, format: uuid }, name: { type: string }, unitId: { type: string, format: uuid } } }
         organization: { type: boolean, description: 'Verdadeiro só para o Coordenador ("todas as unidades").' }
+    EmailHistoryItem:
+      type: object
+      required: [id, recipient, subject, sentAt, status, kind, read, emailProblem]
+      properties:
+        id: { type: string, format: uuid }
+        recipient: { type: string }
+        subject: { type: string }
+        sentAt: { type: string, format: date-time }
+        status: { type: string, enum: [SENT, NOT_DELIVERED] }
+        kind: { type: string, enum: [ANNOUNCEMENT, AUTOMATIC] }
+        read: { type: boolean, nullable: true, description: "Lido no portal; nulo no e-mail automático." }
+        emailProblem: { type: boolean }
+    EmailHistoryList:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/EmailHistoryItem' } }
     AnnouncementList:
       allOf:
         - $ref: '#/components/schemas/Page'

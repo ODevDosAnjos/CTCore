@@ -146,6 +146,11 @@ public class StudentAnonymization {
         // Antes de limpar o CPF, que é a chave do rascunho (RN-MAT-24).
         jdbc.sql("delete from enrollment_draft d using student s where s.organization_id = :org and s.id = :id and d.organization_id = s.organization_id and d.cpf = s.cpf")
                 .param("org", org).param("id", id).update();
+        // RN-LGP-06 (issue 925): o histórico de e-mails do aluno e dos responsáveis sem outro aluno, enquanto os endereços ainda existem.
+        jdbc.sql("delete from email_message where organization_id = :org and lower(to_email) in (select lower(s.email) from student s where s.organization_id = :org and s.id = :id "
+                + "union select lower(a.email) from student_guardian sg join guardian g on g.organization_id = sg.organization_id and g.id = sg.guardian_id "
+                + "join account a on a.id = g.account_id where sg.organization_id = :org and sg.student_id = :id and not exists (select 1 from student_guardian o "
+                + "where o.organization_id = sg.organization_id and o.guardian_id = sg.guardian_id and o.student_id <> :id))").param("org", org).param("id", id).update();
         jdbc.sql("update student set name = :name, name_key = 'anonimizado-' || id::text, birth_date = make_date(extract(year from birth_date)::int, 1, 1), cpf = null, email = null, "
                 + "phone = null, postal_code = '00000000', street = '-', number = '-', complement = null, district = '-', city = '-', state = '-', photo = null, gender = null, "
                 + "referral = null, emergency_name = null, emergency_relationship = null, emergency_phone = null, pending_guardian_name = null, pending_guardian_phone = null, account_id = null, email_problem_at = null, "

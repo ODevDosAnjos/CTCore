@@ -69,7 +69,7 @@ public class MajorityNoticeJob {
                 List<Notice> notices = new ArrayList<>();
                 List<Majority> majors = new ArrayList<>();
                 int done = transactions.provision(org, () -> notify(org, notices, majors));
-                for (Notice n : notices) email.send(n.email(), EmailTemplate.STUDENT_MAJORITY, n.studentName());
+                for (Notice n : notices) email.sendUnfiltered(org, n.email(), EmailTemplate.STUDENT_MAJORITY, n.studentName());
                 for (Majority m : majors) {
                     notifications.publish(org, m.unitId(), NotificationType.STUDENT_MAJORITY, "student", m.id(), Map.of("studentName", m.studentName()));
                 }

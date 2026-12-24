@@ -14,11 +14,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Retries due PENDING messages (R2), drops old SENT/DISABLED/SKIPPED/BOUNCED rows and refreshes the queue gauge. */
+/** Retries due PENDING messages (R2), drops old finished rows (12 months for organization e-mails,
+ * 30 days for account ones) and refreshes the queue gauge. */
 @Component
 public class EmailRetryJob {
     static final int BATCH = 50;
     static final Duration KEEP = Duration.ofDays(30);
+    /** RF-COM-04 (issue 925): organization e-mails are the history the management reads. */
+    static final int KEEP_ORGANIZATION_MONTHS = 12;
 
     private final EmailService service;
     private final JdbcClient jdbc;
@@ -46,8 +49,9 @@ public class EmailRetryJob {
                     + "order by next_attempt_at limit " + BATCH + " for update skip locked").param("now", now).query(UUID.class).list();
             due.forEach(service::attempt);
         });
-        jdbc.sql("delete from email_message where status in ('SENT', 'DISABLED', 'SKIPPED', 'BOUNCED') and created_at < :old")
-                .param("old", now.minus(KEEP)).update();
+        jdbc.sql("delete from email_message where status <> 'PENDING' and created_at < case when organization_id is null "
+                + "then cast(:account as timestamptz) else cast(:organization as timestamptz) end")
+                .param("account", now.minus(KEEP)).param("organization", now.minusMonths(KEEP_ORGANIZATION_MONTHS)).update();
         service.refreshQueue();
     }
 }
