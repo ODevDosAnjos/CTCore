@@ -25,7 +25,7 @@ test("@critical nova unidade: Coordenador cria com convite, Administrador sem ac
   await expect(trail.getByText("Nova unidade")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("button", { name: "Continuar" })).toBeInViewport();
   await page.getByLabel(/Nome da unidade/i).fill("Academia Tijuca");
-  await expect(page.getByLabel("Nome Curto")).toHaveValue("academia-tijuca");
+  await expect(page.getByLabel("Nome Curto")).toHaveCount(0);
   await page.getByLabel("CEP").fill("01001000");
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByRole("button", { name: "Continuar" }).click();

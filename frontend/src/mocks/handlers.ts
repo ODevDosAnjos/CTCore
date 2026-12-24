@@ -392,8 +392,8 @@ const organizationAccess = (write: boolean) => {
 };
 // Unidades da organização (RF-ORG-02), em memória. Só o Coordenador cria, desativa e ajusta; nome "em-uso" simula nome de outra organização.
 const initialUnits = () => [
-  { id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro", shortName: "alfa-centro", shortNameAdjusted: false, city: "Rio de Janeiro", activeStudents: 0, administrators: [{ name: "Bruno" }, { name: "Carla" }], active: true, deactivatedAt: null as string | null },
-  { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte", shortName: "alfa-norte", shortNameAdjusted: true, city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: false, deactivatedAt: "2026-06-30T15:00:00Z" as string | null },
+  { id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro", city: "Rio de Janeiro", activeStudents: 0, administrators: [{ name: "Bruno" }, { name: "Carla" }], active: true, deactivatedAt: null as string | null },
+  { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte", city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: false, deactivatedAt: "2026-06-30T15:00:00Z" as string | null },
 ];
 let units = initialUnits();
 // Data de criação da unidade no fuso dela (RF-COB-08, issue 652): as fixas nasceram em 2025-01-01; as criadas no simulado, no dia.
@@ -927,7 +927,7 @@ const onlineMethodsError = (o: any): { field: string; message: string } | undefi
   if (o == null || typeof o !== "object") return { field: path, message: "obrigatório" };
   const key = ONLINE_METHODS.find((k) => typeof o[k] !== "boolean");
   if (key) return { field: `${path}.${key}`, message: o[key] == null ? "obrigatório" : "use verdadeiro ou falso" };
-  return ONLINE_METHODS.some((k) => o[k]) ? undefined : { field: path, message: "mantenha ao menos um meio ligado" };
+  return ONLINE_METHODS.some((k) => k !== "automaticDebit" && o[k]) ? undefined : { field: path, message: "mantenha ao menos um meio ligado" };
 };
 /** RN-COB-17: mesma ordem e mesmos campos de erro do servidor (UnitUpdate.Reminders). */
 const unitReminderError = (r: any): { field: string; message: string } | undefined => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -941,11 +941,17 @@ const unitReminderError = (r: any): { field: string; message: string } | undefin
   }
   return r.afterFirst.days === r.afterSecond.days ? error(".afterSecond.days", "use um dia diferente do primeiro lembrete depois") : undefined;
 };
+/** issue 921 (D3): mesmas faixas de CEP do servidor (UnitTimezone). */
+const unitTimezone = (cep: string | null) => {
+  const n = Number(cep);
+  if (n >= 69900000 && n <= 69999999) return "America/Rio_Branco";
+  if ((n >= 69000000 && n <= 69899999) || (n >= 76800000 && n <= 76999999) || (n >= 78000000 && n <= 79999999)) return "America/Manaus";
+  return n >= 53990000 && n <= 53999999 ? "America/Noronha" : "America/Sao_Paulo";
+};
 type UnitDetailMock = ReturnType<typeof makeUnitDetail>;
 const makeUnitDetail = (u: (typeof units)[number]) => ({
   id: u.id,
   name: u.name,
-  shortName: u.shortName,
   postalCode: null as string | null,
   address: null as string | null,
   city: u.city,
@@ -969,8 +975,8 @@ const makeUnitDetail = (u: (typeof units)[number]) => ({
 let unitDetails: Record<string, UnitDetailMock> = {};
 const unitDetail = (id: string) => {
   const unit = units.find((u) => u.id === id)!;
-  // nome curto, situação e cidade vêm da lista, que o ajuste do nome curto (#29) atualiza
-  return (unitDetails[id] = { ...(unitDetails[id] ?? makeUnitDetail(unit)), shortName: unit.shortName, active: unit.active });
+  // situação vem da lista
+  return (unitDetails[id] = { ...(unitDetails[id] ?? makeUnitDetail(unit)), active: unit.active });
 };
 const unitSettingsRole = () => {
   if (!loggedIn) return unauthenticated();
@@ -3831,40 +3837,20 @@ export const routes: Route[] = [
     resolver: async ({ request }) => {
       const denied = unitsAccess();
       if (denied) return denied;
-      const body = (await request.json()) as { name?: string; administrator?: { name?: string; email?: string } | null };
+      const body = (await request.json()) as { name?: string; postalCode?: string | null; administrator?: { name?: string; email?: string } | null };
       const name = body.name?.trim() ?? "";
       if (name === "" || name.length > 120) {
         return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "name", message: "inválido" }]);
       }
       if (units.length >= 10) return error(409, "UNIT_LIMIT_REACHED", "Limite de unidades.");
-      const base = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "unidade";
-      let shortName = base;
-      for (let n = 2; units.some((u) => u.shortName === shortName); n++) shortName = `${base}-${n}`;
-      const unit = { id: crypto.randomUUID(), name, shortName, shortNameAdjusted: false, city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: true, deactivatedAt: null as string | null };
+      const unit = { id: crypto.randomUUID(), name, city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: true, deactivatedAt: null as string | null };
       units = [...units, unit];
+      const postalCode = body.postalCode ? body.postalCode.replace(/\D/g, "") : null;
+      unitDetails[unit.id] = { ...makeUnitDetail(unit), postalCode, timezone: unitTimezone(postalCode) };
       unitCreatedOn.set(unit.id, new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
       const admin = body.administrator;
       const invite = !admin?.email ? "NONE" : admin.email === "existente@exemplo.com" ? "FAILED" : "SENT";
       return HttpResponse.json({ unit, invite }, { status: 201 });
-    },
-  },
-  {
-    method: "patch",
-    path: "/units/{id}/short-name",
-    resolver: async ({ request, params }) => {
-      const denied = unitsAccess();
-      if (denied) return denied;
-      const unit = units.find((u) => u.id === params.id);
-      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
-      const { shortName } = (await request.json()) as { shortName?: string | null };
-      if (!shortName || shortName.length > 60 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(shortName)) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "shortName", message: "formato inválido" }]);
-      }
-      if (unit.shortNameAdjusted || units.some((u) => u.shortName === shortName) || shortName === "em-uso") {
-        return error(409, "CONFLICT", "Conflito.");
-      }
-      Object.assign(unit, { shortName, shortNameAdjusted: true });
-      return HttpResponse.json(unit);
     },
   },
   {
@@ -3914,7 +3900,7 @@ export const routes: Route[] = [
       const denied = unitSettingsRole();
       if (denied) return denied;
       const own = activeRole() === "COORDINATOR" ? units : units.filter((u) => u.id === ADMIN_UNIT);
-      return HttpResponse.json(own.map(({ id, name, shortName, city, active }) => ({ id, name, shortName, city, active, paymentAccount: unitDetail(id).settings.paymentAccount })));
+      return HttpResponse.json(own.map(({ id, name, city, active }) => ({ id, name, city, active, paymentAccount: unitDetail(id).settings.paymentAccount })));
     },
   },
   {
@@ -4150,7 +4136,7 @@ export const routes: Route[] = [
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR" && role !== "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
       const coordinator = role === "COORDINATOR";
       const own = units.filter((u) => u.active && (coordinator || u.id === ADMIN_UNIT));
-      return HttpResponse.json({ allUnits: coordinator, units: own.map(({ id, name, shortName }) => ({ id, name, shortName, coverUrl: unitDetails[id] ? (unitDetails[id].coverPhoto?.url ?? null) : id === ADMIN_UNIT ? MOCK_PHOTO : null })) });
+      return HttpResponse.json({ allUnits: coordinator, units: own.map(({ id, name }) => ({ id, name, coverUrl: unitDetails[id] ? (unitDetails[id].coverPhoto?.url ?? null) : id === ADMIN_UNIT ? MOCK_PHOTO : null })) });
     },
   },
   {
@@ -4162,7 +4148,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // Substituição completa (D10). Valida o essencial como o servidor; o nome curto e a conexão do Mercado Pago não mudam.
+    // Substituição completa (D10). Valida o essencial como o servidor; a conexão do Mercado Pago não muda; o fuso vem do CEP.
     method: "put",
     path: "/units/{id}",
     resolver: async ({ request, params }) => {
@@ -4206,6 +4192,7 @@ export const routes: Route[] = [
         ...current,
         name,
         postalCode: b.postalCode ? String(b.postalCode).replace(/\D/g, "") : null,
+        timezone: unitTimezone(b.postalCode ? String(b.postalCode).replace(/\D/g, "") : null),
         address: b.address || null,
         city: b.city || null,
         // CEP novo sem coordenadas: o simulador da porta devolve um ponto fixo.

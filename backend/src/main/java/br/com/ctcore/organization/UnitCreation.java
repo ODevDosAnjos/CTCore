@@ -97,13 +97,13 @@ public class UnitCreation {
                         .param("n", n).query(Boolean.class).single());
                 candidate[0] = shortName;
                 UUID id = jdbc.sql("""
-                        insert into unit (organization_id, name, short_name, postal_code, address, city, latitude, longitude, phone, email, created_at)
-                        values (:org, :name, :short, :cep, :address, :city, :lat, :lon, :phone, :email, :now) returning id""")
+                        insert into unit (organization_id, name, short_name, postal_code, address, city, latitude, longitude, phone, email, timezone, created_at)
+                        values (:org, :name, :short, :cep, :address, :city, :lat, :lon, :phone, :email, :timezone, :now) returning id""")
                         .param("org", org).param("now", OffsetDateTime.now(clock)).param("name", unit.name()).param("short", shortName).param("cep", unit.postalCode())
                         .param("address", unit.address()).param("city", unit.city())
                         .param("lat", coordinates == null ? null : BigDecimal.valueOf(coordinates[0]))
                         .param("lon", coordinates == null ? null : BigDecimal.valueOf(coordinates[1]))
-                        .param("phone", unit.phone()).param("email", unit.email())
+                        .param("phone", unit.phone()).param("email", unit.email()).param("timezone", UnitTimezone.of(unit.postalCode()))
                         .query(UUID.class).single();
                 jdbc.sql("insert into unit_settings (organization_id, unit_id) values (:org, :unit)").param("org", org).param("unit", id).update();
                 jdbc.sql("insert into unit_short_name_history (short_name, organization_id, unit_id) values (:n, :org, :unit)")
@@ -114,7 +114,7 @@ public class UnitCreation {
                 if (unit.city() != null) after.put("city", unit.city());
                 audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "unit.create", "unit",
                         id.toString(), id, Map.of(), after, null, ip));
-                return new UnitSummary(id, unit.name(), shortName, false, unit.city(), 0, List.of(), true, null);
+                return new UnitSummary(id, unit.name(), unit.city(), 0, List.of(), true, null);
             });
         } catch (DuplicateKeyException e) {
             if (candidate[0] != null) rejected.add(candidate[0]);

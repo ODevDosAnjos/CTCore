@@ -1063,7 +1063,7 @@ paths:
         Só `name` é obrigatório (até 120 caracteres). `postalCode` (8 dígitos, com ou sem hífen), `phone` (DDD + número),
         `email`, `address` e `city` são opcionais e validados quando enviados. `latitude` e `longitude` (faixas -90..90 e -180..180)
         vêm juntas; sem elas e com CEP, a porta de localização as obtém; sem resultado a unidade nasce sem coordenadas (RN-ORG-14).
-        O nome curto é gerado do nome e o inicial entra no histórico (RN-ORG-15). A unidade nasce com as configurações padrão.
+        O fuso vem do estado do CEP (sem CEP, `America/Sao_Paulo`). A unidade nasce com as configurações padrão.
         No limite de 10 unidades responde 409 `UNIT_LIMIT_REACHED` e nada é criado (RN-ORG-05).
         `administrator` (nome e e-mail, juntos) convida um Administrador vinculado só à nova unidade, depois de criada; se o convite
         falhar, a unidade permanece e `invite` volta `FAILED`. Grava `unit.create` na auditoria, sem o e-mail do convidado.
@@ -1125,7 +1125,7 @@ paths:
     put:
       summary: Substitui os dados e as configurações da unidade (RF-ORG-04). Coordenador e Administrador da unidade.
       description: |
-        Substituição completa: campo opcional omitido apaga o valor (a tela sempre envia tudo). `organizationId`, `shortName` e
+        Substituição completa: campo opcional omitido apaga o valor (a tela sempre envia tudo). `organizationId`, `timezone` (definido pelo servidor a partir do CEP) e
         `paymentAccount` enviados são ignorados. `name` obrigatório (até 120). `cnpj` com dígito verificador, guardado só com dígitos.
         `legalName` (razão social, RN-MAT-21) é aparada, tem até 160 caracteres e não exige CNPJ; vazia, nula ou omitida apaga.
         `about` (até 300), `instagram` (URL http ou https) e `openingHours` (#627) também são substituídos; as fotos não entram aqui
@@ -1237,29 +1237,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-  /units/{id}/short-name:
-    patch:
-      summary: Ajusta o nome curto da unidade, uma única vez (RN-ORG-15). Só o Coordenador.
-      description: |
-        Formato `a-z0-9` e hífen (sem hífen nas pontas), de 1 a 60 caracteres; fora dele responde 400 VALIDATION_ERROR (campo `shortName`).
-        Nome em uso por outra unidade, nome antigo de qualquer unidade (reservado para sempre) ou unidade já ajustada respondem 409.
-        Unidade de outra organização responde 404, igual a id inexistente. O nome antigo passa a redirecionar para o novo.
-        Grava `unit.short_name.update` na auditoria, com antes e depois.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/UnitShortNameRequest' } } }
-      responses:
-        '200':
-          description: Nome curto ajustado (`shortNameAdjusted` verdadeiro).
-          content: { application/json: { schema: { $ref: '#/components/schemas/UnitSummary' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
   /units/{id}/deactivation-check:
     get:
       summary: O que impede desativar a unidade (RF-ORG-07). Só o Coordenador.
@@ -8590,12 +8567,10 @@ components:
                     maxDegree: { type: integer, minimum: 0, maximum: 10 }
     UnitSummary:
       type: object
-      required: [id, name, shortName, shortNameAdjusted, city, activeStudents, administrators, active, deactivatedAt]
+      required: [id, name, city, activeStudents, administrators, active, deactivatedAt]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        shortName: { type: string, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 60 }
-        shortNameAdjusted: { type: boolean, description: 'Verdadeiro depois do ajuste único do nome curto.' }
         city: { type: string, nullable: true }
         activeStudents: { type: integer, minimum: 0 }
         administrators:
@@ -8673,19 +8648,17 @@ components:
           type: array
           items:
             type: object
-            required: [id, name, shortName, coverUrl]
+            required: [id, name, coverUrl]
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
-              shortName: { type: string }
               coverUrl: { type: string, nullable: true, description: "URL assinada e temporária da capa da unidade; nula sem capa ou com o arquivo ausente." }
     UnitChoice:
       type: object
-      required: [id, name, shortName, city, active]
+      required: [id, name, city, active]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        shortName: { type: string }
         city: { type: string, nullable: true }
         active: { type: boolean }
         paymentAccount: { $ref: '#/components/schemas/PaymentAccountState' }
@@ -8702,7 +8675,7 @@ components:
         paymentAccountBy: { type: string, nullable: true, description: Nome de quem conectou (só conectada). }
     OnlineMethodSwitches:
       type: object
-      description: 'RN-PAG-04a: meios online ligados na unidade (padrão: todos). No PUT as cinco são obrigatórias e booleanas, e ao menos uma fica ligada; senão 400 em `settings.onlineMethods` ou `settings.onlineMethods.<chave>`.'
+      description: 'RN-PAG-04a: meios online ligados na unidade (padrão: todos). No PUT as cinco são obrigatórias e booleanas, e ao menos uma além de `automaticDebit` fica ligada; senão 400 em `settings.onlineMethods` ou `settings.onlineMethods.<chave>`.'
       required: [pix, creditCard, debitCard, bankSlip, automaticDebit]
       properties:
         pix: { type: boolean }
@@ -8769,14 +8742,13 @@ components:
         pixKeyFallbackEnabled: { type: boolean, description: 'RN-PAG-17a: aceitar Pix na chave quando o pagamento online estiver fora (padrão ligado).' }
     UnitDetail:
       type: object
-      required: [id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName, active, timezone, settings, version, lastChange,
+      required: [id, name, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName, active, timezone, settings, version, lastChange,
         about, instagram, openingHours, coverPhoto, photos]
       properties:
         version: { type: integer, minimum: 0, description: 'Versão para o If-Match da próxima gravação (RNF-15).' }
         lastChange: { $ref: '#/components/schemas/LastChange' }
         id: { type: string, format: uuid }
         name: { type: string }
-        shortName: { type: string }
         postalCode: { type: string, nullable: true }
         address: { type: string, nullable: true }
         city: { type: string, nullable: true }
@@ -8799,7 +8771,7 @@ components:
           description: 'Fotos da estrutura, na ordem em que foram enviadas.'
           items: { $ref: '#/components/schemas/UnitPhoto' }
         active: { type: boolean }
-        timezone: { type: string, description: "Fuso horário IANA da unidade, somente leitura (o PUT o ignora).", example: America/Sao_Paulo }
+        timezone: { type: string, description: "Fuso horário IANA da unidade, definido pelo servidor a partir do estado do CEP (o PUT o ignora).", example: America/Sao_Paulo }
         settings: { $ref: '#/components/schemas/UnitSettingsView' }
     UnitUpdateSettings:
       type: object
@@ -8866,11 +8838,6 @@ components:
       properties:
         id: { type: string, description: 'Identificador da foto (nome do arquivo sem extensão, gerado no servidor).' }
         url: { type: string, description: 'URL temporária assinada.' }
-    UnitShortNameRequest:
-      type: object
-      required: [shortName]
-      properties:
-        shortName: { type: string }
     Page:
       type: object
       description: Envelope de lista. Cada rota sobrescreve `items` por composição.

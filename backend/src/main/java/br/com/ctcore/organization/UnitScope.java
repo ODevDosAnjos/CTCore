@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
 /** RF-ORG-05: unidades ativas ao alcance do vínculo (RN-ORG-08/09). Somente leitura; a organização é a do vínculo ativo. */
 @Service
 public class UnitScope {
-    public record Reachable(UUID id, String name, String shortName, String coverUrl) {}
+    public record Reachable(UUID id, String name, String coverUrl) {}
 
     public record Result(boolean allUnits, List<Reachable> units) {}
 
@@ -53,10 +53,10 @@ public class UnitScope {
         }
         boolean all = permissions.grant(who, Permission.ALL_UNITS_CONSOLIDATED, null) != Access.NONE;
         List<Reachable> units = transactions.execute(() -> jdbc
-                .sql("select id, name, short_name, cover_photo from unit where organization_id = :org and active order by name, id")
+                .sql("select id, name, cover_photo from unit where organization_id = :org and active order by name, id")
                 .param("org", who.organizationId())
-                .query((rs, i) -> new Reachable(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                        covers ? coverUrl(rs.getString(4)) : null))
+                .query((rs, i) -> new Reachable(rs.getObject(1, UUID.class), rs.getString(2),
+                        covers ? coverUrl(rs.getString(3)) : null))
                 .list());
         // Coordenador alcança todas; os demais, só as do vínculo (a RLS já limitou à organização).
         return new Result(all, who.role() == Role.COORDINATOR ? units : units.stream().filter(u -> who.units().contains(u.id())).toList());

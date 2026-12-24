@@ -43,7 +43,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class UnitSettings {
-    public record UnitChoice(UUID id, String name, String shortName, String city, boolean active, PaymentAccount paymentAccount) {}
+    public record UnitChoice(UUID id, String name, String city, boolean active, PaymentAccount paymentAccount) {}
 
     /** RF-PAG-01 (D2): derivada da referência da conta e do motivo da perda; a referência nunca sai do servidor. */
     public enum PaymentAccount { NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED }
@@ -67,16 +67,16 @@ public class UnitSettings {
         }
     }
 
-    public record UnitDetail(UUID id, String name, String shortName, String postalCode, String address, String city, Double latitude,
+    public record UnitDetail(UUID id, String name, String postalCode, String address, String city, Double latitude,
             Double longitude, String phone, String email, String cnpj, String legalName, boolean active, String timezone, Settings settings, int version,
             LastChange lastChange, String about, String instagram, List<OpeningHours.Period> openingHours, Photo coverPhoto, List<Photo> photos) {
         UnitDetail with(LastChange last) {
-            return new UnitDetail(id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName,
+            return new UnitDetail(id, name, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName,
                     active, timezone, settings, version, last, about, instagram, openingHours, coverPhoto, photos);
         }
 
         UnitDetail with(Photo cover, List<Photo> all) {
-            return new UnitDetail(id, name, shortName, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName,
+            return new UnitDetail(id, name, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName,
                     active, timezone, settings, version, lastChange, about, instagram, openingHours, cover, all);
         }
     }
@@ -88,7 +88,7 @@ public class UnitSettings {
     private static final String PREVIOUS = "[anterior]";
     private static final Set<String> HIDDEN = Set.of("pixKey", "cnpj");
     private static final String SELECT = """
-            select u.id, u.name, u.short_name, u.postal_code, u.address, u.city, u.latitude, u.longitude, u.phone, u.email,
+            select u.id, u.name, u.postal_code, u.address, u.city, u.latitude, u.longitude, u.phone, u.email,
                    u.cnpj, u.active, s.due_day, s.enrollment_fee_enabled, s.enrollment_fee_cents, s.pix_key,
                    s.payment_account_reference is not null, s.reminder_before_enabled, s.teacher_permissions, s.directory_enabled,
                    s.trial_link_enabled, s.self_registration_link_enabled, u.version, s.reminders_enabled, s.reminders_hour, u.timezone, s.trial_limit, u.legal_name,
@@ -122,12 +122,12 @@ public class UnitSettings {
     public List<UnitChoice> mine(AccountPrincipal who) {
         requireRole(who);
         List<UnitChoice> all = transactions.execute(() -> jdbc
-                .sql("select u.id, u.name, u.short_name, u.city, u.active, s.payment_account_reference is not null, s.payment_lost_reason "
+                .sql("select u.id, u.name, u.city, u.active, s.payment_account_reference is not null, s.payment_lost_reason "
                         + "from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id "
                         + "where u.organization_id = :org order by u.name, u.id")
                 .param("org", who.organizationId())
-                .query((rs, i) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getBoolean(5),
-                        account(rs.getBoolean(6), rs.getString(7))))
+                .query((rs, i) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4),
+                        account(rs.getBoolean(5), rs.getString(6))))
                 .list());
         return all.stream().filter(u -> permissions.grant(who, Permission.UNIT_SETTINGS, u.id()) != Access.NONE).toList();
     }
@@ -162,12 +162,12 @@ public class UnitSettings {
             jdbc.sql("""
                     update unit set name = :name, postal_code = :cep, address = :address, city = :city, latitude = :lat, longitude = :lon,
                         phone = :phone, email = :email, cnpj = :cnpj,
-                        legal_name = :legalName, about = :about, instagram = :instagram, opening_hours = cast(:hours as jsonb) where id = :id""")
+                        legal_name = :legalName, about = :about, instagram = :instagram, opening_hours = cast(:hours as jsonb), timezone = :timezone where id = :id""")
                     .param("name", next.name()).param("cep", next.postalCode()).param("address", next.address()).param("city", next.city())
                     .param("lat", coordinates == null ? null : BigDecimal.valueOf(coordinates[0]))
                     .param("lon", coordinates == null ? null : BigDecimal.valueOf(coordinates[1]))
                     .param("phone", next.phone()).param("email", next.email()).param("cnpj", next.cnpj())
-                    .param("legalName", next.legalName())
+                    .param("legalName", next.legalName()).param("timezone", UnitTimezone.of(next.postalCode()))
                     .param("about", next.about()).param("instagram", next.instagram()).param("hours", OpeningHours.json(next.openingHours()))
                     .param("id", unitId).update();
             jdbc.sql("""
@@ -260,9 +260,9 @@ public class UnitSettings {
     }
 
     private static UnitDetail detail(ResultSet rs, int i) throws SQLException {
-        Boolean[] teacher = (Boolean[]) rs.getArray(19).getArray();
-        PaymentAccount account = account(rs.getBoolean(17), rs.getString("payment_lost_reason"));
-        Settings settings = new Settings(rs.getInt(13), rs.getBoolean(14), rs.getLong(15), rs.getString(16),
+        Boolean[] teacher = (Boolean[]) rs.getArray(18).getArray();
+        PaymentAccount account = account(rs.getBoolean(16), rs.getString("payment_lost_reason"));
+        Settings settings = new Settings(rs.getInt(12), rs.getBoolean(13), rs.getLong(14), rs.getString(15),
                 account, rs.getObject("payment_status_at", OffsetDateTime.class), account == PaymentAccount.CONNECTED ? rs.getString("payment_connected_by") : null,
                 reminders(rs),
                 new TeacherPermissions(
@@ -270,15 +270,15 @@ public class UnitSettings {
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_CONTACTS)],
                         teacher[PermissionTable.teacherFlag(Permission.TRIAL_CLASSES)],
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_RECORD)]),
-                rs.getBoolean(20), rs.getBoolean(21), rs.getBoolean(22), rs.getBoolean(24), rs.getInt(25), rs.getInt(27),
+                rs.getBoolean(19), rs.getBoolean(20), rs.getBoolean(21), rs.getBoolean(23), rs.getInt(24), rs.getInt(26),
                 new PortalRequests(rs.getBoolean("portal_class_change_enabled"), rs.getBoolean("portal_new_modality_enabled"),
                         rs.getBoolean("portal_plan_change_enabled")),
                 new OnlineMethods(rs.getBoolean("online_pix_enabled"), rs.getBoolean("online_credit_card_enabled"), rs.getBoolean("online_debit_card_enabled"),
                         rs.getBoolean("online_bank_slip_enabled"), rs.getBoolean("online_automatic_debit_enabled")),
                 rs.getBoolean("pix_key_fallback_enabled"));
-        return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
-                number(rs.getBigDecimal(7)), number(rs.getBigDecimal(8)), rs.getString(9), rs.getString(10),
-                rs.getString(11), rs.getString(28), rs.getBoolean(12), rs.getString(26), settings, rs.getInt(23), null,
+        return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                number(rs.getBigDecimal(6)), number(rs.getBigDecimal(7)), rs.getString(8), rs.getString(9),
+                rs.getString(10), rs.getString(27), rs.getBoolean(11), rs.getString(25), settings, rs.getInt(22), null,
                 rs.getString("unit_about"), rs.getString("unit_instagram"), OpeningHours.parse(rs.getString("unit_hours")),
                 rs.getString("unit_cover") == null ? null : Photo.of(rs.getString("unit_cover")),
                 Arrays.stream((String[]) rs.getArray("unit_photos").getArray()).map(Photo::of).toList());
@@ -323,6 +323,7 @@ public class UnitSettings {
         m.put("postalCode", d.postalCode());
         m.put("address", d.address());
         m.put("city", d.city());
+        m.put("timezone", d.timezone());
         m.put("latitude", d.latitude());
         m.put("longitude", d.longitude());
         m.put("phone", d.phone());

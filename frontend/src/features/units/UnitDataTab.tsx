@@ -1,32 +1,22 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { PhoneField } from "@/components/fields/fields";
 import { formatCep, formatCpfCnpj } from "@/components/fields/masks";
-import { Button } from "@/components/ui/button";
-import { Field, Select, Textarea } from "@/components/ui/field";
+import { Field, Textarea } from "@/components/ui/field";
 import { ABOUT_MAX, WEB_LINK_MAX } from "@/features/organization/publicData";
-import { api } from "@/lib/api";
-import { ShortNameDialog } from "./ShortNameDialog";
 import { Err, Text } from "./Text";
 import { OpeningHoursCard } from "./OpeningHoursCard";
-import { UnitModalitiesSection } from "./UnitModalitiesSection";
 import { UnitPhotosCard } from "./UnitPhotosCard";
 import type { TabProps } from "./unitDraft";
 import type { PhotoApi, UnitDetail } from "./useUnitSettings";
 
-// Aba Dados (R3): as modalidades oferecidas (primeiro bloco, gravam na hora) e os campos da unidade.
+// Aba Dados: os campos da unidade. O fuso sai do CEP, no servidor (issue 921).
 export function UnitDataTab({ d, set, problems, errors, detail, photos }: TabProps & { detail: UnitDetail; photos: PhotoApi }) {
-  const { id: unitId, name: unitName, shortName, timezone } = detail;
   const { t } = useTranslation();
-  // D3 (item 484): o ajuste único do nome curto (RN-ORG-15) sai da lista e fica aqui; o servidor recusa o segundo (409).
-  const [adjusting, setAdjusting] = useState(false);
-  const [adjusted, setAdjusted] = useState<string>();
   const shown = (field: string, problem?: string) => errors[field] ?? problem;
   const hourProblems = Object.fromEntries(d.hours.map((_, i) => [i, shown(`openingHours[${i}]`, problems[`openingHours[${i}]`])]));
   return (
     <div className="flex flex-col gap-4">
-      <UnitModalitiesSection unitId={unitId} unitName={unitName} />
       <Card heading="h2" title={t("unitSettings.sections.data")}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Text label={t("unitSettings.name")} value={d.name} onChange={set("name")} maxLength={120} autoComplete="off" error={shown("name", problems.name)} />
@@ -45,21 +35,6 @@ export function UnitDataTab({ d, set, problems, errors, detail, photos }: TabPro
           </div>
           <div className="sm:col-span-2">
             <Text label={t("unitSettings.email")} value={d.email} onChange={set("email")} type="email" autoComplete="off" error={shown("email", problems.email)} />
-          </div>
-          <Field label={t("unitSettings.timezone")}>
-            {(c) => (
-              <Select {...c} disabled value={timezone}>
-                <option value={timezone}>{t(`unitSettings.timezones.${timezone}`, { defaultValue: timezone })}</option>
-              </Select>
-            )}
-          </Field>
-          <div className="flex flex-col items-start gap-1">
-            <Text label={t("unitSettings.shortName")} value={adjusted ?? shortName} onChange={() => undefined} readOnly help={t("unitSettings.shortNameHelp")} />
-            {adjusted === undefined && (
-              <Button writes type="button" variant="secondary" size="sm" onClick={() => setAdjusting(true)}>
-                {t("units.adjust")}
-              </Button>
-            )}
           </div>
           <details className="sm:col-span-2">
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">{t("unitSettings.coordinatesToggle")}</summary>
@@ -92,14 +67,6 @@ export function UnitDataTab({ d, set, problems, errors, detail, photos }: TabPro
           />
         </div>
       </Card>
-      <ShortNameDialog
-        unit={adjusting ? { id: unitId, name: d.name, shortName: adjusted ?? shortName } : null}
-        onClose={() => setAdjusting(false)}
-        onSave={async (id, value) => {
-          await api(`/units/${id}/short-name`, { method: "PATCH", body: { shortName: value } });
-          setAdjusted(value);
-        }}
-      />
     </div>
   );
 }

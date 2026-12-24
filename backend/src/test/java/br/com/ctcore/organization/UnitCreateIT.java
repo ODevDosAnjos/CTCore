@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.integration.Outbox;
-import br.com.ctcore.isolation.Scopes;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -37,7 +36,6 @@ class UnitCreateIT extends UnitBase {
         }
     }
 
-    @Autowired UnitShortNames shortNames;
     @Autowired Outbox outbox;
 
     /** Coordenador com conta de verdade, porque o convite grava quem o enviou. */
@@ -64,10 +62,10 @@ class UnitCreateIT extends UnitBase {
         var unit = result.path("unit");
         assertThat(unit.path("name").asText()).isEqualTo(name);
         assertThat(unit.path("active").asBoolean()).isTrue();
-        assertThat(unit.path("shortNameAdjusted").asBoolean()).isFalse();
+        assertThat(unit.has("shortNameAdjusted")).isFalse();
         assertThat(unit.path("administrators")).isEmpty();
         assertThat(unit.path("activeStudents").asInt()).isZero();
-        assertThat(unit.path("shortName").asText()).isNotBlank();
+        assertThat(unit.has("shortName")).isFalse();
         assertThat(result.path("invite").asText()).isEqualTo("NONE");
         UUID id = UUID.fromString(unit.path("id").asText());
         assertThat(adminJdbc().queryForObject("select organization_id from unit where id = ?", UUID.class, id)).isEqualTo(a.orgId());
@@ -102,34 +100,18 @@ class UnitCreateIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("CA5: nome curto gerado e sem acento, com sufixo na colisão, no histórico como atual e resolvido por UnitShortNames")
-    void shortName() throws Exception {
-        var a = tenant();
-        var coordinator = who(a, Role.COORDINATOR);
-        var first = body(call(create("{\"name\":\"Academia Leão — Tijuca\"}"), coordinator).getResponse()).path("unit");
-        String base = first.path("shortName").asText();
-        assertThat(base).startsWith("academia-leao-tijuca");
-        var second = body(call(create("{\"name\":\"Academia Leão — Tijuca\"}"), coordinator).getResponse()).path("unit");
-        String next = second.path("shortName").asText();
-        assertThat(next).isNotEqualTo(base).startsWith("academia-leao-tijuca-");
-        var history = adminJdbc().queryForList("select replaced_at from unit_short_name_history where short_name = ?", base);
-        assertThat(history).hasSize(1);
-        assertThat(history.get(0).get("replaced_at")).isNull();
-        try (var ignored = Scopes.open(a.orgId(), null)) {
-            assertThat(shortNames.resolve(next)).contains(next);
-        }
-    }
-
-    @Test
-    @DisplayName("CA5: duas organizações com o mesmo nome recebem nomes curtos diferentes (a RLS esconde o da outra)")
-    void sameNameAcrossOrganizations() throws Exception {
+    @DisplayName("#921 CA1: criar com nome repetido, na mesma e em outra organização, segue funcionando; o identificador interno não se repete")
+    void repeatedName() throws Exception {
         var a = tenant();
         var b = tenant();
-        String name = unique();
-        String first = body(call(create("{\"name\":\"" + name + "\"}"), who(a, Role.COORDINATOR)).getResponse()).path("unit").path("shortName").asText();
-        var response = call(create("{\"name\":\"" + name + "\"}"), who(b, Role.COORDINATOR)).getResponse();
-        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(201);
-        assertThat(body(response).path("unit").path("shortName").asText()).isNotEqualTo(first).startsWith(first + "-");
+        List<String> internal = new java.util.ArrayList<>();
+        for (var who : List.of(who(a, Role.COORDINATOR), who(a, Role.COORDINATOR), who(b, Role.COORDINATOR))) {
+            var response = call(create("{\"name\":\"Academia Leão — Tijuca\"}"), who).getResponse();
+            assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(201);
+            internal.add(unitRow(UUID.fromString(body(response).path("unit").path("id").asText())).get("short_name").toString());
+        }
+        assertThat(internal).doesNotHaveDuplicates().allMatch(n -> n.startsWith("academia-leao-tijuca"));
+        assertThat(adminJdbc().queryForList("select replaced_at from unit_short_name_history where short_name = ?", internal.get(0))).hasSize(1);
     }
 
     @Test
@@ -152,6 +134,17 @@ class UnitCreateIT extends UnitBase {
         var manual = adminJdbc().queryForMap("select latitude::float8 as lat, longitude::float8 as lon from unit where id = ?::uuid", sent);
         assertThat((double) manual.get("lat")).isEqualTo(-1.5);
         assertThat((double) manual.get("lon")).isEqualTo(2.5);
+    }
+
+    @Test
+    @DisplayName("#921 CA6: a unidade nasce com o fuso do estado do CEP")
+    void timezoneFromPostalCode() throws Exception {
+        var a = tenant();
+        var coordinator = who(a, Role.COORDINATOR);
+        for (String[] c : new String[][] {{"01001-000", "America/Sao_Paulo"}, {"69005-000", "America/Manaus"}, {"69900-000", "America/Rio_Branco"}, {"53990-000", "America/Noronha"}}) {
+            var id = body(call(create("{\"name\":\"" + unique() + "\",\"postalCode\":\"" + c[0] + "\"}"), coordinator).getResponse()).path("unit").path("id").asText();
+            assertThat(adminJdbc().queryForObject("select timezone from unit where id = ?::uuid", String.class, id)).isEqualTo(c[1]);
+        }
     }
 
     @Test
@@ -232,7 +225,7 @@ class UnitCreateIT extends UnitBase {
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0).get("actor_profile")).isEqualTo("COORDINATOR");
         assertThat(rows.get(0).get("entity_id")).isEqualTo(result.path("unit").path("id").asText());
-        assertThat(rows.get(0).get("a").toString()).contains(result.path("unit").path("shortName").asText()).contains("Niterói");
+        assertThat(rows.get(0).get("a").toString()).contains("Niterói");
         assertThat(rows.toString().toLowerCase()).doesNotContain(email, "password", "token", "senha");
     }
 

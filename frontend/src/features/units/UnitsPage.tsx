@@ -65,7 +65,6 @@ function Content() {
     { key: "activeStudents", label: t("units.activeStudents"), align: "center", render: (u) => u.activeStudents },
     { key: "administrators", label: t("units.administrators"), render: (u) => (u.administrators.length ? u.administrators.map((a) => a.name).join(", ") : t("units.noAdministrators")) },
     { key: "status", label: t("units.status"), render: statusBadge },
-    { key: "shortName", label: t("units.shortName"), render: (u) => <span className="font-mono text-xs">{u.shortName}</span> },
     { key: "actions", label: t("units.actions"), hideLabel: true, render: actions },
   ];
 

@@ -10,7 +10,6 @@ import type { UnitDetail } from "./useUnitSettings";
 export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): UnitDetail => ({
   id: "00000000-0000-0000-0000-00000000000a",
   name: "Tijuca",
-  shortName: "tijuca",
   postalCode: null,
   address: null,
   city: null,

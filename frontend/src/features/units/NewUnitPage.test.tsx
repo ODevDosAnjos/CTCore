@@ -20,8 +20,6 @@ const session = (role: string): SessionView => ({
 const unit = (n: number): UnitSummary => ({
   id: `u${n}`,
   name: `Unidade ${n}`,
-  shortName: `alfa-${n}`,
-  shortNameAdjusted: false,
   city: null,
   activeStudents: 0,
   administrators: [],
@@ -82,7 +80,7 @@ async function toLast(user: User, name = "Nova") {
 }
 
 describe("NewUnitPage", () => {
-  it("CA4: quatro etapas em linha, Nome curto gerado, CEP e Endereço, sem mapa (RNF-57); Continuar só com nome válido; Cancelar volta à lista", async () => {
+  it("CA4: quatro etapas em linha, sem Nome curto (#921), CEP e Endereço, sem mapa (RNF-57); Continuar só com nome válido; Cancelar volta à lista", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", NEW);
     await wizard();
@@ -98,8 +96,7 @@ describe("NewUnitPage", () => {
     expect(within(trail).getByText("Nova Unidade")).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: /^Continuar$/i }).parentElement!.className).toContain("sticky");
     await user.type(screen.getByLabelText(/Nome da unidade/i), "Academia Leão — Tijuca");
-    expect(screen.getByLabelText("Nome Curto")).toHaveValue("academia-leao-tijuca");
-    expect(screen.getByText("Gerado do nome; ajustável uma vez")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nome Curto")).not.toBeInTheDocument();
     expect(screen.getByLabelText("CEP")).toBeInTheDocument();
     expect(screen.getByLabelText("Endereço")).toBeInTheDocument();
     expect(screen.queryByText(/Arraste o pino|Ver no mapa/)).not.toBeInTheDocument();
