@@ -37,3 +37,16 @@ for (const width of [360, 1440]) {
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   });
 }
+
+// RN-PAG-19 (issue 922): o dinheiro que não virou baixa aparece no Início, na moldura, e some ao ser resolvido.
+test("@critical Precisa de Atenção: resolver um pagamento sem baixa o tira da lista", async ({ page }) => {
+  await login(page);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  const card = page.getByRole("region", { name: "Precisa de Atenção" });
+  await card.getByRole("button", { name: "Marcar como Resolvido: Bruno Lima" }).click();
+  const dialog = page.getByRole("dialog", { name: "Marcar como Resolvido" });
+  await dialog.getByLabel("Dei baixa na cobrança certa").check();
+  await dialog.getByRole("button", { name: "Sim, marcar como resolvido" }).click();
+  await expect(card.getByText("Pagamento sem Baixa")).toHaveCount(0);
+  await expect(card.getByText("Pagamento em Duplicidade")).toBeVisible();
+});

@@ -21,6 +21,9 @@ public enum NotificationType {
     PAYMENT_REFUSED(Audience.UNIT_ADMINS, false),
     /** RN-PAG-16 (issue 104, D8): contestação no cartão; vai para os Administradores da unidade e os Coordenadores, sem e-mail na hora. O texto de tela é do front. */
     PAYMENT_DISPUTED(Audience.UNIT_MANAGERS, false),
+    /** RN-PAG-19 (issue 922): segundo pagamento de cobrança já paga, ou pagamento aprovado sem baixa; sem e-mail na hora. O texto de tela é do front. */
+    PAYMENT_DUPLICATE(Audience.UNIT_MANAGERS, false),
+    PAYMENT_UNMATCHED(Audience.UNIT_MANAGERS, false),
     /** RF-LGP-02 (issue 118, D8): pedido de exclusão de dados de uma conta; vai aos Coordenadores, sem e-mail na hora (RN-NOT-02). O texto de tela é do front. */
     DATA_DELETION_REQUEST(Audience.COORDINATORS, false),
     /** Issue 127 (RN-ASS-07): fatura da assinatura a 7 e a 1 dia do vencimento; o e-mail leva valor, data e caminho (params.emailArgs). */

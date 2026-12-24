@@ -36,6 +36,8 @@ function setup(role: Role, birthdays: () => Response | Promise<Response>) {
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as "COORDINATOR") })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [{ id: "u1", name: "Centro", shortName: "centro" }] })),
     http.get("/api/v1/home/administrator", () => HttpResponse.json({ activeStudents: 1, receivedCents: 0, overdueCents: 0, overdueCount: 0, units: [{ id: "u1", name: "Centro" }], lessonsToday: [] })),
+    // Sem caso de pagamento no Início (issue 922): o único erro na tela é o do cartão testado.
+    http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })),
     http.get("/api/v1/students/birthdays", birthdays),
   );
   return render(

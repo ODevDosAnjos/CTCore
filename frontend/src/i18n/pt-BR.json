@@ -5,6 +5,33 @@
   "app": {
     "name": "ctcore"
   },
+  "paymentCases": {
+    "title": "Precisa de Atenção",
+    "kind": {
+      "DUPLICATE": "Pagamento em Duplicidade",
+      "UNMATCHED": "Pagamento sem Baixa"
+    },
+    "guidance": {
+      "DUPLICATE": "Devolva pelo painel do Mercado Pago da academia ou use como crédito, reduzindo a próxima cobrança da mesma modalidade.",
+      "UNMATCHED": "Confira a cobrança: dê baixa na cobrança certa, devolva pelo painel do Mercado Pago da academia ou use como crédito."
+    },
+    "detected": "Recebido em {{date}}",
+    "providerId": "Código no Mercado Pago: {{id}}",
+    "open": "Abrir Cobrança",
+    "openOf": "Abrir Cobrança de {{name}}",
+    "actionsOf": "Ações de {{name}}",
+    "resolve": "Marcar como Resolvido",
+    "resolveOf": "Marcar como Resolvido: {{name}}",
+    "done": "O que foi feito?",
+    "resolution": {
+      "REFUNDED": "Devolvi o dinheiro",
+      "CREDITED": "Usei como crédito",
+      "SETTLED": "Dei baixa na cobrança certa"
+    },
+    "overdueAgain": "Se a cobrança continuar em aberto e vencida, ela volta a contar como em atraso.",
+    "confirm": "Sim, marcar como resolvido",
+    "error": "Não foi possível marcar como resolvido. Tente de novo."
+  },
   "home": {
     "teacher": {
       "greeting": "Olá, {{name}}",
@@ -5930,6 +5957,14 @@
       "PAYMENT_DISPUTED": {
         "title": "Pagamento Contestado",
         "text": "O pagamento de {{amount}} de {{studentName}} foi contestado no cartão. A cobrança continua paga até o banco decidir."
+      },
+      "PAYMENT_DUPLICATE": {
+        "title": "Pagamento em Duplicidade",
+        "text": "{{studentName}} pagou {{amount}} por uma cobrança que já estava paga."
+      },
+      "PAYMENT_UNMATCHED": {
+        "title": "Pagamento sem Baixa",
+        "text": "O pagamento de {{amount}} de {{studentName}} foi recebido, mas não deu baixa na cobrança."
       },
       "MP_DISCONNECTED": {
         "title": "Pagamentos Desconectados",
