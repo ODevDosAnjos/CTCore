@@ -79,9 +79,9 @@ public class EnrollmentDrafts {
             Students.Detail student = existing(who, cpf);
             if (student != null) {
                 students.requireNotAnonymized(org, student.id());
-                boolean active = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE'")
+                boolean active = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status <> 'ENDED'")
                         .param("org", org).param("s", student.id()).query(Integer.class).single() > 0;
-                if (active) throw new ApiStatusException(ErrorCode.CONFLICT); // o aluno já tem matrícula ativa: não há o que retomar
+                if (active) throw new ApiStatusException(ErrorCode.CONFLICT); // o aluno já tem matrícula em aberto: não há o que retomar
             }
             Saved before = jdbc.sql("select id, step from enrollment_draft where organization_id = :org and cpf = :cpf").param("org", org)
                     .param("cpf", cpf).query((rs, n) -> new Saved(rs.getObject(1, UUID.class), rs.getString(2))).optional().orElse(null);

@@ -91,7 +91,10 @@ const studentCard = (t: TFunction, search: string, allUnits: boolean, select?: (
       <>
         <span>{allUnits ? `${t("students.age", { count: r.age })} · ${r.registeredUnit.name}` : t("students.age", { count: r.age })}</span>
         {r.modalities.map((m) => (
-          <ModalityDot key={m.id} name={m.modality.name} />
+          <span key={m.id} className="flex flex-wrap items-center gap-1">
+            <ModalityDot name={m.modality.name} />
+            {m.blocked && <StatusBadge status="BLOCKED" label={t("students.record.enrollment.blocked")} />}
+          </span>
         ))}
         {r.seals.length > 0 && (
           <span className="flex flex-wrap gap-1">

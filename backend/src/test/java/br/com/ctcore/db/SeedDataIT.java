@@ -201,11 +201,11 @@ public class SeedDataIT extends PostgresIT {
         assertThat(count("select count(*) from guardian")).isEqualTo(14);
         assertThat(count("select count(*) from student_guardian")).isEqualTo(27);
         assertThat(count("select count(*) from student_guardian where financial")).isEqualTo(26);
-        // Situações calculadas da matrícula (RN-MAT-04): ativo, ex-aluno e sem matrícula; o bloqueio por atraso não é gravado, o atraso vem das cobranças.
+        // Situações calculadas da matrícula (RN-MAT-04): ativo, inativo ou ex-aluno e sem matrícula; só o aluno 38 é bloqueado (39-bloqueio.sql).
         String active = "exists (select 1 from enrollment_modality m where m.student_id = s.id and m.status = 'ACTIVE')";
         String enrolled = "exists (select 1 from enrollment_modality m where m.student_id = s.id)";
-        assertThat(count("select count(*) from student s where " + active)).isEqualTo(46);
-        assertThat(count("select count(*) from student s where " + enrolled + " and not " + active)).isEqualTo(7);
+        assertThat(count("select count(*) from student s where " + active)).isEqualTo(45);
+        assertThat(count("select count(*) from student s where " + enrolled + " and not " + active)).isEqualTo(8);
         assertThat(count("select count(*) from student s where not " + enrolled)).isEqualTo(7);
         assertThat(count("select count(distinct c.student_id) from charge c where c.status = 'OPEN' and c.due_on < current_date - 6")).isGreaterThanOrEqualTo(4);
         // Uma faixa etária do cadastro por grupo (idade em anos hoje, com folga de um ano pela data de nascimento fixa).
@@ -335,7 +335,8 @@ public class SeedDataIT extends PostgresIT {
         apply(jdbc, SEED_DIR);
         apply(jdbc, SEED_DIR);
         assertThat(count("select count(*) from enrollment")).isEqualTo(53);
-        assertThat(count("select count(*) from enrollment_modality where status = 'ACTIVE'")).isEqualTo(47);
+        assertThat(count("select count(*) from enrollment_modality where status = 'ACTIVE'")).isEqualTo(46);
+        assertThat(count("select count(*) from enrollment_modality where status = 'BLOCKED_OVERDUE'")).isEqualTo(1);
         assertThat(count("select count(*) from enrollment_modality where status = 'ENDED'")).isEqualTo(7);
         assertThat(count("select count(*) from student s where not exists (select 1 from enrollment e where e.student_id = s.id)")).isEqualTo(7);
     }

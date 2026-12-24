@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { ToastProvider } from "@/components/ui/toast";
 import { server } from "@/mocks/server";
 import type { ChargeList } from "@/features/charges/types";
+import { modalityRow } from "./enrollmentFixtures";
 import { overdueSince, RecordSummary } from "./RecordSummary";
 import type { StudentRecord } from "./types";
 
@@ -24,6 +25,19 @@ it("issue 954 CA6: atraso vira 'Em atraso desde <data mais antiga> · <soma>'; s
   render(<RecordSummary record={record} charges={list(charge("3", "2026-12-20", 9000, "PENDING"))} canCollect />);
   expect(screen.getByText("Próximo Vencimento")).toBeInTheDocument();
   expect(screen.queryByText(/Em atraso desde/)).toBeNull();
+});
+
+it("RF-INA-01: o cartão Modalidades lista as não encerradas, com a situação e o Bloqueia em", () => {
+  const rows = [
+    modalityRow({ status: "BLOCKED_MANAGEMENT" }),
+    modalityRow({ id: "m2", modality: { id: "mod2", name: "Judô" }, blocksOn: "2027-01-10" }),
+    modalityRow({ id: "m3", modality: { id: "mod3", name: "Boxe" }, status: "ENDED" }),
+  ];
+  render(<RecordSummary record={record} modalities={rows} />);
+  expect(screen.getByText("Bloqueada")).toBeInTheDocument();
+  expect(screen.getByText("Ativa")).toBeInTheDocument();
+  expect(screen.getByText("Bloqueia em 10/01/2027")).toBeInTheDocument();
+  expect(screen.queryByText("Boxe")).toBeNull();
 });
 
 it("issue 796: aluno sem endereço (cadastro rápido) mostra travessão, nunca \"null\"", () => {

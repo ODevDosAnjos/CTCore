@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { StatusBadge } from "@/components/ui/badge";
 import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import type { StudentRowModality } from "./types";
@@ -15,6 +16,7 @@ export function ModalitiesBelt({ modalities }: { modalities: StudentRowModality[
       {modalities.slice(0, VISIBLE).map((m) => (
         <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <ModalityDot name={m.modality.name} className="font-medium" />
+          {m.blocked && <StatusBadge status="BLOCKED" label={t("students.record.enrollment.blocked")} />}
           {m.level ? (
             <GraduationBelt
               name={m.level.name}

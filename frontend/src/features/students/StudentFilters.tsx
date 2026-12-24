@@ -26,14 +26,15 @@ export function useStudentSections(get: (k: string) => string, showUnit: boolean
 
 // O filtro rápido (R2) mostra a contagem do servidor, é de escolha única e o segundo clique na opção ligada a desliga (D2).
 export function studentQuick(t: TFunction, { get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }): QuickFilter {
-  const value = get("status") === "FORMER" ? "FORMER" : get("status") === "ACTIVE" ? "ACTIVE" : get("financial") === "OVERDUE" ? "OVERDUE" : "";
+  const status = ["ACTIVE", "BLOCKED", "FORMER"].includes(get("status")) ? get("status") : "";
+  const value = status || (get("financial") === "OVERDUE" ? "OVERDUE" : "");
   const option = (id: string, count?: number) => ({ id, name: t(`students.quick.${id}`), count });
   return {
     label: t("students.quick.label"),
     value,
-    options: [option("ACTIVE", counts?.active), option("OVERDUE", counts?.overdue), option("FORMER", counts?.former)],
+    options: [option("ACTIVE", counts?.active), option("OVERDUE", counts?.overdue), option("BLOCKED", counts?.blocked), option("FORMER", counts?.former)],
     onChange: (id) => {
-      set("status", id === "ACTIVE" || id === "FORMER" ? id : "");
+      set("status", id === "OVERDUE" ? "" : id);
       set("financial", id === "OVERDUE" ? "OVERDUE" : "");
     },
     onClear: () => {

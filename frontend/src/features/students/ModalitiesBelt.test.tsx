@@ -4,6 +4,7 @@ import type { StudentRowModality } from "./types";
 
 const row = (n: number, name: string, level: StudentRowModality["level"]): StudentRowModality => ({
   id: `m${n}`,
+  blocked: false,
   unit: { id: "u", name: "Centro" },
   modality: { id: `md${n}`, name },
   primaryClass: { id: `c${n}`, name: "Turma" },

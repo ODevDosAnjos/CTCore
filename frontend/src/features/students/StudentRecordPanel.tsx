@@ -23,6 +23,7 @@ import { RecordGraduations } from "./RecordGraduations";
 import { RecordGuardians } from "./RecordGuardians";
 import { RecordHistory } from "./RecordHistory";
 import { RecordSummary } from "./RecordSummary";
+import { isOpen, ModalitySituation } from "./modalitySituation";
 import { useStudentCharges } from "@/features/charges/useChargeActions";
 import { useEnrollment, useStudentBenefits, useStudentRecord } from "./useStudentRecord";
 
@@ -123,6 +124,9 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
             {anonymized && <StatusBadge status="NONE" label={t("students.record.anonymize.seal")} />}
             {enrollStatus && <StatusBadge status={enrollStatus} label={t(`students.statuses.${enrollStatus}`)} />}
             {overdue !== undefined && <StatusBadge status={overdue ? "OVERDUE" : "CURRENT"} label={t(overdue ? "students.record.financial.overdue" : "students.record.financial.current")} />}
+            {enrollment.data?.modalities.filter(isOpen).map((m) => (
+              <ModalitySituation key={m.id} row={m} name={m.modality.name} />
+            ))}
             {(data.seals ?? []).map((seal) => (
               <StatusBadge key={seal} status={seal} label={t(`students.seals.${seal}`)} />
             ))}

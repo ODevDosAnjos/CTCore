@@ -358,7 +358,7 @@ public class EnrollmentConclusion {
     private Facts facts(UUID org, UUID studentId) {
         boolean exists = jdbc.sql("select count(*) from enrollment where organization_id = :org and student_id = :s").param("org", org).param("s", studentId)
                 .query(Integer.class).single() > 0;
-        int active = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE'").param("org", org)
+        int active = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status <> 'ENDED'").param("org", org)
                 .param("s", studentId).query(Integer.class).single();
         // R21: taxa já tratada = cobrança de taxa do aluno na unidade (qualquer situação) ou isenção registrada no início da matrícula dela.
         Set<UUID> handled = new HashSet<>(jdbc.sql("select unit_id from charge where organization_id = :org and student_id = :s and type = 'ENROLLMENT_FEE' "

@@ -42,7 +42,7 @@ export function alunosCenario(ctx: Ctx) {
   let seq = 0;
   const row = (unitId: string, modalityId: string, primaryClassId: string, planId: string, dueDay: number, startedAt: string, ended: string | null = null) => ({
     id: `00000000-0000-0000-0000-0000000009${(++seq).toString(16).padStart(2, "0")}`, unitId, modalityId, primaryClassId, otherClassIds: [] as string[], planId, nextPlanId: null, dueDay,
-    status: (ended ? "ENDED" : "ACTIVE") as "ACTIVE" | "ENDED", startedAt, endedAt: ended,
+    status: (ended ? "ENDED" : "ACTIVE") as "ACTIVE" | "BLOCKED_OVERDUE" | "ENDED", startedAt, endedAt: ended,
   });
   const adult = (id: string, name: string, cpf: string, email: string | null, birthDate: string, n: number, emailProblem = false): StudentDetail => ({
     ...base, id, registeredUnitId: centro, name, birthDate, minor: false, street: "Rua Fictícia", number: String(n), cpf, email, phone: `2190000${String(n).padStart(4, "0")}`, emailProblem, guardians: [],
@@ -81,6 +81,8 @@ export function alunosCenario(ctx: Ctx) {
     at(ID.joao, `${d(-90)}T12:00:00Z`, [row(centro, jiu, CLASS_JIU, PLAN_JIU, 10, d(-90))]),
     at(ID.lucas, `${d(-180)}T12:00:00Z`, [row(centro, jiu, CLASS_JIU, PLAN_JIU, 1, d(-180)), row(centro, judo, CLASS_JUDO, PLAN_JUDO, 1, d(-180))]),
   ]);
+  // Diego tem a parcela já no prazo do bloqueio: a modalidade dele aparece Bloqueada e o aluno, Inativo (RF-INA-01).
+  enrollments[ID.diego].modalities[0].status = "BLOCKED_OVERDUE";
   // Quem já aceitou o termo; Fábio (matrícula nova) fica pendente.
   const aceitos = students.filter((s) => s.id !== ID.fabio).map((s) => s.id);
 

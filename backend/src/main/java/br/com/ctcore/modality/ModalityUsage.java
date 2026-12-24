@@ -38,7 +38,7 @@ public interface ModalityUsage {
 
         @Override
         public int activeStudents(UUID modalityId) {
-            return jdbc.sql("select count(distinct student_id) from enrollment_modality where modality_id = :id and status = 'ACTIVE'")
+            return jdbc.sql("select count(distinct student_id) from enrollment_modality where modality_id = :id and status <> 'ENDED'")
                     .param("id", modalityId).query(Integer.class).single();
         }
     }
