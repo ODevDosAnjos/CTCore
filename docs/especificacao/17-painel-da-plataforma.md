@@ -18,7 +18,7 @@ Duas etapas obrigatória para os dois.
 ### Acesso
 
 - **RN-PNL-10.** A equipe entra pela mesma tela de login do sistema. A conta da equipe não tem vínculo com organização e vai direto para o painel, no endereço `/plataforma` do aplicativo. As duas etapas são configuradas no primeiro acesso (RN-ACE-17). Só entra quem está ativo na equipe da plataforma, como Dono ou Suporte. As contas de teste do seed estão no README, em "Dados fictícios". (Decisão do dono de 21/12/2026.)
-- **RN-PNL-11.** Primeiro Dono: a produção nasce sem equipe. Na subida, se não existe nenhum Dono ativo, a conta do e-mail informado na configuração da hospedagem passa a ser o Dono, com senha e duas etapas definidas no primeiro acesso. Com um Dono ativo, essa configuração não faz nada. Os demais membros entram pelo convite da RF-PNL-11. Ninguém entra na equipe por alteração direta no banco. (Decisão do dono de 21/12/2026.)
+- **RN-PNL-11.** Primeiro Dono: a produção nasce sem equipe. Na subida, se não existe nenhum Dono ativo, a conta do e-mail informado na configuração da hospedagem passa a ser o Dono, com senha e duas etapas definidas no primeiro acesso. A conta criada nasce sem senha: a própria pessoa a define em "Esqueci minha senha" (RN-ACE-11), sem segredo em log nem em variável. Se o e-mail já tem conta, ela vira Dono sem mudar a senha; conta desativada ou com vínculo ativo ou pendente com organização não é promovida (RN-PNL-10). Com um Dono ativo, essa configuração não faz nada. Os demais membros entram pelo convite da RF-PNL-11. Ninguém entra na equipe por alteração direta no banco. (Decisão do dono de 21/12/2026.)
 
 ## Regras
 
