@@ -1608,7 +1608,7 @@ let guardianResends = 0;
 const initialPortalAccess = (): Record<string, "PENDING" | "ACTIVE"> => ({ "00000000-0000-0000-0000-000000000721": "PENDING" });
 let studentPortalAccess = initialPortalAccess();
 // RN-MAT-01, 02, 03, 19 (#63): matrícula em memória, com as mesmas recusas do servidor (400, 403 fora do alcance, 404, 409 e 422).
-type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "ENDED"; startedAt: string; endedAt: string | null };
+type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED"; startedAt: string; endedAt: string | null };
 export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; modalities: MockEnrollmentModality[] };
 let mockEnrollments: Record<string, MockEnrollment> = {};
 // RN-COB-01: o dia de vencimento é o da unidade, lido na hora (como o servidor).
@@ -1616,8 +1616,14 @@ const unitDueDay = (unitId: string) => unitDetail(unitId).settings.dueDay;
 const rule = (field: string, message: string) => error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", [{ field, message }]);
 const enrollmentStatus = (studentId: string) => {
   const e = mockEnrollments[studentId];
-  return !e ? "NONE" : e.modalities.some((m) => m.status === "ACTIVE") ? "ACTIVE" : "FORMER";
+  if (!e) return "NONE";
+  return e.modalities.some((m) => m.status === "ACTIVE") ? "ACTIVE" : e.modalities.some(openRow) ? "INACTIVE" : "FORMER";
 };
+const openRow = (m: { status: string }) => m.status !== "ENDED";
+const blockedStudent = (studentId: string) => !!mockEnrollments[studentId]?.modalities.some((m) => m.status.startsWith("BLOCKED"));
+// RN-INA-01: o mock usa os dias até o bloqueio da própria cobrança em atraso.
+const blocksOn = (m: { id: string; status: string }) =>
+  m.status !== "ACTIVE" ? null : (mockCharges.filter((c) => c.modalityRowId === m.id && c.status === "OPEN" && c.daysToBlock !== undefined).map((c) => dayShift(c.daysToBlock!)).sort()[0] ?? null);
 const enrollmentView = (studentId: string) => {
   const e = mockEnrollments[studentId];
   if (!e) return { id: null, status: "NONE", enrolledAt: null, reopenedAt: null, modalities: [] };
@@ -1629,7 +1635,7 @@ const enrollmentView = (studentId: string) => {
     modalities: e.modalities.map((m) => ({
       id: m.id, unit: named(m.unitId, units.find((u) => u.id === m.unitId)?.name ?? ""), modality: named(m.modalityId, modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? ""),
       primaryClass: className(m.primaryClassId), otherClasses: m.otherClassIds.map(className), plan: planName(m.planId), nextPlan: m.nextPlanId ? planName(m.nextPlanId) : null,
-      dueDay: unitDueDay(m.unitId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id),
+      dueDay: unitDueDay(m.unitId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id), blocksOn: blocksOn(m),
     })),
   };
 };
@@ -1924,7 +1930,7 @@ const studentAccess = () => {
 // RF-LGP-04: o que a janela de anonimização mostra; o pedido do portal vale para os alunos da conta de teste.
 const anonymizationCheck = (s: StudentDetail) => {
   const rows = mockEnrollments[s.id]?.modalities ?? [];
-  const activeModalities = rows.filter((m) => m.status === "ACTIVE").length;
+  const activeModalities = rows.filter(openRow).length;
   const openDebtCents = mockCharges.filter((c) => c.studentId === s.id && (c.status === "OPEN" || c.status === "IN_REVIEW")).reduce((sum, c) => sum + c.amountCents, 0);
   const anonymized = !!studentAnonymizedAt[s.id];
   return {
@@ -1965,10 +1971,10 @@ const teacherUnitsOf = (studentId: string) => {
 const teacherKeyIn = (unitId: string, key: "studentRecord" | "studentContacts") => unitDetail(unitId).settings.teacherPermissions[key];
 const hasActiveModality = (studentId: string) => enrollmentStatus(studentId) === "ACTIVE";
 // Modalidade ativa do aluno que quem chama pode alterar: Administrador só a da sua unidade (403), modalidade inexistente ou encerrada, 404.
-const modalityRowFor = (studentId: string, rowId: string) => {
+const modalityRowFor = (studentId: string, rowId: string, ending = false) => {
   const found = studentFor(studentId);
   if (found instanceof Response) return found;
-  const row = mockEnrollments[found.id]?.modalities.find((m) => m.id === rowId && m.status === "ACTIVE");
+  const row = mockEnrollments[found.id]?.modalities.find((m) => m.id === rowId && (ending ? openRow(m) : m.status === "ACTIVE"));
   if (!row) return error(404, "NOT_FOUND", "Não encontrado.");
   if (activeRole() !== "COORDINATOR" && row.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
   return { student: found, row };
@@ -2742,8 +2748,8 @@ const studentRowOf = (s: StudentDetail): StudentRow => {
     ageRange: own ? { id: own.id, name: own.name } : null,
     registeredUnit: { id: s.registeredUnitId, name: units.find((u) => u.id === s.registeredUnitId)?.name ?? "" },
     createdAt: "2026-01-10T12:00:00Z", seals: sealsOf(s), status: enrollmentStatus(s.id), financialStatus: studentOverdue(s.id) ? "OVERDUE" : "CURRENT",
-    modalities: (mockEnrollments[s.id]?.modalities ?? []).filter((m) => m.status === "ACTIVE").map((m) => ({
-      id: m.id, unit: { id: m.unitId, name: units.find((u) => u.id === m.unitId)?.name ?? "" }, modality: { id: m.modalityId, name: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "" },
+    modalities: (mockEnrollments[s.id]?.modalities ?? []).filter(openRow).map((m) => ({
+      blocked: m.status !== "ACTIVE", id: m.id, unit: { id: m.unitId, name: units.find((u) => u.id === m.unitId)?.name ?? "" }, modality: { id: m.modalityId, name: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "" },
       primaryClass: { id: m.primaryClassId, name: mockClasses.find((c) => c.id === m.primaryClassId)?.name ?? "" }, level: rowBelt(s.id, m.modalityId),
     })),
   };
@@ -5592,7 +5598,7 @@ export const routes: Route[] = [
       for (const k of ["unitId", "ageRangeId", "modalityId", "classId"]) if ((multi(p, k) ?? []).length > 50) bad.push({ field: k, message: "no máximo 50 valores" });
       bad.push(...periodBad(p));
       const quick = p.get("status");
-      if (quick !== null && quick !== "ACTIVE" && quick !== "FORMER") bad.push({ field: "status", message: "inválido" });
+      if (quick !== null && quick !== "ACTIVE" && quick !== "FORMER" && quick !== "BLOCKED") bad.push({ field: "status", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const seal = p.get("seal");
       if (seal !== null && !SEALS.includes(seal as StudentSeal)) return studentBad("seal", "selo inválido");
@@ -5606,14 +5612,14 @@ export const routes: Route[] = [
       if (unitIds?.some((id) => !units.some((u) => u.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const financial = p.get("financial");
       if (financial !== null && financial !== "OVERDUE") return studentBad("financial", "inválido");
-      const none = { active: 0, former: 0, overdue: 0 };
+      const none = { active: 0, former: 0, overdue: 0, blocked: 0 };
       if (role === "ADMINISTRATOR" && unitIds && !unitIds.every((id) => id === ADMIN_UNIT)) return HttpResponse.json({ items: [], page, size, total: 0, counts: none });
       const q = teacherKey((p.get("q") ?? "").trim());
       const inScope = mockStudents.filter((s) => (role === "COORDINATOR" || studentInUnit(s, ADMIN_UNIT)) && (!unitIds || unitIds.some((id) => studentInUnit(s, id))));
-      const counts = { active: inScope.filter((s) => enrollmentStatus(s.id) === "ACTIVE").length, former: inScope.filter((s) => enrollmentStatus(s.id) === "FORMER").length, overdue: inScope.filter((s) => studentOverdue(s.id)).length };
-      // Modalidade e turma valem na mesma linha ativa (a turma é principal ou outro horário); o nível não existe até a graduação (D13).
+      const counts = { active: inScope.filter((s) => enrollmentStatus(s.id) === "ACTIVE").length, former: inScope.filter((s) => enrollmentStatus(s.id) === "FORMER").length, overdue: inScope.filter((s) => studentOverdue(s.id)).length, blocked: inScope.filter((s) => blockedStudent(s.id)).length };
+      // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário); o nível não existe até a graduação (D13).
       const sameRow = (s: StudentDetail) =>
-        (mockEnrollments[s.id]?.modalities ?? []).some((m) => m.status === "ACTIVE" && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))));
+        (mockEnrollments[s.id]?.modalities ?? []).some((m) => (classIds ? m.status === "ACTIVE" : openRow(m)) && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))));
       const from = p.get("from"), to = p.get("to");
       const byName = sort === "name" || sort?.startsWith("name,");
       const dir = sort?.endsWith(",asc") || sort === "name" ? 1 : -1;
@@ -5623,7 +5629,7 @@ export const routes: Route[] = [
         .filter((s) => !seal || sealsOf(s).includes(seal as StudentSeal))
         .filter((s) => (!modalityIds && !classIds) || sameRow(s))
         .filter(() => !p.get("levelId"))
-        .filter((s) => !quick || enrollmentStatus(s.id) === quick)
+        .filter((s) => !quick || (quick === "BLOCKED" ? blockedStudent(s.id) : enrollmentStatus(s.id) === quick))
         .filter((s) => !financial || studentOverdue(s.id))
         .filter((s) => (!from || studentRowOf(s).createdAt.slice(0, 10) >= from) && (!to || studentRowOf(s).createdAt.slice(0, 10) <= to))
         // D3: sem ordem escolhida vale a criação, a mais recente primeiro (no mock, a posição na lista); o id desempata.
@@ -5722,11 +5728,13 @@ export const routes: Route[] = [
       if (!klass) return error(404, "NOT_FOUND", "Não encontrado.");
       if (role === "TEACHER" && klass.head !== TEACHER_ANA && !klass.assistants.includes(TEACHER_ANA)) return error(404, "NOT_FOUND", "Não encontrado.");
       if (role === "ADMINISTRATOR" && klass.unitId !== ADMIN_UNIT) return error(404, "NOT_FOUND", "Não encontrado.");
+      // RN-INA-04: a bloqueada continua na lista, marcada.
+      const inClass = (id: string) => (mockEnrollments[id]?.modalities ?? []).find((m) => openRow(m) && (m.primaryClassId === klass.id || m.otherClassIds.includes(klass.id)));
       const items = mockStudents
-        .filter((s) => (mockEnrollments[s.id]?.modalities ?? []).some((m) => m.status === "ACTIVE" && (m.primaryClassId === klass.id || m.otherClassIds.includes(klass.id))))
+        .filter((s) => inClass(s.id))
         .sort((a, b) => teacherKey(a.name).localeCompare(teacherKey(b.name)) || a.id.localeCompare(b.id))
         // Faixa e grau de exemplo (a graduação real chega nas #105 e #106): alternam pela posição na lista.
-        .map((s, i) => ({ id: s.id, name: s.name, photoUrl: s.photoUrl, ...SIMPLE_BELTS[i % SIMPLE_BELTS.length], blocked: false }));
+        .map((s, i) => ({ id: s.id, name: s.name, photoUrl: s.photoUrl, ...SIMPLE_BELTS[i % SIMPLE_BELTS.length], blocked: inClass(s.id)!.status !== "ACTIVE" }));
       return HttpResponse.json(items);
     },
   },

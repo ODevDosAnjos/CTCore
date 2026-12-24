@@ -16,6 +16,7 @@ export const modalityRow = (over: Partial<EnrollmentModality> = {}): EnrollmentM
   endedAt: null,
   canEdit: true,
   closureRequestedAt: null,
+  blocksOn: null,
   ...over,
 });
 

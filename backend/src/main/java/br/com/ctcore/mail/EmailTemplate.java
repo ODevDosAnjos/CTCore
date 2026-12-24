@@ -47,6 +47,10 @@ public enum EmailTemplate {
     PAYMENT_REFUSED("mail.payment-refused", false, true, Kind.ALWAYS),
     /** RN-COM-11, RN-GRA-10 (issue 106): nova graduação (aluno, modalidade, nível e grau, data). */
     GRADUATION("mail.graduation", false, false, Kind.ALWAYS),
+    /** RN-INA-10: mudanças de situação da modalidade (aluno, modalidade). */
+    MODALITY_BLOCKED("mail.modality-blocked", false, false, Kind.ALWAYS),
+    MODALITY_REACTIVATED("mail.modality-reactivated", false, false, Kind.ALWAYS),
+    MODALITY_ENDED("mail.modality-ended", false, false, Kind.ALWAYS),
     /** RF-AJU-06 (issue 797): sugestão da gestão para a plataforma (organização, conta, área, texto). */
     SUGGESTION("mail.suggestion", false, false, Kind.ALWAYS);
 

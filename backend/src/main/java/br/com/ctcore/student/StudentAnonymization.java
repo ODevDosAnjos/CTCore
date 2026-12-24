@@ -114,7 +114,7 @@ public class StudentAnonymization {
         record Head(String name, String status, OffsetDateTime formerSince, int active, boolean anonymized) {}
         Head head = jdbc.sql("select s.name, " + Students.STATUS + ", (select max(m.ended_at) from enrollment_modality m where m.organization_id = s.organization_id "
                 + "and m.student_id = s.id), (select count(*) from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id "
-                + "and m.status = 'ACTIVE'), s.anonymized_at is not null from student s where s.organization_id = :org and s.id = :id")
+                + "and m.status <> 'ENDED'), s.anonymized_at is not null from student s where s.organization_id = :org and s.id = :id")
                 .param("org", org).param("id", id)
                 .query((rs, n) -> new Head(rs.getString(1), rs.getString(2), rs.getObject(3, OffsetDateTime.class), rs.getInt(4), rs.getBoolean(5)))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));

@@ -12,7 +12,7 @@ export const uploadOriginProof = (studentId: string | undefined, file: File) => 
   return api<{ proofKey: string }>(studentId ? `/students/${studentId}/enrollment/origin-proof` : "/enrollments/origin-proof", { method: "POST", body: form });
 };
 export const lookupByCpf = (cpf: string) =>
-  api<{ id: string; name: string; photoUrl: string | null; enrollmentStatus: "NONE" | "ACTIVE" | "FORMER"; draftStep: DraftStep | null }>(`/students/lookup?cpf=${cpf}`);
+  api<{ id: string; name: string; photoUrl: string | null; enrollmentStatus: "NONE" | "ACTIVE" | "INACTIVE" | "FORMER"; draftStep: DraftStep | null }>(`/students/lookup?cpf=${cpf}`);
 export const guardianLookupPath = (cpf: string) => `/guardians/lookup?cpf=${cpf}`;
 export type { GuardianFound };
 // Rascunho da matrícula no servidor, pelo CPF (RN-MAT-24).

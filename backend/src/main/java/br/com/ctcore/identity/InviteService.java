@@ -195,7 +195,7 @@ public class InviteService {
             if (existing.get().getValue().equals("ACTIVE")) {
                 throw new IdentityException(Code.ALREADY_LINKED, null);
             }
-            jdbc.sql("update account_link set status = 'PENDING', ends_on = null where id = :id").param("id", existing.get().getKey()).update();
+            jdbc.sql("update account_link set status = 'PENDING', ends_on = null, retention_ended_at = null where id = :id").param("id", existing.get().getKey()).update();
             jdbc.sql("delete from account_link_unit where link_id = :id").param("id", existing.get().getKey()).update();
             addUnits(organizationId, existing.get().getKey(), units);
             return existing.get().getKey();

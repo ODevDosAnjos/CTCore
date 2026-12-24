@@ -22,9 +22,16 @@ describe("cenário de alunos (#449, CA4)", () => {
     expect(seals).toContain("EMAIL_PROBLEM");
     expect(seals).toContain("NEW");
     const statuses = new Set(body.items.map((s: { status: string }) => s.status));
-    expect(statuses).toEqual(new Set(["ACTIVE", "FORMER"]));
-    expect(body.counts.active + body.counts.former).toBe(body.items.filter((s: { status: string }) => s.status !== "NONE").length);
+    expect(statuses).toEqual(new Set(["ACTIVE", "INACTIVE", "FORMER"]));
+    expect(body.counts.blocked).toBe(1);
+    expect(body.counts.active + body.counts.former).toBe(body.items.filter((s: { status: string }) => s.status === "ACTIVE" || s.status === "FORMER").length);
     expect(body.counts.overdue).toBe(body.items.filter((s: { financialStatus: string }) => s.financialStatus === "OVERDUE").length);
+  });
+
+  it("a lista simples da turma mantém quem está bloqueado, marcado (RN-INA-04, issue 109)", async () => {
+    const list = await get("/students/simple?classId=00000000-0000-0000-0000-000000000601");
+    expect(list.find((s: { id: string }) => s.id === ID.diego)).toMatchObject({ blocked: true });
+    expect(list.filter((s: { blocked: boolean }) => s.blocked)).toHaveLength(1);
   });
 
   it("a lista traz a faixa atual (nível, cores e grau) em parte das modalidades e nulo nas demais (issue 899)", async () => {

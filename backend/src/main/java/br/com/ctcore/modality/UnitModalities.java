@@ -82,7 +82,7 @@ public class UnitModalities {
     /** RN-MOD-06: desmarcar na unidade exige que não haja turma ativa da modalidade nela; a recusa lista as turmas. */
     private void refuseIfClasses(UUID unitId, UUID modalityId) {
         List<ApiError.Field> classes = new ArrayList<>();
-        jdbc.sql("select c.name, (select count(distinct m.student_id) from enrollment_modality m where m.status = 'ACTIVE' and (m.primary_class_id = c.id "
+        jdbc.sql("select c.name, (select count(distinct m.student_id) from enrollment_modality m where m.status <> 'ENDED' and (m.primary_class_id = c.id "
                 + "or exists (select 1 from enrollment_modality_class o where o.organization_id = m.organization_id and o.modality_row_id = m.id "
                 + "and o.class_id = c.id))) from training_class c where c.unit_id = :unit and c.modality_id = :id and c.status = 'ACTIVE' order by c.name, c.id")
                 .param("unit", unitId).param("id", modalityId).query((rs, i) -> {

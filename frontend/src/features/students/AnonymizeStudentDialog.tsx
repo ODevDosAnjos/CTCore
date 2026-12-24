@@ -13,7 +13,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 // Espelha StudentAnonymizationCheck do OpenAPI.
 interface Check {
   name: string;
-  status: "NONE" | "ACTIVE" | "FORMER";
+  status: "NONE" | "ACTIVE" | "INACTIVE" | "FORMER";
   formerSince: string | null;
   activeModalities: number;
   openDebtCents: number;

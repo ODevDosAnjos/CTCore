@@ -1144,6 +1144,7 @@
         "status": {
           "NONE": "Sem matrícula",
           "ACTIVE": "Aluno ativo",
+          "INACTIVE": "Aluno inativo",
           "FORMER": "Ex-aluno"
         },
         "debt": "Débito em aberto: {{amount}}",
@@ -1253,6 +1254,9 @@
         "otherClasses": "Outros Horários",
         "ended": "Encerrada",
         "active": "Ativa",
+        "blocked": "Bloqueada",
+        "blocksOn": "Bloqueia em {{date}}",
+        "named": "{{name}}: {{text}}",
         "unit": "Unidade",
         "classLabel": "Turma",
         "planLabel": "Plano",
@@ -1528,6 +1532,7 @@
     "statuses": {
       "NONE": "Sem Matrícula",
       "ACTIVE": "Ativo",
+      "INACTIVE": "Inativo",
       "FORMER": "Ex-aluno"
     },
     "quick": {
@@ -4110,6 +4115,7 @@
       "status": {
         "NONE": "Matrícula Nova",
         "ACTIVE": "Nova Modalidade para Quem Já É Aluno",
+        "INACTIVE": "Nova Modalidade para Aluno Inativo",
         "FORMER": "Retorno de Ex-aluno"
       },
       "form": {

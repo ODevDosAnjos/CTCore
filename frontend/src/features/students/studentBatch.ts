@@ -1,8 +1,9 @@
 import type { StudentRow, StudentRowModality } from "./types";
 
 // Issue 799: o que todos os marcados têm em comum, tirado das próprias linhas da lista.
+// Modalidade bloqueada não conta (RN-INA-04): o servidor só aceita a ativa e recusa o lote inteiro.
 function common<T extends { id: string }>(rows: StudentRow[], of: (m: StudentRowModality) => T): T[] {
-  const [first, ...rest] = rows.map((r) => new Map(r.modalities.map((m) => [of(m).id, of(m)])));
+  const [first, ...rest] = rows.map((r) => new Map(r.modalities.filter((m) => !m.blocked).map((m) => [of(m).id, of(m)])));
   return first ? [...first.values()].filter((v) => rest.every((other) => other.has(v.id))) : [];
 }
 

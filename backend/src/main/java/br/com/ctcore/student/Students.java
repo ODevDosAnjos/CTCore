@@ -69,10 +69,10 @@ public class Students {
     public record Belt(UUID id, String name, String color, String secondaryColor, int degree) {}
 
     /** R18: modalidade ativa na linha da lista; {@code level} é a faixa atual, nula sem graduação ou com a graduação desligada na modalidade (#899). */
-    public record RowModality(UUID id, UnitRef unit, Enrollments.Named modality, Enrollments.Named primaryClass, Belt level) {}
+    public record RowModality(UUID id, UnitRef unit, Enrollments.Named modality, Enrollments.Named primaryClass, Belt level, boolean blocked) {}
 
     /** R20: contagens dos filtros rápidos, sobre o alcance e a unidade, sem o filtro rápido. */
-    public record Counts(long active, long former, long overdue) {}
+    public record Counts(long active, long former, long overdue, long blocked) {}
 
     /** R19: filtros da lista; {@code status} é ACTIVE ou FORMER (filtro rápido). */
     public record Filter(String q, List<UUID> unitId, List<UUID> ageRangeId, String seal, List<UUID> modalityId, List<UUID> classId, UUID levelId, String status,
@@ -114,7 +114,7 @@ public class Students {
         List<UUID> modalityIds = MultiFilter.of("modalityId", f.modalityId()), classIds = MultiFilter.of("classId", f.classId());
         LocalDate[] period = MultiFilter.period(f.from(), f.to());
         StudentSeal wanted = seal == null ? null : StudentSeal.parse(seal).orElseThrow(() -> new ApiValidationException("seal", "inválido"));
-        if (f.status() != null && !f.status().equals("ACTIVE") && !f.status().equals("FORMER")) throw new ApiValidationException("status", "inválido");
+        if (f.status() != null && !f.status().equals("ACTIVE") && !f.status().equals("FORMER") && !f.status().equals("BLOCKED")) throw new ApiValidationException("status", "inválido");
         if (f.financial() != null && !f.financial().equals("OVERDUE")) throw new ApiValidationException("financial", "inválido");
         return transactions.execute(() -> {
             // R19: unidade ou turma que não existe na organização é 404, como a faixa etária.
@@ -134,7 +134,7 @@ public class Students {
             // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
             List<UUID> units = admin ? MultiFilter.within(unitIds, reach) : unitIds;
             if (admin && (reach.isEmpty() || units != null && units.isEmpty())) {
-                return new StudentList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0));
+                return new StudentList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0));
             }
 
             String age = AGE;
@@ -180,7 +180,9 @@ public class Students {
             // Modalidade e turma valem na mesma linha da matrícula (a turma é principal ou outro horário dela).
             // "exists" evita repetir o aluno que tem duas das modalidades escolhidas.
             if (modalityIds != null || classIds != null) {
-                where.append(" and exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id and m.status = 'ACTIVE'");
+                // Só a modalidade acha também a bloqueada; com a turma, só quem está ativo nela.
+                where.append(" and exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id and m.status ")
+                        .append(classIds == null ? "<> 'ENDED'" : "= 'ACTIVE'");
                 if (modalityIds != null) {
                     where.append(" and m.modality_id in (:modality)");
                     params.put("modality", modalityIds);
@@ -195,7 +197,9 @@ public class Students {
             // D13: o nível chega com a graduação (#105 e #106); até lá o filtro é aceito e ninguém tem nível.
             if (f.levelId() != null) where.append(" and false");
             if (f.financial() != null) where.append(" and ").append(OVERDUE);
-            if (f.status() != null) {
+            if ("BLOCKED".equals(f.status())) {
+                where.append(" and ").append(BLOCKED);
+            } else if (f.status() != null) {
                 where.append(" and ").append(STATUS).append(" = :status");
                 params.put("status", f.status());
             }
@@ -218,15 +222,20 @@ public class Students {
     }
 
     private Counts counts(String where, Map<String, Object> params) {
-        return jdbc.sql("select count(*) filter (where " + STATUS + " = 'ACTIVE'), count(*) filter (where " + STATUS + " = 'FORMER'), count(*) filter (where " + OVERDUE + ") "
-                + "from student s where " + where)
-                .params(params).query((rs, n) -> new Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3))).single();
+        return jdbc.sql("select count(*) filter (where " + STATUS + " = 'ACTIVE'), count(*) filter (where " + STATUS + " = 'FORMER'), count(*) filter (where " + OVERDUE + "), "
+                + "count(*) filter (where " + BLOCKED + ") from student s where " + where)
+                .params(params).query((rs, n) -> new Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).single();
     }
 
-    /** RN-MAT-04, D7: a situação do aluno é calculada das modalidades (NONE, ACTIVE, FORMER). Alias {@code s}. */
+    /** RF-INA-01: tem ao menos uma modalidade bloqueada, mesmo ativo por outra. Alias {@code s}. */
+    private static final String BLOCKED = "exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id "
+            + "and m.status in ('BLOCKED_OVERDUE', 'BLOCKED_MANAGEMENT'))";
+
+    /** RN-MAT-04, RF-INA-01: a situação do aluno é calculada das modalidades (NONE, ACTIVE, INACTIVE, FORMER). Alias {@code s}. */
     static final String STATUS = "(case when not exists (select 1 from enrollment e where e.organization_id = s.organization_id and e.student_id = s.id) "
             + "then 'NONE' when exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id "
-            + "and m.status = 'ACTIVE') then 'ACTIVE' else 'FORMER' end)";
+            + "and m.status = 'ACTIVE') then 'ACTIVE' when exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id "
+            + "and m.student_id = s.id and m.status <> 'ENDED') then 'INACTIVE' else 'FORMER' end)";
 
     /** R10, D5: cobrança aberta em atraso de qualquer tipo, na data do fuso da unidade dela. Alias {@code s}. */
     private static final String OVERDUE = "exists (select 1 from charge c join unit cu on cu.organization_id = c.organization_id and cu.id = c.unit_id "
@@ -277,20 +286,20 @@ public class Students {
                 }).list();
         if (found.isEmpty()) return found;
         Map<UUID, List<RowModality>> byStudent = new HashMap<>();
-        jdbc.sql("select m.student_id, m.id, u.id, u.name, md.id, md.name, c.id, c.name, g.level_id, g.name, g.color, g.secondary_color, g.degree from enrollment_modality m "
+        jdbc.sql("select m.student_id, m.id, u.id, u.name, md.id, md.name, c.id, c.name, g.level_id, g.name, g.color, g.secondary_color, g.degree, m.status <> 'ACTIVE' from enrollment_modality m "
                 + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id join modality md on md.id = m.modality_id "
                 + "join training_class c on c.organization_id = m.organization_id and c.id = m.primary_class_id "
                 + "left join lateral (select sg.level_id, gl.name, gl.color, gl.secondary_color, sg.degree from student_graduation sg join graduation_level gl on gl.id = sg.level_id "
                 + "join organization_modality om on om.organization_id = sg.organization_id and om.modality_id = sg.modality_id and om.graduation_enabled "
                 + "where sg.organization_id = m.organization_id and sg.student_id = m.student_id and sg.modality_id = m.modality_id and not sg.corrected "
                 + "order by sg.achieved_on desc nulls last, sg.created_at desc limit 1) g on true "
-                + "where m.organization_id = :org and m.status = 'ACTIVE' and m.student_id in (:ids) order by md.name, m.started_at, m.id")
+                + "where m.organization_id = :org and m.status <> 'ENDED' and m.student_id in (:ids) order by md.name, m.started_at, m.id")
                 .param("org", params.get("org")).param("ids", found.stream().map(Row::id).toList())
                 .query((rs, n) -> {
                     byStudent.computeIfAbsent(rs.getObject(1, UUID.class), k -> new java.util.ArrayList<>()).add(new RowModality(rs.getObject(2, UUID.class),
                             new UnitRef(rs.getObject(3, UUID.class), rs.getString(4)), new Enrollments.Named(rs.getObject(5, UUID.class), rs.getString(6)),
                             new Enrollments.Named(rs.getObject(7, UUID.class), rs.getString(8)),
-                            rs.getObject(9, UUID.class) == null ? null : new Belt(rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), rs.getString(12), rs.getInt(13))));
+                            rs.getObject(9, UUID.class) == null ? null : new Belt(rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), rs.getString(12), rs.getInt(13)), rs.getBoolean(14)));
                     return 0;
                 }).list();
         return found.stream().map(r -> r.withModalities(byStudent.getOrDefault(r.id(), List.of()))).toList();

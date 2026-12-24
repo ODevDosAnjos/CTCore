@@ -118,6 +118,13 @@ const trilha = () => screen.getByRole("navigation", { name: /^Você Está em$/i 
 describe("ficha do aluno (RF-ALU-03)", () => {
   beforeEach(() => localStorage.clear());
 
+  it("RF-INA-01: o cabeçalho mostra cada modalidade não encerrada com a situação e o Bloqueia em", async () => {
+    setup("/alunos/s1", { enrollment: () => HttpResponse.json(enrollmentOf([modalityRow({ blocksOn: "2027-01-10" }), modalityRow({ id: "m2", modality: { id: "mod2", name: "Judô" }, status: "BLOCKED_OVERDUE" })])) });
+    expect(await screen.findByText("Jiu-Jitsu: Ativa")).toBeInTheDocument();
+    expect(screen.getByText("Jiu-Jitsu: Bloqueia em 10/01/2027")).toBeInTheDocument();
+    expect(screen.getByText("Judô: Bloqueada")).toBeInTheDocument();
+  });
+
   it("CA1 (issue 788): clicar no nome abre a ficha como tela em /alunos/:id, com a trilha Pessoas › Alunos › nome; Alunos volta à lista com a consulta", async () => {
     const user = userEvent.setup();
     setup("/alunos?pagina=2&status=ACTIVE");

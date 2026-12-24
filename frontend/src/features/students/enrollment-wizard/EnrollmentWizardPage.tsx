@@ -9,6 +9,7 @@ import { Banner } from "@/components/ui/banner";
 import { WindowSteps } from "@/components/ui/window-steps";
 import { ApiError } from "@/lib/api";
 import type { StudentDetail } from "../types";
+import { isOpen } from "../modalitySituation";
 import { useEnrollment, useResource } from "../useStudentRecord";
 import { ageOf } from "./enrollmentFormat";
 import { FooterBar } from "./FooterBar";
@@ -64,8 +65,8 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   // Ficha do aluno que já existe: CPF do rascunho, idade e os dados do Resumo; quem não a lê (403) só perde isso.
   const detail = useResource<StudentDetail>(student ? `/students/${student.id}` : null);
   const cpf = student ? detail.data?.cpf || draft.cpf || undefined : draft.cpf || undefined;
-  // RN-MAT-24: só há o que retomar sem modalidade ativa; o aluno já ativo que ganha modalidade nova não guarda rascunho (o servidor recusa com 409).
-  const resumable = enrollment.status === "ready" && !(enrollment.data?.modalities ?? []).some((m) => m.status === "ACTIVE");
+  // RN-MAT-24: só há o que retomar sem modalidade em aberto; quem já a tem e ganha modalidade nova não guarda rascunho (o servidor recusa com 409).
+  const resumable = enrollment.status === "ready" && !(enrollment.data?.modalities ?? []).some(isOpen);
   const saving = useEnrollmentDraft(
     cpf,
     step,
@@ -159,7 +160,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
     }
   }
 
-  const active = (enrollment.data?.modalities ?? []).filter((m) => m.status === "ACTIVE");
+  const active = (enrollment.data?.modalities ?? []).filter(isOpen);
   const unitIds = [...new Set(modalities.map((m) => m.unitId).filter(Boolean))];
   const unitName = (id: string) => reachable.data?.units.find((u) => u.id === id)?.name ?? "";
   const full: Record<string, UnitDraft> = Object.fromEntries(unitIds.map((id) => [id, { ...emptyUnit(), ...drafts[id] }]));
