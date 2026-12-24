@@ -7,7 +7,12 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -15,12 +20,30 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RN-PLA-04, RN-PLA-05: contagens reais do plano, reajuste das cobranças em aberto e diferença das pagas futuras, tudo ou nada e auditoria. */
+@Import(RepricingIT.FixedClock.class)
 class RepricingIT extends OrganizationBase {
+    /** Meio-dia de 20/10/2026 em São Paulo: vencimentos e referências não dependem da data da JVM nem da do banco (#698). */
+    private static final Instant NOW = Instant.parse("2026-10-20T15:00:00Z");
+    private static final LocalDate TODAY = LocalDate.ofInstant(NOW, ZoneId.of("America/Sao_Paulo"));
+
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
+
     @Autowired ObjectMapper json;
 
     @AfterEach
@@ -58,7 +81,7 @@ class RepricingIT extends OrganizationBase {
     }
 
     private static LocalDate ref(int monthsAhead) {
-        return LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).withDayOfMonth(1).plusMonths(monthsAhead);
+        return TODAY.withDayOfMonth(1).plusMonths(monthsAhead);
     }
 
     private MockHttpServletResponse call(Setup s, String method, String path, Object body) throws Exception {
@@ -102,14 +125,14 @@ class RepricingIT extends OrganizationBase {
     @DisplayName("CA24: impacto e resumo contam alunos ativos no plano, abertas futuras e pagas de mês futuro; vencida e encerrada não contam")
     void counts() throws Exception {
         var s = setup();
-        LocalDate future = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(20);
+        LocalDate future = TODAY.plusDays(20);
         charge(s, s.rows()[0], future, ref(1), 20000, "OPEN", null, 0);
         charge(s, s.rows()[1], future, ref(2), 20000, "OPEN", null, 0);
-        charge(s, s.rows()[1], LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusDays(40), ref(-1), 20000, "OPEN", null, 0);
+        charge(s, s.rows()[1], TODAY.minusDays(40), ref(-1), 20000, "OPEN", null, 0);
         charge(s, s.rows()[2], future, ref(3), 20000, "PAID", null, 0);
-        charge(s, s.rows()[2], LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")), ref(0), 20000, "PAID", null, 0);
+        charge(s, s.rows()[2], TODAY, ref(0), 20000, "PAID", null, 0);
         UUID ended = BillingFixtures.modality(adminJdbc(), s.t().orgId(), s.t().unitId(), BillingFixtures.student(adminJdbc(), s.t().orgId(), s.t().unitId(), "Ex", "1990-01-01"), 10, 1);
-        adminJdbc().update("update enrollment_modality set plan_id = ?, status = 'ENDED', ended_at = now() where id = ?", s.plan(), ended);
+        adminJdbc().update("update enrollment_modality set plan_id = ?, status = 'ENDED', ended_at = ? where id = ?", s.plan(), OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC), ended);
 
         var impact = json(call(s, "GET", "/" + s.plan() + "/value-impact?valueCents=25000", null));
         assertThat(impact.get("studentsAffected").asInt()).isEqualTo(3);
@@ -124,10 +147,10 @@ class RepricingIT extends OrganizationBase {
     void adjust() throws Exception {
         var s = setup();
         UUID benefit = BillingFixtures.benefit(adminJdbc(), s.t().orgId(), s.t().unitId(), student(s.rows()[1]), s.rows()[1], "PERCENT", 25, null, "ACTIVE");
-        LocalDate future = LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(20);
+        LocalDate future = TODAY.plusDays(20);
         UUID plain = charge(s, s.rows()[0], future, ref(1), 20000, "OPEN", null, 0);
         UUID discounted = charge(s, s.rows()[1], future, ref(1), 15000, "OPEN", benefit, 5000);
-        UUID overdue = charge(s, s.rows()[2], LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusDays(40), ref(-1), 20000, "OPEN", null, 0);
+        UUID overdue = charge(s, s.rows()[2], TODAY.minusDays(40), ref(-1), 20000, "OPEN", null, 0);
         UUID paid = charge(s, s.rows()[2], future, ref(0), 20000, "PAID", null, 0);
 
         assertThat(call(s, "PUT", "/" + s.plan(), reprice(s, 22000, "KEEP", false)).getStatus()).isEqualTo(200);
@@ -143,7 +166,7 @@ class RepricingIT extends OrganizationBase {
         assertThat(composition.get("benefit_cents")).isEqualTo(6250L);
         assertThat(amount(overdue)).isEqualTo(20000);
         assertThat(amount(paid)).isEqualTo(20000);
-        String after = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'plan.repriced' order by occurred_at desc limit 1",
+        String after = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'plan.repriced' and after_data->>'valueCents' = '25000'",
                 String.class, s.t().orgId());
         assertThat(after).contains(plain.toString(), discounted.toString()).doesNotContain(overdue.toString());
 
@@ -156,8 +179,8 @@ class RepricingIT extends OrganizationBase {
     void difference() throws Exception {
         var s = setup();
         LocalDate ref = ref(2);
-        UUID paid = charge(s, s.rows()[0], LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(20), ref, 20000, "PAID", null, 0);
-        charge(s, s.rows()[1], LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(20), ref(0), 20000, "PAID", null, 0);
+        UUID paid = charge(s, s.rows()[0], TODAY.plusDays(20), ref, 20000, "PAID", null, 0);
+        charge(s, s.rows()[1], TODAY.plusDays(20), ref(0), 20000, "PAID", null, 0);
 
         call(s, "PUT", "/" + s.plan(), reprice(s, 25000, "KEEP", false));
         assertThat(adminJdbc().queryForObject("select count(*) from charge where type = 'READJUSTMENT_DIFF'", Integer.class)).isZero();
@@ -166,7 +189,7 @@ class RepricingIT extends OrganizationBase {
         var diff = adminJdbc().queryForMap("select * from charge where type = 'READJUSTMENT_DIFF'");
         assertThat(diff.get("amount_cents")).isEqualTo(6000L);
         assertThat(diff.get("origin_charge_id")).isEqualTo(paid);
-        assertThat(diff.get("due_on").toString()).isEqualTo(adminJdbc().queryForObject("select ((now() at time zone timezone)::date + 7)::text from unit where id = ?", String.class, s.t().unitId()));
+        assertThat(diff.get("due_on").toString()).isEqualTo(TODAY.plusDays(7).toString());
         assertThat(diff.get("description")).asString().startsWith("Diferença de reajuste, referência ").endsWith("/" + ref.getYear());
         assertThat(diff.get("status")).isEqualTo("OPEN");
 
@@ -181,8 +204,8 @@ class RepricingIT extends OrganizationBase {
     @DisplayName("CA27: falha na terceira diferença desfaz valor, ajustes e diferenças; auditoria com as escolhas")
     void allOrNothing() throws Exception {
         var s = setup();
-        UUID open = charge(s, s.rows()[0], LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(20), ref(1), 20000, "OPEN", null, 0);
-        for (int i = 1; i <= 3; i++) charge(s, s.rows()[i - 1], LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).plusDays(20), ref(1 + i), 20000, "PAID", null, 0);
+        UUID open = charge(s, s.rows()[0], TODAY.plusDays(20), ref(1), 20000, "OPEN", null, 0);
+        for (int i = 1; i <= 3; i++) charge(s, s.rows()[i - 1], TODAY.plusDays(20), ref(1 + i), 20000, "PAID", null, 0);
         var admin = adminJdbc();
         admin.execute("create or replace function fail_third() returns trigger language plpgsql as $f$ begin if (select count(*) from charge where type = 'READJUSTMENT_DIFF') >= 2 "
                 + "then raise exception 'forced'; end if; return new; end $f$");
