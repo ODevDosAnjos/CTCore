@@ -6,6 +6,9 @@ import br.com.ctcore.identity.Codes;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.identity.SessionCookie;
 import jakarta.servlet.http.Cookie;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -54,8 +57,9 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
         UUID portalLink = UUID.randomUUID();
         UUID portalSession = UUID.randomUUID();
         adminJdbc().update("insert into account_link (id, account_id, organization_id, role, status) values (?, ?, ?, 'STUDENT', 'ACTIVE')", portalLink, a.account, t.orgId());
-        adminJdbc().update("insert into account_session (id, account_id, token_hash, active_link_id, expires_at) values (?, ?, ?, ?, now() + interval '1 hour')",
-                portalSession, a.account, Codes.hash("portal-" + a.account), portalLink);
+        adminJdbc().update("insert into account_session (id, account_id, token_hash, active_link_id, expires_at) values (?, ?, ?, ?, ?)",
+                portalSession, a.account, Codes.hash("portal-" + a.account), portalLink,
+                UnitCreateIT.FixedClock.NOW.plus(Duration.ofHours(1)).atOffset(ZoneOffset.UTC));
         assertThat(withSession(MockMvcRequestBuilders.get("/api/v1/organization"), a).getStatus()).isEqualTo(200);
 
         var response = send(a, b.email, "TRANSFERIR", a.reauth);
@@ -78,7 +82,8 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
         unit(t, true);
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
-        adminJdbc().update("insert into account_link (account_id, organization_id, role, status, ends_on) values (?, ?, 'ADMINISTRATOR', 'ENDED', current_date)", a.account, t.orgId());
+        adminJdbc().update("insert into account_link (account_id, organization_id, role, status, ends_on) values (?, ?, 'ADMINISTRATOR', 'ENDED', ?)", a.account, t.orgId(),
+                LocalDate.ofInstant(UnitCreateIT.FixedClock.NOW, ZoneOffset.UTC));
 
         var response = send(a, b.email, "TRANSFERIR", a.reauth, t.unitId(), second);
 
