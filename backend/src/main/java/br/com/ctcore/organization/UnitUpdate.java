@@ -1,9 +1,7 @@
 package br.com.ctcore.organization;
 
 import br.com.ctcore.api.error.ApiValidationException;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -78,7 +76,7 @@ public record UnitUpdate(String name, String postalCode, String address, String 
         }
     }
 
-    public record Settings(Object dueDay, Boolean enrollmentFeeEnabled, Long enrollmentFeeCents, Map<String, Long> feesCents,
+    public record Settings(Object dueDay, Boolean enrollmentFeeEnabled, Long enrollmentFeeCents,
             String pixKey, Reminders reminders, TeacherPermissions teacherPermissions, Boolean directoryEnabled,
             Boolean trialLinkEnabled, Boolean selfRegistrationLinkEnabled, Boolean remindersEnabled, Integer remindersHour, Integer trialLimit,
             PortalRequestSwitches portalRequests, OnlineMethodSwitches onlineMethods, Object pixKeyFallbackEnabled) {
@@ -94,14 +92,6 @@ public record UnitUpdate(String name, String postalCode, String address, String 
                 enrollment = required("settings.enrollmentFeeCents", enrollmentFeeCents);
                 if (enrollment < 0 || enrollment > MAX_ENROLLMENT_CENTS) throw new ApiValidationException("settings.enrollmentFeeCents", "valor inválido");
             }
-            Map<String, Long> sent = required("settings.feesCents", feesCents);
-            Map<String, Long> fees = new LinkedHashMap<>();
-            for (String key : FEE_COLUMNS.keySet()) {
-                String path = "settings.feesCents." + key;
-                Long cents = required(path, sent.get(key));
-                if (cents < 0 || cents > MAX_FEE_CENTS) throw new ApiValidationException(path, "entre 0 e R$ 1.000,00");
-                fees.put(key, cents);
-            }
             String pix = field("settings.pixKey", () -> PixKey.normalize(pixKey));
             Reminders checked = Reminders.validated(reminders);
             TeacherPermissions t = required("settings.teacherPermissions", teacherPermissions);
@@ -112,7 +102,7 @@ public record UnitUpdate(String name, String postalCode, String address, String 
                     required("settings.teacherPermissions.studentRecord", t.studentRecord()));
             int limit = required("settings.trialLimit", trialLimit);
             if (limit < 1 || limit > 3) throw new ApiValidationException("settings.trialLimit", "use um valor de 1 a 3");
-            return new Settings(due, feeOn, enrollment, fees, pix, checked, teacher, required("settings.directoryEnabled", directoryEnabled),
+            return new Settings(due, feeOn, enrollment, pix, checked, teacher, required("settings.directoryEnabled", directoryEnabled),
                     required("settings.trialLinkEnabled", trialLinkEnabled),
                     required("settings.selfRegistrationLinkEnabled", selfRegistrationLinkEnabled), remindersOn, hour, limit,
                     PortalRequestSwitches.validated(portalRequests), OnlineMethodSwitches.validated(onlineMethods),
@@ -120,22 +110,6 @@ public record UnitUpdate(String name, String postalCode, String address, String 
         }
     }
 
-    /** Chave do contrato para a coluna de taxa de cada meio de pagamento (RN-PAG-05). */
-    static final Map<String, String> FEE_COLUMNS = new LinkedHashMap<>();
-
-    static {
-        FEE_COLUMNS.put("cash", "cash_fee_cents");
-        FEE_COLUMNS.put("pix", "pix_fee_cents");
-        FEE_COLUMNS.put("bankSlip", "bank_slip_fee_cents");
-        FEE_COLUMNS.put("creditCard", "credit_card_fee_cents");
-        FEE_COLUMNS.put("debitCard", "debit_card_fee_cents");
-        FEE_COLUMNS.put("automaticDebit", "automatic_debit_fee_cents");
-        FEE_COLUMNS.put("manualPix", "manual_pix_fee_cents");
-        FEE_COLUMNS.put("terminalCard", "terminal_card_fee_cents");
-        FEE_COLUMNS.put("transfer", "transfer_fee_cents");
-    }
-
-    static final long MAX_FEE_CENTS = 100_000; // D5: teto de R$ 1.000,00 por meio
     static final long MAX_ENROLLMENT_CENTS = 100_000_000; // R$ 1.000.000,00, só para barrar erro de digitação
     static final int MAX_LEGAL_NAME = 160; // RN-MAT-21: o mesmo limite do check da V64
     static final int MAX_ABOUT = 300; // #627: o mesmo limite da coluna da V75

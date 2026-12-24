@@ -381,7 +381,6 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
           dueDay: 10,
           enrollmentFeeEnabled: true,
           enrollmentFeeCents: 5000,
-          feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
           pixKey: null,
           reminders: {
             before: { enabled: true, days: 3 },

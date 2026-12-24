@@ -888,7 +888,6 @@ const defaultUnitSettings = () => ({
   dueDay: 10,
   enrollmentFeeEnabled: false,
   enrollmentFeeCents: 0,
-  feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
   pixKey: null as string | null,
   paymentAccount: "NOT_CONNECTED" as "CONNECTED" | "NOT_CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED",
   paymentAccountAt: null as string | null,
@@ -4172,9 +4171,6 @@ export const routes: Route[] = [
       if (s.dueDay == null) bad.push({ field: "settings.dueDay", message: "obrigatório" });
       else if (!Number.isInteger(s.dueDay) || s.dueDay < 5 || s.dueDay > 28) bad.push({ field: "settings.dueDay", message: "use um dia de 5 a 28" });
       if (s.pixKey && !/^([^@\s]+@[^@\s]+\.[^@\s]+|\+55\d{10,11}|\d{11}|\d{14}|[0-9a-f-]{36})$/i.test(String(s.pixKey))) bad.push({ field: "settings.pixKey", message: "chave Pix inválida" });
-      for (const [key, cents] of Object.entries((s.feesCents ?? {}) as Record<string, number>)) {
-        if (!(cents >= 0 && cents <= 100000)) bad.push({ field: `settings.feesCents.${key}`, message: "entre 0 e R$ 1.000,00" });
-      }
       if (typeof s.remindersEnabled !== "boolean") bad.push({ field: "settings.remindersEnabled", message: "obrigatório" });
       if (!Number.isInteger(s.remindersHour) || s.remindersHour < 0 || s.remindersHour > 23) bad.push({ field: "settings.remindersHour", message: "valor entre 0 e 23" });
       const reminderError = unitReminderError(s.reminders);

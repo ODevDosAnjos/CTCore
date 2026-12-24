@@ -58,13 +58,13 @@ class OrganizationsIT extends PostgresIT {
         assertThat(settings(second.id()).orElseThrow()).containsEntry("deactivation_days", 45);
         var unit = unitSettings(first.id(), first.unitId()).orElseThrow();
         assertThat(unit).containsEntry("enrollment_fee_enabled", false).containsEntry("enrollment_fee_cents", 0L)
-                .containsEntry("cash_fee_cents", 0L).containsEntry("pix_fee_cents", 0L)
-                .containsEntry("bank_slip_fee_cents", 0L).containsEntry("credit_card_fee_cents", 0L)
-                .containsEntry("debit_card_fee_cents", 0L).containsEntry("pix_key", null).containsEntry("trial_limit", 2)
-                .containsEntry("automatic_debit_fee_cents", 0L).containsEntry("manual_pix_fee_cents", 0L)
-                .containsEntry("terminal_card_fee_cents", 0L).containsEntry("transfer_fee_cents", 0L)
+                .containsEntry("pix_key", null).containsEntry("trial_limit", 2)
                 .containsEntry("payment_account_reference", null).containsEntry("directory_enabled", false)
                 .containsEntry("trial_link_enabled", true).containsEntry("self_registration_link_enabled", true);
+        // issue 919 CA1: nenhuma coluna de taxa de meio de pagamento sobra no banco; a taxa de matrícula continua.
+        assertThat(jdbc.queryForList("select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' "
+                + "and table_name in ('unit_settings', 'payment', 'payment_attempt') and column_name like '%fee%' order by 1", String.class))
+                .containsExactly("unit_settings.enrollment_fee_cents", "unit_settings.enrollment_fee_enabled");
         assertThat(jdbc.queryForObject("select due_day from unit_settings where unit_id = ?", Integer.class, first.unitId()))
                 .isEqualTo(10);
         assertThat(jdbc.queryForObject("select concat_ws(',', reminder_before_enabled, reminder_before_days, reminder_due_enabled, "
@@ -142,9 +142,7 @@ class OrganizationsIT extends PostgresIT {
                     .as(assignment).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }
         for (String assignment : new String[]{"due_day = 4", "due_day = 29", "due_day = null",
-                "enrollment_fee_cents = -1", "cash_fee_cents = -1", "pix_fee_cents = -1", "bank_slip_fee_cents = -1",
-                "credit_card_fee_cents = -1", "debit_card_fee_cents = -1", "automatic_debit_fee_cents = -1",
-                "manual_pix_fee_cents = -1", "terminal_card_fee_cents = -1", "transfer_fee_cents = -1", "teacher_permissions = '{true}'",
+                "enrollment_fee_cents = -1", "teacher_permissions = '{true}'",
                 "trial_limit = 0", "trial_limit = 4"}) {
             assertThatThrownBy(() -> jdbc.update("update unit_settings set " + assignment + " where unit_id = ?", org.unitId()))
                     .as(assignment).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);

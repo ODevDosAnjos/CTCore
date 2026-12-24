@@ -1,6 +1,6 @@
 import { formatCep, formatCpfCnpj, onlyDigits } from "@/components/fields/masks";
 import type { OpeningPeriod } from "@/features/organization/publicData";
-import { FEE_KEYS, type FeeKey, type OnlineKey, type PortalRequestKey, type TeacherKey, type UnitDetail, type UnitReminders, type UnitUpdate } from "./useUnitSettings";
+import { type OnlineKey, type PortalRequestKey, type TeacherKey, type UnitDetail, type UnitReminders, type UnitUpdate } from "./useUnitSettings";
 
 // Rascunho único das cinco abas: textos como o usuário vê; a conversão para o corpo do PUT fica em toBody.
 export type Draft = {
@@ -17,7 +17,6 @@ export type Draft = {
   dueDay: number | null;
   enrollmentFeeEnabled: boolean;
   enrollmentFeeCents: number | null;
-  fees: Record<FeeKey, number | null>;
   pixKey: string;
   reminders: ReminderDrafts;
   remindersEnabled: boolean;
@@ -81,7 +80,6 @@ export function toDraft(d: UnitDetail): Draft {
     dueDay: s.dueDay,
     enrollmentFeeEnabled: s.enrollmentFeeEnabled,
     enrollmentFeeCents: s.enrollmentFeeCents,
-    fees: s.feesCents,
     pixKey: s.pixKey && KEY_DIGITS.test(s.pixKey) ? formatCpfCnpj(s.pixKey) : (s.pixKey ?? ""),
     reminders: draftReminders(s.reminders),
     remindersEnabled: s.remindersEnabled,
@@ -129,7 +127,6 @@ export function toBody(d: Draft, base: Draft): UnitUpdate {
       dueDay: d.dueDay ?? 0,
       enrollmentFeeEnabled: d.enrollmentFeeEnabled,
       enrollmentFeeCents: d.enrollmentFeeEnabled ? (d.enrollmentFeeCents ?? 0) : 0,
-      feesCents: Object.fromEntries(FEE_KEYS.map((k) => [k, d.fees[k] ?? 0])) as Record<FeeKey, number>,
       pixKey: blankToNull(d.pixKey),
       reminders: bodyReminders(d.reminders),
       remindersEnabled: d.remindersEnabled,

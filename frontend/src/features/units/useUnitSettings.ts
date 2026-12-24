@@ -18,8 +18,6 @@ export type PaymentAccountState = "NOT_CONNECTED" | "CONNECTED" | "DISCONNECTED"
 /** Meios online que a unidade liga e desliga (RN-PAG-04a); as chaves são as mesmas das taxas. */
 export const ONLINE_KEYS = ["pix", "creditCard", "debitCard", "bankSlip", "automaticDebit"] as const;
 export type OnlineKey = (typeof ONLINE_KEYS)[number];
-export const FEE_KEYS = ["cash", "pix", "bankSlip", "creditCard", "debitCard", "automaticDebit", "manualPix", "terminalCard", "transfer"] as const;
-export type FeeKey = (typeof FEE_KEYS)[number];
 export const TEACHER_KEYS = ["agendaEdit", "studentContacts", "trialClasses", "studentRecord"] as const;
 export type TeacherKey = (typeof TEACHER_KEYS)[number];
 /** Pedidos pelo portal que a unidade liga e desliga (RN-MAT-16a); o encerramento não tem chave. */
@@ -38,7 +36,6 @@ export interface UnitSettingsData {
   dueDay: number;
   enrollmentFeeEnabled: boolean;
   enrollmentFeeCents: number;
-  feesCents: Record<FeeKey, number>;
   pixKey: string | null;
   paymentAccount: PaymentAccountState;
   /** Data da última mudança da conexão e quem conectou (só conectada). */

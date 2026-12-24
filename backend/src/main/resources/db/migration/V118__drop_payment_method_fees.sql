@@ -1,6 +1,6 @@
 -- RN-PAG-05 (issue 919, decision 49): the student pays the charge amount in every method; the method fee stays with the gym.
--- Revert (manual, the dropped values are lost): add column payment.fee_passed_cents and payment_attempt.fee_cents (bigint not null default 0) and recreate
--- receipt_pdf_data (V85).
+-- Revert (manual, the dropped values are lost): add column payment.fee_passed_cents and payment_attempt.fee_cents (bigint not null default 0), add the nine
+-- unit_settings.*_fee_cents (bigint not null default 0 check >= 0) and recreate receipt_pdf_data (V85).
 drop function receipt_pdf_data(text);
 create function receipt_pdf_data(p_code text)
 returns table (organization_id uuid, logo text, unit_name text, cnpj text, address text, timezone text, number integer, code text, amount_cents bigint,
@@ -29,3 +29,13 @@ $$;
 
 alter table payment drop column fee_passed_cents;
 alter table payment_attempt drop column fee_cents;
+alter table unit_settings
+    drop column cash_fee_cents,
+    drop column pix_fee_cents,
+    drop column bank_slip_fee_cents,
+    drop column credit_card_fee_cents,
+    drop column debit_card_fee_cents,
+    drop column automatic_debit_fee_cents,
+    drop column manual_pix_fee_cents,
+    drop column terminal_card_fee_cents,
+    drop column transfer_fee_cents;

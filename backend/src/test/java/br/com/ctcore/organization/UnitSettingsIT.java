@@ -53,13 +53,11 @@ class UnitSettingsIT extends UnitBase {
         assertThat(unit.path("photos").isArray() && unit.path("photos").isEmpty()).isTrue();
         assertThat(unit.path("coverPhoto").isNull()).isTrue();
         var s = unit.path("settings");
-        assertThat(fieldNames(s)).containsExactlyInAnyOrder("dueDay", "enrollmentFeeEnabled", "enrollmentFeeCents", "feesCents", "pixKey",
+        assertThat(fieldNames(s)).containsExactlyInAnyOrder("dueDay", "enrollmentFeeEnabled", "enrollmentFeeCents", "pixKey",
                 "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit", "portalRequests", "paymentAccountAt", "paymentAccountBy", "onlineMethods", "pixKeyFallbackEnabled");
         assertThat(s.path("portalRequests")).isEqualTo(json.readTree("{\"classChange\":true,\"newModality\":true,\"planChange\":true}"));
         assertThat(s.path("dueDay").asInt()).isEqualTo(10);
         assertThat(s.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
-        assertThat(fieldNames(s.path("feesCents"))).containsExactlyInAnyOrder("cash", "pix", "bankSlip", "creditCard", "debitCard",
-                "automaticDebit", "manualPix", "terminalCard", "transfer");
         assertThat(fieldNames(s.path("teacherPermissions"))).containsExactlyInAnyOrder("agendaEdit", "studentContacts", "trialClasses", "studentRecord");
         assertThat(s.path("paymentAccount").asText()).isEqualTo("NOT_CONNECTED");
         adminJdbc().update("update unit_settings set payment_account_reference = 'conta-secreta-123' where unit_id = ?", a.unitId());
@@ -106,7 +104,6 @@ class UnitSettingsIT extends UnitBase {
         ObjectNode s = (ObjectNode) body.path("settings");
         s.put("dueDay", 12);
         s.put("enrollmentFeeEnabled", true).put("enrollmentFeeCents", 15000).put("pixKey", "Ana@Exemplo.com");
-        ((ObjectNode) s.path("feesCents")).put("pix", 199).put("creditCard", 450);
         // issue 904: corpo antigo com announcements é aceito e a chave é ignorada (posição 0 grava false).
         ((ObjectNode) s.path("teacherPermissions")).put("announcements", true).put("agendaEdit", true).put("studentContacts", false)
                 .put("trialClasses", true).put("studentRecord", true);
@@ -124,8 +121,7 @@ class UnitSettingsIT extends UnitBase {
         assertThat(rs.has("dueDays")).isFalse();
         assertThat(rs.path("enrollmentFeeCents").asInt()).isEqualTo(15000);
         assertThat(rs.path("pixKey").asText()).isEqualTo("ana@exemplo.com");
-        assertThat(rs.path("feesCents").path("pix").asInt()).isEqualTo(199);
-        assertThat(rs.path("feesCents").path("creditCard").asInt()).isEqualTo(450);
+        assertThat(rs.has("feesCents")).isFalse();
         assertThat(rs.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
         assertThat(rs.path("directoryEnabled").asBoolean()).isTrue();
         assertThat(rs.path("trialLinkEnabled").asBoolean()).isFalse();
@@ -162,7 +158,6 @@ class UnitSettingsIT extends UnitBase {
                 Map.entry("settings.dueDay", n -> ((ObjectNode) n.path("settings")).putNull("dueDay")),
                 Map.entry("settings.dueDay", n -> ((ObjectNode) n.path("settings")).put("dueDay", 12.5)),
                 Map.entry("settings.dueDay", n -> ((ObjectNode) n.path("settings")).put("dueDay", "doze")),
-                Map.entry("settings.feesCents.pix", n -> ((ObjectNode) n.path("settings").path("feesCents")).put("pix", -1)),
                 Map.entry("settings.pixKey", n -> ((ObjectNode) n.path("settings")).put("pixKey", "abc")),
                 Map.entry("settings.reminders", n -> ((ObjectNode) n.path("settings")).remove("reminders")),
                 Map.entry("settings.reminders.due", n -> reminders(n).remove("due")),

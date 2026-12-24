@@ -26,14 +26,14 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { useOrganization } from "@/features/organization/useOrganization";
 import { EMAIL, REMINDER_MAX, coordinate, hoursText, isReminderDay, toBody, toDraft, type Draft, type Problems, type ReminderDayKey } from "./unitDraft";
 import { ABOUT_MAX, isWebLink, openingHoursProblems } from "@/features/organization/publicData";
-import { FEE_KEYS, ONLINE_KEYS, PORTAL_REQUEST_KEYS, TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
+import { ONLINE_KEYS, PORTAL_REQUEST_KEYS, TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
 
 const TABS = ["data", "payments", "reminders", "links", "teacher"] as const;
 type TabId = (typeof TABS)[number];
 
 // Aba de cada erro do servidor; o que não é de Cobrança, Lembretes nem Divulgação (nome, endereço, contatos...) é da aba Dados.
 const tabOfServerField = (field: string): TabId => {
-  if (/^settings\.(dueDay|enrollmentFee|feesCents|pixKey|onlineMethods|pixKeyFallbackEnabled)/.test(field)) return "payments";
+  if (/^settings\.(dueDay|enrollmentFee|pixKey|onlineMethods|pixKeyFallbackEnabled)/.test(field)) return "payments";
   if (field.startsWith("settings.reminder")) return "reminders";
   return /^settings\.(directoryEnabled|trialLi|selfRegistrationLinkEnabled|portalRequests)/.test(field) ? "links" : "data";
 };
@@ -153,7 +153,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       [t("unitSettings.dueDayLabel"), d.dueDay, c.dueDay, text],
       [t("unitSettings.enrollmentFee"), d.enrollmentFeeEnabled, c.enrollmentFeeEnabled, text],
       [t("unitSettings.enrollmentFeeValue"), d.enrollmentFeeCents, c.enrollmentFeeCents, money],
-      ...FEE_KEYS.map((k): [string, unknown, unknown, (v: unknown) => string] => [t(`unitSettings.fees.${k}`), d.fees[k], c.fees[k], money]),
       [t("unitSettings.pixKey"), d.pixKey, c.pixKey, text],
       ...ONLINE_KEYS.map((k): [string, unknown, unknown, (v: unknown) => string] => [t("unitSettings.onlineSwitch", { method: t(`unitSettings.fees.${k}`) }), d.onlineMethods[k], c.onlineMethods[k], text]),
       [t("unitSettings.pixFallback"), d.pixKeyFallbackEnabled, c.pixKeyFallbackEnabled, text],
