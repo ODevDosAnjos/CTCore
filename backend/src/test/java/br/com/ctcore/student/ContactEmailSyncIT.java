@@ -12,15 +12,17 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 
 /** RN-ALU-11, RN-ACE-15, D3: o e-mail de contato do cadastro acompanha a confirmação do e-mail da conta, com banco real. */
+@Import(PortalClock.class)
 class ContactEmailSyncIT extends PortalTermBase {
     @Autowired EmailChangeService emailChanges;
 
     private String request(UUID account, String newEmail) throws Exception {
         String code = "codigo-" + UUID.randomUUID();
         String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(code.getBytes(StandardCharsets.UTF_8)));
-        adminJdbc().update("insert into account_email_change (account_id, new_email, code_hash, expires_at) values (?, ?, ?, now() + interval '1 day')", account, newEmail, hash);
+        adminJdbc().update("insert into account_email_change (account_id, new_email, code_hash, expires_at) values (?, ?, ?, ?::timestamptz + interval '1 day')", account, newEmail, hash, PortalClock.stamp());
         return code;
     }
 
@@ -48,9 +50,9 @@ class ContactEmailSyncIT extends PortalTermBase {
         link(a, x, "STUDENT");
         link(b, x, "STUDENT");
         link(a, g, "GUARDIAN");
-        adminJdbc().update("update student set email = 'velho@portal.example', email_problem_at = now() where id in (?, ?)", sa, sb);
+        adminJdbc().update("update student set email = 'velho@portal.example', email_problem_at = ? where id in (?, ?)", PortalClock.stamp(), sa, sb);
         adminJdbc().update("update student set email = 'pai@portal.example' where id = ?", minor);
-        adminJdbc().update("update guardian set email_problem_at = now() where account_id = ?", g);
+        adminJdbc().update("update guardian set email_problem_at = ? where account_id = ?", PortalClock.stamp(), g);
 
         String code = request(x, "novo@portal.example");
         assertThat(studentEmail(sa)).isEqualTo("velho@portal.example");

@@ -11,6 +11,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,12 +23,30 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-NOT-01: destinatários, rotas, perfis, isolamento com RLS, auditoria e e-mail urgente, com banco real. */
+@Import(NotificationsIT.FixedClock.class)
 class NotificationsIT extends OrganizationBase {
+    /** As idades das notificações contam a partir do relógio da aplicação, não do banco (#698). */
+    private static final Instant NOW = Instant.parse("2026-10-20T15:00:00Z");
+    private static final OffsetDateTime NOW_DB = OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC);
+
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
+
     @Autowired ObjectMapper json;
     @Autowired Notifications notifications;
     @Autowired org.springframework.jdbc.core.simple.JdbcClient jdbc;
@@ -45,7 +67,7 @@ class NotificationsIT extends OrganizationBase {
         UUID account = UUID.randomUUID(), link = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Pessoa Sintética', 'ACTIVE')", account, "notif-" + account + "@example.com");
         adminJdbc().update("insert into account_link (id, account_id, organization_id, role, status) values (?, ?, ?, ?, ?)", link, account, t.orgId(), role.name(), status);
-        adminJdbc().update("insert into account_two_factor (account_id, secret_encrypted, enabled_at) values (?, 'x', now())", account);
+        adminJdbc().update("insert into account_two_factor (account_id, secret_encrypted, enabled_at) values (?, 'x', ?)", account, NOW_DB);
         for (UUID unit : units) {
             adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", link, t.orgId(), unit);
         }
@@ -68,14 +90,14 @@ class NotificationsIT extends OrganizationBase {
 
     private void insert(AccountPrincipal who, Tenant t, String type, String age, boolean read) {
         adminJdbc().update("insert into notification (id, organization_id, link_id, unit_id, type, ref_type, ref_id, params, created_at, read_at) "
-                + "values (?, ?, ?, ?, ?, 'charge', ?, cast(? as jsonb), now() - cast(? as interval), " + (read ? "now()" : "null") + ")",
-                UUID.randomUUID(), t.orgId(), who.activeLinkId(), t.unitId(), type, UUID.randomUUID(), "{\"studentName\":\"Aluno Sintético\"}", age);
+                + "values (?, ?, ?, ?, ?, 'charge', ?, cast(? as jsonb), cast(? as timestamptz) - cast(? as interval), ?)",
+                UUID.randomUUID(), t.orgId(), who.activeLinkId(), t.unitId(), type, UUID.randomUUID(), "{\"studentName\":\"Aluno Sintético\"}", NOW_DB, age, read ? NOW_DB : null);
     }
 
     private void insertIn(AccountPrincipal who, Tenant t, UUID unit, String type, String age, boolean read) {
         adminJdbc().update("insert into notification (id, organization_id, link_id, unit_id, type, ref_type, ref_id, params, created_at, read_at) "
-                + "values (?, ?, ?, ?, ?, 'charge', ?, cast(? as jsonb), now() - cast(? as interval), " + (read ? "now()" : "null") + ")",
-                UUID.randomUUID(), t.orgId(), who.activeLinkId(), unit, type, UUID.randomUUID(), "{\"studentName\":\"Aluno Sintético\"}", age);
+                + "values (?, ?, ?, ?, ?, 'charge', ?, cast(? as jsonb), cast(? as timestamptz) - cast(? as interval), ?)",
+                UUID.randomUUID(), t.orgId(), who.activeLinkId(), unit, type, UUID.randomUUID(), "{\"studentName\":\"Aluno Sintético\"}", NOW_DB, age, read ? NOW_DB : null);
     }
 
     private JsonNode get(String url, AccountPrincipal who) throws Exception {
@@ -180,7 +202,7 @@ class NotificationsIT extends OrganizationBase {
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications"), admin)).get("items")).hasSize(1); // 30 dias fora, 29 dentro
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications/unread-count"), mate)).get("count").asInt()).isEqualTo(1);
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications/unread-count"), outsider)).get("count").asInt()).isEqualTo(1);
-        new NotificationRetentionJob(transactions, jdbc, java.time.Clock.systemUTC()).runOnce();
+        new NotificationRetentionJob(transactions, jdbc, Clock.fixed(NOW, ZoneOffset.UTC)).runOnce();
         assertThat(body(send(MockMvcRequestBuilders.get("/api/v1/notifications/unread-count"), admin)).get("count").asInt()).isEqualTo(1);
     }
 

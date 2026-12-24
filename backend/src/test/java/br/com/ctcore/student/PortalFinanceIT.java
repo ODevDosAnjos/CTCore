@@ -12,8 +12,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 
 /** RF-POR-05, RN-POR-01, RN-POR-02, RN-POR-05, RN-POR-08, RN-COB-16, RN-INA-08: Financeiro do portal (abertas, família, histórico, recibo), com banco real. */
+@Import(PortalClock.class)
 class PortalFinanceIT extends PortalTermBase {
     @AfterEach
     void cleanFinance() {
@@ -21,7 +23,7 @@ class PortalFinanceIT extends PortalTermBase {
     }
 
     private LocalDate today() {
-        return adminJdbc().queryForObject("select (now() at time zone 'America/Sao_Paulo')::date", LocalDate.class);
+        return PortalClock.today("America/Sao_Paulo");
     }
 
     private UUID author() {
@@ -153,8 +155,8 @@ class PortalFinanceIT extends PortalTermBase {
         String a = code.substring(0, 15) + "Z";
         adminJdbc().update("insert into receipt (id, organization_id, payment_id, unit_id, number, code, suffix, amount_cents, note) select ?, organization_id, payment_id, unit_id, number, ?, 'A', 100, 'n' from receipt where code = ?", UUID.randomUUID(), a, code);
         adminJdbc().update("insert into payment_refund (id, organization_id, payment_id, charge_id, unit_id, amount_cents, kind, origin, reason_code, refunded_at, canceled_receipt_id, new_receipt_id) "
-                + "select ?, r.organization_id, r.payment_id, p.charge_id, r.unit_id, 1, 'PARTIAL', 'MANAGEMENT', 'STUDENT_REQUEST', now(), r.id, (select id from receipt where code = ?) "
-                + "from receipt r join payment p on p.id = r.payment_id where r.code = ?", UUID.randomUUID(), a, code);
+                + "select ?, r.organization_id, r.payment_id, p.charge_id, r.unit_id, 1, 'PARTIAL', 'MANAGEMENT', 'STUDENT_REQUEST', ?::timestamptz, r.id, (select id from receipt where code = ?) "
+                + "from receipt r join payment p on p.id = r.payment_id where r.code = ?", UUID.randomUUID(), PortalClock.stamp(), a, code);
         return a;
     }
 
