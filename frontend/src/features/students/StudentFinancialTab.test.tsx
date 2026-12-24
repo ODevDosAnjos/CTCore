@@ -80,14 +80,14 @@ async function openTab(user = userEvent.setup()) {
 }
 
 describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
-  it("CA7, CA9: mostra os cartões, a nota e a tabela com a ação certa por linha; o cabeçalho mostra Em atraso", async () => {
+  it("CA7, CA9: mostra os cartões e a tabela, sem a frase das taxas, com a ação certa por linha; o cabeçalho mostra Em atraso", async () => {
     setup();
     const dialog = await openTab();
     expect(await within(dialog).findByText("Jiu-Jitsu · 03/2026")).toBeInTheDocument();
     expect(within(dialog).getAllByText("R$ 120,00", { selector: "[data-stat-value]" })).toHaveLength(3);
     expect(within(dialog).getByText("Pago em 2026")).toBeInTheDocument();
     expect(within(dialog).getByText("1 pagamento")).toBeInTheDocument();
-    expect(within(dialog).getByText("As taxas do meio de pagamento são somadas quando o aluno paga online.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/taxas do meio de pagamento/i)).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /Registrar pagamento: Jiu-Jitsu · 03\/2026/i })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /Recibo: Jiu-Jitsu · 02\/2026/ })).toBeInTheDocument();
     expect(within(dialog).getAllByText("Em Atraso").length).toBeGreaterThanOrEqual(2);

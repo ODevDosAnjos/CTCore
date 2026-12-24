@@ -132,7 +132,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       });
     }
     if (unidadeCanvas) {
-      // #483: a unidade única "Tijuca" (a Sul do MSW) com os dados de ConfigUnidade, as taxas de ConfigPagamentos (R$ 180,90, 186,30, 183,59, 183,49 e 186,30), as modalidades com turmas e planos e a conta do Mercado Pago conectada ou não; o cenário compartilhado não muda
+      // #483: a unidade única "Tijuca" (a Sul do MSW) com os dados de ConfigUnidade, a taxa de matrícula de ConfigPagamentos, as modalidades com turmas e planos e a conta do Mercado Pago conectada ou não; o cenário compartilhado não muda
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(async (conta) => {
         type Json = { units: { id: string; name: string }[]; [k: string]: unknown };
@@ -171,7 +171,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
               dueDay: 10,
               enrollmentFeeEnabled: true,
               enrollmentFeeCents: 8000,
-              feesCents: { cash: 0, pix: 90, bankSlip: 349, creditCard: 630, debitCard: 359, automaticDebit: 630, manualPix: 0, terminalCard: 0, transfer: 0 },
               pixKey: "11222333000181",
               paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta],
               // Issue 97: conectada mostra quando e por quem; desconectada ou expirada, a data da queda

@@ -70,11 +70,11 @@ class ReceiptFiles {
     }
 
     private Row row(String code) {
-        return jdbc.sql("select organization_id, logo, unit_name, cnpj, address, timezone, number, code, amount_cents, fee_passed_cents, method, paid_at, "
+        return jdbc.sql("select organization_id, logo, unit_name, cnpj, address, timezone, number, code, amount_cents, method, paid_at, "
                 + "student_name, payer_name, payer_cpf, reference, suffix, note, canceled_at from receipt_pdf_data(:code)").param("code", code)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), new ReceiptPdf.Data(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
-                        rs.getInt(7), rs.getString(8), rs.getLong(9), rs.getLong(10), rs.getString(11), rs.getObject(12, OffsetDateTime.class), rs.getString(13),
-                        rs.getString(14), rs.getString(15), rs.getString(16), rs.getString(17), rs.getString(18), rs.getObject(19, OffsetDateTime.class))))
+                        rs.getInt(7), rs.getString(8), rs.getLong(9), rs.getString(10), rs.getObject(11, OffsetDateTime.class), rs.getString(12),
+                        rs.getString(13), rs.getString(14), rs.getString(15), rs.getString(16), rs.getString(17), rs.getObject(18, OffsetDateTime.class))))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 

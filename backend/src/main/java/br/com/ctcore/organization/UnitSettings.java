@@ -51,7 +51,7 @@ public class UnitSettings {
     /** RN-PAG-04a: meios online ligados na unidade. */
     public record OnlineMethods(boolean pix, boolean creditCard, boolean debitCard, boolean bankSlip, boolean automaticDebit) {}
 
-    public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents, Map<String, Long> feesCents,
+    public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents,
             String pixKey, PaymentAccount paymentAccount, OffsetDateTime paymentAccountAt, String paymentAccountBy, Reminders reminders, TeacherPermissions teacherPermissions,
             boolean directoryEnabled, boolean trialLinkEnabled, boolean selfRegistrationLinkEnabled, boolean remindersEnabled,
             int remindersHour, int trialLimit, PortalRequests portalRequests, OnlineMethods onlineMethods, boolean pixKeyFallbackEnabled) {}
@@ -89,7 +89,7 @@ public class UnitSettings {
     private static final Set<String> HIDDEN = Set.of("pixKey", "cnpj");
     private static final String SELECT = """
             select u.id, u.name, u.short_name, u.postal_code, u.address, u.city, u.latitude, u.longitude, u.phone, u.email,
-                   u.cnpj, u.active, s.due_day, s.enrollment_fee_enabled, s.enrollment_fee_cents, %s, s.pix_key,
+                   u.cnpj, u.active, s.due_day, s.enrollment_fee_enabled, s.enrollment_fee_cents, s.pix_key,
                    s.payment_account_reference is not null, s.reminder_before_enabled, s.teacher_permissions, s.directory_enabled,
                    s.trial_link_enabled, s.self_registration_link_enabled, u.version, s.reminders_enabled, s.reminders_hour, u.timezone, s.trial_limit, u.legal_name,
                    s.reminder_before_days, s.reminder_due_enabled, s.reminder_after_first_enabled, s.reminder_after_first_days,
@@ -99,7 +99,7 @@ public class UnitSettings {
                    s.payment_lost_reason, s.payment_status_at, s.payment_connected_by, s.online_pix_enabled, s.online_credit_card_enabled,
                    s.online_debit_card_enabled, s.online_bank_slip_enabled, s.online_automatic_debit_enabled, s.pix_key_fallback_enabled
             from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id
-            """.formatted(String.join(", ", UnitUpdate.FEE_COLUMNS.values().stream().map(c -> "s." + c).toList()));
+            """;
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -170,9 +170,7 @@ public class UnitSettings {
                     .param("legalName", next.legalName())
                     .param("about", next.about()).param("instagram", next.instagram()).param("hours", OpeningHours.json(next.openingHours()))
                     .param("id", unitId).update();
-            StringBuilder fees = new StringBuilder();
-            UnitUpdate.FEE_COLUMNS.forEach((key, column) -> fees.append(", ").append(column).append(" = :").append(key));
-            var statement = jdbc.sql("""
+            jdbc.sql("""
                     update unit_settings set due_day = :due, enrollment_fee_enabled = :feeOn, enrollment_fee_cents = :fee,
                         pix_key = :pixKey, teacher_permissions = cast(:teacher as boolean[]),
                         reminder_before_enabled = :beforeOn, reminder_before_days = :beforeDays, reminder_due_enabled = :dueOn,
@@ -183,8 +181,8 @@ public class UnitSettings {
                         portal_class_change_enabled = :portalClass, portal_new_modality_enabled = :portalModality,
                         portal_plan_change_enabled = :portalPlan, online_pix_enabled = :onPix, online_credit_card_enabled = :onCredit,
                         online_debit_card_enabled = :onDebit, online_bank_slip_enabled = :onSlip, online_automatic_debit_enabled = :onAuto,
-                        pix_key_fallback_enabled = :pixFallback"""
-                    + fees + " where unit_id = :id")
+                        pix_key_fallback_enabled = :pixFallback
+                    where unit_id = :id""")
                     .param("due", s.dueDay()).param("feeOn", s.enrollmentFeeEnabled()).param("fee", s.enrollmentFeeCents())
                     .param("pixKey", s.pixKey()).param("beforeOn", s.reminders().before().enabled()).param("beforeDays", s.reminders().before().days())
                     .param("dueOn", s.reminders().due().enabled())
@@ -197,9 +195,8 @@ public class UnitSettings {
                     .param("portalPlan", s.portalRequests().planChange())
                     .param("onPix", s.onlineMethods().pix()).param("onCredit", s.onlineMethods().creditCard()).param("onDebit", s.onlineMethods().debitCard())
                     .param("onSlip", s.onlineMethods().bankSlip()).param("onAuto", s.onlineMethods().automaticDebit())
-                    .param("pixFallback", s.pixKeyFallbackEnabled());
-            for (var fee : s.feesCents().entrySet()) statement = statement.param(fee.getKey(), fee.getValue());
-            statement.update();
+                    .param("pixFallback", s.pixKeyFallbackEnabled())
+                    .update();
             UnitDetail after = load(unitId).orElseThrow();
             Map<String, Object> was = new LinkedHashMap<>();
             Map<String, Object> now = new LinkedHashMap<>();
@@ -263,12 +260,9 @@ public class UnitSettings {
     }
 
     private static UnitDetail detail(ResultSet rs, int i) throws SQLException {
-        Map<String, Long> fees = new LinkedHashMap<>();
-        int column = 16;
-        for (String key : UnitUpdate.FEE_COLUMNS.keySet()) fees.put(key, rs.getLong(column++));
-        Boolean[] teacher = (Boolean[]) rs.getArray(28).getArray();
-        PaymentAccount account = account(rs.getBoolean(26), rs.getString("payment_lost_reason"));
-        Settings settings = new Settings(rs.getInt(13), rs.getBoolean(14), rs.getLong(15), fees, rs.getString(25),
+        Boolean[] teacher = (Boolean[]) rs.getArray(19).getArray();
+        PaymentAccount account = account(rs.getBoolean(17), rs.getString("payment_lost_reason"));
+        Settings settings = new Settings(rs.getInt(13), rs.getBoolean(14), rs.getLong(15), rs.getString(16),
                 account, rs.getObject("payment_status_at", OffsetDateTime.class), account == PaymentAccount.CONNECTED ? rs.getString("payment_connected_by") : null,
                 reminders(rs),
                 new TeacherPermissions(
@@ -276,7 +270,7 @@ public class UnitSettings {
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_CONTACTS)],
                         teacher[PermissionTable.teacherFlag(Permission.TRIAL_CLASSES)],
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_RECORD)]),
-                rs.getBoolean(29), rs.getBoolean(30), rs.getBoolean(31), rs.getBoolean(33), rs.getInt(34), rs.getInt(36),
+                rs.getBoolean(20), rs.getBoolean(21), rs.getBoolean(22), rs.getBoolean(24), rs.getInt(25), rs.getInt(27),
                 new PortalRequests(rs.getBoolean("portal_class_change_enabled"), rs.getBoolean("portal_new_modality_enabled"),
                         rs.getBoolean("portal_plan_change_enabled")),
                 new OnlineMethods(rs.getBoolean("online_pix_enabled"), rs.getBoolean("online_credit_card_enabled"), rs.getBoolean("online_debit_card_enabled"),
@@ -284,7 +278,7 @@ public class UnitSettings {
                 rs.getBoolean("pix_key_fallback_enabled"));
         return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                 number(rs.getBigDecimal(7)), number(rs.getBigDecimal(8)), rs.getString(9), rs.getString(10),
-                rs.getString(11), rs.getString(37), rs.getBoolean(12), rs.getString(35), settings, rs.getInt(32), null,
+                rs.getString(11), rs.getString(28), rs.getBoolean(12), rs.getString(26), settings, rs.getInt(23), null,
                 rs.getString("unit_about"), rs.getString("unit_instagram"), OpeningHours.parse(rs.getString("unit_hours")),
                 rs.getString("unit_cover") == null ? null : Photo.of(rs.getString("unit_cover")),
                 Arrays.stream((String[]) rs.getArray("unit_photos").getArray()).map(Photo::of).toList());
@@ -342,7 +336,6 @@ public class UnitSettings {
         m.put("dueDay", s.dueDay());
         m.put("enrollmentFeeEnabled", s.enrollmentFeeEnabled());
         m.put("enrollmentFeeCents", s.enrollmentFeeCents());
-        s.feesCents().forEach((key, cents) -> m.put("fee." + key, cents));
         m.put("pixKey", s.pixKey());
         Reminders r = s.reminders();
         m.put("reminders.before.enabled", r.before().enabled());

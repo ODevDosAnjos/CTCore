@@ -1163,7 +1163,6 @@
         "payments_other": "{{count}} pagamentos",
         "days_one": "{{count}} dia",
         "days_other": "{{count}} dias",
-        "note": "As taxas do meio de pagamento são somadas quando o aluno paga online.",
         "newCharge": "Nova Cobrança Avulsa",
         "columns": {
           "reference": "Referência",
@@ -3095,28 +3094,15 @@
       "3": "Débitos automáticos ficam adiados.",
       "4": "Ninguém desta unidade é bloqueado por atraso."
     },
-    "feesTitle": "Taxas por Meio de Pagamento",
-    "feesHelp": "Somada ao valor pago online e mostrada no recibo.",
+    "feesTitle": "Pagamento Online",
     "feeMethod": "Meio",
-    "feePassed": "Taxa Repassada ao Aluno",
-    "feeExample": "Exemplo: mensalidade de {{value}}",
-    "portalSees": "No portal, o aluno vê:",
-    "portalCard": "Cartão",
-    "portalLine": "{{label}}: {{value}}",
-    "portalNone": "nenhum meio online",
     "fees": {
-      "cash": "Dinheiro",
       "pix": "Pix",
       "bankSlip": "Boleto",
       "creditCard": "Cartão de Crédito",
       "debitCard": "Cartão de Débito",
-      "automaticDebit": "Débito Automático",
-      "manualPix": "Pix na Chave",
-      "terminalCard": "Maquininha",
-      "transfer": "Transferência"
+      "automaticDebit": "Débito Automático"
     },
-    "otherMethods": "Outros Meios",
-    "otherMethodsHelp": "Para pagamentos no balcão. Deixe R$ 0,00 para não cobrar.",
     "pixTitle": "Chave Pix da Unidade",
     "pixType": "Tipo",
     "pixTypes": {
@@ -4842,8 +4828,7 @@
         "method": "Meio",
         "registrar": "Criado por",
         "count": "Pagamentos",
-        "amount": "Valor",
-        "fee": "Taxa Repassada"
+        "amount": "Valor"
       }
     },
     "preview": {

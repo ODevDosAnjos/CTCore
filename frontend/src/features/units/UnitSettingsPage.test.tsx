@@ -48,7 +48,6 @@ const detail = (id: string, name: string): UnitDetail => ({
     dueDay: 10,
     enrollmentFeeEnabled: false,
     enrollmentFeeCents: 0,
-    feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
     pixKey: null,
     paymentAccount: "NOT_CONNECTED",
     paymentAccountAt: null,
@@ -201,7 +200,6 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await user.click(screen.getByRole("switch", { name: /^Cobrar Taxa de Matrícula$/i }));
     fireEvent.change(screen.getByLabelText("Valor da Taxa"), { target: { value: "15000" } });
     expect(screen.getByLabelText("Valor da Taxa")).toHaveValue("R$ 150,00");
-    fireEvent.change(screen.getByLabelText("Pix"), { target: { value: "199" } });
     await openTab(user, "Lembretes");
     await user.click(screen.getByRole("switch", { name: /^3 dias depois$/i }));
     await openTab(user, "Cobrança"); // os campos que mudaram de aba mantêm o valor ao voltar
@@ -225,7 +223,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
       afterFirst: { enabled: false, days: 3 },
       afterSecond: { enabled: true, days: 10 },
     });
-    expect((settings.feesCents as Record<string, number>).pix).toBe(199);
+    expect(settings).not.toHaveProperty("feesCents");
     expect(settings.teacherPermissions).toEqual({ agendaEdit: false, studentContacts: true, trialClasses: true, studentRecord: true });
     await openTab(user, "Dados");
     expect(screen.getByLabelText("Telefone")).toHaveValue("(21) 99999-8888");

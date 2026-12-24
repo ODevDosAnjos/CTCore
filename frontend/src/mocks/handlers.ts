@@ -888,7 +888,6 @@ const defaultUnitSettings = () => ({
   dueDay: 10,
   enrollmentFeeEnabled: false,
   enrollmentFeeCents: 0,
-  feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
   pixKey: null as string | null,
   paymentAccount: "NOT_CONNECTED" as "CONNECTED" | "NOT_CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED",
   paymentAccountAt: null as string | null,
@@ -1642,7 +1641,7 @@ export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INS
 let mockCharges: MockCharge[] = [];
 // RF-PAG-08 (issue 104): um MockReceipt por pagamento; `code`, `suffix` e `note` são do recibo vigente e `canceled` guarda os recibos que os estornos parciais cancelaram.
 export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } };
-export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; feeCents?: number; observation?: string | null; by?: { id: string; name: string }; suffix?: string; note?: string; refunds?: MockRefund[]; canceled?: { code: string; suffix: string; amountCents: number; note?: string; canceledAt: string }[] };
+export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; observation?: string | null; by?: { id: string; name: string }; suffix?: string; note?: string; refunds?: MockRefund[]; canceled?: { code: string; suffix: string; amountCents: number; note?: string; canceledAt: string }[] };
 let mockReceipts: MockReceipt[] = [];
 const refundedOf = (r: MockReceipt) => (r.refunds ?? []).reduce((t, f) => t + f.amountCents, 0);
 const totalRefund = (r: MockReceipt) => r.refunds?.find((f) => f.kind === "TOTAL");
@@ -4172,9 +4171,6 @@ export const routes: Route[] = [
       if (s.dueDay == null) bad.push({ field: "settings.dueDay", message: "obrigatório" });
       else if (!Number.isInteger(s.dueDay) || s.dueDay < 5 || s.dueDay > 28) bad.push({ field: "settings.dueDay", message: "use um dia de 5 a 28" });
       if (s.pixKey && !/^([^@\s]+@[^@\s]+\.[^@\s]+|\+55\d{10,11}|\d{11}|\d{14}|[0-9a-f-]{36})$/i.test(String(s.pixKey))) bad.push({ field: "settings.pixKey", message: "chave Pix inválida" });
-      for (const [key, cents] of Object.entries((s.feesCents ?? {}) as Record<string, number>)) {
-        if (!(cents >= 0 && cents <= 100000)) bad.push({ field: `settings.feesCents.${key}`, message: "entre 0 e R$ 1.000,00" });
-      }
       if (typeof s.remindersEnabled !== "boolean") bad.push({ field: "settings.remindersEnabled", message: "obrigatório" });
       if (!Number.isInteger(s.remindersHour) || s.remindersHour < 0 || s.remindersHour > 23) bad.push({ field: "settings.remindersHour", message: "valor entre 0 e 23" });
       const reminderError = unitReminderError(s.reminders);
@@ -6373,7 +6369,7 @@ export const routes: Route[] = [
         since,
         totalCents: payments.reduce((t, p) => t + p.amountCents, 0),
         count: payments.length,
-        byMethod: sum((p) => p.method, (k) => k).map((g) => ({ method: g.key, count: g.count, totalCents: g.totalCents, feePassedCents: ofDay.filter((r) => (r.method ?? "CASH") === g.key).reduce((t, r) => t + (r.feeCents ?? 0), 0) })),
+        byMethod: sum((p) => p.method, (k) => k).map((g) => ({ method: g.key, count: g.count, totalCents: g.totalCents })),
         byRegistrar: sum((p) => p.registeredBy, (k) => k?.id ?? "").map((g) => ({ registeredBy: g.key, count: g.count, totalCents: g.totalCents })),
         payments,
       });

@@ -44,7 +44,7 @@ class GraduationCatalogIT extends PostgresIT {
     @Test
     @DisplayName("CA3: a migração copia o padrão para quem já tinha o Jiu-Jitsu ativo, e só para ele")
     void migrationBackfillsActiveModalities() {
-        Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()).schemas("backfill_check").createSchemas(true)
+        Flyway.configure().initSql(SIDE_SCHEMA).dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()).schemas("backfill_check").createSchemas(true)
                 .locations("classpath:db/migration").target("19").load().migrate();
         var admin = adminJdbc();
         UUID active = UUID.randomUUID(), inactive = UUID.randomUUID();
@@ -53,7 +53,7 @@ class GraduationCatalogIT extends PostgresIT {
                 + "select ?, id, true from backfill_check.modality where name in ('Jiu-Jitsu', 'Judô')", active);
         admin.update("insert into backfill_check.organization_modality (organization_id, modality_id, active) "
                 + "select ?, id, false from backfill_check.modality where name = 'Jiu-Jitsu'", inactive);
-        Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()).schemas("backfill_check")
+        Flyway.configure().initSql(SIDE_SCHEMA).dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()).schemas("backfill_check")
                 .locations("classpath:db/migration").load().migrate();
         assertThat(admin.queryForObject("select count(*) from backfill_check.graduation_level where organization_id = ?", Integer.class, active)).isEqualTo(19);
         assertThat(admin.queryForObject("select count(*) from backfill_check.graduation_level where organization_id = ?", Integer.class, inactive)).isZero();

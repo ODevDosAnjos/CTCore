@@ -5,7 +5,6 @@ export const LIMITS = {
   /** OneOffCharges.MAX_CENTS e renegociação em ChargeActions (centavos). */
   chargeCents: 10_000_000,
   /** UnitUpdate: taxa por meio de pagamento (centavos). */
-  paymentFeeCents: 100_000,
   /** UnitUpdate: taxa de matrícula (centavos). */
   enrollmentFeeCents: 100_000_000,
   /** TrainingClassWrite: capacidade da turma. */

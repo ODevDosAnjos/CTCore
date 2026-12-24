@@ -21,7 +21,7 @@ const put = async (id: string, body: unknown, ifMatch?: string | null) => {
 const declared = (path: string, method: string) => Object.keys(openapi.paths[path][method].responses);
 const keys = (name: string) => Object.keys(openapi.components.schemas[name].properties).sort();
 
-type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; feesCents: Record<string, number>; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown>; onlineMethods?: Record<string, unknown>; pixKeyFallbackEnabled?: boolean } };
+type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown>; onlineMethods?: Record<string, unknown>; pixKeyFallbackEnabled?: boolean } };
 const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) => {
   const b = {
     name: "Unidade Centro",
@@ -29,7 +29,6 @@ const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) =>
       dueDay: 15,
       enrollmentFeeEnabled: true,
       enrollmentFeeCents: 15000,
-      feesCents: { cash: 0, pix: 199, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
       pixKey: null,
       reminders: {
         before: { enabled: false, days: 7 },
@@ -69,7 +68,7 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     const detail = await (await read(FIRST)).json();
     expect(Object.keys(detail).sort()).toEqual(keys("UnitDetail"));
     expect(Object.keys(detail.settings).sort()).toEqual(keys("UnitSettingsView"));
-    expect(Object.keys(detail.settings.feesCents).sort()).toEqual(keys("FeesCents"));
+    expect(detail.settings).not.toHaveProperty("feesCents");
 
     const saved = await put(FIRST, body((b) => Object.assign(b, { shortName: "invadido", cnpj: "11.222.333/0001-81", postalCode: "01001-000" })));
     expect(saved.status).toBe(200);
@@ -118,7 +117,6 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
       [(b) => (b.cnpj = "11.222.333/0001-82"), "cnpj"],
       [(b) => (b.settings.dueDay = 4), "settings.dueDay"],
       [(b) => (b.settings.dueDay = 29), "settings.dueDay"],
-      [(b) => (b.settings.feesCents.pix = -1), "settings.feesCents.pix"],
       [(b) => (b.settings.pixKey = "abc"), "settings.pixKey"],
       [(b) => delete (b.settings as Partial<Body["settings"]>).reminders, "settings.reminders"],
       [(b) => delete (b.settings.reminders as Partial<UnitReminders>).due, "settings.reminders.due"],

@@ -33,7 +33,6 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
     dueDay: 10,
     enrollmentFeeEnabled: false,
     enrollmentFeeCents: 0,
-    feesCents: { cash: 0, pix: 0, bankSlip: 0, creditCard: 0, debitCard: 0, automaticDebit: 0, manualPix: 0, terminalCard: 0, transfer: 0 },
     pixKey: null,
     paymentAccount: "NOT_CONNECTED",
     paymentAccountAt: null,

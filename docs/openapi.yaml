@@ -1132,7 +1132,7 @@ paths:
         (rotas `/units/{id}/photos`).
         `latitude` e `longitude` vêm juntas; com CEP novo e sem coordenadas a porta de localização as obtém (RN-ORG-14).
         `dueDay` (RN-COB-01): o dia de vencimento único da unidade, inteiro de 5 a 28 (fora disso, vazio ou com fração: 400 em `settings.dueDay`). Taxa de matrícula desligada grava 0.
-        Taxas por meio: centavos de 0 a 100000. `pixKey`: CPF, CNPJ, e-mail, telefone (+55) ou UUID; em branco apaga.
+        `pixKey`: CPF, CNPJ, e-mail, telefone (+55) ou UUID; em branco apaga.
         `reminders` (RN-COB-17): os quatro lembretes, todos obrigatórios, cada um com `enabled`; `before.days` de 1 a 30, `afterFirst.days` e
         `afterSecond.days` de 1 a 60 e diferentes entre si, mesmo desligados (o erro vem em `settings.reminders.afterSecond.days`). Desligar
         mantém o dia. `trialLimit`: de 1 a 3 (RN-AEX-02). Grava `unit.update` na auditoria com antes e depois
@@ -2157,7 +2157,7 @@ paths:
       summary: PDF do recibo (RN-COB-16). Rota pública, sem sessão.
       description: |
         Recibo: logo (quando a organização tem), unidade, CNPJ, endereço, número, quem pagou com o CPF mascarado (`***.456.789-**`, quando existe), aluno, referência, valor,
-        taxa repassada, meio, data e hora no fuso da unidade, a frase de não ser nota fiscal e o código. O CPF completo só sai por `GET /receipts/{code}/pdf`, com sessão.
+        meio, data e hora no fuso da unidade, a frase de não ser nota fiscal e o código. O CPF completo só sai por `GET /receipts/{code}/pdf`, com sessão.
         O código de 80 bits é a única credencial e o link não expira. Código desconhecido ou malformado: 404 igual. Resposta `Cache-Control: private, no-store`.
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
@@ -6350,7 +6350,6 @@ components:
                   properties:
                     chargeId: { type: string, format: uuid }
                     amountCents: { type: integer, format: int64 }
-                    feePassedCents: { type: integer, format: int64 }
                     method: { type: string }
                     origin: { type: string }
                     paidAt: { type: string, format: date-time }
@@ -7484,12 +7483,11 @@ components:
           type: array
           items:
             type: object
-            required: [method, count, totalCents, feePassedCents]
+            required: [method, count, totalCents]
             properties:
               method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
               count: { type: integer }
               totalCents: { type: integer, format: int64 }
-              feePassedCents: { type: integer, format: int64, description: 'Taxa repassada ao aluno nos pagamentos do meio (zero nos manuais).' }
         byRegistrar:
           type: array
           items:
@@ -8662,20 +8660,6 @@ components:
         debitCard: { type: boolean }
         bankSlip: { type: boolean }
         automaticDebit: { type: boolean }
-    FeesCents:
-      type: object
-      description: Taxa fixa por meio de pagamento, em centavos (0 a 100000).
-      required: [cash, pix, bankSlip, creditCard, debitCard, automaticDebit, manualPix, terminalCard, transfer]
-      properties:
-        cash: { type: integer, format: int64, minimum: 0, maximum: 100000 }
-        pix: { type: integer, format: int64, minimum: 0, maximum: 100000 }
-        bankSlip: { type: integer, format: int64, minimum: 0, maximum: 100000 }
-        creditCard: { type: integer, format: int64, minimum: 0, maximum: 100000 }
-        debitCard: { type: integer, format: int64, minimum: 0, maximum: 100000 }
-        automaticDebit: { type: integer, format: int64, minimum: 0, maximum: 100000 }
-        manualPix: { type: integer, format: int64, minimum: 0, maximum: 100000 }
-        terminalCard: { type: integer, format: int64, minimum: 0, maximum: 100000 }
-        transfer: { type: integer, format: int64, minimum: 0, maximum: 100000 }
     TeacherPermissions:
       type: object
       required: [agendaEdit, studentContacts, trialClasses, studentRecord]
@@ -8712,13 +8696,12 @@ components:
         afterSecond: { $ref: '#/components/schemas/UnitReminderAfter' }
     UnitSettingsView:
       type: object
-      required: [dueDay, enrollmentFeeEnabled, enrollmentFeeCents, feesCents, pixKey, paymentAccount, paymentAccountAt, paymentAccountBy, reminders, teacherPermissions,
+      required: [dueDay, enrollmentFeeEnabled, enrollmentFeeCents, pixKey, paymentAccount, paymentAccountAt, paymentAccountBy, reminders, teacherPermissions,
         directoryEnabled, trialLinkEnabled, selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit, portalRequests, onlineMethods, pixKeyFallbackEnabled]
       properties:
         dueDay: { type: integer, minimum: 5, maximum: 28, description: 'RN-COB-01: o dia de vencimento único da unidade (padrão 10).' }
         enrollmentFeeEnabled: { type: boolean }
         enrollmentFeeCents: { type: integer, format: int64, minimum: 0 }
-        feesCents: { $ref: '#/components/schemas/FeesCents' }
         pixKey: { type: string, nullable: true }
         paymentAccount: { $ref: '#/components/schemas/PaymentAccountState' }
         paymentAccountAt: { type: string, format: date-time, nullable: true, description: 'Só leitura: data da última mudança de situação da conexão.' }
@@ -8770,13 +8753,12 @@ components:
         settings: { $ref: '#/components/schemas/UnitSettingsView' }
     UnitUpdateSettings:
       type: object
-      required: [dueDay, enrollmentFeeEnabled, feesCents, reminders, teacherPermissions, directoryEnabled, trialLinkEnabled,
+      required: [dueDay, enrollmentFeeEnabled, reminders, teacherPermissions, directoryEnabled, trialLinkEnabled,
         selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit, portalRequests, onlineMethods, pixKeyFallbackEnabled]
       properties:
         dueDay: { type: integer, minimum: 5, maximum: 28, description: 'RN-COB-01: o dia de vencimento único da unidade (padrão 10).' }
         enrollmentFeeEnabled: { type: boolean }
         enrollmentFeeCents: { type: integer, format: int64, minimum: 0, nullable: true, description: Obrigatório quando a taxa está ligada. }
-        feesCents: { $ref: '#/components/schemas/FeesCents' }
         pixKey: { type: string, nullable: true }
         reminders: { $ref: '#/components/schemas/UnitReminders' }
         teacherPermissions: { $ref: '#/components/schemas/TeacherPermissions' }
