@@ -20,8 +20,8 @@
     "open": "Abrir Cobrança",
     "openOf": "Abrir Cobrança de {{name}}",
     "actionsOf": "Ações de {{name}}",
-    "resolve": "Marcar como Resolvido",
-    "resolveOf": "Marcar como Resolvido: {{name}}",
+    "resolve": "Marcar Como Resolvido",
+    "resolveOf": "Marcar Como Resolvido: {{name}}",
     "done": "O que foi feito?",
     "resolution": {
       "REFUNDED": "Devolvi o dinheiro",
@@ -29,7 +29,7 @@
       "SETTLED": "Dei baixa na cobrança certa"
     },
     "overdueAgain": "Se a cobrança continuar em aberto e vencida, ela volta a contar como em atraso.",
-    "confirm": "Sim, marcar como resolvido",
+    "confirm": "Sim, Marcar Como Resolvido",
     "error": "Não foi possível marcar como resolvido. Tente de novo."
   },
   "home": {

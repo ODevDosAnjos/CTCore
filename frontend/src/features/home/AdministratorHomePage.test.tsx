@@ -277,12 +277,12 @@ describe("Precisa de Atenção (RN-PAG-19)", () => {
     await user.click(within(region).getByRole("button", { name: "Ações de Ana Souza" }));
     expect(screen.getByRole("menuitem", { name: "Abrir Cobrança" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(within(region).queryByRole("button", { name: "Marcar como Resolvido: Bruno Lima" })).not.toBeInTheDocument();
+    expect(within(region).queryByRole("button", { name: "Marcar Como Resolvido: Bruno Lima" })).not.toBeInTheDocument();
     expect(await axeViolations(region)).toEqual([]);
 
-    await user.click(within(region).getByRole("button", { name: "Marcar como Resolvido: Ana Souza" }));
-    const dialog = screen.getByRole("dialog", { name: "Marcar como Resolvido" });
-    const confirm = within(dialog).getByRole("button", { name: "Sim, marcar como resolvido" });
+    await user.click(within(region).getByRole("button", { name: "Marcar Como Resolvido: Ana Souza" }));
+    const dialog = screen.getByRole("dialog", { name: "Marcar Como Resolvido" });
+    const confirm = within(dialog).getByRole("button", { name: "Sim, Marcar Como Resolvido" });
     expect(confirm).toBeDisabled();
     expect(within(dialog).queryByLabelText("Dei baixa na cobrança certa")).not.toBeInTheDocument();
     await user.click(within(dialog).getByLabelText("Usei como crédito"));

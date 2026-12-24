@@ -1,7 +1,7 @@
 # 922 — Aviso de pagamento em duplicidade e de pagamento recebido que não deu baixa
 
 Origem: issue #922 (achado R11-1, proposta A1, de `specs/revisoes/sprint-11.md`). Branch: `item/922-aviso-pagamento-duplicidade`.
-Tempos: especificar ~10 (estimativa, início não anotado) · construir 57 (2 rodadas) · verificar 62 (regressão 56) (2 rodadas) · entregar ~5 (até o push)
+Tempos: especificar ~10 (estimativa, início não anotado) · construir 57 (2 rodadas) · verificar 89 (regressão 81) (3 rodadas) · entregar ~5 (até o push)
 
 ## 1. Objetivo
 
@@ -120,6 +120,13 @@ Fora do escopo, não corrigido: o enum `NotificationType` do OpenAPI não traz `
 - Achado 2: caso novo em `PaymentCasesIT` (baixa e caso falham juntos; segue o erro original). Prova: `mvnw verify -Dit.test=PaymentCasesIT -Djacoco.skip=true`: 8/8, com o log `payment case not recorded`.
 - Achado 3 (R7): com `canResolve`, "Marcar como Resolvido" visível e "Abrir Cobrança" no menu "Ações de <aluno>"; sem, "Abrir Cobrança" visível. Prova: `npm run lint` e `typecheck` verdes; `test:estrutura` 964/964; `e2e:full -- inicio-administrador inicio-coordenador` 8/8; visual com `--update-snapshots` e o mesmo `-g` da T5: 28/28.
 
+### Correção da entrega
+
+CI pegou o que o local não pegou: `src/i18n/textos.test.ts` (M1 do R9) reprovou `paymentCases.confirm` no job `frontend` (PR 1090). O `vitest related` não alcança o teste porque o i18n ficou fora da lista. Causa: `produto`.
+
+- `pt-BR.json`: "Marcar Como Resolvido" (botão, título da janela e rótulo) e "Sim, Marcar Como Resolvido" (M1: "como" não está nas palavras curtas); mesmo texto no teste do Início do Administrador e no e2e. Prova: `vitest run src/i18n src/features/home BirthdaysCard.test.tsx src/features/notifications src/mocks` 619/619; `lint` e `typecheck` verdes; `test:estrutura` 960/960; `e2e:full -- inicio-administrador inicio-coordenador` 8/8.
+- Referências visuais dos Inícios regeradas com o texto novo, com o mesmo `-g` da T5 (`--update-snapshots --workers=2`): 28/28.
+
 ## 8. Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 8e2ce696db0f0289e5a6b0e4a07a690d6b8a98ea
@@ -195,13 +202,40 @@ Comandos:
 
 Achados obrigatórios: nenhum. Sugestões: as 4 da rodada 1 seguem abertas.
 
+### Rodada 3 — OK — 256504dc95f3e979e55f3941fb3b0c3fef0e7944
+
+Volta do CI (correção 2 de 3). Mudou no item desde a rodada 2: os textos "Marcar Como Resolvido" em `pt-BR.json`, o mesmo texto no teste do Início do Administrador e no e2e, as 28 referências dos Inícios e a mesclagem da `dev` (#921).
+
+Achado do CI, conferido: `src/i18n/textos.test.ts` passa. No log do job `frontend` do PR 1090 era a única falha (1 arquivo de 388).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA2, CA3, CA4, CA7 | PASSOU | `PaymentCasesIT` 8/8 e `PaymentConfirmationsIT` 17/17 de novo, já com a `dev` mesclada |
+| CA6, CA8 | PASSOU | `PaymentCasesRouteIT` 2/2 |
+| CA5, CA10, CA11 | PASSOU | mantidos da rodada 1 (a correção não toca) |
+| CA9 | PASSOU | `AdministratorHomePage.test.tsx`, e2e 8/8, visual 28/28; referência `inicio-administrador-390-claro` conferida com o texto novo |
+
+Comandos:
+
+- `mvnw test`: 242 testes, 0 falhas.
+- `mvnw verify -Dit.test=PaymentCasesIT,PaymentCasesRouteIT,PaymentConfirmationsIT -Djacoco.skip=true`: 27/27.
+- `npm run lint`, `typecheck`, `build`: verdes. `test:estrutura`: 960/960.
+- `vitest related` (arquivos do item, sem i18n, MSW e rotas): 1782/1782. `vitest run src/i18n src/mocks src/features/home BirthdaysCard.test.tsx src/features/notifications`: 619/619.
+- `npm run e2e:full -- inicio-administrador inicio-coordenador`: 8/8.
+- `npm run test:visual:docker -- -g " (inicio|inicio-administrador|gestao-faixa-aviso|assinatura-faixa-[a-z-]+) " --workers=2` (sem atualizar): 28/28.
+- `bash infra/scripts/numeracao.sh`: sem repetição.
+- Rotas e telas: segue o padrão.
+- CI do PR no commit anterior à correção (`09078668`): `backend`, `e2e`, `visual` e `security` verdes; `frontend` vermelho só pelo teste acima (o check da prévia da Vercel falha por limite de publicações). Só no CI, depois do push: `test:cov`, e2e e visual inteiros com o texto novo.
+
+Achados obrigatórios: nenhum. Sugestões: as 4 da rodada 1 seguem abertas.
+
 ## Entrega
 
-O que muda: quando a academia recebe dinheiro que o provedor confirmou e que não virou baixa, abre-se um caso para a gestão da unidade. Dois tipos: "Pagamento em duplicidade" (um segundo pagamento aprovado para cobrança já paga) e "Pagamento sem baixa" (cinco situações do R2). Os casos aparecem em "Precisa de atenção" nos Inícios do Coordenador e do Administrador, com o que fazer e "Abrir cobrança"; a gestão com cobranças completo resolve com "Marcar como resolvido", com a ação dizendo o que foi feito. Os casos também fecham sozinhos quando o provedor devolve o dinheiro (`REFUNDED` ou `CHARGED_BACK`) ou quando uma nova tentativa da baixa que falhou dá certo. Cada caso novo gera uma notificação por pessoa da gestão (`PAYMENT_DUPLICATE` ou `PAYMENT_UNMATCHED`), uma só por pagamento. Cobrança com caso "sem baixa" aberto não conta como em atraso e não recebe lembrete nem aviso de bloqueio.
+O que muda: quando a academia recebe dinheiro que o provedor confirmou e que não virou baixa, abre-se um caso para a gestão da unidade. Dois tipos: "Pagamento em duplicidade" (um segundo pagamento aprovado para cobrança já paga) e "Pagamento sem baixa" (cinco situações do R2). Os casos aparecem em "Precisa de atenção" nos Inícios do Coordenador e do Administrador, com o que fazer e "Abrir cobrança"; a gestão com cobranças completo resolve com "Marcar Como Resolvido", com a ação dizendo o que foi feito. Os casos também fecham sozinhos quando o provedor devolve o dinheiro (`REFUNDED` ou `CHARGED_BACK`) ou quando uma nova tentativa da baixa que falhou dá certo. Cada caso novo gera uma notificação por pessoa da gestão (`PAYMENT_DUPLICATE` ou `PAYMENT_UNMATCHED`), uma só por pagamento. Cobrança com caso "sem baixa" aberto não conta como em atraso e não recebe lembrete nem aviso de bloqueio.
 
 Peças: migração `V119__payment_cases.sql` (`kind`, `SETTLED`, `resolved_at`, `resolved_by_account_id`, índice parcial, novos tipos de notificação); `PaymentConfirmations` (abertura e fechamento); `PaymentCases` e `PaymentCasesController` (`GET /api/v1/billing/payment-cases` e `POST /api/v1/billing/payment-cases/{id}/resolve`, no `docs/openapi.yaml`); `Charges.heldByPayment` dentro de `Charges.overdue` e `ReminderJob`; `PaymentCases.tsx` nos dois Inícios, notificações, i18n e MSW; especificação em RN-PAG-19 (`11`), RN-COB-15 (`10`) e RN-NOT-04 (`13`).
 
-Como foi verificado (rodada 2, OK): `PaymentCasesIT` 8/8, `PaymentCasesRouteIT` 2/2, `PaymentConfirmationsIT` 17/17 e demais ITs de pagamento verdes; `mvnw test` 243/0; `lint`, `typecheck`, `build`, `test:estrutura` 964/964; `vitest related` 1792/1792; `e2e:full -- inicio-administrador inicio-coordenador` 8/8; visual dos Inícios 28/28, com 28 referências regeradas. O CI do PR roda `verify` completo com JaCoCo, `test:cov`, e2e e visual inteiros.
+Como foi verificado (rodada 3, OK, com a correção da entrega): `PaymentCasesIT` 8/8, `PaymentCasesRouteIT` 2/2, `PaymentConfirmationsIT` 17/17; `mvnw test` 242/0; `lint`, `typecheck`, `build`, `test:estrutura` 960/960; `vitest related` 1782/1782 e `src/i18n` junto com os testes do Início 619/619; `e2e:full -- inicio-administrador inicio-coordenador` 8/8; visual dos Inícios 28/28, com 28 referências regeradas. O CI do PR roda `verify` completo com JaCoCo, `test:cov`, e2e e visual inteiros; o `src/i18n/textos.test.ts` que reprovou no CI (`Marcar Como Resolvido`) passa na rodada 3.
 
 Decisões que quem revisa precisa saber (D1 a D7 no arquivo): o caso fecha por ação da gestão ou pelo provedor/nova baixa (D1); estorno pelo ctcore fica para a #1005 e o crédito usa o que já existe (D2); "sem baixa" são os cinco casos do R2 (D3); a cobrança com caso aberto aparece como "Pendente" (D4); "Precisa de atenção" entra já nos Inícios, só com este grupo (D5); quem vê é quem tem cobranças em consulta e quem resolve é quem tem completo (D6).
 

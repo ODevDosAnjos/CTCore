@@ -43,10 +43,10 @@ test("@critical Precisa de Atenção: resolver um pagamento sem baixa o tira da 
   await login(page);
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   const card = page.getByRole("region", { name: "Precisa de Atenção" });
-  await card.getByRole("button", { name: "Marcar como Resolvido: Bruno Lima" }).click();
-  const dialog = page.getByRole("dialog", { name: "Marcar como Resolvido" });
+  await card.getByRole("button", { name: "Marcar Como Resolvido: Bruno Lima" }).click();
+  const dialog = page.getByRole("dialog", { name: "Marcar Como Resolvido" });
   await dialog.getByLabel("Dei baixa na cobrança certa").check();
-  await dialog.getByRole("button", { name: "Sim, marcar como resolvido" }).click();
+  await dialog.getByRole("button", { name: "Sim, Marcar Como Resolvido" }).click();
   await expect(card.getByText("Pagamento sem Baixa")).toHaveCount(0);
   await expect(card.getByText("Pagamento em Duplicidade")).toBeVisible();
 });
