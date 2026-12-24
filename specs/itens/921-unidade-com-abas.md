@@ -2,7 +2,7 @@
 
 Origem: issue #921 (Sprint 11.6 · Telas, item P34; módulo: configurações) e a nota herdada da P14 no comentário dela; RF-ORG-02, RF-ORG-04, RN-ORG-15 (`docs/especificacao/01`), RN-PAG-04a, RF-PAG-01 (`11`), RN-COB-17, RN-MAT-16a, RF-MOD-03; decisões 64 e 65 de `docs/auditoria/decisoes-canvas.md`; R1 a R15 de `docs/design/README.md`. Depende de #892, #894 e #919 (fechadas). Branch: `item/921-unidade-com-abas`.
 
-Tempos: especificar 2
+Tempos: especificar 2 · construir 42
 
 ## 1. Objetivo
 
@@ -71,22 +71,22 @@ Fora do escopo: levar a conexão de pagamento para a organização (#1006); link
 
 Etapa 1 — servidor e contrato
 
-- [ ] T1: `UnitTimezone` usado na criação e no PUT, auditoria, contrato e MSW. Cobre CA6. Prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=UnitSettingsIT,UnitCreateIT -Djacoco.skip=true` (um caso para cada um dos quatro fusos).
-- [ ] T2: meio online sem contar débito automático, no servidor e no MSW. Cobre CA8. Prova: o mesmo comando com `-Dit.test=UnitSettingsIT`.
+- [x] T1: `UnitTimezone` usado na criação e no PUT, auditoria, contrato e MSW. Cobre CA6. Prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=UnitSettingsIT,UnitCreateIT -Djacoco.skip=true` (um caso para cada um dos quatro fusos).
+- [x] T2: meio online sem contar débito automático, no servidor e no MSW. Cobre CA8. Prova: o mesmo comando com `-Dit.test=UnitSettingsIT`.
 
 Etapa 2 — Nome curto sai
 
-- [ ] T3: tirar rota e campos do servidor, contrato, MSW, lista, "Nova unidade", tipos e `ShortNameDialog`; ajustar `UnitListIT`, `UnitBase`, `UnitRouteIT`, `LastChangeIT`, `UnitCreateIT`, `UnitSettingsIT`. Cobre CA1. Prova: esses ITs, `-Dtest='OpenApiContractTest,ContractRoutesTest'`, `npm run typecheck` e `npx vitest run src/features/units src/mocks/units.msw.test.ts`.
+- [x] T3: tirar rota e campos do servidor, contrato, MSW, lista, "Nova unidade", tipos e `ShortNameDialog`; ajustar `UnitListIT`, `UnitBase`, `UnitRouteIT`, `LastChangeIT`, `UnitCreateIT`, `UnitSettingsIT`. Cobre CA1. Prova: esses ITs, `-Dtest='OpenApiContractTest,ContractRoutesTest'`, `npm run typecheck` e `npx vitest run src/features/units src/mocks/units.msw.test.ts`.
 
 Etapa 3 — as quatro abas
 
-- [ ] T4: abas, Dados, Modalidades e Recebimento, apagando `OrganizationRulesCard`; links `?aba=`. Cobre CA2 a CA5, CA7, CA8. Prova: `npx vitest run src/features/units src/features/charges/OverduePage.test.tsx src/features/users/PermissionsTablePage.test.tsx src/routes.test.ts`.
-- [ ] T5: aba Regras com as três seções e os textos, sem Divulgação; exceções de texto vazias; especificação (RF-PAG-01, RF-ORG-04). Cobre CA9, CA10. Prova: `npx vitest run src/features/units src/i18n` e `npm run test:estrutura`.
+- [x] T4: abas, Dados, Modalidades e Recebimento, apagando `OrganizationRulesCard`; links `?aba=`. Cobre CA2 a CA5, CA7, CA8. Prova: `npx vitest run src/features/units src/features/charges/OverduePage.test.tsx src/features/users/PermissionsTablePage.test.tsx src/routes.test.ts`.
+- [x] T5: aba Regras com as três seções e os textos, sem Divulgação; exceções de texto vazias; especificação (RF-PAG-01, RF-ORG-04). Cobre CA9, CA10. Prova: `npx vitest run src/features/units src/i18n` e `npm run test:estrutura`.
 
 Etapa 4 — jornada e visual
 
-- [ ] T6: ajustar os e2e (`configuracao-unidade`, `unidades`, `nova-unidade`, `modalidades`, `estado-no-endereco` e os que citam nome curto ou abas antigas), com as quatro abas a 360 px dentro da moldura. Cobre CA11. Prova: `npm run e2e:full -- configuracao-unidade unidades nova-unidade modalidades estado-no-endereco`.
-- [ ] T7: casos visuais em `frontend/visual/casos.ts` e `telas.visual.ts`: sai `-links` e `-professor`, `-lembretes*` viram `-regras*` (o primeiro em página inteira), entra `-modalidades`; regerar só as referências das telas listadas e apagar as órfãs. Cobre CA11. Prova: `npm run test:visual:docker -- --update-snapshots -g "configuracoes-unidade|busca-global" --workers=2`.
+- [x] T6: ajustar os e2e (`configuracao-unidade`, `unidades`, `nova-unidade`, `modalidades`, `estado-no-endereco` e os que citam nome curto ou abas antigas), com as quatro abas a 360 px dentro da moldura. Cobre CA11. Prova: `npm run e2e:full -- configuracao-unidade unidades nova-unidade modalidades estado-no-endereco`.
+- [x] T7: casos visuais em `frontend/visual/casos.ts` e `telas.visual.ts`: sai `-links` e `-professor`, `-lembretes*` viram `-regras*` (o primeiro em página inteira), entra `-modalidades`; regerar só as referências das telas listadas e apagar as órfãs. Cobre CA11. Prova: `npm run test:visual:docker -- --update-snapshots -g "configuracoes-unidade|busca-global" --workers=2`.
 
 ## 6. Decisões
 
@@ -102,3 +102,36 @@ Etapa 4 — jornada e visual
 - Suposição: não há produção; se houvesse unidade real fora de UTC−3, D3 pediria migração para acertar o fuso sem esperar o salvar.
 
 Segue o padrão de rotas e telas: conferido por `npm run test:estrutura` e pelo e2e da T6.
+
+## Construção
+
+- T1: `UnitTimezone`, `UnitSettings`, `UnitCreation`, contrato, MSW. Prova: `mvnw verify` com `-Dit.test=UnitSettingsIT,UnitCreateIT,UnitListIT,UnitRouteIT,LastChangeIT,UnitReachableIT,UnitSettingsRouteIT -Djacoco.skip=true`: 50 testes, 0 falhas.
+- T2: `UnitUpdate`, MSW, contrato. Prova: o caso de `UnitSettingsIT` na execução acima: passou.
+- T3: servidor, contrato, MSW, lista, "Nova unidade", tipos, `UnitShortNames` e `ShortNameDialog` apagados. Prova: ITs acima; `OpenApiContractTest,ContractRoutesTest,ShortNameTest,UnitUpdateValidationTest` passaram depois das mudanças do contrato; `typecheck` limpo; vitest abaixo.
+- T4: `UnitSettingsPage`, `UnitDataTab`, `UnitPaymentsTab`, links `?aba=rules`, `OrganizationRulesCard` apagado. Prova: vitest abaixo.
+- T5: `UnitRequestsCard` (novo), `UnitRemindersTab`, `UnitTeacherTab`, `UnitLinksTab` apagado, i18n, especificação (RF-PAG-01, RF-ORG-04, RF-ACE-09). Prova: vitest abaixo e `npm run test:estrutura`: 45 arquivos, 959 testes.
+- T6: `configuracao-unidade`, `unidades`, `nova-unidade`, `modalidades`, `estado-no-endereco`. Prova: `npm run e2e:full` desses specs: 19 passaram.
+- T7: `visual/casos.ts`. Prova: `test:visual:docker -- --update-snapshots -g "configuracoes-unidade|busca-global" --workers=2`: 68 passaram. A conferência sem atualizar fica para a verificação.
+
+Testes do item: vitest (`features/units`, `OverduePage`, `PermissionsTablePage`, MSW de unidades e configuração, `i18n`, `features/teachers`, `visual/casos`): 26 arquivos, 609 testes, 0 falhas. `lint` e `typecheck` limpos.
+
+Regressão: não rodada nesta fase (é da verificação).
+
+Arquivos contáveis (backend e frontend, sem imagens): 59.
+
+Desvios:
+
+- A seção de pedidos virou o arquivo `UnitRequestsCard.tsx`.
+- `VISIBLE_TEACHER_KEYS` esconde a chave na unidade; `TEACHER_KEYS` não mudou porque a tabela de permissões usa a posição.
+- Saiu `ShortName.validate`, sem uso depois de apagada a rota; saíram duas exceções de `textosExcecoes.ts`; chave nova `unitSettings.teacherText`.
+- `RF-ACE-09` também ajustada (passou a citar a aba Regras).
+- `modalidades.spec` e o caso visual da recusa passaram a abrir a aba Modalidades.
+- Commits por etapa no branch, como manda o AGENTS.md.
+
+Referências visuais (`frontend/visual/referencias`):
+
+- Regeradas: `configuracoes-unidade`, `-dados`, `-desativar`, `-modalidades-recusa`, `-nova`, `-pagamentos`, `-pagamentos-admin`, `-pagamentos-desconectado`, `-pagamentos-expirado`, `-unica`, `configuracoes-unidades`, `busca-global`, `-inicial`, `-vazia` (só as imagens que mudaram).
+- Novas: `configuracoes-unidade-modalidades`, `-regras`, `-regras-desligado`.
+- Apagadas: `configuracoes-unidade-lembretes`, `-lembretes-desligado`, `-links`, `-professor`.
+
+Não é do item: nada.
