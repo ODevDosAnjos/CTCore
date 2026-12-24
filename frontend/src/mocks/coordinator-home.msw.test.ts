@@ -50,6 +50,14 @@ describe("Início do Coordenador x OpenAPI (RF-INI-01)", () => {
     expect((await home("00000000-0000-0000-0000-000000000999")).status).toBe(404);
   });
 
+  it("issue 923: /charges/overdue aceita faixa=BLOCKING_SOON, só com quem bloqueia em até 5 dias", async () => {
+    await login("ana@exemplo.com");
+    const response = await send("GET", "/charges/overdue?faixa=BLOCKING_SOON");
+    expect(response.status).toBe(200);
+    for (const item of (await response.json()).items) expect(item.daysToBlock).toBeLessThanOrEqual(5);
+    expect((await send("GET", "/charges/overdue?faixa=XX")).status).toBe(400);
+  });
+
   it("Administrador, Professor e portal 403", async () => {
     for (const email of ["admin@exemplo.com", "prof@exemplo.com"]) {
       await login(email);

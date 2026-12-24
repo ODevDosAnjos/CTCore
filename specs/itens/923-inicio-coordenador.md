@@ -64,9 +64,9 @@ Relógio fixo em 15/10/2026, `America/Sao_Paulo`, salvo dito o contrário.
 
 - [x] T1: contrato, especificação (RF-INI-01) e decisões do canvas (82); `CoordinatorHome` com recebido anterior, previsto do mês, entradas e saídas, e as contagens por unidade — cobre CA1, CA2, CA3, CA4, CA10 — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=CoordinatorHomeIT -Djacoco.skip=true` e `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`
 - [x] T2: filtro `BLOCKING_SOON` em `/billing/overdue` — cobre CA4, CA5 — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=OverdueChargesIT -Djacoco.skip=true`
-- [ ] T3: MSW das duas rotas — cobre CA10 — prova: `cd frontend && npx vitest run src/mocks/coordinator-home.msw.test.ts`
-- [ ] T4: Início do Coordenador (atenção, cartões, "Por unidade", ordem, estados, textos) — cobre CA2, CA6, CA7, CA8, CA9, CA11 — prova: `cd frontend && npx vitest run src/features/home/CoordinatorHomePage.test.tsx src/features/home/AdministratorHomePage.test.tsx && npm run lint && npm run typecheck`
-- [ ] T5: etiqueta do filtro em Atrasos — cobre CA6 — prova: `cd frontend && npx vitest run src/features/charges/OverduePage.test.tsx`
+- [x] T3: MSW das duas rotas — cobre CA10 — prova: `cd frontend && npx vitest run src/mocks/coordinator-home.msw.test.ts`
+- [x] T4: Início do Coordenador (atenção, cartões, "Por unidade", ordem, estados, textos) — cobre CA2, CA6, CA7, CA8, CA9, CA11 — prova: `cd frontend && npx vitest run src/features/home/CoordinatorHomePage.test.tsx src/features/home/AdministratorHomePage.test.tsx && npm run lint && npm run typecheck`
+- [x] T5: etiqueta do filtro em Atrasos — cobre CA6 — prova: `cd frontend && npx vitest run src/features/charges/OverduePage.test.tsx`
 - [ ] T6: e2e (cada número leva à lista filtrada, Previsto, moldura, 360 px) e referências do caso `inicio` — cobre CA6, CA8, CA11 — prova: `cd frontend && npm run e2e:full -- e2e/inicio-coordenador.spec.ts` e `npm run test:visual:docker -- --update-snapshots -g "inicio" --workers=2` (ficar só com `inicio-1440-*` e `inicio-390-*`)
 - Etapas: 1 = T1–T2; 2 = T3–T5; 3 = T6.
 
@@ -89,3 +89,6 @@ Relógio fixo em 15/10/2026, `America/Sao_Paulo`, salvo dito o contrário.
 
 - T1 — arquivos: `home/CoordinatorHome.java`, `home/CoordinatorHomeIT.java`, `docs/openapi.yaml`, `docs/especificacao/15-inicio-atencao-e-busca.md`, `docs/auditoria/decisoes-canvas.md` (82) — prova: `verify -Dit.test=CoordinatorHomeIT` e `test -Dtest='OpenApiContractTest,ContractRoutesTest'` → passaram
 - T2 — arquivos: `billing/Charges.java` (`blockingSoon()`), `billing/OverdueCharges.java`, `billing/OverdueChargesIT.java` — prova: `verify -Dit.test=OverdueChargesIT` → passou
+- T3 — arquivos: `mocks/handlers.ts`, `mocks/coordinator-home.msw.test.ts` — prova: `npx vitest run` do arquivo → passou
+- T4 — arquivos: `features/home/CoordinatorHomePage.tsx` e `.test.tsx`, `features/home/PaymentCases.tsx`, `i18n/pt-BR.json` — prova: testes do Início do Coordenador e do Administrador, `npm run lint`, `npm run typecheck`, `npm run test:estrutura` (962) → passaram
+- T5 — arquivos: `features/charges/OverduePage.tsx` e `.test.tsx` — prova: `npx vitest run` do arquivo → passou

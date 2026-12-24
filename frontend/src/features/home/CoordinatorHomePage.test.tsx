@@ -19,18 +19,23 @@ const reachable = [
   { id: A, name: "Barra", shortName: "barra" },
   { id: B, name: "Tijuca", shortName: "tijuca" },
 ];
+const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
 const allView: CoordinatorHomeData = {
   activeStudents: 190,
   receivedCents: 2757000,
-  receivableCents: 1372000,
+  receivedPreviousCents: 2500000,
+  monthDueCents: 3000000,
+  studentsIn: 9,
+  studentsOut: 1,
   overdueCents: 385500,
   overdueCount: 23,
   units: [
-    { id: A, name: "Barra", activeStudents: 128, receivedCents: 1845000, pendingProofs: 3, openRequests: 0 },
-    { id: B, name: "Tijuca", activeStudents: 64, receivedCents: 912000, pendingProofs: 1, openRequests: 2 },
+    { ...unitZero, id: A, name: "Barra", activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1600000, overdueCents: 287500, overdueCount: 17, pendingProofs: 3, blockingSoonCount: 2 },
+    { ...unitZero, id: B, name: "Tijuca", activeStudents: 64, receivedCents: 912000, receivedPreviousCents: 900000, overdueCents: 98000, overdueCount: 6, pendingProofs: 1, openRequests: 2 },
   ],
   deletionRequests: [],
 };
+const previewView = { referenceMonth: "2026-12-01", days: [], count: 180, totalCents: 3150000, previousMonthTotalCents: 0, skipped: [] };
 const pedido = { id: "r1", requestedAt: "2026-11-01T15:00:00Z", dueAt: "2026-11-21T15:00:00Z", students: [{ id: "s1", name: "Bia Souza" }, { id: "s2", name: "Caio Souza" }] };
 const oneView: CoordinatorHomeData = { ...allView, activeStudents: 64, units: [allView.units[1]] };
 
@@ -47,14 +52,22 @@ function Where() {
 }
 
 const calls: string[] = [];
+const previewCalls: string[] = [];
+let preview: () => Response = () => HttpResponse.json(previewView);
 function setup(role = "COORDINATOR", home: (url: URL) => Response | Promise<Response> = (url) => HttpResponse.json(url.searchParams.get("unitId") ? oneView : allView)) {
   calls.length = 0;
+  previewCalls.length = 0;
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: reachable })),
+    http.get("/api/v1/billing/generation-preview", ({ request }) => {
+      previewCalls.push(new URL(request.url).search);
+      return preview();
+    }),
+    http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })),
     http.get("/api/v1/home/coordinator", ({ request }) => {
       const url = new URL(request.url);
       calls.push(url.search);
@@ -72,82 +85,135 @@ function setup(role = "COORDINATOR", home: (url: URL) => Response | Promise<Resp
     </ThemeProvider>,
   );
 }
-const ready = () => screen.findByRole("heading", { name: /^Pendências por unidade$/i, level: 2 });
-const pendings = () => within(screen.getByRole("region", { name: /^Pendências por unidade$/i }));
+const ready = () => screen.findByText("Alunos Ativos", { selector: "p" });
+const attention = () => within(screen.getByRole("region", { name: /^Precisa de atenção$/i }));
+const where = () => screen.getByTestId("where");
 const stat = (label: string) => screen.getByText(label, { selector: "p" }).parentElement as HTMLElement;
 
 // Quarta-feira, 11/11/2026, meio-dia em São Paulo.
 beforeEach(() => {
   localStorage.clear();
+  preview = () => HttpResponse.json(previewView);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
 });
 afterEach(() => vi.useRealTimers());
 
 describe("CoordinatorHomePage (RF-INI-01)", () => {
-  it("CA1, CA4: saudação, data, cartões com a divisão por unidade e pendências com a linha somada", async () => {
+  it("CA2, CA8, CA9: saudação, quatro cartões, previsto da prévia e a tabela por unidade", async () => {
     setup();
     await ready();
     expect(screen.getByRole("heading", { name: /^Olá, Marcos$/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByText("quarta-feira, 11 de novembro")).toBeInTheDocument();
-    expect(screen.queryByText("Bem-vindo ao ctcore")).not.toBeInTheDocument();
     expect(calls).toEqual([""]);
-    expect(within(stat("Alunos Ativos")).getByText("190")).toBeInTheDocument();
-    expect(within(stat("Alunos Ativos")).getByText("Barra: 128 · Tijuca: 64")).toBeInTheDocument();
-    expect(within(stat("Recebido no Mês")).getByText(/Barra: R\$\s18\.450,00 · Tijuca: R\$\s9\.120,00/)).toBeInTheDocument();
-    expect(within(stat("A Receber")).getByText(/R\$\s13\.720,00/)).toBeInTheDocument();
-    expect(within(stat("Em Atraso")).getByText(/R\$\s3\.855,00/)).toBeInTheDocument();
-    expect(within(stat("Em Atraso")).getByRole("link", { name: /^23 cobranças$/i })).toHaveAttribute("href", "/cobrancas/atrasados");
-    const rows = pendings().getAllByRole("row").slice(1).map((r) => r.textContent);
-    expect(rows).toEqual(["Barra303", "Tijuca123", "Todas as Unidades426"]);
-    // Número zero e a linha somada não são atalho.
-    expect(pendings().getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Comprovantes da Barra: 3", "Comprovantes da Tijuca: 1", "Pedidos da Tijuca: 2"]);
+    expect(previewCalls).toEqual([""]);
+    expect(within(stat("Recebido no Mês")).getByText("10% a mais que outubro até o dia 11")).toBeInTheDocument();
+    expect(stat("Em Atraso")).toHaveTextContent("23 cobranças · 13% do previsto no mês");
+    expect(within(stat("Alunos Ativos")).getByText("9 entradas · 1 saída no mês")).toBeInTheDocument();
+    const forecast = stat("Previsto para 1º de dezembro");
+    expect(forecast).toHaveTextContent(/R\$\s31\.500,00/);
+    expect(within(forecast).getByRole("link", { name: "180 mensalidades" })).toHaveAttribute("href", "/cobrancas/proximas-mensalidades");
+    const table = within(screen.getByRole("region", { name: /^Por unidade$/i }));
+    expect(table.getAllByRole("row")).toHaveLength(3);
+    expect(table.getByText(/mês anterior: R\$\s16\.000,00/)).toBeInTheDocument();
+    expect(table.getByRole("button", { name: "Pendências da Barra: 22" })).toBeInTheDocument();
+    expect(screen.queryByText("A Receber")).not.toBeInTheDocument();
   });
 
-  it("CA5: o atalho escolhe a unidade da linha no topo e abre a tela que resolve", async () => {
+  it.each([
+    [{ receivedPreviousCents: 0 }, "Recebido no Mês", "Nada recebido em outubro até o dia 11"],
+    [{ receivedPreviousCents: 3000000 }, "Recebido no Mês", "8% a menos que outubro até o dia 11"],
+    [{ monthDueCents: 0 }, "Em Atraso", "23 cobranças"],
+    [{ overdueCount: 0, overdueCents: 0 }, "Em Atraso", "nenhuma cobrança"],
+  ])("CA2: %o mostra em %s: %s", async (change, label, note) => {
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, ...change }));
+    await ready();
+    expect(stat(label).querySelector("p[data-tone]")!.textContent).toBe(note);
+  });
+
+  it("CA7: só os grupos com contagem, cada um com o total e o número das unidades; sem nenhum, não há cartão", async () => {
+    setup();
+    await ready();
+    expect(attention().getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Cobranças em atraso23Barra: 17Tijuca: 6",
+      "Comprovantes em conferência4Barra: 3Tijuca: 1",
+      "Bloqueios nos próximos 5 dias2Barra: 2",
+      "Pedidos do portal2Tijuca: 2",
+    ]);
+  });
+
+  it("CA7: sem grupo nem caso de pagamento o cartão não aparece", async () => {
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, units: allView.units.map((u) => ({ ...u, ...unitZero })) }));
+    await ready();
+    expect(screen.queryByRole("heading", { name: /^Precisa de atenção$/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Cobranças em atraso, Tijuca: 6", "/cobrancas/atrasados", B],
+    ["Comprovantes em conferência, Barra: 3", "/cobrancas/conferencia", A],
+    ["Bloqueios nos próximos 5 dias, Barra: 2", "/cobrancas/atrasados?faixa=BLOCKING_SOON", A],
+    ["Pedidos do portal, Tijuca: 2", "/operacao/pedidos", B],
+    ["Cobranças em atraso: 23", "/cobrancas/atrasados", null],
+  ])("CA6: %s abre %s com a unidade certa", async (name, path, unit) => {
     const user = userEvent.setup();
     setup();
     await ready();
-    await user.click(pendings().getByRole("button", { name: /^Pedidos da Tijuca: 2$/i }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/operacao/pedidos");
+    await user.click(attention().getByRole("button", { name }));
+    expect(where()).toHaveTextContent(path);
+    expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(unit);
+  });
+
+  it.each([
+    ["dueTodayCount", "Vencimentos de hoje: 1", "/cobrancas?quick=DUE_TODAY"],
+    ["termPendingCount", "Termos pendentes: 1", "/alunos?seal=TERM_PENDING&status=ACTIVE"],
+    ["incompleteCount", "Cadastros incompletos: 1", "/alunos?seal=INCOMPLETE_REGISTRATION&status=ACTIVE"],
+    ["emailProblemCount", "E-mails com problema: 1", "/alunos?seal=EMAIL_PROBLEM&status=ACTIVE"],
+  ])("CA4: %s abre a lista filtrada", async (field, name, path) => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, units: [{ ...allView.units[0], ...unitZero, [field]: 1 }] }));
+    await ready();
+    await user.click(attention().getByRole("button", { name }));
+    expect(where()).toHaveTextContent(path);
+  });
+
+  it("CA9: Pendências da linha escolhe a unidade", async () => {
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Pendências da Tijuca: 9" }));
     expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(B);
+    expect(await screen.findByText("Alunos Ativos", { selector: "p" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /^Por unidade$/i })).not.toBeInTheDocument();
   });
 
-  it("CA5: Comprovantes abre a conferência", async () => {
-    const user = userEvent.setup();
-    setup();
-    await ready();
-    await user.click(pendings().getByRole("button", { name: /^Comprovantes da Barra: 3$/i }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/cobrancas/conferencia");
-    expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(A);
-  });
-
-  it("CA5: Em atraso abre os atrasados", async () => {
-    const user = userEvent.setup();
-    setup();
-    await ready();
-    await user.click(screen.getByRole("link", { name: /^23 cobranças$/i }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/cobrancas/atrasados");
-  });
-
-  it("CA6: com uma unidade escolhida, a chamada leva unitId e não há divisão nem linha somada", async () => {
+  it("CA8, CA9: com uma unidade escolhida, as chamadas levam unitId e não há tabela nem número por unidade", async () => {
     localStorage.setItem("ctcore.unitScope.l1", B);
     setup();
     await ready();
     expect(calls).toEqual([`?unitId=${B}`]);
+    expect(previewCalls).toEqual([`?unitId=${B}`]);
     expect(within(stat("Alunos Ativos")).getByText("64")).toBeInTheDocument();
-    expect(screen.queryByText(/Barra: /)).not.toBeInTheDocument();
-    expect(pendings().queryByText("Todas as Unidades")).not.toBeInTheDocument();
-    expect(pendings().getAllByRole("row")).toHaveLength(2);
+    expect(screen.queryByText(/^Tijuca: /)).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /^Por unidade$/i })).not.toBeInTheDocument();
   });
 
-  it("CA7: nada de sprint futura aparece", async () => {
-    setup();
+  it("CA11: a ordem é atenção, pedidos de exclusão, números e por unidade", async () => {
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, deletionRequests: [pedido] }));
     await ready();
-    const text = screen.getByRole("main").textContent ?? "";
-    for (const absent of ["Assinatura", "Primeiros passos", "Precisa de atenção", "Relatório consolidado", "Bloqueios", "Autocadastros", "Em breve"]) {
-      expect(text).not.toContain(absent);
-    }
+    const text = screen.getByRole("main").textContent!.toLowerCase();
+    const at = ["precisa de atenção", "pedidos de exclusão", "recebido no mês", "por unidade"].map((s) => text.indexOf(s));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(at[0]).toBeGreaterThanOrEqual(0);
+  });
+
+  it("CA11: erro da prévia mostra o erro, e tentar de novo refaz", async () => {
+    const user = userEvent.setup();
+    preview = () => HttpResponse.json({ code: "INTERNAL", message: "x" }, { status: 500 });
+    setup();
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
+    preview = () => HttpResponse.json(previewView);
+    await user.click(retry);
+    await ready();
   });
 
   it("CA1: o Professor vê o Início de hoje, sem chamar a rota nova", async () => {
@@ -162,7 +228,7 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
       return HttpResponse.json(allView);
     });
     expect(await screen.findByText("Carregando…")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /^Pendências por unidade$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Alunos Ativos", { selector: "p" })).not.toBeInTheDocument();
   });
 
   it("CA9: erro com Tentar de novo, que refaz a chamada", async () => {

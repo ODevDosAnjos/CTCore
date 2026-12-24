@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/componen
 import { PageHeader } from "@/components/ui/page-header";
 import { Stat } from "@/components/ui/stat";
 import { useSession } from "@/features/auth/SessionProvider";
+import type { GenerationPreview } from "@/features/charges/types";
 import { useResource } from "@/features/students/useStudentRecord";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { PaymentCases } from "@/features/home/PaymentCases";
@@ -18,13 +19,24 @@ export interface CoordinatorHomeUnit {
   name: string;
   activeStudents: number;
   receivedCents: number;
+  receivedPreviousCents: number;
+  overdueCents: number;
+  overdueCount: number;
+  dueTodayCount: number;
   pendingProofs: number;
+  blockingSoonCount: number;
   openRequests: number;
+  termPendingCount: number;
+  incompleteCount: number;
+  emailProblemCount: number;
 }
 export interface CoordinatorHomeData {
   activeStudents: number;
   receivedCents: number;
-  receivableCents: number;
+  receivedPreviousCents: number;
+  monthDueCents: number;
+  studentsIn: number;
+  studentsOut: number;
   overdueCents: number;
   overdueCount: number;
   units: CoordinatorHomeUnit[];
@@ -38,9 +50,29 @@ export interface CoordinatorHomeDeletionRequest {
   students: { id: string; name: string }[];
 }
 
-type Row = { id: string; name: string; pendingProofs: number; openRequests: number; total?: boolean };
+const LINK = "inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const NOTE_LINK = "inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-const LINK = "inline-flex min-h-11 min-w-11 items-center justify-end font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+// R2: os grupos de "Precisa de atenção", com a contagem por unidade e a lista filtrada que resolve.
+const GROUPS = [
+  { key: "overdue", count: "overdueCount", screen: "overdue", query: "" },
+  { key: "dueToday", count: "dueTodayCount", screen: "collections", query: "?quick=DUE_TODAY" },
+  { key: "proofs", count: "pendingProofs", screen: "paymentProofs", query: "" },
+  { key: "blocking", count: "blockingSoonCount", screen: "overdue", query: "?faixa=BLOCKING_SOON" },
+  { key: "requests", count: "openRequests", screen: "requests", query: "" },
+  { key: "termPending", count: "termPendingCount", screen: "students", query: "?seal=TERM_PENDING&status=ACTIVE" },
+  { key: "incomplete", count: "incompleteCount", screen: "students", query: "?seal=INCOMPLETE_REGISTRATION&status=ACTIVE" },
+  { key: "emailProblem", count: "emailProblemCount", screen: "students", query: "?seal=EMAIL_PROBLEM&status=ACTIVE" },
+] as const;
+
+const monthName = (year: number, month: number) => new Date(Date.UTC(year, month - 1, 15)).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
+
+// D4: "o mesmo dia" do mês anterior (31/03 compara até 28/02), na data do fuso padrão.
+function previousPeriod(now: Date) {
+  const [year, month, day] = now.toLocaleDateString("en-CA", { timeZone: DEFAULT_TZ }).split("-").map(Number);
+  const last = new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
+  return { month: monthName(year, month - 1), day: Math.min(day, last) };
+}
 
 // RF-LGP-03: dias de calendário até o prazo (D4); prazo passado continua na lista enquanto o pedido está aberto.
 export function deadlineLabel(t: (key: string, options: { count: number }) => string, dueAt: string, now: Date): string {
@@ -57,68 +89,110 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
   const { unitId, all } = useSelectedUnit();
   const scope = useUnitScope();
   const navigate = useNavigate();
-  const { status, data, reload } = useResource<CoordinatorHomeData>(scope.status === "ready" ? `/home/coordinator${unitId ? `?unitId=${unitId}` : ""}` : null);
+  const query = unitId ? `?unitId=${unitId}` : "";
+  const home = useResource<CoordinatorHomeData>(scope.status === "ready" ? `/home/coordinator${query}` : null);
+  // D8: o "Previsto" é a própria prévia da geração, para os números serem os da tela de destino.
+  const preview = useResource<GenerationPreview>(scope.status === "ready" ? `/billing/generation-preview${query}` : null);
+  const { data } = home;
   const date = now().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: DEFAULT_TZ });
-
-  // O atalho escolhe a unidade da linha no topo e abre a tela que resolve (D4).
-  const go = (id: string, screen: string) => {
-    scope.select(id);
-    navigate(hrefOf(screen));
+  const reload = () => {
+    home.reload();
+    preview.reload();
   };
-  const shortcut = (row: Row, value: number, screen: string, label: string) =>
-    row.total || value === 0 ? (
-      value
-    ) : (
-      <button type="button" className={LINK} aria-label={t(label, { value, unit: row.name })} onClick={() => go(row.id, screen)}>
-        {value}
-      </button>
-    );
+
+  // O atalho escolhe a unidade (ou "Todas") no topo e abre a lista filtrada que resolve (D4).
+  const go = (id: string, href: string) => {
+    scope.select(id);
+    navigate(href);
+  };
 
   let body;
-  if (scope.status === "forbidden" || status === "forbidden") body = <ForbiddenState variant="card" />;
+  const statuses = [home.status, preview.status];
+  if (scope.status === "forbidden" || statuses.includes("forbidden")) body = <ForbiddenState variant="card" />;
   else if (scope.status === "error") body = <ErrorState variant="card" onRetry={scope.retry} />;
-  else if (status === "idle" || status === "loading") body = <LoadingState variant="card" />;
-  else if (status !== "ready" || !data) body = <ErrorState variant="card" onRetry={reload} />;
+  else if (statuses.some((s) => s === "idle" || s === "loading")) body = <LoadingState variant="card" />;
+  else if (!data || !preview.data || statuses.some((s) => s !== "ready")) body = <ErrorState variant="card" onRetry={reload} />;
   else if (data.units.length === 0) body = <EmptyState variant="card" title={t("home.coordinator.empty")} text={t("home.coordinator.emptyText")} />;
   else {
-    const split = (value: (u: CoordinatorHomeUnit) => string) =>
-      all && data.units.length > 1 ? data.units.map((u) => t("home.coordinator.perUnit", { name: u.name, value: value(u) })).join(" · ") : undefined;
-    const rows: Row[] = data.units.map((u) => ({ id: u.id, name: u.name, pendingProofs: u.pendingProofs, openRequests: u.openRequests }));
-    if (all && data.units.length > 1) {
-      const sum = (k: "pendingProofs" | "openRequests") => rows.reduce((n, r) => n + r[k], 0);
-      rows.push({ id: "all", name: t("home.coordinator.allUnits"), pendingProofs: sum("pendingProofs"), openRequests: sum("openRequests"), total: true });
-    }
-    const columns: Column<Row>[] = [
-      { key: "unit", label: t("home.coordinator.unit"), render: (r) => (r.total ? <strong>{r.name}</strong> : r.name) },
-      { key: "proofs", label: t("home.coordinator.proofs"), numeric: true, render: (r) => shortcut(r, r.pendingProofs, "paymentProofs", "home.coordinator.openProofs") },
-      { key: "requests", label: t("home.coordinator.requests"), numeric: true, render: (r) => shortcut(r, r.openRequests, "requests", "home.coordinator.openRequests") },
-      { key: "total", label: t("home.coordinator.total"), numeric: true, render: (r) => <strong>{r.pendingProofs + r.openRequests}</strong> },
+    const byUnit = all && data.units.length > 1;
+    const groups = GROUPS.map((g) => ({
+      ...g,
+      href: `${hrefOf(g.screen)}${g.query}`,
+      total: data.units.reduce((n, u) => n + u[g.count], 0),
+    })).filter((g) => g.total > 0);
+    const attention = groups.length > 0 && (
+      <ul className="flex flex-col divide-y divide-border">
+        {groups.map((g) => {
+          const label = t(`home.coordinator.attention.${g.key}`);
+          return (
+            <li key={g.key} className="flex flex-col gap-x-4 py-1 sm:flex-row sm:items-center sm:justify-between">
+              <span className="flex items-center gap-2">
+                <span>{label}</span>
+                <button type="button" className={`${LINK} justify-center`} aria-label={t("home.coordinator.attention.total", { group: label, value: g.total })} onClick={() => navigate(g.href)}>
+                  {g.total}
+                </button>
+              </span>
+              {byUnit && (
+                <span className="flex flex-wrap gap-x-4">
+                  {data.units
+                    .filter((u) => u[g.count] > 0)
+                    .map((u) => (
+                      <button key={u.id} type="button" className={LINK} aria-label={t("home.coordinator.attention.unit", { group: label, unit: u.name, value: u[g.count] })} onClick={() => go(u.id, g.href)}>
+                        {t("home.coordinator.perUnit", { name: u.name, value: u[g.count] })}
+                      </button>
+                    ))}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+
+    const previous = previousPeriod(now());
+    const delta = data.receivedPreviousCents > 0 ? Math.round(((data.receivedCents - data.receivedPreviousCents) * 100) / data.receivedPreviousCents) : null;
+    const receivedNote =
+      delta === null ? t("home.coordinator.receivedNone", previous) : t(delta < 0 ? "home.coordinator.receivedLess" : "home.coordinator.receivedMore", { ...previous, percent: Math.abs(delta) });
+    // referenceMonth "aaaa-mm-dd": o mês que nasce no próximo dia 1º.
+    const [year, month] = preview.data.referenceMonth.split("-").map(Number);
+
+    const columns: Column<CoordinatorHomeUnit>[] = [
+      { key: "unit", label: t("home.coordinator.unit"), render: (u) => u.name },
+      { key: "students", label: t("home.coordinator.activeStudents"), numeric: true, render: (u) => u.activeStudents },
+      {
+        key: "received",
+        label: t("home.coordinator.received"),
+        numeric: true,
+        render: (u) => (
+          <span className="flex flex-col whitespace-nowrap">
+            {formatCurrency(u.receivedCents)}
+            <span className="text-xs text-muted-foreground">{t("home.coordinator.previous", { value: formatCurrency(u.receivedPreviousCents) })}</span>
+          </span>
+        ),
+      },
+      { key: "overdue", label: t("home.coordinator.overdue"), numeric: true, render: (u) => <span className="whitespace-nowrap">{formatCurrency(u.overdueCents)}</span> },
+      {
+        key: "pendings",
+        label: t("home.coordinator.pendings"),
+        numeric: true,
+        render: (u) => {
+          const value = GROUPS.reduce((n, g) => n + u[g.count], 0);
+          return value === 0 ? (
+            value
+          ) : (
+            <button type="button" className={`${LINK} justify-end`} aria-label={t("home.coordinator.openPendings", { unit: u.name, value })} onClick={() => scope.select(u.id)}>
+              {value}
+            </button>
+          );
+        },
+      },
     ];
+
     body = (
       <>
-        <PaymentCases showUnit onResolved={reload} />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label={t("home.coordinator.activeStudents")} value={data.activeStudents} note={split((u) => String(u.activeStudents))} />
-          <Stat label={t("home.coordinator.received")} value={formatCurrency(data.receivedCents)} note={split((u) => formatCurrency(u.receivedCents))} tone="ok" />
-          <Stat label={t("home.coordinator.receivable")} value={formatCurrency(data.receivableCents)} note={t("home.coordinator.receivableNote")} />
-          <Stat
-            label={t("home.coordinator.overdue")}
-            value={formatCurrency(data.overdueCents)}
-            tone="danger"
-            note={
-              data.overdueCount > 0 ? (
-                <Link to={hrefOf("overdue")} className="underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  {t("home.coordinator.overdueCount", { count: data.overdueCount })}
-                </Link>
-              ) : (
-                t("home.coordinator.overdueNone")
-              )
-            }
-          />
-        </div>
-        <Section title={t("home.coordinator.pendings")} heading="h2">
-          <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} order="" onOrder={() => {}} />
-        </Section>
+        <PaymentCases showUnit onResolved={home.reload}>
+          {attention || undefined}
+        </PaymentCases>
         {data.deletionRequests.length > 0 && (
           <Section title={t("home.coordinator.deletion.title")} heading="h2">
             <ul className="flex flex-col gap-3">
@@ -135,6 +209,45 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
                 </li>
               ))}
             </ul>
+          </Section>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label={t("home.coordinator.received")} value={formatCurrency(data.receivedCents)} note={receivedNote} tone={delta === null ? "neutral" : delta < 0 ? "danger" : "ok"} />
+          <Stat
+            label={t("home.coordinator.overdue")}
+            value={formatCurrency(data.overdueCents)}
+            tone="danger"
+            note={
+              data.overdueCount > 0 ? (
+                <>
+                  <Link to={hrefOf("overdue")} className={NOTE_LINK}>
+                    {t("home.coordinator.overdueCount", { count: data.overdueCount })}
+                  </Link>
+                  {data.monthDueCents > 0 && ` · ${t("home.coordinator.overdueShare", { percent: Math.round((data.overdueCents * 100) / data.monthDueCents) })}`}
+                </>
+              ) : (
+                t("home.coordinator.overdueNone")
+              )
+            }
+          />
+          <Stat
+            label={t("home.coordinator.activeStudents")}
+            value={data.activeStudents}
+            note={`${t("home.coordinator.studentsIn", { count: data.studentsIn })} · ${t("home.coordinator.studentsOut", { count: data.studentsOut })}`}
+          />
+          <Stat
+            label={t("home.coordinator.forecast", { month: monthName(year, month) })}
+            value={formatCurrency(preview.data.totalCents)}
+            note={
+              <Link to={hrefOf("upcomingCharges")} className={NOTE_LINK}>
+                {t("home.coordinator.forecastCount", { count: preview.data.count })}
+              </Link>
+            }
+          />
+        </div>
+        {byUnit && (
+          <Section title={t("home.coordinator.byUnit")} heading="h2">
+            <DataTable columns={columns} rows={data.units} rowKey={(u) => u.id} order="" onOrder={() => {}} />
           </Section>
         )}
       </>
