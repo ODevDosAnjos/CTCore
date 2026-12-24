@@ -10,6 +10,7 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.OrganizationBase;
 import br.com.ctcore.organization.UnitScope;
 import br.com.ctcore.student.EnrollmentFixtures;
+import br.com.ctcore.student.Students;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
@@ -34,6 +35,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired UnitScope scope;
     @Autowired ObjectMapper json;
+    @Autowired Students students;
 
     @BeforeEach
     @AfterEach
@@ -41,8 +43,10 @@ class CoordinatorHomeIT extends OrganizationBase {
         truncateCascade(adminJdbc(), "organization", "account");
     }
 
+    private String now = "2026-10-15T12:00:00Z";
+
     private CoordinatorHome.View read(AccountPrincipal who, UUID unitId) {
-        var home = new CoordinatorHome(jdbc, transactions, scope, Clock.fixed(Instant.parse("2026-10-15T12:00:00Z"), ZoneOffset.UTC));
+        var home = new CoordinatorHome(jdbc, transactions, scope, students, Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
         try (var ignored = OrganizationContext.open(who)) {
             return home.read(who, unitId);
         }
@@ -86,6 +90,117 @@ class CoordinatorHomeIT extends OrganizationBase {
         adminJdbc().update("insert into portal_request (id, organization_id, student_id, unit_id, kind, enrollment_modality_id, reason, status, requested_by_account_id, ip, "
                 + "decided_at) values (?, ?, ?, ?, 'CLOSURE', ?, 'SCHEDULE', ?, ?, '203.0.113.1', case when ? = 'OPEN' then null else now() end)",
                 UUID.randomUUID(), t.orgId(), student, unit, row, status, account, status);
+    }
+
+    /** Comprovante pendente de uma cobrança nova em conferência; {@code sentAt} é o instante do envio. */
+    private void proof(Tenant t, UUID unit, UUID student, String sentAt) {
+        UUID charge = UUID.randomUUID();
+        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, description, due_on, amount_cents, plan_cents, status) "
+                + "values (?, ?, ?, ?, 'ONE_OFF', 'Kimono', '2026-11-20', 100, 100, 'IN_REVIEW')", charge, t.orgId(), unit, student);
+        adminJdbc().update("insert into payment_proof (id, organization_id, charge_id, student_id, unit_id, file_key, content_type, sent_by_account_id, sent_at) "
+                + "values (?, ?, ?, ?, ?, 'k', 'image/png', ?, ?::timestamptz)", UUID.randomUUID(), t.orgId(), charge, student, unit, account("p@example.com"), sentAt);
+    }
+
+    /** Linha de modalidade com início e fim dados ({@code ended} nulo: aberta). */
+    private void period(UUID row, String started, String ended) {
+        adminJdbc().update("update enrollment_modality set started_at = ?::timestamptz, ended_at = ?::timestamptz where id = ?", started, ended, row);
+    }
+
+    @Test
+    @DisplayName("RF-INI-01 (923): CA1: mês anterior até o mesmo dia, no total e na unidade; estornado não soma; 31/03 corta em 28/02")
+    void previousMonth() {
+        var t = tenant();
+        UUID s = student(t, t.unitId(), "Ana");
+        charge(t, t.unitId(), s, "2026-10-05", 100, "PAID", "2026-10-06T15:00:00Z");
+        charge(t, t.unitId(), s, "2026-09-05", 200, "PAID", "2026-09-10T15:00:00Z");
+        charge(t, t.unitId(), s, "2026-09-05", 400, "PAID", "2026-09-15T15:00:00Z");
+        charge(t, t.unitId(), s, "2026-09-05", 800, "PAID", "2026-09-16T15:00:00Z");
+        charge(t, t.unitId(), s, "2026-09-05", 1600, "REFUNDED", "2026-09-10T15:00:00Z");
+        var coordinator = who(t, Role.COORDINATOR);
+
+        var v = read(coordinator, null);
+        assertThat(v.receivedCents()).isEqualTo(100);
+        assertThat(v.receivedPreviousCents()).isEqualTo(600);
+        assertThat(unit(v, t.unitId()).receivedPreviousCents()).isEqualTo(600);
+
+        charge(t, t.unitId(), s, "2026-02-05", 3200, "PAID", "2026-02-28T15:00:00Z");
+        charge(t, t.unitId(), s, "2026-03-05", 6400, "PAID", "2026-03-01T15:00:00Z");
+        now = "2026-03-31T12:00:00Z";
+        var march = read(coordinator, null);
+        assertThat(march.receivedCents()).isEqualTo(6400);
+        assertThat(march.receivedPreviousCents()).isEqualTo(3200);
+    }
+
+    @Test
+    @DisplayName("RF-INI-01 (923): CA3: entradas e saídas do mês por aluno distinto; troca não conta no total e conta por unidade")
+    void studentFlow() {
+        var t = tenant();
+        UUID b = addUnit(t, "Zeta");
+        String before = "2026-08-01T12:00:00Z", day = "2026-10-05T12:00:00Z";
+        UUID in = student(t, t.unitId(), "Entra"), out = student(t, t.unitId(), "Sai"), keeps = student(t, t.unitId(), "Fica");
+        UUID moves = student(t, t.unitId(), "Troca"), old = student(t, t.unitId(), "Antigo"), blocked = student(t, t.unitId(), "Bloqueado");
+        period(enroll(t, in, t.unitId(), "ACTIVE", 0), day, null);
+        period(enroll(t, out, t.unitId(), "ENDED", 0), before, day);
+        period(enroll(t, keeps, t.unitId(), "ENDED", 0), before, day);
+        period(enroll(t, keeps, t.unitId(), "ACTIVE", 1), before, null);
+        period(enroll(t, moves, t.unitId(), "ENDED", 0), before, day);
+        period(enroll(t, moves, b, "ACTIVE", 1), day, null);
+        period(enroll(t, old, t.unitId(), "ENDED", 0), before, "2026-09-10T12:00:00Z");
+        UUID row = enroll(t, blocked, t.unitId(), "ACTIVE", 0);
+        period(row, before, null);
+        adminJdbc().update("update enrollment_modality set status = 'BLOCKED_OVERDUE' where id = ?", row);
+        var coordinator = who(t, Role.COORDINATOR);
+
+        var v = read(coordinator, null);
+        assertThat(v.studentsIn()).isEqualTo(1);
+        assertThat(v.studentsOut()).isEqualTo(1);
+        // Ativos no início do mês (Sai, Fica, Troca) + entradas - saídas = ativos.
+        assertThat(v.activeStudents()).isEqualTo(3 + v.studentsIn() - v.studentsOut());
+        var origin = read(coordinator, t.unitId());
+        assertThat(origin.studentsIn()).isEqualTo(1);
+        assertThat(origin.studentsOut()).isEqualTo(2);
+        var target = read(coordinator, b);
+        assertThat(target.studentsIn()).isEqualTo(1);
+        assertThat(target.studentsOut()).isZero();
+    }
+
+    @Test
+    @DisplayName("RF-INI-01 (923): CA4, CA5: vencem hoje, bloqueios em até 5 dias e selos iguais à lista de alunos ativos")
+    void attentionCounts() {
+        var t = tenant();
+        adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
+        adminJdbc().update("update unit_settings set payment_account_reference = 'conta' where unit_id = ?", t.unitId());
+        UUID s = student(t, t.unitId(), "Ana");
+        enroll(t, s, t.unitId(), "ACTIVE", 0);
+        charge(t, t.unitId(), s, "2026-10-15", 100, "OPEN", null);
+        // Bloqueio em hoje (15/09 + 30), hoje + 5 (20/09), hoje + 6 (21/09) e no passado (14/09): só os dois primeiros.
+        for (String due : new String[] {"2026-09-15", "2026-09-20", "2026-09-21", "2026-09-14"}) {
+            charge(t, t.unitId(), s, due, 100, "OPEN", null);
+        }
+        adminJdbc().update("update charge set type = 'MONTHLY' where organization_id = ? and due_on < '2026-10-15'", t.orgId());
+
+        var u = unit(read(who(t, Role.COORDINATOR), null), t.unitId());
+        assertThat(u.dueTodayCount()).isEqualTo(1);
+        assertThat(u.blockingSoonCount()).isEqualTo(2);
+        assertThat(u.overdueCount()).isEqualTo(4);
+        // Aluno sem endereço é cadastro incompleto.
+        assertThat(u.incompleteCount()).isEqualTo(1);
+        assertThat(u.emailProblemCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("RF-INI-01 (923): CA4: aluno encerrado numa unidade e ativo em outra conta nas duas e uma vez no total, como na lista")
+    void sealTotalCountsStudentOnce() {
+        var t = tenant();
+        UUID b = addUnit(t, "Zeta");
+        UUID s = student(t, t.unitId(), "Ana");
+        enroll(t, s, t.unitId(), "ENDED", 0);
+        enroll(t, s, b, "ACTIVE", 1);
+
+        var v = read(who(t, Role.COORDINATOR), null);
+        assertThat(unit(v, t.unitId()).incompleteCount()).isEqualTo(1);
+        assertThat(unit(v, b).incompleteCount()).isEqualTo(1);
+        assertThat(v.incompleteCount()).isEqualTo(1);
     }
 
     private static CoordinatorHome.UnitView unit(CoordinatorHome.View v, UUID id) {
@@ -132,11 +247,11 @@ class CoordinatorHomeIT extends OrganizationBase {
 
         var v = read(who(t, Role.COORDINATOR), null);
         assertThat(v.receivedCents()).isEqualTo(10000);
-        assertThat(v.receivableCents()).isEqualTo(43000);
+        // Vencem em outubro: 05, 20, 31, 25 e 01/10 (a cancelada fica fora).
+        assertThat(v.monthDueCents()).isEqualTo(69000);
         assertThat(v.overdueCents()).isEqualTo(20000);
         assertThat(v.overdueCount()).isEqualTo(2);
         assertThat(unit(v, t.unitId()).receivedCents()).isEqualTo(10000);
-        assertThat(unit(v, t.unitId()).pendingProofs()).isEqualTo(1);
     }
 
     @Test
@@ -148,6 +263,10 @@ class CoordinatorHomeIT extends OrganizationBase {
         UUID row = enroll(t, s, t.unitId(), "ACTIVE", 0), otherRow = enroll(t, other, b, "ACTIVE", 1);
         charge(t, t.unitId(), s, "2026-10-20", 1000, "IN_REVIEW", null);
         charge(t, t.unitId(), s, "2026-10-21", 1000, "IN_REVIEW", null);
+        // Dois comprovantes do mesmo envio são um item; o terceiro, de outro envio, é outro.
+        proof(t, t.unitId(), s, "2026-10-10T12:00:00Z");
+        proof(t, t.unitId(), s, "2026-10-10T12:00:00Z");
+        proof(t, t.unitId(), s, "2026-10-11T12:00:00Z");
         request(t, t.unitId(), s, row, "OPEN");
         request(t, t.unitId(), s, row, "APPROVED");
         request(t, b, other, otherRow, "REFUSED");
@@ -210,15 +329,17 @@ class CoordinatorHomeIT extends OrganizationBase {
         var response = call(route(null), who(a, Role.COORDINATOR)).getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
         JsonNode body = json.readTree(response.getContentAsString());
-        assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("activeStudents", "receivedCents", "receivableCents", "overdueCents", "overdueCount", "units", "deletionRequests");
+        assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("activeStudents", "receivedCents", "receivedPreviousCents", "monthDueCents", "studentsIn", "studentsOut",
+                "overdueCents", "overdueCount", "termPendingCount", "incompleteCount", "emailProblemCount", "units", "deletionRequests");
         assertThat(body.path("units").get(0).fieldNames()).toIterable()
-                .containsExactlyInAnyOrder("id", "name", "activeStudents", "receivedCents", "pendingProofs", "openRequests");
+                .containsExactlyInAnyOrder("id", "name", "activeStudents", "receivedCents", "receivedPreviousCents", "overdueCents", "overdueCount",
+                        "dueTodayCount", "pendingProofs", "blockingSoonCount", "openRequests", "termPendingCount", "incompleteCount", "emailProblemCount");
         assertThat(body.toString()).doesNotContain(b.unitId().toString());
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             app.setAutoCommit(false);
             sql.execute("select set_config('app.organization_id', '" + a.orgId() + "', true)");
-            for (String table : new String[] {"unit", "enrollment_modality", "charge", "payment", "portal_request"}) {
+            for (String table : new String[] {"unit", "enrollment_modality", "charge", "payment", "payment_proof", "portal_request"}) {
                 try (var rows = sql.executeQuery("select count(*) from " + table + " where organization_id = '" + b.orgId() + "'")) {
                     assertThat(rows.next()).isTrue();
                     assertThat(rows.getInt(1)).as(table).isZero();

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Section } from "@/components/Card";
@@ -31,8 +31,9 @@ export interface PaymentCase {
 
 type Resolution = "REFUNDED" | "CREDITED" | "SETTLED";
 
-// "Precisa de Atenção" dos Inícios: dinheiro recebido que não virou baixa. Sem caso (ou sem permissão), não aparece.
-export function PaymentCases({ showUnit = false, onResolved }: { showUnit?: boolean; onResolved?: () => void }) {
+// "Precisa de Atenção" dos Inícios: dinheiro recebido que não virou baixa e, em `children`, os demais itens do Início, no mesmo cartão.
+// Sem caso (ou sem permissão) e sem `children`, o cartão não aparece.
+export function PaymentCases({ showUnit = false, onResolved, children }: { showUnit?: boolean; onResolved?: () => void; children?: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { unitId } = useSelectedUnit();
@@ -42,15 +43,15 @@ export function PaymentCases({ showUnit = false, onResolved }: { showUnit?: bool
   const [resolution, setResolution] = useState<Resolution | null>(null);
   const [failed, setFailed] = useState(false);
 
-  if (status === "forbidden" || status === "idle") return null;
-  if (status === "loading") return <LoadingState variant="card" />;
-  if (status !== "ready" || !data)
-    return (
-      <Section title={t("paymentCases.title")} heading="h2">
-        <ErrorState variant="card" onRetry={reload} />
-      </Section>
-    );
-  if (data.items.length === 0) return null;
+  const hidden = status === "forbidden" || status === "idle";
+  const items = status === "ready" && data ? data.items : [];
+  const loading = status === "loading";
+  const broken = !hidden && !loading && !(status === "ready" && data);
+  if (!children) {
+    if (hidden) return null;
+    if (loading) return <LoadingState variant="card" />;
+    if (!broken && items.length === 0) return null;
+  }
 
   const open = (c: PaymentCase | null) => {
     setTarget(c);
@@ -76,8 +77,10 @@ export function PaymentCases({ showUnit = false, onResolved }: { showUnit?: bool
 
   return (
     <Section title={t("paymentCases.title")} heading="h2">
+      {broken && <ErrorState variant="card" onRetry={reload} />}
+      {items.length > 0 && (
       <ul className="flex flex-col divide-y divide-border">
-        {data.items.map((c) => (
+        {items.map((c) => (
           <li key={c.id} className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 flex-col gap-1">
               <strong>{t(`paymentCases.kind.${c.kind}`)}</strong>
@@ -109,6 +112,8 @@ export function PaymentCases({ showUnit = false, onResolved }: { showUnit?: bool
           </li>
         ))}
       </ul>
+      )}
+      {children}
       <ConfirmDialog
         open={target !== null}
         onOpenChange={(o) => !o && open(null)}

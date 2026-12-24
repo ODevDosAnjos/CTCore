@@ -313,4 +313,13 @@ describe("OverduePage (RF-COB-06)", () => {
     await user.click(over);
     await waitFor(() => expect(calls.at(-1)!.has("faixa")).toBe(false));
   });
+
+  it("issue 923: faixa=BLOCKING_SOON no endereço mostra a etiqueta, filtra a lista e a etiqueta remove o filtro", async () => {
+    const user = userEvent.setup();
+    setup(undefined, "/cobrancas/atrasados?faixa=BLOCKING_SOON");
+    const chip = await screen.findByRole("button", { name: "Remover filtro Bloqueiam nos próximos 5 dias" });
+    await waitFor(() => expect(calls.at(-1)!.get("faixa")).toBe("BLOCKING_SOON"));
+    await user.click(chip);
+    await waitFor(() => expect(calls.at(-1)!.has("faixa")).toBe(false));
+  });
 });

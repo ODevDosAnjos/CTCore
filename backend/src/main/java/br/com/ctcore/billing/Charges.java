@@ -88,6 +88,15 @@ public class Charges {
                 + " and not " + heldByPayment(charge) + ")";
     }
 
+    /**
+     * RF-INI-01 (issue 923): em atraso e com bloqueio entre hoje e hoje + 5, pelas mesmas regras de {@code daysToBlock} dos Atrasos. Aliases {@code c},
+     * {@code u}, {@code us} (unit_settings) e {@code os} (organization_settings).
+     */
+    public static String blockingSoon() {
+        return "(" + overdue("c", "u") + " and c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and us.payment_account_reference is not null and "
+                + BLOCK_DATE + " between " + today("u") + " and " + today("u") + " + 5)";
+    }
+
     /** Situação calculada (R2). Aliases {@code c} (cobrança), {@code u} (unidade dela) e {@code p} (pagamento confirmado). */
     public static final String SITUATION = "(case when c.status = 'OPEN' then case when " + overdue("c", "u") + " then 'OVERDUE' when c.due_on = " + today("u")
             + " then 'DUE_TODAY' else 'PENDING' end when c.status = 'PAID' then case when (p.paid_at at time zone u.timezone)::date > c.due_on + c.tolerance_days "

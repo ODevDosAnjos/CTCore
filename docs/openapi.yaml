@@ -547,9 +547,12 @@ paths:
       description: |
         Só leitura, sem auditoria. Resumo das unidades ativas da organização do vínculo, em ordem de nome (só a de `unitId`, quando dado):
         alunos ativos (aluno distinto com ao menos uma modalidade ativa), dinheiro do mês corrente no fuso de cada unidade e pendências.
-        `receivedCents` soma os pagamentos confirmados no mês; `receivableCents` as cobranças pendentes, vencendo hoje ou em conferência
-        com vencimento até o fim do mês; `overdueCents` e `overdueCount` as em atraso, de qualquer mês. Valores em centavos.
-        `pendingProofs` conta as cobranças em conferência e `openRequests` os pedidos do portal abertos. `deletionRequests` traz os pedidos de exclusão de dados abertos da organização (RF-LGP-03), sem filtro de unidade. Administrador, Professor e portal
+        `receivedCents` soma os pagamentos confirmados no mês; `receivedPreviousCents` os do mês anterior até o mesmo dia; `monthDueCents`
+        as cobranças com vencimento no mês, fora canceladas, renegociadas e estornadas; `overdueCents` e `overdueCount` as em atraso, de
+        qualquer mês. Valores em centavos. `studentsIn` e `studentsOut` comparam, por aluno distinto, quem estava ativo no início do mês com
+        quem está ativo agora (modalidade bloqueada hoje fica fora dos dois lados). Por unidade: `pendingProofs` conta os comprovantes
+        pendentes por aluno e envio; `dueTodayCount`, `blockingSoonCount` (ver `faixa=BLOCKING_SOON` em `/charges/overdue`) e
+        `openRequests`; `termPendingCount`, `incompleteCount` e `emailProblemCount` são o `total` de `GET /students` ativos com o selo. `deletionRequests` traz os pedidos de exclusão de dados abertos da organização (RF-LGP-03), sem filtro de unidade. Administrador, Professor e portal
         recebem 403; `unitId` que não é unidade ativa da organização do vínculo, 404.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -1867,7 +1870,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string } }
-        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso) ou `OVER_30` (mais de 30); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30] } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela ou diferença de reajuste, de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -6790,13 +6793,19 @@ components:
         by: { type: string, nullable: true }
     CoordinatorHome:
       type: object
-      required: [activeStudents, receivedCents, receivableCents, overdueCents, overdueCount, units, deletionRequests]
+      required: [activeStudents, receivedCents, receivedPreviousCents, monthDueCents, studentsIn, studentsOut, overdueCents, overdueCount, termPendingCount, incompleteCount, emailProblemCount, units, deletionRequests]
       properties:
         activeStudents: { type: integer, minimum: 0, description: Alunos distintos com ao menos uma modalidade ativa nas unidades. }
         receivedCents: { type: integer, format: int64, minimum: 0 }
-        receivableCents: { type: integer, format: int64, minimum: 0 }
+        receivedPreviousCents: { type: integer, format: int64, minimum: 0 }
+        monthDueCents: { type: integer, format: int64, minimum: 0 }
+        studentsIn: { type: integer, minimum: 0 }
+        studentsOut: { type: integer, minimum: 0 }
         overdueCents: { type: integer, format: int64, minimum: 0 }
         overdueCount: { type: integer, minimum: 0 }
+        termPendingCount: { type: integer, minimum: 0, description: 'Alunos ativos distintos das unidades com termo pendente (o total da lista; não é a soma das unidades).' }
+        incompleteCount: { type: integer, minimum: 0, description: 'Idem, com cadastro incompleto.' }
+        emailProblemCount: { type: integer, minimum: 0, description: 'Idem, com e-mail com problema.' }
         units: { type: array, items: { $ref: '#/components/schemas/CoordinatorHomeUnit' } }
         deletionRequests:
           type: array
@@ -6820,14 +6829,22 @@ components:
               name: { type: string }
     CoordinatorHomeUnit:
       type: object
-      required: [id, name, activeStudents, receivedCents, pendingProofs, openRequests]
+      required: [id, name, activeStudents, receivedCents, receivedPreviousCents, overdueCents, overdueCount, dueTodayCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         activeStudents: { type: integer, minimum: 0 }
         receivedCents: { type: integer, format: int64, minimum: 0 }
+        receivedPreviousCents: { type: integer, format: int64, minimum: 0 }
+        overdueCents: { type: integer, format: int64, minimum: 0 }
+        overdueCount: { type: integer, minimum: 0 }
+        dueTodayCount: { type: integer, minimum: 0 }
         pendingProofs: { type: integer, minimum: 0 }
+        blockingSoonCount: { type: integer, minimum: 0 }
         openRequests: { type: integer, minimum: 0 }
+        termPendingCount: { type: integer, minimum: 0 }
+        incompleteCount: { type: integer, minimum: 0 }
+        emailProblemCount: { type: integer, minimum: 0 }
     AdministratorHome:
       type: object
       required: [activeStudents, receivedCents, overdueCents, overdueCount, units, lessonsToday]
