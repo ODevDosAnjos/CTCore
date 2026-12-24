@@ -35,7 +35,7 @@
     "texto": "Matrícula, agenda, graduações e cobrança com Pix, cartão e boleto. O aluno paga pelo portal e a mensalidade dá baixa sozinha.",
     "recursosTitulo": "Tudo o que a academia precisa",
     "recursos": [
-      { "titulo": "Cobrança que dá baixa sozinha", "texto": "Pix, cartão e boleto pela conta de pagamento da sua unidade. A taxa de cada meio é repassada ao aluno, com o total mostrado antes." },
+      { "titulo": "Cobrança que dá baixa sozinha", "texto": "Pix, cartão e boleto pela conta de pagamento da sua unidade. O aluno vê um total só, igual em todos os meios." },
       { "titulo": "Matrícula em minutos", "texto": "Uma ficha por aluno, várias modalidades e unidades. Responsáveis, termo de matrícula e portal do aluno." },
       { "titulo": "Agenda e turmas", "texto": "Grade da semana, substituições, feriados e aula avulsa. O aluno vê tudo no portal." },
       { "titulo": "Graduações", "texto": "Linha do tempo por modalidade, com o sistema de faixas que você ajusta. Quem decide é o mestre." },

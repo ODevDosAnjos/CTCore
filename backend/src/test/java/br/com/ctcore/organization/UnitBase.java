@@ -50,10 +50,6 @@ abstract class UnitBase extends OrganizationBase {
         ObjectNode s = n.putObject("settings");
         s.put("dueDay", 10);
         s.put("enrollmentFeeEnabled", false).put("enrollmentFeeCents", 0);
-        ObjectNode fees = s.putObject("feesCents");
-        for (String key : new String[] {"cash", "pix", "bankSlip", "creditCard", "debitCard", "automaticDebit", "manualPix", "terminalCard", "transfer"}) {
-            fees.put(key, 0);
-        }
         ObjectNode r = s.putObject("reminders");
         r.putObject("before").put("enabled", true).put("days", 3);
         r.putObject("due").put("enabled", true);

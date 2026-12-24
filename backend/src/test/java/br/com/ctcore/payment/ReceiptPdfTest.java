@@ -16,7 +16,7 @@ class ReceiptPdfTest {
     private static final OffsetDateTime PAID = OffsetDateTime.parse("2026-11-05T13:30:00Z");
 
     private static ReceiptPdf.Data data(String cnpj, String address, String payer, String cpf, String student, String reference) {
-        return new ReceiptPdf.Data(null, "Academia Centro", cnpj, address, "America/Sao_Paulo", 7, "ABCDEFGHJKLMNPQR", 15000, 0, "PIX_KEY", PAID, student, payer, cpf, reference);
+        return new ReceiptPdf.Data(null, "Academia Centro", cnpj, address, "America/Sao_Paulo", 7, "ABCDEFGHJKLMNPQR", 15000, "PIX_KEY", PAID, student, payer, cpf, reference);
     }
 
     /** Com sessão: CPF completo. */
@@ -59,12 +59,12 @@ class ReceiptPdfTest {
     @Test
     @DisplayName("issue 104, CA10: recibo de estorno parcial traz o número com sufixo, o valor líquido e a observação; o cancelado diz desde quando, no fuso da unidade")
     void refunded() throws Exception {
-        var a = new ReceiptPdf.Data(null, "Academia Centro", null, null, "America/Sao_Paulo", 153, "ABCDEFGHJKLMNPQR", 10000, 0, "PIX_MP", PAID, "Ana", "Ana", null, "Kimono",
+        var a = new ReceiptPdf.Data(null, "Academia Centro", null, null, "America/Sao_Paulo", 153, "ABCDEFGHJKLMNPQR", 10000, "PIX_MP", PAID, "Ana", "Ana", null, "Kimono",
                 "A", "Estorno parcial de R$ 50,00 em 08/12/2026", null);
         assertThat(text(render(a, null))).contains("Recibo nº 153-A", "Valor: R$ 100,00", "Observação: Estorno parcial de R$ 50,00 em 08/12/2026")
                 .doesNotContain("cancelado");
         assertThat(a.fullNumber()).isEqualTo("153-A");
-        var canceled = new ReceiptPdf.Data(null, "Academia Centro", null, null, "America/Sao_Paulo", 153, "ABCDEFGHJKLMNPQR", 15000, 0, "CASH", PAID, "Ana", "Ana", null,
+        var canceled = new ReceiptPdf.Data(null, "Academia Centro", null, null, "America/Sao_Paulo", 153, "ABCDEFGHJKLMNPQR", 15000, "CASH", PAID, "Ana", "Ana", null,
                 "Kimono", "", null, OffsetDateTime.parse("2026-12-09T01:30:00Z"));
         assertThat(text(render(canceled, null))).contains("Recibo nº 153 ", "Recibo cancelado em 08/12/2026").doesNotContain("Observação");
         assertThat(canceled.fullNumber()).isEqualTo("153");
@@ -87,7 +87,7 @@ class ReceiptPdfTest {
         assertThat(ReceiptPdf.cpf("123")).isEqualTo("123");
         assertThat(ReceiptPdf.cnpj("12")).isEqualTo("12");
         assertThat(ReceiptPdf.money(123456)).isEqualTo("R$ 1.234,56");
-        var d = new ReceiptPdf.Data(null, "U", null, null, "UTC", 1, "C", 1, 0, "OUTRO", PAID, "A", "A", null, "r");
+        var d = new ReceiptPdf.Data(null, "U", null, null, "UTC", 1, "C", 1, "OUTRO", PAID, "A", "A", null, "r");
         assertThat(text(render(d, null))).contains("Meio: OUTRO");
     }
 
@@ -96,7 +96,7 @@ class ReceiptPdfTest {
     void onlineMethodsInPortuguese() throws Exception {
         var names = java.util.Map.of("PIX_MP", "Pix", "CREDIT_CARD", "Cartão de Crédito", "DEBIT_CARD", "Cartão de Débito", "BOLETO", "Boleto");
         for (var m : names.entrySet()) {
-            var d = new ReceiptPdf.Data(null, "U", null, null, "UTC", 1, "C", 1, 0, m.getKey(), PAID, "A", "A", null, "r");
+            var d = new ReceiptPdf.Data(null, "U", null, null, "UTC", 1, "C", 1, m.getKey(), PAID, "A", "A", null, "r");
             assertThat(text(render(d, null))).contains("Meio: " + m.getValue()).doesNotContain(m.getKey());
         }
     }

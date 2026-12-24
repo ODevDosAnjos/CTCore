@@ -30,11 +30,11 @@ const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
   totalCents: 41000,
   count: 6,
   byMethod: [
-    { method: "PIX_MP", count: 1, totalCents: 10000, feePassedCents: 50 },
-    { method: "CREDIT_CARD", count: 1, totalCents: 8000, feePassedCents: 200 },
-    { method: "DEBIT_CARD", count: 1, totalCents: 3000, feePassedCents: 30 },
-    { method: "BOLETO", count: 1, totalCents: 1800, feePassedCents: 349 },
-    { method: "CASH", count: 2, totalCents: 18200, feePassedCents: 0 },
+    { method: "PIX_MP", count: 1, totalCents: 10000 },
+    { method: "CREDIT_CARD", count: 1, totalCents: 8000 },
+    { method: "DEBIT_CARD", count: 1, totalCents: 3000 },
+    { method: "BOLETO", count: 1, totalCents: 1800 },
+    { method: "CASH", count: 2, totalCents: 18200 },
   ],
   byRegistrar: [
     { registeredBy: ana, count: 2, totalCents: 18200 },
@@ -155,16 +155,17 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(within(screen.getAllByRole("table")[0]).getAllByRole("row")).toHaveLength(6);
   });
 
-  it("CA4, CA5, CA6: por meio com cartão somado, taxa e Total; por quem criou com o sistema; sem lista nem cartões de total", async () => {
+  it("CA4, CA5, CA6: por meio com cartão somado, sem taxa, e Total; por quem criou com o sistema; sem lista nem cartões de total", async () => {
     setup();
     await ready();
     await screen.findAllByText("Total");
     const [byMethod, byRegistrar] = screen.getAllByRole("table");
     expect(screen.getAllByRole("table")).toHaveLength(2);
     expect(within(byMethod).getAllByRole("row").slice(1, -1).map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Pix pelo Portal", "Cartão pelo Portal", "Boleto", "Dinheiro"]);
-    expect(within(byMethod).getByText("Cartão pelo Portal").closest("tr")).toHaveTextContent(/2.*110,00.*2,30/);
-    expect(within(byMethod).getByText("Dinheiro").closest("tr")).toHaveTextContent(/2.*182,00.*—/);
-    expect(within(byMethod).getByText("Total").closest("tr")).toHaveTextContent(/6.*410,00.*6,29/);
+    expect(within(byMethod).getByText("Cartão pelo Portal").closest("tr")).toHaveTextContent(/2.*110,00$/);
+    expect(screen.queryByText("Taxa Repassada")).toBeNull();
+    expect(within(byMethod).getByText("Dinheiro").closest("tr")).toHaveTextContent(/2.*182,00$/);
+    expect(within(byMethod).getByText("Total").closest("tr")).toHaveTextContent(/6.*410,00$/);
     expect(within(byRegistrar).getByText("Sistema").closest("tr")).toHaveTextContent(/4.*228,00/);
     expect(within(byRegistrar).getByText("Ana Admin").closest("tr")).toHaveTextContent(/2.*182,00/);
     expect(screen.queryByText("Pagamentos do dia")).toBeNull();

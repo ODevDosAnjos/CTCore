@@ -94,8 +94,7 @@ export function StudentFinancialTab({ charges, benefits, onChanged, onCharge }: 
           <ActiveBenefits benefits={benefits} />
         </RecordSection>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t(`${k}note`)}</p>
+      <div className="flex justify-end">
         {onCharge && (
           <Button type="button" variant="secondary" icon={<Receipt aria-hidden="true" />} onClick={onCharge}>
             {t(`${k}newCharge`)}

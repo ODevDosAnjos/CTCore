@@ -44,7 +44,7 @@ public class StudentDataExport {
     public record Charge(UUID id, String type, LocalDate referenceMonth, String description, LocalDate dueOn, long planCents, long benefitCents, long amountCents,
             String status, OffsetDateTime createdAt) {}
 
-    public record Payment(UUID chargeId, long amountCents, long feePassedCents, String method, String origin, OffsetDateTime paidAt, String status) {}
+    public record Payment(UUID chargeId, long amountCents, String method, String origin, OffsetDateTime paidAt, String status) {}
 
     public record TermAcceptance(String kind, String event, int version, OffsetDateTime at, String ip) {}
 
@@ -131,10 +131,10 @@ public class StudentDataExport {
                 + "order by c.due_on, c.created_at, c.id").param("org", org).param("id", id).params(scope)
                 .query((rs, n) -> new Charge(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, LocalDate.class), rs.getString(4), rs.getObject(5, LocalDate.class),
                         rs.getLong(6), rs.getLong(7), rs.getLong(8), rs.getString(9), time(rs, 10))).list();
-        List<Payment> payments = jdbc.sql("select p.charge_id, p.amount_cents, p.fee_passed_cents, p.method, p.origin, p.paid_at, p.status from payment p "
+        List<Payment> payments = jdbc.sql("select p.charge_id, p.amount_cents, p.method, p.origin, p.paid_at, p.status from payment p "
                 + "where p.organization_id = :org and p.student_id = :id " + (reach == null ? "" : "and exists (select 1 from charge c where c.organization_id = p.organization_id "
                 + "and c.id = p.charge_id and c.unit_id in (:reach)) ") + "order by p.paid_at, p.id").param("org", org).param("id", id).params(scope)
-                .query((rs, n) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5), time(rs, 6), rs.getString(7))).list();
+                .query((rs, n) -> new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4), time(rs, 5), rs.getString(6))).list();
         Acceptances acceptances = new Acceptances(
                 jdbc.sql("select t.kind, t.event, t.version, t.accepted_at, t.ip from term_acceptance t where t.organization_id = :org and t.student_id = :id "
                         + "order by t.accepted_at, t.id").param("org", org).param("id", id)

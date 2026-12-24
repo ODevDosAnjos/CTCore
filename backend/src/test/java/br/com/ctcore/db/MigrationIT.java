@@ -36,7 +36,7 @@ class MigrationIT extends PostgresIT {
     @Test
     @DisplayName("RNF-30 / CA3: migração já aplicada com conteúdo alterado faz a subida falhar por checksum")
     void changedMigrationFailsValidation() {
-        Flyway flyway = Flyway.configure()
+        Flyway flyway = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("checksum_check").createSchemas(true)
                 .locations("classpath:db/migration")
@@ -52,7 +52,7 @@ class MigrationIT extends PostgresIT {
     @DisplayName("#758 CA4: a V59 tira a coluna color e a restrição, sem mudar o resto da linha")
     void v59DropsOrganizationColor() {
         jdbc.execute("drop schema if exists v59_check cascade");
-        var config = Flyway.configure()
+        var config = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v59_check").createSchemas(true)
                 .locations("classpath:db/migration");
@@ -77,7 +77,7 @@ class MigrationIT extends PostgresIT {
     @DisplayName("#638 CA6: a V66 converte reminder_days em quatro chaves e dias, tira a coluna e o banco recusa dia inválido ou repetido")
     void v66ReminderSwitches() {
         jdbc.execute("drop schema if exists v66_check cascade");
-        var config = Flyway.configure()
+        var config = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v66_check").createSchemas(true)
                 .locations("classpath:db/migration");
@@ -117,7 +117,7 @@ class MigrationIT extends PostgresIT {
     @DisplayName("#651 CA14: a V69 dá a cada unidade o dia mais usado das modalidades ativas (empate: o menor; 1 a 4 vira 5; sem modalidade: 10) e não muda as mensalidades")
     void v69UnitDueDay() {
         jdbc.execute("drop schema if exists v69_check cascade");
-        var config = Flyway.configure()
+        var config = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v69_check").createSchemas(true)
                 .locations("classpath:db/migration");
@@ -174,7 +174,7 @@ class MigrationIT extends PostgresIT {
     @DisplayName("#652 CA12: a V70 dá às unidades existentes a data de entrada da organização; a coluna é obrigatória e, sem valor, vale o agora")
     void v70UnitCreatedAt() {
         jdbc.execute("drop schema if exists v70_check cascade");
-        var config = Flyway.configure()
+        var config = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v70_check").createSchemas(true)
                 .locations("classpath:db/migration");
@@ -207,7 +207,7 @@ class MigrationIT extends PostgresIT {
     @DisplayName("#653 CA8: a V71 recalcula os nomes, dá a faixa etária citada no nome a quem colide, desativa o que ainda colide e recusa repetição e frequência 4")
     void v71PlanGeneratedName() {
         jdbc.execute("drop schema if exists v71_check cascade");
-        var config = Flyway.configure()
+        var config = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v71_check").createSchemas(true)
                 .locations("classpath:db/migration");
@@ -251,7 +251,7 @@ class MigrationIT extends PostgresIT {
     @DisplayName("#654 CA8: a V72 passa o desconto de professor a \"Professor da academia\", tira a coluna teacher_id e apaga e recusa HIGH_BENEFIT")
     void v72BenefitRules() {
         jdbc.execute("drop schema if exists v72_check cascade");
-        var config = Flyway.configure()
+        var config = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v72_check").createSchemas(true)
                 .locations("classpath:db/migration");
@@ -299,7 +299,7 @@ class MigrationIT extends PostgresIT {
     @DisplayName("#918 CA2: a V116 dá o código FAMILY ao texto antigo \"Família\" e não mexe em outro texto nem em benefício com código")
     void v116FamilyDiscountReason() throws java.io.IOException {
         jdbc.execute("drop schema if exists v116_check cascade");
-        var config = Flyway.configure()
+        var config = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v116_check").createSchemas(true)
                 .locations("classpath:db/migration");
@@ -356,7 +356,7 @@ class MigrationIT extends PostgresIT {
     @DisplayName("#656 CA12: a V73 gera os nomes das turmas, deduz a variação do nome antigo, põe capacidade 30, desativa a que colide e recusa capacidade e variação inválidas")
     void v73ClassGeneratedName() {
         jdbc.execute("drop schema if exists v73_check cascade");
-        var config = Flyway.configure()
+        var config = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v73_check").createSchemas(true)
                 .locations("classpath:db/migration");
@@ -407,7 +407,7 @@ class MigrationIT extends PostgresIT {
     @DisplayName("#910 CA5, CA6, CA7: a V110 separa a turma ativa com horários diferentes sem perder aluno, aula, auxiliar nem recesso; a uniforme e a desativada ficam")
     void v110ClassSingleTime() {
         jdbc.execute("drop schema if exists v110_check cascade");
-        var config = Flyway.configure()
+        var config = Flyway.configure().initSql(SIDE_SCHEMA)
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v110_check").createSchemas(true)
                 .locations("classpath:db/migration");

@@ -178,7 +178,7 @@ export interface DailyReceipts {
   since: string;
   totalCents: number;
   count: number;
-  byMethod: { method: string; count: number; totalCents: number; feePassedCents: number }[];
+  byMethod: { method: string; count: number; totalCents: number }[];
   byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number }[];
   payments: {
     id: string;

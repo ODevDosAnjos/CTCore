@@ -47,8 +47,8 @@ abstract class StudentDataExportBase extends PortalRequestBase {
         adminJdbc().update("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, has_proof, registered_by_account_id) "
                 + "values (?, ?, ?, ?, ?, 2, date '2024-03-10', true, false, ?)", UUID.randomUUID(), t.orgId(), student, modality, level, author);
         UUID paid = charge(t, student, "PAID", 15000), open = charge(t, student, "OPEN", 15000);
-        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, fee_passed_cents, method, origin, paid_at, observation, external_id) "
-                + "values (?, ?, ?, ?, ?, 15000, 120, 'PIX_MP', 'PORTAL', now(), 'OBS-INTERNA', 'EXT-SEGREDO-' || ?::text)", UUID.randomUUID(), t.orgId(), paid, student, t.unitId(), student);
+        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at, observation, external_id) "
+                + "values (?, ?, ?, ?, ?, 15000, 'PIX_MP', 'PORTAL', now(), 'OBS-INTERNA', 'EXT-SEGREDO-' || ?::text)", UUID.randomUUID(), t.orgId(), paid, student, t.unitId(), student);
         adminJdbc().update("insert into term_acceptance (id, organization_id, student_id, kind, event, version, account_id, ip) values (?, ?, ?, 'ENROLLMENT', 'ACCEPTED', 1, ?, '203.0.113.77')",
                 UUID.randomUUID(), t.orgId(), student, author);
         adminJdbc().update("insert into modality_confirmation (id, organization_id, enrollment_modality_id, student_id, account_id, plan_id, plan_value_cents, ip) values (?, ?, ?, ?, ?, ?, 15000, '203.0.113.78')",

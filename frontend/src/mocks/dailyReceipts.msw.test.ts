@@ -57,15 +57,15 @@ describe("recebimentos do dia x OpenAPI (RF-COB-08, #77)", () => {
   });
 });
 
-describe("recebimentos do dia: taxa repassada por meio (#479, CA15)", () => {
-  it("cada item de byMethod traz feePassedCents (zero nos manuais) e o contrato exige o campo", async () => {
-    expect(openapi.components.schemas.DailyReceipts.properties.byMethod.items.required).toContain("feePassedCents");
+describe("recebimentos do dia: sem taxa por meio (issue 919, CA3)", () => {
+  it("cada item de byMethod traz só meio, quantidade e total, como o contrato exige", async () => {
+    expect(openapi.components.schemas.DailyReceipts.properties.byMethod.items.required).toEqual(["method", "count", "totalCents"]);
     await login("ana@exemplo.com");
     const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     const [charge] = (await done.json()).charges;
     await send("POST", `/charges/${charge.id}/payments`, { method: "CASH" });
     const body = await (await day(`?unitId=${CENTRO}`)).json();
-    expect(body.byMethod[0]).toEqual({ method: "CASH", count: 1, totalCents: 20000, feePassedCents: 0 });
+    expect(body.byMethod[0]).toEqual({ method: "CASH", count: 1, totalCents: 20000 });
   });
 });
 

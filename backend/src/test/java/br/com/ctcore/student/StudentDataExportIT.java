@@ -54,7 +54,7 @@ class StudentDataExportIT extends StudentDataExportBase {
         assertThat(item.path("charges").get(0).path("amountCents").asLong()).isEqualTo(15000);
         assertThat(item.path("payments")).hasSize(1);
         assertThat(item.path("payments").get(0).path("amountCents").asLong()).isEqualTo(15000);
-        assertThat(item.path("payments").get(0).path("feePassedCents").asLong()).isEqualTo(120);
+        assertThat(item.path("payments").get(0).has("feePassedCents")).isFalse();
         assertThat(item.path("acceptances").path("terms")).hasSize(1);
         assertThat(item.path("acceptances").path("terms").get(0).path("ip").asText()).isEqualTo("203.0.113");
         assertThat(item.path("acceptances").path("modalityConfirmations").get(0).path("ip").asText()).isEqualTo("203.0.113");
@@ -127,8 +127,8 @@ class StudentDataExportIT extends StudentDataExportBase {
         UUID student = full(a, "Aluno Sintético", acc), unitB = secondUnit(a);
         UUID chargeB = charge(a, student, "PAID", 9900);
         adminJdbc().update("update charge set unit_id = ? where id = ?", unitB, chargeB);
-        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, fee_passed_cents, method, origin, paid_at) "
-                + "values (?, ?, ?, ?, ?, 9900, 0, 'PIX_MP', 'PORTAL', now())", UUID.randomUUID(), a.orgId(), chargeB, student, unitB);
+        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
+                + "values (?, ?, ?, ?, ?, 9900, 'PIX_MP', 'PORTAL', now())", UUID.randomUUID(), a.orgId(), chargeB, student, unitB);
 
         JsonNode admin = students(ficha(student, staff(a, Role.ADMINISTRATOR, a.unitId()))).get(0);
         assertThat(admin.path("charges").findValuesAsText("amountCents")).containsExactly("15000", "15000");
