@@ -2555,6 +2555,22 @@ type PortalAttempt = {
 const portalAttempts = new Map<string, PortalAttempt>();
 // RF-PAG-03 (issue 99): no Pix, código do simulador e validade de 30 min do relógio (RN-PAG-06); no cartão, nulos.
 const PIX_VALIDITY_MS = 30 * 60_000;
+// RN-INA-05 (issue 111): o cartão aprovado dá a baixa; sem outra cobrança vencida (avulsas não contam), a modalidade bloqueada por atraso volta a Ativa.
+const overdueCharge = (c: MockCharge) => c.status === "OPEN" && c.type !== "ONE_OFF" && c.dueOn < isoDay(new Date());
+const settleMock = (ids: string[]) => {
+  for (const c of mockCharges.filter((x) => ids.includes(x.id))) {
+    c.status = "PAID";
+    if (mockCharges.some((x) => x.studentId === c.studentId && overdueCharge(x))) continue;
+    for (const m of mockEnrollments[c.studentId]?.modalities ?? []) if (m.status === "BLOCKED_OVERDUE") m.status = "ACTIVE";
+  }
+};
+// Gancho do e2e (issue 111): faz o papel da tarefa diária sobre as mensalidades em atraso; o prazo é provado no servidor.
+export const blockMockOverdue = () => {
+  for (const c of mockCharges.filter((x) => x.type === "MONTHLY" && overdueCharge(x))) {
+    const m = mockEnrollments[c.studentId]?.modalities.find((x) => x.id === c.modalityRowId && x.status === "ACTIVE");
+    if (m) m.status = "BLOCKED_OVERDUE";
+  }
+};
 const portalPay = (b: { id?: unknown; chargeIds?: unknown; method?: unknown; cardToken?: unknown }) => {
   const denied = portalAccess();
   if (denied) return denied;
@@ -2587,6 +2603,7 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown; method?: unknown; car
     receipts: status === "APPROVED" ? charges.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${b.id}-${i + 1}`, suffix: "" })) : [],
   };
   portalAttempts.set(b.id, started);
+  if (status === "APPROVED") settleMock(charges.map((c) => c.id));
   return HttpResponse.json(started, { status: 201 });
 };
 // RF-PAG-03 (issue 99): situação da tentativa criada pelo portal, com as recusas de perfil e termo das outras rotas do portal; 404 para id desconhecido.

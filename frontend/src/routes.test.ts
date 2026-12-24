@@ -17,7 +17,7 @@ describe("mapa de rotas (CA4)", () => {
   it("todo item do menu, toda aba do celular e todo destino de notificação existe no mapa", () => {
     for (const i of menuCatalog.flatMap((g) => g.items)) expect(ids).toContain(i.id);
     for (const tab of buildTabs(mockPermissions("COORDINATOR"), t)) expect(ids).toContain(tab.id);
-    const types: NotificationType[] = ["PAYMENT_RECEIVED", "STUDENT_MAJORITY", "EMAIL_PROBLEM", "INVITE_PENDING", "CLOSURE_REQUEST", "PORTAL_REQUEST", "PAYMENT_PROOF", "PAYMENT_REFUSED", "PAYMENT_DISPUTED", "PAYMENT_DUPLICATE", "PAYMENT_UNMATCHED", "DATA_DELETION_REQUEST", "MP_DISCONNECTED", "SUBSCRIPTION_OVERDUE", "SUBSCRIPTION_INVOICE_DUE", "SUBSCRIPTION_STATUS_CHANGE", "SUBSCRIPTION_COURTESY_ENDING", "SUBSCRIPTION_PRICE_CHANGE", "PLATFORM_NOTICE"];
+    const types: NotificationType[] = ["PAYMENT_RECEIVED", "STUDENT_MAJORITY", "EMAIL_PROBLEM", "INVITE_PENDING", "CLOSURE_REQUEST", "PORTAL_REQUEST", "PAYMENT_PROOF", "PAYMENT_REFUSED", "PAYMENT_DISPUTED", "PAYMENT_DUPLICATE", "PAYMENT_UNMATCHED", "DATA_DELETION_REQUEST", "MP_DISCONNECTED", "SUBSCRIPTION_OVERDUE", "SUBSCRIPTION_INVOICE_DUE", "SUBSCRIPTION_STATUS_CHANGE", "SUBSCRIPTION_COURTESY_ENDING", "SUBSCRIPTION_PRICE_CHANGE", "PLATFORM_NOTICE", "MODALITY_REACTIVATED"];
     for (const type of types) {
       for (const refType of [null, "student"]) {
         const to = notificationTarget({ type, refType, refId: refType ? "7" : null });

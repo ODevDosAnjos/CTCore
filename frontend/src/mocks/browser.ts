@@ -1,7 +1,7 @@
 import { HttpResponse, http, type JsonBodyType } from "msw";
 import { setupWorker } from "msw/browser";
 import { queryClient } from "@/lib/queryClient";
-import { handlers, restoreMockLogin } from "./handlers";
+import { blockMockOverdue, handlers, restoreMockLogin, setScenarios } from "./handlers";
 
 export const worker = setupWorker(...handlers);
 
@@ -13,6 +13,7 @@ declare global {
     __mswOverride?: (spec: Override) => void;
     __mswReset?: () => void;
     __queryDropInactive?: () => void;
+    __mswBlockOverdue?: () => void;
     __mswTermo?: (pending: { id: string; name: string }[], term: { version: number; body: string }, imageUse: { version: number; body: string }) => void;
   }
 }
@@ -35,6 +36,11 @@ export function installE2eHook(w: typeof worker) {
         return HttpResponse.json({ studentId: params.id, version: term.version, imageUse: false }, { status: 201 });
       }),
     );
+  };
+  // Issue 111: liga o cenário (há mensalidade em atraso) e bloqueia. Chamar antes do login, porque o cenário reinicia a sessão simulada.
+  window.__mswBlockOverdue = () => {
+    setScenarios(true);
+    blockMockOverdue();
   };
   window.__mswQueue?.forEach(override);
 }

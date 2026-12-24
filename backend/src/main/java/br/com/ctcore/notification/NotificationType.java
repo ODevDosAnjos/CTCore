@@ -35,7 +35,9 @@ public enum NotificationType {
     /** Issue 127 (RN-ASS-14): reajuste de preço com 30 dias de aviso. */
     SUBSCRIPTION_PRICE_CHANGE(Audience.COORDINATORS, true),
     /** Issue 142 (RN-PNL-09, D5): aviso importante da plataforma; vai aos Coordenadores de cada organização ativa, e-mail na hora com título e texto (params.emailArgs). */
-    PLATFORM_NOTICE(Audience.COORDINATORS, true);
+    PLATFORM_NOTICE(Audience.COORDINATORS, true),
+    /** RN-INA-05 (issue 111, D7): modalidade reativada pelo pagamento; Administradores da unidade, sem e-mail. O texto de tela é do front. */
+    MODALITY_REACTIVATED(Audience.UNIT_ADMINS, false);
 
     public enum Audience { UNIT_ADMINS, COORDINATORS, UNIT_MANAGERS }
 
