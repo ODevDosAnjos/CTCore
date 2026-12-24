@@ -91,6 +91,8 @@ export const casos: Caso[] = [
   { nome: "plataforma-avisos", rota: "/plataforma/avisos", perfil: "plataforma@exemplo.com" }, // issue 142 (RF-PNL-08): avisos da plataforma
   { nome: "plataforma-avisos-notas", rota: "/plataforma/avisos?aba=notas", perfil: "plataforma@exemplo.com" }, // issue 142: notas de versão
   { nome: "plataforma-avisos-novo", rota: "/plataforma/avisos", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Novo aviso" }] }, // issue 142: janela Novo aviso
+  { nome: "plataforma-cupons", rota: "/plataforma/cupons", perfil: "plataforma@exemplo.com" }, // issue 1011 (RF-PNL-12): cupons da plataforma
+  { nome: "plataforma-cupons-novo", rota: "/plataforma/cupons", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Novo cupom" }] }, // issue 1011: janela Novo cupom
   { nome: "gestao-faixa-aviso", rota: "/", perfil: ana, faixaAviso: true }, // issue 142: faixa dos avisos da plataforma na gestão
   // Moldura da gestão (#417): menu, barra de cima, abas e menu de celular por perfil
   { nome: "moldura-coordenacao", rota: "/alunos", perfil: ana },

@@ -3438,7 +3438,8 @@
       "home": "Início",
       "organizations": "Organizações",
       "notices": "Avisos e Novidades",
-      "suggestions": "Sugestões"
+      "suggestions": "Sugestões",
+      "coupons": "Cupons"
     },
     "suggestions": {
       "title": "Plataforma › Sugestões",
@@ -3918,6 +3919,80 @@
           "DIVERGENCE": "{{name}}: divergência da conciliação em aberto",
           "WEBHOOK_FAILURE": "{{name}}: falha de webhook em aberto"
         }
+      }
+    },
+    "coupons": {
+      "title": "Plataforma › Cupons",
+      "new": "Novo cupom",
+      "emptyTitle": "Nenhum Cupom",
+      "emptyText": "Os cupons que você criar aparecem aqui e valem no cadastro de novas academias.",
+      "columns": {
+        "code": "Código",
+        "discount": "Desconto",
+        "cycles": "Ciclos",
+        "validity": "Validade",
+        "uses": "Usos",
+        "status": "Situação",
+        "organizations": "Organizações",
+        "actions": "Ações"
+      },
+      "noEnd": "Sem prazo",
+      "noDate": "Sem data de fim",
+      "uses_zero": "{{count}} usos",
+      "uses_one": "{{count}} uso",
+      "uses_other": "{{count}} usos",
+      "usesOf": "{{count}} de {{max}} usos",
+      "status": {
+        "ACTIVE": "Ativo",
+        "INACTIVE": "Desativado",
+        "EXPIRED": "Vencido",
+        "EXHAUSTED": "Esgotado"
+      },
+      "actionsFor": "Ações do cupom {{code}}",
+      "edit": "Editar",
+      "deactivate": "Desativar",
+      "newTitle": "Novo Cupom",
+      "editTitle": "Editar Cupom",
+      "lockedNotice": "Um cadastro já usou este cupom: código, tipo, valor e ciclos não mudam mais.",
+      "fields": {
+        "code": "Código",
+        "kind": "Tipo",
+        "value": "Valor",
+        "cycles": "Número de ciclos",
+        "maxUses": "Limite de usos",
+        "validUntil": "Validade"
+      },
+      "kinds": {
+        "PERCENT": "Percentual",
+        "FIXED": "Valor fixo"
+      },
+      "codeHint": "De 3 a 30 letras e números, sem acento.",
+      "cyclesHint": "Vazio: sem prazo.",
+      "maxUsesHint": "Vazio: sem limite.",
+      "validUntilHint": "Último dia que vale. Vazio: sem data de fim.",
+      "submit": "Criar",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "created": "Cupom criado.",
+      "updated": "Cupom salvo.",
+      "errors": {
+        "codeFormat": "Use de 3 a 30 letras e números, sem acento nem espaço.",
+        "code": "Já existe um cupom com este código.",
+        "kind": "Escolha o tipo.",
+        "value": "Informe o valor do desconto.",
+        "cyclesTotal": "Informe de 1 a 120 ciclos.",
+        "maxUses": "O limite mínimo é 1.",
+        "validUntil": "A validade não pode ser anterior a hoje.",
+        "notFound": "Este cupom não existe mais.",
+        "forbidden": "Você não tem permissão para esta ação.",
+        "conflict": "O cupom mudou. Feche e tente de novo.",
+        "generic": "Não foi possível salvar. Tente de novo."
+      },
+      "off": {
+        "title": "Desativar Cupom",
+        "summary": "O cupom deixa de valer no cadastro e não pode ser reativado. Quem já o informou mantém o desconto.",
+        "confirm": "Sim, Desativar",
+        "done": "Cupom desativado."
       }
     }
   },
