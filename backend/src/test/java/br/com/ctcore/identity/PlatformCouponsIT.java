@@ -85,7 +85,7 @@ class PlatformCouponsIT extends PlatformNoticesBase {
         m.put("responsibleName", "Maria Teste");
         m.put("email", "maria@exemplo.test");
         m.put("phone", "(11) 91234-5678");
-        m.put("password", "Zq7wertyuiop");
+        m.put("password", "Aaaaaaaa1111");
         m.put("modalityIds", List.of(admin.queryForObject("select id from modality order by name limit 1", UUID.class)));
         m.put("city", "São Paulo");
         m.put("uf", "SP");

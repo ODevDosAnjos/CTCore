@@ -139,3 +139,21 @@ Como foi verificado: rodada 1 OK (estado `dfb23793f9163d3870a194be1a9031e4302ba7
 Decisões que o revisor precisa conhecer (detalhes em "Decisões"): código de 3 a 30 letras e números, guardado em maiúsculas (D1); cupom trava código, tipo, valor e ciclos depois do primeiro cadastro que o usou (D2); sem reativar cupom desativado (D3); lista sem busca nem paginação (D4).
 
 Limitações: o limite de usos é conferido só no envio do cadastro, então cadastros pendentes podem passar do limite (suposição em "Decisões"). Achados de sugestão, sem bloqueio: o erro do campo continua até o próximo envio; testes sem relógio fixo (`vi.setSystemTime`); cupom gravado à mão fora das faixas não salva a edição sem mudar o campo.
+
+**CI do PR #1099 (rodada de correção 1, run 51643861037), CORRIGIR_CODIGO:**
+- `security` (gitleaks) reprovou: `backend/src/test/java/br/com/ctcore/identity/PlatformCouponsIT.java:88`, regra `generic-api-key`, senha fictícia de teste `Zq7wertyuiop` (commit `72270efc`). Falso positivo: não é segredo. Correção pedida: registrar o fingerprint no `.gitleaksignore` com o motivo, como o cadastro (#146) já faz.
+- `backend` (`./mvnw -B verify`) estourou o limite de 22 minutos do job, sem falha de teste; os testes que apareceram no log passaram. Causa provável: tempo do job; a verificação local não rodou o `verify` completo. Correção pedida: conferir se a suíte de integração do item cabe no tempo ou se o `verify` do item roda só o que o item toca.
+- `ci-gate` falhou por causa dos dois acima. Os demais jobs (frontend, e2e, visual, image) passaram.
+
+## Pausa para troca de sessão (24/12/2026, 16:00)
+
+**Onde parou:** fase 3, `construir 1011 --corrigir`, interrompida no meio. PR #1099 já aberto (não abrir outro); sem merge; issue com `em andamento`.
+
+Feito na correção (**sem nenhum teste rodado depois**):
+- Senha fictícia de `PlatformCouponsIT.java` trocada por outro literal.
+- Fingerprint do commit `72270efc` registrado no `.gitleaksignore`.
+
+Falta:
+1. Rodar `PlatformCouponsIT` e conferir o gitleaks com o literal novo.
+2. Timeout do job `backend` (`mvnw -B verify`, 22 min): sem falha de teste no log. Na `dev` o mesmo passo levou de 10 a 21 min hoje, e a `item/701` também estourou 22 min às 09:10 UTC. Parece variação do CI, não do item. Não há issue aberta sobre isso: vale abrir uma `técnica` (`liberada` + `urgente`, porque derruba o CI).
+3. Registrar o título "Correção da rodada 1" na Construção, rodar `verificar 1011`, depois `entregar 1011` e esperar o CI.
