@@ -1,7 +1,7 @@
 # 923 — Início do Coordenador: números do mês, Previsto para o dia 1º e pendências clicáveis
 
 Origem: issue #923 (Sprint 13; RF-INI-01, RN-INI-01 a 03, RN-INA-03; decisão do dono de 10 e 13/12/2026; comentários do dono com a nota P3 e os bloqueios vindos da #109). Branch: `item/923-inicio-coordenador`.
-Tempos: especificar 4
+Tempos: especificar 4 · construir ~15 (interrompida pela troca de sessão)
 
 ## 1. Objetivo
 
@@ -92,3 +92,9 @@ Relógio fixo em 15/10/2026, `America/Sao_Paulo`, salvo dito o contrário.
 - T3 — arquivos: `mocks/handlers.ts`, `mocks/coordinator-home.msw.test.ts` — prova: `npx vitest run` do arquivo → passou
 - T4 — arquivos: `features/home/CoordinatorHomePage.tsx` e `.test.tsx`, `features/home/PaymentCases.tsx`, `i18n/pt-BR.json` — prova: testes do Início do Coordenador e do Administrador, `npm run lint`, `npm run typecheck`, `npm run test:estrutura` (962) → passaram
 - T5 — arquivos: `features/charges/OverduePage.tsx` e `.test.tsx` — prova: `npx vitest run` do arquivo → passou
+
+### Pausa para troca de sessão (24/12/2026, 16h)
+
+- Feito e commitado: etapa 1 (T1, T2) e etapa 2 (T3 a T5), com as provas acima.
+- T6, em andamento: `frontend/e2e/inicio-coordenador.spec.ts` alterado (vai neste commit WIP), sem resultado de execução registrado; o teste visual do caso `inicio` (`--update-snapshots -g "inicio"`) foi interrompido no meio, e nenhuma referência mudou.
+- Próximo passo: `construir 923` a partir da T6 (rodar o e2e do spec e gerar as referências `inicio-1440-*` e `inicio-390-*`), depois `verificar` e `entregar`. Sem PR aberto; a etiqueta `em andamento` continua.
