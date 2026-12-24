@@ -12,7 +12,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,20 +27,6 @@ class EnrollmentChangesIT extends OrganizationBase {
     @Autowired ObjectMapper json;
 
     record Offer(UUID unit, UUID modality, UUID klass, UUID plan) {}
-
-    @AfterEach
-    void clean() {
-        for (String table : new String[] {"enrollment_modality_class", "enrollment_modality", "enrollment", "student_guardian", "guardian", "student", "plan",
-                "training_class_schedule", "training_class", "teacher_unit", "teacher_modality", "teacher", "unit_modality", "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
-        for (String table : new String[] {"account_invite", "account_session", "password_reset"}) {
-            adminJdbc().update("delete from " + table + " where account_id in (select id from account where email like '%.example')");
-        }
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in (select id from account where email like '%.example'))");
-        adminJdbc().update("delete from account_link where account_id in (select id from account where email like '%.example')");
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private AccountPrincipal principal(Tenant t, Role role, UUID... units) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));

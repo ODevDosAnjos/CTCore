@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,19 +30,6 @@ class StudentListIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @Autowired FileStorage storage;
     private long cpfSeq;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/students" + (query.contains("sort=") ? query : query + (query.isEmpty() ? "?" : "&") + "sort=name")), who).getResponse();

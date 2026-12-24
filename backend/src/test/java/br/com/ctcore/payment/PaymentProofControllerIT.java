@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,12 +20,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-COB-05: rotas do portal (instruções e envio) e da gestão (lista, leitura, Confirmar e Recusar), perfis, alcance e isolamento, com banco real. */
 class PaymentProofControllerIT extends PortalRequestBaseAccess {
     @Autowired ObjectMapper mapper;
-
-    @AfterEach
-    void cleanProofs() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from notification");
-    }
 
     private static byte[] png(int size) {
         byte[] b = new byte[size];

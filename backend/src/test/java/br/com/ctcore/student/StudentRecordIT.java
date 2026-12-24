@@ -12,7 +12,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,18 +22,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class StudentRecordIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     private long cpfSeq = 100;
-
-    @AfterEach
-    void clean() {
-        // O professor e a turma criados em alguns testes (conta .example) precisam sair, senão o StudentListIT não apaga a conta.
-        EnrollmentFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from enrollment_modality_class");
-        adminJdbc().update("delete from enrollment_modality");
-        adminJdbc().update("delete from enrollment");
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-    }
 
     private MockHttpServletResponse get(String path, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/students" + path), who).getResponse();

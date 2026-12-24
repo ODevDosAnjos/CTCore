@@ -6,7 +6,6 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.modality.Modalities;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -15,11 +14,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-MAT-16 (#903): o pedido só vira Aprovado na transação que aplica a troca ou a matrícula; erro desfaz as duas coisas. */
 class PortalRequestApplyIT extends PortalRequestBase {
     private record World(Tenant t, UUID acc, UUID student, Setup m, AccountPrincipal who, AccountPrincipal admin, String classId, String planId) {}
-
-    @AfterEach
-    void cleanEnrollment() {
-        for (String table : new String[] {"receipt", "payment", "receipt_counter", "charge", "enrollment_start"}) adminJdbc().update("delete from " + table);
-    }
 
     private World world() throws Exception {
         Tenant t = tenant();

@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -64,12 +63,6 @@ public abstract class SuggestionBase extends OrganizationBase {
     void startDay() {
         NOW.set(NOON);
         outbox.clear();
-    }
-
-    @AfterEach
-    protected void cleanSuggestions() {
-        adminJdbc().update("delete from suggestion");
-        adminJdbc().update("delete from account where email like 'sug-%@example.com'");
     }
 
     protected AccountPrincipal staff(Tenant t, Role role) {

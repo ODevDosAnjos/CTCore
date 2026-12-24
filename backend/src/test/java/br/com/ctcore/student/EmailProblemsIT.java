@@ -7,7 +7,6 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,20 +17,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class EmailProblemsIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @Autowired EmailProblems problems;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private JsonNode send(HttpMethod m, String path, JsonNode body, AccountPrincipal who) throws Exception {
         var r = call(MockMvcRequestBuilders.request(m, "/api/v1/students" + path).contentType("application/json").content(body.toString()), who).getResponse();

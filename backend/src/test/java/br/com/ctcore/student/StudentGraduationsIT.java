@@ -25,8 +25,6 @@ class StudentGraduationsIT extends OrganizationBase {
     @AfterEach
     void clean() {
         adminJdbc().execute("truncate student_graduation, graduation_level cascade");
-        EnrollmentFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from account where email like '%.example'");
     }
 
     private UUID student(Tenant t, String name) {

@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,13 +30,6 @@ class FirstChargesIT extends OrganizationBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired Permissions permissions;
     @Autowired ScopedAudit scopedAudit;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from enrollment_start");
-        BillingFixtures.cleanAll(adminJdbc());
-    }
 
     private AccountPrincipal admin(Tenant t) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(t.unitId()));

@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -20,19 +19,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** Dados sintéticos de comunicado, turma, professor e leitura direto no banco (RF-COM-01, #81). */
 abstract class AnnouncementBase extends OrganizationBase {
     @Autowired protected ObjectMapper json;
-
-    @AfterEach
-    protected void cleanAnnouncements() {
-        for (String table : new String[] {"announcement_read", "announcement", "no_class_day_class", "no_class_day"}) adminJdbc().update("delete from " + table);
-        br.com.ctcore.student.EnrollmentFixtures.clean(adminJdbc());
-        for (String table : new String[] {"training_class_assistant", "training_class_schedule", "training_class", "teacher_unit",
-                "teacher_modality", "teacher", "student_guardian", "guardian", "student", "unit_modality", "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
-        adminJdbc().update("delete from email_message");
-        adminJdbc().update("delete from account_link where account_id in (select id from account where email like 'ann-%@example.com' or email like 'gen-%@example.com')");
-        adminJdbc().update("delete from account where email like 'ann-%@example.com' or email like 'gen-%@example.com'");
-    }
 
     protected AccountPrincipal account(Tenant t, Role role) {
         AccountPrincipal p = who(t, role);

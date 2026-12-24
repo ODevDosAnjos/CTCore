@@ -16,7 +16,6 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,15 +25,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-BEN-03 / RN-PRO-08: encerrar benefício (inativar o professor não encerra), com banco real. */
 class BenefitEndIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        for (String table : new String[] {"benefit", "enrollment_modality", "enrollment", "student", "plan", "training_class", "teacher_unit", "teacher",
-                "unit_modality", "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
-        adminJdbc().update("delete from account where email like 'end-%@example.com'");
-    }
 
     private record Fx(UUID student, UUID row, UUID teacher) {}
 

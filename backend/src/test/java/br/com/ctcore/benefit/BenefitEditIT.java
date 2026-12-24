@@ -14,7 +14,6 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,15 +31,7 @@ class BenefitEditIT extends OrganizationBase {
 
     @BeforeEach
     void setUp() {
-        clean();
         doReturn(Instant.parse(TODAY + "T15:00:00Z")).when(clock).instant();
-    }
-
-    @AfterEach
-    void clean() {
-        truncateCascade(adminJdbc(), "benefit", "enrollment_modality", "enrollment", "student", "plan", "training_class", "teacher", "unit_modality",
-                "organization_modality");
-        adminJdbc().update("delete from account where email like 'edit-%@example.com'");
     }
 
     private record Fx(UUID student, UUID row) {}

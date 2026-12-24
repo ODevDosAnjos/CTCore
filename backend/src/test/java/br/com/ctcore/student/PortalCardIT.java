@@ -6,7 +6,6 @@ import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -14,12 +13,6 @@ import org.springframework.context.annotation.Import;
 /** RF-POR-03, RN-POR-01, RN-POR-04, RN-POR-09, RN-INA-08: carteirinha do portal (selo, modalidades, faixa, fuso, acesso), com banco real. */
 @Import(PortalClock.class)
 class PortalCardIT extends PortalTermBase {
-    @AfterEach
-    void cleanCard() {
-        adminJdbc().update("delete from student_graduation");
-        adminJdbc().update("delete from graduation_level");
-    }
-
     private EnrollmentFixtures.Enrolled enroll(Tenant t, UUID student, String status, int kind) {
         var e = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, t.unitId(), status, kind, null);
         UUID by = adminJdbc().queryForList("select id from account where email = 'autor@portal.example'", UUID.class).stream().findFirst().orElseGet(() -> account("autor@portal.example"));

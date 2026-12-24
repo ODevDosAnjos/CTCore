@@ -14,7 +14,6 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,11 +23,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-PLA-01: resumo de planos e benefícios, regras do esquema, perfis, alcance e isolamento (API e RLS), com banco real. */
 class PlanSummaryIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from plan");
-    }
 
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/plans/summary" + query), who).getResponse();
@@ -145,10 +139,6 @@ class PlanSummaryIT extends OrganizationBase {
         assertThat(coord.get("active").asInt()).isEqualTo(4);
         var admin = body(get("", who(t, Role.ADMINISTRATOR))).get("benefits");
         assertThat(admin.get("active").asInt()).isEqualTo(3);
-        adminJdbc().update("delete from benefit");
-        for (String table : new String[] {"enrollment_modality", "enrollment", "student", "training_class", "teacher", "unit_modality", "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
     }
 
     @Test

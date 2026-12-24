@@ -8,7 +8,6 @@ import br.com.ctcore.organization.OrganizationBase;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -23,13 +22,6 @@ class EnrollmentAgeRangeIT extends OrganizationBase {
     private static final LocalDate ADULT = LocalDate.of(1990, 1, 1);
 
     record Offer(UUID unit, UUID modality, UUID free, UUID kids, UUID adults, UUID plan) {}
-
-    @AfterEach
-    void clean() {
-        truncateCascade(adminJdbc(), "enrollment_draft", "charge", "enrollment_start", "benefit", "enrollment_modality_class", "enrollment_modality", "enrollment",
-                "student", "plan", "training_class", "teacher", "unit_modality", "organization_modality");
-        adminJdbc().update("delete from account where email like '%@draft.example'");
-    }
 
     private AccountPrincipal admin(Tenant t, UUID... units) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));

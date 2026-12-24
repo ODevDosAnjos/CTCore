@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,11 +19,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-COB-01 (R10, R11, D5): situação financeira na lista de alunos, filtro Em atraso e contagem; nunca para o Professor. */
 class StudentsFinancialIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-    }
 
     private void charge(Tenant t, UUID student, String status, String due) {
         UUID id = UUID.randomUUID();

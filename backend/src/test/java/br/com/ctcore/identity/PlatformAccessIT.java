@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import br.com.ctcore.platform.FunnelEvents;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,12 +14,6 @@ import org.springframework.context.annotation.Import;
 @Import({AuthBase.Config.class})
 class PlatformAccessIT extends AuthBase {
     @Autowired FunnelEvents funnel;
-
-    @AfterEach
-    void cleanStaff() {
-        admin.update("delete from platform_staff");
-        admin.update("delete from funnel_event");
-    }
 
     private UUID staff(String email, String role) {
         UUID id = account(email);
@@ -63,7 +56,7 @@ class PlatformAccessIT extends AuthBase {
     @DisplayName("RF-PNL-01: CA13: o evento do funil grava só tipo e instante; tipo inválido é recusado")
     void funnelEventHasOnlyKindAndTime() {
         funnel.record(FunnelEvents.DEMO_OPENED);
-        assertThat(admin.queryForList("select column_name from information_schema.columns where table_name = 'funnel_event' order by 1", String.class))
+        assertThat(admin.queryForList("select column_name from information_schema.columns where table_name = 'funnel_event' and table_schema = 'public' order by 1", String.class))
                 .containsExactly("id", "kind", "occurred_at");
         assertThat(count("select count(*) from funnel_event where kind = 'DEMO_OPENED' and occurred_at is not null")).isEqualTo(1);
         assertThatThrownBy(() -> funnel.record("OTHER")).isInstanceOf(IllegalArgumentException.class);

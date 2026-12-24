@@ -18,8 +18,7 @@ import org.junit.jupiter.api.Test;
 class GraduationCatalogIT extends PostgresIT {
     @AfterEach
     void clean() {
-        adminJdbc().update("delete from graduation_level");
-        adminJdbc().update("delete from organization_modality");
+        truncateAll();
     }
 
     @Test

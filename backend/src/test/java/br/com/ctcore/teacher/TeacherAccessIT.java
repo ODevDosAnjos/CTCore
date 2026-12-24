@@ -26,15 +26,6 @@ class TeacherAccessIT extends OrganizationBase {
 
     @AfterEach
     void clean() {
-        adminJdbc().update("delete from teacher_unit");
-        adminJdbc().update("delete from teacher");
-        for (String email : emails) {
-            adminJdbc().update("delete from account_invite where account_id in (select id from account where email = ?) "
-                    + "or sent_by in (select id from account where email = ?)", email, email);
-            adminJdbc().update("delete from account_link_unit where link_id in (select l.id from account_link l join account a on a.id = l.account_id where a.email = ?)", email);
-            adminJdbc().update("delete from account_link where account_id in (select id from account where email = ?)", email);
-            adminJdbc().update("delete from account where email = ?", email);
-        }
         emails.clear();
     }
 
@@ -199,8 +190,6 @@ class TeacherAccessIT extends OrganizationBase {
         assertThat(r.getStatus()).isEqualTo(409);
         assertThat(body(r).get("code").asText()).isEqualTo("STAFF_LIMIT_REACHED");
         assertThat(pending(t, email)).isZero();
-        adminJdbc().update("delete from account_link where organization_id = ?", t.orgId());
-        adminJdbc().update("delete from account where email like ?", "f%-" + t.orgId() + "@synthetic.example");
     }
 
     @Test

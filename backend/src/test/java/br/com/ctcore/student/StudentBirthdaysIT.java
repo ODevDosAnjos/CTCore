@@ -15,7 +15,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,17 +27,6 @@ class StudentBirthdaysIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @MockitoSpyBean Clock clock;
     private static final LocalDate TODAY = LocalDate.of(2025, 3, 15);
-
-    @AfterEach
-    void clean() {
-        EnrollmentFixtures.clean(adminJdbc());
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private void today(LocalDate d) {
         doReturn(d.atTime(12, 0).toInstant(ZoneOffset.UTC)).when(clock).instant();

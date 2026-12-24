@@ -10,7 +10,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,16 +24,6 @@ class MajorityNoticeJobIT extends OrganizationBase {
     @Autowired ScopedAudit audit;
 
     final Clock clock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
-
-    @AfterEach
-    void clean() {
-        cleanLinked("majnot-");
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private UUID student(Tenant t, String name, String birth, String createdAt) {
         UUID id = UUID.randomUUID();

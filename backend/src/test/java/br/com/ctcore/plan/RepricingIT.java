@@ -16,7 +16,6 @@ import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,12 +44,6 @@ class RepricingIT extends OrganizationBase {
     }
 
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from plan_value_history");
-        BillingFixtures.cleanAll(adminJdbc());
-    }
 
     /** Plano de R$ 200,00 com três alunos ativos nele. */
     private record Setup(Tenant t, UUID plan, UUID[] rows) {}

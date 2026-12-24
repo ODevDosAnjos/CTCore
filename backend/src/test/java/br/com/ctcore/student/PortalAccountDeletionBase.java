@@ -3,7 +3,6 @@ package br.com.ctcore.student;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,14 +14,6 @@ abstract class PortalAccountDeletionBase extends PortalRequestBase {
     static final String PATH = "/api/v1/portal/account-deletion";
 
     @Autowired PasswordEncoder encoder;
-
-    @AfterEach
-    void cleanDeletion() {
-        truncateCascade(adminJdbc(), "account_deletion_request");
-        adminJdbc().update("delete from charge");
-        adminJdbc().update("delete from login_attempt");
-        adminJdbc().update("delete from account_two_factor");
-    }
 
     /** Conta com a senha de teste, no padrão {@code *.example} que a limpeza da base apaga. */
     UUID login(String email) {

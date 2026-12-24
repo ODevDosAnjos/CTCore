@@ -13,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,13 +22,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class PlanRateNoticeIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean br.com.ctcore.mail.EmailService emailSpy;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from plan_value_history");
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from email_message where template = 'PLAN_RATE_ADJUSTED'");
-    }
 
     private record Setup(Tenant t, UUID plan, UUID guardian) {}
 

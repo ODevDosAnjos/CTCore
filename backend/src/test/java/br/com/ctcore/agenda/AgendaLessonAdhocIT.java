@@ -25,14 +25,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class AgendaLessonAdhocIT extends AgendaBase {
     @Autowired ObjectMapper json;
 
-    /** Outros testes contam a auditoria de edição e cancelamento no banco inteiro: esta classe devolve o que gravou. */
-    @org.junit.jupiter.api.AfterEach
-    void cleanAudit() {
-        adminJdbc().execute("alter table audit_log disable trigger user");
-        adminJdbc().update("delete from audit_log where action in ('lesson.created', 'lesson.updated', 'lesson.cancelled')");
-        adminJdbc().execute("alter table audit_log enable trigger user");
-    }
-
     /** A aula avulsa grava a autora (FK para account): o principal sintético ganha a conta. */
     @Override
     protected AccountPrincipal who(Tenant t, Role role) {

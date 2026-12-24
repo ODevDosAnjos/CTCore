@@ -1,0 +1,79 @@
+# 701 — Técnica · Migrar ITs com limpeza por delete para truncate em cascata (medição da #690)
+
+Origem: issue #701. Branch: `item/701-truncate-em-cascata`.
+Tempos: especificar 4 · construir 74
+
+## 1. Objetivo
+
+A limpeza dos testes de integração deixa de ser `delete` tabela a tabela, que depende da ordem das chaves estrangeiras e do que o IT anterior deixou (ex.: `StudentRecordIT` derrubando o `EnrollmentIT` no CI do PR #833), e passa a ser `truncate ... cascade`. Serve ao CI e ao dono: a `dev` não fica vermelha pela ordem das classes.
+
+Fora do escopo: código de produção e migrações; `delete` que arranja o cenário dentro de um teste; o que se afirma nos testes; datas e relógio (#693 e derivadas); ITs que já limpam com `truncate` por SQL próprio.
+
+## 2. Requisitos
+
+- R1: toda limpeza de banco feita por `delete` (em `@BeforeEach`, `@AfterEach` ou em método de limpeza chamado por eles), em qualquer pacote de `backend/src/test/java/br/com/ctcore`, passa a usar `PostgresIT.truncateCascade` (D1, D2).
+- R2: nenhum IT depende de linha deixada por outro: a limpeza de cada classe ou da sua base alcança tudo o que os testes dela gravam, inclusive as tabelas sem chave estrangeira para `organization` ou `account` (D3).
+- R3: os dados de catálogo gravados pelas migrações (`modality`, `modality_default_level`, `subscription_price` de 01/01/2000) continuam no banco depois de qualquer limpeza.
+- R4: cada teste continua afirmando o mesmo, sem teste removido ou desligado, sem retry e sem espera maior.
+
+## 3. Critérios de aceite
+
+- CA1 (R1): dado o fim do item, quando roda `grep -rn 'update("delete from' backend/src/test/java`, então cada linha que sobra é `delete` de arranjo de cenário (dentro de um `@Test` ou de auxiliar chamado por ele) ou o `delete` seletivo de `subscription_price`; a seção "Construção" lista cada uma com o motivo.
+- CA2 (R2): dado o banco compartilhado, quando os ITs de um grupo de pacotes rodam juntos, em ordem alfabética e na inversa (`-Dfailsafe.runOrder=reversealphabetical`), então passam, sem violação de chave estrangeira nem contagem a mais.
+- CA3 (R2, R4): `./backend/mvnw -f backend/pom.xml verify` verde no CI do PR, com os limites do JaCoCo mantidos.
+- CA4 (R3): depois da limpeza total, `select count(*)` de `modality`, `modality_default_level` e `subscription_price` é maior que zero; a prova é um teste novo em `SeedDataIT`, ao lado do `cleanAllWithChargeReminder`.
+- CA5 (R4): o diff não toca `backend/src/main`, não muda afirmação de teste (fora o teste novo do CA4), não remove `@Test`, não acrescenta `@Disabled`, retry ou espera.
+
+## 4. Plano técnico
+
+- Dados, API, interface, segurança: não mudam. Telas que este item pode mudar: nenhuma.
+- Só testes, em `backend/src/test/java/br/com/ctcore/`.
+- Reuso: `db/PostgresIT.truncateCascade(jdbc, tabelas...)` (já desliga o gatilho append-only de `audit_log`). Nenhum auxiliar novo.
+- Forma da limpeza total: `truncateCascade(adminJdbc(), "organization", "account", <tabelas sem FK que a base grava>)`, como em `organization/UnitBase` e `platform/PlatformBase`. As sem FK: `login_attempt`, `organization_feature`, `daily_task_run`, `funnel_event`, `signup_attempt`, `coupon`, `platform_feature`, `platform_notice`, `release_note`, `admin_seat_log`.
+- Onde mexer primeiro (limpezas compartilhadas):
+  - `organization/OrganizationBase.baseClean` (106 classes a estendem direto) e `identity/AuthBase` (26): truncate total. O laço sobre `orgs` e o desligar do gatilho saem. Com a base limpando tudo, o `@AfterEach` da subclasse ou sub-base que só apaga linhas é removido, não convertido (`AgendaBase.clean`, `PortalTermBase.cleanPortalTerm`, `StudentAnonymizationBase.cleanAnonymization`, `PortalAccountDeletionBase.cleanDeletion` e os dos ITs de `student`, entre outros). Fica o que não é banco.
+  - `billing/BillingFixtures.clean` e `student/EnrollmentFixtures.clean`: limpeza parcial (chamada também por quem quer manter organização e contas). Cada laço vira um só `truncateCascade` com as mesmas tabelas. `BillingFixtures.cleanAll` segue apagando as contas `gen-`; onde a base já limpa tudo, a chamada a ele sai.
+  - `db/PostgresIT.cleanLinked`: os 6 ITs que o chamam passam a contar com a limpeza total; o método sai.
+- Demais arquivos (vistos no repositório, 2026-12-24): os com `delete from` em `agenda`, `audit`, `benefit`, `billing`, `communication`, `db`, `identity`, `mail`, `modality`, `notification`, `payable`, `payment`, `plan`, `platform`, `storage`, `student`, `subscription`, `suggestion`, `teacher`, `terms`, `trainingclass`. A contagem da issue (96) cresceu desde a #690; vale o `grep` do CA1.
+- Não mudam: `delete` em `executeUpdate`, `.sql(...)` ou texto SQL que só confere "permission denied" ou RLS; `SubscriptionBase` (`delete from subscription_price where effective_from > date '2000-01-01'`, porque truncar apagaria o preço da migração).
+- Riscos:
+  - O cascade apaga mais que o `delete`: limpeza total em `@BeforeEach` de subclasse apagaria o que a base acabou de criar. Só usar a total em `@AfterEach`, ou no início da primeira preparação.
+  - Teste que contava com sobra de outro passa a falhar: corrigir a preparação dele, sem mudar a afirmação.
+  - `truncate` é mais caro que `delete` em tabela pequena, e o job `backend` do CI pode ficar mais lento; registrar a duração no PR.
+  - A #919 está em andamento e mexe em cobrança: conflito em ITs de `billing` e `payment` se resolve mantendo o que a `dev` trouxer.
+
+## 5. Tarefas
+
+Cada tarefa é uma etapa, com um commit. Nos comandos, `IT` é `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true`, sempre em primeiro plano e com limite de 20 minutos (dividir o grupo se não couber).
+
+- [x] T1: limpezas compartilhadas (`OrganizationBase`, `AuthBase`, `BillingFixtures.clean`, `EnrollmentFixtures.clean`) e o teste do catálogo em `SeedDataIT` — cobre CA2, CA4 — prova: `IT "-Dit.test=SeedDataIT,AccountActivityIT,UnitCreateIT"` (um IT de cada base)
+- [x] T2: `agenda`, `modality`, `teacher`, `trainingclass` — cobre CA1, CA2 — prova: `IT "-Dit.test=br/com/ctcore/agenda/**/*IT,br/com/ctcore/modality/**/*IT,br/com/ctcore/teacher/**/*IT,br/com/ctcore/trainingclass/**/*IT"`
+- [x] T3: `billing`, `payment`, `payable`, `plan`, `benefit`, `subscription` — cobre CA1, CA2 — prova: `IT` com os mesmos padrões desses pacotes
+- [x] T4: `student`, `terms` — cobre CA1, CA2 — prova: `IT` com os padrões desses pacotes
+- [x] T5: `identity`, `mail`, `communication`, `notification`, `platform`, `suggestion`, `storage`, `audit`, `db`; remover `PostgresIT.cleanLinked` — cobre CA1, CA2 — prova: `IT` com os padrões desses pacotes
+- [x] T6: conferir o `grep` do CA1 e o diff do CA5, listar as linhas que sobram e rodar um grupo com `-Dfailsafe.runOrder=reversealphabetical` — cobre CA1, CA2, CA5 — prova: o `grep`, `git diff origin/dev --stat -- backend/src/main` vazio e o comando do grupo
+
+## 6. Decisões
+
+- D1: a issue pede "um item por grupo de pacotes", mas a regra de 28/11/2026 do `AGENTS.md` (item é uma issue só) é posterior em vigor: todos os pacotes ficam neste item, em etapas, com um PR. Alternativa: abrir issues por pacote, proibida.
+- D2: `delete` com alvo específico, feito dentro do teste para montar o cenário, não é limpeza e fica, mesmo casando com o `grep` da issue. Alternativa: trocar `update` por `execute` para o `grep` zerar, que só esconde o `delete`.
+- D3: a limpeza total por teste (`organization`, `account` e as tabelas sem FK) substitui as listas e os filtros por e-mail, porque não depende de saber o que cada IT gravou. Alternativa: truncar as mesmas tabelas de cada `delete`, que mantém a sobra entre classes (a falha do PR #833).
+- D4: a suíte completa de integração é do CI (CA3); local rodam os grupos de pacotes. O que não couber em 20 minutos fica registrado e o CI do PR é a prova.
+- Suposição: os ITs não rodam em paralelo no mesmo banco (um contêiner, sem `forkCount` nem `parallel` no `pom.xml`). Se rodarem, o `truncate` total quebraria testes vizinhos.
+
+## Construção
+
+- T1 a T5 — arquivos: `backend/src/test/java/br/com/ctcore/` (`db/PostgresIT` com `truncateAll`, sem `cleanLinked`; `organization/OrganizationBase`, `identity/AuthBase` e `platform/PlatformBase` limpam com ele; `billing/BillingFixtures.clean` em um `truncateCascade`; `cleanAll` e `EnrollmentFixtures.clean` saíram sem chamador; teste do catálogo em `db/SeedDataIT`; limpezas por `delete` removidas das subclasses) — prova: grupos de ITs abaixo.
+- T6 — `git status backend/src/main` vazio; nenhum `@Test` removido, `@Disabled`, retry ou espera. `delete` que sobram em `update("delete from`: todos arranjo de cenário dentro de teste ou de auxiliar dele (`AgendaLessonEditIT`, `ChargeNoticeIT`, `ReminderJobIT`, `SeedDataIT` x2, `AccountActivityIT` x4, `EmailChangeIT`, `FirstOwnerBootstrapIT`, `SingleManagementSessionIT`, `PayableWriteIT`, `PaymentConfirmationsIT`, `PlatformOrganizationDetailIT` x2, `PlatformOrganizationsIT`, `EnrollmentConclusionIT`, `PortalAnnouncementsIT` x2, `PortalCardIT`, `PortalFinanceIT`, `PortalHomeIT` x5, `PortalInfoIT`, `PortalScheduleIT` x3, `TrainingClassWriteIT`) e o seletivo de `subscription_price` (`SubscriptionBase`).
+Desvios:
+- auxiliar novo `PostgresIT.truncateAll` (o plano dizia nenhum), para a lista de tabelas não se repetir em seis lugares.
+- `agenda/LessonGenerationIT`: `order by occurred_at, ctid` (os registros têm o mesmo instante do relógio fixo; com `truncate` o plano de consulta passou a devolver o empate fora da ordem de inserção).
+- `identity/PlatformAccessIT`: consulta de colunas filtra `table_schema = 'public'` (falhava com os esquemas que o `MigrationIT` deixa no banco).
+- limpeza no fim de teste em `PlanSummaryIT`, `PublicReceiptIT` e `TeacherAccessIT` removida (a base já limpa).
+- um commit só para as etapas: a mudança das bases e a das subclasses só ficam verdes juntas.
+Testes do item (`verify -Dit.test=<pacotes>`, sem JaCoCo):
+- agenda, modality, teacher, trainingclass: ordem inversa 186, 0 falhas (a alfabética teve 2 falhas de 181, corrigidas; não rodou inteira depois da correção).
+- billing: 129, 0 falhas. payment, payable, plan, benefit, subscription: 281, 0. student, terms: 309, 0.
+- identity, mail, communication, notification, platform, suggestion, storage, audit, db: 350, 1 falha (`PlatformAccessIT`), corrigida e repetida com `MigrationIT`, `FirstOwnerBootstrapIT` e `SeedDataIT`, verde.
+- address, agerange, features, graduation, home, isolation, monitoring, organization, permission, scheduling, search, seed, signup, staff: 286, 0.
+Regressão: não roda nesta fase.

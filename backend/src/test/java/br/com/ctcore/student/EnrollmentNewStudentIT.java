@@ -9,7 +9,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,15 +23,6 @@ class EnrollmentNewStudentIT extends OrganizationBase {
     @Autowired ObjectMapper json;
 
     record Offer(UUID unit, UUID modality, UUID klass, UUID plan) {}
-
-    @AfterEach
-    void clean() {
-        truncateCascade(adminJdbc(), "account_invite", "graduation_level", "enrollment_draft", "charge", "enrollment_start", "benefit", "student_graduation", "enrollment_modality_class",
-                "enrollment_modality", "enrollment", "student_guardian", "guardian", "student", "plan", "training_class", "teacher", "unit_modality",
-                "organization_modality");
-        adminJdbc().update("delete from account_link where account_id in (select id from account where email like '%@new.example')");
-        adminJdbc().update("delete from account where email like '%@new.example'");
-    }
 
     private AccountPrincipal as(Tenant t, Role role, UUID... units) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));

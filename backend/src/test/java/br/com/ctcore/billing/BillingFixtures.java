@@ -60,12 +60,6 @@ public final class BillingFixtures {
         return guardian;
     }
 
-    public static void cleanAll(JdbcTemplate db) {
-        clean(db);
-        br.com.ctcore.student.EnrollmentFixtures.clean(db);
-        db.update("delete from account where email like 'gen-%@example.com'");
-    }
-
     /** Cobrança avulsa (descrição própria) ou mensalidade, conforme {@code modalityRow}. */
     public static UUID charge(JdbcTemplate db, UUID org, UUID unit, UUID student, UUID modalityRow, LocalDate reference, String description, long amount, String status) {
         UUID id = UUID.randomUUID();
@@ -81,6 +75,6 @@ public final class BillingFixtures {
 
     /** Apaga o que os testes criaram (as tabelas não têm DELETE para o papel de execução; aqui é o administrador). */
     public static void clean(JdbcTemplate db) {
-        for (String table : new String[] {"charge_reminder", "sms_log", "payment_refund", "receipt", "payment_proof", "payment", "receipt_counter", "charge"}) db.update("delete from " + table);
+        br.com.ctcore.db.PostgresIT.truncateCascade(db, "charge_reminder", "sms_log", "payment_refund", "receipt", "payment_proof", "payment", "receipt_counter", "charge");
     }
 }

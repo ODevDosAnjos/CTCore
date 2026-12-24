@@ -69,12 +69,4 @@ public final class EnrollmentFixtures {
         if (other != null) db.update("insert into enrollment_modality_class (organization_id, modality_row_id, class_id) values (?, ?, ?)", org, row, other);
         return new Enrolled(row, klass, plan, teacher);
     }
-
-    public static void clean(JdbcTemplate db) {
-        for (String table : new String[] {"benefit", "enrollment_modality_class", "enrollment_modality", "enrollment", "student_guardian", "guardian", "student", "plan",
-                "training_class_assistant", "training_class_schedule", "training_class", "teacher_unit", "teacher_modality", "teacher", "unit_modality",
-                "organization_modality"}) {
-            db.update("delete from " + table);
-        }
-    }
 }

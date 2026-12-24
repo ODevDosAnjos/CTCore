@@ -9,7 +9,6 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -29,25 +28,6 @@ abstract class AgendaBase extends OrganizationBase {
         Clock agendaClock() {
             return Clock.fixed(NOW, ZoneOffset.UTC);
         }
-    }
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from agenda_event");
-        adminJdbc().update("delete from lesson");
-        // RN-AGE-09 (issue 657): a geração cria feriados e o aviso automático deles (sem autor), que aponta para as turmas.
-        adminJdbc().update("delete from announcement_class");
-        adminJdbc().update("delete from announcement");
-        adminJdbc().update("delete from no_class_day");
-        adminJdbc().update("delete from training_class_assistant");
-        adminJdbc().update("delete from training_class_schedule");
-        adminJdbc().update("delete from training_class");
-        adminJdbc().update("delete from teacher_unit");
-        adminJdbc().update("delete from teacher_modality");
-        adminJdbc().update("delete from teacher");
-        adminJdbc().update("delete from unit_modality");
-        adminJdbc().update("delete from organization_modality");
-        adminJdbc().update("delete from account where email like 'agenda-%'");
     }
 
     protected UUID modality(Tenant t, String name) {

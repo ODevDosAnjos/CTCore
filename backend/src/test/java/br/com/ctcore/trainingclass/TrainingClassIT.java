@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,17 +31,6 @@ class TrainingClassIT extends OrganizationBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired ModalityUsage usage;
     @Autowired UnitDeactivationBlockers blockers;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from training_class_assistant");
-        adminJdbc().update("delete from training_class_schedule");
-        adminJdbc().update("delete from lesson");
-        adminJdbc().update("delete from announcement_class"); // aviso automático do feriado (issue 657)
-        adminJdbc().update("delete from training_class");
-        adminJdbc().update("delete from teacher_unit");
-        adminJdbc().update("delete from teacher");
-    }
 
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/classes" + query), who).getResponse();

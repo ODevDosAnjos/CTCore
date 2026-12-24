@@ -15,7 +15,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -32,12 +31,6 @@ class ChargeReminderSendIT extends ChargeActionsBase {
 
     private static OffsetDateTime ago(Duration age) {
         return OffsetDateTime.ofInstant(ChargePanelIT.NOW.minus(age), ZoneOffset.UTC);
-    }
-
-    @AfterEach
-    void cleanMails() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from email_message where to_email like 'man-%' or to_email like 'gen-%'");
     }
 
     private UUID student(Tenant t, String address) {
