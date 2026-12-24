@@ -319,6 +319,39 @@ describe("ChargesPage (RF-COB-01)", () => {
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
   });
 
+  it("issue 799 CA1, CA11: a barra só existe com linha marcada, marcar não abre o painel, paga desabilita e cancelar envia os ids", async () => {
+    const user = userEvent.setup();
+    let body: unknown;
+    server.use(
+      http.post("/api/v1/charges/cancel", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ canceled: 1, alreadyCanceled: 0 });
+      }),
+    );
+    setup();
+    await screen.findAllByText("Ana Souza");
+    expect(screen.queryByRole("button", { name: "Limpar Seleção" })).toBeNull();
+    await user.click(within(tableRow("Ana Souza")).getByRole("checkbox"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("1 selecionado")).toBeInTheDocument();
+    await user.click(within(tableRow("João Pereira")).getByRole("checkbox"));
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    expect(screen.getByText("1 das marcadas não pode ser cancelada")).toBeInTheDocument();
+    await user.click(within(tableRow("João Pereira")).getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancelar Cobranças" });
+    await pickReason(user, within(dialog), "OTHER", "Duplicada");
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByText("1 selecionado")).toBeNull());
+    expect(body).toEqual({ chargeIds: ["c1"], reason: "OTHER", reasonText: "Duplicada" });
+  });
+
+  it("issue 799 CA3: quem só consulta cobranças não tem caixas", async () => {
+    setup("ADMINISTRATOR", undefined, "/cobrancas", { ...mockPermissions("ADMINISTRATOR"), COLLECTIONS: "VIEW" });
+    await screen.findAllByText("Ana Souza");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
   it("CA10: Professor não vê Cobranças no menu e a rota o leva a Sem acesso", async () => {
     setup("TEACHER");
     await expectTeacherAtHome();
@@ -370,6 +403,16 @@ describe("ChargesPage · celular (R7)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("issue 799 CA1: a caixa do cartão marca sem abrir o painel e mostra a barra", async () => {
+    const user = userEvent.setup();
+    setDeviceNarrow(true);
+    setup();
+    const card = (await screen.findByText("Ana Souza")).closest("li")!;
+    await user.click(within(card).getByRole("checkbox"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("1 selecionado")).toBeInTheDocument();
   });
 
   it("CA8: na folha de filtros a busca e a situação entram na consulta", async () => {

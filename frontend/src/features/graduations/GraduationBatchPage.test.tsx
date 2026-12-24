@@ -32,7 +32,7 @@ function Address() {
   return <output data-testid="address">{l.pathname + l.search}</output>;
 }
 
-function setup({ path = "/graduacao/lote?turma=c1", role = "COORDINATOR", ctx = () => HttpResponse.json(context()) as Response | Promise<Response>, post = () => HttpResponse.json({ ids: ["a", "b"] }, { status: 201 }) as Response | Promise<Response> } = {}) {
+function setup({ path = "/graduacao/lote?turma=c1" as string | { pathname: string; search: string; state: unknown }, role = "COORDINATOR", ctx = () => HttpResponse.json(context()) as Response | Promise<Response>, post = () => HttpResponse.json({ ids: ["a", "b"] }, { status: 201 }) as Response | Promise<Response> } = {}) {
   queryClient.clear();
   sent = [];
   server.use(
@@ -230,5 +230,16 @@ describe("botão em Graduações", () => {
     await user.click(await screen.findByRole("button", { name: "Graduar Vários Alunos" }));
     expect(screen.getByTestId("address").textContent).toBe("/graduacao/lote");
     await screen.findByText("Escolha a turma para ver os alunos que podem ser graduados.");
+  });
+
+  it("issue 799 CA6: vinda da lista de Alunos, mostra só os marcados, cita quem não pode e deixa ver a turma toda", async () => {
+    const user = userEvent.setup();
+    setup({ path: { pathname: "/graduacao/lote", search: "?turma=c1", state: { classId: "c1", marked: [{ id: "s1", name: "Bruno Lima" }, { id: "s9", name: "Nina Sem Faixa" }] } } });
+    await screen.findByRole("combobox", { name: "Graduação de Bruno Lima" });
+    expect(screen.queryByRole("combobox", { name: "Graduação de Carla Dias" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Nina Sem Faixa/)).toBeInTheDocument();
+    expect(choice("Bruno Lima")).toHaveValue("NONE");
+    await user.click(screen.getByRole("button", { name: "Mostrar a turma toda" }));
+    expect(choice("Carla Dias")).toBeInTheDocument();
   });
 });

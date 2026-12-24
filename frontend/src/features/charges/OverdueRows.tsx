@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RowCard } from "@/components/query/RowCard";
+import { RowSelect } from "@/components/query/RowSelect";
 import { Avatar, Person } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { RowMenu, type RowAction } from "@/components/query/RowMenu";
@@ -27,11 +28,6 @@ function useStudentLine(row: OverdueCharge) {
 // Aluno com "Modalidade · Unidade" embaixo (a cobrança avulsa mostra o tipo no lugar da modalidade).
 export function Student({ row }: { row: OverdueCharge }) {
   return <Person name={row.student.name} size="sm" secondary={useStudentLine(row)} />;
-}
-
-export function Select({ row, checked, onToggle }: { row: OverdueCharge; checked: boolean; onToggle: (row: OverdueCharge) => void }) {
-  const { t } = useTranslation();
-  return <input type="checkbox" className="size-6" aria-label={t("charges.overdue.selectOne", { student: row.student.name })} checked={checked} onChange={() => onToggle(row)} />;
 }
 
 export function LateCell({ row }: { row: OverdueCharge }) {
@@ -94,9 +90,7 @@ export function OverdueCard({ row, checked, onToggle, onDone }: { row: OverdueCh
     <RowCard
       lead={
         <>
-          <span className="flex min-h-11 items-center">
-            <Select row={row} checked={checked} onToggle={onToggle} />
-          </span>
+          <RowSelect label={t("charges.overdue.selectOne", { student: row.student.name })} checked={checked} onToggle={() => onToggle(row)} />
           <Avatar name={row.student.name} decorative />
         </>
       }

@@ -43,11 +43,11 @@ const platform = {
 let previews: AnnouncementDraft[];
 let creates: AnnouncementDraft[];
 
-type Options = { role?: string; templates?: typeof platform; targets?: AnnouncementTargets; targetsResponse?: () => Response; create?: () => Response; path?: string; daily?: number; orgUsed?: number };
+type Options = { role?: string; templates?: typeof platform; targets?: AnnouncementTargets; targetsResponse?: () => Response; create?: () => Response; path?: string | { pathname: string; state: unknown }; daily?: number; orgUsed?: number };
 function setup({ role = "COORDINATOR", templates = platform, targets = full, targetsResponse, create, path = "/operacao/comunicados/novo", daily, orgUsed }: Options = {}) {
   previews = [];
   creates = [];
-  window.history.replaceState(null, "", path);
+  window.history.replaceState(null, "", typeof path === "string" ? path : path.pathname);
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     // Professor usa a moldura do portal (issue 789).
@@ -568,5 +568,18 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
         unmount();
       }
     });
+  });
+
+  it("issue 799 CA4: com alunos marcados mostra a contagem e a unidade e envia só a eles", async () => {
+    const user = userEvent.setup();
+    setup({ path: { pathname: "/operacao/comunicados/novo", state: { students: [{ id: "s1" }, { id: "s2" }], units: [{ id: "u1", name: "Unidade Centro" }] } } });
+    expect(await screen.findByText("2 alunos selecionados")).toBeInTheDocument();
+    expect(screen.getByText("Unidade Centro")).toBeInTheDocument();
+    expect(await screen.findByText(/25 pessoas recebem/)).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: /Título/ }), " do dia");
+    await user.type(screen.getByRole("textbox", { name: /Texto|Mensagem/ }), "Treino aberto");
+    await user.click(screen.getByRole("button", { name: /Enviar/ }));
+    await waitFor(() => expect(creates).toHaveLength(1));
+    expect(creates[0]).toMatchObject({ targetKind: "STUDENTS", unitId: "u1", studentIds: ["s1", "s2"] });
   });
 });

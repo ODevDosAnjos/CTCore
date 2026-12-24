@@ -3,6 +3,7 @@ package br.com.ctcore.student;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
+import br.com.ctcore.api.error.BatchIds;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
@@ -365,9 +366,41 @@ public class PortalRequests {
         return decide(who, id, "REFUSED", Reasons.validate(Context.REFUSE_REQUEST, reason, reasonText), ip);
     }
 
+    public record BatchRefused(int refused) {}
+
+    /** RF-MAT-04 em lote (issue 799): o mesmo motivo para todos, tudo ou nada; os e-mails saem depois do commit. */
+    public BatchRefused refuseBatch(AccountPrincipal who, List<UUID> requestIds, String reason, String reasonText, String ip) {
+        students.requireAccess(who);
+        Clean why = Reasons.validate(Context.REFUSE_REQUEST, reason, reasonText);
+        List<UUID> ids = BatchIds.require("requestIds", requestIds);
+        List<Saved> saved = transactions.execute(() -> {
+            // Travas na ordem do id: dois lotes que se cruzam não se esperam em círculo.
+            jdbc.sql("select id from portal_request where organization_id = :org and id in (:ids) order by id for update")
+                    .param("org", who.organizationId()).param("ids", ids).query(UUID.class).list();
+            List<Saved> done = new ArrayList<>();
+            for (int n = 0; n < ids.size(); n++) {
+                try {
+                    done.add(apply(who, ids.get(n), "REFUSED", why, ip));
+                } catch (ApiStatusException e) {
+                    if (e.code != ErrorCode.REQUEST_NOT_OPEN) throw e;
+                    throw new ApiStatusException(e.code, List.of(new ApiError.Field("requestIds[" + n + "]", one(who.organizationId(), ids.get(n)).studentName() + ": o pedido já foi decidido")));
+                }
+            }
+            return done;
+        });
+        saved.forEach(s -> mail(who.organizationId(), s));
+        return new BatchRefused(saved.size());
+    }
+
     private Request decide(AccountPrincipal who, UUID id, String status, Clean why, String ip) {
         students.requireAccess(who);
-        Saved saved = transactions.execute(() -> {
+        Saved saved = transactions.execute(() -> apply(who, id, status, why, ip));
+        mail(who.organizationId(), saved);
+        return saved.request();
+    }
+
+    /** Dentro da transação da organização. */
+    private Saved apply(AccountPrincipal who, UUID id, String status, Clean why, String ip) {
             visible(who, id);
             jdbc.sql("select 1 from portal_request where organization_id = :org and id = :id for update").param("org", who.organizationId()).param("id", id)
                     .query(Integer.class).single();
@@ -381,9 +414,6 @@ public class PortalRequests {
             Request after = one(who.organizationId(), id);
             record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "portal_request.refused", after, why, ip);
             return new Saved(after, requesterEmail(who.organizationId(), id));
-        });
-        mail(who.organizationId(), saved);
-        return saved.request();
     }
 
     /**

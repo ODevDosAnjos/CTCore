@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 class PortalRequestAdminController {
     record RefuseBody(String reason, String reasonText) {}
 
+    record BatchRefuseBody(java.util.List<UUID> requestIds, String reason, String reasonText) {}
+
     private final PortalRequests requests;
 
     PortalRequestAdminController(PortalRequests requests) {
@@ -36,6 +38,11 @@ class PortalRequestAdminController {
     @GetMapping("/{id}")
     PortalRequests.Request get(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
         return requests.get(who, id);
+    }
+
+    @PostMapping("/refuse")
+    PortalRequests.BatchRefused refuseBatch(@AuthenticationPrincipal AccountPrincipal who, @RequestBody BatchRefuseBody body, HttpServletRequest request) {
+        return requests.refuseBatch(who, body.requestIds(), body.reason(), body.reasonText(), request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/refuse")

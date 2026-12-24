@@ -1,5 +1,6 @@
 package br.com.ctcore.teacher;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -205,7 +206,7 @@ class TeacherWriteIT extends OrganizationBase {
         assertThat(list).contains(r.get("id").asText());
         var created = audits(t, "teacher.created");
         assertThat(created).hasSize(1);
-        assertThat(created.get(0)).contains("Ana Souza").doesNotContain("secreta", "98888", "11988887777");
+        assertThat(withoutRandom(created.get(0))).contains("Ana Souza").doesNotContain("secreta", "98888", "11988887777");
     }
 
     @Test
@@ -250,7 +251,7 @@ class TeacherWriteIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select name_key from teacher where id = ?", String.class, id)).isEqualTo("ana maria");
         var logged = audits(t, "teacher.updated");
         assertThat(logged).hasSize(1);
-        assertThat(logged.get(0)).contains("Ana Maria").doesNotContain("synthetic.example", "33334444");
+        assertThat(withoutRandom(logged.get(0))).contains("Ana Maria").doesNotContain("synthetic.example", "33334444");
         assertThat(send(HttpMethod.PUT, "/" + UUID.randomUUID(), input("Ana", t.unitId()), c).getStatus()).isEqualTo(404);
     }
 
@@ -282,7 +283,7 @@ class TeacherWriteIT extends OrganizationBase {
         for (String f : List.of("cpf", "postalCode", "street", "number", "complement", "district", "city", "state")) {
             assertThat(erased.get(f).isNull()).as(f).isTrue();
         }
-        assertThat(audits(t, "teacher.created")).allSatisfy(a -> assertThat(a).doesNotContain("52998224725", "Rua Fictícia", "01310"));
+        assertThat(audits(t, "teacher.created")).allSatisfy(a -> assertThat(withoutRandom(a)).doesNotContain("52998224725", "Rua Fictícia", "01310"));
         var created = audits(t, "teacher.created").stream().filter(a -> a.contains("Ana")).findFirst().orElseThrow();
         assertThat(created).contains("\"cpf\": \"informado\"").contains("\"address\": \"informado\"");
         assertThat(audits(t, "teacher.updated")).allSatisfy(a -> assertThat(a).doesNotContain("11144477735", "Outra Rua", "Rua Fictícia"));

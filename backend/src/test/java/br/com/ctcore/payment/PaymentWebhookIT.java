@@ -1,5 +1,6 @@
 package br.com.ctcore.payment;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doThrow;
 
@@ -35,7 +36,7 @@ class PaymentWebhookIT extends PaymentOnlineBase {
                 .containsExactly("IGNORED", "APPLIED", "DUPLICATE");
         assertThat(count("select count(*) from payment_notice where provider_id = ? and processed_at is not null", attempt.providerId())).isEqualTo(3);
         String content = adminJdbc().queryForObject("select string_agg(content::text, '') from payment_notice where provider_id = ?", String.class, attempt.providerId());
-        assertThat(content).doesNotContain("4111").doesNotContain("token").doesNotContain("APPROVED");
+        assertThat(withoutRandom(content)).doesNotContain("4111").doesNotContain("token").doesNotContain("APPROVED");
     }
 
     @Test
@@ -70,7 +71,7 @@ class PaymentWebhookIT extends PaymentOnlineBase {
         var alerts = adminJdbc().queryForList("select kind, detail from payment_alert where attempt_id = ? and resolved_at is null", attempt.id());
         assertThat(alerts).hasSize(1);
         assertThat(alerts.get(0)).containsEntry("kind", "WEBHOOK_FAILURE");
-        assertThat(alerts.get(0).get("detail").toString()).doesNotContain("4111");
+        assertThat(withoutRandom(alerts.get(0).get("detail").toString())).doesNotContain("4111");
         assertThat(attemptStatus(attempt.id())).isEqualTo("CREATED");
         assertThat(chargeStatus(c)).isEqualTo("OPEN");
     }

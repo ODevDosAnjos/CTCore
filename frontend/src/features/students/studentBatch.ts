@@ -1,0 +1,14 @@
+import type { StudentRow, StudentRowModality } from "./types";
+
+// Issue 799: o que todos os marcados têm em comum, tirado das próprias linhas da lista.
+function common<T extends { id: string }>(rows: StudentRow[], of: (m: StudentRowModality) => T): T[] {
+  const [first, ...rest] = rows.map((r) => new Map(r.modalities.map((m) => [of(m).id, of(m)])));
+  return first ? [...first.values()].filter((v) => rest.every((other) => other.has(v.id))) : [];
+}
+
+export type CommonModality = { id: string; name: string; unitId: string; modalityId: string };
+
+export const commonClasses = (rows: StudentRow[]) => common(rows, (m) => m.primaryClass);
+export const commonUnits = (rows: StudentRow[]) => common(rows, (m) => m.unit);
+export const commonModalities = (rows: StudentRow[]): CommonModality[] =>
+  common(rows, (m) => ({ id: `${m.unit.id}:${m.modality.id}`, name: `${m.modality.name} · ${m.unit.name}`, unitId: m.unit.id, modalityId: m.modality.id }));

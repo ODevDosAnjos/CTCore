@@ -322,7 +322,10 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
             onRowClick={noop}
           />
         </div>
-        <SelectionBar count={selected.length} />
+        <SelectionBar count={selected.length} onClear={() => setSelected([])}>
+          <Button className="min-h-11">Graduar</Button>
+          <Button variant="dangerSolid" className="min-h-11">Cancelar</Button>
+        </SelectionBar>
         {first && <ListFooter page={1} pages={6} total={131} size={25} onPage={noop} onSize={noop} />}
       </Section>
       <Section heading="h2" title={`Moldura da gestão (${theme})`}>

@@ -1,7 +1,10 @@
+import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
 import { openAllSections } from "./support/filtros";
 import { acaoDaGaveta } from "./support/gaveta";
 import { expect, test } from "./support/msw";
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
 const MENOR = "00000000-0000-0000-0000-000000000702";
 const MENOR_ROW = {
@@ -266,3 +269,29 @@ test("@critical Coordenador anonimiza um aluno", async ({ page }) => {
   await expect(main.getByText("Anonimizado", { exact: true })).toBeVisible();
   await expect(main.getByRole("button", { name: "Editar", exact: true })).toHaveCount(0);
 });
+
+// Issue 799 (CA1, CA3): a barra de seleção aparece dentro da moldura, na tabela e no cartão a 360 px, sem rolagem lateral e sem falha no axe nos dois temas.
+for (const scheme of ["light", "dark"] as const) {
+  test(`Alunos: barra de seleção dentro da moldura e a 360 px (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("ana@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+    await open(page, "/alunos");
+    await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Limpar seleção" })).toHaveCount(0);
+    await page.getByRole("checkbox", { name: "Selecionar Linha" }).first().check();
+    await expect(page.getByText("1 selecionado")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Trocar de Turma" })).toBeVisible();
+    await expect(page).toHaveURL(/\/alunos$/);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expect(page.getByRole("checkbox", { name: /^Selecionar Aluno/ }).first()).toBeChecked();
+    expect(await noOverflow(page)).toBe(true);
+    await page.addScriptTag({ path: axePath });
+    expect(await page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations)).toEqual([]);
+    await page.getByRole("button", { name: "Limpar seleção" }).click();
+    await expect(page.getByText("1 selecionado")).toHaveCount(0);
+  });
+}

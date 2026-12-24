@@ -1,5 +1,6 @@
 package br.com.ctcore.signup;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.integration.PaymentGateway;
@@ -182,7 +183,7 @@ class SignupFirstInvoiceIT extends SignupBase {
         assertThat(mvc.perform(MockMvcRequestBuilders.post("/api/v1/public/signup/" + id + "/payment").secure(true).contentType("application/json")
                 .content("{}")).andReturn().getResponse().getStatus()).isEqualTo(403);
         String page = invoice(id).getResponse().getContentAsString();
-        assertThat(page).doesNotContain("11222333000181", "91234", "maria@");
+        assertThat(withoutRandom(page)).doesNotContain("11222333000181", "91234", "maria@");
         int last = 0;
         for (int i = 0; i < 21; i++) last = pay(id, "k" + i, Map.of()).getResponse().getStatus();
         assertThat(last).isEqualTo(429);

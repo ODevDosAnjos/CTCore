@@ -3,6 +3,7 @@ package br.com.ctcore.student;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
+import br.com.ctcore.api.error.BatchIds;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
@@ -279,6 +280,10 @@ public class Enrollments {
 
     public record ClassInput(UUID primaryClassId, List<UUID> otherClassIds, String reason, String reasonText, UUID portalRequestId) {}
 
+    public record ClassBatchInput(List<UUID> studentIds, UUID classId, String reason, String reasonText) {}
+
+    public record ClassBatchResult(int changed, int unchanged) {}
+
     public record PlanInput(UUID planId, String reason, String reasonText, UUID portalRequestId) {}
 
     public record TransferInput(UUID unitId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, String reason, String reasonText) {}
@@ -320,6 +325,58 @@ public class Enrollments {
     private List<String> otherIds(UUID org, UUID rowId) {
         return jdbc.sql("select class_id::text from enrollment_modality_class where organization_id = :org and modality_row_id = :row order by 1")
                 .param("org", org).param("row", rowId).query(String.class).list();
+    }
+
+    /**
+     * RN-MAT-15 e RN-MAT-23 em lote (issue 799): muda só a turma principal de todos para uma turma da mesma unidade e modalidade; os outros horários ficam
+     * (sem repetir a nova principal). Tudo ou nada: a primeira falha aponta {@code studentIds[n]} com o nome e o motivo. Quem já está na turma é ignorado.
+     */
+    public ClassBatchResult changeClassBatch(AccountPrincipal who, ClassBatchInput in, String ip) {
+        students.requireAccess(who);
+        List<UUID> ids = BatchIds.require("studentIds", in == null ? null : in.studentIds());
+        if (in.classId() == null) throw new ApiValidationException("classId", "obrigatório");
+        Clean reason = Reasons.optional(Context.CHANGE_ENROLLMENT, in.reason(), in.reasonText());
+        return transactions.execute(() -> {
+            UUID org = who.organizationId();
+            var target = jdbc.sql("select unit_id, modality_id, status from training_class where organization_id = :org and id = :id").param("org", org)
+                    .param("id", in.classId()).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)})
+                    .optional().orElseThrow(Enrollments::missing);
+            UUID unit = (UUID) target[0], modality = (UUID) target[1];
+            requireManage(who, unit);
+            if (!"ACTIVE".equals(target[2])) throw new ApiValidationException("classId", "turma inativa");
+            // Travas na ordem do id: dois lotes que se cruzam não se esperam em círculo.
+            jdbc.sql("select id from student where organization_id = :org and id in (:ids) order by id for update").param("org", org).param("ids", ids)
+                    .query(UUID.class).list();
+            int changed = 0;
+            for (int n = 0; n < ids.size(); n++) {
+                UUID student = ids.get(n);
+                Students.Detail detail = students.detail(who, student);
+                String at = "studentIds[" + n + "]";
+                String name = jdbc.sql("select name from student where organization_id = :org and id = :id").param("org", org).param("id", student).query(String.class).single();
+                if (detail.anonymizedAt() != null) throw new ApiValidationException(at, name + ": cadastro anonimizado");
+                var row = jdbc.sql("select id, primary_class_id from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE' "
+                        + "and unit_id = :u and modality_id = :m order by id limit 1").param("org", org).param("s", student).param("u", unit).param("m", modality)
+                        .query((rs, k) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).optional()
+                        .orElseThrow(() -> new ApiValidationException(at, name + ": sem a modalidade ativa na unidade da turma"));
+                if (in.classId().equals(row[1])) continue;
+                try {
+                    requireAge(org, in.classId(), "classId", birthDate(org, student));
+                } catch (ApiStatusException ex) {
+                    throw new ApiValidationException(at, name + ": " + ex.fields.getFirst().message());
+                }
+                List<String> before = otherIds(org, row[0]);
+                List<String> after = before.stream().filter(o -> !o.equals(in.classId().toString())).toList();
+                jdbc.sql("update enrollment_modality set primary_class_id = :c where organization_id = :org and id = :id").param("c", in.classId())
+                        .param("org", org).param("id", row[0]).update();
+                jdbc.sql("delete from enrollment_modality_class where organization_id = :org and modality_row_id = :row and class_id = :c").param("org", org)
+                        .param("row", row[0]).param("c", in.classId()).update();
+                audit.record(AuditEntry.coded(actor(who), "student.class_changed", "student", student.toString(), unit,
+                        Map.of("modalityRowId", row[0].toString(), "primaryClassId", row[1].toString(), "otherClassIds", before),
+                        Map.of("modalityRowId", row[0].toString(), "primaryClassId", in.classId().toString(), "otherClassIds", after), reason, ip));
+                changed++;
+            }
+            return new ClassBatchResult(changed, ids.size() - changed);
+        });
     }
 
     /** RN-MAT-15 (R9): troca a turma principal e os outros horários; vale na hora. */

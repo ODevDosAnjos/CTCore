@@ -5,9 +5,11 @@ import type { AnnouncementDraft, AnnouncementTargets } from "./types";
 
 // Valor do destino enviado: CLASS:<turma>, MODALITY:<modalidade>:<unidade>, UNIT:<unidade> ou ORGANIZATION.
 export function draftTarget(value: string): Pick<AnnouncementDraft, "targetKind" | "classId" | "modalityId" | "unitId"> | null {
+  // STUDENTS:<unidade> (issue 799): os alunos marcados vão à parte, em `studentIds`.
   const [kind, a, b] = value.split(":");
   if (kind === "CLASS" && a) return { targetKind: "CLASS", classId: a };
   if (kind === "MODALITY" && a && b) return { targetKind: "MODALITY", modalityId: a, unitId: b };
+  if (kind === "STUDENTS" && a) return { targetKind: "STUDENTS", unitId: a };
   if (kind === "UNIT" && a) return { targetKind: "UNIT", unitId: a };
   return kind === "ORGANIZATION" ? { targetKind: "ORGANIZATION" } : null;
 }
