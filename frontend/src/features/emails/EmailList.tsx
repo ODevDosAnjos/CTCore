@@ -38,7 +38,7 @@ export function EmailList({ path }: { path: string }) {
   const fetchPage = useMemo(() => fetchEmails(path), [path]);
   const status = (e: EmailItem) => (
     <span className="flex flex-wrap gap-1.5">
-      <StatusBadge status={e.status === "SENT" ? "SENT" : "FAILED"} label={t(`emails.status.${e.status}`)} />
+      <StatusBadge status={e.status} label={t(`emails.status.${e.status}`)} />
       {e.emailProblem && <StatusBadge status="EMAIL_PROBLEM" label={t("emails.emailProblem")} />}
     </span>
   );

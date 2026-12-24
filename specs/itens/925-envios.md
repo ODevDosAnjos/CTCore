@@ -1,7 +1,7 @@
 # 925 — Envios: histórico dos e-mails enviados em Comunicados e na ficha do aluno
 
 Origem: issue #925. Branch: `item/925-envios`.
-Tempos: especificar 8 · construir 74 (só a etapa 2 e as correções, 2 rodadas de correção; a sessão da etapa 1 não anotou o tempo) · verificar 95 (regressão 90; 3 rodadas) · entregar 3
+Tempos: especificar 8 · construir 79 (só a etapa 2 e as correções, 3 rodadas de correção; a sessão da etapa 1 não anotou o tempo) · verificar 138 (regressão 128; 4 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -206,6 +206,35 @@ Achados:
 - sugestão, especificação, seção "Entrega" — diz "datas no fuso da unidade", mas D6 e o código usam `America/Sao_Paulo`; acertar o texto na descrição do PR.
 - As três sugestões da rodada 1 continuam opcionais.
 
+### Rodada 4 — OK — 24/12/2026, estado 6f80199b2dc93ce5b170fc93be4e485ae05abcbe
+
+Depois da correção do CI do PR 1104 (seção "Correção da entrega", no fim do arquivo). Desde a rodada 3, do item só mudaram `status-tone.ts` (`NOT_DELIVERED` com tom `danger`), `EmailList.tsx` (o selo usa a própria situação) e este arquivo; `ci.yml` e `README.md` vieram da base (#1101).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `EmailHistoryIT`, `InviteIT`, `MajorityNoticeJobIT`, `StudentGuardiansIT`, `CoordinationTransferIT`, `EnrollmentConclusionIT` |
+| CA2 | PASSOU | `EmailHistoryIT`, teste da aba, `status-tone.test.ts` |
+| CA3 | PASSOU | `EmailHistoryIT`, teste da aba; gravação de `announcement_id` mantida da rodada 1 |
+| CA4 | PASSOU | `EmailHistoryIT`, teste da aba |
+| CA5 | PASSOU | `EmailHistoryIT`, teste da aba |
+| CA6 | PASSOU | `EmailHistoryIT`, `StudentRecordPanel.test.tsx`, e2e da ficha |
+| CA7 | PASSOU | `EmailHistoryIT` (perfis, isolamento e RLS) |
+| CA8 | PASSOU | `EmailHistoryIT`, `EmailServiceIT` |
+| CA9 | PASSOU | `EmailHistoryIT` |
+| CA10 | PASSOU | teste da aba, `test:estrutura`, e2e dentro da moldura, visual. Segue o padrão de rotas e telas |
+
+Comandos:
+- `mvnw clean test`: 242 passaram. `verify` só com os 13 ITs da rodada 1: 108 passaram.
+- `lint`, `typecheck`, `build`: passaram. `test:estrutura`: 966 passaram.
+- `vitest related` (`AnnouncementsPage`, `EmailList`, `StudentRecordPanel` e os dois testes): 1736 passaram. `vitest run status-tone badge src/components/query src/i18n`: 82 passaram.
+- `npm run e2e:full -- comunicados ficha.spec`: 9 passaram.
+- Visual, sem `--update-snapshots`: `-g "comunicad|aluno-|ficha-aluno (1440|390)"`, 124 passaram.
+- `bash infra/scripts/numeracao.sh`: sem repetição.
+
+CI do PR 1104 no commit 413da8c0 (antes desta correção): no job `frontend` falharam 2 testes, `status-tone.test.ts` (corrigido) e `PortalStates.test.tsx` 403 (#1102, aberta, fora do item), e o `ci-gate` reprovou por isso. `backend`, `e2e`, `visual` (1/2 e 2/2), `security` e imagens passaram. O check `Vercel – ctcore-site` falhou por limite de publicações da hospedagem.
+
+Instáveis: nenhum nesta rodada. Achados obrigatórios: nenhum. As sugestões das rodadas 1 e 3 continuam opcionais.
+
 ## Entrega
 
 - O que muda: histórico de e-mails da organização. Convite, desligamento de responsável, maioridade e transferência de coordenação passam a gravar a organização; a limpeza guarda 12 meses para e-mail de organização e 30 dias para e-mail de conta; `email_message` ganha RLS; `GET /api/v1/emails` e `GET /api/v1/students/{id}/emails`; aba "Envios" em Comunicados e na ficha do aluno (só gestão); anonimizar o aluno apaga o histórico dele e dos responsáveis sem outro aluno; seed `40-envios.sql`.
@@ -214,3 +243,12 @@ Achados:
 - Desvios: os da seção "Construção".
 - Limitações: a ligação ao aluno usa o endereço atual (D4); "Lido no portal" só vale para comunicado.
 - Regressão: a local fica para o CI do PR, pela regra "Quem roda o quê". A base `origin/dev` avançou (`ec50efe6`, #1011; depois `75b23338`, #1101); a branch recebe `origin/dev` por merge na entrega, sem rebase, e o CI do PR roda sobre essa mesclagem.
+
+### Correção da entrega
+
+Rodada 3 de correção. Causa: produto (CI do PR 1104).
+
+CI pegou o que o local não pegou: `status-tone.test.ts` (toda situação do `pt-BR.json` tem tom); o `vitest related` não o alcança, porque ele só importa o `pt-BR.json` e o `status-tone.ts`.
+
+- `NOT_DELIVERED` sem tom — arquivos: `frontend/src/components/ui/status-tone.ts` (tom `danger`, o mesmo de `FAILED`), `frontend/src/features/emails/EmailList.tsx` (o selo usa a própria situação; visual sem mudança) — prova: `npx vitest run` de `status-tone.test.ts`, `badge`, `AnnouncementsPage.test.tsx` e `StudentRecordPanel.test.tsx` → 70 passaram; `npm run lint`, `npm run typecheck` e `npm run test:estrutura` (966) passaram.
+- `PortalStates.test.tsx`, "/conta?aba=meus-dados › sem permissão no 403": teste instável já conhecido (#1102, aberta); o item não toca a tela. Local: 3 execuções, todas passaram. Sem mudança de código; vale rodar o CI de novo.
