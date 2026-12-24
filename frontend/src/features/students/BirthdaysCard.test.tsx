@@ -35,7 +35,7 @@ function setup(role: Role, birthdays: () => Response | Promise<Response>) {
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as "COORDINATOR") })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [{ id: "u1", name: "Centro", shortName: "centro" }] })),
-    http.get("/api/v1/home/administrator", () => HttpResponse.json({ activeStudents: 1, receivedCents: 0, overdueCents: 0, overdueCount: 0, units: [{ id: "u1", name: "Centro" }], lessonsToday: [] })),
+    http.get("/api/v1/home/administrator", () => HttpResponse.json({ receivedTodayCents: 0, receivedTodayCount: 0, dueTodayCents: 0, dueTodayCount: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, units: [{ id: "u1", name: "Centro", overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 }], lessonsToday: [] })),
     // Sem caso de pagamento no Início (issue 922): o único erro na tela é o do cartão testado.
     http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })),
     http.get("/api/v1/students/birthdays", birthdays),
@@ -51,42 +51,34 @@ function setup(role: Role, birthdays: () => Response | Promise<Response>) {
   );
 }
 
-describe("cartão Aniversariantes de hoje (RF-ALU-06)", () => {
+describe("linha de aniversariantes (RF-ALU-06)", () => {
   beforeEach(() => localStorage.clear());
 
-  it("CA7: nome, idade e faixa; sem botão de conversa (RNF-42)", async () => {
+  it("CA7: nomes e idades numa linha; sem botão de conversa (RNF-42)", async () => {
     setup("ADMINISTRATOR", () => HttpResponse.json([adult, minor]));
-    expect(await screen.findByText("Ana Souza")).toBeInTheDocument();
-    expect(screen.getAllByText("35 anos · Adulto")).toHaveLength(1);
-    expect(screen.getAllByText("AS")).toHaveLength(1);
+    expect(await screen.findByText("Aniversariantes de hoje: Ana Souza (35 anos), Pedro Lima (10 anos)")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
   });
 
-  it("CA8: Professor vê a linha (issue 955); Coordenador não vê o cartão", async () => {
+  it("CA8: Professor vê a linha (issue 955); Coordenador não vê", async () => {
     const { unmount } = setup("TEACHER", () => HttpResponse.json([minor]));
     expect(await screen.findByText("Aniversariantes de hoje: Pedro Lima (10 anos)")).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", () => HttpResponse.json([]));
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("heading", { name: /^Aniversariantes de Hoje$/i })).toBeNull();
+    expect(screen.queryByText(/Aniversariantes de hoje/)).toBeNull();
   });
 
-  it("CA9: erro com Tentar de novo, vazio e sem permissão", async () => {
+  it("CA7: sem aniversariante não há nada; erro mostra Tentar de novo sem derrubar a tela", async () => {
     const user = userEvent.setup();
     let fail = true;
-    const { unmount } = setup("ADMINISTRATOR", () => (fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json([])));
-    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
+    setup("ADMINISTRATOR", () => (fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json([])));
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
+    expect(screen.getByText("Recebido Hoje")).toBeInTheDocument();
     fail = false;
-    await user.click(screen.getByRole("button", { name: /^Tentar de Novo$/i }));
-    expect(await screen.findByText("Ninguém Faz Aniversário Hoje")).toBeInTheDocument();
-    unmount();
-    setup("ADMINISTRATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
-  });
-
-  it("CA9: mostra o carregamento enquanto espera", async () => {
-    setup("ADMINISTRATOR", () => new Promise<Response>(() => undefined));
-    await waitFor(() => expect(screen.getAllByText("Carregando…").length).toBeGreaterThan(0));
+    await user.click(retry);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Tentar de Novo$/i })).toBeNull());
+    expect(screen.queryByText(/Aniversariantes de hoje/)).toBeNull();
   });
 
   it.each([
@@ -96,7 +88,7 @@ describe("cartão Aniversariantes de hoje (RF-ALU-06)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     setup("ADMINISTRATOR", () => HttpResponse.json([adult, minor]));
-    await screen.findByText("Pedro Lima");
+    await screen.findByText(/Pedro Lima/);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Section } from "@/components/Card";
 import { DataTable, type Column } from "@/components/query/DataTable";
@@ -9,6 +9,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import type { GenerationPreview } from "@/features/charges/types";
 import { useResource } from "@/features/students/useStudentRecord";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { AttentionList, attentionGroups, GROUPS } from "@/features/home/AttentionList";
 import { PaymentCases } from "@/features/home/PaymentCases";
 import { DEFAULT_TZ, formatCurrency, formatDate, relativeDay } from "@/lib/format";
 import { hrefOf } from "@/routes";
@@ -56,18 +57,6 @@ export interface CoordinatorHomeDeletionRequest {
 const LINK = "inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const NOTE_LINK = "inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-// R2: os grupos de "Precisa de atenção", com a contagem por unidade e a lista filtrada que resolve.
-const GROUPS = [
-  { key: "overdue", count: "overdueCount", screen: "overdue", query: "" },
-  { key: "dueToday", count: "dueTodayCount", screen: "collections", query: "?quick=DUE_TODAY" },
-  { key: "proofs", count: "pendingProofs", screen: "paymentProofs", query: "" },
-  { key: "blocking", count: "blockingSoonCount", screen: "overdue", query: "?faixa=BLOCKING_SOON" },
-  { key: "requests", count: "openRequests", screen: "requests", query: "" },
-  { key: "termPending", count: "termPendingCount", screen: "students", query: "?seal=TERM_PENDING&status=ACTIVE" },
-  { key: "incomplete", count: "incompleteCount", screen: "students", query: "?seal=INCOMPLETE_REGISTRATION&status=ACTIVE" },
-  { key: "emailProblem", count: "emailProblemCount", screen: "students", query: "?seal=EMAIL_PROBLEM&status=ACTIVE" },
-] as const;
-
 const monthName = (year: number, month: number) => new Date(Date.UTC(year, month - 1, 15)).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
 
 // D4: "o mesmo dia" do mês anterior (31/03 compara até 28/02), na data do fuso padrão.
@@ -91,7 +80,6 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
   const firstName = (state.status === "ready" ? (state.session.account.name ?? "") : "").trim().split(" ")[0];
   const { unitId, all } = useSelectedUnit();
   const scope = useUnitScope();
-  const navigate = useNavigate();
   const query = unitId ? `?unitId=${unitId}` : "";
   const home = useResource<CoordinatorHomeData>(scope.status === "ready" ? `/home/coordinator${query}` : null);
   // D8: o "Previsto" é a própria prévia da geração, para os números serem os da tela de destino.
@@ -103,12 +91,6 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
     preview.reload();
   };
 
-  // O atalho escolhe a unidade (ou "Todas") no topo e abre a lista filtrada que resolve (D4).
-  const go = (id: string, href: string) => {
-    scope.select(id);
-    navigate(href);
-  };
-
   let body;
   const statuses = [home.status, preview.status];
   if (scope.status === "forbidden" || statuses.includes("forbidden")) body = <ForbiddenState variant="card" />;
@@ -118,45 +100,11 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
   else if (data.units.length === 0) body = <EmptyState variant="card" title={t("home.coordinator.empty")} text={t("home.coordinator.emptyText")} />;
   else {
     const byUnit = all && data.units.length > 1;
-    // Os selos contam alunos, e o mesmo aluno aparece em mais de uma unidade: o total vem do servidor, não da soma.
-    const distinct: Partial<Record<(typeof GROUPS)[number]["count"], number>> = {
+    const groups = attentionGroups(data.units, {
       termPendingCount: data.termPendingCount,
       incompleteCount: data.incompleteCount,
       emailProblemCount: data.emailProblemCount,
-    };
-    const groups = GROUPS.map((g) => ({
-      ...g,
-      href: `${hrefOf(g.screen)}${g.query}`,
-      total: distinct[g.count] ?? data.units.reduce((n, u) => n + u[g.count], 0),
-    })).filter((g) => g.total > 0);
-    const attention = groups.length > 0 && (
-      <ul className="flex flex-col divide-y divide-border">
-        {groups.map((g) => {
-          const label = t(`home.coordinator.attention.${g.key}`);
-          return (
-            <li key={g.key} className="flex flex-col gap-x-4 py-1 sm:flex-row sm:items-center sm:justify-between">
-              <span className="flex items-center gap-2">
-                <span>{label}</span>
-                <button type="button" className={`${LINK} justify-center`} aria-label={t("home.coordinator.attention.total", { group: label, value: g.total })} onClick={() => navigate(g.href)}>
-                  {g.total}
-                </button>
-              </span>
-              {byUnit && (
-                <span className="flex flex-wrap gap-x-4">
-                  {data.units
-                    .filter((u) => u[g.count] > 0)
-                    .map((u) => (
-                      <button key={u.id} type="button" className={LINK} aria-label={t("home.coordinator.attention.unit", { group: label, unit: u.name, value: u[g.count] })} onClick={() => go(u.id, g.href)}>
-                        {t("home.coordinator.perUnit", { name: u.name, value: u[g.count] })}
-                      </button>
-                    ))}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    );
+    });
 
     const previous = previousPeriod(now());
     const delta = data.receivedPreviousCents > 0 ? Math.round(((data.receivedCents - data.receivedPreviousCents) * 100) / data.receivedPreviousCents) : null;
@@ -196,7 +144,7 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
     body = (
       <>
         <PaymentCases showUnit onResolved={home.reload}>
-          {attention || undefined}
+          {groups.length > 0 ? <AttentionList groups={groups} units={data.units} byUnit={byUnit} /> : undefined}
         </PaymentCases>
         {data.deletionRequests.length > 0 && (
           <Section title={t("home.coordinator.deletion.title")} heading="h2">

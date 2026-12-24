@@ -50,15 +50,16 @@
     "administrator": {
       "greeting": "Olá, {{name}}",
       "greetingNoName": "Olá",
-      "activeStudents": "Alunos Ativos",
-      "received": "Recebido no Mês",
-      "receivedLink": "Ver Recebimentos",
-      "overdue": "Em Atraso",
-      "overdueCount_one": "{{count}} cobrança",
-      "overdueCount_other": "{{count}} cobranças",
-      "overdueNone": "nenhuma cobrança",
+      "received": "Recebido Hoje",
+      "receivedCount_one": "{{count}} pagamento",
+      "receivedCount_other": "{{count}} pagamentos",
+      "dueToday": "Vencem Hoje",
+      "dueTodayCount_one": "{{count}} mensalidade",
+      "dueTodayCount_other": "{{count}} mensalidades",
+      "lessonsCount": "Aulas Hoje",
+      "nextLesson": "A próxima começa às {{time}}",
       "lessons": "Aulas de Hoje",
-      "noLessons": "Nenhuma aula hoje.",
+      "openAgenda": "Abrir Agenda",
       "students": "Alunos: {{count}}",
       "empty": "Nenhuma unidade ativa",
       "emptyText": "Quando houver uma unidade ativa, o resumo dela aparece aqui."
@@ -84,23 +85,10 @@
       "forecast": "Previsto para 1º de {{month}}",
       "forecastCount_one": "{{count}} mensalidade",
       "forecastCount_other": "{{count}} mensalidades",
-      "perUnit": "{{name}}: {{value}}",
       "byUnit": "Por Unidade",
       "unit": "Unidade",
       "pendings": "Pendências",
       "openPendings": "Pendências da {{unit}}: {{value}}",
-      "attention": {
-        "total": "{{group}}: {{value}}",
-        "unit": "{{group}}, {{unit}}: {{value}}",
-        "overdue": "Cobranças em atraso",
-        "dueToday": "Vencimentos de hoje",
-        "proofs": "Comprovantes em conferência",
-        "blocking": "Bloqueios nos próximos 5 dias",
-        "requests": "Pedidos do portal",
-        "termPending": "Termos pendentes",
-        "incomplete": "Cadastros incompletos",
-        "emailProblem": "E-mails com problema"
-      },
       "empty": "Nenhuma unidade ativa",
       "emptyText": "Quando houver uma unidade ativa, o resumo dela aparece aqui.",
       "deletion": {
@@ -112,6 +100,19 @@
         "late_one": "prazo vencido há {{count}} dia",
         "late_other": "prazo vencido há {{count}} dias"
       }
+    },
+    "attention": {
+      "total": "{{group}}: {{value}}",
+      "unit": "{{group}}, {{unit}}: {{value}}",
+      "overdue": "Cobranças em atraso",
+      "dueToday": "Vencimentos de hoje",
+      "proofs": "Comprovantes em conferência",
+      "blocking": "Bloqueios nos próximos 5 dias",
+      "requests": "Pedidos do portal",
+      "termPending": "Termos pendentes",
+      "incomplete": "Cadastros incompletos",
+      "emailProblem": "E-mails com problema",
+      "perUnit": "{{name}}: {{value}}"
     }
   },
   "signup": {
@@ -958,9 +959,6 @@
     }
   },
   "birthdays": {
-    "title": "Aniversariantes de Hoje",
-    "empty": "Ninguém Faz Aniversário Hoje",
-    "emptyText": "Quando alguém fizer aniversário, aparece aqui com a mensagem de parabéns pronta.",
     "messageStudent": "Parabéns, {{name}}! A equipe da unidade {{unit, unit}} deseja a você um feliz aniversário!",
     "messageGuardian": "Olá, {{contact}}! Hoje é aniversário de {{name}}. A equipe da unidade {{unit, unit}} deseja um feliz aniversário a {{name}}!"
   },

@@ -26,6 +26,7 @@ const lesson = (over: Partial<AdministratorHomeLesson>): AdministratorHomeLesson
   startsAt: "19:00",
   endsAt: "20:00",
   cancelled: false,
+  status: "SCHEDULED",
   class: { id: "c1", name: "Judô Adulto" },
   title: null,
   unit: { id: A, name: "Barra" },
@@ -34,19 +35,23 @@ const lesson = (over: Partial<AdministratorHomeLesson>): AdministratorHomeLesson
   activeStudents: 12,
   ...over,
 });
+const unit = (id: string, name: string, over: Partial<AdministratorHomeData["units"][number]> = {}) => ({
+  id, name, overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, ...over,
+});
 const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData => ({
-  activeStudents: 190,
-  receivedCents: 2757000,
-  overdueCents: 385500,
-  overdueCount: 23,
-  units: [
-    { id: A, name: "Barra" },
-    { id: B, name: "Tijuca" },
-  ],
+  receivedTodayCents: 54000,
+  receivedTodayCount: 3,
+  dueTodayCents: 80000,
+  dueTodayCount: 4,
+  termPendingCount: 0,
+  incompleteCount: 1,
+  emailProblemCount: 0,
+  units: [unit(A, "Barra", { overdueCount: 17, pendingProofs: 2, blockingSoonCount: 1, incompleteCount: 1 }), unit(B, "Tijuca", { overdueCount: 6, openRequests: 2, incompleteCount: 1 })],
   lessonsToday: [
-    lesson({ id: "x1", startsAt: "08:00", cancelled: true, class: { id: "c2", name: "Judô Kids" }, unit: { id: B, name: "Tijuca" } }),
-    lesson({ id: "x2", startsAt: "12:00", class: null, title: "Seminário", activeStudents: 0 }),
-    lesson({ id: "x3", startsAt: "19:00" }),
+    lesson({ id: "x1", startsAt: "08:00", cancelled: true, status: "CANCELLED", class: { id: "c2", name: "Judô Kids" }, unit: { id: B, name: "Tijuca" } }),
+    lesson({ id: "x2", startsAt: "12:00", status: "COMPLETED", class: null, title: "Seminário", activeStudents: 0 }),
+    lesson({ id: "x3", startsAt: "22:00", status: "IN_PROGRESS" }),
+    lesson({ id: "x4", startsAt: "23:00", class: { id: "c3", name: "Judô Noite" } }),
   ],
   ...over,
 });
@@ -65,11 +70,7 @@ function Where() {
 
 const calls: string[] = [];
 const coordinatorCalls: string[] = [];
-function setup(
-  role = "ADMINISTRATOR",
-  home: (url: URL) => Response | Promise<Response> = () => HttpResponse.json(view()),
-  permissions: Record<string, string> = {},
-) {
+function setup(role = "ADMINISTRATOR", home: (url: URL) => Response | Promise<Response> = () => HttpResponse.json(view())) {
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls.length = 0;
   coordinatorCalls.length = 0;
@@ -77,7 +78,7 @@ function setup(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...permissions } })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: reachable })),
     http.get("/api/v1/home/administrator", ({ request }) => {
       const url = new URL(request.url);
@@ -88,10 +89,7 @@ function setup(
       coordinatorCalls.push(new URL(request.url).search);
       return HttpResponse.json({ activeStudents: 0, receivedCents: 0, receivableCents: 0, overdueCents: 0, overdueCount: 0, units: [] });
     }),
-    http.get("/api/v1/announcements/templates", () =>
-      HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "Cancelada." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra." } } }),
-    ),
-    http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, channels: ["PORTAL"] })),
+    http.get("/api/v1/students/birthdays", () => HttpResponse.json([{ id: "s1", name: "Ana Souza", photoUrl: null, age: 35, ageRange: null, registeredUnit: { id: A, name: "Barra" } }])),
   );
   return render(
     <ThemeProvider>
@@ -117,78 +115,104 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("AdministratorHomePage (RF-INI-02)", () => {
-  it("CA1, CA7, CA9: saudação, data, aniversariantes e nada de sprint futura", async () => {
+  it("CA7, CA9: saudação, data, ordem da tela e aniversariantes numa linha", async () => {
     setup();
     await ready();
     expect(screen.getByRole("heading", { name: /^Olá, Marcos$/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByText("quarta-feira, 11 de novembro")).toBeInTheDocument();
-    expect(screen.queryByText("Bem-vindo ao ctcore")).not.toBeInTheDocument();
     expect(calls).toHaveLength(1);
-    expect(await screen.findByText("Aniversariantes", { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText("Aniversariantes de hoje: Ana Souza (35 anos)")).toBeInTheDocument();
     const text = screen.getByRole("main").textContent ?? "";
-    for (const absent of ["Primeiros passos", "Experimentais", "Assinatura", "Em breve"]) expect(text).not.toContain(absent);
+    const at = ["Precisa de Atenção", "Recebido Hoje", "Vencem Hoje", "Aulas Hoje", "Aulas de Hoje", "Aniversariantes de hoje"].map((s) => text.indexOf(s));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(at).not.toContain(-1);
+    for (const absent of ["Alunos Ativos", "Recebido no Mês", "Em Atraso", "Primeiros passos", "Experimentais"]) expect(text).not.toContain(absent);
   });
 
-  it("CA6: os três números e os atalhos de Recebido no mês e Em atraso", async () => {
+  it("CA4: grupos com contagem, sem os zerados e sem vencimentos de hoje; total abre a lista filtrada", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    expect(within(stat("Alunos Ativos")).getByText("190")).toBeInTheDocument();
-    expect(within(stat("Recebido no Mês")).getByText(/R\$\s27\.570,00/)).toBeInTheDocument();
-    expect(within(stat("Em Atraso")).getByText(/R\$\s3\.855,00/)).toBeInTheDocument();
-    expect(within(stat("Em Atraso")).getByRole("link", { name: /^23 cobranças$/i })).toHaveAttribute("href", "/cobrancas/atrasados");
-    await user.click(within(stat("Recebido no Mês")).getByRole("link"));
-    expect(screen.getByTestId("where")).toHaveTextContent("/cobrancas/recebimentos");
+    const card = within(screen.getByRole("region", { name: "Precisa de Atenção" }));
+    expect(card.queryByText("Vencimentos de hoje")).toBeNull();
+    expect(card.queryByText("Termos pendentes")).toBeNull();
+    // Aluno nas duas unidades: o total vem do servidor, não da soma.
+    expect(card.getByRole("button", { name: "Cadastros incompletos: 1" })).toBeInTheDocument();
+    expect(card.getByRole("button", { name: "Cobranças em atraso: 23" })).toBeInTheDocument();
+    await user.click(card.getByRole("button", { name: "Bloqueios nos próximos 5 dias: 1" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/cobrancas/atrasados?faixa=BLOCKING_SOON");
   });
 
-  it("CA6: atraso zero não é link", async () => {
-    setup("ADMINISTRATOR", () => HttpResponse.json(view({ overdueCount: 0, overdueCents: 0 })));
+  it("CA4: o número da unidade muda o menu e abre a lista", async () => {
+    const user = userEvent.setup();
+    setup();
     await ready();
-    expect(within(stat("Em Atraso")).queryByRole("link")).toBeNull();
-    expect(within(stat("Em Atraso")).getByText("nenhuma cobrança")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pedidos do portal, Tijuca: 2" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/pedidos");
+    expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(B);
   });
 
-  it("CA4: aulas na ordem do servidor, selo Cancelada e nome da unidade com mais de uma unidade", async () => {
+  it("CA4: com uma unidade não há números por unidade; sem grupo nem caso, o cartão não aparece", async () => {
+    server.use(http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })));
+    const first = setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra", { overdueCount: 3 })], incompleteCount: 0 })));
+    await ready();
+    expect(screen.getByRole("button", { name: "Cobranças em atraso: 3" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /, Barra: / })).toBeNull();
+    first.unmount();
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra")], incompleteCount: 0 })));
+    await ready();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Precisa de Atenção" })).not.toBeInTheDocument());
+  });
+
+  it("R4, R5: recebido hoje leva a Recebimentos e vencem hoje à lista filtrada", async () => {
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    expect(within(stat("Recebido Hoje")).getByText(/R\$\s540,00/)).toBeInTheDocument();
+    expect(within(stat("Recebido Hoje")).getByRole("link", { name: "3 pagamentos" })).toHaveAttribute("href", "/cobrancas/recebimentos");
+    expect(within(stat("Vencem Hoje")).getByText(/R\$\s800,00/)).toBeInTheDocument();
+    await user.click(within(stat("Vencem Hoje")).getByRole("link", { name: "4 mensalidades" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/cobrancas?quick=DUE_TODAY&type=MONTHLY");
+  });
+
+  it("CA5: situações, contagem sem a cancelada, próxima aula e Abrir Agenda, sem Avisar Turma", async () => {
+    const user = userEvent.setup();
     setup();
     await ready();
     const items = within(screen.getByRole("region", { name: /^Aulas de hoje$/i })).getAllByRole("listitem");
-    expect(items.map((i) => i.textContent?.slice(0, 5))).toEqual(["08:00", "12:00", "19:00"]);
-    expect(within(row("Judô Kids")).getByText("Cancelada")).toBeInTheDocument();
+    expect(items.map((i) => i.textContent?.slice(0, 5))).toEqual(["08:00", "12:00", "22:00", "23:00"]);
+    for (const [name, status] of [["Judô Kids", "Cancelada"], ["Seminário", "Concluída"], ["Judô Adulto", "Em Andamento"], ["Judô Noite", "Agendada"]]) {
+      expect(within(row(name)).getByText(status)).toBeInTheDocument();
+    }
     expect(within(row("Judô Kids")).getByText("Tijuca")).toBeInTheDocument();
     expect(within(row("Seminário")).getByText("Alunos: 0")).toBeInTheDocument();
-    expect(within(row("Judô Adulto")).getByText("Alunos: 12")).toBeInTheDocument();
     expect(within(row("Judô Adulto")).getByText("Ana Souza")).toBeInTheDocument();
+    expect(within(stat("Aulas Hoje")).getByText("3")).toBeInTheDocument();
+    expect(within(stat("Aulas Hoje")).getByText("A próxima começa às 23:00")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Avisar Turma/i })).toBeNull();
+    await user.click(screen.getByRole("link", { name: "Abrir Agenda" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/agenda");
   });
 
-  it("CA8: com uma unidade escolhida, a chamada leva unitId e a aula não traz o nome da unidade", async () => {
+  it("CA5: sem aula a iniciar, sem a nota da próxima", async () => {
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ lessonsToday: [lesson({ status: "COMPLETED" })] })));
+    await ready();
+    expect(screen.queryByText(/A próxima começa/)).toBeNull();
+  });
+
+  it("CA6: sem aula hoje não há cartão nem quadro de aulas", async () => {
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ lessonsToday: [] })));
+    expect(await screen.findByText("Recebido Hoje")).toBeInTheDocument();
+    expect(screen.queryByText("Aulas Hoje")).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Aulas de hoje$/i })).toBeNull();
+  });
+
+  it("com uma unidade escolhida, a chamada leva unitId e a aula não traz o nome da unidade", async () => {
     localStorage.setItem("ctcore.unitScope.l1", A);
-    setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [{ id: A, name: "Barra" }], lessonsToday: [lesson({})] })));
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra")], lessonsToday: [lesson({})] })));
     await ready();
     expect(calls).toEqual([`?unitId=${A}`]);
     expect(within(row("Judô Adulto")).queryByText("Barra")).toBeNull();
-  });
-
-  it("CA5: Avisar turma abre o comunicado da turma, da aula cancelada e da avulsa", async () => {
-    const user = userEvent.setup();
-    setup();
-    await ready();
-    await user.click(within(row("Judô Adulto")).getByRole("button", { name: /^Avisar Turma$/i }));
-    let dialog = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
-    expect(await within(dialog).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("GENERAL");
-    await user.click(within(dialog).getByRole("button", { name: /^Fechar$/i }));
-    await user.click(within(row("Judô Kids")).getByRole("button", { name: /^Avisar Turma$/i }));
-    dialog = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
-    expect(await within(dialog).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("CANCELED_CLASS");
-    await user.click(within(dialog).getByRole("button", { name: /^Fechar$/i }));
-    await user.click(within(row("Seminário")).getByRole("button", { name: /^Avisar Turma$/i }));
-    dialog = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
-    expect(await within(dialog).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
-  });
-
-  it("CA5: sem a permissão de avisos, o botão não aparece", async () => {
-    setup("ADMINISTRATOR", undefined, { ANNOUNCEMENTS: "NONE" });
-    await ready();
-    expect(screen.queryByRole("button", { name: /^Avisar Turma$/i })).toBeNull();
   });
 
   it("CA1: Coordenador e Professor não chamam a rota nova", async () => {
@@ -232,12 +256,6 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
-  it("sem aulas hoje, o quadro avisa", async () => {
-    setup("ADMINISTRATOR", () => HttpResponse.json(view({ lessonsToday: [] })));
-    await ready();
-    expect(screen.getByText("Nenhuma aula hoje.")).toBeInTheDocument();
-  });
-
   it.each([
     ["claro", false],
     ["escuro", true],
@@ -267,9 +285,10 @@ describe("Precisa de Atenção (RN-PAG-19)", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    setup();
+    // Sem grupo de atenção, o cartão some junto com o último caso.
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra")], incompleteCount: 0 })));
     const region = await card();
-    expect(within(region).getByText("Pagamento em Duplicidade")).toBeInTheDocument();
+    expect(await within(region).findByText("Pagamento em Duplicidade")).toBeInTheDocument();
     expect(within(region).getByText("Pagamento sem Baixa")).toBeInTheDocument();
     // R7: com duas ações, abrir a cobrança fica no "⋯"; com uma só, fica visível.
     expect(within(region).queryByRole("link", { name: "Abrir Cobrança de Ana Souza" })).not.toBeInTheDocument();
@@ -294,14 +313,15 @@ describe("Precisa de Atenção (RN-PAG-19)", () => {
   it("CA9: erro mostra tentar de novo; sem permissão ou sem caso, o cartão não aparece", async () => {
     server.use(http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({}, { status: 500 })));
     const first = setup();
-    expect(within(await card()).getByRole("button", { name: /tentar/i })).toBeInTheDocument();
+    expect(await within(await card()).findByRole("button", { name: /tentar/i })).toBeInTheDocument();
     first.unmount();
     for (const answer of [HttpResponse.json({ items: [] }), HttpResponse.json({}, { status: 403 })]) {
       server.use(http.get("/api/v1/billing/payment-cases", () => answer.clone()));
-      const view = setup();
+      // Sem grupo de atenção, o cartão depende só dos casos.
+      const screenOf = setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra")], incompleteCount: 0 })));
       await ready();
       await waitFor(() => expect(screen.queryByRole("region", { name: "Precisa de Atenção" })).not.toBeInTheDocument());
-      view.unmount();
+      screenOf.unmount();
     }
   });
 });

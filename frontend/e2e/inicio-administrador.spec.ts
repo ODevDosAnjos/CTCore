@@ -11,22 +11,21 @@ async function login(page: Page) {
   await expect(page.getByRole("heading", { name: /^Olá/, level: 1 })).toBeVisible();
 }
 
-test("@critical Início do Administrador: resumo na moldura, Em atraso abre os atrasados e Avisar turma abre o comunicado", async ({ page }) => {
+test("@critical Início do Administrador: na moldura, o número abre a lista filtrada e Abrir Agenda leva à Agenda", async ({ page }) => {
   await login(page);
   // RNF-56: dentro da moldura da gestão.
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
-  await expect(page.getByText("Bem-vindo ao ctcore")).toHaveCount(0);
-  for (const label of ["Alunos Ativos", "Recebido no Mês", "Em Atraso"]) await expect(page.getByText(label, { exact: true })).toBeVisible();
+  for (const label of ["Recebido Hoje", "Vencem Hoje", "Aulas Hoje"]) await expect(page.getByText(label, { exact: true })).toBeVisible();
   const lessons = page.getByRole("region", { name: "Aulas de Hoje" });
   await expect(lessons.getByText("Jiu-Jitsu Adulto")).toBeVisible();
 
-  await lessons.getByRole("button", { name: "Avisar Turma" }).first().click();
-  await expect(page.getByRole("dialog", { name: "Avisar Turma" })).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  await page.getByRole("link", { name: /cobranças$/ }).click();
+  await page.getByRole("button", { name: "Cobranças em atraso: 17" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+
+  await page.goBack();
+  await lessons.getByRole("link", { name: "Abrir Agenda" }).click();
+  await expect(page).toHaveURL(/\/agenda$/);
 });
 
 for (const width of [360, 1440]) {

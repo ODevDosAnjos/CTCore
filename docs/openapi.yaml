@@ -568,11 +568,12 @@ paths:
     get:
       summary: Início do Administrador (RF-INI-02). Só o Administrador.
       description: |
-        Só leitura, sem auditoria. Resumo das unidades ativas do vínculo do Administrador (só a de `unitId`, quando dado): alunos ativos
-        (aluno distinto com ao menos uma modalidade ativa), pagamentos confirmados no mês corrente no fuso de cada unidade (`receivedCents`),
-        cobranças em atraso de qualquer mês (`overdueCents`, `overdueCount`) e as aulas do dia corrente no fuso de cada unidade
-        (`lessonsToday`, em ordem de horário e depois nome da unidade; canceladas e já concluídas entram). Valores em centavos.
-        Coordenador, Professor e portal recebem 403; `unitId` que não é unidade ativa do vínculo, 404.
+        Só leitura, sem auditoria. Resumo das unidades ativas do vínculo do Administrador (só a de `unitId`, quando dado): pagamentos confirmados
+        hoje (`receivedTodayCents`, `receivedTodayCount`), mensalidades (`MONTHLY`) em aberto que vencem hoje (`dueTodayCents`, `dueTodayCount`,
+        como o `total` de `GET /billing/charges?quick=DUE_TODAY&type=MONTHLY`), o que pede ação por unidade (`units`, contagens como as das listas de
+        destino; `termPendingCount`, `incompleteCount` e `emailProblemCount` são o `total` de `GET /students` ativos com o selo) e as aulas do dia
+        (`lessonsToday`, em ordem de horário e depois nome da unidade; canceladas e já concluídas entram). Hoje é o dia no fuso de cada unidade.
+        Valores em centavos. Coordenador, Professor e portal recebem 403; `unitId` que não é unidade ativa do vínculo, 404.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -6801,23 +6802,40 @@ components:
         emailProblemCount: { type: integer, minimum: 0 }
     AdministratorHome:
       type: object
-      required: [activeStudents, receivedCents, overdueCents, overdueCount, units, lessonsToday]
+      required: [receivedTodayCents, receivedTodayCount, dueTodayCents, dueTodayCount, termPendingCount, incompleteCount, emailProblemCount, units, lessonsToday]
       properties:
-        activeStudents: { type: integer, minimum: 0, description: Alunos distintos com ao menos uma modalidade ativa nas unidades. }
-        receivedCents: { type: integer, format: int64, minimum: 0 }
-        overdueCents: { type: integer, format: int64, minimum: 0 }
-        overdueCount: { type: integer, minimum: 0 }
-        units: { type: array, items: { $ref: '#/components/schemas/ClassRef' }, description: Unidades ativas do alcance depois do filtro. }
+        receivedTodayCents: { type: integer, format: int64, minimum: 0 }
+        receivedTodayCount: { type: integer, minimum: 0 }
+        dueTodayCents: { type: integer, format: int64, minimum: 0 }
+        dueTodayCount: { type: integer, minimum: 0 }
+        termPendingCount: { type: integer, minimum: 0, description: 'Alunos ativos distintos das unidades com termo pendente (o total da lista; não é a soma das unidades).' }
+        incompleteCount: { type: integer, minimum: 0, description: 'Idem, com cadastro incompleto.' }
+        emailProblemCount: { type: integer, minimum: 0, description: 'Idem, com e-mail com problema.' }
+        units: { type: array, items: { $ref: '#/components/schemas/AdministratorHomeUnit' }, description: Unidades ativas do alcance depois do filtro. }
         lessonsToday: { type: array, items: { $ref: '#/components/schemas/AdministratorHomeLesson' } }
+    AdministratorHomeUnit:
+      type: object
+      required: [id, name, overdueCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        overdueCount: { type: integer, minimum: 0 }
+        pendingProofs: { type: integer, minimum: 0 }
+        blockingSoonCount: { type: integer, minimum: 0 }
+        openRequests: { type: integer, minimum: 0 }
+        termPendingCount: { type: integer, minimum: 0 }
+        incompleteCount: { type: integer, minimum: 0 }
+        emailProblemCount: { type: integer, minimum: 0 }
     AdministratorHomeLesson:
       type: object
-      required: [id, date, startsAt, endsAt, cancelled, class, title, unit, modality, teacher, activeStudents]
+      required: [id, date, startsAt, endsAt, cancelled, status, class, title, unit, modality, teacher, activeStudents]
       properties:
         id: { type: string, format: uuid }
         date: { type: string, format: date }
         startsAt: { type: string, example: '19:00' }
         endsAt: { type: string, example: '20:00' }
         cancelled: { type: boolean }
+        status: { type: string, enum: [SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED], description: 'RN-AGE-03, na hora local da unidade.' }
         class: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Nula na aula avulsa. }
         title: { type: string, nullable: true, description: Título da aula avulsa; nulo na aula de turma. }
         unit: { $ref: '#/components/schemas/ClassRef' }
