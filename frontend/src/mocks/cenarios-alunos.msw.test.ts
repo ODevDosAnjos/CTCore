@@ -28,6 +28,12 @@ describe("cenário de alunos (#449, CA4)", () => {
     expect(body.counts.overdue).toBe(body.items.filter((s: { financialStatus: string }) => s.financialStatus === "OVERDUE").length);
   });
 
+  it("a lista simples da turma mantém quem está bloqueado, marcado (RN-INA-04, issue 109)", async () => {
+    const list = await get("/students/simple?classId=00000000-0000-0000-0000-000000000601");
+    expect(list.find((s: { id: string }) => s.id === ID.diego)).toMatchObject({ blocked: true });
+    expect(list.filter((s: { blocked: boolean }) => s.blocked)).toHaveLength(1);
+  });
+
   it("a lista traz a faixa atual (nível, cores e grau) em parte das modalidades e nulo nas demais (issue 899)", async () => {
     const body = await get("/students?size=100");
     const mods = body.items.flatMap((s: { modalities: { level: unknown }[] }) => s.modalities);

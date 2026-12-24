@@ -1,7 +1,7 @@
 # 109 — Situação por modalidade e data de bloqueio na ficha
 
 Origem: issue #109 (RF-INA-01, com o encaixe da Sprint 06). Branch: `item/109-situacao-por-modalidade`.
-Tempos: especificar ~8 (estimativa, início não anotado) · construir 97 (2 rodadas) · verificar ~62 (2 rodadas) (regressão ~52) · entregar ~20 (estimativa até o push, com a regressão com a base)
+Tempos: especificar ~8 (estimativa, início não anotado) · construir 107 (3 rodadas) · verificar ~87 (3 rodadas) (regressão ~74) · entregar ~20 (estimativa até o push, com a regressão com a base)
 
 ## 1. Objetivo
 
@@ -191,6 +191,34 @@ Achados obrigatórios: nenhum. Fica a sugestão 1 da rodada 1.
 
 Resultado: OK.
 
+### Rodada 3 — OK — b5a066c94b4c33aa72f136216976f654fa6995bc
+
+Correção da falha do PR 1097. Desde a rodada 2 mudaram, do item, `mocks/handlers.ts` (`/students/simple`), `cenarios-alunos.msw.test.ts`, as 8 referências `agenda-painel*` e este arquivo; o resto é a mesclagem da `dev`.
+
+| Critério | Status | Evidência |
+| --- | --- | --- |
+| CA1, CA2, CA6 | PASSOU | `ModalitySituationIT`, 5 testes |
+| CA5 | PASSOU | `ModalitySituationIT`; o MSW agora mantém o bloqueado na lista simples, como `StudentSimple` (teste novo em `cenarios-alunos.msw.test.ts`); casos `agenda-painel*` |
+| CA3 | PASSOU | testes da ficha, e2e `ficha` e casos visuais |
+| CA4 | PASSOU | `ModalitySituationIT`, testes de alunos e do MSW |
+| CA7 | PASSOU | `RetentionAccessJobIT`, 3 testes |
+| CA8 | PASSOU | `SituationNoticeIT`, 3 testes |
+| CA9 | PASSOU | `BlockWarningIT`, 6 testes |
+
+Comandos:
+- `bash infra/scripts/numeracao.sh`: passou.
+- `mvnw test`: 242, passou. `verify -Dit.test=ModalitySituationIT,SituationNoticeIT,RetentionAccessJobIT,SeedDataIT,BlockWarningIT`: 47 testes, passou.
+- `npm run lint`, `typecheck`, `build`: passaram. `test:estrutura`: 962, passou.
+- `vitest run src/features/{students,agenda,enrollment-wizard,home} src/mocks/cenarios-alunos src/mocks/students`: 47 arquivos, 552 testes, passou (o resto é do CI).
+- `npm run e2e:full -- ficha alunos agenda professor-moldura inicio-professor`: 37 passaram.
+- Visual, `test:visual:docker -g "aluno|moldura-|notificacoes|ficha-|matricula|agenda-painel" --workers=2`, sem atualizar: 219 casos, todos passaram.
+- Referência `agenda-painel 390 claro` comparada com a anterior: muda só o selo do aluno de exemplo para "Bloqueado". `StudentSimpleList` só é usada pelo painel da aula.
+- Mesclagem de prova com `origin/dev` (1 commit à frente, issue 851): sem conflito.
+
+Achados obrigatórios: nenhum. Fica a sugestão 1 da rodada 1.
+
+Resultado: OK.
+
 ## Entrega
 
 **O que muda.** Cada modalidade da matrícula passa a ter situação (ativa, bloqueada por atraso, bloqueada pela gestão ou encerrada) e a ficha mostra "Bloqueia em dd/mm/aaaa"; Pessoas › Alunos ganha "Inativo" e o filtro "Bloqueados"; o ex-aluno sem débito perde o acesso no prazo da organização; bloqueio, reativação e encerramento avisam o aluno. Migração `V120__modality_situation.sql` e seed `39-bloqueio.sql`. Ninguém bloqueia ainda: quem grava as situações bloqueadas são a #110 e a #111.
@@ -202,3 +230,12 @@ Resultado: OK.
 **Referências visuais regeradas** (selo de situação por modalidade, filtro "Bloqueados" e o aluno de exemplo Inativo; as de moldura e notificações mudam porque a tela de fundo é a lista de alunos): `ficha-aluno*`, `aluno-*`, `alunos*`, `moldura-*`, `notificacoes`.
 
 **Limitações.** Na lista simples da turma e da aula, o nome do aluno bloqueado ainda vira link para o Professor, e o clique é recusado.
+
+**Falha nas verificações do PR 1097** (`CORRIGIR_CODIGO`, causa `produto`). CI pegou o que o local não pegou: visual de `agenda-painel` (shard 1/2) e `agenda-painel-professor` (shard 2/2), 8 casos (1440 e 390, claro e escuro), de 3153 a 6777 pixels; 548 passaram em cada shard. Os demais jobs passaram. Causa provável, a confirmar pela imagem de diferença: o painel da aula usa a lista simples (`StudentSimpleList`), que agora mostra o selo "Bloqueado" do aluno de exemplo; é tela prevista em "Telas que este item pode mudar" (lista simples da turma e da aula), mas o filtro visual local (`aluno|moldura-|notificacoes|ficha-|matricula`) não incluía `agenda-painel` e as referências não foram regeradas. Correção esperada: conferir a diferença e, se for só o selo, regerar essas referências (`-g "agenda-painel"`).
+
+### Correção da entrega
+
+Causa: `produto`. PR 1097, visual de `agenda-painel` e `agenda-painel-professor` (8 casos).
+- A diferença não era só o selo: o MSW de `/students/simple` filtrava só `ACTIVE`, e o aluno bloqueado do cenário sumia do painel da aula (RN-INA-04, CA5; o servidor o mantém com `blocked`). `mocks/handlers.ts` corrigido; teste novo em `cenarios-alunos.msw.test.ts` (falhou sem a correção, passa com ela).
+- Referências regeradas com `test:visual:docker -- --update-snapshots -g "agenda-painel"` (8 passaram): só o selo do aluno de exemplo passa a "Bloqueado" (conferidas por amostra, 1440 claro e professor 390 escuro). `agenda-painel*` é tela prevista (lista simples da turma e da aula).
+- Provas: `lint` e `typecheck` passaram; `vitest run src/features/agenda src/features/students/StudentSimpleList src/mocks/cenarios-alunos src/mocks/students`: 12 arquivos, 151 testes, passou; `test:estrutura` passou; `e2e:full -- agenda professor-moldura`: 15 passaram.

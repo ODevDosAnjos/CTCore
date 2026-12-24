@@ -5728,11 +5728,13 @@ export const routes: Route[] = [
       if (!klass) return error(404, "NOT_FOUND", "Não encontrado.");
       if (role === "TEACHER" && klass.head !== TEACHER_ANA && !klass.assistants.includes(TEACHER_ANA)) return error(404, "NOT_FOUND", "Não encontrado.");
       if (role === "ADMINISTRATOR" && klass.unitId !== ADMIN_UNIT) return error(404, "NOT_FOUND", "Não encontrado.");
+      // RN-INA-04: a bloqueada continua na lista, marcada.
+      const inClass = (id: string) => (mockEnrollments[id]?.modalities ?? []).find((m) => openRow(m) && (m.primaryClassId === klass.id || m.otherClassIds.includes(klass.id)));
       const items = mockStudents
-        .filter((s) => (mockEnrollments[s.id]?.modalities ?? []).some((m) => m.status === "ACTIVE" && (m.primaryClassId === klass.id || m.otherClassIds.includes(klass.id))))
+        .filter((s) => inClass(s.id))
         .sort((a, b) => teacherKey(a.name).localeCompare(teacherKey(b.name)) || a.id.localeCompare(b.id))
         // Faixa e grau de exemplo (a graduação real chega nas #105 e #106): alternam pela posição na lista.
-        .map((s, i) => ({ id: s.id, name: s.name, photoUrl: s.photoUrl, ...SIMPLE_BELTS[i % SIMPLE_BELTS.length], blocked: false }));
+        .map((s, i) => ({ id: s.id, name: s.name, photoUrl: s.photoUrl, ...SIMPLE_BELTS[i % SIMPLE_BELTS.length], blocked: inClass(s.id)!.status !== "ACTIVE" }));
       return HttpResponse.json(items);
     },
   },
