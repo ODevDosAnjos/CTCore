@@ -23,7 +23,7 @@ class RecessMigrationIT extends PostgresIT {
     @DisplayName("CA11: recessos futuros ganham o aviso da véspera; passado e feriado ficam como estavam; o índice aceita MAIN e EVE")
     void v109() {
         jdbc.execute("drop schema if exists v108_check cascade");
-        var config = Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+        var config = Flyway.configure().initSql(SIDE_SCHEMA).dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v108_check").createSchemas(true).locations("classpath:db/migration");
         config.target("108").load().migrate();
         UUID org = UUID.randomUUID(), unit = UUID.randomUUID(), account = UUID.randomUUID();

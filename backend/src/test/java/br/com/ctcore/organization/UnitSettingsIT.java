@@ -423,7 +423,7 @@ class UnitSettingsIT extends UnitBase {
     }
 
     private static void migrateTrialSchema(String target) {
-        Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()).schemas("trial_backfill")
+        Flyway.configure().initSql(SIDE_SCHEMA).dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()).schemas("trial_backfill")
                 .createSchemas(true).locations("classpath:db/migration").target(target).load().migrate();
     }
 

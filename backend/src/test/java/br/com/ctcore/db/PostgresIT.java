@@ -11,6 +11,12 @@ public abstract class PostgresIT {
 
     public static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.4-alpine");
 
+    /**
+     * {@code initSql} das migrações num schema à parte: funções antigas com {@code search_path = public} seriam validadas contra o public já
+     * migrado, que não tem mais as colunas removidas depois (V118).
+     */
+    public static final String SIDE_SCHEMA = "set check_function_bodies = off";
+
     static {
         POSTGRES.start();
         adminJdbc().execute("create role ctcore_app login password 'synthetic_runtime' nosuperuser nobypassrls");
