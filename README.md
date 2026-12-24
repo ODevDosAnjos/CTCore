@@ -147,6 +147,8 @@ Fora deste passo, e da #192: escolher o registro, publicar em ambientes, aprova�
 
 Endereços e chaves da hospedagem ficam só nos painéis da Vercel, do Render e do Supabase, nunca no repositório.
 
+**Primeiro Dono da plataforma (RN-PNL-11).** A produção nasce sem equipe e sem seed: informe o e-mail da pessoa em `PLATFORM_OWNER_EMAIL` na hospedagem da API. Na subida, sem Dono ativo, a conta desse e-mail vira Dono; ela define a senha em "Esqueci minha senha" (em produção, depende do e-mail real, #176) e configura as duas etapas no primeiro acesso. Com um Dono ativo, a variável é ignorada.
+
 ### Site e aplicativo
 
 O site e o aplicativo saem do mesmo repositório (Root Directory `frontend`) em dois projetos da Vercel; `frontend/vercel.ts` escolhe a configuração.
