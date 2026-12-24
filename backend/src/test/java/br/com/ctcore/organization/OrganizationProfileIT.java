@@ -13,6 +13,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -87,7 +88,7 @@ class OrganizationProfileIT extends OrganizationBase {
         adminJdbc().update("insert into account_link (account_id, organization_id, role, status) values (?, ?, 'COORDINATOR', 'ACTIVE')", account, a.orgId());
         assertThat(ok(get(), a, Role.ADMINISTRATOR).path("coordinator").toString())
                 .isEqualTo("{\"name\":\"Marcos Leão\",\"email\":\"marcos@academialeao.example\",\"twoFactorEnabled\":false}");
-        adminJdbc().update("insert into account_two_factor (account_id, secret_encrypted, enabled_at) values (?, 'x', now())", account);
+        adminJdbc().update("insert into account_two_factor (account_id, secret_encrypted, enabled_at) values (?, 'x', ?)", account, OffsetDateTime.parse("2026-10-20T15:00:00Z"));
         assertThat(ok(get(), a, Role.COORDINATOR).path("coordinator").path("twoFactorEnabled").asBoolean()).isTrue();
     }
 

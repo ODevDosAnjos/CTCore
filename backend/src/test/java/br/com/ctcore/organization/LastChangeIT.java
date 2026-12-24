@@ -6,7 +6,11 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -16,10 +20,38 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** RF-ORG-08 e RNF-15: "última alteração" tirada da auditoria e controle de edição simultânea por versão (If-Match). */
 class LastChangeIT extends UnitBase {
+    /** "Última alteração" ordena por occurred_at: o relógio anda 1 s a cada gravação, sem empate. */
+    static class SteppingClock extends Clock {
+        private volatile Instant now = Instant.parse("2026-10-20T15:00:00Z");
+
+        synchronized Instant tick() {
+            return now = now.plusSeconds(1);
+        }
+
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return now; }
+    }
+
+    @TestConfiguration
+    static class SteppingClockConfig {
+        @Bean
+        @Primary
+        SteppingClock steppingClock() {
+            return new SteppingClock();
+        }
+    }
+
+    @Autowired SteppingClock clock;
+
     private AccountPrincipal named(Tenant t, Role role, String name) {
         AccountPrincipal who = who(t, role);
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, ?, 'ACTIVE')", who.accountId(), who.accountId() + "@synthetic.example", name);
@@ -27,6 +59,7 @@ class LastChangeIT extends UnitBase {
     }
 
     private JsonNode ok(MockHttpServletRequestBuilder request, AccountPrincipal who) throws Exception {
+        clock.tick();
         var response = call(request, who).getResponse();
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
         return body(response);
@@ -38,7 +71,8 @@ class LastChangeIT extends UnitBase {
 
     private void audited(Tenant t, UUID unit, String action, String entityType, String entityId) {
         adminJdbc().update("insert into audit_log (organization_id, unit_id, actor_type, action, entity_type, entity_id, occurred_at) "
-                + "values (?, ?, 'SYSTEM', ?, ?, ?, now() + interval '1 second')", t.orgId(), unit, action, entityType, entityId);
+                + "values (?, ?, 'SYSTEM', ?, ?, ?, ?)", t.orgId(), unit, action, entityType, entityId,
+                clock.tick().atOffset(ZoneOffset.UTC));
     }
 
     @Test
