@@ -171,14 +171,14 @@ describe("OverduePage (RF-COB-06)", () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    expect(screen.queryByRole("button", { name: "Enviar Lembrete" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Enviar Lembrete por E-mail" })).toBeNull();
     await user.click(within(tableRow("Ana Souza")).getByRole("checkbox"));
     await user.click(within(tableRow("João Pereira")).getByRole("checkbox"));
     expect(screen.getByText("2 selecionadas")).toBeInTheDocument();
-    const send = screen.getByRole("button", { name: "Enviar Lembrete" });
+    const send = screen.getByRole("button", { name: "Enviar Lembrete por E-mail" });
     const before = calls.length;
     await user.click(send);
-    const dialog = await screen.findByRole("dialog", { name: "Enviar Lembrete" });
+    const dialog = await screen.findByRole("dialog", { name: "Enviar Lembrete por E-mail" });
     expect(within(dialog).getByText(/das 2 cobranças selecionadas/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
     expect(await within(dialog).findByText("Ana Souza · Mensalidade · 03/2026")).toBeInTheDocument();
@@ -214,12 +214,12 @@ describe("OverduePage (RF-COB-06)", () => {
     await ready();
     await screen.findAllByText("Aluno 0");
     await user.click(screen.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }));
-    expect(screen.getByRole("button", { name: "Enviar Lembrete" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Enviar Lembrete por E-mail" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Próxima Página" }));
     await screen.findAllByText("Zeca Lima");
     await user.click(within(tableRow("Zeca Lima")).getByRole("checkbox"));
     expect(screen.getByRole("alert")).toHaveTextContent("no máximo 100");
-    expect(screen.getByRole("button", { name: "Enviar Lembrete" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Enviar Lembrete por E-mail" })).toBeDisabled();
   });
 
   it("CA27 (#898): a linha não tem lembrete por WhatsApp nem abre wa.me; só Registrar ou Renegociar", async () => {

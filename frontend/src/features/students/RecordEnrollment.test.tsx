@@ -27,6 +27,9 @@ const show = (enrollment: Result, canGrant = false, path = "/") =>
     </ThemeProvider>,
   );
 
+const menuName = /^Ações de Jiu-Jitsu, /;
+const openMenu = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: menuName }));
+
 describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
   beforeEach(() => reload.mockClear());
 
@@ -47,11 +50,12 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     const user = userEvent.setup();
     const data = enrollmentOf([modalityRow(), modalityRow({ id: "m2", canEdit: false })]);
     const without = show(result("ready", data));
-    expect(screen.queryByRole("button", { name: /^Conceder Benefício$/i })).toBeNull();
+    await openMenu(user);
+    expect(screen.queryByRole("menuitem", { name: /^Conceder Benefício$/i })).toBeNull();
     without.unmount();
     show(result("ready", data), true);
-    expect(screen.getAllByRole("button", { name: /^Conceder Benefício$/i })).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: /^Conceder Benefício$/i }));
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: /^Conceder Benefício$/i }));
     expect(await screen.findByRole("dialog", { name: /^Conceder benefício em Jiu-Jitsu$/i })).toBeInTheDocument();
   });
 
@@ -62,7 +66,8 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
       http.post("/api/v1/students/s1/modalities/m1/end", () => HttpResponse.json(enrollmentOf([modalityRow({ status: "ENDED", endedAt: "2026-02-01T12:00:00Z" })]))),
     );
     show(result("ready", enrollmentOf([modalityRow()])));
-    await user.click(screen.getByRole("button", { name: /^Encerrar$/i }));
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: /^Encerrar$/i }));
     await screen.findByRole("dialog", { name: /^Encerrar Jiu-Jitsu$/i });
     await pickReason(user, screen, "FINANCIAL", undefined, /^Motivo$/);
     await user.click(screen.getByRole("button", { name: /^Encerrar Modalidade$/i }));
@@ -80,29 +85,42 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
   it("modalidade encerrada aparece sem ações", () => {
     show(result("ready", enrollmentOf([modalityRow({ status: "ENDED", endedAt: "2026-03-01T12:00:00Z" })])));
     expect(screen.getByText("Encerrada")).toBeInTheDocument();
-    expect(within(screen.getAllByRole("listitem")[0]).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: menuName })).toBeNull();
     // R11: ex-aluno recomeça pelo assistente, já no aluno
     expect(screen.getByRole("link", { name: /^Adicionar Modalidade$/i })).toHaveAttribute("href", "/alunos/nova-matricula?aluno=s1");
   });
 
-  it("RF-MAT-03: Encerrar só aparece na modalidade que a pessoa pode alterar, habilitado, e abre a janela", async () => {
+  it("901 CA6: só a modalidade que a pessoa altera tem o ⋯; Encerrar é o último, em vermelho, e abre a janela", async () => {
     const user = userEvent.setup();
-    show(result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m2", canEdit: false })])));
-    expect(screen.getAllByRole("button", { name: /^Encerrar$/i })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: /^Encerrar$/i })).toBeEnabled();
-    expect(screen.queryByText(/em breve/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: /^Encerrar$/i }));
+    show(result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m2", canEdit: false })])), true);
+    expect(screen.getAllByRole("button", { name: menuName })).toHaveLength(1);
+    expect(screen.getByText("Modalidade de outra unidade: só leitura.")).toBeInTheDocument();
+    await openMenu(user);
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((b) => b.textContent)).toEqual(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Transferir", "Encerrar"]);
+    expect(items[4].className).toMatch(/danger/);
+    await user.click(items[4]);
     expect(await screen.findByRole("dialog", { name: /^Encerrar Jiu-Jitsu$/i })).toBeInTheDocument();
   });
 
-  it("CA1, CA3: Adicionar modalidade, grade, ordem dos botões e Encerrar em contorno vermelho", () => {
-    show(result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m2" }), modalityRow({ id: "m3" })])), true);
+  it("901 CA7: tabela com as colunas, sem texto de limite; no celular vira cartões com o mesmo ⋯", () => {
+    const data = enrollmentOf([modalityRow({ nextPlan: { id: "p2", name: "Plano Trimestral" } })]);
+    const wide = show(result("ready", data));
+    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Modalidade", "Unidade", "Turma", "Plano", "Vencimento", "Situação", expect.any(String)]);
     expect(screen.queryByText(/até 10 modalidades/)).toBeNull();
     expect(screen.getByRole("link", { name: /^Adicionar Modalidade$/i })).toHaveAttribute("href", "/alunos/nova-matricula?aluno=s1");
-    const card = screen.getAllByRole("listitem")[0];
-    for (const l of ["Unidade", "Turma Principal", "Outros Horários", "Plano", "Vencimento"]) expect(within(card).getByText(l)).toBeInTheDocument();
-    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Transferir", "Encerrar"]);
-    expect(within(card).getByRole("button", { name: /^Encerrar$/i }).className).toMatch(/danger/);
+    wide.unmount();
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+    try {
+      show(result("ready", data));
+      expect(screen.queryByRole("table")).toBeNull();
+      const card = within(screen.getByRole("listitem"));
+      expect(card.getByRole("button", { name: menuName })).toBeInTheDocument();
+      expect(card.getByText("A partir da próxima cobrança: Plano Trimestral")).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it("CA1: com 10 modalidades ativas o botão fica desabilitado", () => {
@@ -114,7 +132,7 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
   it("CA2: quem só lê não vê Adicionar modalidade nem botões de troca", () => {
     show(result("ready", enrollmentOf([modalityRow({ canEdit: false })])));
     expect(screen.queryByText("Adicionar Modalidade")).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Trocar Turma$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: menuName })).toBeNull();
   });
 
   it("CA5 (#787): sem a seção Situação do aluno nem botão desabilitado", () => {

@@ -34,7 +34,7 @@ import org.springframework.stereotype.Service;
 public class AnnouncementWrite {
     /** Entrada de {@code preview} e de {@code POST /announcements}; datas e horas chegam como texto para o erro apontar o campo. */
     public record Draft(String targetKind, UUID classId, UUID modalityId, UUID unitId, String type, String title, String body, List<String> channels,
-            String imageName, String pinnedUntil, String sendAt, UUID noClassDayId, String aboutDate, String aboutTime) {}
+            String imageName, String pinnedUntil, String sendAt, UUID noClassDayId, String aboutDate, String aboutTime, List<UUID> studentIds) {}
 
     public record Preview(int recipients, int students, int adults, int guardians, int portal, int email, List<String> channels) {}
 
@@ -98,7 +98,7 @@ public class AnnouncementWrite {
         targets.requireAnnouncements(who);
         List<String> channels = channels(d.channels());
         return transactions.execute(() -> {
-            Destination dest = targets.resolve(who, d.targetKind(), d.classId(), d.modalityId(), d.unitId());
+            Destination dest = targets.resolve(who, d.targetKind(), d.classId(), d.modalityId(), d.unitId(), d.studentIds());
             var found = recipients.find(who.organizationId(), dest, now());
             return new Preview(found.recipients(), found.students(), found.adults(), found.guardians(), found.recipients(), found.emails(), channels);
         });
@@ -140,7 +140,7 @@ public class AnnouncementWrite {
         LocalDate pinnedUntil = pinned;
         OffsetDateTime at = sendAt;
         return transactions.execute(() -> {
-            Destination dest = targets.resolve(who, d.targetKind(), d.classId(), d.modalityId(), d.unitId());
+            Destination dest = targets.resolve(who, d.targetKind(), d.classId(), d.modalityId(), d.unitId(), d.studentIds());
             if (pinnedUntil != null && pinnedUntil.isBefore(now.atZoneSameInstant(ZoneId.of(zoneOf(who.organizationId(), dest.unitId()))).toLocalDate())) {
                 throw new ApiValidationException("pinnedUntil", "não pode ser anterior a hoje");
             }
@@ -292,6 +292,12 @@ public class AnnouncementWrite {
             for (UUID classId : dest.classIds()) {
                 jdbc.sql("insert into announcement_class (organization_id, announcement_id, class_id) values (:org, :id, :class)").param("org", org).param("id", id)
                         .param("class", classId).update();
+            }
+        }
+        if (dest.studentIds() != null) {
+            for (UUID studentId : dest.studentIds()) {
+                jdbc.sql("insert into announcement_student (organization_id, announcement_id, student_id) values (:org, :id, :student)").param("org", org).param("id", id)
+                        .param("student", studentId).update();
             }
         }
         return new Created(id, sendAt == null ? "SENT" : "SCHEDULED", null);

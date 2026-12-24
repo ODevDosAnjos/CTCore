@@ -468,6 +468,7 @@
       "overdue": "atraso, atrasos, inadimplência, devedores, vencidas",
       "upcomingCharges": "próximas mensalidades, prévia da geração, previsto, dia 1º",
       "dailyReceipts": "recebimento, recebimentos, caixa, recibo, pagamentos do dia",
+      "payables": "contas a pagar, conta, contas, despesa, despesas, aluguel, fornecedor",
       "plans": "plano, planos, preço, valor",
       "benefits": "benefício, benefícios, desconto, bolsa, cortesia",
       "organizationSettings": "organização, academia, modalidades, faixas etárias, termos, textos",
@@ -919,6 +920,24 @@
     "messageGuardian": "Olá, {{contact}}! Hoje é aniversário de {{name}}. A equipe da unidade {{unit, unit}} deseja um feliz aniversário a {{name}}!"
   },
   "students": {
+    "bulk": {
+      "selectOne": "Selecionar {{name}}",
+      "announce": "Enviar Comunicado",
+      "noCommonUnit": "Para enviar comunicado, marque alunos de uma mesma unidade",
+      "graduate": "Graduar",
+      "changeClass": "Trocar de Turma",
+      "pickClass": "Escolha a turma",
+      "noCommonClass": "Marque alunos da mesma turma principal",
+      "noCommonModality": "Para trocar de turma, marque alunos da mesma unidade e modalidade",
+      "classTitle": "Trocar de Turma",
+      "modality": "Modalidade",
+      "classSummary_one": "Muda a turma principal de {{count}} aluno. Os outros horários continuam.",
+      "classSummary_other": "Muda a turma principal de {{count}} alunos. Os outros horários continuam.",
+      "done_one": "{{count}} aluno trocou de turma.",
+      "done_other": "{{count}} alunos trocaram de turma.",
+      "already_one": "{{count}} já estava na turma.",
+      "already_other": "{{count}} já estavam na turma."
+    },
     "quickRegistration": {
       "trail": "Cadastro rápido",
       "title": "Cadastro Rápido",
@@ -1187,6 +1206,11 @@
         "corrected": "Corrigido",
         "correct": "Corrigir",
         "correctFor": "Corrigir a graduação {{level}} de {{date}}"
+      },
+      "benefits": {
+        "title": "Benefícios Ativos",
+        "empty": "Nenhum benefício ativo",
+        "grantedBy": "concedido por {{name}}"
       },
       "enrollment": {
         "toast": {
@@ -2336,7 +2360,8 @@
         "amount": "Benefício: desconto de {{value}}",
         "monthly": "Nova mensalidade: {{value}}",
         "from": "Vale a partir de {{month}}; a cobrança de {{previous}} já gerada não muda.",
-        "zero": "Esta modalidade não vai gerar mensalidade. O aluno segue Ativo."
+        "zero": "Esta modalidade não vai gerar mensalidade. O aluno segue Ativo.",
+        "empty": "Escolha a modalidade e informe o valor para ver a nova mensalidade."
       }
     },
     "edit": {
@@ -2346,7 +2371,8 @@
       "title": "Editar Benefício",
       "submit": "Salvar",
       "cancel": "Cancelar",
-      "end": "Encerrar Benefício",
+      "end": "Encerrar",
+      "endLabel": "Encerrar benefício",
       "errors": {
         "403": "Você não tem permissão para alterar este benefício.",
         "404": "O benefício não foi encontrado. Feche a janela e confira a lista.",
@@ -3242,6 +3268,9 @@
     "allLevels": "Todos os Níveis",
     "counter": "{{marked}} de {{total}} marcados",
     "noneInLevel": "Nenhum aluno da turma está neste nível.",
+    "wholeClass": "Mostrar a turma toda",
+    "notEligible_one": "Sem graduação anterior, não entra neste registro: {{names}}.",
+    "notEligible_other": "Sem graduação anterior, não entram neste registro: {{names}}.",
     "choiceFor": "Graduação de {{name}}",
     "actions": {
       "none": "Não Graduar",
@@ -3370,6 +3399,7 @@
       "overdue": "Atrasos",
       "upcomingCharges": "Próximas Mensalidades",
       "dailyReceipts": "Recebimentos",
+      "payables": "Contas a Pagar",
       "plans": "Planos",
       "benefits": "Benefícios",
       "reports": "Relatórios",
@@ -4028,7 +4058,7 @@
     "COURTESY": "Cortesia",
     "ATHLETE_SCHOLARSHIP": "Bolsa Atleta",
     "ACADEMY_TEACHER": "Professor da Academia",
-    "FAMILY": "Família",
+    "FAMILY": "Desconto Familiar",
     "FINANCIAL_SITUATION": "Situação Financeira",
     "AGREED_TERM_ENDED": "Fim do Prazo Combinado",
     "CONDITION_CHANGED": "Mudança de Condição",
@@ -4686,7 +4716,13 @@
       }
     },
     "reminder": {
-      "title": "Enviar Lembrete",
+      "title": "Enviar Lembrete por E-mail",
+      "sentCount_zero": "0 e-mails enviados",
+      "sentCount_one": "{{count}} e-mail enviado",
+      "sentCount_other": "{{count}} e-mails enviados",
+      "notSentCount_zero": "0 não enviados",
+      "notSentCount_one": "{{count}} não enviado",
+      "notSentCount_other": "{{count}} não enviados",
       "summary_one": "Enviar o lembrete por e-mail desta cobrança?",
       "summary_other": "Enviar o lembrete por e-mail das {{count}} cobranças selecionadas?",
       "effect": "Vai ao e-mail do pagador, no máximo um a cada 24 horas.",
@@ -4734,7 +4770,7 @@
       "selectOne": "Selecionar {{student}}",
       "selected_one": "{{count}} selecionada",
       "selected_other": "{{count}} selecionadas",
-      "send": "Enviar Lembrete",
+      "send": "Enviar Lembrete por E-mail",
       "tooMany": "Selecione no máximo 100 cobranças por envio.",
       "studentLine": "{{modality}} · {{unit}}",
       "lastReminder": "{{when}} · {{what}}",
@@ -4874,6 +4910,25 @@
       "submit": "Cancelar",
       "submitLabel": "Cancelar cobrança"
     },
+    "bulk": {
+      "cancel": "Cancelar",
+      "cancelTitle": "Cancelar Cobranças",
+      "selectOne": "Selecionar cobrança de {{student}}: {{reference}}",
+      "summary_one": "{{count}} cobrança · {{total}}",
+      "summary_other": "{{count}} cobranças · {{total}}",
+      "blocked_one": "{{count}} das marcadas não pode ser cancelada",
+      "blocked_other": "{{count}} das marcadas não podem ser canceladas",
+      "done_one": "{{count}} cobrança cancelada.",
+      "done_other": "{{count}} cobranças canceladas.",
+      "already_one": "{{count}} já estava cancelada.",
+      "already_other": "{{count}} já estavam canceladas.",
+      "errors": {
+        "403": "Você não tem permissão para cancelar cobranças.",
+        "404": "Alguma cobrança não existe mais ou não está ao seu alcance.",
+        "409": "Alguma cobrança mudou. Atualize a lista.",
+        "generic": "Não conseguimos concluir. Nada foi salvo."
+      }
+    },
     "refund": {
       "title": "Estornar",
       "block": "Pagamento",
@@ -4952,6 +5007,10 @@
       "whoGoesOfClass": "da {{parts}}",
       "whoGoesClass": "turma {{name}}",
       "whoGoesOrganization": "da organização inteira",
+      "selectedStudents_one": "{{count}} aluno selecionado",
+      "selectedStudents_other": "{{count}} alunos selecionados",
+      "whoReceives_one": "{{count}} pessoa recebe: o aluno ou, se menor, os responsáveis.",
+      "whoReceives_other": "{{count}} pessoas recebem: os alunos ou, se menores, os responsáveis.",
       "whoGoesLoading": "Contando…",
       "type": "Tipo",
       "typeChange": "Trocar para “{{type}}” substitui o título e o texto que você escreveu.",
@@ -5069,14 +5128,16 @@
       "CLASSES": "Turmas · {{name}}",
       "MODALITY": "Modalidade · {{name}}",
       "UNIT": "Unidade · {{name, unit}}",
-      "ORGANIZATION": "Todas as Unidades"
+      "ORGANIZATION": "Todas as Unidades",
+      "STUDENTS": "Alunos selecionados"
     },
     "target": {
       "CLASS": "Turma {{name}}",
       "CLASSES": "Turmas {{name}}",
       "MODALITY": "Modalidade {{name}}",
       "UNIT": "Unidade {{name, unit}}",
-      "ORGANIZATION": "Todas as Unidades"
+      "ORGANIZATION": "Todas as Unidades",
+      "STUDENTS": "Alunos selecionados"
     },
     "types": {
       "CANCELED_CLASS": "Aula Cancelada",
@@ -5257,6 +5318,14 @@
       "submitLabel": "Recusar pedido",
       "closureSubmit": "Recusar e Enviar Mensagem",
       "back": "Voltar"
+    },
+    "batch": {
+      "title": "Recusar Pedidos",
+      "selectOne": "Selecionar pedido de {{student}}: {{kind}}",
+      "summary_one": "{{count}} pedido fica Recusado.",
+      "summary_other": "{{count}} pedidos ficam Recusados.",
+      "done_one": "{{count}} pedido recusado.",
+      "done_other": "{{count}} pedidos recusados."
     },
     "errors": {
       "403": "Você não tem permissão para decidir este pedido.",
@@ -5515,7 +5584,9 @@
     "clearShort": "Limpar",
     "summaryLabel": "Totais da lista",
     "total_one": "{{count, number}} resultado",
-    "total_other": "{{count, number}} resultados"
+    "total_other": "{{count, number}} resultados",
+    "clearSelection": "Limpar Seleção",
+    "tooMany": "Marque até 100 linhas por vez."
   },
   "confirm": {
     "reasonLabel": "Motivo",

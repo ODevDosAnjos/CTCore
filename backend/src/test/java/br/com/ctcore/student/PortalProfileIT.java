@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -98,7 +99,8 @@ class PortalProfileIT extends PortalTermBase {
         assertThat(column(s, "name")).isEqualTo("Aluno Adulto");
         var rows = audit(t, "student.updated");
         assertThat(rows).hasSize(1);
-        assertThat(rows.get(0)).startsWith("PORTAL|" + x + "|STUDENT|").contains("alterado").doesNotContain("52998224725").doesNotContain("98888").doesNotContain("Rua Nova")
+        assertThat(rows.get(0)).startsWith("PORTAL|" + x + "|STUDENT|");
+        assertThat(withoutRandom(rows.get(0))).contains("alterado").doesNotContain("52998224725").doesNotContain("98888").doesNotContain("Rua Nova")
                 .doesNotContain("Maria Souza");
         assertThat(contact(who, s, contact().toString()).getStatus()).isEqualTo(200);
         assertThat(audit(t, "student.updated")).hasSize(1);

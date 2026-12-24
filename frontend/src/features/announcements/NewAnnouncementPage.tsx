@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Clock, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { useBelowMd } from "@/components/query/useBelowSm";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { DateField } from "@/components/ui/date-field";
 import { RadioCard } from "@/components/ui/radio-card";
-import { Input } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { br, todayIso } from "@/features/agenda/agendaDates";
@@ -72,9 +72,14 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const toast = useToast();
   const narrow = useBelowMd();
   const [params] = useSearchParams();
+  // Issue 799: os alunos marcados na lista chegam pelo estado da navegação, com as unidades em que todos têm modalidade; sem ele (recarregar), a escolha de sempre.
+  const marked = useLocation().state as { students: { id: string }[]; units: { id: string; name: string }[] } | null;
+  const students = marked?.students?.length ? marked.students : null;
+  const units = students ? marked!.units.filter((u) => targets.units.some((x) => x.id === u.id)) : [];
+  const studentIds = students?.map((s) => s.id);
   // RF-COM-02: Unidade › Modalidade › Turma; o destino enviado sai da escolha (RN-COM-01).
-  const [choice, setChoice] = useState<TargetChoice>(() => initialChoice(targets, params));
-  const target = choiceTarget(targets, choice);
+  const [choice, setChoice] = useState<TargetChoice>(() => (students ? { unit: units.length === 1 ? units[0].id : "", modality: "", klass: "" } : initialChoice(targets, params)));
+  const target = students ? (choice.unit ? `STUDENTS:${choice.unit}` : "") : choiceTarget(targets, choice);
   const vars = (value: string) => {
     const date = params.get("date");
     const from = params.get("startsOn");
@@ -134,14 +139,14 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
     if (!part) return;
     let alive = true;
     const key = `${target}|${channelsKey}`;
-    previewAnnouncement({ ...part, channels: channelsKey.split(",") as AnnouncementChannel[] }).then(
+    previewAnnouncement({ ...part, ...(studentIds ? { studentIds } : {}), channels: channelsKey.split(",") as AnnouncementChannel[] }).then(
       (data) => alive && setPreviewed({ key, value: { status: "ready", data } }),
       () => alive && setPreviewed({ key, value: { status: "error" } }),
     );
     return () => {
       alive = false;
     };
-  }, [target, channelsKey]);
+  }, [target, channelsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (focusTick === 0) return;
@@ -182,6 +187,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
     const when = at ?? (!narrow && mode === "SCHEDULED" && sendAt ? new Date(sendAt).toISOString() : undefined);
     const draft: AnnouncementDraft = {
       ...targetPart,
+      ...(studentIds ? { studentIds } : {}),
       type,
       title,
       body,
@@ -201,7 +207,9 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       let top = "";
       if (err instanceof ApiError && err.status === 400) {
         for (const f of err.fields) {
-          if (FIELD_ORDER.includes(f.field)) fields[f.field] = t(`announcements.new.fields.${f.field === "sendAt" && maxSendAt ? "sendAtWindow" : f.field}`);
+          // O servidor cita o nome e o motivo do aluno que não pode receber.
+          if (f.field.startsWith("studentIds[")) top = f.message;
+          else if (FIELD_ORDER.includes(f.field)) fields[f.field] = t(`announcements.new.fields.${f.field === "sendAt" && maxSendAt ? "sendAtWindow" : f.field}`);
           else top = t("announcements.new.fields.other");
         }
         if (!err.fields.length) top = t("announcements.new.fields.other");
@@ -225,7 +233,34 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const left = counter ? counter.limit - counter.used : 0;
   const subtitle = counter && left > 0 && left <= 5 ? t("announcements.new.subtitle", { used: counter.used, limit: counter.limit }) : undefined;
 
-  const targetBlock = <AnnouncementTargetPicker targets={targets} choice={choice} preview={preview} onChange={setChoice} />;
+  const targetBlock = students ? (
+    <div className="flex flex-col gap-2">
+      <p className="font-medium">{t("announcements.new.selectedStudents", { count: students.length })}</p>
+      {units.length > 1 ? (
+        <Field id="ann-unit" label={t("announcements.new.unit")}>
+          <Select id="ann-unit" value={choice.unit} onChange={(e) => setChoice({ unit: e.target.value, modality: "", klass: "" })}>
+            <option value="">{t("announcements.new.unitPlaceholder")}</option>
+            {units.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : (
+        <p className="text-sm text-muted-foreground">{units[0]?.name}</p>
+      )}
+      {preview && (
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {preview.status === "loading" && t("announcements.new.whoGoesLoading")}
+          {preview.status === "error" && t("announcements.new.previewError")}
+          {preview.status === "ready" && t("announcements.new.whoReceives", { count: preview.data.recipients })}
+        </p>
+      )}
+    </div>
+  ) : (
+    <AnnouncementTargetPicker targets={targets} choice={choice} preview={preview} onChange={setChoice} />
+  );
   const typeBlock = (
     <>
       <TypeChips value={type} onChange={chooseType} select={narrow} hint={!narrow} error={errors.type} describedBy={describe("ann-type", "type")} />

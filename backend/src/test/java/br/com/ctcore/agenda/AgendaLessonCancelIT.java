@@ -6,8 +6,6 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +20,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-AGE-03: POST /agenda/lessons/{id}/cancel com banco real. */
 class AgendaLessonCancelIT extends AgendaBase {
     @Autowired ObjectMapper json;
-
-    static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
 
     private static Map<String, Object> body(String reason, String text, List<String> channels) {
         Map<String, Object> m = new LinkedHashMap<>();

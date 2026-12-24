@@ -33,13 +33,19 @@ const paid = charge({ id: "c2", referenceMonth: "2026-02-01", dueOn: "2026-02-05
 const list = (items: ChargeRow[]) => ({ items, page: 1, size: 100, total: items.length, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: items.length, amountCents: 0, paidCents: 0, openCents: 0 } });
 
 let queries: string[];
+let benefitQueries: string[];
 
-function setup(opts: { role?: string; charges?: () => Response | Promise<Response> } = {}) {
+function setup(opts: { role?: string; noBenefits?: boolean; charges?: () => Response | Promise<Response> } = {}) {
   queries = [];
+  benefitQueries = [];
   const role = opts.role ?? "COORDINATOR";
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...(opts.noBenefits && { BENEFITS: "NONE" }) } })),
+    http.get("/api/v1/benefits", ({ request }) => {
+      benefitQueries.push(new URL(request.url).search);
+      return HttpResponse.json({ items: [{ id: "b1", type: "PERCENT", value: 30, modality: { id: "m1", name: "Jiu-Jitsu" }, reason: null, reasonText: "Atleta", validUntil: null, grantedBy: "Gestora" }] });
+    }),
     http.get("/api/v1/students/s1/record", () => HttpResponse.json(record)),
     http.get("/api/v1/students/s1/enrollment", () => HttpResponse.json({ id: null, status: "NONE", enrolledAt: null, reopenedAt: null, modalities: [] })),
     http.get("/api/v1/charges", ({ request }) => {
@@ -161,6 +167,23 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     expect(within(dialog).queryByRole("tab", { name: "Financeiro" })).toBeNull();
     expect(within(dialog).queryByText("Em Dia")).toBeNull();
     expect(queries).toEqual([]);
+    expect(benefitQueries).toEqual([]);
+  });
+
+  it("901 CA1: a aba mostra os benefícios ativos num cartão", async () => {
+    setup();
+    const dialog = await openTab();
+    expect(await within(dialog).findByRole("heading", { name: "Benefícios Ativos", level: 2 })).toBeInTheDocument();
+    expect(await within(dialog).findByText("Bolsa 30%")).toBeInTheDocument();
+    expect(benefitQueries).toEqual(["?studentId=s1&status=ACTIVE&size=25"]);
+  });
+
+  it("901 CA5: sem a permissão de Benefícios não há trecho nem pedido", async () => {
+    setup({ noBenefits: true });
+    const without = await openTab();
+    await within(without).findByText("Jiu-Jitsu · 03/2026");
+    expect(within(without).queryByRole("heading", { name: "Benefícios Ativos" })).toBeNull();
+    expect(benefitQueries).toEqual([]);
   });
 
   it("CA20: sem cobranças mostra o estado vazio", async () => {

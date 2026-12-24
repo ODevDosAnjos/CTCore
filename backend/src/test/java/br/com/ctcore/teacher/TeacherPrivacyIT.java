@@ -1,5 +1,6 @@
 package br.com.ctcore.teacher;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.db.PostgresIT;
@@ -70,7 +71,7 @@ class TeacherPrivacyIT extends OrganizationBase {
         for (Role role : List.of(Role.TEACHER, Role.STUDENT, Role.GUARDIAN)) {
             var other = who(t, role);
             assertThat(get("/teachers/" + id, other)).as(role.name()).startsWith("403");
-            for (String path : paths) assertThat(get(path, other)).as(role + " " + path).doesNotContain(CPF, STREET, "01310100");
+            for (String path : paths) assertThat(withoutRandom(get(path, other))).as(role + " " + path).doesNotContain(CPF, STREET, "01310100");
         }
         for (String path : paths.subList(1, 6)) assertThat(get(path, coordinator)).as("coordenador " + path).startsWith("200").doesNotContain(CPF, STREET);
         assertThat(get("/agenda", coordinator)).doesNotContain(CPF, STREET);
@@ -80,12 +81,12 @@ class TeacherPrivacyIT extends OrganizationBase {
         adminJdbc().update("insert into account (id, email, name, password_hash, status) values (?, 'ana@privacidade.example', 'Ana', 'x', 'ACTIVE')", account);
         adminJdbc().update("update teacher set account_id = ? where id = ?", account, UUID.fromString(id));
         var self = new AccountPrincipal(account, UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.TEACHER, Set.of(t.unitId()));
-        assertThat(get("/auth/data-export", self)).doesNotContain(CPF, STREET, "01310100");
+        assertThat(withoutRandom(get("/auth/data-export", self))).doesNotContain(CPF, STREET, "01310100");
 
         // CA6: a auditoria diz só "informado" e "alterado", nunca o valor
         var logs = adminJdbc().queryForList("select coalesce(before_data::text, '') || coalesce(after_data::text, '') from audit_log where organization_id = ?",
                 String.class, t.orgId());
-        assertThat(logs).isNotEmpty().allSatisfy(l -> assertThat(l).doesNotContain(CPF, STREET, "01310100"));
+        assertThat(logs).isNotEmpty().allSatisfy(l -> assertThat(withoutRandom(l)).doesNotContain(CPF, STREET, "01310100"));
         assertThat(logs).anySatisfy(l -> assertThat(l).contains("\"cpf\": \"informado\""));
     }
 }

@@ -33,9 +33,9 @@ class BenefitController {
     Benefits.BenefitList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
             @RequestParam(required = false) String type, @RequestParam(required = false) java.util.List<UUID> modalityId,
             @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) String status,
-            @RequestParam(required = false) String from, @RequestParam(required = false) String to,
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to, @RequestParam(required = false) UUID studentId,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return benefits.list(who, new Benefits.Filter(q, type, modalityId, unitId, status, from, to), PageRequest.of(page, size, null, Set.of()));
+        return benefits.list(who, new Benefits.Filter(q, type, modalityId, unitId, status, from, to, studentId), PageRequest.of(page, size, null, Set.of()));
     }
 
     @PostMapping("/preview")

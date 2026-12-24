@@ -15,6 +15,8 @@ export async function fetchPortalRequests(q: Query, unitId?: string): Promise<Pa
 // Aprovar não tem rota: o pedido fica Aprovado quando a troca ou a matrícula é aplicada (portalRequestId). Recusar exige o motivo da lista.
 export const refuseRequest = (id: string, reason: { reason?: string; reasonText?: string }) => api<PortalRequest>(`/portal-requests/${id}/refuse`, { method: "POST", body: reason });
 
+export const refuseRequests = (requestIds: string[], reason: { reason?: string; reasonText?: string }) => api<{ refused: number }>("/portal-requests/refuse", { method: "POST", body: { requestIds, ...reason } });
+
 // Unidades do alcance, para o filtro. Falha deixa a lista vazia.
 const NO_UNITS: { id: string; name: string }[] = [];
 export function useReachableUnits() {

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { RowCard } from "@/components/query/RowCard";
 import { Avatar, Person } from "@/components/ui/avatar";
@@ -70,13 +71,18 @@ export function MethodCell({ row }: { row: ChargeRow }) {
 }
 
 // Cartão do celular (canvas): avatar, nome, referência, valor à direita, selo e "venceu dd/mm · N dias".
-export function ChargeCard({ row, onOpen }: { row: ChargeRow; onOpen: (id: string) => void }) {
+export function ChargeCard({ row, onOpen, select }: { row: ChargeRow; onOpen: (id: string) => void; select?: ReactNode }) {
   const { t } = useTranslation();
   const reference = useReference();
   const day = formatDate(row.dueOn).slice(0, 5);
   return (
     <RowCard
-      lead={<Avatar name={row.student.name} decorative />}
+      lead={
+        <>
+          {select}
+          <Avatar name={row.student.name} decorative />
+        </>
+      }
       title={
         <button
           type="button"

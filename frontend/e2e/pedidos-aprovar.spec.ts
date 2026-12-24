@@ -192,3 +192,19 @@ test.describe("menu da linha por cima da tabela", () => {
     await expect(actions).toBeFocused();
   });
 });
+
+// Issue 799 (CA9): recusar vários pedidos pela barra de seleção, dentro da moldura.
+test("Pedidos: recusar em lote pela barra de seleção", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await scenario(page);
+  await page.getByRole("checkbox", { name: "Selecionar Todas as Linhas" }).check();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(page.getByText("3 selecionados")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await page.getByRole("button", { name: "Recusar", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: /motivo/i }).selectOption("NO_VACANCY");
+  await dialog.getByRole("button", { name: /^Recusar/ }).click();
+  await expect(page.getByText("3 selecionados")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Ações do pedido de/ })).toHaveCount(0);
+});

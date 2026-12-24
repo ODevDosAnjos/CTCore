@@ -1,3 +1,4 @@
+import type { BenefitRow } from "@/features/benefits/useBenefits";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
 import type { ChargeDecision, GraduationTimeline, EndPreview, Enrollment, StudentDetail, StudentHistoryEntry, StudentRecord, StudentUpdate } from "./types";
@@ -26,9 +27,13 @@ export function useEnrollment(id: string, enabled: boolean) {
   return useResource<Enrollment>(enabled ? `/students/${id}/enrollment` : null);
 }
 
+// Benefícios ativos do aluno (RF-ALU-03, issue 901); no máximo um por modalidade ativa (RN-BEN-01), cabem numa página.
+export const useStudentBenefits = (id: string, enabled: boolean) => useResource<{ items: BenefitRow[] }>(enabled ? `/benefits?studentId=${id}&status=ACTIVE&size=25` : null);
+
 // Trocas da matrícula (R9 a R11); cada uma devolve a matrícula inteira.
 const row = (id: string, rowId: string) => `/students/${id}/modalities/${rowId}`;
 export const changeClass = (id: string, rowId: string, body: { primaryClassId: string; otherClassIds: string[]; reason?: string; reasonText?: string; portalRequestId?: string }) => api<Enrollment>(`${row(id, rowId)}/class`, { method: "PUT", body });
+export const changeClassBatch = (body: { studentIds: string[]; classId: string; reason?: string; reasonText?: string }) => api<{ changed: number; unchanged: number }>("/students/class-change", { method: "POST", body });
 export const changePlan = (id: string, rowId: string, planId: string, reason: { reason?: string; reasonText?: string; portalRequestId?: string } = {}) => api<Enrollment>(`${row(id, rowId)}/plan`, { method: "PUT", body: { planId, ...reason } });
 export const transferModality = (id: string, rowId: string, body: { unitId: string; primaryClassId: string; otherClassIds: string[]; planId: string; reason?: string; reasonText?: string }) =>
   api<Enrollment>(`${row(id, rowId)}/transfer`, { method: "POST", body });

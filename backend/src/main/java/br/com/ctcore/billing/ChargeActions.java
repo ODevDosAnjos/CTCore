@@ -1,7 +1,9 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
+import br.com.ctcore.api.error.BatchIds;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
@@ -65,6 +67,10 @@ public class ChargeActions {
             Named canceledBy, Named renegotiatedBy, OffsetDateTime renegotiatedAt, List<PaymentView> payments, List<RefundView> refunds, List<ReminderView> reminders, Actions actions) {}
 
     public record RenegotiateInput(List<UUID> chargeIds, Long amountCents, String firstDueOn, Integer installments, String reason, String reasonText) {}
+
+    public record BatchCancelInput(List<UUID> chargeIds, String reason, String reasonText) {}
+
+    public record BatchCanceled(int canceled, int alreadyCanceled) {}
 
     private record Locked(UUID id, UUID unit, UUID student, UUID payer, UUID modalityRow, LocalDate reference, LocalDate dueOn, long amount, String status) {}
 
@@ -167,6 +173,27 @@ public class ChargeActions {
         return transactions.execute(() -> {
             cancelLocked(who, id, why, ip);
             return read(who.organizationId(), id);
+        });
+    }
+
+    /** RN-COB-10 em lote (issue 799): um motivo para todas, tudo ou nada. A já cancelada não muda e é contada à parte. */
+    public BatchCanceled cancelBatch(AccountPrincipal who, BatchCancelInput in, String ip) {
+        requireCollections(who);
+        Clean why = Reasons.validate(Context.CANCEL_CHARGE, in == null ? null : in.reason(), in == null ? null : in.reasonText());
+        List<UUID> ids = BatchIds.require("chargeIds", in.chargeIds());
+        return transactions.execute(() -> {
+            UUID org = who.organizationId();
+            List<Locked> found = lock(org, ids);
+            if (found.size() != ids.size()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+            for (Locked c : found) requireFull(who, c.unit());
+            for (Locked c : found) {
+                if ("OPEN".equals(c.status()) || "CANCELED".equals(c.status())) continue;
+                String name = jdbc.sql("select name from student where organization_id = :org and id = :id").param("org", org).param("id", c.student()).query(String.class).single();
+                throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("chargeIds[" + ids.indexOf(c.id()) + "]", name + ": a cobrança não está em aberto")));
+            }
+            int canceled = 0;
+            for (Locked c : found) if (cancel(c, actor(who), why, ip)) canceled++;
+            return new BatchCanceled(canceled, found.size() - canceled);
         });
     }
 

@@ -1,5 +1,6 @@
 package br.com.ctcore.payment;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.billing.BillingFixtures;
@@ -68,7 +69,7 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
         accepted(f.t(), f.kidB(), notFinancial);
         var denied = status(portal(f.t(), notFinancial, Role.GUARDIAN), attempt);
         assertThat(denied.getStatus()).isEqualTo(403);
-        assertThat(denied.getContentAsString()).doesNotContain("SIMULADOR").doesNotContain("18000").doesNotContain("receipts");
+        assertThat(withoutRandom(denied.getContentAsString())).doesNotContain("SIMULADOR").doesNotContain("18000").doesNotContain("receipts");
         for (Role role : new Role[] {Role.TEACHER, Role.ADMINISTRATOR, Role.COORDINATOR}) {
             assertThat(status(manager(f.t(), role, f.t().unitId()), attempt).getStatus()).as(role.name()).isEqualTo(403);
         }
@@ -83,7 +84,7 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
         for (var r : new org.springframework.mock.web.MockHttpServletResponse[] {otherFamily, otherOrg, missing}) {
             assertThat(r.getStatus()).isEqualTo(404);
             assertThat(json(r).get("code")).isEqualTo(json(missing).get("code"));
-            assertThat(r.getContentAsString()).doesNotContain("SIMULADOR").doesNotContain("18000").doesNotContain("receipts");
+            assertThat(withoutRandom(r.getContentAsString())).doesNotContain("SIMULADOR").doesNotContain("18000").doesNotContain("receipts");
         }
         assertThat(status(null, attempt).getStatus()).isEqualTo(401);
         assertThat(attempts()).isEqualTo(1);

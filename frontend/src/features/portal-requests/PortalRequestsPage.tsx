@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
@@ -9,11 +9,16 @@ import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
 import { type Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
+import { RowSelect } from "@/components/query/RowSelect";
+import { SelectionBar } from "@/components/query/SelectionBar";
+import { useRowSelection } from "@/components/query/useRowSelection";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { ApprovedFlow } from "./ApprovedFlow";
+import { BatchRefuseDialog } from "./BatchRefuseDialog";
 import { RefuseRequestDialog } from "./RefuseRequestDialog";
 import { requestDeadline, requestDetail } from "./RequestSummary";
 import { REQUEST_KINDS, type PortalRequest } from "./types";
@@ -62,9 +67,14 @@ const columns = (t: TFunction, a: Actions): Column<PortalRequest>[] => [
   { key: "actions", label: t("portalRequests.columns.actions"), hideLabel: true, render: (r) => <RowActions r={r} {...a} /> },
 ];
 
-const card = (t: TFunction, a: Actions) => (r: PortalRequest) => (
+const card = (t: TFunction, a: Actions, select: (r: PortalRequest) => ReactNode) => (r: PortalRequest) => (
   <RowCard
-    lead={<PersonAvatar name={r.studentName} size="sm" />}
+    lead={
+      <>
+        {select(r)}
+        <PersonAvatar name={r.studentName} size="sm" />
+      </>
+    }
     title={
       <Link to={`/alunos/${r.studentId}`} className="inline-flex min-h-11 items-center break-words font-bold">
         {r.studentName}
@@ -114,6 +124,19 @@ function Content() {
     },
     [version, unitId],
   );
+  // Issue 799: recusa em lote. A lista só abre nos pedidos abertos, para quem já pode decidir cada um.
+  const selection = useRowSelection<PortalRequest>(unitId);
+  const [refusingMany, setRefusingMany] = useState(false);
+  const select = (r: PortalRequest) => (
+    <RowSelect label={t("portalRequests.batch.selectOne", { student: r.studentName, kind: t(`portalRequests.kinds.${r.kind}`) })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} />
+  );
+  const selectionBar = () => (
+    <SelectionBar count={selection.count} tooMany={selection.tooMany ? t("query.tooMany") : undefined} onClear={selection.clear}>
+      <Button writes type="button" variant="dangerSolid" className="min-h-11" disabled={selection.tooMany} onClick={() => setRefusingMany(true)}>
+        {t("portalRequests.refuse.submit")}
+      </Button>
+    </SelectionBar>
+  );
   // RF-MAT-04, RN-MAT-16, RNF-52: Aprovar abre direto a janela do tipo (confirmação ou matrícula preenchida); o pedido só fica Aprovado quando a mudança é aplicada.
   const actions: Actions = { onApprove: setApproved, onRefuse: setRefusing, onOpenRecord: (r) => void navigate(`/alunos/${r.studentId}`) };
   return (
@@ -128,7 +151,11 @@ function Content() {
           </>
         )}
         columns={columns(t, actions)}
-        cards={card(t, actions)}
+        cards={card(t, actions, select)}
+        selectable
+        selected={selection.keys}
+        onSelectionChange={selection.select}
+        selectionBar={selectionBar}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         onRowClick={(r) => void navigate(`/alunos/${r.studentId}`)}
@@ -138,7 +165,26 @@ function Content() {
         quick={(p) => kindQuick(t, p)}
         texts={{ emptyTitle: t("portalRequests.emptyTitle"), emptyText: t("portalRequests.emptyText") }}
       />
-      {refusing && <RefuseRequestDialog request={refusing} onClose={() => setRefusing(undefined)} onDone={() => setVersion((n) => n + 1)} />}
+      {refusing && (
+        <RefuseRequestDialog
+          request={refusing}
+          onClose={() => setRefusing(undefined)}
+          onDone={() => {
+            selection.clear();
+            setVersion((n) => n + 1);
+          }}
+        />
+      )}
+      {refusingMany && (
+        <BatchRefuseDialog
+          requests={selection.rows}
+          onClose={() => setRefusingMany(false)}
+          onDone={() => {
+            selection.clear();
+            setVersion((n) => n + 1);
+          }}
+        />
+      )}
       {approved && <ApprovedFlow request={approved} onClose={() => setApproved(undefined)} onDone={() => setVersion((n) => n + 1)} />}
     </div>
   );

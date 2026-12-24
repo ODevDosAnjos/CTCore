@@ -4,6 +4,7 @@ import type { ChargeDetail, ChargeList, ChargeRow, RefundInput, ReminderResult, 
 
 export const useChargeDetail = (id: string) => useResource<ChargeDetail>(`/charges/${id}`);
 export const cancelCharge = (id: string, reason: { reason?: string; reasonText?: string }) => api<ChargeDetail>(`/charges/${id}/cancel`, { method: "POST", body: reason });
+export const cancelCharges = (chargeIds: string[], reason: { reason?: string; reasonText?: string }) => api<{ canceled: number; alreadyCanceled: number }>("/charges/cancel", { method: "POST", body: { chargeIds, ...reason } });
 // RF-PAG-08: estorno total ou parcial; a `key` é gerada ao abrir a janela e repetida nas novas tentativas (o servidor não estorna duas vezes).
 export const refundCharge = (id: string, body: RefundInput) => api<ChargeDetail>(`/charges/${id}/refund`, { method: "POST", body });
 export const renegotiateCharges = (body: RenegotiateInput) => api<ChargeRow[]>("/charges/renegotiate", { method: "POST", body });

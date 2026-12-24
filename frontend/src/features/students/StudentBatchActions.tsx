@@ -1,0 +1,121 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
+import { BatchErrors } from "@/components/query/BatchErrors";
+import { SelectionBar } from "@/components/query/SelectionBar";
+import { Button } from "@/components/ui/button";
+import { Popover } from "@/components/ui/popover";
+import { useToast } from "@/components/ui/toast";
+import { usePermissions } from "@/features/permissions/usePermissions";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
+import { hrefOf } from "@/routes";
+import { classLabel } from "./modalityDialogSummary";
+import { ModalityDialog, PickSelect, useClassChoices } from "./ModalityPickers";
+import { commonClasses, commonModalities, commonUnits, type CommonModality } from "./studentBatch";
+import type { StudentRow } from "./types";
+import { changeClassBatch } from "./useStudentRecord";
+
+const k = "students.bulk.";
+
+/** Barra de seleção de Alunos (issue 799): cada ação só aparece com a permissão dela; o servidor é a barreira. */
+export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: StudentRow[]; tooMany: boolean; onClear: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { permissions } = usePermissions();
+  const [changing, setChanging] = useState(false);
+  const modalities = commonModalities(rows);
+  const classes = commonClasses(rows);
+  const units = commonUnits(rows);
+  const marked = rows.map((r) => ({ id: r.id, name: r.name }));
+  const graduate = (classId: string) => void navigate(`${hrefOf("graduationBatch")}?turma=${classId}`, { state: { classId, marked } });
+  const graduateButton = (props: object) => (
+    <Button writes type="button" variant="secondary" className="min-h-11" disabled={tooMany || classes.length === 0} {...props}>
+      {t(`${k}graduate`)}
+    </Button>
+  );
+  const announces = permissions?.ANNOUNCEMENTS === "FULL";
+  const announce = () => void navigate(hrefOf("newAnnouncement"), { state: { students: marked, units } });
+  const manage = permissions?.STUDENT_MANAGE === "FULL";
+  const graduates = permissions?.GRADUATION === "FULL";
+  const hints = [announces && units.length === 0 && t(`${k}noCommonUnit`), graduates && classes.length === 0 && t(`${k}noCommonClass`), manage && modalities.length === 0 && t(`${k}noCommonModality`)].filter(Boolean) as string[];
+  return (
+    <>
+      <SelectionBar count={rows.length} tooMany={tooMany ? t("query.tooMany") : undefined} onClear={onClear}>
+        {announces && (
+          <Button writes type="button" className="min-h-11" disabled={tooMany || units.length === 0} onClick={announce}>
+            {t(`${k}announce`)}
+          </Button>
+        )}
+        {graduates &&
+          (classes.length > 1 ? (
+            <Popover label={t(`${k}pickClass`)} trigger={(p) => graduateButton(p)}>
+              {(close) => (
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm font-medium">{t(`${k}pickClass`)}</span>
+                  {classes.map((c) => (
+                    <Button key={c.id} type="button" variant="ghost" className="min-h-11 justify-start" onClick={() => { close(); graduate(c.id); }}>
+                      {c.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </Popover>
+          ) : (
+            graduateButton({ onClick: () => graduate(classes[0].id) })
+          ))}
+        {manage && (
+          <Button writes type="button" variant="secondary" className="min-h-11" disabled={tooMany || modalities.length === 0} onClick={() => setChanging(true)}>
+            {t(`${k}changeClass`)}
+          </Button>
+        )}
+        {hints.map((h) => (
+          <span key={h} className="text-sm text-muted-foreground">{h}</span>
+        ))}
+      </SelectionBar>
+      {changing && <BatchClassDialog students={rows} modalities={modalities} onClose={() => setChanging(false)} onDone={onDone} />}
+    </>
+  );
+}
+
+// RN-MAT-15, RN-MAT-23: uma turma para todos, da mesma unidade e modalidade; tudo ou nada.
+function BatchClassDialog({ students, modalities, onClose, onDone }: { students: StudentRow[]; modalities: CommonModality[]; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [combo, setCombo] = useState(modalities.length === 1 ? modalities[0].id : "");
+  const picked = modalities.find((m) => m.id === combo);
+  const classes = useClassChoices(picked?.unitId ?? null, picked?.modalityId ?? "");
+  const [classId, setClass] = useState("");
+  const [reason, setReason] = useState(EMPTY_REASON);
+  const state = classes.status === "forbidden" ? "forbidden" : classes.status === "error" || classes.status === "notFound" ? "error" : "ready";
+  return (
+    <ModalityDialog
+      size="sm"
+      fullOnMobile
+      title={t(`${k}classTitle`)}
+      state={state}
+      retry={classes.reload}
+      cancelLabel={t("common.cancel")}
+      submitLabel={t(`${k}changeClass`)}
+      canSubmit={!!classId && reasonValid(reason, true)}
+      summary={[t(`${k}classSummary`, { count: students.length }), t("students.record.enrollment.class.summary.now")]}
+      reason={{ label: t("students.record.enrollment.reasonOptional"), value: reason, onChange: setReason, optional: true }}
+      work={async () => {
+        const { changed, unchanged } = await changeClassBatch({ studentIds: students.map((s) => s.id), classId, ...reasonBody(reason) });
+        const already = unchanged ? ` ${t(`${k}already`, { count: unchanged })}` : "";
+        toast.success(t(`${k}done`, { count: changed }) + already);
+      }}
+      onClose={onClose}
+      onDone={onDone}
+    >
+      {(errors) => (
+        <>
+          {modalities.length > 1 && (
+            <PickSelect label={t(`${k}modality`)} required value={combo} onChange={(v) => { setCombo(v); setClass(""); }} options={modalities} />
+          )}
+          <PickSelect label={t("students.record.enrollment.class.primary")} required value={classId} onChange={setClass} disabled={!picked} options={(classes.data?.items ?? []).map((c) => ({ id: c.id, name: classLabel(t, c) }))} error={errors.classId} />
+          <BatchErrors errors={errors} />
+        </>
+      )}
+    </ModalityDialog>
+  );
+}

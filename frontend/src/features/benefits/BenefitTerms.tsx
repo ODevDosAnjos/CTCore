@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MoneyField, PercentField } from "@/components/fields/fields";
 import { formatMoney } from "@/components/fields/masks";
 import { ReasonSelect } from "@/components/ReasonSelect";
-import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { ErrorState, ForbiddenState } from "@/components/states";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { DateField } from "@/components/ui/date-field";
@@ -83,31 +84,31 @@ export function BenefitTermsFields({ draft, onChange, planCents, errors }: { dra
         <Field label={t(`${k}validUntil`)} error={errors.validUntil}>
           {(c) => <DateField {...c} iconLeft min={todayIso()} value={draft.validUntil} onChange={(e) => set({ validUntil: e.target.value })} />}
         </Field>
+        <ReasonSelect context="GRANT_BENEFIT" label={t(`${k}reason`)} value={draft.reason} onChange={(reason) => set({ reason })} error={errors.reason} textError={errors.reasonText} />
       </div>
-      <ReasonSelect context="GRANT_BENEFIT" label={t(`${k}reason`)} value={draft.reason} onChange={(reason) => set({ reason })} error={errors.reason} textError={errors.reasonText} />
     </>
   );
 }
 
-// Resumo do servidor (plano, benefício, nova mensalidade e mês em que vale), com os estados da prévia.
+// Resumo do servidor (plano, benefício, nova mensalidade e mês em que vale). O bloco é estável (R12): enquanto a prévia nova carrega, ficam as
+// últimas linhas; sem dados para pedir a prévia, só a linha de apoio (nunca o número do tipo anterior).
 export function BenefitSummary({ preview, draft }: { preview: ReturnType<typeof useBenefitPreview>; draft: BenefitDraft }) {
   const { t } = useTranslation();
   const k = "benefits.grant.";
-  if (preview.status === "loading") return <LoadingState />;
+  const [last, setLast] = useState<string[]>([]);
+  let items = preview.status === "loading" ? last : [];
+  if (preview.status === "ready") {
+    const value = draftValue(draft, preview.data.plan.valueCents);
+    items = [
+      t(`${k}summary.plan`, { plan: preview.data.plan.name, value: formatMoney(preview.data.plan.valueCents) }),
+      draftType(draft) === "PERCENT" ? t(`${k}summary.percent`, { value }) : t(`${k}summary.amount`, { value: formatMoney(value) }),
+      t(`${k}summary.monthly`, { value: formatMoney(preview.data.newMonthlyValueCents) }),
+      t(`${k}summary.from`, { month: monthLabel(preview.data.effectiveFrom), previous: previousMonthLabel(preview.data.effectiveFrom) }),
+      ...(preview.data.newMonthlyValueCents === 0 ? [t(`${k}summary.zero`)] : []),
+    ];
+  }
+  if (items.join("\n") !== last.join("\n")) setLast(items);
   if (preview.status === "forbidden") return <ForbiddenState />;
   if (preview.status === "error") return <ErrorState onRetry={preview.reload} />;
-  if (preview.status !== "ready") return null;
-  const value = draftValue(draft, preview.data.plan.valueCents);
-  return (
-    <SummaryBox
-      label={t(`${k}summary.title`)}
-      items={[
-        t(`${k}summary.plan`, { plan: preview.data.plan.name, value: formatMoney(preview.data.plan.valueCents) }),
-        draftType(draft) === "PERCENT" ? t(`${k}summary.percent`, { value }) : t(`${k}summary.amount`, { value: formatMoney(value) }),
-        t(`${k}summary.monthly`, { value: formatMoney(preview.data.newMonthlyValueCents) }),
-        t(`${k}summary.from`, { month: monthLabel(preview.data.effectiveFrom), previous: previousMonthLabel(preview.data.effectiveFrom) }),
-        ...(preview.data.newMonthlyValueCents === 0 ? [t(`${k}summary.zero`)] : []),
-      ]}
-    />
-  );
+  return <SummaryBox label={t(`${k}summary.title`)} items={items} emptyText={t(`${k}summary.empty`)} />;
 }

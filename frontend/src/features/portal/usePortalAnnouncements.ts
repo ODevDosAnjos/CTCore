@@ -11,7 +11,7 @@ export interface AnnouncementItem {
   sentAt: string;
   pinned: boolean;
   unread: boolean;
-  destination: { kind: "ORGANIZATION" | "UNIT" | "MODALITY" | "CLASS" | "CLASSES"; names: string[] };
+  destination: { kind: "ORGANIZATION" | "UNIT" | "MODALITY" | "CLASS" | "CLASSES" | "STUDENTS"; names: string[] };
   /** Nulo no aviso automático do sistema (RNF-46): a tela escreve "Sistema". */
   author: string | null;
   pinnedUntil: string | null;

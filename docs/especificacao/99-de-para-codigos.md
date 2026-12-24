@@ -231,7 +231,7 @@ Liga cada código dos documentos antigos aos códigos desta especificação, com
 | `G:RF-MEN-08` | Decidir casos antes de gerar | — | Retirado | Sem combinação de benefícios; a geração é automática. |
 | `G:RF-MEN-09` | Total previsto e distribuição por vencimento | `RF-COB-03` | Mantido |  |
 | `G:RF-MEN-10` | Lista de mensalidades em atraso | `RF-COB-06` | Mantido |  |
-| `G:RF-MEN-11` | Lembrete aos atrasados selecionados | `RF-COB-06` | Alterado | Por e-mail e WhatsApp com mensagem pronta. |
+| `G:RF-MEN-11` | Lembrete aos atrasados selecionados | `RF-COB-06` | Alterado | Só por e-mail, sem mensagem pronta. |
 | `G:RF-MEN-12` | Configurar lembretes automáticos | `RN-COB-17`, `RF-COB-09` | Mantido |  |
 | `G:RF-MEN-13` | Financeiro do aluno | `RF-ALU-03` | Mantido |  |
 | `G:RF-MEN-14` | Alterar uma cobrança com motivo | `RN-COB-09` | Alterado | Vira renegociação, com parcelamento em até 6 vezes. |

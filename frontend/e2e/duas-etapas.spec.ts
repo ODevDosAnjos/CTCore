@@ -76,6 +76,9 @@ test("Segurança: contagem de códigos de reserva e troca de aparelho, também a
   await expect(main.getByText("códigos de reserva: 8 de 10")).toBeVisible();
 
   await page.setViewportSize({ width: 360, height: 800 });
+  // issue 1054: a troca de tabela por lista é feita pelo React; medir antes dela ainda pega as tabelas do desktop.
+  await expect(main.getByRole("list", { name: "Sessões Ativas" })).toBeVisible();
+  await expect(main.getByRole("list", { name: "Atividade Recente" })).toBeVisible();
   const noScroll = () => page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
   expect(await noScroll()).toBeLessThanOrEqual(0);
   await main.getByRole("button", { name: "Trocar de Aparelho" }).click();

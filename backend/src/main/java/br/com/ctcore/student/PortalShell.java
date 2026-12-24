@@ -38,7 +38,7 @@ public class PortalShell {
     private static final String ACTIVE = "exists (select 1 from student s join enrollment_modality em on em.organization_id = s.organization_id and em.student_id = s.id "
             + "and em.status = 'ACTIVE' where " + LINKED + ")";
 
-    /** Alcance do comunicado (alias {@code a}) sobre uma modalidade ativa (alias {@code em}): organização, unidade, modalidade, turma ou turmas. Reusada pelo Início. */
+    /** Alcance do comunicado (alias {@code a}) sobre uma modalidade ativa (alias {@code em}): organização, unidade, modalidade, turma, turmas ou alunos selecionados. Reusada pelo Início. */
     static final String REACH = "(a.target_kind = 'ORGANIZATION' "
             + "or (a.target_kind = 'UNIT' and em.unit_id = a.unit_id) "
             + "or (a.target_kind = 'MODALITY' and em.modality_id = a.modality_id and (a.unit_id is null or em.unit_id = a.unit_id)) "
@@ -46,7 +46,9 @@ public class PortalShell {
             + "where x.organization_id = em.organization_id and x.modality_row_id = em.id and x.class_id = a.class_id))) "
             + "or (a.target_kind = 'CLASSES' and exists (select 1 from announcement_class ac where ac.organization_id = a.organization_id "
             + "and ac.announcement_id = a.id and (ac.class_id = em.primary_class_id or exists (select 1 from enrollment_modality_class x "
-            + "where x.organization_id = em.organization_id and x.modality_row_id = em.id and x.class_id = ac.class_id)))))";
+            + "where x.organization_id = em.organization_id and x.modality_row_id = em.id and x.class_id = ac.class_id)))) "
+            + "or (a.target_kind = 'STUDENTS' and em.unit_id = a.unit_id and exists (select 1 from announcement_student ast where ast.organization_id = a.organization_id "
+            + "and ast.announcement_id = a.id and ast.student_id = em.student_id)))";
 
     /** Condição de "não lido" do aluno (expressão SQL, ex. {@code s.id} ou {@code :sid}) e da conta {@code :acc}: sem leitura do aluno e sem marca de "limpo" da conta. Única para sino, Início e lista. */
     static String unread(String student) {

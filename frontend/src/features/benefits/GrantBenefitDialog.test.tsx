@@ -107,6 +107,24 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("#918 CA3/CA5: o resumo existe desde a abertura, antes de escolher o aluno, e Cancelar tem contorno", () => {
+    setup(previewOf(), undefined, {});
+    expect(screen.getByText("Resumo").parentElement).toHaveTextContent("Escolha a modalidade e informe o valor para ver a nova mensalidade.");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveClass("border");
+  });
+
+  it("#918 CA4: com o valor mudando, o resumo anterior fica até a prévia nova chegar, sem Carregando", async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText("Kids 2x · R$ 150,00");
+    await user.type(screen.getByLabelText("Percentual"), "7");
+    await screen.findByText("Benefício: bolsa de 7%");
+    server.use(http.post("/api/v1/benefits/preview", () => new Promise<never>(() => {})));
+    await user.type(screen.getByLabelText("Percentual"), "0");
+    expect(screen.getByText("Benefício: bolsa de 7%")).toBeInTheDocument();
+    expect(screen.queryByText("Carregando")).toBeNull();
+  });
+
   it("desconto em reais mostra o valor; 100% mostra a nota de mensalidade zero", async () => {
     const user = userEvent.setup();
     setup();

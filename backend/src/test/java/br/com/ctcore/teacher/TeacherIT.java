@@ -1,5 +1,6 @@
 package br.com.ctcore.teacher;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -350,7 +351,7 @@ class TeacherIT extends OrganizationBase {
         teacher(t, "Ana", "ACTIVE", null, t.unitId());
         var r = get("", who(t, Role.COORDINATOR));
         String raw = r.getContentAsString();
-        assertThat(raw).doesNotContain("prof.secreto", "98888", "\"email\"", "\"phone\"", "synthetic.example");
+        assertThat(withoutRandom(raw)).doesNotContain("prof.secreto", "98888", "\"email\"", "\"phone\"", "synthetic.example");
         assertThat(body(r).get("items").get(0).get("directoryConsent").asBoolean()).isTrue();
     }
 
@@ -468,7 +469,7 @@ class TeacherIT extends OrganizationBase {
         assertThat(d.get("modalities").get(0).get("degree").asInt()).isEqualTo(2);
         assertThat(d.get("classes")).isEmpty();
         assertThat(d.get("upcomingClasses")).isEmpty();
-        assertThat(get("", c).getContentAsString()).doesNotContain("prof.secreto", "98888", "\"email\"", "\"phone\"");
+        assertThat(withoutRandom(get("", c).getContentAsString())).doesNotContain("prof.secreto", "98888", "\"email\"", "\"phone\"");
     }
 
     @Test

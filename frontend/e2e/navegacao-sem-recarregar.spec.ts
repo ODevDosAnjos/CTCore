@@ -18,8 +18,11 @@ async function percorre(page: Page, nav: ReturnType<Page["locator"]>, grupos = f
   const visita = async () => {
     for (const href of await nav.locator("a[href^='/']").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""))) {
       if (visitados.includes(href)) continue;
-      await nav.locator(`a[href='${href}']`).first().click();
+      const link = nav.locator(`a[href='${href}']`).first();
+      await link.click();
       await expect(page).toHaveURL((u) => u.pathname === href);
+      // issue 1037: o endereço muda antes do fim da transição; só com o menu atualizado o grupo não reabre sozinho.
+      await expect(link).toHaveAttribute("aria-current", "page");
       expect(await viva(page)).toBe("viva");
       visitados.push(href);
     }

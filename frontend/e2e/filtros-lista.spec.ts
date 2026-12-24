@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
 
 async function open(page: Page, path: string) {
@@ -96,20 +97,45 @@ test("Cobranças: totais acima da tabela, inteiros na página 2", async ({ page 
   }
 });
 
-// CA11: em Em atraso a barra de seleção só existe com linha marcada.
-test("Em atraso: a barra de seleção só aparece com linha marcada", async ({ page }) => {
+// CA11: em Em atraso a barra de seleção só existe com linha marcada. Issue 916: envia o lembrete por e-mail e vê o resumo, dentro da moldura.
+test("Em atraso: a barra de seleção só aparece com linha marcada e envia o lembrete por e-mail", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-29T12:00:00-03:00"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
+  await enroll(page);
+  await page.clock.setFixedTime(new Date("2027-01-15T12:00:00-03:00")); // a mensalidade que nasceu na matrícula fica em atraso
   await open(page, "/cobrancas/atrasados");
   await expect(page.getByRole("heading", { name: "Atrasos", level: 1 })).toBeVisible();
+  const send = page.getByRole("button", { name: "Enviar Lembrete por E-mail" });
   await expect(page.getByText(/\d+ selecionadas?/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Enviar Lembrete" })).toHaveCount(0);
+  await expect(send).toHaveCount(0);
   const rows = page.getByRole("checkbox", { name: "Selecionar linha" });
-  if ((await rows.count()) > 0) {
-    await rows.first().check();
-    await expect(page.getByText("1 selecionada")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Enviar Lembrete" })).toBeVisible();
-    await rows.first().uncheck();
+  await rows.first().check();
+  await expect(page.getByText("1 selecionada")).toBeVisible();
+  await expect(send).toBeVisible();
+  await rows.first().uncheck();
+  await expect(page.getByText(/\d+ selecionadas?/)).toHaveCount(0);
+
+  await page.addScriptTag({ path: createRequire(import.meta.url).resolve("axe-core/axe.min.js") });
+  const check = async (step: string) => {
+    expect(await page.evaluate("document.documentElement.scrollWidth - innerWidth"), `rolagem lateral: ${step}`).toBeLessThanOrEqual(0);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      expect(await page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations), `${step} ${colorScheme}`).toEqual([]);
+    }
+  };
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    // no celular a caixa fica no cartão, com outro nome: a primeira que não é a de todas
+    await page.getByRole("checkbox", { name: /^Selecionar(?! Todas)/i }).first().check();
+    await check(`barra ${width}`);
+    await send.click();
+    const dialog = page.getByRole("dialog", { name: "Enviar Lembrete por E-mail" });
+    await dialog.getByRole("button", { name: "Enviar", exact: true }).click();
+    await expect(dialog.getByRole("status")).toContainText(/e-mails? enviados?.*não enviados?/);
+    await check(`resumo ${width}`);
+    await dialog.getByRole("button", { name: "Fechar" }).first().click();
     await expect(page.getByText(/\d+ selecionadas?/)).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("heading", { name: "Atrasos", level: 1 })).toBeVisible(); // dentro da moldura
   }
 });

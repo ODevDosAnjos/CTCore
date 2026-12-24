@@ -75,6 +75,11 @@ class ChargeController {
         return actions.cancel(who, id, input.reason(), input.reasonText(), request.getRemoteAddr());
     }
 
+    @PostMapping("/api/v1/charges/cancel")
+    ChargeActions.BatchCanceled cancelBatch(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ChargeActions.BatchCancelInput input, HttpServletRequest request) {
+        return actions.cancelBatch(who, input, request.getRemoteAddr());
+    }
+
     /** RF-PAG-08 (issue 104): estorno total ou parcial do pagamento da cobrança paga; devolve o painel. A mesma chave repetida não estorna de novo. */
     @PostMapping("/api/v1/charges/{id}/refund")
     ChargeActions.Detail refund(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody br.com.ctcore.payment.Refunds.Input input,

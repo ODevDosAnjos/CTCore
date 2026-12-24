@@ -81,6 +81,7 @@ function setup(path = "/alunos", opts: { record?: () => Response | Promise<Respo
       chargeCalls++;
       return HttpResponse.json({ items: [], page: 1, size: 100, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0 }, totals: { count: 0, amountCents: 0 } });
     }),
+    http.get("/api/v1/benefits", () => HttpResponse.json({ items: [] })),
     http.put("/api/v1/students/:id/modalities/:row/class", async ({ request }) => {
       puts.push({ url: new URL(request.url).pathname, body: await request.json() });
       enrollment = enrollmentOf([modalityRow({ primaryClass: { id: "k3", name: "Turma Tarde" } })]);
@@ -374,9 +375,9 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
     expect(await within(dialog).findByText("Plano Mensal")).toBeInTheDocument();
     expect(within(dialog).getByText("Dia 5")).toBeInTheDocument();
-    expect(within(dialog).getByText("Turma Noite")).toBeInTheDocument();
-    for (const name of ["Trocar Turma", "Trocar Plano", "Transferir"]) expect(within(dialog).getByRole("button", { name })).toBeEnabled();
-    expect(within(dialog).getByRole("button", { name: /^Encerrar$/i })).toBeEnabled();
+    expect(within(dialog).getByText(/Turma Noite/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /^Ações de Jiu-Jitsu, / }));
+    for (const name of ["Trocar Turma", "Trocar Plano", "Transferir", "Encerrar"]) expect(screen.getByRole("menuitem", { name })).toBeEnabled();
     expect(within(dialog).queryByText("Disponível em breve")).toBeNull();
   });
 
@@ -388,8 +389,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
     expect(await within(dialog).findByText("A partir da próxima cobrança: Plano Trimestral")).toBeInTheDocument();
     expect(within(dialog).getByText("Modalidade de outra unidade: só leitura.")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /^Trocar turma$/i })).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: /^Encerrar$/i })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Ações de Jiu-Jitsu, / })).toBeNull();
   });
 
   it("CA34: Trocar turma pela ficha chama a rota e atualiza a matrícula", async () => {
@@ -398,7 +398,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     const dialog = await ficha();
     await within(dialog).findByText("Marta Souza");
     await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
-    await user.click(await within(dialog).findByRole("button", { name: /^Trocar Turma$/i }));
+    await user.click(await within(dialog).findByRole("button", { name: /^Ações de Jiu-Jitsu, / }));
+    await user.click(screen.getByRole("menuitem", { name: /^Trocar Turma$/i }));
     const janela = await screen.findByRole("dialog", { name: /^Trocar Turma$/i });
     await user.selectOptions(await within(janela).findByLabelText("Nova Turma Principal"), "k3");
     await user.click(within(janela).getByRole("button", { name: /^Trocar turma$/i }));

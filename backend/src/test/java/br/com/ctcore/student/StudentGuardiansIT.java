@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -286,7 +287,8 @@ class StudentGuardiansIT extends OrganizationBase {
             var rows = adminJdbc().queryForList("select entity_id || coalesce(after_data::text, '') || coalesce(reason, '') from audit_log where organization_id = ? and action = ?",
                     String.class, t.orgId(), action);
             assertThat(rows).as(action).isNotEmpty();
-            for (String row : rows) assertThat(row).contains(id).doesNotContain(G1_CPF).doesNotContain(G2_CPF).doesNotContain("ficticia.example").doesNotContain("98765");
+            for (String row : rows) assertThat(row).contains(id);
+            for (String row : rows) assertThat(withoutRandom(row)).doesNotContain(G1_CPF).doesNotContain(G2_CPF).doesNotContain("ficticia.example").doesNotContain("98765");
         }
         assertThat(adminJdbc().queryForObject("select after_data->>'channel' from audit_log where action = 'student.guardian_invite_resent' and organization_id = ?", String.class, t.orgId()))
                 .isEqualTo("email");

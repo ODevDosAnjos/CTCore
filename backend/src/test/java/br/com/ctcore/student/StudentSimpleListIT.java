@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -89,7 +90,7 @@ class StudentSimpleListIT extends OrganizationBase {
         JsonNode body = json.readTree(get("?classId=" + mine, me).getContentAsString());
         assertThat(body.get(0).fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "belt", "beltColor", "beltSecondaryColor", "degree", "blocked");
         assertThat(body.get(0).get("blocked").asBoolean()).isFalse();
-        assertThat(get("?classId=" + mine, me).getContentAsString()).doesNotContain("52998").doesNotContain("987654321").doesNotContain("Rua Um").doesNotContain("seals");
+        assertThat(withoutRandom(get("?classId=" + mine, me).getContentAsString())).doesNotContain("52998").doesNotContain("987654321").doesNotContain("Rua Um").doesNotContain("seals");
         // A chave "ver ficha" desligada não tira a lista simples, mas a ficha continua fechada.
         assertThat(call(MockMvcRequestBuilders.get("/api/v1/students/" + principal + "/record"), me).getResponse().getStatus()).isEqualTo(403);
         assertThat(get("?classId=" + theirs, me).getStatus()).isEqualTo(404);

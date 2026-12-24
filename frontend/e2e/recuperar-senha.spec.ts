@@ -4,6 +4,8 @@ import { expect, test } from "@playwright/test";
 test("@critical Recuperação de senha", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByRole("link", { name: "Esqueci Minha Senha" }).click();
+  // issue 805: o login também tem "E-mail"; sem esperar a tela nova, o fill cai no campo antigo e o POST não sai.
+  await expect(page.getByRole("heading", { name: "Esqueci Minha Senha" })).toBeVisible();
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   // #683: sob carga o POST do MSW passa de 5 s; espera a resposta (limite do teste) antes de afirmar a mensagem.
   const resposta = page.waitForResponse((r) => r.url().includes("/auth/password-reset") && r.request().method() === "POST");

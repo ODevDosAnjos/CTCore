@@ -146,6 +146,7 @@ describe("PayablesSummaryPage (RF-CPG-03)", () => {
     await screen.findByText("R$ 4.800,00");
     const trail = screen.getByRole("navigation", { name: /Você está em/i });
     expect(within(trail).getByRole("link", { name: "Contas a Pagar" })).toHaveAttribute("href", "/contas-a-pagar?view=ALL&category=RENT");
+    expect(trail).toHaveTextContent(/Contas a Pagar.*Resumo do Mês/);
     await user.click(within(trail).getByRole("link", { name: "Contas a Pagar" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Contas a Pagar" })).toBeInTheDocument();
   });

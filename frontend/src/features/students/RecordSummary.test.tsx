@@ -33,6 +33,33 @@ it("issue 796: aluno sem endereço (cadastro rápido) mostra travessão, nunca \
   expect(container.textContent).not.toContain("null");
 });
 
+it("901 CA1, CA2, CA3: o cartão Financeiro mostra os benefícios ativos, o vazio, o carregando e o erro", async () => {
+  const items = [
+    { id: "b1", type: "PERCENT", value: 30, modality: { id: "m1", name: "Jiu-Jitsu" }, reason: null, reasonText: "Atleta", validUntil: null, grantedBy: "Gestora" },
+    { id: "b2", type: "AMOUNT", value: 3000, modality: { id: "m2", name: "Judô" }, reason: null, reasonText: "Irmãos", validUntil: "2026-12-31", grantedBy: "" },
+  ];
+  let retried = 0;
+  const show = (status: string, rows = items) =>
+    render(<RecordSummary record={record} canCollect benefits={{ status, data: status === "ready" ? { items: rows } : undefined, reload: () => retried++ } as never} />);
+  let view = show("ready");
+  expect(screen.getByRole("heading", { name: "Benefícios Ativos", level: 3 })).toBeInTheDocument();
+  expect(screen.getByText("Bolsa 30%")).toBeInTheDocument();
+  expect(screen.getByText("Atleta · sem validade · concedido por Gestora")).toBeInTheDocument();
+  expect(screen.getByText(/^Desconto R\$\s?30,00$/)).toBeInTheDocument();
+  expect(screen.getByText("Irmãos · até 12/2026")).toBeInTheDocument();
+  view.unmount();
+  view = show("ready", []);
+  expect(screen.getByText("Nenhum benefício ativo")).toBeInTheDocument();
+  view.unmount();
+  view = show("loading");
+  expect(screen.getByRole("status")).toBeInTheDocument();
+  view.unmount();
+  show("error");
+  await userEvent.click(screen.getByRole("button", { name: "Tentar de Novo" }));
+  expect(retried).toBe(1);
+  expect(screen.getByText("Situação")).toBeInTheDocument();
+});
+
 describe("issue 730: Copiar link do convite no cartão Contato", () => {
   const adult = (portalAccess?: "PENDING" | "ACTIVE") =>
     ({ ...record, id: "s9", contact: { phone: null, email: "ana@alfa.test", emailProblem: false }, portalAccess }) as unknown as StudentRecord;

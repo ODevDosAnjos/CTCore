@@ -8,6 +8,7 @@ import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -70,7 +71,7 @@ class RecessIT extends NoClassDayBase {
         assertThat(adminJdbc().queryForObject("select notice_status from no_class_day where id = ?", String.class, id)).isEqualTo("Enviado");
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'no_class_day.created' and entity_id = ?", Integer.class, id.toString())).isEqualTo(1);
 
-        adminJdbc().update("update announcement set scheduled_for = now() - interval '1 minute' where no_class_day_id = ? and no_class_day_phase = 'EVE'", id);
+        adminJdbc().update("update announcement set scheduled_for = ? where no_class_day_id = ? and no_class_day_phase = 'EVE'", OffsetDateTime.ofInstant(NOW.minusSeconds(60), ZoneOffset.UTC), id);
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(notices(id)).allSatisfy(r -> assertThat(r.get("sent_at")).isNotNull());
     }

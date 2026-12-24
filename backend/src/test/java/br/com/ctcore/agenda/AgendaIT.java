@@ -7,7 +7,6 @@ import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -20,8 +19,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-AGE-01: GET /agenda com banco real (situação e RN-AGE-08 têm teste unitário em AgendaRulesTest). */
 class AgendaIT extends AgendaBase {
     @Autowired ObjectMapper json;
-
-    static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
 
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/agenda" + query), who).getResponse();
