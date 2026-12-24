@@ -137,7 +137,7 @@ const screens: Record<string, ReactNode> = {
   recess: <RecessPanelPage />,
   collections: <ChargesPage />,
   chargePanel: <ChargePanelPage />,
-  chargePreview: <ChargePreviewPage />,
+  upcomingCharges: <ChargePreviewPage />,
   chargeRenegotiate: <RenegotiatePage />,
   dailyReceipts: <DailyReceiptsPage />,
   overdue: <OverduePage />,

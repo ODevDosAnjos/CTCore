@@ -9,6 +9,8 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.identity.SessionCookie;
 import br.com.ctcore.identity.TwoFactorService;
 import jakarta.servlet.http.Cookie;
+import java.time.Duration;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -66,8 +68,9 @@ class CoordinationTransferIT extends CoordinationTransferBase {
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
         a.token("FULL_EXPORT", "other-action");
-        adminJdbc().update("insert into reauth_token (account_id, session_id, action, token_hash, expires_at) values (?, ?, 'TRANSFER_COORDINATION', ?, now() - interval '1 minute')",
-                a.account, a.session, Codes.hash("expired"));
+        adminJdbc().update("insert into reauth_token (account_id, session_id, action, token_hash, expires_at) values (?, ?, 'TRANSFER_COORDINATION', ?, ?)",
+                a.account, a.session, Codes.hash("expired"),
+                UnitCreateIT.FixedClock.NOW.minus(Duration.ofMinutes(1)).atOffset(ZoneOffset.UTC));
         for (String token : new String[] {null, "other-action", "expired", "unknown", b.reauth}) {
             var response = send(a, b.email, "TRANSFERIR", token);
             assertThat(response.getStatus()).as(String.valueOf(token)).isEqualTo(403);

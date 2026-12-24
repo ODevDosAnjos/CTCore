@@ -4,14 +4,41 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpMethod;
 
 /** RF-COB-02 (CA1, CA2, CA3 leitura): o painel da cobrança e o filtro por aluno de GET /charges. */
+@Import(ChargePanelIT.FixedClock.class)
 class ChargePanelIT extends ChargeActionsBase {
+    /** Meio-dia de 20/10/2026 em São Paulo: o teste não depende da data da JVM nem da do banco (#698). */
+    static final Instant NOW = Instant.parse("2026-10-20T15:00:00Z");
+
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
+
+    @Override
+    protected LocalDate today() {
+        return LocalDate.ofInstant(NOW, ZoneId.of("America/Sao_Paulo"));
+    }
+
     @Test
     @DisplayName("CA1: mensalidade paga em dinheiro traz composição, pagamento com quem lançou, recibo e lembretes vazios")
     void paid() throws Exception {
@@ -27,6 +54,7 @@ class ChargePanelIT extends ChargeActionsBase {
                 id, t.orgId(), t.unitId(), s, row, plan, benefit);
         assertThat(ok(send(HttpMethod.POST, "/charges/" + id + "/payments", "{\"method\":\"CASH\",\"observation\":\"balcão\"}", admin), 201).get("receipt")).isNotNull();
 
+        adminJdbc().update("update charge set created_at = ? where id = ?", OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC), id);
         adminJdbc().update("update student set email = 'pagador@example.com' where id = ?", s);
         JsonNode d = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200);
         assertThat(d.get("charge").get("status").asText()).isIn("PAID", "PAID_LATE");
@@ -37,7 +65,7 @@ class ChargePanelIT extends ChargeActionsBase {
         assertThat(d.get("composition").get("plan").get("id").asText()).isEqualTo(plan.toString());
         assertThat(d.get("payer").get("kind").asText()).isEqualTo("STUDENT");
         assertThat(d.get("payer").get("email").asText()).isEqualTo("pagador@example.com");
-        assertThat(d.get("createdOn").asText()).isEqualTo(LocalDate.now(java.time.ZoneId.of(adminJdbc().queryForObject("select timezone from unit where id = ?", String.class, t.unitId()))).toString());
+        assertThat(d.get("createdOn").asText()).isEqualTo(LocalDate.ofInstant(NOW, ZoneId.of(adminJdbc().queryForObject("select timezone from unit where id = ?", String.class, t.unitId()))).toString());
         assertThat(d.get("payments")).hasSize(1);
         JsonNode p = d.get("payments").get(0);
         assertThat(p.get("method").asText()).isEqualTo("CASH");
@@ -67,7 +95,7 @@ class ChargePanelIT extends ChargeActionsBase {
         UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), s, true);
         UUID original = open(t, s, 10000);
         adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", guardian, original);
-        String first = LocalDate.now().plusDays(3).toString();
+        String first = today().plusDays(3).toString();
         JsonNode created = ok(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(original), null, first, 2, "OTHER|Dificuldade"), admin), 201);
         UUID parcela = UUID.fromString(created.get(0).get("id").asText());
 
@@ -93,7 +121,7 @@ class ChargePanelIT extends ChargeActionsBase {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID id = open(t, student(t), 10000);
-        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, created_at) values (?, ?, ?, 'CHARGE_CREATED', 'EMAIL', 'SENT', now())", UUID.randomUUID(), t.orgId(), id);
+        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, created_at) values (?, ?, ?, 'CHARGE_CREATED', 'EMAIL', 'SENT', ?)", UUID.randomUUID(), t.orgId(), id, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC));
         JsonNode d = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200);
         assertThat(d.get("reminders")).hasSize(1);
         assertThat(d.get("reminders").get(0).get("kind").asText()).isEqualTo("CHARGE_CREATED");

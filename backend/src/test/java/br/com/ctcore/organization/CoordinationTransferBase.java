@@ -6,15 +6,19 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Codes;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.identity.TwoFactorService;
+import java.time.Duration;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** Apoio dos testes da transferência de coordenação (RF-ORG-06): membros com sessão e token de reautenticação reais. */
+@Import(UnitCreateIT.FixedClock.class)
 abstract class CoordinationTransferBase extends OrganizationBase {
     @Autowired TwoFactorService twoFactor;
 
@@ -36,18 +40,20 @@ abstract class CoordinationTransferBase extends OrganizationBase {
             adminJdbc().update("insert into account_link (id, account_id, organization_id, role, status) values (?, ?, ?, ?, ?)",
                     link, account, tenant.orgId(), role.name(), linkStatus);
             adminJdbc().update("insert into account_session (id, account_id, token_hash, active_link_id, expires_at) "
-                    + "values (?, ?, ?, ?, now() + interval '1 hour')", session, account, Codes.hash(sessionToken), link);
+                    + "values (?, ?, ?, ?, ?)", session, account, Codes.hash(sessionToken), link,
+                    UnitCreateIT.FixedClock.NOW.plus(Duration.ofHours(1)).atOffset(ZoneOffset.UTC));
             token("TRANSFER_COORDINATION", reauth);
             if (role == Role.COORDINATOR) twoFactor();
         }
 
         void twoFactor() {
-            adminJdbc().update("insert into account_two_factor (account_id, secret_encrypted, enabled_at) values (?, 'x', now())", account);
+            adminJdbc().update("insert into account_two_factor (account_id, secret_encrypted, enabled_at) values (?, 'x', ?)", account, UnitCreateIT.FixedClock.NOW.atOffset(ZoneOffset.UTC));
         }
 
         void token(String action, String value) {
             adminJdbc().update("insert into reauth_token (account_id, session_id, action, token_hash, expires_at) "
-                    + "values (?, ?, ?, ?, now() + interval '5 minutes')", account, session, action, Codes.hash(value));
+                    + "values (?, ?, ?, ?, ?)", account, session, action, Codes.hash(value),
+                    UnitCreateIT.FixedClock.NOW.plus(Duration.ofMinutes(5)).atOffset(ZoneOffset.UTC));
         }
 
         AccountPrincipal principal() {

@@ -35,6 +35,7 @@ class GenerationPreviewIT extends OrganizationBase {
 
     @AfterEach
     void clean() {
+        adminJdbc().execute("truncate portal_request cascade");
         BillingFixtures.cleanAll(adminJdbc());
     }
 
@@ -147,13 +148,13 @@ class GenerationPreviewIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA9, CA11: a modalidade encerrada não aparece; bolsa de 100% vem em skipped")
+    @DisplayName("CA9, CA11: a modalidade encerrada antes do mês corrente não aparece; bolsa de 100% vem em skipped")
     void endedAndFullBenefit() {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID a = row(t, 10, 20000), full = row(t, 10, 20000), ended = row(t, 10, 20000);
         BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(full), full, "PERCENT", 100, null, "ACTIVE");
-        adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id = ?", ended);
+        adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = timestamptz '2027-02-10 12:00:00Z' where id = ?", ended);
 
         var preview = preview(admin, t.unitId());
 
@@ -161,5 +162,60 @@ class GenerationPreviewIT extends OrganizationBase {
         assertThat(lines).hasSize(1).allMatch(l -> l.modalityRowId().equals(a));
         assertThat(preview.skipped()).extracting(MonthlyGeneration.Skipped::reason).containsExactly("FULL_BENEFIT");
         assertThat(preview.skipped()).noneMatch(s -> s.studentId().equals(student(ended)));
+    }
+
+    private UUID secondUnit(Tenant t, int dueDay) {
+        UUID unit = UUID.randomUUID();
+        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zona Norte', 'Norte')", unit, t.orgId());
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), unit);
+        row(new Tenant(t.orgId(), unit), dueDay, 5000);
+        return unit;
+    }
+
+    @Test
+    @DisplayName("#915 CA4: sem unitId o Coordenador soma as unidades, dias em ordem; dias iguais viram um; o Administrador só as dele")
+    void allUnits() throws Exception {
+        var t = tenant();
+        row(t, 10, 20000);
+        UUID north = secondUnit(t, 5);
+        var coordinator = account(t, Role.COORDINATOR);
+        var admin = account(t, Role.ADMINISTRATOR);
+
+        var all = preview(coordinator, null);
+        assertThat(all.days()).extracting(MonthlyGeneration.Day::dueOn).containsExactly(LocalDate.parse("2027-04-05"), LocalDate.parse("2027-04-10"));
+        assertThat(all.count()).isEqualTo(2);
+        assertThat(all.totalCents()).isEqualTo(25000);
+        assertThat(all.days().get(0).lines()).extracting(MonthlyGeneration.Line::unit).containsExactly("Zona Norte");
+        assertThat(preview(admin, null).totalCents()).isEqualTo(20000);
+        assertThat(preview(admin, north).count()).isZero();
+        assertThat(call(MockMvcRequestBuilders.get("/api/v1/billing/generation-preview"), coordinator).getResponse().getStatus()).isEqualTo(200);
+        assertThat(call(MockMvcRequestBuilders.get("/api/v1/billing/generation-preview"), null).getResponse().getStatus()).isEqualTo(401);
+
+        adminJdbc().update("update unit_settings set due_day = 10 where unit_id = ?", north);
+        var same = preview(coordinator, null);
+        assertThat(same.days()).hasSize(1);
+        assertThat(same.days().get(0).count()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("#915 CA5: bolsa de 100%, encerramento pedido e encerrada no mês corrente vêm em skipped; a antiga e a rematriculada não")
+    void skippedReasons() {
+        var t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID full = row(t, 10, 20000), closing = row(t, 10, 20000), ended = row(t, 10, 20000), old = row(t, 10, 20000), again = row(t, 10, 20000);
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(full), full, "PERCENT", 100, null, "ACTIVE");
+        adminJdbc().update("insert into portal_request (id, organization_id, student_id, unit_id, kind, enrollment_modality_id, reason, status, requested_by_account_id, ip) "
+                + "values (?, ?, ?, ?, 'CLOSURE', ?, 'SCHEDULE', 'OPEN', ?, '203.0.113.1')", UUID.randomUUID(), t.orgId(), student(closing), t.unitId(), closing, admin.accountId());
+        adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = timestamptz '2027-03-05 12:00:00Z' where id in (?, ?)", ended, again);
+        adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = timestamptz '2027-02-10 12:00:00Z' where id = ?", old);
+        br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student(again), t.unitId(), "ACTIVE", 0, null);
+
+        var preview = preview(admin, t.unitId());
+
+        assertThat(preview.skipped()).extracting(s -> s.studentId() + ":" + s.reason())
+                .containsExactlyInAnyOrder(student(full) + ":FULL_BENEFIT", student(closing) + ":END_REQUESTED", student(ended) + ":MODALITY_ENDED");
+        // a rematrícula (plano de 150,00) volta a ser cobrada; nenhum dos não cobrados entra no total.
+        assertThat(preview.count()).isEqualTo(1);
+        assertThat(preview.totalCents()).isEqualTo(15000);
     }
 }

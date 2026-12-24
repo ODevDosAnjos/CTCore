@@ -7,17 +7,21 @@ import static org.mockito.Mockito.when;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Codes;
 import br.com.ctcore.identity.Role;
+import java.time.Duration;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-ORG-07: desativação de unidade pela rota, com o banco real e a porta de impedimentos substituída. */
+@Import(UnitCreateIT.FixedClock.class)
 class UnitDeactivationIT extends UnitBase {
     @MockitoBean UnitDeactivationBlockers blockers;
 
@@ -37,16 +41,18 @@ class UnitDeactivationIT extends UnitBase {
             adminJdbc().update("insert into account_link (id, account_id, organization_id, role, status) values (?, ?, ?, ?, 'ACTIVE')",
                     link, account, tenant.orgId(), role.name());
             adminJdbc().update("insert into account_session (id, account_id, token_hash, active_link_id, expires_at) "
-                    + "values (?, ?, ?, ?, now() + interval '1 hour')", session, account, Codes.hash("session-" + account), link);
+                    + "values (?, ?, ?, ?, ?)", session, account, Codes.hash("session-" + account), link,
+                    UnitCreateIT.FixedClock.NOW.plus(Duration.ofHours(1)).atOffset(ZoneOffset.UTC));
             token("DEACTIVATE_UNIT", reauth);
             if (role == Role.COORDINATOR) {
-                adminJdbc().update("insert into account_two_factor (account_id, secret_encrypted, enabled_at) values (?, 'x', now())", account);
+                adminJdbc().update("insert into account_two_factor (account_id, secret_encrypted, enabled_at) values (?, 'x', ?)", account, UnitCreateIT.FixedClock.NOW.atOffset(ZoneOffset.UTC));
             }
         }
 
         void token(String action, String value) {
             adminJdbc().update("insert into reauth_token (account_id, session_id, action, token_hash, expires_at) "
-                    + "values (?, ?, ?, ?, now() + interval '5 minutes')", account, session, action, Codes.hash(value));
+                    + "values (?, ?, ?, ?, ?)", account, session, action, Codes.hash(value),
+                    UnitCreateIT.FixedClock.NOW.plus(Duration.ofMinutes(5)).atOffset(ZoneOffset.UTC));
         }
 
         AccountPrincipal principal() {
@@ -181,8 +187,9 @@ class UnitDeactivationIT extends UnitBase {
         var c = s.coordinator();
         var stranger = new Member(tenant(), Role.COORDINATOR);
         c.token("FULL_EXPORT", "other-action" + c.account);
-        adminJdbc().update("insert into reauth_token (account_id, session_id, action, token_hash, expires_at) values (?, ?, 'DEACTIVATE_UNIT', ?, now() - interval '1 minute')",
-                c.account, c.session, Codes.hash("expired" + c.account));
+        adminJdbc().update("insert into reauth_token (account_id, session_id, action, token_hash, expires_at) values (?, ?, 'DEACTIVATE_UNIT', ?, ?)",
+                c.account, c.session, Codes.hash("expired" + c.account),
+                UnitCreateIT.FixedClock.NOW.minus(Duration.ofMinutes(1)).atOffset(ZoneOffset.UTC));
         for (String token : new String[] {null, "other-action" + c.account, "expired" + c.account, "unknown", stranger.reauth}) {
             var response = send(c, s.target(), "DESATIVAR", token);
             assertThat(response.getStatus()).as(String.valueOf(token)).isEqualTo(403);

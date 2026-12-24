@@ -47,7 +47,7 @@ describe("mapa de rotas (CA4)", () => {
     expect(findRoute("/cobrancas/c1")?.id).toBe("chargePanel");
     expect(findRoute("/planos/lista")?.id).toBe("plansList");
     expect(findRoute("/planos/p5")?.id).toBe("planPanel");
-    expect(activeItemOf(findRoute("/cobrancas/previa"))).toBe("collections");
+    expect(activeItemOf(findRoute("/cobrancas/previa"))).toBe("upcomingCharges");
     expect(activeItemOf(findRoute("/configuracoes"))).toBe("");
     expect(activeItemOf(findRoute("/agenda/aulas/3/alunos/4"))).toBe("agenda");
     expect(findRoute("/configuracoes/unidades/u1/permissoes")?.trail).toBe("permissionsTable.title");

@@ -31,16 +31,17 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
     expect(openapi.paths["/students/{id}/modalities/{modalityRowId}/next-charge"]).toBeUndefined();
     expect(openapi.paths["/students/{id}/modalities/{modalityRowId}/charges/advance"]).toBeUndefined();
     expect(openapi.paths["/billing/generation-preview"].get.parameters.map((p: { name: string }) => p.name)).toEqual(["unitId"]);
+    expect(openapi.paths["/billing/generation-preview"].get.parameters[0].required).toBe(false);
     expect(Object.keys(openapi.paths["/students/{id}/modalities/{modalityRowId}/next-charge/cancel"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409", "422"]));
   });
 
-  it("prévia vazia sem matrículas, com o mês seguinte; unitId obrigatório; sem sessão 401", async () => {
+  it("prévia vazia sem matrículas, com o mês seguinte; sem unitId vale o alcance; sem sessão 401", async () => {
     expect((await send("GET", `/billing/generation-preview?unitId=${CENTRO}`)).status).toBe(401);
     await login("ana@exemplo.com");
     const empty = await preview();
     expect(Object.keys(empty).sort()).toEqual([...openapi.components.schemas.GenerationPreview.required].sort());
     expect(empty).toMatchObject({ referenceMonth: "2026-07-01", days: [], count: 0, totalCents: 0, skipped: [] });
-    expect((await send("GET", "/billing/generation-preview")).status).toBe(400);
+    expect(await (await send("GET", "/billing/generation-preview")).json()).toEqual(empty);
   });
 
   it("com dados: a linha vem com os campos do contrato, ajustável, e o total bate", async () => {
@@ -77,6 +78,21 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
     expect(p.skipped).toHaveLength(1);
     expect(p.skipped[0]).toMatchObject({ reason: "FULL_BENEFIT", studentId: ADULT });
     expect((await send("POST", `${next}/${rowId}/next-charge/cancel`, { reason: "DUPLICATE" })).status).toBe(422);
+  });
+
+  it("issue 915: sem unitId soma as unidades, com o nome de cada uma; encerramento pedido no mês sai do total e vem em skipped", async () => {
+    const rowId = await enroll();
+    const all = await (await send("GET", "/billing/generation-preview")).json();
+    expect(all).toEqual(await preview());
+    expect(all.days[0].lines[0].unit).toBe("Unidade Centro");
+    vi.setSystemTime(new Date("2026-07-10T15:00:00Z"));
+    expect((await send("POST", `${next}/${rowId}/end`, { reason: "OTHER", reasonText: "Mudança" })).status).toBeLessThan(300);
+    const after = await preview();
+    expect(after.count).toBe(0);
+    expect(after.skipped).toEqual([expect.objectContaining({ reason: "MODALITY_ENDED", unit: "Unidade Centro" })]);
+    expect(Object.keys(after.skipped[0]).sort()).toEqual([...openapi.components.schemas.GenerationPreview.properties.skipped.items.required].sort());
+    vi.setSystemTime(new Date("2026-08-10T15:00:00Z"));
+    expect((await preview()).skipped).toEqual([]);
   });
 
   it("Administrador vê a própria unidade e recebe prévia vazia de outra", async () => {
