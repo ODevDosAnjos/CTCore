@@ -221,14 +221,24 @@ test("Erro ao carregar a lista a 360 px sem rolagem lateral", async ({ page, msw
   expect(await noOverflow(page)).toBe(true);
 });
 
+// #830: espera a resposta de GET /api/v1/students, sem o prazo de 5 s do `expect`; registrar antes da ação.
+const waitStudents = (page: Page, match: (ageRanges: string) => boolean = () => true) =>
+  page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/v1/students" && match(url.searchParams.getAll("ageRangeId").join(","));
+  });
+
 // RNF-51: os filtros aceitam vários valores no endereço, o botão conta os ativos e Limpar zera tudo; a tabela fica em cartão dentro da moldura, com rodapé fixo.
 test("@critical Coordenador combina faixas etárias no endereço e limpa os filtros", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL((url) => url.pathname !== "/entrar");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  const lista = waitStudents(page);
   await open(page, "/alunos");
+  await lista;
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Resultados" })).toBeVisible();
@@ -236,10 +246,14 @@ test("@critical Coordenador combina faixas etárias no endereço e limpa os filt
   await openAllSections(page.getByRole("dialog", { name: "Filtros" }));
   const faixa = page.getByRole("group", { name: "Faixa Etária" });
   await faixa.getByRole("checkbox", { name: "Adulto" }).click();
+  await expect(faixa.getByRole("checkbox", { name: "Adulto" })).toBeChecked(); // só depois de redesenhar: o clique seguinte usa o valor novo
   await expect(page).toHaveURL(/ageRangeId=[^&,%]+$/);
+  const filtrada = waitStudents(page, (faixas) => faixas.includes(","));
   await faixa.getByRole("checkbox", { name: "Infantil" }).click();
+  await expect(faixa.getByRole("checkbox", { name: "Infantil" })).toBeChecked();
   await expect(page).toHaveURL(/ageRangeId=[^&]+%2C[^&]+/);
   await expect(page.getByRole("button", { name: "Filtros 1" })).toBeVisible();
+  await filtrada;
   await expect(page.getByText("Aluno Menor Fictício")).toBeVisible();
   await expect(page.getByText("Aluno Adulto Fictício")).toBeVisible();
   await page.getByRole("button", { name: "Limpar Filtros" }).click();
