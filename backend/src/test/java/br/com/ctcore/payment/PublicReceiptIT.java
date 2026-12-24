@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,12 +20,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-COB-16: conferência pública do recibo, sem sessão, só com os campos permitidos. */
 class PublicReceiptIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.clean(adminJdbc());
-        EnrollmentFixtures.clean(adminJdbc());
-    }
 
     private MockHttpServletResponse open(String code) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.get("/api/v1/public/receipts/" + code).secure(true).with(csrf())).andReturn().getResponse();
@@ -80,11 +73,6 @@ class PublicReceiptIT extends OrganizationBase {
         UUID byGuardian = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 5000, "PAID");
         adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", guardian, byGuardian);
         assertThat(json.readTree(open(paid(t, byGuardian)).getContentAsString()).get("payerInitials").asText()).isEqualTo("C.");
-        adminJdbc().update("delete from receipt");
-        adminJdbc().update("delete from payment");
-        adminJdbc().update("delete from charge");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from account where id = ?", guardian);
     }
 
     @Test

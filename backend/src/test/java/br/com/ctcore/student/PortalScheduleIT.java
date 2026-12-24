@@ -11,7 +11,6 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -20,13 +19,6 @@ import org.springframework.context.annotation.Import;
 @Import(PortalClock.class)
 class PortalScheduleIT extends PortalTermBase {
     private static final String WEEK = "2026-11-02"; // segunda-feira
-
-    @AfterEach
-    void cleanSchedule() {
-        for (String table : new String[] {"agenda_event", "lesson", "no_class_day_class", "announcement_class", "announcement", "no_class_day"}) {
-            adminJdbc().update("delete from " + table);
-        }
-    }
 
     private UUID author() {
         return adminJdbc().queryForList("select id from account where email = 'autor@portal.example'", UUID.class).stream().findFirst().orElseGet(() -> account("autor@portal.example"));

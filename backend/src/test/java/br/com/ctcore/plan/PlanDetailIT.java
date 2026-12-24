@@ -9,7 +9,6 @@ import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,12 +18,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-PLA-06, RF-PLA-03: GET /plans/{id} com última alteração, desativação e histórico de valor; isolamento e perfis. */
 class PlanDetailIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from plan_value_history");
-        adminJdbc().update("delete from plan");
-    }
 
     private MockHttpServletResponse get(UUID id, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/plans/" + id), who).getResponse();

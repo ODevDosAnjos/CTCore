@@ -27,7 +27,6 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.isolation.OrganizationContext;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,11 +48,6 @@ class NextChargeAdjustIT extends OrganizationBase {
     @Autowired ChargeActions actions;
     @Autowired ObjectMapper json;
     @MockitoSpyBean Clock clock;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-    }
 
     private AccountPrincipal account(Tenant t, Role role) {
         AccountPrincipal p = who(t, role);

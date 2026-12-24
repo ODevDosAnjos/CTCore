@@ -25,9 +25,6 @@ class GraduationIT extends OrganizationBase {
     @AfterEach
     void clean() {
         adminJdbc().execute("truncate student_graduation, student cascade");
-        adminJdbc().update("delete from modality_request");
-        adminJdbc().update("delete from graduation_level");
-        adminJdbc().update("delete from organization_modality");
     }
 
     private AccountPrincipal member(Tenant t, Role role) {

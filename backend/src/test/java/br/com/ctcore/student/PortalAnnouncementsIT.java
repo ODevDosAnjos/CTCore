@@ -9,7 +9,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,11 +19,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-POR-06, RN-POR-01, RN-POR-02, RN-POR-06, RN-POR-08, RN-COM-08, RN-INA-08: aba Avisos do portal (lista, abrir, marcar todos), com banco real. */
 @Import(PortalClock.class)
 class PortalAnnouncementsIT extends PortalTermBase {
-
-    @AfterEach
-    void cleanAnnouncements() {
-        for (String table : new String[] {"announcement_dismissal", "announcement_read", "announcement_class", "announcement_student", "announcement"}) adminJdbc().update("delete from " + table);
-    }
 
     private UUID author() {
         return adminJdbc().queryForList("select id from account where email = 'autor@portal.example'", UUID.class).stream().findFirst()

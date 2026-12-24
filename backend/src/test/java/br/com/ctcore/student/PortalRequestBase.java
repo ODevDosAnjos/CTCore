@@ -4,7 +4,6 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
@@ -12,13 +11,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 abstract class PortalRequestBase extends PortalTermBase {
     /** Modalidade ativa do aluno com uma turma e um plano alternativos da mesma unidade e modalidade. */
     record Setup(UUID student, UUID row, UUID modality, UUID klass, UUID plan, UUID otherClass, UUID otherPlan) {}
-
-    @AfterEach
-    void cleanRequests() {
-        adminJdbc().update("delete from portal_request");
-        adminJdbc().update("delete from notification");
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-    }
 
     /** Termo publicado e aceito: o portão do termo deixa passar. */
     void accepted(Tenant t, UUID student, UUID account) {

@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -14,17 +13,6 @@ import org.springframework.test.web.servlet.MvcResult;
 abstract class PlatformNoticesBase extends PlatformActionsBase {
     static final String NOTICES = "/api/v1/platform/notices";
     static final String NOTES = "/api/v1/platform/release-notes";
-
-    @AfterEach
-    void cleanNotices() {
-        admin.update("delete from notification");
-        admin.update("delete from email_message");
-        admin.update("delete from platform_notice");
-        admin.update("delete from release_note");
-        admin.execute("alter table audit_log disable trigger user");
-        admin.update("delete from audit_log where organization_id is null");
-        admin.execute("alter table audit_log enable trigger user");
-    }
 
     static Map<String, Object> notice(String title, List<String> audience, boolean important, String startsOn, String endsOn) {
         Map<String, Object> m = new LinkedHashMap<>();

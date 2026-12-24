@@ -2,14 +2,12 @@ package br.com.ctcore.student;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -17,11 +15,6 @@ import org.springframework.context.annotation.Import;
 /** RF-POR-05, RN-POR-01, RN-POR-02, RN-POR-05, RN-POR-08, RN-COB-16, RN-INA-08: Financeiro do portal (abertas, família, histórico, recibo), com banco real. */
 @Import(PortalClock.class)
 class PortalFinanceIT extends PortalTermBase {
-    @AfterEach
-    void cleanFinance() {
-        BillingFixtures.clean(adminJdbc());
-    }
-
     private LocalDate today() {
         return PortalClock.today("America/Sao_Paulo");
     }

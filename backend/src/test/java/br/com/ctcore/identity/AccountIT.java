@@ -57,12 +57,7 @@ class AccountIT extends PostgresIT {
 
     @AfterEach
     void clean() {
-        for (String table : new String[]{"login_attempt", "account_session", "password_reset", "account_invite",
-                "account_link_unit", "account_link", "account"}) {
-            admin.update("delete from " + table);
-        }
-        admin.update("delete from unit where id = ?", unitA);
-        admin.update("delete from organization where id in (?, ?)", orgA, orgB);
+        truncateAll();
     }
 
     void link(UUID id, UUID account, UUID org, String role) {

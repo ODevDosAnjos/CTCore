@@ -7,7 +7,6 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -15,11 +14,6 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 /** RF-CPG-03 (CA4 a CA10, CA12): Recebido, Pago, Resultado e A pagar com dados conhecidos, fuso, mês e comparação. Relógio fixo em 08/12/2026 (12h em Brasília). */
 class PayableSummaryIT extends PayableBase {
-    @AfterEach
-    void cleanPayments() {
-        BillingFixtures.clean(adminJdbc());
-    }
-
     /** Unidade criada em 2026-01-01, para os meses de 2026 serem escolhíveis. */
     private Tenant tenantSince2026() {
         var t = tenant();

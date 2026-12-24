@@ -77,9 +77,15 @@ public class Charges {
         return "(cast(:now as timestamptz) at time zone " + unit + ".timezone)::date";
     }
 
-    /** RN-COB-07: aberta e passada do vencimento mais a tolerância (sem juros nem multa). Aliases da cobrança e da unidade dela. */
+    /** RN-PAG-19 (issue 922): há pagamento aprovado sem baixa, ainda em aberto, para a cobrança de alias {@code charge}. */
+    public static String heldByPayment(String charge) {
+        return "exists (select 1 from payment_duplicate held where held.charge_id = " + charge + ".id and held.kind = 'UNMATCHED' and held.status = 'OPEN')";
+    }
+
+    /** RN-COB-07: aberta e passada do vencimento mais a tolerância (sem juros nem multa), sem pagamento recebido por resolver. Aliases da cobrança e da unidade dela. */
     public static String overdue(String charge, String unit) {
-        return "(" + charge + ".status = 'OPEN' and " + charge + ".due_on + " + charge + ".tolerance_days < " + today(unit) + ")";
+        return "(" + charge + ".status = 'OPEN' and " + charge + ".due_on + " + charge + ".tolerance_days < " + today(unit)
+                + " and not " + heldByPayment(charge) + ")";
     }
 
     /** Situação calculada (R2). Aliases {@code c} (cobrança), {@code u} (unidade dela) e {@code p} (pagamento confirmado). */

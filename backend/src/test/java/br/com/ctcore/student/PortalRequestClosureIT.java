@@ -15,7 +15,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,14 +28,6 @@ class PortalRequestClosureIT extends PortalRequestBase {
     @Autowired Permissions permissions;
     @Autowired AuditService audit;
     @Autowired ScopedAudit scopedAudit;
-
-    @AfterEach
-    void cleanCharges() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from benefit");
-        adminJdbc().update("delete from portal_request");
-        adminJdbc().update("delete from account where email like 'act-%@example.com'");
-    }
 
     private UUID charge(Tenant t, UUID student, UUID row, String month, String dueOn) {
         UUID id = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student, row, LocalDate.parse(month), null, 15000, "OPEN");

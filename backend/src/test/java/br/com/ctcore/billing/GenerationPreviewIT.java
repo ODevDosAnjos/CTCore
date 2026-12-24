@@ -36,7 +36,6 @@ class GenerationPreviewIT extends OrganizationBase {
     @AfterEach
     void clean() {
         adminJdbc().execute("truncate portal_request cascade");
-        BillingFixtures.cleanAll(adminJdbc());
     }
 
     private MonthlyGeneration generation(String instant) {

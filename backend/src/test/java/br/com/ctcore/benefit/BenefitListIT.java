@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,14 +27,6 @@ class BenefitListIT extends OrganizationBase {
     @Autowired ObjectMapper json;
 
     private static final String TODAY = "(now() at time zone 'America/Sao_Paulo')::date";
-
-    @AfterEach
-    void clean() {
-        for (String table : new String[] {"benefit", "enrollment_modality", "enrollment", "student", "plan", "training_class", "teacher", "unit_modality",
-                "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
-    }
 
     private JsonNode list(String query, AccountPrincipal who) throws Exception {
         MockHttpServletResponse r = call(MockMvcRequestBuilders.get("/api/v1/benefits" + query), who).getResponse();

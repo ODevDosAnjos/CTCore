@@ -2,19 +2,12 @@ package br.com.ctcore.identity;
 
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** Apoio da issue 138: sessão da equipe (duas etapas), organização com assinatura ativa e chamada das rotas de ação pelo servidor real. */
 abstract class PlatformActionsBase extends AuthBase {
-    @AfterEach
-    void cleanPlatform() {
-        admin.update("delete from platform_feature");
-        truncateCascade(admin, "organization", "account", "subscription_refund");
-    }
-
     Cookie staff(String role) throws Exception {
         String email = role.toLowerCase() + "-" + UUID.randomUUID() + "@x.test";
         UUID id = account(email);

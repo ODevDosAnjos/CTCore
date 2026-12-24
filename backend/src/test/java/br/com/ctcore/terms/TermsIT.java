@@ -13,7 +13,6 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,14 +26,6 @@ class TermsIT extends OrganizationBase {
     private static final String TEXT_B = "Texto do termo, versão B, com mais de vinte caracteres.";
 
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from term_acceptance where student_id in (select id from student where name like 'Aluno Termos%')");
-        adminJdbc().update("delete from student where name like 'Aluno Termos%'");
-        adminJdbc().update("delete from terms_version");
-        adminJdbc().update("delete from account where email like 'terms-%@example.com'");
-    }
 
     private AccountPrincipal account(Tenant t, Role role) {
         AccountPrincipal p = who(t, role);

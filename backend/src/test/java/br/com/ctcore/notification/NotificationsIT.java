@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,16 +50,6 @@ class NotificationsIT extends OrganizationBase {
     @Autowired Notifications notifications;
     @Autowired org.springframework.jdbc.core.simple.JdbcClient jdbc;
     @Autowired br.com.ctcore.isolation.OrganizationTransactions transactions;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from notification");
-        adminJdbc().update("delete from notification_preference");
-        adminJdbc().update("delete from email_message where to_email like 'notif-%@example.com'");
-        adminJdbc().update("delete from account_link_unit where link_id in (select l.id from account_link l join account a on a.id = l.account_id where a.email like 'notif-%@example.com')");
-        adminJdbc().update("delete from account_link where account_id in (select id from account where email like 'notif-%@example.com')");
-        adminJdbc().update("delete from account where email like 'notif-%@example.com'");
-    }
 
     /** Pessoa com conta e vínculo reais (e unidades); o principal leva o vínculo na sessão. */
     private AccountPrincipal person(Tenant t, Role role, String status, UUID... units) {

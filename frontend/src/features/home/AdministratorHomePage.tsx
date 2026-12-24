@@ -14,6 +14,7 @@ import { usePermissions } from "@/features/permissions/usePermissions";
 import { BirthdaysCard } from "@/features/students/BirthdaysCard";
 import { useResource } from "@/features/students/useStudentRecord";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { PaymentCases } from "@/features/home/PaymentCases";
 import { DEFAULT_TZ, formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 
@@ -78,6 +79,7 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
     const showUnit = data.units.length > 1;
     body = (
       <>
+        <PaymentCases onResolved={reload} />
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat label={t("home.administrator.activeStudents")} value={data.activeStudents} />
           <Stat

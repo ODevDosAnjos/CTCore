@@ -34,7 +34,7 @@ Receber online, direto na conta do Mercado Pago de cada unidade, com baixa autom
 ### Confirmação e conferência
 
 - **RN-PAG-10.** A baixa só acontece com a confirmação do provedor (webhook ou consulta), nunca pelo retorno do navegador.
-- **RN-PAG-11.** O mesmo aviso ou a mesma confirmação recebidos duas vezes não geram dois pagamentos. Cobrança paga não pode ser paga de novo; se o provedor confirmar um segundo pagamento, vira "Pagamento em duplicidade" (RN-COB-15).
+- **RN-PAG-11.** O mesmo aviso ou a mesma confirmação recebidos duas vezes não geram dois pagamentos. Cobrança paga não pode ser paga de novo; se o provedor confirmar um segundo pagamento, vira "Pagamento em duplicidade" (RN-COB-15; caso, aviso e fechamento na RN-PAG-19).
 - **RN-PAG-12.** Conciliação: a cada hora o sistema consulta no Mercado Pago as cobranças pendentes dos últimos 7 dias; de madrugada confere todos os pagamentos do dia anterior. Divergências viram alerta no painel da plataforma.
 - **RN-PAG-13.** Cada pagamento e cada tentativa recusada vão para a auditoria e geram notificação na gestão.
 
@@ -49,6 +49,7 @@ Receber online, direto na conta do Mercado Pago de cada unidade, com baixa autom
 - **RN-PAG-17.** Com a unidade desconectada, token expirado ou o provedor fora do ar: as cobranças continuam sendo geradas; o portal esconde cartão e boleto e mostra só a chave Pix da unidade, se houver, com "Envie o comprovante"; débitos automáticos são adiados; Coordenador e Administrador recebem alerta urgente por e-mail e uma faixa vermelha com "Reconectar" até resolver.
 - **RN-PAG-17a.** A chave "Aceitar Pix na chave quando o pagamento online estiver fora" (ligada por padrão, por unidade) decide a parte da chave Pix na RN-PAG-17: desligada, o portal não mostra a chave e diz "O pagamento online está indisponível. Fale com a academia" com o contato da unidade; o resto da RN-PAG-17 continua valendo (ninguém é inativado). (Decisão do dono de 19/11/2026.)
 - **RN-PAG-18.** Enquanto a unidade estiver desconectada, ninguém é inativado por atraso nela.
+- **RN-PAG-19.** Dinheiro que o provedor confirmou e não virou baixa abre um caso para a gestão da unidade, um por tentativa e cobrança. É "Pagamento em duplicidade" o segundo pagamento aprovado de cobrança já paga. É "Pagamento sem baixa" o pagamento aprovado quando o valor da cobrança mudou, a cobrança não está aberta (nem paga), o valor do provedor difere do da tentativa, a tentativa estava recusada ou expirada, ou a gravação da baixa falhou. Cada caso novo notifica a gestão da unidade (Administradores dela e Coordenadores), uma vez por pagamento, e aparece em "Precisa de atenção" no Início até fechar. Fecha quando a gestão com cobranças completo marca o que fez (devolvido, usado como crédito ou, no sem baixa, baixa dada na cobrança certa), quando o provedor devolve o dinheiro, ou quando a nova tentativa da baixa que falhou dá certo; fechado, não reabre. Cobrança com caso sem baixa aberto não conta como em atraso e não recebe lembrete nem aviso de bloqueio. Aviso de pagamento que o sistema não conhece não gera caso. (Decisão do agente, issue 922.)
 
 ## Requisitos
 

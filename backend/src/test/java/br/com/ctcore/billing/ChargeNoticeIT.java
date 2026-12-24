@@ -12,7 +12,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -25,13 +24,6 @@ class ChargeNoticeIT extends OrganizationBase {
     @Autowired br.com.ctcore.integration.Outbox outbox;
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.clean(adminJdbc());
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from email_message where to_email like 'notice-%'");
-    }
 
     private ChargeNoticeJob job() {
         return new ChargeNoticeJob(transactions, jdbc, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/");

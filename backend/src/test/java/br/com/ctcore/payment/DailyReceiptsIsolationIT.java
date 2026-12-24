@@ -2,14 +2,12 @@ package br.com.ctcore.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.DriverManager;
 import java.time.Instant;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,13 +16,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-COB-08, RN-COB-12: os recebimentos do dia de uma organização não aparecem para a outra, pelo código e pelo banco. */
 class DailyReceiptsIsolationIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from student");
-        adminJdbc().update("delete from account where email like 'day-%@example.com'");
-    }
 
     private AccountPrincipal admin(Tenant t) {
         AccountPrincipal p = who(t, Role.ADMINISTRATOR);

@@ -5,23 +5,12 @@ import br.com.ctcore.identity.Codes;
 import br.com.ctcore.identity.Role;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** Dados e chamadas comuns dos testes de "Anonimizar aluno" (#120), com banco real. */
 abstract class StudentAnonymizationBase extends StudentDataExportBase {
     static final String WORD = "{\"confirmation\":\"ANONIMIZAR\"}";
-
-    @AfterEach
-    void cleanAnonymization() {
-        adminJdbc().update("delete from enrollment_draft");
-        adminJdbc().update("delete from account_deletion_request");
-        adminJdbc().update("delete from portal_request");
-        adminJdbc().update("delete from reauth_token");
-        adminJdbc().update("delete from account_session");
-        adminJdbc().update("delete from account_two_factor");
-    }
 
     /** Pessoa da gestão com sessão real e um token de reautenticação de ANONYMIZE_STUDENT. */
     class Staff {

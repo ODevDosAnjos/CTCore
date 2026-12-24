@@ -388,8 +388,9 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     await user.click(screen.getByRole("radio", { name: /^Enviar Agora$/i }));
     expect(screen.queryByLabelText("Data e Hora do Envio")).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Enviar comunicado$/i }));
+    // O aviso some sozinho (TOAST_MS): conferir antes de esperar a lista, que sob carga passa disso.
+    expect(await within(screen.getByTestId("toast-live")).findByText("Comunicado enviado.")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: /^Comunicados$/i, level: 1 })).toBeInTheDocument();
-    expect(screen.getByTestId("toast-live")).toHaveTextContent("Comunicado enviado.");
     await screen.findByText("Nenhum Comunicado Ainda");
     expect(screen.queryByRole("status")).toBeNull();
     expect(creates).toEqual([{ targetKind: "CLASS", classId: "k1", type: "GENERAL", title: "Recesso", body: "Sem aula na sexta.", channels: ["PORTAL", "EMAIL"] }]);

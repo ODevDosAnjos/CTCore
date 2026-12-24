@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,14 +23,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  */
 class StudentReachIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        for (String table : new String[] {"enrollment_modality_class", "enrollment_modality", "enrollment", "student", "plan", "training_class_schedule",
-                "training_class", "teacher", "unit_modality", "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
-    }
 
     private UUID unit(Tenant t) {
         UUID id = UUID.randomUUID();

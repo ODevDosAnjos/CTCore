@@ -52,14 +52,6 @@ class StudentQuickRegistrationIT extends OrganizationBase {
     @AfterEach
     void clean() {
         Mockito.reset(mailer);
-        truncateCascade(adminJdbc(), "receipt", "payment", "charge", "enrollment_start", "enrollment_modality_class", "enrollment_modality", "enrollment", "student_guardian",
-                "guardian", "student", "plan", "age_range", "training_class", "teacher", "unit_modality", "organization_modality");
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
     }
 
     private AccountPrincipal as(Tenant t, Role role, UUID... units) {

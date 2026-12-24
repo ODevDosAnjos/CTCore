@@ -9,21 +9,11 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /** RF-COM-01 (#81): checks, unicidade da leitura por aluno, RLS e privilégios de announcement e announcement_read. */
 class AnnouncementSchemaIT extends OrganizationBase {
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from announcement_read");
-        adminJdbc().update("delete from announcement");
-        adminJdbc().update("delete from no_class_day");
-        adminJdbc().update("delete from student");
-        adminJdbc().update("delete from account where email like 'ann-%@example.com'");
-    }
-
     private UUID account() {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Autora Sintética', 'ACTIVE')", id, "ann-" + id + "@example.com");

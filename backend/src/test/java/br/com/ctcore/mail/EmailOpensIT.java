@@ -15,7 +15,7 @@ class EmailOpensIT extends PostgresIT {
 
     @AfterEach
     void clean() {
-        adminJdbc().update("delete from email_message where to_email like 'opens-%'");
+        truncateAll();
     }
 
     private UUID message(String to) {

@@ -182,7 +182,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         sim().approve(attempt.providerId());
         assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
         assertThat(count("select count(*) from payment")).isZero();
-        assertThat(count("select count(*) from payment_duplicate")).isZero();
+        assertThat(count("select count(*) from payment_duplicate where kind = 'DUPLICATE'")).isZero();
         var alert = adminJdbc().queryForMap("select kind, detail, unit_id from payment_alert where attempt_id = ?", attempt.id());
         assertThat(alert).containsEntry("kind", "DIVERGENCE").containsEntry("unit_id", t.unitId());
         assertThat(alert.get("detail").toString()).contains("CANCELED");
@@ -197,7 +197,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
             assertThat(count("select count(*) from payment_alert where attempt_id = ?", pending.id())).isEqualTo(1);
         }
         assertThat(count("select count(*) from payment")).isZero();
-        assertThat(count("select count(*) from payment_duplicate")).isZero();
+        assertThat(count("select count(*) from payment_duplicate where kind = 'DUPLICATE'")).isZero();
 
         UUID c2 = charge(t, "João Lima", 5000, "OPEN");
         var other = start(t, "PIX", c2);

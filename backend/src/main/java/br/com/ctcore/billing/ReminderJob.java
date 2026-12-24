@@ -33,7 +33,8 @@ public class ReminderJob {
 
     private static final String BASE = "from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
             + "join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
-            + "join organization_settings os on os.organization_id = c.organization_id where c.organization_id = :org and c.status = 'OPEN' "
+            + "join organization_settings os on os.organization_id = c.organization_id where c.organization_id = :org and c.status = 'OPEN' and not "
+            + Charges.heldByPayment("c") + " " // RN-PAG-19: pagou e a baixa está por resolver: nem lembrete nem aviso de bloqueio.
             + "and extract(hour from cast(:now as timestamptz) at time zone u.timezone) >= us.reminders_hour ";
 
     /** Deslocamentos dos lembretes ligados; o desligado vira nulo e não casa com dia nenhum. */
