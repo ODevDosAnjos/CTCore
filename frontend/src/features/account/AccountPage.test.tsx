@@ -536,8 +536,8 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
       }),
     ]);
     await ready();
-    // A atividade recente também carrega; sobra só a das sessões, presa no portão.
-    await waitFor(() => expect(screen.getByText("Carregando…")).toBeInTheDocument());
+    // A atividade recente também carrega: olhar só a região das sessões, presa no portão.
+    expect(within(screen.getByRole("region", { name: /^Sessões Ativas$/i })).getByText("Carregando…")).toBeInTheDocument();
     release();
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
