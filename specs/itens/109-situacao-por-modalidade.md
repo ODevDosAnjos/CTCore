@@ -1,7 +1,7 @@
 # 109 — Situação por modalidade e data de bloqueio na ficha
 
 Origem: issue #109 (RF-INA-01, com o encaixe da Sprint 06). Branch: `item/109-situacao-por-modalidade`.
-Tempos: especificar ~8 (estimativa, início não anotado) · construir 107 (3 rodadas) · verificar ~87 (3 rodadas) (regressão ~74) · entregar ~20 (estimativa até o push, com a regressão com a base)
+Tempos: especificar ~8 (estimativa, início não anotado) · construir 107 (3 rodadas) · verificar ~87 (3 rodadas) (regressão ~74) · entregar ~30 (2 entregas; estimativa até o push, com a regressão com a base)
 
 ## 1. Objetivo
 
@@ -223,11 +223,11 @@ Resultado: OK.
 
 **O que muda.** Cada modalidade da matrícula passa a ter situação (ativa, bloqueada por atraso, bloqueada pela gestão ou encerrada) e a ficha mostra "Bloqueia em dd/mm/aaaa"; Pessoas › Alunos ganha "Inativo" e o filtro "Bloqueados"; o ex-aluno sem débito perde o acesso no prazo da organização; bloqueio, reativação e encerramento avisam o aluno. Migração `V120__modality_situation.sql` e seed `39-bloqueio.sql`. Ninguém bloqueia ainda: quem grava as situações bloqueadas são a #110 e a #111.
 
-**Verificação.** Rodada 2 `OK`: ITs do item (`ModalitySituationIT`, `SituationNoticeIT`, `RetentionAccessJobIT`, `BlockWarningIT`, `SeedDataIT`), `mvnw test`, lint, typecheck, build, estrutura, testes de alunos e MSW, e2e `ficha` e `alunos`, e os 211 casos visuais das telas do item sem atualizar.
+**Verificação.** Rodada 2 `OK`: ITs do item (`ModalitySituationIT`, `SituationNoticeIT`, `RetentionAccessJobIT`, `BlockWarningIT`, `SeedDataIT`), `mvnw test`, lint, typecheck, build, estrutura, testes de alunos e MSW, e2e `ficha` e `alunos`, e os 211 casos visuais das telas do item sem atualizar. Rodada 3 `OK`, depois da falha do visual no PR (o painel da aula passa a manter o aluno bloqueado também no MSW): 219 casos visuais, com `agenda-painel*`, e e2e `ficha`, `alunos`, `agenda`, `professor-moldura` e `inicio-professor` passaram.
 
 **Decisões.** D1: "Bloqueados" inclui quem continua ativo por outra modalidade. D2: o "Precisa de atenção" dos bloqueios fica nas issues 923 e 924. D3: bloqueada mantém a turma, mas não conta como ativa. D4: sobre bloqueada só se encerra. D5: o prazo do ex-aluno conta do último encerramento. D6: encerramento pedido pelo portal não manda segundo e-mail.
 
-**Referências visuais regeradas** (selo de situação por modalidade, filtro "Bloqueados" e o aluno de exemplo Inativo; as de moldura e notificações mudam porque a tela de fundo é a lista de alunos): `ficha-aluno*`, `aluno-*`, `alunos*`, `moldura-*`, `notificacoes`.
+**Referências visuais regeradas** (selo de situação por modalidade, filtro "Bloqueados" e o aluno de exemplo Inativo; as de moldura e notificações mudam porque a tela de fundo é a lista de alunos): `ficha-aluno*`, `aluno-*`, `alunos*`, `moldura-*`, `notificacoes`, `agenda-painel*` (selo "Bloqueado" no painel da aula).
 
 **Limitações.** Na lista simples da turma e da aula, o nome do aluno bloqueado ainda vira link para o Professor, e o clique é recusado.
 
