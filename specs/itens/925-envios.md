@@ -1,7 +1,7 @@
 # 925 — Envios: histórico dos e-mails enviados em Comunicados e na ficha do aluno
 
 Origem: issue #925. Branch: `item/925-envios`.
-Tempos: especificar 8 · construir 55 (só a etapa 2 e a correção, 1 rodada de correção; a sessão da etapa 1 não anotou o tempo) · verificar 65 (regressão 61; 2 rodadas) · entregar 3
+Tempos: especificar 8 · construir 74 (só a etapa 2 e as correções, 2 rodadas de correção; a sessão da etapa 1 não anotou o tempo) · verificar 95 (regressão 90; 3 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -140,6 +140,14 @@ Causa: produto (teste novo sem relógio fixo).
 
 As três sugestões da rodada 1 são opcionais e não foram feitas.
 
+### Correção da entrega
+
+Causa: produto (número de migração repetido com a base: a `dev` trouxe `V121__platform_coupons.sql`, #1011).
+
+- `V121__email_history.sql` renomeada para `V122__email_history.sql` (conteúdo sem mudança; o número 121 citado acima é o antigo). Prova: `bash infra/scripts/numeracao.sh` → sem repetição; `mvnw clean verify -Dtest='OpenApiContractTest,ContractRoutesTest' -Dit.test='EmailHistoryIT,MajorityNoticeJobIT,StudentGuardiansIT,CoordinationTransferIT,SeedDataIT' -Djacoco.skip=true` → contrato e os ITs passaram (`EmailHistoryIT` 9 de 9), menos o `SeedDataIT`, abaixo.
+- `SeedDataIT` instável (liga o agendador; o item não altera o teste): 1ª execução, `cleanAllWithChargeReminder` contou 7 lembretes em vez de 1; 2ª, dois `deadlock detected` no `truncate`; 3ª, 30 de 30 passaram. Anotar no PR.
+- Front-end depois de trazer a base: `npm run lint` e `npm run typecheck` passaram; `vitest run` de `AnnouncementsPage.test.tsx` e `StudentRecordPanel.test.tsx` → 66 passaram.
+
 ### Rodada 2 — OK — 24/12/2026, estado 845f44cad1cc96423e0e5b01ffcd035972ad35af
 
 | Critério | Status | Evidência |
@@ -167,11 +175,42 @@ Comandos:
 
 Instáveis: nenhum. Achados obrigatórios: nenhum. As três sugestões da rodada 1 continuam opcionais.
 
+### Rodada 3 — OK — 24/12/2026, estado 18f99be215e575f1d35deaa06755cdd0057db8dc
+
+Depois da mesclagem com `origin/dev` (`ec50efe6`, #1011) e da renumeração da migração para `V122`. Desde a rodada 2, do item só mudaram o nome da migração (conteúdo igual) e este arquivo; o resto veio da base. Em `openapi.yaml` e `handlers.ts` o diff do item contra a base só acrescenta linhas.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `EmailHistoryIT`, `InviteIT`, `MajorityNoticeJobIT`, `StudentGuardiansIT`, `CoordinationTransferIT`, `EnrollmentConclusionIT` |
+| CA2 | PASSOU | `EmailHistoryIT` |
+| CA3 | PASSOU | `EmailHistoryIT`, teste da aba; gravação de `announcement_id` mantida da rodada 1 |
+| CA4 | PASSOU | `EmailHistoryIT`, teste da aba |
+| CA5 | PASSOU | `EmailHistoryIT`, teste da aba |
+| CA6 | PASSOU | `EmailHistoryIT`, `StudentRecordPanel.test.tsx`, e2e da ficha |
+| CA7 | PASSOU | `EmailHistoryIT` (perfis, isolamento e RLS) |
+| CA8 | PASSOU | `EmailHistoryIT`, `EmailServiceIT` |
+| CA9 | PASSOU | `EmailHistoryIT` |
+| CA10 | PASSOU | teste da aba, `test:estrutura`, e2e dentro da moldura, visual. Segue o padrão de rotas e telas |
+
+Comandos:
+- `mvnw clean verify -Djacoco.skip=true -Dit.test=<os 13 ITs da rodada 1>`: 242 testes rápidos e 108 de integração passaram (inclui `SeedDataIT`).
+- `lint`, `typecheck`, `build`: passaram. `test:estrutura`: 966 passaram.
+- `vitest related` (`AnnouncementsPage`, `EmailList`, `StudentRecordPanel` e os dois testes): 1736 passaram. `handlers.ts` ficou de fora por ser arquivo compartilhado que puxa quase a suíte inteira (a execução com ele passou de 10 min e foi encerrada; a suíte é do CI). `vitest run src/components/query src/i18n`: 78 passaram.
+- `npm run e2e:full -- comunicados ficha.spec`: 9 passaram.
+- Visual, sem `--update-snapshots`: `-g "comunicad|aluno-|ficha-aluno (1440|390)"`, 124 passaram (todos os casos do filtro).
+- `bash infra/scripts/numeracao.sh`: sem repetição.
+
+Instáveis: nenhum nesta rodada. Achados obrigatórios: nenhum.
+
+Achados:
+- sugestão, especificação, seção "Entrega" — diz "datas no fuso da unidade", mas D6 e o código usam `America/Sao_Paulo`; acertar o texto na descrição do PR.
+- As três sugestões da rodada 1 continuam opcionais.
+
 ## Entrega
 
 - O que muda: histórico de e-mails da organização. Convite, desligamento de responsável, maioridade e transferência de coordenação passam a gravar a organização; a limpeza guarda 12 meses para e-mail de organização e 30 dias para e-mail de conta; `email_message` ganha RLS; `GET /api/v1/emails` e `GET /api/v1/students/{id}/emails`; aba "Envios" em Comunicados e na ficha do aluno (só gestão); anonimizar o aluno apaga o histórico dele e dos responsáveis sem outro aluno; seed `40-envios.sql`.
-- Verificação: rodada 2 OK (estado 845f44cad1cc96423e0e5b01ffcd035972ad35af). Rodada 1 corrigiu o relógio do `EmailHistoryIT` (`Clock` fixo).
+- Verificação: rodada 3 OK (estado 18f99be215e575f1d35deaa06755cdd0057db8dc). Rodada 1 corrigiu o relógio do `EmailHistoryIT` (`Clock` fixo); rodada 2 trouxe a base e renumerou a migração para `V122` (a `dev` já usava `V121`, #1011).
 - Decisões do agente: D1 a D6 na especificação (12 meses para e-mail de organização, convite entra no histórico, só "Enviado" e "Não entregue", ligação do e-mail ao aluno pelo endereço atual, Administrador vê só o alcance dele, datas no fuso da unidade).
 - Desvios: os da seção "Construção".
 - Limitações: a ligação ao aluno usa o endereço atual (D4); "Lido no portal" só vale para comunicado.
-- Regressão: a local fica para o CI do PR, pela regra "Quem roda o quê". A base `origin/dev` avançou (`ec50efe6`, #1011); a branch foi atualizada com `git merge origin/dev`.
+- Regressão: a local fica para o CI do PR, pela regra "Quem roda o quê". A base `origin/dev` avançou (`ec50efe6`, #1011; depois `75b23338`, #1101); a branch recebe `origin/dev` por merge na entrega, sem rebase, e o CI do PR roda sobre essa mesclagem.
