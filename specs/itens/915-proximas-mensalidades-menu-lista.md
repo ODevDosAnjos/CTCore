@@ -1,7 +1,7 @@
 # 915 — Próximas mensalidades: a Prévia da geração fica, com nome novo, no menu Financeiro e no padrão de Lista
 
 Origem: issue #915 (Sprint 11.6, depois de #891; decisão do dono de 13/12/2026), RF-COB-03, RN-COB-02, RN-COB-04. Branch: `item/915-proximas-mensalidades-menu-lista`.
-Tempos: especificar 3 · construir 80 (3 rodadas de correção) · verificar 177 (regressão 165, 4 rodadas) · entregar 3 (2 rodadas)
+Tempos: especificar 3 · construir 113 (4 rodadas de correção) · verificar 218 (regressão 204, 5 rodadas) · entregar 5 (3 rodadas)
 
 ## 1. Objetivo
 
@@ -97,6 +97,13 @@ Causa: produto (cobertura de linhas do item) e teste instável (e2e de Seguranç
 - Conflito com a base: a `dev` trouxe a #917 (referências de Planos). Mesclada no commit `Merge origin/dev into item/915`, com as referências `plano*` regeradas sobre a tela nova (`test:visual:docker -- --update-snapshots -g "planos|plano-"` → 20 passaram); só as de 1440 px diferem da `dev`, pelo item novo no menu.
 Testes do item: `vitest run` de tela, `src/test`, `src/i18n`, rotas, menu e MSW → 196 passaram; `lint` e `typecheck` sem erro; `e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram. O ajuste do teste e este arquivo estão sem commit.
 - Conflito com a base, segunda vez (PR #1052): a `dev` trouxe a #900 (matrícula). Mesclada no commit `Merge origin/dev into item/915`, sem conflito e sem número repetido (`numeracao.sh` passou). Depois da mesclagem: `lint` e `typecheck` sem erro; `vitest run` de `features/charges`, `buildMenu`, `src/test`, `src/i18n`, rotas e MSW do item → 34 arquivos, 333 testes passaram; `e2e:full -- e2e/cobrancas.spec.ts` → 8 passaram.
+
+### Correção da entrega (segunda, PR #1052)
+Causa: produto (cobertura de linhas do item) e conflito com a base. CI pegou o que o local não pegou: `test:cov`, linha 44 de `CancelNextDialog.tsx` (fechar a janela com Esc) sem teste em `src/features/charges/**`; a rodada 4 a dava como coberta fora da pasta, e não estava.
+- `ChargePreviewPage.test.tsx` (CA9): Esc fecha a janela sem gravar de novo. Prova: `vitest run src/features/charges --coverage` → 164 passaram, 100% das linhas de `features/charges`.
+- `origin/dev` (#799, #916, #795 e outras) mesclada no commit `Merge origin/dev into item/915`. Conflitos em `10-cobrancas.md` (RF-COB-01: texto da `dev` com Próximas mensalidades no menu), `buildMenu.test.ts` e `routes.redirects.test.tsx` (ordem com os dois itens novos). Menu Financeiro agora: Cobranças, Próximas mensalidades, Atrasos, Recebimentos, Contas a pagar (#795), Planos, Benefícios. `numeracao.sh` passou.
+Testes do item: `lint` e `typecheck` sem erro; `vitest run` de `buildMenu`, rotas, MSW do item, `components/layout`, `src/i18n` e `src/test` → 589 passaram; `GenerationPreviewIT` e os dois testes de contrato → saída 0; `e2e:full -- e2e/cobrancas.spec.ts` → 9 passaram.
+Referências visuais: conflitos nas imagens resolvidos regerando (`test:visual:docker -- --update-snapshots -g "cobranc|planos?[- ]|beneficios?[- ]|contas-a-pagar" --workers=2` → 172 passaram): as de 1440 px do grupo Financeiro, pelo item novo no menu, e as 390 px de `cobrancas-previa*`. Este arquivo e o ajuste do teste estão sem commit.
 
 ## Verificação
 
@@ -234,6 +241,33 @@ Achados: nenhum obrigatório.
 - sugestão: seguem as das rodadas 1 e 3 (duplicidade em `MonthlyGeneration.closed`; caso de isolamento sem `unitId`; espaço em `buildMenu.test.ts`).
 - Instáveis: nenhum nesta rodada (o `e2e/duas-etapas.spec.ts:64` da correção da entrega é de outra tela e não entra aqui).
 
+### Rodada 5 — NAO_CONFERIDO — 23/12/2026, estado 861f823c60c65702c055fc4f24fd353a7580d5b0
+
+Depois da 4ª rodada de correção (autorizada pelo dono na issue). Desde a rodada 4 mudaram, do item, o caso do Esc em `ChargePreviewPage.test.tsx` e este arquivo; o resto veio da `dev` (#799, #916, #795 e outras), com os conflitos conferidos (ordem do menu e RF-COB-01). `numeracao.sh` passou, a decisão 81 não se repete e a mesclagem simulada com `origin/dev` (e57e4e6b) não acusa conflito. Só não rodou parte do visual; nenhum defeito do item.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `buildMenu.test.ts`, `routes.redirects.test.tsx`, `components/layout` |
+| CA2 | PASSOU | e2e `cobrancas.spec.ts` 9 de 9 e `routes.test.ts` |
+| CA3, CA4, CA5 | PASSOU | `GenerationPreviewIT` 5 de 5; MSW do item |
+| CA6, CA7, CA8 | PASSOU | testes de tela (`features/charges` 164 de 164) e e2e; visual da tela: no CI do PR |
+| CA9 | PASSOU | testes de tela, inclusive fechar "Cancelar Mensalidade" com Esc |
+| CA10 | PASSOU | testes de tela e e2e a 360 px |
+| CA11 | PASSOU | `10-cobrancas.md`, `15-*.md`, `99-de-para*.md` e decisão 81 relidos no diff |
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` → saída 0.
+- `./backend/mvnw -f backend/pom.xml test` → 243 testes, BUILD SUCCESS.
+- `verify -Dit.test=GenerationPreviewIT -Djacoco.skip=true` → 5 de 5.
+- `vitest run src/features/charges --coverage` → 164 passaram, 100% das linhas (a linha 44 de `CancelNextDialog.tsx`, que o CI reprovou, está coberta).
+- `vitest run` de `buildMenu`, `routes`, `routes.redirects`, MSW do item, `components/layout`, `src/i18n` e `features/search` → 26 arquivos, 546 testes passaram.
+- `npm run e2e:full -- e2e/cobrancas.spec.ts` → 9 passaram.
+- `npm run test:visual:docker -- -g "cobranc|planos?[- ]|beneficios?[- ]|contas-a-pagar" --workers=2` → **não rodou inteiro**: saída 124 (limite de 20 min da fila); 54 de 172 passaram, nenhum falhou (`contas-a-pagar*`, `cobrancas`, `cobrancas-totais*`, `cobrancas-selecao`). Não rodaram, entre outros, `cobrancas-previa*`, `planos`/`plano-*`, `beneficios`/`beneficio-*` e `cobranca-*`. Depois disso o Docker parou de responder (`docker info` com erro 500, `docker ps` sem resposta), e não repeti; não reiniciei o Docker por haver outros agentes na máquina, e não deu para conferir se sobrou container desta execução. O CI do PR é a prova (regra 2 de "Autonomia").
+
+Achados: nenhum obrigatório.
+- sugestão: seguem as das rodadas 1 e 3 (duplicidade em `MonthlyGeneration.closed`; caso de isolamento sem `unitId`; espaço em `buildMenu.test.ts`).
+- Instáveis: nenhum.
+
 ## Entrega
 
 - O que muda: a Prévia da geração vira a tela "Próximas mensalidades" (`/cobrancas/proximas-mensalidades`), no padrão de Lista: cartões de totais, três visões, dinheiro à direita, ficha com as ações, "⋯" e os quatro estados. O endereço antigo redireciona. O item aparece no menu Financeiro.
@@ -247,3 +281,5 @@ Achados: nenhum obrigatório.
 - `frontend` (`npm run test:cov`): cobertura de linhas de `src/features/charges/**` em 99,69%, abaixo de 100%. Linhas novas do item sem teste em `ChargePreviewPage.tsx`: 157 (chip do filtro de dia na visão de linhas) e 196 (`onRowClick` da visão de dias).
 - `e2e` (`npm run e2e:full`): `e2e/duas-etapas.spec.ts:64` ("contagem de códigos de reserva... a 360 px"), rolagem horizontal de 276 px em 360 px, falhou também no retry. A tela de segurança não é citada pelo item; não confirmado como linha de base (a run de `dev` 51301639638 falhou só no job `frontend`).
 - Correção (entrega, depois do CI vermelho acima): o teste do clique na linha e do "Limpar" entrou em `ChargePreviewPage.test.tsx` (CA7), e a cobertura de `ChargePreviewPage.tsx` fica em 100% das linhas (rodada 4, estado 99e68490). O `e2e/duas-etapas.spec.ts:64` é a instabilidade já registrada na #1054, fora do item; o comentário com a nova ocorrência vai nessa issue.
+- Terceira entrega (CI #1052 em c969d097 reprovado em `frontend`: cobertura de linhas de `src/features/charges/**` em 99,84%, a linha 44 de `CancelNextDialog.tsx`, o fechamento da janela pelo Esc): o teste do Esc entrou em `ChargePreviewPage.test.tsx` (CA9), e este commit leva esse arquivo junto com o arquivo do item, no mesmo PR #1052. Autorizado pelo maestro, com a rodada 5 contada como `NAO_CONFERIDO` (ambiente, Docker sem resposta; regra 2 de "Autonomia" e "Quem roda o quê"): o CI do PR é a prova do visual não conferido localmente e da regressão do conjunto.
+- Rodada 5 registrada como `NAO_CONFERIDO` por ambiente, sem defeito do item; não é rodada de correção.

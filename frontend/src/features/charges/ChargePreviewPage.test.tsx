@@ -217,6 +217,12 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     expect(writes[0]).toMatchObject({ method: "POST", body: { reason: "OTHER", reasonText: "Aluno viajando", referenceMonth: "2099-12-01" } });
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Mensalidade cancelada.");
+    // Esc fecha a janela sem gravar de novo.
+    await act(user, "Aluno 3", /^Cancelar Mensalidade$/);
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(writes).toHaveLength(1);
   });
 
   it("falha do servidor mantém a janela; o segundo envio é ignorado enquanto grava", async () => {
