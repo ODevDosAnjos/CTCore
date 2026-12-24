@@ -945,6 +945,56 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /platform/coupons:
+    get:
+      summary: Lista os cupons (RF-PNL-12).
+      description: "Só o Dono; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. Do mais novo ao mais antigo. `organizations` traz quem já teve a assinatura ativada com o cupom (RN-CAD-08), só id e nome. `locked`: um cadastro já usou o cupom, então código, tipo, valor e ciclos não mudam."
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Cupons., content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Coupon' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Cria um cupom (RF-PNL-12).
+      description: "Só o Dono. Código de 3 a 30 letras e números, único sem diferença entre maiúsculas e minúsculas, gravado em maiúsculas; percentual de 1 a 100 ou valor fixo em centavos maior que zero; ciclos de 1 a 120 ou sem prazo; validade não anterior a hoje (Brasília); limite de usos mínimo 1. Campo inválido ou código repetido, 400 no campo. Grava `coupon.created` sem organização."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CouponInput' } } }
+      responses:
+        '201': { description: Criado., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/coupons/{id}:
+    put:
+      summary: Edita um cupom (RF-PNL-12).
+      description: "Só o Dono. Mesmas regras da criação; a validade já vencida pode ficar como está. Com o cupom usado por algum cadastro, mudar código, tipo, valor ou ciclos dá 400 no campo. Id inexistente, 404. Grava `coupon.updated`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CouponInput' } } }
+      responses:
+        '204': { description: Salvo. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /platform/coupons/{id}/deactivation:
+    post:
+      summary: Desativa um cupom (RF-PNL-12).
+      description: "Só o Dono. O cupom deixa de valer no cadastro e quem já o informou mantém o desconto; não há reativação. Já desativado, 204 sem nova auditoria; id inexistente, 404. Grava `coupon.deactivated`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Desativado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /notices/active:
     get:
       summary: Avisos da plataforma no ar para o perfil de quem chama (RF-PNL-08, RN-PNL-09).
@@ -5976,6 +6026,32 @@ components:
         area: { type: string, enum: [home, operation, people, finance, reports, settings] }
         title: { type: string, minLength: 3, maxLength: 120 }
         text: { type: string, minLength: 5, maxLength: 1000 }
+    Coupon:
+      type: object
+      required: [id, code, kind, value, cyclesTotal, validUntil, maxUses, status, locked, organizations]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        kind: { type: string, enum: [PERCENT, FIXED] }
+        value: { type: integer, format: int64, description: "Percentual de 1 a 100 ou centavos." }
+        cyclesTotal: { type: integer, nullable: true, description: "Nulo: sem prazo." }
+        validUntil: { type: string, format: date, nullable: true, description: "Último dia que vale; nulo: sem data de fim." }
+        maxUses: { type: integer, nullable: true, description: "Nulo: sem limite." }
+        status: { type: string, enum: [ACTIVE, INACTIVE, EXPIRED, EXHAUSTED] }
+        locked: { type: boolean }
+        organizations:
+          type: array
+          items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+    CouponInput:
+      type: object
+      required: [code, kind, value]
+      properties:
+        code: { type: string, pattern: '^[A-Za-z0-9]{3,30}$' }
+        kind: { type: string, enum: [PERCENT, FIXED] }
+        value: { type: integer, format: int64, minimum: 1 }
+        cyclesTotal: { type: integer, minimum: 1, maximum: 120, nullable: true }
+        validUntil: { type: string, format: date, nullable: true }
+        maxUses: { type: integer, minimum: 1, nullable: true }
     ReleaseNote:
       type: object
       required: [id, publishedOn, area, title, text, createdAt]
