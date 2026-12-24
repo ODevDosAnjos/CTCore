@@ -72,7 +72,7 @@ test("@critical Coordenador marca uma modalidade na unidade", async ({ page }) =
   const available = page.locator("section", { has: page.getByRole("heading", { name: "Disponíveis para Ativar" }) });
   await available.getByRole("button", { name: /Ativar\s*Jiu-Jitsu/ }).click();
 
-  await open(page, UNIT);
+  await open(page, `${UNIT}?aba=modalities`);
   await expect(page.getByRole("heading", { name: /^Unidade /, level: 1 })).toBeVisible();
   const offered = page.getByRole("checkbox", { name: "Jiu-Jitsu" });
   await expect(offered).not.toBeChecked();
@@ -81,6 +81,6 @@ test("@critical Coordenador marca uma modalidade na unidade", async ({ page }) =
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, UNIT);
+  await open(page, `${UNIT}?aba=modalities`);
   await expect(page.getByRole("checkbox", { name: "Jiu-Jitsu" })).toBeChecked();
 });

@@ -69,11 +69,6 @@ abstract class UnitBase extends OrganizationBase {
         return adminJdbc().queryForObject("select count(*) from unit where organization_id = ?", Integer.class, t.orgId());
     }
 
-    protected static MockHttpServletRequestBuilder adjust(UUID unitId, String shortName) {
-        return MockMvcRequestBuilders.patch("/api/v1/units/" + unitId + "/short-name").contentType("application/json")
-                .content("{\"shortName\":" + (shortName == null ? "null" : "\"" + shortName + "\"") + "}");
-    }
-
     protected UUID addUnit(Tenant t, String name, String shortName, String city) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, city) values (?, ?, ?, ?, ?)", id, t.orgId(), name, shortName, city);

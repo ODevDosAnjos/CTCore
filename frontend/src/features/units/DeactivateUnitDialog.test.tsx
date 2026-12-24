@@ -21,8 +21,6 @@ const session = (role: string): SessionView => ({
 const unit = (over: Partial<UnitSummary> = {}): UnitSummary => ({
   id: "u1",
   name: "Tijuca",
-  shortName: "academia-leao-tijuca",
-  shortNameAdjusted: false,
   city: "Rio de Janeiro/RJ",
   activeStudents: 0,
   administrators: [],
@@ -38,7 +36,7 @@ let calls: { token: string | null; body: unknown }[];
 
 function setup(opts: { role?: string; check?: () => Response | Promise<Response>; deactivate?: () => Response | Promise<Response> } = {}) {
   const role = opts.role ?? "COORDINATOR";
-  units = [unit(), unit({ id: "u2", name: "Barra", shortName: "academia-leao-barra" })];
+  units = [unit(), unit({ id: "u2", name: "Barra" })];
   calls = [];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),

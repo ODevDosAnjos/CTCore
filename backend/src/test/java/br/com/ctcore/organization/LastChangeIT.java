@@ -97,7 +97,7 @@ class LastChangeIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("CA2: unidade sem alteração tem lastChange nulo; PUT, nome curto e desativação passam a ser a última")
+    @DisplayName("CA2: unidade sem alteração tem lastChange nulo; PUT e desativação passam a ser a última")
     void unitLastChange() throws Exception {
         var a = tenant();
         var x = named(a, Role.COORDINATOR, "Xavier Coord");
@@ -105,7 +105,7 @@ class LastChangeIT extends UnitBase {
         assertThat(ok(read(a.unitId()), x).path("lastChange").isNull()).isTrue();
         ok(put(a.unitId(), payload()), x);
         assertThat(ok(read(a.unitId()), x).path("lastChange").path("by").asText()).isEqualTo("Xavier Coord");
-        ok(adjust(a.unitId(), "novo-nome-curto"), y);
+        ok(put(a.unitId(), payload().put("name", "Outro nome")), y);
         assertThat(ok(read(a.unitId()), x).path("lastChange").path("by").asText()).isEqualTo("Yara Coord");
         audited(a, a.unitId(), "unit.deactivated", "unit", a.unitId().toString());
         var last = ok(read(a.unitId()), x).path("lastChange");

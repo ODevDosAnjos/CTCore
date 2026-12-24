@@ -24,7 +24,7 @@ function pixTypeOf(key: string): PixType {
   return onlyDigits(key).length === 14 ? "CNPJ" : "CPF";
 }
 
-// Aba Cobrança (R4, D2 a D4): situação da conexão do Mercado Pago, meios online, chave Pix e a chave 17a,
+// Aba Recebimento (RF-ORG-04): situação da conexão do Mercado Pago, meios online, chave Pix e a chave 17a,
 // dia de vencimento da unidade (RN-COB-01) e taxa de matrícula.
 export function UnitPaymentsTab({ d, set, problems, errors, connection }: TabProps & { connection: PaymentConnection }) {
   const { t } = useTranslation();

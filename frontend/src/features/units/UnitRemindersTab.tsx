@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { Badge } from "@/components/ui/badge";
-import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
@@ -15,7 +14,7 @@ const REMINDERS = ["before", "due", "afterFirst", "afterSecond"] as const;
 // issue 638: o texto tem largura mínima; sem espaço, os canais descem de linha em vez de espremer as palavras a 390 px.
 const TEXT_BLOCK = "min-w-0 flex-[1_1_12rem]";
 
-// Aba Lembretes (RN-COB-17): quatro lembretes fixos, cada um com a chave e, fora o do dia, o campo do dia; o geral, a hora e o aviso fixo.
+// Seção Lembretes (aba Regras, RN-COB-17): quatro lembretes fixos, cada um com a chave e, fora o do dia, o campo do dia; o geral, a hora e o aviso fixo.
 export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
   const { t } = useTranslation();
   const toggle = (key: (typeof REMINDERS)[number], enabled: boolean) => set("reminders")({ ...d.reminders, [key]: { ...d.reminders[key], enabled } });
@@ -87,9 +86,9 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
             </div>
             <Text label={t("unitSettings.minors")} value={t("unitSettings.minorsValue")} onChange={() => undefined} readOnly />
           </div>
+          <p className="text-sm text-muted-foreground">{t("unitSettings.remindersStop")}</p>
         </div>
       </Card>
-      <Banner tone="info">{t("unitSettings.remindersStop")}</Banner>
     </div>
   );
 }

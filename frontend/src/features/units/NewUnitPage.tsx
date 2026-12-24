@@ -9,7 +9,6 @@ import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { FormFooter } from "@/components/ui/form-footer";
 import { FormCard } from "@/components/forms/FormPage";
@@ -49,17 +48,6 @@ const empty: Form = {
   adminName: "",
   adminEmail: "",
 };
-
-// Mesmo nome curto que o servidor gera (ShortName.generate), para mostrar já na etapa 1; o servidor decide o definitivo.
-const shortNameOf = (name: string) =>
-  name
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 55)
-    .replace(/-$/, "");
 
 // Latitude e longitude vazias valem como "usar o CEP"; preenchidas, as duas e dentro das faixas.
 const coordinate = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
@@ -183,12 +171,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
 
   const contents: ReactNode[] = [
     <div key="unit" className="flex flex-col gap-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Text label={t("units.new.name")} value={f.name} onChange={set("name")} required error={f.name !== "" ? nameError : undefined} autoComplete="off" />
-        <Field label={t("units.new.shortName")} hint={t("units.new.shortNameHelp")}>
-          {(c) => <Input {...c} readOnly value={shortNameOf(f.name)} />}
-        </Field>
-      </div>
+      <Text label={t("units.new.name")} value={f.name} onChange={set("name")} required error={f.name !== "" ? nameError : undefined} autoComplete="off" />
       <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
         <Text
           label={t("units.new.postalCode")}

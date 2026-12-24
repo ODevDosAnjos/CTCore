@@ -70,10 +70,11 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect(Object.keys(detail.settings).sort()).toEqual(keys("UnitSettingsView"));
     expect(detail.settings).not.toHaveProperty("feesCents");
 
-    const saved = await put(FIRST, body((b) => Object.assign(b, { shortName: "invadido", cnpj: "11.222.333/0001-81", postalCode: "01001-000" })));
+    const saved = await put(FIRST, body((b) => Object.assign(b, { timezone: "Europe/Lisbon", cnpj: "11.222.333/0001-81", postalCode: "01001-000" })));
     expect(saved.status).toBe(200);
     const next = await saved.json();
-    expect(next.shortName).toBe("alfa-centro");
+    expect(next.timezone).toBe("America/Sao_Paulo");
+    expect(next).not.toHaveProperty("shortName");
     expect(next.cnpj).toBe("11222333000181");
     expect(next.latitude).toBe(-23.5505);
     expect(next.settings.dueDay).toBe(15);
