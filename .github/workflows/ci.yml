@@ -31,7 +31,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 27
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-java@v6.1.0
@@ -42,9 +42,9 @@ jobs:
       # build + *Test + *IT (Testcontainers) + contrato OpenAPI + cobertura JaCoCo (80% / 100%)
       # Limite do passo abaixo do limite do job, para os envios abaixo rodarem se o Maven travar (#763).
       # shell: bash liga o pipefail (o tee não esconde a falha). A cada 30 s, memória, disco e contêineres vão para o mesmo log.
-      # #883: o verify levava 8 a 13 min (mediana 11,6 em 26 runs) e era cortado aos 13 sem teste vermelho; 22 min dá folga ao pior caso, e o job leva 5 min a mais para checkout, cache e envios.
+      # #1101: em 24/12 o verify levou de 663 a 1311 s (os *IT são mais de 90%; a máquina varia quase 2 vezes) e foi cortado aos 1332 s (22 min) sem teste vermelho; 35 min dá folga, e o job leva 5 min a mais para checkout, cache e envios.
       - name: ./mvnw -B verify
-        timeout-minutes: 22
+        timeout-minutes: 35
         shell: bash
         working-directory: backend
         run: |
