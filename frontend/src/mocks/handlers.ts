@@ -383,6 +383,35 @@ const POSTAL_CODES: Record<string, { street: string; district: string; city: str
 };
 const activeRole = () => current.links.find((l) => l.id === current.activeLinkId)?.role;
 const isPortal = () => activeRole() === "STUDENT" || activeRole() === "GUARDIAN";
+// RF-COM-04 (issue 925): dados fictícios, com datas fixas (Enviado, Não entregue, lido no portal e endereço Com problema).
+const emailRow = (n: number, recipient: string, subject: string, sentAt: string, status: "SENT" | "NOT_DELIVERED", kind: "ANNOUNCEMENT" | "AUTOMATIC", read: boolean | null = null, emailProblem = false) =>
+  ({ id: `00000000-0000-0000-0000-0000000009${String(n).padStart(2, "0")}`, recipient, subject, sentAt, status, kind, read, emailProblem });
+const mockEmails = [
+  emailRow(1, "ana.souza@ctcore.test", "Recesso de fim de ano", "2026-10-20T13:05:00Z", "SENT", "ANNOUNCEMENT", true),
+  emailRow(2, "bruno.lima@ctcore.test", "Recesso de fim de ano", "2026-10-20T13:05:00Z", "SENT", "ANNOUNCEMENT", false),
+  emailRow(3, "carla.dias@ctcore.test", "Nova cobrança da academia", "2026-10-18T11:00:00Z", "NOT_DELIVERED", "AUTOMATIC", null, true),
+  emailRow(4, "ana.souza@ctcore.test", "Recibo do pagamento", "2026-10-15T18:30:00Z", "SENT", "AUTOMATIC"),
+];
+function emailHistory(url: string) {
+  if (!loggedIn) return unauthenticated();
+  const role = activeRole();
+  if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+  const p = new URL(url).searchParams;
+  const day = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const q = p.get("q")?.toLowerCase();
+  const found = mockEmails.filter(
+    (e) =>
+      (!q || e.recipient.includes(q)) &&
+      (!p.get("status") || e.status === p.get("status")) &&
+      (!p.get("kind") || e.kind === p.get("kind")) &&
+      (!p.get("from") || day(e.sentAt) >= p.get("from")!) &&
+      (!p.get("to") || day(e.sentAt) <= p.get("to")!),
+  );
+  const page = Number(p.get("page") ?? 1);
+  const size = Number(p.get("size") ?? 25);
+  return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length });
+}
+
 // Leitura: Coordenador e Administrador; escrita: só o Coordenador. Professor e portal: 403 (FORBIDDEN).
 const organizationAccess = (write: boolean) => {
   if (!loggedIn) return unauthenticated();
@@ -2937,6 +2966,9 @@ const subscriptionAccess = (full: boolean) => {
 };
 const subscriptionNotice = () => (["OVERDUE", "READ_ONLY", "SUSPENDED", "CANCELED", "CLOSED"].includes(subscriptionStatus) ? subscriptionStatus : null);
 export const routes: Route[] = [
+  // RF-COM-04 (issue 925): histórico de e-mails, da organização e de um aluno; Coordenador e Administrador.
+  { method: "get", path: "/emails", resolver: ({ request }) => emailHistory(request.url) },
+  { method: "get", path: "/students/:id/emails", resolver: ({ request }) => emailHistory(request.url) },
   {
     method: "get",
     path: "/notifications",

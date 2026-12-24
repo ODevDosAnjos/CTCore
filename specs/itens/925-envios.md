@@ -77,3 +77,14 @@ Etapa 2 — telas
 - T2: `student/EmailHistory` e `EmailHistoryController`, `docs/openapi.yaml`. Prova: `EmailHistoryIT` (CA2 a CA7, RLS), 9 testes, e `OpenApiContractTest,ContractRoutesTest`: passaram.
 - T3: exclusão em `StudentAnonymization`, `infra/seed/40-envios.sql`. Prova: `EmailHistoryIT` (CA9) e `SeedDataIT`: passaram.
 - Desvios: a limpeza passa a apagar também o `FAILED` de conta com mais de 30 dias (leitura de CA8); filtro ou página inválidos nas duas rotas dão 422, como pede o CA4 (as outras listas dão 400); `Students.reachPredicate` continuou privado (bastou `Students.inUnits`); commit por etapa, como manda o AGENTS.md.
+
+### Pausa para troca de sessão (24/12/2026, ~16:00)
+
+Fase: construção (fase 3), interrompida pelo dono no meio da etapa 2 (front-end). Sem verificação ainda.
+
+- Pronto: especificação; etapa 1 (T1 a T3, servidor), já em commit na branch.
+- Em andamento: T4 e T5, com código parcial no commit `WIP` (`frontend/src/features/emails/`, `AnnouncementsPage.tsx`, `StudentRecordPanel.tsx`, `useListTo.ts`, `useQueryParams.ts`, `handlers.ts`, `pt-BR.json`).
+- Nada do front foi testado: `lint`, `typecheck` e testes não rodaram sobre esse código.
+- Falta: fechar T4 e T5 com os testes, depois T6.
+- Atenção: `useListTo.ts` e `useQueryParams.ts` são arquivos compartilhados; conferir a necessidade da mudança.
+- Retomar com `construir 925`.
