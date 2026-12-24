@@ -25,14 +25,10 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await page.getByLabel("Razão Social (Opcional)").fill("Dojo Centro Ltda.");
   // RNF-56: a tela abre dentro da moldura.
   await expect(page.getByRole("navigation").first()).toBeVisible();
-  await page.getByRole("tab", { name: "Cobrança" }).click();
+  await page.getByRole("tab", { name: "Recebimento" }).click();
   await page.getByRole("switch", { name: "Cobrar Taxa de Matrícula" }).click();
   await page.getByLabel("Valor da Taxa").fill("");
   await page.getByLabel("Valor da Taxa").pressSequentially("15000");
-  // RN-AEX-02: o limite é salvo na unidade.
-  await page.getByRole("tab", { name: "Divulgação" }).click();
-  await expect(page.getByRole("switch", { name: /Aparecer no diretório/ })).toHaveCount(0);
-  await page.getByLabel("Limite de Aulas Experimentais por Pessoa").selectOption("3");
   await page.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
@@ -41,14 +37,12 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await open(page, UNIT);
   await expect(page.getByLabel("Telefone")).toHaveValue("(21) 99999-8888");
   await expect(page.getByLabel("Razão Social (Opcional)")).toHaveValue("Dojo Centro Ltda.");
-  await page.getByRole("tab", { name: "Cobrança" }).click();
+  await page.getByRole("tab", { name: "Recebimento" }).click();
   await expect(page.getByLabel("Valor da Taxa")).toHaveValue("R$ 150,00");
-  await page.getByRole("tab", { name: "Divulgação" }).click();
-  await expect(page.getByLabel("Limite de Aulas Experimentais por Pessoa")).toHaveValue("3");
 
   // A 360 px nenhuma aba faz a página rolar na horizontal.
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const name of ["Dados", "Cobrança", "Lembretes", "Divulgação", "Permissões do Professor"]) {
+  for (const name of ["Dados", "Modalidades", "Recebimento", "Regras"]) {
     await page.getByRole("tab", { name }).click();
     await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
     expect(await page.evaluate("document.documentElement.scrollWidth"), name).toBeLessThanOrEqual(360);
@@ -71,7 +65,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
 test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e reabrir; texto legível a 390 px", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=reminders`);
+  await open(page, `${UNIT}?aba=rules`);
   await expect(page.getByRole("navigation").first()).toBeVisible();
 
   await page.getByRole("switch", { name: "3 dias depois" }).click();
@@ -84,7 +78,7 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=reminders`);
+  await open(page, `${UNIT}?aba=rules`);
   await expect(page.getByRole("switch", { name: "5 dias depois" })).toBeChecked();
   await expect(page.getByLabel("Dias Depois no 1º Lembrete")).toHaveValue("5");
   await expect(page.getByRole("switch", { name: "No Dia do Vencimento" })).not.toBeChecked();
@@ -107,11 +101,11 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
 });
 
-// RN-MAT-16a (issue 639): na aba Divulgação, desligar a troca de turma, salvar e reabrir mostra o que foi salvo; dentro da moldura e sem rolar a 360 px.
+// RN-MAT-16a (issue 639): na aba Regras, desligar a troca de turma, salvar e reabrir mostra o que foi salvo; dentro da moldura e sem rolar a 360 px.
 test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salvar e reabrir", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=links`);
+  await open(page, `${UNIT}?aba=rules`);
   await expect(page.getByRole("navigation").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pedidos pelo Portal" })).toBeVisible();
   await page.getByRole("switch", { name: "Troca de Turma" }).click();
@@ -120,7 +114,7 @@ test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salva
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=links`);
+  await open(page, `${UNIT}?aba=rules`);
   await expect(page.getByRole("switch", { name: "Troca de Turma" })).not.toBeChecked();
   await expect(page.getByRole("switch", { name: "Nova Modalidade" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Troca de Plano" })).toBeChecked();
@@ -166,11 +160,11 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
 
-// RF-ACE-09 (issue 634): a tabela abre pela aba Permissões do Professor, dentro da moldura, com selos e o estado das chaves da unidade.
-test("@critical tabela de permissões: selos, estado das chaves e volta à aba Permissões do Professor", async ({ page }) => {
+// RF-ACE-09 (issue 634): a tabela abre pela seção Permissões do Professor da aba Regras, dentro da moldura, com selos e o estado das chaves da unidade.
+test("@critical tabela de permissões: selos, estado das chaves e volta à aba Regras", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=teacher`);
+  await open(page, `${UNIT}?aba=rules`);
   await page.getByRole("link", { name: "Ver Tabela de Permissões" }).click();
   await expect(page.getByRole("heading", { name: "Tabela de Permissões", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation").first()).toBeVisible();
@@ -189,34 +183,30 @@ test("@critical tabela de permissões: selos, estado das chaves e volta à aba P
   await page.setViewportSize({ width: 1280, height: 720 });
 
   await page.getByRole("link", { name: "Voltar à Unidade" }).click();
-  await expect(page.getByRole("tab", { name: "Permissões do Professor" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Regras" })).toHaveAttribute("aria-selected", "true");
 });
 
-// RF-ORG-04 (issue 635): cada aba da unidade termina com "Vale para todas as unidades", lido da organização, dentro da moldura e a 360 px.
-test("@critical configurações da unidade: cartão Vale para todas as unidades com as regras da organização", async ({ page }) => {
+// issue 921: as quatro abas dentro da moldura e a 360 px; sem fuso, sem "Vale para todas as unidades" e sem Divulgação.
+test("@critical configurações da unidade: quatro abas, modalidades gravadas na hora e endereço antigo em Dados", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=payments`);
-  await expect(page.getByRole("navigation").first()).toBeVisible();
-  const card = page.getByRole("region", { name: "Vale para todas as unidades" });
-  await expect(card.getByText("Prazo para Bloquear por Atraso")).toBeVisible();
-  await expect(card.getByText("30 Dias")).toBeVisible();
+  await open(page, `${UNIT}?aba=links`);
+  await expect(page.getByRole("tab")).toHaveText(["Dados", "Modalidades", "Recebimento", "Regras"]);
+  await expect(page.getByRole("tab", { name: "Dados" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("Fuso Horário")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Vale para todas as unidades" })).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "Divulgação" }).click();
-  await expect(card.getByText("6 meses")).toBeVisible();
-  await expect(card.getByText("Depende do Plano")).toBeVisible();
+  await page.getByRole("tab", { name: "Modalidades" }).click();
+  await expect(page.getByRole("heading", { name: /^Modalidades oferecidas/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salvar" })).toHaveCount(0);
 
-  await page.setViewportSize({ width: 360, height: 740 });
-  for (const name of ["Dados", "Cobrança", "Lembretes", "Divulgação", "Permissões do Professor"]) {
-    await page.getByRole("tab", { name }).click();
-    await expect(card).toBeVisible();
-    expect(await page.evaluate("document.documentElement.scrollWidth"), name).toBeLessThanOrEqual(360);
-  }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("tab", { name: "Recebimento" }).click();
+  await expect(page.getByRole("switch", { name: /Débito Automático/ })).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "Cobrança" }).click();
-  await card.getByRole("link", { name: "Alterar em Organização" }).click();
-  await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
+  await page.getByRole("tab", { name: "Regras" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Lembretes", "Pedidos pelo Portal", "Permissões do Professor"]);
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
 
 // RF-PAG-01 (issue 97): conectar, desconectar com a senha, faixa vermelha no Início e Reconectar; tudo dentro da moldura e a 360 px sem rolagem horizontal.

@@ -223,16 +223,16 @@ export const casos: Caso[] = [
   { nome: "configuracoes", rota: "/configuracoes", perfil: admin }, // GMConfig e GMConfigUnidade são de 360 px: a comparação é feita à mão (D5 da #435)
   { nome: "configuracoes-unidade", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada" },
   { nome: "configuracoes-unidade-dados", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true }, // issue 627: fotos, horário e apresentação na aba Dados inteira
-  { nome: "configuracoes-unidade-pagamentos", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Cobrança", papel: "tab" }] },
-  { nome: "configuracoes-unidade-pagamentos-desconectado", rota: UNIDADE, perfil: ana, unidadeCanvas: "desconectada", passos: [{ clicar: "Cobrança", papel: "tab" }] },
+  { nome: "configuracoes-unidade-pagamentos", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Recebimento", papel: "tab" }] },
+  { nome: "configuracoes-unidade-pagamentos-desconectado", rota: UNIDADE, perfil: ana, unidadeCanvas: "desconectada", passos: [{ clicar: "Recebimento", papel: "tab" }] },
   // issue 97: acesso expirado, com a faixa vermelha da moldura e Reconectar; sem canvas (a tela nasceu depois do desenho)
-  { nome: "configuracoes-unidade-pagamentos-expirado", rota: UNIDADE, perfil: ana, unidadeCanvas: "expirada", fullPage: true, passos: [{ clicar: "Cobrança", papel: "tab" }], aguardar: "text=Enquanto estiver desconectado" },
-  { nome: "configuracoes-unidade-lembretes", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Lembretes", papel: "tab" }] },
+  { nome: "configuracoes-unidade-pagamentos-expirado", rota: UNIDADE, perfil: ana, unidadeCanvas: "expirada", fullPage: true, passos: [{ clicar: "Recebimento", papel: "tab" }], aguardar: "text=Enquanto estiver desconectado" },
+  { nome: "configuracoes-unidade-modalidades", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Modalidades", papel: "tab" }] },
+  { nome: "configuracoes-unidade-regras", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true, passos: [{ clicar: "Regras", papel: "tab" }] },
   // issue 638: um lembrete desligado, com o dia guardado no campo; o canvas não tem esse estado (sem comparação)
-  { nome: "configuracoes-unidade-lembretes-desligado", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true, passos: [{ clicar: "Lembretes", papel: "tab" }, { clicar: "3 dias depois", papel: "switch" }] },
-  { nome: "configuracoes-unidade-links", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Divulgação", papel: "tab" }] },
-  // issue 635: o Administrador vê "Vale para todas as unidades" sem "Alterar em Organização"; a unidade do Administrador no MSW é a Centro.
-  { nome: "configuracoes-unidade-pagamentos-admin", rota: "/configuracoes/unidades/00000000-0000-0000-0000-000000000021", perfil: admin, fullPage: true, passos: [{ clicar: "Cobrança", papel: "tab" }] },
+  { nome: "configuracoes-unidade-regras-desligado", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true, passos: [{ clicar: "Regras", papel: "tab" }, { clicar: "3 dias depois", papel: "switch" }] },
+  // Recebimento visto pelo Administrador; a unidade dele no MSW é a Centro.
+  { nome: "configuracoes-unidade-pagamentos-admin", rota: "/configuracoes/unidades/00000000-0000-0000-0000-000000000021", perfil: admin, fullPage: true, passos: [{ clicar: "Recebimento", papel: "tab" }] },
   { nome: "configuracoes-modalidades", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista" },
   { nome: "configuracoes-faixas-etarias", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true },
   { nome: "administradores", rota: "/administradores", perfil: ana, usuariosCanvas: true }, // #611: sem canvas (a tela nasceu depois do desenho: o canvas ConfigUsuarios é a tela antiga, com cartões de perfil e sem custo; segue a especificação e os componentes base)
@@ -286,7 +286,6 @@ export const casos: Caso[] = [
   { nome: "configuracoes-unidade-nova", rota: "/configuracoes/unidades/nova", perfil: ana },
   { nome: "configuracoes-unidade-desativar", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "lista", passos: [{ clicar: "Ações de Barra" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "configuracoes-unidade-unica", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "unica", passos: [{ clicar: "Ações de Academia" }, { clicar: "Desativar", papel: "menuitem" }] },
-  { nome: "configuracoes-unidade-professor", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", passos: [{ clicar: "Permissões do Professor", papel: "tab" }], fullPage: true },
   { nome: "administrador-ficha", rota: "/administradores/00000000-0000-0000-0000-0000000004b1", perfil: ana, usuariosCanvas: true }, // #902: ficha no modelo, sem custo (Carla Mendes, ativa em duas unidades)
   { nome: "administrador-ficha-pendente", rota: "/administradores/00000000-0000-0000-0000-0000000004b3", perfil: ana, usuariosCanvas: true }, // #902: convite pendente (Paula Ribeiro), com Reenviar convite no "⋯"
   { nome: "administrador-editar", rota: "/administradores/00000000-0000-0000-0000-0000000004b1/editar", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Tijuca", papel: "checkbox" }] }, // #902: edição das unidades, com o aviso de que não há devolução
@@ -301,7 +300,7 @@ export const casos: Caso[] = [
   // Sem caso: painel da aula, editar, cancelar e corrigir aula (o id da aula é gerado pelo MSW, sem rota fixa); GM* são as mesmas telas a 390 px (D1).
   { nome: "configuracoes-modalidades-administrador", rota: "/configuracoes/organizacao?aba=modalidades", perfil: admin, modalidadesCanvas: "administrador" },
   { nome: "configuracoes-modalidade-desativar", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "desativar", passos: [{ clicar: "Ações de Muay Thai" }, { clicar: "Desativar", papel: "menuitem" }] },
-  { nome: "configuracoes-unidade-modalidades-recusa", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", modalidadesCanvas: "recusa", passos: [{ clicar: "Muay Thai", papel: "checkbox" }] },
+  { nome: "configuracoes-unidade-modalidades-recusa", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", modalidadesCanvas: "recusa", passos: [{ clicar: "Modalidades", papel: "tab" }, { clicar: "Muay Thai", papel: "checkbox" }] },
   { nome: "configuracoes-modalidades-graduacao", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Jiu-Jitsu" }] }, // issue 633: pelo botão do cartão
   { nome: "configuracoes-modalidades-graduacao-desligada", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Muay Thai" }] }, // issue 633: desligada, só a chave e a frase
   { nome: "configuracoes-modalidades-graduacao-nivel", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Jiu-Jitsu" }, { clicar: "Azul" }] }, // issue 633: o editor com a linha do Azul aberta
