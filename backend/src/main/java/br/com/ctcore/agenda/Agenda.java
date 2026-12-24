@@ -78,7 +78,7 @@ public class Agenda {
     }
 
     /** RN-AGE-03: cancelada vale sobre qualquer horário; início inclusive, término exclusive. */
-    static Status status(boolean cancelled, LocalDateTime start, LocalDateTime end, LocalDateTime now) {
+    public static Status status(boolean cancelled, LocalDateTime start, LocalDateTime end, LocalDateTime now) {
         if (cancelled) return Status.CANCELLED;
         if (now.isBefore(start)) return Status.SCHEDULED;
         return now.isBefore(end) ? Status.IN_PROGRESS : Status.COMPLETED;

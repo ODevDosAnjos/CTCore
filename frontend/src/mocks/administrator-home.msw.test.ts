@@ -34,6 +34,7 @@ describe("Início do Administrador x OpenAPI (RF-INI-02)", () => {
     const view = await response.json();
     expect(Object.keys(view).sort()).toEqual(required("AdministratorHome"));
     expect(view.units.map((u: { id: string }) => u.id)).toEqual([CENTRO]);
+    for (const u of view.units) expect(Object.keys(u).sort()).toEqual(required("AdministratorHomeUnit"));
     for (const l of view.lessonsToday) expect(Object.keys(l).sort()).toEqual(required("AdministratorHomeLesson"));
   });
 

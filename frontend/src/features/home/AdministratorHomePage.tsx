@@ -1,19 +1,17 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Section } from "@/components/Card";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { PageHeader } from "@/components/ui/page-header";
 import { Stat } from "@/components/ui/stat";
-import { AnnounceLessonDialog, type LessonNotice } from "@/features/announcements/AnnounceLessonDialog";
 import { useSession } from "@/features/auth/SessionProvider";
-import { usePermissions } from "@/features/permissions/usePermissions";
-import { BirthdaysCard } from "@/features/students/BirthdaysCard";
+import { BirthdaysLine } from "@/features/students/BirthdaysCard";
 import { useResource } from "@/features/students/useStudentRecord";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { AttentionList, attentionGroups } from "@/features/home/AttentionList";
 import { PaymentCases } from "@/features/home/PaymentCases";
 import { DEFAULT_TZ, formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
@@ -29,6 +27,7 @@ export interface AdministratorHomeLesson {
   startsAt: string;
   endsAt: string;
   cancelled: boolean;
+  status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   class: Ref | null;
   title: string | null;
   unit: Ref;
@@ -36,37 +35,37 @@ export interface AdministratorHomeLesson {
   teacher: Ref;
   activeStudents: number;
 }
-export interface AdministratorHomeData {
-  activeStudents: number;
-  receivedCents: number;
-  overdueCents: number;
+export interface AdministratorHomeUnit extends Ref {
   overdueCount: number;
-  units: Ref[];
+  pendingProofs: number;
+  blockingSoonCount: number;
+  openRequests: number;
+  termPendingCount: number;
+  incompleteCount: number;
+  emailProblemCount: number;
+}
+export interface AdministratorHomeData {
+  receivedTodayCents: number;
+  receivedTodayCount: number;
+  dueTodayCents: number;
+  dueTodayCount: number;
+  termPendingCount: number;
+  incompleteCount: number;
+  emailProblemCount: number;
+  units: AdministratorHomeUnit[];
   lessonsToday: AdministratorHomeLesson[];
 }
 
-const LINK = "underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const NOTE_LINK = "inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-// Mesmo comunicado do painel da aula: a turma, ou a unidade na avulsa; tipo pelo estado da aula.
-const noticeOf = (l: AdministratorHomeLesson): LessonNotice => ({
-  target: l.class ? { kind: "CLASS", classId: l.class.id, name: l.class.name } : { kind: "UNIT", unitId: l.unit.id, name: l.unit.name },
-  date: l.date,
-  time: l.startsAt,
-  cancelled: l.cancelled,
-  type: l.cancelled ? "CANCELED_CLASS" : l.class ? "GENERAL" : "EXTRA_CLASS",
-});
-
-// RF-INI-02: Início do Administrador. Resumo das unidades do vínculo (ou da escolhida no topo, RNF-58): três números, aulas de hoje e aniversariantes.
+// RF-INI-02: Início do Administrador. Primeiro o que pede ação nas unidades do vínculo (ou na escolhida no topo, RNF-58), depois o dia.
 export function AdministratorHomePage({ now = () => new Date() }: { now?: () => Date }) {
   const { t } = useTranslation();
   const { state } = useSession();
   const firstName = (state.status === "ready" ? (state.session.account.name ?? "") : "").trim().split(" ")[0];
   const { unitId } = useSelectedUnit();
   const scope = useUnitScope();
-  const { permissions } = usePermissions();
-  const canNotify = !!permissions && permissions.ANNOUNCEMENTS !== "NONE";
   const { status, data, reload } = useResource<AdministratorHomeData>(scope.status === "ready" ? `/home/administrator${unitId ? `?unitId=${unitId}` : ""}` : null);
-  const [notice, setNotice] = useState<LessonNotice | null>(null);
   const date = now().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: DEFAULT_TZ });
 
   let body;
@@ -77,68 +76,77 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
   else if (data.units.length === 0) body = <EmptyState variant="card" title={t("home.administrator.empty")} text={t("home.administrator.emptyText")} />;
   else {
     const showUnit = data.units.length > 1;
+    // "Vencem hoje" não se repete na atenção: já é um dos cartões.
+    const groups = attentionGroups(
+      data.units,
+      { termPendingCount: data.termPendingCount, incompleteCount: data.incompleteCount, emailProblemCount: data.emailProblemCount },
+      ["dueTodayCount"],
+    );
+    const lessons = data.lessonsToday;
+    const next = lessons.find((l) => l.status === "SCHEDULED");
     body = (
       <>
-        <PaymentCases onResolved={reload} />
+        <PaymentCases showUnit={showUnit} onResolved={reload}>
+          {groups.length > 0 ? <AttentionList groups={groups} units={data.units} byUnit={showUnit} /> : undefined}
+        </PaymentCases>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label={t("home.administrator.activeStudents")} value={data.activeStudents} />
           <Stat
             label={t("home.administrator.received")}
-            value={formatCurrency(data.receivedCents)}
+            value={formatCurrency(data.receivedTodayCents)}
             tone="ok"
             note={
-              <Link to={hrefOf("dailyReceipts")} className={LINK}>
-                {t("home.administrator.receivedLink")}
+              <Link to={hrefOf("dailyReceipts")} className={NOTE_LINK}>
+                {t("home.administrator.receivedCount", { count: data.receivedTodayCount })}
               </Link>
             }
           />
           <Stat
-            label={t("home.administrator.overdue")}
-            value={formatCurrency(data.overdueCents)}
-            tone="danger"
+            label={t("home.administrator.dueToday")}
+            value={formatCurrency(data.dueTodayCents)}
             note={
-              data.overdueCount > 0 ? (
-                <Link to={hrefOf("overdue")} className={LINK}>
-                  {t("home.administrator.overdueCount", { count: data.overdueCount })}
-                </Link>
-              ) : (
-                t("home.administrator.overdueNone")
-              )
+              <Link to={`${hrefOf("collections")}?quick=DUE_TODAY&type=MONTHLY`} className={NOTE_LINK}>
+                {t("home.administrator.dueTodayCount", { count: data.dueTodayCount })}
+              </Link>
             }
           />
+          {lessons.length > 0 && (
+            <Stat
+              label={t("home.administrator.lessonsCount")}
+              value={lessons.filter((l) => !l.cancelled).length}
+              note={next && t("home.administrator.nextLesson", { time: next.startsAt })}
+            />
+          )}
         </div>
-        <Section title={t("home.administrator.lessons")} heading="h2">
-          {data.lessonsToday.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("home.administrator.noLessons")}</p>
-          ) : (
+        {lessons.length > 0 && (
+          <Section
+            title={t("home.administrator.lessons")}
+            heading="h2"
+            action={
+              <Button asChild variant="secondary" className="h-11">
+                <Link to={hrefOf("agenda")}>{t("home.administrator.openAgenda")}</Link>
+              </Button>
+            }
+          >
             <ul className="flex flex-col divide-y divide-border">
-              {data.lessonsToday.map((l) => (
-                <li key={l.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold tabular-nums">{l.startsAt}</span>
-                      <span className="font-semibold">{l.class?.name ?? l.title}</span>
-                      {l.cancelled && <Badge tone="danger">{t("agenda.cancelled")}</Badge>}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                      <ModalityDot name={l.modality.name} />
-                      <span>{l.teacher.name}</span>
-                      <span>{t("home.administrator.students", { count: l.activeStudents })}</span>
-                      {showUnit && <span>{l.unit.name}</span>}
-                    </div>
+              {lessons.map((l) => (
+                <li key={l.id} className="flex min-w-0 flex-col gap-1 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold tabular-nums">{l.startsAt}</span>
+                    <span className="font-semibold">{l.class?.name ?? l.title}</span>
+                    <StatusBadge status={l.status} label={t(`agenda.panel.statuses.${l.status}`)} />
                   </div>
-                  {canNotify && (
-                    <Button variant="primary" className="h-11 w-full sm:w-auto" onClick={() => setNotice(noticeOf(l))}>
-                      {t("agenda.panel.notify")}
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                    <ModalityDot name={l.modality.name} />
+                    <span>{l.teacher.name}</span>
+                    <span>{t("home.administrator.students", { count: l.activeStudents })}</span>
+                    {showUnit && <span>{l.unit.name}</span>}
+                  </div>
                 </li>
               ))}
             </ul>
-          )}
-        </Section>
-        <BirthdaysCard />
-        <AnnounceLessonDialog notice={notice} onClose={() => setNotice(null)} />
+          </Section>
+        )}
+        <BirthdaysLine />
       </>
     );
   }
