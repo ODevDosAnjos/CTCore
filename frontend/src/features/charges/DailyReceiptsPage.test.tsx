@@ -178,7 +178,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     await ready();
     await waitFor(() => expect(screen.getByText("Escolha uma Unidade", { selector: "p, h2, h3" })).toBeInTheDocument());
     expect(calls).toHaveLength(0);
-    await user.selectOptions(screen.getByRole("combobox", { name: "Unidade" }), "u2");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Unidade" }), "u2");
     await screen.findAllByText("Total");
     expect(calls.at(-1)!.get("unitId")).toBe("u2");
   });
