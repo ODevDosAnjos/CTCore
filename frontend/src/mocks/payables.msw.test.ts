@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { server } from "@/mocks/server";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -118,6 +119,15 @@ describe("contas a pagar x OpenAPI (RF-CPG-01, #792)", () => {
 });
 
 describe("resumo do mês x OpenAPI (RF-CPG-03, #794)", () => {
+  // Dia 20 (issue 1078): o mock cria contas de "hoje - 18" a "hoje + 10 dias" e o resumo as quer no mesmo mês.
+  // As contas nascem na carga do módulo, por isso ele é recarregado depois de fixar o relógio.
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T15:00:00Z"));
+    vi.resetModules();
+    server.use(...(await import("@/mocks/handlers")).handlers);
+  });
+  afterEach(() => vi.useRealTimers());
   const summary = (query = "") => send("GET", `/payables/summary${query}`);
   const shift = (by: number) => { const d = new Date(); return `${new Date(d.getFullYear(), d.getMonth() + by, 1).getFullYear()}-${String(new Date(d.getFullYear(), d.getMonth() + by, 1).getMonth() + 1).padStart(2, "0")}`; };
 
