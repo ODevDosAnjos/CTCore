@@ -109,6 +109,26 @@ class OverdueChargesIT extends ChargeActionsBase {
     }
 
     @Test
+    @DisplayName("RF-INI-01 (923): CA4, CA5: faixa BLOCKING_SOON traz só mensalidade com bloqueio entre hoje e hoje + 5, de unidade com conta")
+    void blockingSoon() throws Exception {
+        Tenant t = tenant();
+        var coordinator = account(t, Role.COORDINATOR);
+        adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
+        UUID s = named(t, "bloqueio");
+        // Bloqueio em 30 dias: atraso de 30 é hoje, 25 é hoje + 5, 24 é hoje + 6 e 31 já passou.
+        for (int late : new int[] {30, 25, 24, 31}) overdue(t, s, late, late);
+        adminJdbc().update("update charge set type = 'MONTHLY' where organization_id = ?", t.orgId());
+        overdue(t, s, 27, 999);
+        assertThat(items("?faixa=BLOCKING_SOON", coordinator)).isEmpty();
+        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-sintetica' where unit_id = ?", t.unitId());
+
+        JsonNode body = ok(send(HttpMethod.GET, "/charges/overdue?faixa=BLOCKING_SOON&sort=amount,asc", null, coordinator), 200);
+        assertThat(body.get("items").findValues("amountCents")).extracting(JsonNode::asInt).containsExactly(25, 30);
+        assertThat(body.get("total").asInt()).isEqualTo(2);
+        assertThat(body.get("totals").get("count").asInt()).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("CA14: dias até o bloqueio: 5 aos 25 dias, 0 aos 40, nulo para avulsa e para unidade sem conta conectada")
     void daysToBlock() throws Exception {
         Tenant t = tenant();

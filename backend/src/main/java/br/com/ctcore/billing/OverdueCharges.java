@@ -54,7 +54,7 @@ public class OverdueCharges {
 
     public record OverdueList(List<Item> items, int page, int size, long total, long totalCents, Totals totals) {}
 
-    /** {@code faixa}: UP_TO_30 (até 30 dias de atraso) ou OVER_30 (mais de 30); outro valor é 400. */
+    /** {@code faixa}: UP_TO_30 (até 30 dias de atraso), OVER_30 (mais de 30) ou BLOCKING_SOON (bloqueia nos próximos 5 dias); outro valor é 400. */
     public record Filter(String q, List<UUID> unitId, String faixa) {}
 
     private static final Totals NO_TOTALS = new Totals(0, 0, 0, new Range(0, 0), new Range(0, 0));
@@ -72,6 +72,8 @@ public class OverdueCharges {
 
     /** Dias de atraso pela data do fuso da unidade (aliases {@code c} e {@code u}). */
     private static final String LATE = "(" + Charges.today("u") + " - c.due_on)";
+
+    private static final Map<String, String> FAIXAS = Map.of("UP_TO_30", LATE + " <= 30", "OVER_30", LATE + " > 30", "BLOCKING_SOON", Charges.blockingSoon());
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -98,7 +100,7 @@ public class OverdueCharges {
 
     public OverdueList list(AccountPrincipal who, Filter f, PageRequest page) {
         requireCollections(who);
-        if (f.faixa() != null && !f.faixa().equals("UP_TO_30") && !f.faixa().equals("OVER_30")) throw new ApiValidationException("faixa", "inválido");
+        if (f.faixa() != null && !FAIXAS.containsKey(f.faixa())) throw new ApiValidationException("faixa", "inválido");
         List<UUID> wanted = MultiFilter.of("unitId", f.unitId());
         return transactions.execute(() -> {
             UUID org = who.organizationId();
@@ -129,7 +131,7 @@ public class OverdueCharges {
                 where.append(" and s.name_key like :q escape '\\'");
                 params.put("q", "%" + Modalities.normalize(f.q()).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
             }
-            if (f.faixa() != null) where.append(" and ").append(LATE).append(f.faixa().equals("UP_TO_30") ? " <= 30" : " > 30");
+            if (f.faixa() != null) where.append(" and ").append(FAIXAS.get(f.faixa()));
             String from = " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                     + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                     + "left join guardian g on g.organization_id = c.organization_id and g.id = c.payer_guardian_id "
