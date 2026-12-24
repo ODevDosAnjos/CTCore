@@ -91,12 +91,11 @@ describe("cenário de cobranças (#449)", () => {
 });
 
 describe("cenário de cobranças: recebimentos do dia (#479)", () => {
-  it("hoje há pagamentos de vários meios, com taxa nos do portal, e do portal e de duas pessoas", async () => {
+  it("hoje há pagamentos de vários meios, sem taxa, e do portal e de duas pessoas", async () => {
     const body = await get(`/billing/daily-receipts?unitId=${UNIT}`);
-    const methods = (body.byMethod as { method: string; feePassedCents: number }[]).map((m) => m.method);
+    const methods = (body.byMethod as { method: string }[]).map((m) => m.method);
     for (const m of ["PIX_MP", "CREDIT_CARD", "DEBIT_CARD", "BOLETO", "PIX_KEY", "CASH", "CARD_MACHINE"]) expect(methods).toContain(m);
-    expect((body.byMethod as { method: string; feePassedCents: number }[]).find((m) => m.method === "BOLETO")!.feePassedCents).toBeGreaterThan(0);
-    expect((body.byMethod as { method: string; feePassedCents: number }[]).find((m) => m.method === "CASH")!.feePassedCents).toBe(0);
+    for (const m of body.byMethod as object[]) expect(m).not.toHaveProperty("feePassedCents");
     expect((body.byRegistrar as { registeredBy: unknown }[]).filter((r) => r.registeredBy === null)).toHaveLength(1);
     expect(body.byRegistrar).toHaveLength(3);
   });

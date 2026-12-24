@@ -2157,7 +2157,7 @@ paths:
       summary: PDF do recibo (RN-COB-16). Rota pública, sem sessão.
       description: |
         Recibo: logo (quando a organização tem), unidade, CNPJ, endereço, número, quem pagou com o CPF mascarado (`***.456.789-**`, quando existe), aluno, referência, valor,
-        taxa repassada, meio, data e hora no fuso da unidade, a frase de não ser nota fiscal e o código. O CPF completo só sai por `GET /receipts/{code}/pdf`, com sessão.
+        meio, data e hora no fuso da unidade, a frase de não ser nota fiscal e o código. O CPF completo só sai por `GET /receipts/{code}/pdf`, com sessão.
         O código de 80 bits é a única credencial e o link não expira. Código desconhecido ou malformado: 404 igual. Resposta `Cache-Control: private, no-store`.
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
@@ -6350,7 +6350,6 @@ components:
                   properties:
                     chargeId: { type: string, format: uuid }
                     amountCents: { type: integer, format: int64 }
-                    feePassedCents: { type: integer, format: int64 }
                     method: { type: string }
                     origin: { type: string }
                     paidAt: { type: string, format: date-time }
@@ -7484,12 +7483,11 @@ components:
           type: array
           items:
             type: object
-            required: [method, count, totalCents, feePassedCents]
+            required: [method, count, totalCents]
             properties:
               method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
               count: { type: integer }
               totalCents: { type: integer, format: int64 }
-              feePassedCents: { type: integer, format: int64, description: 'Taxa repassada ao aluno nos pagamentos do meio (zero nos manuais).' }
         byRegistrar:
           type: array
           items:

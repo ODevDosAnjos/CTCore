@@ -1642,7 +1642,7 @@ export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INS
 let mockCharges: MockCharge[] = [];
 // RF-PAG-08 (issue 104): um MockReceipt por pagamento; `code`, `suffix` e `note` são do recibo vigente e `canceled` guarda os recibos que os estornos parciais cancelaram.
 export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } };
-export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; feeCents?: number; observation?: string | null; by?: { id: string; name: string }; suffix?: string; note?: string; refunds?: MockRefund[]; canceled?: { code: string; suffix: string; amountCents: number; note?: string; canceledAt: string }[] };
+export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; observation?: string | null; by?: { id: string; name: string }; suffix?: string; note?: string; refunds?: MockRefund[]; canceled?: { code: string; suffix: string; amountCents: number; note?: string; canceledAt: string }[] };
 let mockReceipts: MockReceipt[] = [];
 const refundedOf = (r: MockReceipt) => (r.refunds ?? []).reduce((t, f) => t + f.amountCents, 0);
 const totalRefund = (r: MockReceipt) => r.refunds?.find((f) => f.kind === "TOTAL");
@@ -6373,7 +6373,7 @@ export const routes: Route[] = [
         since,
         totalCents: payments.reduce((t, p) => t + p.amountCents, 0),
         count: payments.length,
-        byMethod: sum((p) => p.method, (k) => k).map((g) => ({ method: g.key, count: g.count, totalCents: g.totalCents, feePassedCents: ofDay.filter((r) => (r.method ?? "CASH") === g.key).reduce((t, r) => t + (r.feeCents ?? 0), 0) })),
+        byMethod: sum((p) => p.method, (k) => k).map((g) => ({ method: g.key, count: g.count, totalCents: g.totalCents })),
         byRegistrar: sum((p) => p.registeredBy, (k) => k?.id ?? "").map((g) => ({ registeredBy: g.key, count: g.count, totalCents: g.totalCents })),
         payments,
       });

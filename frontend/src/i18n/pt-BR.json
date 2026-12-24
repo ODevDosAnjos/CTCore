@@ -4842,8 +4842,7 @@
         "method": "Meio",
         "registrar": "Criado por",
         "count": "Pagamentos",
-        "amount": "Valor",
-        "fee": "Taxa Repassada"
+        "amount": "Valor"
       }
     },
     "preview": {

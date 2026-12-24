@@ -21,13 +21,13 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 
 /** RN-COB-16: recibo em PDF (A4, uma página). Fonte padrão WinAnsi cobre o pt-BR; o que ela não cobre vira "?". Não guarda nada: só monta os bytes. */
 final class ReceiptPdf {
-    /** Linha da função {@code receipt_pdf_data}. {@code feePassedCents} não é impresso (RN-PAG-05, issue 102 D6); sai com o resto da taxa na Sprint 11.5. */
-    record Data(String logo, String unitName, String cnpj, String address, String timezone, int number, String code, long amountCents, long feePassedCents,
+    /** Linha da função {@code receipt_pdf_data}. */
+    record Data(String logo, String unitName, String cnpj, String address, String timezone, int number, String code, long amountCents,
             String method, OffsetDateTime paidAt, String studentName, String payerName, String payerCpf, String reference, String suffix, String note,
             OffsetDateTime canceledAt) {
-        Data(String logo, String unitName, String cnpj, String address, String timezone, int number, String code, long amountCents, long feePassedCents,
+        Data(String logo, String unitName, String cnpj, String address, String timezone, int number, String code, long amountCents,
                 String method, OffsetDateTime paidAt, String studentName, String payerName, String payerCpf, String reference) {
-            this(logo, unitName, cnpj, address, timezone, number, code, amountCents, feePassedCents, method, paidAt, studentName, payerName, payerCpf, reference, "", null, null);
+            this(logo, unitName, cnpj, address, timezone, number, code, amountCents, method, paidAt, studentName, payerName, payerCpf, reference, "", null, null);
         }
 
         /** Issue 104: o número com o sufixo do estorno parcial (153-A); sem sufixo, só o número. */

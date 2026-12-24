@@ -87,17 +87,16 @@ function Summary({ data }: { data: DailyReceipts }) {
   const { t } = useTranslation();
   const narrow = useBelowSm();
   const { rows, total } = methodRows(data.byMethod);
-  const money = (c: number) => (c === 0 ? "—" : formatCurrency(c));
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Block<MethodRow>
         title={t("charges.daily.byMethod")}
-        cols={[{ label: t("charges.daily.columns.method") }, { label: t("charges.daily.columns.count"), numeric: true }, { label: t("charges.daily.columns.amount"), numeric: true }, { label: t("charges.daily.columns.fee"), numeric: true }]}
+        cols={[{ label: t("charges.daily.columns.method") }, { label: t("charges.daily.columns.count"), numeric: true }, { label: t("charges.daily.columns.amount"), numeric: true }]}
         rows={rows}
         narrow={narrow}
         name={(r) => r.key}
-        cells={(r) => [t(`charges.daily.method.${r.key}`), r.count, formatCurrency(r.totalCents), money(r.feeCents)]}
-        total={[t("charges.daily.totalRow"), total.count, formatCurrency(total.totalCents), money(total.feeCents)]}
+        cells={(r) => [t(`charges.daily.method.${r.key}`), r.count, formatCurrency(r.totalCents)]}
+        total={[t("charges.daily.totalRow"), total.count, formatCurrency(total.totalCents)]}
       />
       <Block<RegistrarRow>
         title={t("charges.daily.byRegistrar")}

@@ -1,17 +1,17 @@
 import { longDate, methodRows, registrarRows } from "./receiptRows";
 
-const m = (method: string, count: number, totalCents: number, feePassedCents = 0) => ({ method, count, totalCents, feePassedCents });
+const m = (method: string, count: number, totalCents: number) => ({ method, count, totalCents });
 
 describe("receiptRows (RF-COB-08, D2)", () => {
   it("soma crédito e débito em Cartão pelo portal, ordena como o canvas e monta o Total", () => {
-    const { rows, total } = methodRows([m("PIX_KEY", 1, 16000), m("DEBIT_CARD", 2, 30000, 100), m("PIX_MP", 3, 100000, 500), m("CREDIT_CARD", 1, 46000, 2560), m("CASH", 4, 34000), m("BOLETO", 1, 18000, 349)]);
+    const { rows, total } = methodRows([m("PIX_KEY", 1, 16000), m("DEBIT_CARD", 2, 30000), m("PIX_MP", 3, 100000), m("CREDIT_CARD", 1, 46000), m("CASH", 4, 34000), m("BOLETO", 1, 18000)]);
     expect(rows.map((r) => r.key)).toEqual(["PIX_MP", "CARD", "BOLETO", "CASH", "PIX_KEY"]);
-    expect(rows[1]).toEqual({ key: "CARD", count: 3, totalCents: 76000, feeCents: 2660 });
-    expect(total).toEqual({ key: "TOTAL", count: 12, totalCents: 244000, feeCents: 3509 });
+    expect(rows[1]).toEqual({ key: "CARD", count: 3, totalCents: 76000 });
+    expect(total).toEqual({ key: "TOTAL", count: 12, totalCents: 244000 });
   });
 
   it("sem pagamentos o Total é zero", () => {
-    expect(methodRows([]).total).toMatchObject({ count: 0, totalCents: 0, feeCents: 0 });
+    expect(methodRows([]).total).toMatchObject({ count: 0, totalCents: 0 });
   });
 
   it("lançadores do maior valor ao menor; sem lançador fica com id nulo", () => {
