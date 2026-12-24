@@ -1,7 +1,7 @@
 # 701 — Técnica · Migrar ITs com limpeza por delete para truncate em cascata (medição da #690)
 
 Origem: issue #701. Branch: `item/701-truncate-em-cascata`.
-Tempos: especificar 4 · construir 74
+Tempos: especificar 4 · construir 74 · verificar 66 (regressão 60; 1 rodada) · entregar 6
 
 ## 1. Objetivo
 
@@ -77,3 +77,38 @@ Testes do item (`verify -Dit.test=<pacotes>`, sem JaCoCo):
 - identity, mail, communication, notification, platform, suggestion, storage, audit, db: 350, 1 falha (`PlatformAccessIT`), corrigida e repetida com `MigrationIT`, `FirstOwnerBootstrapIT` e `SeedDataIT`, verde.
 - address, agerange, features, graduation, home, isolation, monitoring, organization, permission, scheduling, search, seed, signup, staff: 286, 0.
 Regressão: não roda nesta fase.
+
+## Verificação
+
+### Rodada 1 — OK — 2026-12-24, estado 98559e5377bf3cc89e950f40721664f7c412d620
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `grep -rn 'update("delete from'`: só arranjo dentro de teste ou de auxiliar dele, e o `delete` seletivo de `subscription_price` (`SubscriptionBase`), como listado em "Construção" |
+| CA2 | PASSOU | grupo A (`agenda, audit, benefit, communication, db, identity, mail, modality, notification`, ITs alterados): 161 testes, 0 falhas em `alphabetical` e em `reversealphabetical`. Conferido ainda: aplicadas as migrações num PostgreSQL descartável, o cascade das raízes de `truncateAll` só não alcança `shedlock` e o catálogo |
+| CA3 | NÃO CONFERIDO (limitação aceita) | `verify` completo com JaCoCo é só do CI do PR (`AGENTS.md`, "Quem roda o quê") |
+| CA4 | PASSOU | `SeedDataIT.truncateAllKeepsCatalog`, no grupo A, nas duas ordens |
+| CA5 | PASSOU | diff sem `backend/src/main`; nenhum `@Test` removido, `@Disabled`, retry ou espera; afirmações iguais (mudam só o desempate `ctid` em `LessonGenerationIT` e o filtro `table_schema` em `PlatformAccessIT`, desvios registrados) |
+
+Comandos:
+- `mvnw test`: 244 testes, 0 falhas.
+- `mvnw verify -Dit.test=<107 ITs alterados, em grupos> -Djacoco.skip=true`, ordem alfabética: A 161, billing 72, payable/payment/plan 80, platform/storage/teacher/terms/trainingclass 99, student 49 + 64 + 98. Todos verdes, salvo o erro de ambiente abaixo, verde nas repetições.
+- Grupo A em `reversealphabetical`: 161, 0 falhas.
+- Front-end não tocado: sem lint, typecheck, e2e nem visual.
+
+Instáveis (ambiente, máquina carregada por outros agentes; não são do item):
+- primeira tentativa do grupo student + demais estourou 590 s, com `the database system is in recovery mode`, `CannotGetJdbcConnection` e `SocketTimeoutException` do S3; dividida em grupos.
+- `EnrollmentNewStudentIT.isolation` (500 por timeout do S3), `EnrollmentConclusionIT.fee` (conexão JDBC) e `PlatformSuggestionsIT` (contexto não subiu): 1 falha em 4 execuções cada.
+- `ImportFileRetentionJobIT.organizationFailureIsIsolated` (`CannotGetJdbcConnection`): 1 falha em 4 execuções.
+
+Achados:
+- sugestão, código, `audit/AuditRetentionJobIT`, `storage/ImportFileRetentionJobIT`, `mail/EmailRegistryIT` — a lista `orgs` (e o `import AfterEach` sem uso nos dois primeiros) ficou sem leitor depois da remoção da limpeza.
+
+## Entrega
+
+- O que muda: só testes de integração do back-end (`backend/src/test/java/br/com/ctcore/`). A limpeza por `delete` entre testes sai e vira `truncate` em cascata (`PostgresIT.truncateAll`), usado pelas bases de teste; `SeedDataIT` confere que o catálogo sobrevive ao `truncate`. Nenhum código de produção (`backend/src/main`) muda.
+- Verificação: rodada 1 `OK` (estado `98559e5377bf3cc89e950f40721664f7c412d620`). `mvnw test` 244 testes verdes; os 107 ITs alterados verdes em ordem alfabética e reversa, nos grupos da verificação.
+- Decisões que o revisor precisa saber: D1 (todos os pacotes num item só, por regra do `AGENTS.md`), D2 (`delete` seletivo de arranjo dentro de teste fica), D3 (limpeza total por teste em vez de listas por e-mail), D4 (a suíte completa de integração é só do CI).
+- Desvios aceitos (registrados na Construção): `PostgresIT.truncateAll` como auxiliar novo; ordem `occurred_at, ctid` em `LessonGenerationIT`; filtro `table_schema = 'public'` em `PlatformAccessIT`; limpeza no fim de teste removida em três classes.
+- Limitação: CA3 (`verify` completo com JaCoCo) não roda local; o CI do PR é a prova. Instabilidades de ambiente registradas na Verificação (S3 e JDBC sob carga), sem relação com o item.
+- Base: `origin/dev` avançou depois da verificação; a branch recebe `origin/dev` por merge, sem rebase. A regressão local não roda aqui (`AGENTS.md`, "Quem roda o quê"): o CI do PR roda sobre a branch já com a base.
