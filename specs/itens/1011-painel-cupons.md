@@ -1,7 +1,7 @@
 # 1011 · RF-PNL-12 · Painel: cupons
 
 Origem: issue #1011 (marco Atualizações · Funcionalidades, `liberada`, `módulo: painel`); regras RF-PNL-12 (`17`), RN-ASS-24 (`16`), RN-CAD-08 e RN-CAD-09 (`18`), RN-SUP-05 (`17`).
-Tempos: especificar 3 · construir 34 · verificar 18 (regressão 8, 1 rodada) · entregar 2
+Tempos: especificar 3 · construir 34 · verificar 50 (regressão 38, 2 rodadas) · entregar 5 (2 rodadas)
 
 ## 1. Objetivo
 
@@ -130,11 +130,34 @@ Achados (nenhum obrigatório):
 - sugestão, código, `PlatformCouponsPage.test.tsx` e `platformCoupons.msw.test.ts` — sem `vi.setSystemTime`; as asserções de hoje só dependem de datas já passadas e não mudam com o tempo (mesmo padrão de Avisos), mas o relógio fixo evitaria surpresa.
 - sugestão, código, `PlatformCoupons.clean` — cupom gravado à mão fora das faixas (ex.: `ESGOTADO` do seed, limite 0, ou código com símbolo já usado) não salva a edição sem mudar o campo, e o travado com código fora do padrão não salva de jeito nenhum.
 
+### Rodada 2 — OK — 24/12/2026, estado 10007bd10c0794d03065cf6303304c539d8cc086
+
+Confere a correção da rodada 1 do CI do PR #1099 e a mesclagem da `dev` (`524286a2`, com a migração renumerada para `V121__platform_coupons.sql`, ainda só no índice).
+
+Correção da rodada 1 (registro): `security`/gitleaks, causa `produto` (senha fictícia do IT); `backend` estourou 22 min sem falha de teste, causa `ambiente`. CI pegou o que o local não pegou: gitleaks na senha fictícia de `PlatformCouponsIT`.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA9 | PASSOU | `PlatformCouponsIT` rodado de novo sobre a `dev` mesclada e a V121: 9 testes, 0 falhas; `PlatformCouponsPage.test` e o MSW na lista do `vitest` |
+| CA10 | PASSOU | testes da tela, `e2e:full -- plataforma` (7) e visual `plataforma-` (44) rodados de novo; "carregando" mantido da rodada 1 |
+
+Comandos:
+- `mvnw test` → 242, 0 falhas; `verify -Dit.test=PlatformCouponsIT` → 9, 0 falhas.
+- `lint`, `typecheck`, `build` → ok; `test:estrutura` → 965 passaram.
+- `vitest run src/features/platform src/mocks src/components/ui src/test src/routes src/i18n` → 133 arquivos, 860 passaram.
+- `e2e:full -- plataforma` → 7 passaram (479 s de fila).
+- `test:visual:docker -- -g "plataforma-" --workers=2`, sem atualizar → 44 passaram.
+- `numeracao.sh` → sem repetição; `pt-BR.json` sem chave repetida depois da mesclagem.
+- gitleaks: não roda local (job do CI). O literal novo tem entropia baixa (cerca de 1,3 bit; a regra `generic-api-key` pede 3,5) e o fingerprint do commit `72270efc`, linha 88, está no `.gitleaksignore` com o motivo.
+
+Achados (nenhum obrigatório; as três sugestões da rodada 1 continuam):
+- sugestão, código, "Construção" e "Entrega" deste arquivo — ainda citam `V120__platform_coupons.sql`; a `entregar` deve usar `V121` na descrição do PR e incluir o renome no commit.
+
 ## Entrega
 
-O que muda: o painel da plataforma ganha a tela de cupons (lista, cadastro, edição e desativação), com o menu "Cupons" só para o Dono da plataforma. Backend: quatro rotas em `/api/v1` (contrato em `docs/openapi.yaml`), migração `V120__platform_coupons.sql` e auditoria de cada criação, edição e desativação. Front: rotas, janela de formulário, MSW, e2e e casos visuais da tela.
+O que muda: o painel da plataforma ganha a tela de cupons (lista, cadastro, edição e desativação), com o menu "Cupons" só para o Dono da plataforma. Backend: quatro rotas em `/api/v1` (contrato em `docs/openapi.yaml`), migração `V121__platform_coupons.sql` (era V120; renumerada na mesclagem com a `dev`, que já usa V120 em `modality_situation`) e auditoria de cada criação, edição e desativação. Front: rotas, janela de formulário, MSW, e2e e casos visuais da tela.
 
-Como foi verificado: rodada 1 OK (estado `dfb23793f9163d3870a194be1a9031e4302ba732`), com `mvnw test`, `verify -Dit.test=PlatformCouponsIT`, `lint`, `typecheck`, `build`, `test:estrutura`, os testes da área, `e2e:full -- plataforma` e o visual das telas `plataforma-*` (44 casos passaram, sem atualizar referências).
+Como foi verificado: rodada 2 OK (estado `10007bd10c0794d03065cf6303304c539d8cc086`, que inclui a correção do CI e a mesclagem com a `dev`); rodada 1 OK (estado `dfb23793f9163d3870a194be1a9031e4302ba732`), com `mvnw test`, `verify -Dit.test=PlatformCouponsIT`, `lint`, `typecheck`, `build`, `test:estrutura`, os testes da área, `e2e:full -- plataforma` e o visual das telas `plataforma-*` (44 casos passaram, sem atualizar referências).
 
 Decisões que o revisor precisa conhecer (detalhes em "Decisões"): código de 3 a 30 letras e números, guardado em maiúsculas (D1); cupom trava código, tipo, valor e ciclos depois do primeiro cadastro que o usou (D2); sem reativar cupom desativado (D3); lista sem busca nem paginação (D4).
 
