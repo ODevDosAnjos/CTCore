@@ -4164,16 +4164,23 @@ export const routes: Route[] = [
           .flatMap((c) => c.schedule.filter(([d]) => d === weekday).map(([wd, from, to]) => ({ lesson: applyEdit(mockLesson(c, unit, today, wd, from, to, today)) }))),
         ...mockAdhoc.filter((a) => a.unitId === unit.id && a.date === today).map((a) => ({ lesson: applyEdit(adhocLesson(a, today)) })),
       ]);
+      const n = (value: number) => (chosen.length ? value : 0);
+      const pendings = {
+        overdueCount: 17, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1,
+      };
       return HttpResponse.json({
-        activeStudents: chosen.length ? 96 : 0,
-        receivedCents: chosen.length ? 1845000 : 0,
-        overdueCents: chosen.length ? 287500 : 0,
-        overdueCount: chosen.length ? 17 : 0,
-        units: chosen.map(({ id, name }) => ({ id, name })),
+        receivedTodayCents: n(54000),
+        receivedTodayCount: n(3),
+        dueTodayCents: n(80000),
+        dueTodayCount: n(4),
+        termPendingCount: n(pendings.termPendingCount),
+        incompleteCount: n(pendings.incompleteCount),
+        emailProblemCount: n(pendings.emailProblemCount),
+        units: chosen.map(({ id, name }) => ({ id, name, ...pendings })),
         lessonsToday: lessons
           .sort((a, b) => a.lesson.startsAt.localeCompare(b.lesson.startsAt))
           .map(({ lesson: l }) => ({
-            id: l.id, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", class: l.class, title: l.title,
+            id: l.id, date: l.date, startsAt: l.startsAt, endsAt: l.endsAt, cancelled: l.status === "CANCELLED", status: l.status, class: l.class, title: l.title,
             unit: l.unit, modality: l.modality, teacher: l.teacher, activeStudents: l.activeStudents,
           })),
       });

@@ -45,6 +45,8 @@ public class CoordinatorHome {
 
     private record Flow(long in, long out) {}
 
+    private static final String ACTIVE_ROWS = " from enrollment_modality where organization_id = :org and status = 'ACTIVE' and unit_id in (:units)";
+
     private static final Money NONE = new Money(0, 0, 0, 0, 0, 0, 0);
 
     private static final String LOCAL_PAID = "(p.paid_at at time zone u.timezone)::date";
@@ -88,20 +90,31 @@ public class CoordinatorHome {
         List<UnitScope.Reachable> units = unitId == null ? reach.units() : reach.units().stream().filter(u -> u.id().equals(unitId)).toList();
         if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), transactions.execute(() -> deletionRequests(who.organizationId())));
-        Map<String, Object> params = new HashMap<>();
-        params.put("org", who.organizationId());
-        params.put("units", units.stream().map(UnitScope.Reachable::id).toList());
-        params.put("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
-        // ponytail: 3 consultas por unidade (até 10), mais 3 do total, pela própria lista de alunos, para o número ser o da tela; agregar aqui se o RNF-01 reprovar.
-        Map<UUID, long[]> seals = new HashMap<>();
-        for (var u : units) seals.put(u.id(), seals(who, List.of(u.id())));
+        Map<String, Object> params = params(who, units);
+        PerUnit per = perUnit(who, units);
         // O aluno com modalidade em duas unidades é um só na lista: o total não é a soma das unidades.
         long[] sealTotals = seals(who, units.stream().map(UnitScope.Reachable::id).toList());
         return transactions.execute(() -> {
-            String activeRows = " from enrollment_modality where organization_id = :org and status = 'ACTIVE' and unit_id in (:units)";
-            Map<UUID, Long> active = counts("select unit_id, count(distinct student_id)" + activeRows + " group by unit_id", params);
-            long distinct = jdbc.sql("select count(distinct student_id)" + activeRows).params(params).query(Long.class).single();
+            long distinct = jdbc.sql("select count(distinct student_id)" + ACTIVE_ROWS).params(params).query(Long.class).single();
             Flow flow = jdbc.sql(FLOW).params(params).query((rs, i) -> new Flow(rs.getLong(1), rs.getLong(2))).single();
+            List<UnitView> rows = per.units();
+            return new View(distinct, rows.stream().mapToLong(UnitView::receivedCents).sum(), rows.stream().mapToLong(UnitView::receivedPreviousCents).sum(),
+                    per.monthDueCents(), flow.in(), flow.out(), rows.stream().mapToLong(UnitView::overdueCents).sum(),
+                    rows.stream().mapToLong(UnitView::overdueCount).sum(), sealTotals[0], sealTotals[1], sealTotals[2], rows, deletionRequests(who.organizationId()));
+        });
+    }
+
+    /** Os números de cada unidade, na ordem recebida, e o previsto do mês somado. */
+    record PerUnit(List<UnitView> units, long monthDueCents) {}
+
+    /** Agregados por unidade, também usados pelo Início do Administrador (RF-INI-02). O alcance é conferido por quem chama. */
+    PerUnit perUnit(AccountPrincipal who, List<UnitScope.Reachable> units) {
+        Map<String, Object> params = params(who, units);
+        // ponytail: 3 consultas por unidade (até 10), mais 3 do total, pela própria lista de alunos, para o número ser o da tela; agregar aqui se o RNF-01 reprovar.
+        Map<UUID, long[]> seals = new HashMap<>();
+        for (var u : units) seals.put(u.id(), seals(who, List.of(u.id())));
+        return transactions.execute(() -> {
+            Map<UUID, Long> active = counts("select unit_id, count(distinct student_id)" + ACTIVE_ROWS + " group by unit_id", params);
             Map<UUID, Long> requests = counts("select unit_id, count(*) from portal_request where organization_id = :org and status = 'OPEN' "
                     + "and unit_id in (:units) group by unit_id", params);
             // Um item por aluno e envio, como a tela de conferência (RN-COB-14).
@@ -126,15 +139,20 @@ public class CoordinatorHome {
                 return new UnitView(u.id(), u.name(), active.getOrDefault(u.id(), 0L), m.received(), m.previous(), m.overdue(), m.overdueCount(), m.dueToday(),
                         proofs.getOrDefault(u.id(), 0L), m.blockingSoon(), requests.getOrDefault(u.id(), 0L), seal[0], seal[1], seal[2]);
             }).toList();
-            List<Money> all = units.stream().map(u -> money.getOrDefault(u.id(), NONE)).toList();
-            return new View(distinct, all.stream().mapToLong(Money::received).sum(), all.stream().mapToLong(Money::previous).sum(),
-                    all.stream().mapToLong(Money::monthDue).sum(), flow.in(), flow.out(), all.stream().mapToLong(Money::overdue).sum(),
-                    all.stream().mapToLong(Money::overdueCount).sum(), sealTotals[0], sealTotals[1], sealTotals[2], rows, deletionRequests(who.organizationId()));
+            return new PerUnit(rows, money.values().stream().mapToLong(Money::monthDue).sum());
         });
     }
 
+    private Map<String, Object> params(AccountPrincipal who, List<UnitScope.Reachable> units) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("org", who.organizationId());
+        params.put("units", units.stream().map(UnitScope.Reachable::id).toList());
+        params.put("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
+        return params;
+    }
+
     /** Os totais da lista de alunos ativos das unidades: termo pendente, cadastro incompleto e e-mail com problema. */
-    private long[] seals(AccountPrincipal who, List<UUID> units) {
+    long[] seals(AccountPrincipal who, List<UUID> units) {
         return Stream.of("TERM_PENDING", "INCOMPLETE_REGISTRATION", "EMAIL_PROBLEM").mapToLong(seal -> {
             var filter = new Students.Filter(null, units, null, seal, null, null, null, "ACTIVE", null, null, null);
             return students.list(who, filter, new PageRequest(1, 1, null)).total();
