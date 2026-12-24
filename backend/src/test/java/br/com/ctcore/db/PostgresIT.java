@@ -9,7 +9,12 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest
 public abstract class PostgresIT {
 
-    public static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.4-alpine");
+    /**
+     * Dados em memória: cada {@code truncate ... cascade} recria os arquivos de quase todas as tabelas, e em disco a suíte passava do tempo do
+     * CI (issue 701).
+     */
+    public static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.4-alpine")
+            .withTmpFs(java.util.Map.of("/var/lib/postgresql/data", "rw"));
 
     /**
      * {@code initSql} das migrações num schema à parte: funções antigas com {@code search_path = public} seriam validadas contra o public já

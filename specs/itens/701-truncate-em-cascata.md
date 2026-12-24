@@ -1,7 +1,7 @@
 # 701 — Técnica · Migrar ITs com limpeza por delete para truncate em cascata (medição da #690)
 
 Origem: issue #701. Branch: `item/701-truncate-em-cascata`.
-Tempos: especificar 4 · construir 74 · verificar 66 (regressão 60; 1 rodada) · entregar 6
+Tempos: especificar 4 · construir 92 (1 correção) · verificar 106 (regressão 99; 2 rodadas) · entregar 6
 
 ## 1. Objetivo
 
@@ -78,6 +78,14 @@ Testes do item (`verify -Dit.test=<pacotes>`, sem JaCoCo):
 - address, agerange, features, graduation, home, isolation, monitoring, organization, permission, scheduling, search, seed, signup, staff: 286, 0.
 Regressão: não roda nesta fase.
 
+### Correção da entrega
+
+- Causa (categoria `produto`): no run 51552615983 o passo `./mvnw -B verify` estourou os 22 min sem teste vermelho. Comparado ao run 51549770538 (18:25 no total), os 283 ITs comuns somaram 1254 s contra 1016 s (+238 s), com o aumento espalhado pelos pacotes, não só em `student`; faltavam 4 ITs (20 s na base). O custo é o `truncate ... cascade` por teste, que recria os arquivos de quase todas as tabelas.
+- CI pegou o que o local não pegou: a suíte de integração inteira passa do tempo do passo (a duração total é só do CI).
+- correção — arquivos: `backend/src/test/java/br/com/ctcore/db/PostgresIT.java` (dados do PostgreSQL de teste em `tmpfs`; limpeza, testes e `ci.yml` não mudam) — prova: `verify -Dit.test=TeacherIT,TeacherWriteIT,PaymentConfirmationsIT,OrganizationProfileIT,PlanWriteIT,SubscriptionBillingIT`: 96 testes, 0 falhas antes e depois, total de 3:23 para 2:01 min (`OrganizationProfileIT`, a primeira, de 73 s para 44 s; `PaymentConfirmationsIT` de 27 s para 20 s); `verify -Dit.test=br/com/ctcore/db/**/*IT,br/com/ctcore/student/**/*IT`: 342 testes, 0 falhas, 5:56 min.
+- Reconferido em outra sessão: a mesma prova dos 6 ITs deu 96 testes, 0 falhas, 2:56 min (o tempo local varia com a carga da máquina). A `dev` avançou com a #921, que não acrescenta limpeza por `delete`; a mesclagem fica para a entrega.
+- Não medido aqui: o ganho no runner do CI (disco diferente do Docker local); o CI do PR é a prova de que o passo cabe nos 22 min. A `dev` sozinha já levava 18 min, então a folga segue pequena.
+
 ## Verificação
 
 ### Rodada 1 — OK — 2026-12-24, estado 98559e5377bf3cc89e950f40721664f7c412d620
@@ -104,11 +112,36 @@ Instáveis (ambiente, máquina carregada por outros agentes; não são do item):
 Achados:
 - sugestão, código, `audit/AuditRetentionJobIT`, `storage/ImportFileRetentionJobIT`, `mail/EmailRegistryIT` — a lista `orgs` (e o `import AfterEach` sem uso nos dois primeiros) ficou sem leitor depois da remoção da limpeza.
 
+### Rodada 2 — OK — 2026-12-24, estado dd9666f82fba7b2c4178da70d0e0be8fe650e014
+
+Mudou desde a rodada 1: `db/PostgresIT` (dados do PostgreSQL de teste em `tmpfs`) e a mesclagem da `dev` com a #919. Nenhum achado obrigatório havia a conferir.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | mesmo `grep`: só arranjo de cenário e o `delete` seletivo de `subscription_price`; a `dev` (até `2c8c079b`) não acrescenta `delete from` em teste |
+| CA2 | PASSOU | grupo A nas duas ordens (161 testes, 0 falhas em cada) e os demais grupos em ordem alfabética, sem falha |
+| CA3 | NÃO CONFERIDO (limitação aceita) | `verify` completo é do CI do PR. O run 51552615983 estourou os 22 min; a correção (`tmpfs`) só se prova no runner, no próximo CI |
+| CA4 | PASSOU | `SeedDataIT.truncateAllKeepsCatalog`, no grupo A, nas duas ordens |
+| CA5 | PASSOU | diff do item sem `backend/src/main`; nenhum `@Test` removido, `@Disabled`, retry ou espera; a mudança nova é só o `withTmpFs` |
+
+Comandos:
+- `mvnw test`: 243 testes, 0 falhas.
+- `mvnw verify -Dit.test=<107 ITs alterados> -Djacoco.skip=true`, alfabética: A 161 (537 s), billing 72 (197 s), payable/payment/plan 79 (239 s), platform/storage/teacher/terms/trainingclass 99 (313 s), student 102 (501 s) + 109 (249 s). 622 testes, 0 falhas, 0 erros.
+- Grupo A em `reversealphabetical`: 161, 0 falhas (190 s).
+- Front-end não tocado pelo item: sem lint, typecheck, e2e nem visual.
+
+Instáveis: nenhum nesta rodada.
+
+Achados:
+- sugestão, código, `audit/AuditRetentionJobIT`, `storage/ImportFileRetentionJobIT`, `mail/EmailRegistryIT` — mantida da rodada 1 (lista `orgs` sem leitor).
+- sugestão, especificação, plano técnico ("o job `backend` pode ficar mais lento") — a folga do passo `verify` é pequena (a `dev` sozinha levava 18 dos 22 min); conferir a duração no CI do PR antes do merge.
+
 ## Entrega
 
 - O que muda: só testes de integração do back-end (`backend/src/test/java/br/com/ctcore/`). A limpeza por `delete` entre testes sai e vira `truncate` em cascata (`PostgresIT.truncateAll`), usado pelas bases de teste; `SeedDataIT` confere que o catálogo sobrevive ao `truncate`. Nenhum código de produção (`backend/src/main`) muda.
-- Verificação: rodada 1 `OK` (estado `98559e5377bf3cc89e950f40721664f7c412d620`). `mvnw test` 244 testes verdes; os 107 ITs alterados verdes em ordem alfabética e reversa, nos grupos da verificação.
+- Verificação: rodada 2 `OK` (estado `dd9666f82fba7b2c4178da70d0e0be8fe650e014`; a rodada 1 é `98559e5377bf3cc89e950f40721664f7c412d620`). `mvnw test` 243 testes verdes; os 107 ITs alterados verdes em ordem alfabética e reversa, nos grupos da verificação. A correção do CI (`tmpfs` no `PostgresIT`) entra nesta entrega e se prova no CI deste push.
 - Decisões que o revisor precisa saber: D1 (todos os pacotes num item só, por regra do `AGENTS.md`), D2 (`delete` seletivo de arranjo dentro de teste fica), D3 (limpeza total por teste em vez de listas por e-mail), D4 (a suíte completa de integração é só do CI).
 - Desvios aceitos (registrados na Construção): `PostgresIT.truncateAll` como auxiliar novo; ordem `occurred_at, ctid` em `LessonGenerationIT`; filtro `table_schema = 'public'` em `PlatformAccessIT`; limpeza no fim de teste removida em três classes.
 - Limitação: CA3 (`verify` completo com JaCoCo) não roda local; o CI do PR é a prova. Instabilidades de ambiente registradas na Verificação (S3 e JDBC sob carga), sem relação com o item.
 - Base: `origin/dev` avançou depois da verificação; a branch recebe `origin/dev` por merge, sem rebase. A regressão local não roda aqui (`AGENTS.md`, "Quem roda o quê"): o CI do PR roda sobre a branch já com a base.
+- CI do PR #1089 (run 51552615983, job `backend`, `./mvnw -B verify`): `CORRIGIR_CODIGO`, rodada de correção 1 de 3, categoria `ambiente` ou `produto` a confirmar. O job estourou o limite de 22 min com a suíte ainda rodando (último IT iniciado: `student.StudentQuickRegistrationIT`, por volta de 09:33; início 09:11). Nenhum teste falhou no log até o corte; `ci-gate` reprovou só por causa do `backend`. Os jobs `image-backend` e `e2e` (pulado) não causaram a falha. Causa provável: o `truncate ... cascade` por teste custa mais que o `delete`/rollback em classes do pacote `student`, e a suíte passou do tempo. Opção recomendada para a construção: medir o tempo por IT no pacote `student` e, se o `truncate` for o custo, trocar por um `truncate` por classe (no `@BeforeEach` só quando a classe mudou dados) ou pela limpeza por transação onde o rollback cobre a requisição. Se a medição mostrar que o custo é do ambiente do runner e não do item, registrar isso e comentar na issue de instabilidade indicada pelo `AGENTS.md`. **Aplicado na correção:** o `PostgresIT` roda o PostgreSQL de teste em `tmpfs`; o CI deste push confirma se o passo `backend` cabe nos 22 min.
