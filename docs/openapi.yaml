@@ -2076,6 +2076,41 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /billing/payment-cases:
+    get:
+      summary: Pagamentos em duplicidade e sem baixa ainda abertos (RN-PAG-19). `COLLECTIONS` com algum acesso.
+      description: |
+        Mais antigo primeiro, só das unidades do vínculo (ou a de `unitId`; fora do alcance, lista vazia). `canResolve` é verdadeiro com `COLLECTIONS` completo na
+        unidade do caso. Só leitura: sem CSRF e sem auditoria.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Os casos abertos.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/PaymentCase' } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /billing/payment-cases/{id}/resolve:
+    post:
+      summary: Marca um caso de pagamento como resolvido (RN-PAG-19). `COLLECTIONS` completo na unidade do caso.
+      description: |
+        `SETTLED` (baixa dada na cobrança certa) só no caso sem baixa. Sem acesso completo na unidade, ou caso de outra organização: 404. Caso já fechado: 409.
+        Grava `payment_case.resolved` na auditoria.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [resolution], properties: { resolution: { type: string, enum: [REFUNDED, CREDITED, SETTLED] } } } } }
+      responses:
+        '204': { description: Caso fechado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'resolution fora da lista, ou SETTLED em duplicidade (UNPROCESSABLE, campo `resolution`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /students/{id}/charges:
     post:
       summary: Cria uma cobrança avulsa para o aluno (RN-COB-11). `COLLECTIONS` completo na unidade informada.
@@ -7176,9 +7211,24 @@ components:
       properties:
         body: { type: string, minLength: 20, maxLength: 20000 }
         reaccept: { type: boolean }
+    PaymentCase:
+      type: object
+      required: [id, kind, student, chargeId, reference, unit, amountCents, method, detectedAt, providerId, canResolve]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [DUPLICATE, UNMATCHED] }
+        student: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        chargeId: { type: string, format: uuid }
+        reference: { type: string }
+        unit: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        amountCents: { type: integer, format: int64 }
+        method: { type: string }
+        detectedAt: { type: string, format: date-time }
+        providerId: { type: string, description: "Id do pagamento no provedor, para achá-lo no painel dele." }
+        canResolve: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]

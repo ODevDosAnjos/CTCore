@@ -296,6 +296,7 @@ export const resetMockSession = () => {
   mockStartedUnits.length = 0;
   for (const k of Object.keys(mockDrafts)) delete mockDrafts[k];
   mockCharges = [];
+  mockPaymentCases = initialPaymentCases();
   mockReminders = [];
   mockAnnouncements = initialAnnouncements();
   mockReceipts = [];
@@ -1896,6 +1897,22 @@ const logStudent = (id: string, action: string, reason: string | null, reasonTex
 const guardianCpfs: Record<string, string> = { "00000000-0000-0000-0000-000000000801": "98765432100" };
 const studentError = (status: number, code: string, existing?: StudentDetail) =>
   error(status, code, "Dados inválidos.", existing ? [{ field: "id", message: existing.id }, { field: "name", message: existing.name }, { field: "photoUrl", message: existing.photoUrl ?? "" }] : []);
+// RN-PAG-19 (issue 922): um caso de cada tipo na unidade do Administrador; o código no provedor e as cobranças são fictícios.
+const initialPaymentCases = () =>
+  (["DUPLICATE", "UNMATCHED"] as const).map((kind, i) => ({
+    id: `00000000-0000-0000-0000-0000000000f${i + 1}`,
+    kind,
+    student: { id: "00000000-0000-0000-0000-000000000501", name: i ? "Bruno Lima" : "Ana Souza" },
+    chargeId: `00000000-0000-0000-0000-0000000000c${i + 1}`,
+    reference: i ? "Judô · nov/2026" : "Jiu-Jitsu · dez/2026",
+    unit: { id: ADMIN_UNIT, name: "Unidade Centro" },
+    amountCents: i ? 15000 : 20000,
+    method: "PIX",
+    detectedAt: i ? "2026-11-20T13:00:00Z" : "2026-11-19T13:00:00Z",
+    providerId: `sim-${1001 + i}`,
+    canResolve: true,
+  }));
+let mockPaymentCases = initialPaymentCases();
 const studentBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const batchIds = (ids: string[]) => ids.length >= 1 && ids.length <= 100 && new Set(ids).size === ids.length;
 // 401 sem sessão, 403 sem STUDENT_MANAGE (só Coordenador e Administrador).
@@ -6299,6 +6316,32 @@ export const routes: Route[] = [
         return { dueOn, generatesOn: ref, count: ofDay.length, totalCents: sum(ofDay.map((l) => l.amountCents)), previousTotalCents, lines: ofDay.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== "dueOn" && k !== "unitId"))) };
       });
       return HttpResponse.json({ referenceMonth: ref, days, count: lines.length, totalCents: sum(lines.map((l) => l.amountCents)), previousMonthTotalCents: sum(scope.map((u) => previousOf(u.id))), skipped });
+    },
+  },
+  {
+    method: "get",
+    path: "/billing/payment-cases",
+    resolver: ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const unitId = new URL(request.url).searchParams.get("unitId");
+      const reach = activeRole() === "COORDINATOR" ? mockPaymentCases : mockPaymentCases.filter((c) => c.unit.id === ADMIN_UNIT);
+      return HttpResponse.json({ items: unitId ? reach.filter((c) => c.unit.id === unitId) : reach });
+    },
+  },
+  {
+    method: "post",
+    path: "/billing/payment-cases/{id}/resolve",
+    resolver: async ({ request, params }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const { resolution } = (await request.json()) as { resolution?: string };
+      const found = mockPaymentCases.find((c) => c.id === params.id);
+      const valid = resolution === "REFUNDED" || resolution === "CREDITED" || (resolution === "SETTLED" && found?.kind !== "DUPLICATE");
+      if (!valid) return error(422, "UNPROCESSABLE", "Dados inválidos.", [{ field: "resolution", message: "valor inválido" }]);
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      mockPaymentCases = mockPaymentCases.filter((c) => c.id !== found.id);
+      return new HttpResponse(null, { status: 204 });
     },
   },
   {

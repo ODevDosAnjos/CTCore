@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
@@ -126,7 +126,7 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     expect(calls).toHaveLength(1);
     expect(await screen.findByText("Aniversariantes", { exact: false })).toBeInTheDocument();
     const text = screen.getByRole("main").textContent ?? "";
-    for (const absent of ["Precisa de atenção", "Primeiros passos", "Experimentais", "Assinatura", "Em breve"]) expect(text).not.toContain(absent);
+    for (const absent of ["Primeiros passos", "Experimentais", "Assinatura", "Em breve"]) expect(text).not.toContain(absent);
   });
 
   it("CA6: os três números e os atalhos de Recebido no mês e Em atraso", async () => {
@@ -246,5 +246,62 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     const { container } = setup();
     await ready();
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("Precisa de Atenção (RN-PAG-19)", () => {
+  const card = () => screen.findByRole("region", { name: "Precisa de Atenção" });
+
+  it("CA9: mostra cada tipo com o que fazer e o caminho; resolve dizendo o que foi feito e o cartão some", async () => {
+    const user = userEvent.setup();
+    let items = [
+      { id: "p1", kind: "DUPLICATE", student: { id: "s1", name: "Ana Souza" }, chargeId: "c1", reference: "Judô · nov/2026", unit: { id: A, name: "Barra" }, amountCents: 20000, method: "PIX", detectedAt: "2026-11-10T13:00:00Z", providerId: "sim-1", canResolve: true },
+      { id: "p2", kind: "UNMATCHED", student: { id: "s2", name: "Bruno Lima" }, chargeId: "c2", reference: "Kimono", unit: { id: A, name: "Barra" }, amountCents: 15000, method: "PIX", detectedAt: "2026-11-10T13:00:00Z", providerId: "sim-2", canResolve: false },
+    ];
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items })),
+      http.post("/api/v1/billing/payment-cases/p1/resolve", async ({ request }) => {
+        sent.push(await request.json());
+        items = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    setup();
+    const region = await card();
+    expect(within(region).getByText("Pagamento em Duplicidade")).toBeInTheDocument();
+    expect(within(region).getByText("Pagamento sem Baixa")).toBeInTheDocument();
+    // R7: com duas ações, abrir a cobrança fica no "⋯"; com uma só, fica visível.
+    expect(within(region).queryByRole("link", { name: "Abrir Cobrança de Ana Souza" })).not.toBeInTheDocument();
+    expect(within(region).getByRole("link", { name: "Abrir Cobrança de Bruno Lima" })).toHaveAttribute("href", "/cobrancas/c2");
+    await user.click(within(region).getByRole("button", { name: "Ações de Ana Souza" }));
+    expect(screen.getByRole("menuitem", { name: "Abrir Cobrança" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(within(region).queryByRole("button", { name: "Marcar Como Resolvido: Bruno Lima" })).not.toBeInTheDocument();
+    expect(await axeViolations(region)).toEqual([]);
+
+    await user.click(within(region).getByRole("button", { name: "Marcar Como Resolvido: Ana Souza" }));
+    const dialog = screen.getByRole("dialog", { name: "Marcar Como Resolvido" });
+    const confirm = within(dialog).getByRole("button", { name: "Sim, Marcar Como Resolvido" });
+    expect(confirm).toBeDisabled();
+    expect(within(dialog).queryByLabelText("Dei baixa na cobrança certa")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText("Usei como crédito"));
+    await user.click(confirm);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Precisa de Atenção" })).not.toBeInTheDocument());
+    expect(sent).toEqual([{ resolution: "CREDITED" }]);
+  });
+
+  it("CA9: erro mostra tentar de novo; sem permissão ou sem caso, o cartão não aparece", async () => {
+    server.use(http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({}, { status: 500 })));
+    const first = setup();
+    expect(within(await card()).getByRole("button", { name: /tentar/i })).toBeInTheDocument();
+    first.unmount();
+    for (const answer of [HttpResponse.json({ items: [] }), HttpResponse.json({}, { status: 403 })]) {
+      server.use(http.get("/api/v1/billing/payment-cases", () => answer.clone()));
+      const view = setup();
+      await ready();
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Precisa de Atenção" })).not.toBeInTheDocument());
+      view.unmount();
+    }
   });
 });

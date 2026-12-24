@@ -8,6 +8,7 @@ import { Stat } from "@/components/ui/stat";
 import { useSession } from "@/features/auth/SessionProvider";
 import { useResource } from "@/features/students/useStudentRecord";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { PaymentCases } from "@/features/home/PaymentCases";
 import { DEFAULT_TZ, formatCurrency, formatDate, relativeDay } from "@/lib/format";
 import { hrefOf } from "@/routes";
 
@@ -95,6 +96,7 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
     ];
     body = (
       <>
+        <PaymentCases showUnit onResolved={reload} />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Stat label={t("home.coordinator.activeStudents")} value={data.activeStudents} note={split((u) => String(u.activeStudents))} />
           <Stat label={t("home.coordinator.received")} value={formatCurrency(data.receivedCents)} note={split((u) => formatCurrency(u.receivedCents))} tone="ok" />
