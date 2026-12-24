@@ -61,15 +61,7 @@ class InviteIT extends PostgresIT {
 
     @AfterEach
     void clean() {
-        for (String t : new String[]{"login_attempt", "account_session", "password_reset", "account_invite", "account_link_unit", "account_link"}) {
-            admin.update("delete from " + t);
-        }
-        admin.update("delete from account");
-        admin.execute("alter table audit_log disable trigger user");
-        admin.update("delete from audit_log where organization_id in (?, ?)", org, org2);
-        admin.execute("alter table audit_log enable trigger user");
-        admin.update("delete from unit where organization_id = ?", org);
-        admin.update("delete from organization where id in (?, ?)", org, org2);
+        truncateAll();
     }
 
     String one(String sql, Object... args) {

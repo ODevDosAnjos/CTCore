@@ -48,8 +48,6 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
     @AfterEach
     void cleanProofs() {
         reset(email);
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from notification");
     }
 
     /** PNG sintético de {@code size} bytes. */

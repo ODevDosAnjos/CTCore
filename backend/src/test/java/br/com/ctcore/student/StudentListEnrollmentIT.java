@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,13 +22,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class StudentListEnrollmentIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     private int cpf;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from student_graduation");
-        adminJdbc().update("delete from graduation_level");
-        EnrollmentFixtures.clean(adminJdbc());
-    }
 
     private UUID student(Tenant t, UUID unit, String name) {
         UUID id = UUID.randomUUID();

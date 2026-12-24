@@ -13,7 +13,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,20 +24,6 @@ class StudentInviteLinkIT extends OrganizationBase {
     static final String G1_CPF = "52998224725";
     static final String ADULT_EMAIL = "adulto@ficticia.example";
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private AccountPrincipal real(AccountPrincipal p) {
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", p.accountId(), p.accountId() + "@gestao.example");

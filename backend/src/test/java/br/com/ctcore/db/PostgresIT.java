@@ -9,7 +9,12 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @SpringBootTest
 public abstract class PostgresIT {
 
-    public static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.4-alpine");
+    /**
+     * Dados em memória: cada {@code truncate ... cascade} recria os arquivos de quase todas as tabelas, e em disco a suíte passava do tempo do
+     * CI (issue 701).
+     */
+    public static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.4-alpine")
+            .withTmpFs(java.util.Map.of("/var/lib/postgresql/data", "rw"));
 
     /**
      * {@code initSql} das migrações num schema à parte: funções antigas com {@code search_path = public} seriam validadas contra o public já
@@ -53,6 +58,15 @@ public abstract class PostgresIT {
         }
     }
 
+    /**
+     * Limpeza total: as duas raízes e as tabelas sem chave estrangeira para elas. O catálogo das migrações
+     * ({@code modality}, {@code modality_default_level}, {@code subscription_price}) não é alcançado pelo cascade (issue 701).
+     */
+    public static void truncateAll() {
+        truncateCascade(adminJdbc(), "organization", "account", "admin_seat_log", "coupon", "daily_task_run", "funnel_event",
+                "login_attempt", "organization_feature", "platform_feature", "platform_notice", "release_note", "signup_attempt");
+    }
+
     /** Gestor com conta (duas etapas ligadas), vínculo ativo e unidades reais, para os testes que dependem de quem recebe notificação (#84). */
     public static br.com.ctcore.identity.AccountPrincipal linked(java.util.UUID orgId, br.com.ctcore.identity.Role role, String emailPrefix, java.util.UUID... units) {
         java.util.UUID account = java.util.UUID.randomUUID(), link = java.util.UUID.randomUUID();
@@ -63,15 +77,5 @@ public abstract class PostgresIT {
             adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", link, orgId, unit);
         }
         return new br.com.ctcore.identity.AccountPrincipal(account, java.util.UUID.randomUUID(), link, orgId, role, java.util.Set.of(units));
-    }
-
-    /** Desfaz {@link #linked}: notificações, preferências, vínculos e contas com o prefixo. */
-    public static void cleanLinked(String emailPrefix) {
-        String links = "select l.id from account_link l join account a on a.id = l.account_id where a.email like '" + emailPrefix + "%@example.com'";
-        adminJdbc().update("delete from notification where link_id in (" + links + ")");
-        adminJdbc().update("delete from notification_preference where link_id in (" + links + ")");
-        adminJdbc().update("delete from account_link_unit where link_id in (" + links + ")");
-        adminJdbc().update("delete from account_link where id in (" + links + ")");
-        adminJdbc().update("delete from account where email like '" + emailPrefix + "%@example.com'");
     }
 }

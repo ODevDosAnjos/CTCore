@@ -16,7 +16,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,12 +24,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-COB-04: numeração do recibo por unidade sob concorrência, ações no painel e isolamento do PDF entre organizações (código e banco). */
 class PaymentIsolationIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from account where email like 'pay-%@example.com'");
-    }
 
     private AccountPrincipal account(Tenant t, Role role) {
         AccountPrincipal p = who(t, role);

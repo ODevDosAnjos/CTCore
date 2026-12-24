@@ -36,7 +36,7 @@ abstract class PlatformBase extends PostgresIT {
 
     @AfterEach
     void clean() {
-        truncateCascade(admin, "organization", "account", "funnel_event", "admin_seat_log", "subscription_refund", "email_message");
+        truncateAll();
     }
 
     PlatformOverview.View read(String instant) {

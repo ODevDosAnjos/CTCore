@@ -9,7 +9,6 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.OrganizationBase;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,11 +19,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class OneOffChargeIsolationIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
     @Autowired OrganizationTransactions transactions;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-    }
 
     private AccountPrincipal account(Tenant t, Role role) {
         AccountPrincipal p = who(t, role);

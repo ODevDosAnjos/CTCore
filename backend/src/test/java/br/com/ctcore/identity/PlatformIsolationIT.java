@@ -5,18 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 
 @Import({AuthBase.Config.class})
 class PlatformIsolationIT extends AuthBase {
-    @AfterEach
-    void cleanStaff() {
-        admin.update("delete from platform_staff");
-    }
-
     private Cookie staffSession(String email, String role, boolean active) throws Exception {
         UUID id = account(email);
         admin.update("insert into platform_staff (account_id, role, active) values (?, ?, ?)", id, role, active);

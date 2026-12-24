@@ -13,7 +13,6 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,20 +25,6 @@ class UnitModalityIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @Autowired ModalityUsage usage;
     @Autowired br.com.ctcore.isolation.OrganizationTransactions transactions;
-
-    @org.junit.jupiter.api.BeforeEach
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from plan");
-        adminJdbc().update("delete from training_class_assistant");
-        adminJdbc().update("delete from training_class_schedule");
-        adminJdbc().update("delete from training_class");
-        adminJdbc().update("delete from teacher_unit");
-        adminJdbc().update("delete from teacher");
-        adminJdbc().update("delete from unit_modality");
-        adminJdbc().update("delete from graduation_level");
-        adminJdbc().update("delete from organization_modality");
-    }
 
     private static MockHttpServletRequestBuilder list(UUID unit) {
         return MockMvcRequestBuilders.get("/api/v1/units/" + unit + "/modalities");

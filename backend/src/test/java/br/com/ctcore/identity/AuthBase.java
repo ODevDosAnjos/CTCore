@@ -71,7 +71,6 @@ abstract class AuthBase extends PostgresIT {
     @Autowired AccountIT.MutableClock clock;
 
     JdbcTemplate admin = adminJdbc();
-    List<UUID> orgs = new ArrayList<>();
     String passwordHash;
 
     @BeforeEach
@@ -84,25 +83,12 @@ abstract class AuthBase extends PostgresIT {
 
     @AfterEach
     void baseClean() {
-        for (String t : new String[]{"login_attempt", "account_session", "password_reset", "account_invite", "account_link_unit", "account_link"}) {
-            admin.update("delete from " + t);
-        }
-        admin.execute("alter table audit_log disable trigger user");
-        for (UUID org : orgs) {
-            admin.update("delete from audit_log where organization_id = ?", org);
-        }
-        admin.execute("alter table audit_log enable trigger user");
-        admin.update("delete from account");
-        for (UUID org : orgs) {
-            admin.update("delete from unit where organization_id = ?", org);
-            admin.update("delete from organization where id = ?", org);
-        }
+        truncateAll();
     }
 
     UUID org() {
         UUID id = UUID.randomUUID();
         admin.update("insert into organization (id, name) values (?, 'Org')", id);
-        orgs.add(id);
         return id;
     }
 

@@ -28,18 +28,6 @@ class TeacherIT extends OrganizationBase {
 
     @org.junit.jupiter.api.AfterEach
     void clean() {
-        adminJdbc().update("delete from lesson");
-        adminJdbc().update("delete from training_class_assistant");
-        adminJdbc().update("delete from training_class_schedule");
-        adminJdbc().update("delete from training_class");
-        adminJdbc().update("delete from teacher_modality");
-        adminJdbc().update("delete from organization_modality");
-        adminJdbc().update("delete from teacher_unit");
-        adminJdbc().update("delete from teacher");
-        for (UUID id : accounts) {
-            adminJdbc().update("delete from account_link where account_id = ?", id);
-            adminJdbc().update("delete from account where id = ?", id);
-        }
         accounts.clear();
     }
 

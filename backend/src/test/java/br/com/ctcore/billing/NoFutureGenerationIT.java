@@ -6,18 +6,12 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.organization.OrganizationBase;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** #651 (RN-COB-06 retirada, RN-COB-01): não há caminho para gerar mensalidade de mês futuro nem para dar a uma mensalidade outro dia que o da unidade. */
 class NoFutureGenerationIT extends OrganizationBase {
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-    }
-
     @Test
     @DisplayName("CA8, CA9: gerar adiantado, a prévia do adiantado e trocar o vencimento da próxima respondem 404 (ou 405) e nada é gravado")
     void removedRoutes() throws Exception {

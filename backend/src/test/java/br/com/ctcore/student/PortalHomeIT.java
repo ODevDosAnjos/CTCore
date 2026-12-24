@@ -8,7 +8,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
@@ -16,13 +15,6 @@ import org.springframework.context.annotation.Import;
 /** RF-POR-02, RN-POR-04, RN-POR-05, RN-POR-09, RN-INA-08, RN-POR-01: Início do portal (cobrança, aulas, avisos, faixa, cartões), com banco real. */
 @Import(PortalClock.class)
 class PortalHomeIT extends PortalTermBase {
-    @AfterEach
-    void cleanHome() {
-        for (String table : new String[] {"charge", "lesson", "student_graduation", "graduation_level", "announcement_read", "announcement_class", "announcement"}) {
-            adminJdbc().update("delete from " + table);
-        }
-    }
-
     private LocalDate today() {
         return PortalClock.today("America/Sao_Paulo");
     }

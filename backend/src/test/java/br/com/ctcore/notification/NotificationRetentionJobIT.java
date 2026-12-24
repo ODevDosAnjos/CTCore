@@ -17,7 +17,6 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -31,11 +30,6 @@ class NotificationRetentionJobIT extends OrganizationBase {
     @Autowired OrganizationTransactions transactions;
 
     final Clock clock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
-
-    @AfterEach
-    void clean() {
-        cleanLinked("retnot-");
-    }
 
     private void note(Tenant t, UUID link, String createdAt, boolean read) {
         adminJdbc().update("insert into notification (id, organization_id, link_id, unit_id, type, params, created_at, read_at) "

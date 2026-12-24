@@ -9,7 +9,6 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,12 +18,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class PortalInfoIT extends PortalTermBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired JdbcClient jdbc;
-
-    @AfterEach
-    void cleanInfo() {
-        adminJdbc().update("delete from student_graduation");
-        adminJdbc().update("delete from graduation_level");
-    }
 
     /** Sessão de portal com vínculo real (a preferência de e-mail lê o vínculo ativo). */
     private AccountPrincipal session(Tenant t, UUID account, Role role) {

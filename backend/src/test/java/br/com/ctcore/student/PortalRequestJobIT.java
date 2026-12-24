@@ -6,7 +6,6 @@ import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.identity.Role;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,12 +15,6 @@ import org.springframework.context.annotation.Import;
 @Import(PortalClock.class)
 class PortalRequestJobIT extends PortalRequestBase {
     @Autowired PortalRequestJob job;
-
-    @AfterEach
-    void cleanCharges() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from benefit");
-    }
 
     private void age(String id, int days) {
         adminJdbc().update("update portal_request set created_at = ?::timestamptz - make_interval(days => ?) where id = ?::uuid", PortalClock.stamp(), days, id);
