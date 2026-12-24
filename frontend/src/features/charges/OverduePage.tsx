@@ -2,7 +2,9 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Banner } from "@/components/ui/banner";
+import { FilterChips } from "@/components/query/FilterChips";
 import { SelectionBar } from "@/components/query/SelectionBar";
+import { useQueryParams } from "@/components/query/useQueryParams";
 import { useRowSelection } from "@/components/query/useRowSelection";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -22,6 +24,7 @@ import { fetchOverdue } from "./useOverdue";
 function Content() {
   const { t } = useTranslation();
   const reference = useOverdueReference();
+  const { get, set } = useQueryParams();
   // A unidade vem da barra: "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
   const scope = useUnitScope();
   const { unitId } = useSelectedUnit();
@@ -96,6 +99,8 @@ function Content() {
           {t("charges.overdue.configure")}
         </Link>
       </Banner>
+      {/* issue 923: o recorte que vem do Início não tem cartão; a etiqueta o mostra e o remove. */}
+      {get("faixa") === "BLOCKING_SOON" && <FilterChips chips={[{ id: "faixa", text: t("charges.overdue.blockingSoon"), onRemove: () => set({ faixa: "" }) }]} onClear={() => set({ faixa: "" })} />}
     </>
   );
   // R9: a barra de envio em lote só existe com linha marcada.

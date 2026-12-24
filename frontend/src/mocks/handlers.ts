@@ -4060,20 +4060,26 @@ export const routes: Route[] = [
       const active = units.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name));
       const chosen = unitId ? active.filter((u) => u.id === unitId) : active;
       if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
-      const zero = { activeStudents: 0, receivedCents: 0, receivableCents: 0, overdueCents: 0, overdueCount: 0, pendingProofs: 0, openRequests: 0 };
+      const zero = { activeStudents: 0, receivedCents: 0, receivedPreviousCents: 0, overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
       const fixed: Record<string, typeof zero> = {
-        "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivableCents: 962000, overdueCents: 287500, overdueCount: 17, pendingProofs: 3, openRequests: 2 },
-        "00000000-0000-0000-0000-000000000022": { activeStudents: 64, receivedCents: 912000, receivableCents: 410000, overdueCents: 98000, overdueCount: 6, pendingProofs: 0, openRequests: 1 },
+        "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1710000, overdueCents: 287500, overdueCount: 17, dueTodayCount: 4, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1 },
+        "00000000-0000-0000-0000-000000000022": { activeStudents: 64, receivedCents: 912000, receivedPreviousCents: 930000, overdueCents: 98000, overdueCount: 6, dueTodayCount: 1, pendingProofs: 0, blockingSoonCount: 0, openRequests: 1, termPendingCount: 0, incompleteCount: 2, emailProblemCount: 0 },
       };
       const rows = chosen.map((u) => ({ id: u.id, name: u.name, ...(fixed[u.id] ?? zero) }));
       const sum = (k: keyof typeof zero) => rows.reduce((total, r) => total + r[k], 0);
       return HttpResponse.json({
         activeStudents: sum("activeStudents"),
         receivedCents: sum("receivedCents"),
-        receivableCents: sum("receivableCents"),
+        receivedPreviousCents: sum("receivedPreviousCents"),
+        monthDueCents: rows.length ? 3200000 : 0,
+        studentsIn: rows.length ? 9 : 0,
+        studentsOut: rows.length ? 3 : 0,
         overdueCents: sum("overdueCents"),
         overdueCount: sum("overdueCount"),
-        units: rows.map(({ id, name, activeStudents, receivedCents, pendingProofs, openRequests }) => ({ id, name, activeStudents, receivedCents, pendingProofs, openRequests })),
+        termPendingCount: sum("termPendingCount"),
+        incompleteCount: sum("incompleteCount"),
+        emailProblemCount: sum("emailProblemCount"),
+        units: rows,
         deletionRequests: [{ id: "00000000-0000-0000-0000-0000000000d1", requestedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), dueAt: new Date(Date.now() + 10 * 86_400_000).toISOString(), students: [{ id: "00000000-0000-0000-0000-0000000000e1", name: "Bruno Lima" }] }],
       });
     },
@@ -6081,7 +6087,7 @@ export const routes: Route[] = [
       for (const v of unitId ?? []) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) bad.push({ field: "unitId", message: "id inválido" });
       bad.push(...multiBad(p, ["unitId"]));
       const faixa = p.get("faixa");
-      if (faixa !== null && !["UP_TO_30", "OVER_30"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
+      if (faixa !== null && !["UP_TO_30", "OVER_30", "BLOCKING_SOON"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       if (unitId?.some((id) => !units.some((u) => u.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const today = isoDay(new Date());
@@ -6099,7 +6105,7 @@ export const routes: Route[] = [
           };
         })
         .filter((r) => teacherKey(r.student.name).includes(q))
-        .filter((r) => !faixa || (faixa === "UP_TO_30" ? r.daysLate <= 30 : r.daysLate > 30))
+        .filter((r) => !faixa || (faixa === "BLOCKING_SOON" ? r.daysToBlock !== null && r.daysToBlock <= 5 : faixa === "UP_TO_30" ? r.daysLate <= 30 : r.daysLate > 30))
         .sort((a, b) => {
           const by = sortField === "amount" ? a.amountCents - b.amountCents : sortField === "student" ? teacherKey(a.student.name).localeCompare(teacherKey(b.student.name)) : a.daysLate - b.daysLate;
           return (sortDir === "asc" ? by : -by) || a.id.localeCompare(b.id);
