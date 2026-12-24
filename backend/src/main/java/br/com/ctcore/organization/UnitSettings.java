@@ -51,7 +51,7 @@ public class UnitSettings {
     /** RN-PAG-04a: meios online ligados na unidade. */
     public record OnlineMethods(boolean pix, boolean creditCard, boolean debitCard, boolean bankSlip, boolean automaticDebit) {}
 
-    public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents, 
+    public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents,
             String pixKey, PaymentAccount paymentAccount, OffsetDateTime paymentAccountAt, String paymentAccountBy, Reminders reminders, TeacherPermissions teacherPermissions,
             boolean directoryEnabled, boolean trialLinkEnabled, boolean selfRegistrationLinkEnabled, boolean remindersEnabled,
             int remindersHour, int trialLimit, PortalRequests portalRequests, OnlineMethods onlineMethods, boolean pixKeyFallbackEnabled) {}
