@@ -12,7 +12,7 @@ test("@critical plataforma: a equipe entra, abre o Início na moldura própria e
   await expect(page.getByRole("heading", { name: "Plataforma › Início", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Funil de Vendas · Últimos 30 Dias" })).toBeVisible();
   await expect(page.getByText("Team Rocha: 18 trocas de vaga de Administrador em 2 dias")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link")).toHaveText(["Início", "Organizações", "Avisos e Novidades", "Sugestões"]);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link")).toHaveText(["Início", "Organizações", "Avisos e Novidades", "Cupons", "Sugestões"]);
   await expect(page.locator("header").first()).toBeVisible();
 
   // RF-PNL-02: Organizações abre dentro da mesma moldura, com o item ativo e a lista.
