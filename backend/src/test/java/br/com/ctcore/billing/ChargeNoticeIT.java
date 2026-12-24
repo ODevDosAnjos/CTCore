@@ -65,7 +65,7 @@ class ChargeNoticeIT extends OrganizationBase {
         root.addAppender(logs);
         try {
             job().runOnce();
-            job().runOnce();
+            job().run(); // entrada agendada: também não repete
         } finally {
             root.detachAppender(logs);
         }
