@@ -1,7 +1,7 @@
 # 925 — Envios: histórico dos e-mails enviados em Comunicados e na ficha do aluno
 
 Origem: issue #925. Branch: `item/925-envios`.
-Tempos: especificar 8 · construir 51 (só a etapa 2; a sessão da etapa 1 não anotou o tempo)
+Tempos: especificar 8 · construir 55 (só a etapa 2 e a correção, 1 rodada de correção; a sessão da etapa 1 não anotou o tempo) · verificar 65 (regressão 61; 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -98,3 +98,80 @@ Regressão: não roda nesta fase.
 Desvios: (1) além de `comunicados*` e `ficha-aluno*`, mudaram as referências `aluno-trocar-plano`, `aluno-transferir-modalidade` e `aluno-desligar-responsavel` (1440 px), que são a mesma ficha com a barra de abas ao fundo; (2) `EmailList` memoriza a função de busca, porque a `QueryPage` refazia o pedido a cada nova identidade; (3) o MSW da ficha devolve os e-mails fictícios nos endereços do próprio aluno.
 Referências visuais: 8 novas (`comunicados-envios-*`, `ficha-aluno-envios-*`) e 42 regeradas (`comunicados`, `comunicados-cancelar`, `comunicados-limite`, `comunicados-celular`, `ficha-aluno*` e os três `aluno-*` acima), pela barra de abas nova.
 Arquivos contáveis: 36.
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 24/12/2026, estado 8d3dc0f8375c92e362747a856467c47a4e0d72c9
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `EmailHistoryIT.invite`, `InviteIT`, `MajorityNoticeJobIT`, `StudentGuardiansIT`, `CoordinationTransferIT`, `EnrollmentConclusionIT` |
+| CA2 | PASSOU | `EmailHistoryIT.statuses` |
+| CA3 | PASSOU | `EmailHistoryIT.read`, teste da aba; a gravação de `announcement_id` no envio foi provada por asserção temporária no `AnnouncementSendJobIT`, rodada numa cópia fora do repositório (2 de 2) |
+| CA4 | PASSOU | `EmailHistoryIT.filters` (from, to, status, kind, q, página, 422); teste da aba (vazio, Limpar Filtros) |
+| CA5 | PASSOU | `EmailHistoryIT.statuses`; teste da aba (selo Com problema); referência `comunicados-envios` |
+| CA6 | PASSOU | `EmailHistoryIT.studentTab`; `StudentRecordPanel.test.tsx`; e2e da ficha |
+| CA7 | PASSOU | `EmailHistoryIT.access` e `rowLevelSecurity` |
+| CA8 | PASSOU | `EmailHistoryIT.cleanup`; `EmailServiceIT` |
+| CA9 | PASSOU | `EmailHistoryIT.anonymization` |
+| CA10 | PASSOU | teste da aba (quatro estados, axe a 360 px nos dois temas); `test:estrutura`; e2e das duas abas dentro da moldura; visual. Segue o padrão de rotas e telas |
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test`: 242 passaram (inclui `OpenApiContractTest` e `ContractRoutesTest`).
+- `verify` só com ITs (`EmailHistoryIT`, `InviteIT`, `CoordinationTransferIT`, `EnrollmentConclusionIT`, `MajorityNoticeJobIT`, `StudentGuardiansIT`, `SeedDataIT`, `AnnouncementSendJobIT`, `EmailServiceIT`, `EmailRegistryIT`, `EmailOpensIT`, `EmailBouncesIT`, `EmailProblemsIT`): 108 passaram.
+- `lint`, `typecheck`, `build`: passaram. `test:estrutura`: 963 passaram. `vitest related` (arquivos do item): 1728 passaram. `vitest run src/components/query src/i18n`: 78 passaram.
+- `npm run e2e:full -- comunicados ficha.spec`: 9 passaram.
+- Visual, sem `--update-snapshots`: `-g "comunicad|aluno-"`, 120 passaram (os 30 casos, 1440 e 390, claro e escuro: `aluno-*`, `comunicados*`, `conta-aluno-*`, `ficha-aluno-*`); `-g "ficha-aluno (1440|390)"`, 4 passaram.
+- `bash infra/scripts/numeracao.sh`: sem repetição.
+
+Regras de tela R1 a R15: sem violação nas abas novas. Instáveis: nenhum.
+
+Achados:
+- obrigatório, código, `backend/src/test/java/br/com/ctcore/student/EmailHistoryIT.java` linhas 85 a 90 (`cleanup`) e 177 (`studentTab`) — esperado: teste novo que depende de data usa relógio fixo (`AGENTS.md`, "Testes e relógio": ler `LocalDate.now()` sem relógio injetado reprova na verificação); observado: `OffsetDateTime.now()` quatro vezes e `LocalDate.now().minusYears(10)`; evidência: `grep "now()"` no arquivo (as ocorrências `now()` em SQL não contam); corrigir: fixar o `Clock` do IT (como `MajorityNoticeJobIT` e `EmailServiceIT`), com o job de limpeza usando o mesmo relógio, e montar as datas a partir dele.
+- sugestão, código, `AnnouncementSender.java` (gravação de `announcement_id`) — nenhum teste do repositório falha se a linha sair (`EmailHistoryIT.read` grava o id à mão). Uma asserção no `AnnouncementSendJobIT.sendsDueOnce` resolve: `select count(*) from email_message where organization_id = ? and announcement_id in (?, ?)` igual a 2.
+- sugestão, código, `StudentAnonymization.java` — se o e-mail do aluno é o mesmo de um responsável que tem outro aluno (ou de um irmão), a anonimização apaga também o histórico desse endereço.
+- sugestão, código, ficha a 390 px (`ficha-aluno-envios-390-*`) — a aba ativa "Envios" fica fora da parte visível da barra de abas; o componente de abas não rola até a ativa.
+
+### Correção da rodada 1
+
+Causa: produto (teste novo sem relógio fixo).
+
+- `EmailHistoryIT` lia `OffsetDateTime.now()` e `LocalDate.now()` — arquivos: `backend/src/test/java/br/com/ctcore/student/EmailHistoryIT.java` (`Clock` fixo `@Primary` em 2026-06-15T12:00Z, usado também pelo job de limpeza; datas montadas a partir dele; os `now()` que restam são SQL) — prova: `verify -Dtest=NaoExiste -Dit.test=EmailHistoryIT -Djacoco.skip=true` → 9 passaram.
+
+As três sugestões da rodada 1 são opcionais e não foram feitas.
+
+### Rodada 2 — OK — 24/12/2026, estado 845f44cad1cc96423e0e5b01ffcd035972ad35af
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `EmailHistoryIT`, `InviteIT`, `MajorityNoticeJobIT`, `StudentGuardiansIT`, `CoordinationTransferIT`, `EnrollmentConclusionIT` |
+| CA2 | PASSOU | `EmailHistoryIT` (9 passaram) |
+| CA3 | PASSOU | `EmailHistoryIT`, teste da aba; gravação de `announcement_id` mantida da rodada 1 |
+| CA4 | PASSOU | `EmailHistoryIT.filters`, teste da aba |
+| CA5 | PASSOU | `EmailHistoryIT.statuses`, teste da aba |
+| CA6 | PASSOU | `EmailHistoryIT.studentTab`, `StudentRecordPanel.test.tsx`, e2e da ficha |
+| CA7 | PASSOU | `EmailHistoryIT.access` e `rowLevelSecurity` |
+| CA8 | PASSOU | `EmailHistoryIT.cleanup` com relógio fixo em 2026-06-15; `EmailServiceIT` |
+| CA9 | PASSOU | `EmailHistoryIT.anonymization` |
+| CA10 | PASSOU | teste da aba, `test:estrutura`, e2e dentro da moldura, visual. Segue o padrão de rotas e telas |
+
+Achado da rodada 1: corrigido. `EmailHistoryIT` usa `Clock` fixo; os `now()` que restam são SQL. Desde a rodada 1 só mudaram esse arquivo e este.
+
+Comandos:
+- `./backend/mvnw -f backend/pom.xml test`: 242 passaram.
+- `verify` só com os 13 ITs da rodada 1: 108 passaram.
+- `lint`, `typecheck`, `build`: passaram. `test:estrutura`: 963 passaram. `vitest related` (arquivos do item): 1728 passaram. `vitest run src/components/query src/i18n`: 78 passaram.
+- `npm run e2e:full -- comunicados ficha.spec`: 9 passaram.
+- Visual, sem `--update-snapshots`: `-g "comunicad|aluno-|ficha-aluno (1440|390)"`, 124 passaram.
+- `bash infra/scripts/numeracao.sh`: sem repetição.
+
+Instáveis: nenhum. Achados obrigatórios: nenhum. As três sugestões da rodada 1 continuam opcionais.
+
+## Entrega
+
+- O que muda: histórico de e-mails da organização. Convite, desligamento de responsável, maioridade e transferência de coordenação passam a gravar a organização; a limpeza guarda 12 meses para e-mail de organização e 30 dias para e-mail de conta; `email_message` ganha RLS; `GET /api/v1/emails` e `GET /api/v1/students/{id}/emails`; aba "Envios" em Comunicados e na ficha do aluno (só gestão); anonimizar o aluno apaga o histórico dele e dos responsáveis sem outro aluno; seed `40-envios.sql`.
+- Verificação: rodada 2 OK (estado 845f44cad1cc96423e0e5b01ffcd035972ad35af). Rodada 1 corrigiu o relógio do `EmailHistoryIT` (`Clock` fixo).
+- Decisões do agente: D1 a D6 na especificação (12 meses para e-mail de organização, convite entra no histórico, só "Enviado" e "Não entregue", ligação do e-mail ao aluno pelo endereço atual, Administrador vê só o alcance dele, datas no fuso da unidade).
+- Desvios: os da seção "Construção".
+- Limitações: a ligação ao aluno usa o endereço atual (D4); "Lido no portal" só vale para comunicado.
+- Regressão: a local fica para o CI do PR, pela regra "Quem roda o quê". A base `origin/dev` avançou (`ec50efe6`, #1011); a branch foi atualizada com `git merge origin/dev`.

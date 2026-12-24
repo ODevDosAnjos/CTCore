@@ -7,6 +7,11 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.mail.EmailRetryJob;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -14,12 +19,29 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-COM-04 (issue 925): registro, limpeza, histórico, perfis, isolamento, RLS e anonimização, com banco real. */
+@Import(EmailHistoryIT.FixedClock.class)
 class EmailHistoryIT extends StudentAnonymizationBase {
+    /** No passado: sessões e tokens semeados com o now() do banco continuam válidos. */
+    static final OffsetDateTime NOW = OffsetDateTime.ofInstant(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
+
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock emailHistoryClock() {
+            return Clock.fixed(NOW.toInstant(), ZoneOffset.UTC);
+        }
+    }
+
     @Autowired AccountMailer mailer;
     @Autowired EmailRetryJob job;
     @Autowired JdbcClient runtime;
@@ -82,12 +104,12 @@ class EmailHistoryIT extends StudentAnonymizationBase {
     @DisplayName("CA8: 12 meses para a organização e 30 dias para a conta; PENDING fica")
     void cleanup() {
         Tenant t = tenant();
-        String old = java.time.OffsetDateTime.now().minusMonths(13).toString();
-        String recent = java.time.OffsetDateTime.now().minusMonths(11).toString();
+        String old = NOW.minusMonths(13).toString();
+        String recent = NOW.minusMonths(11).toString();
         mail(t.orgId(), "org-antigo@envios.example", "WELCOME", "FAILED", null, old);
         mail(t.orgId(), "org-novo@envios.example", "WELCOME", "SENT", null, recent);
-        mail(null, "conta-antiga@envios.example", "PASSWORD_CHANGED", "SENT", null, java.time.OffsetDateTime.now().minusDays(31).toString());
-        mail(null, "conta-nova@envios.example", "PASSWORD_CHANGED", "SENT", null, java.time.OffsetDateTime.now().minusDays(29).toString());
+        mail(null, "conta-antiga@envios.example", "PASSWORD_CHANGED", "SENT", null, NOW.minusDays(31).toString());
+        mail(null, "conta-nova@envios.example", "PASSWORD_CHANGED", "SENT", null, NOW.minusDays(29).toString());
 
         ReflectionTestUtils.invokeMethod(job, "runOnce");
 
@@ -174,7 +196,7 @@ class EmailHistoryIT extends StudentAnonymizationBase {
         AccountPrincipal coordinator = coordinator(t);
         UUID adult = student(t, "Adulto", "1990-01-01", null);
         email(adult, "Adulto@envios.example");
-        UUID minor = student(t, "Menor", java.time.LocalDate.now().minusYears(10).toString(), null);
+        UUID minor = student(t, "Menor", NOW.toLocalDate().minusYears(10).toString(), null);
         email(minor, "menor@envios.example");
         UUID parent = account("mae@envios.example");
         guardian(t, parent, "52998224725", true, minor, adult);
