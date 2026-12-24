@@ -5,8 +5,6 @@ import { useApiQuery } from "@/lib/useApiQuery";
 export interface UnitSummary {
   id: string;
   name: string;
-  shortName: string;
-  shortNameAdjusted: boolean;
   city: string | null;
   activeStudents: number;
   administrators: { name: string }[];

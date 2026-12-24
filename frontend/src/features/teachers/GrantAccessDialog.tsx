@@ -9,13 +9,13 @@ import { grantAccess, type TeacherDetail } from "./useTeachers";
 import { Banner } from "@/components/ui/banner";
 
 const KNOWN = ["ALREADY_LINKED", "STAFF_LIMIT_REACHED", "FORBIDDEN", "CONFLICT"];
-type Choice = { id: string; name: string; shortName: string };
+type Choice = { id: string; name: string };
 
 // RN-PRO-02: escolhe, entre as unidades do professor ao alcance de quem chama, onde o vínculo de Professor nasce; o servidor reconfere tudo.
 export function GrantAccessDialog({ teacher, onClose, onDone }: { teacher: TeacherDetail | null; onClose: () => void; onDone: () => void }) {
   const { units } = useUnitScope();
   if (!teacher) return null;
-  const choices = teacher.units.filter((u) => units.some((r) => r.id === u.id)).map((u) => ({ ...u, shortName: "" }));
+  const choices = teacher.units.filter((u) => units.some((r) => r.id === u.id));
   return <Body key={teacher.id} teacher={teacher} choices={choices} onClose={onClose} onDone={onDone} />;
 }
 

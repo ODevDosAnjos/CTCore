@@ -14,7 +14,7 @@ describe("UnitPaymentsTab (R4)", () => {
     const user = userEvent.setup();
     const { draft } = renderTab(tab(true));
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings.at(-1)).toBe("Cobrança");
+    expect(headings.at(-1)).toBe("Mensalidade e Matrícula");
     expect(headings).toHaveLength(4);
     expect(screen.getByLabelText("Dia de Vencimento")).toHaveValue("10");
     expect(screen.queryByRole("button", { name: "Dia 20" })).not.toBeInTheDocument(); // issue 651: um dia só, sem a grade

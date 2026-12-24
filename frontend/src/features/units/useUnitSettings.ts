@@ -8,18 +8,19 @@ import { notifyPaymentConnection } from "./paymentConnectionEvents";
 export interface UnitChoice {
   id: string;
   name: string;
-  shortName: string;
   city: string | null;
   active: boolean;
   paymentAccount: PaymentAccountState;
 }
 /** Situação da conexão de pagamentos da unidade (RF-PAG-01); a referência da conta nunca chega ao navegador. */
 export type PaymentAccountState = "NOT_CONNECTED" | "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED";
-/** Meios online que a unidade liga e desliga (RN-PAG-04a); as chaves são as mesmas das taxas. */
-export const ONLINE_KEYS = ["pix", "creditCard", "debitCard", "bankSlip", "automaticDebit"] as const;
+/** Meios online que a unidade liga e desliga na tela (RN-PAG-04a). O débito automático é guardado, sem tela até a issue 103 (issue 921, D4). */
+export const ONLINE_KEYS = ["pix", "creditCard", "debitCard", "bankSlip"] as const;
 export type OnlineKey = (typeof ONLINE_KEYS)[number];
 export const TEACHER_KEYS = ["agendaEdit", "studentContacts", "trialClasses", "studentRecord"] as const;
 export type TeacherKey = (typeof TEACHER_KEYS)[number];
+/** As chaves com tela: aula experimental é de Atualizações (issue 921, D5). A ordem de TEACHER_KEYS é a do servidor. */
+export const VISIBLE_TEACHER_KEYS = TEACHER_KEYS.filter((k) => k !== "trialClasses");
 /** Pedidos pelo portal que a unidade liga e desliga (RN-MAT-16a); o encerramento não tem chave. */
 export const PORTAL_REQUEST_KEYS = ["classChange", "newModality", "planChange"] as const;
 export type PortalRequestKey = (typeof PORTAL_REQUEST_KEYS)[number];
@@ -50,14 +51,13 @@ export interface UnitSettingsData {
   trialLinkEnabled: boolean;
   selfRegistrationLinkEnabled: boolean;
   portalRequests: Record<PortalRequestKey, boolean>;
-  onlineMethods: Record<OnlineKey, boolean>;
+  onlineMethods: Record<OnlineKey | "automaticDebit", boolean>;
   /** RN-PAG-17a: aceitar Pix na chave quando o pagamento online estiver fora. */
   pixKeyFallbackEnabled: boolean;
 }
 export interface UnitDetail {
   id: string;
   name: string;
-  shortName: string;
   postalCode: string | null;
   address: string | null;
   city: string | null;
@@ -83,7 +83,7 @@ export interface UnitPhoto {
   id: string;
   url: string;
 }
-export type UnitUpdate = Omit<UnitDetail, "id" | "shortName" | "active" | "timezone" | "settings" | "version" | "lastChange" | "coverPhoto" | "photos"> & {
+export type UnitUpdate = Omit<UnitDetail, "id" | "active" | "timezone" | "settings" | "version" | "lastChange" | "coverPhoto" | "photos"> & {
   settings: Omit<UnitSettingsData, "paymentAccount" | "paymentAccountAt" | "paymentAccountBy" | "enrollmentFeeCents"> & { enrollmentFeeCents: number | null };
 };
 

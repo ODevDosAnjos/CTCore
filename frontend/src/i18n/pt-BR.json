@@ -1587,7 +1587,11 @@
       "accessLater": "Enviar Convite ao Salvar",
       "saveInvite": "Salvar e Enviar Convite",
       "payKind": "Como Recebe",
-      "payKinds": { "NONE": "Não Recebe pelo Sistema", "FIXED": "Valor Fixo Mensal", "VARIABLE": "Valor Variável" },
+      "payKinds": {
+        "NONE": "Não Recebe pelo Sistema",
+        "FIXED": "Valor Fixo Mensal",
+        "VARIABLE": "Valor Variável"
+      },
       "payUnit": "Unidade que Paga",
       "payUnitChoose": "Escolha a Unidade",
       "payUnitRequired": "Escolha a unidade que paga.",
@@ -2828,8 +2832,6 @@
     "inactive": "Desativada",
     "inactiveOn": "Desativada em {{date}}",
     "actions": "Ações",
-    "shortName": "Nome Curto",
-    "adjust": "Ajustar Nome Curto",
     "open": "Abrir",
     "tableLabel": "Unidades da Organização",
     "menuLabel": "Ações de {{name}}",
@@ -2878,8 +2880,6 @@
       "name": "Nome da Unidade",
       "nameRequired": "Informe o nome da unidade.",
       "nameTooLong": "Use no máximo 120 caracteres.",
-      "shortName": "Nome Curto",
-      "shortNameHelp": "Gerado do nome; ajustável uma vez",
       "postalCode": "CEP",
       "postalCodeInvalid": "Confira o CEP: são 8 números.",
       "address": "Endereço",
@@ -2913,17 +2913,6 @@
       "toList": "Ir para a Lista de Unidades",
       "toUnit": "Abrir",
       "toUnitLabel": "Abrir a unidade"
-    },
-    "dialog": {
-      "title": "Ajustar o Nome Curto de {{name}}",
-      "warning": "Só dá para ajustar uma vez. O endereço antigo leva ao novo.",
-      "current": "Nome curto atual: {{value}}",
-      "label": "Novo Nome Curto",
-      "formatInvalid": "Até 60 letras minúsculas sem acento, números e hífen (não no começo nem no fim).",
-      "conflict": "Este nome curto não está disponível. Escolha outro.",
-      "error": "Não foi possível ajustar o nome curto. Tente de novo.",
-      "confirm": "Ajustar",
-      "done": "Nome curto ajustado."
     }
   },
   "unitModalities": {
@@ -2953,10 +2942,9 @@
     "tabsLabel": "Seções da Unidade",
     "tabs": {
       "data": "Dados",
-      "payments": "Cobrança",
-      "reminders": "Lembretes",
-      "links": "Divulgação",
-      "teacher": "Permissões do Professor"
+      "modalities": "Modalidades",
+      "payments": "Recebimento",
+      "rules": "Regras"
     },
     "tabError": "Há erro nesta aba",
     "photos": {
@@ -2969,7 +2957,7 @@
       "coverReplace": "Trocar Capa",
       "coverRemoveYes": "Sim, remover a capa",
       "coverRemove": "Remover Capa",
-      "coverRemoveSummary": "A foto de capa sai do diretório e do portal.",
+      "coverRemoveSummary": "A foto de capa é apagada.",
       "structure": "Fotos da Estrutura",
       "structureCount": "{{n}} de {{max}} fotos",
       "structureEmpty": "Nenhuma foto",
@@ -2978,7 +2966,7 @@
       "remove": "Remover Foto {{n}}",
       "removeYes": "Sim, remover a foto",
       "removeTitle": "Remover Foto",
-      "removeSummary": "A foto sai do diretório e do portal.",
+      "removeSummary": "A foto é apagada.",
       "file": "Arquivo da Foto",
       "typeError": "Use uma imagem JPG, PNG ou WebP.",
       "sizeError": "A imagem precisa ter até 5 MB.",
@@ -3020,21 +3008,19 @@
     },
     "aboutTitle": "Apresentação e Instagram",
     "about": "Apresentação",
-    "aboutHelp": "Texto curto que aparece no diretório.",
+    "aboutHelp": "Texto curto sobre a unidade.",
     "aboutTooLong": "No máximo 300 caracteres.",
     "instagram": "Instagram da Unidade",
     "instagramHelp": "Vazio, vale o da organização.",
     "instagramInvalid": "Use um endereço completo, começando com https://",
     "sections": {
       "data": "Dados da Unidade",
-      "billing": "Cobrança",
-      "reminders": "Lembretes de Cobrança"
+      "billing": "Mensalidade e Matrícula",
+      "reminders": "Lembretes"
     },
     "name": "Nome",
     "nameRequired": "Informe o nome da unidade.",
     "nameTooLong": "O nome pode ter até 120 caracteres.",
-    "shortName": "Nome Curto",
-    "shortNameHelp": "O nome curto compõe os links públicos. Para ajustá-lo, use Configurações › Unidades.",
     "cnpj": "CNPJ (Opcional)",
     "cnpjHelp": "Aparece no recibo",
     "legalName": "Razão Social (Opcional)",
@@ -3051,13 +3037,6 @@
     "phone": "Telefone",
     "email": "E-mail",
     "emailInvalid": "Confira o e-mail digitado.",
-    "timezone": "Fuso Horário",
-    "timezones": {
-      "America/Sao_Paulo": "Brasília (UTC−3)",
-      "America/Manaus": "Manaus (UTC−4)",
-      "America/Rio_Branco": "Rio Branco (UTC−5)",
-      "America/Noronha": "Fernando de Noronha (UTC−2)"
-    },
     "dueDayLabel": "Dia de Vencimento",
     "dueDayHelp": "Todas as mensalidades da unidade vencem neste dia (de 5 a 28). Vale para as próximas; as já geradas não mudam.",
     "dueDayInvalid": "Use um dia de 5 a 28.",
@@ -3100,8 +3079,7 @@
       "pix": "Pix",
       "bankSlip": "Boleto",
       "creditCard": "Cartão de Crédito",
-      "debitCard": "Cartão de Débito",
-      "automaticDebit": "Débito Automático"
+      "debitCard": "Cartão de Débito"
     },
     "pixTitle": "Chave Pix da Unidade",
     "pixType": "Tipo",
@@ -3116,7 +3094,7 @@
     "pixKeyHelp": "Usada quando o pagamento online está fora: o aluno paga na chave e envia o comprovante.",
     "remindersEnabled": "Enviar Lembretes Automáticos",
     "remindersEnabledField": "Lembretes Automáticos",
-    "remindersEnabledHelp": "Liga e desliga todos os lembretes automáticos de cobrança desta unidade.",
+    "remindersEnabledHelp": "Cobranças em aberto são lembradas por e-mail nos dias marcados abaixo.",
     "remindersHour": "Horário de Envio",
     "hourOption": "{{hour}}h",
     "remindersOff": "Lembretes automáticos desligados. O aviso de bloqueio e o envio manual de lembretes continuam funcionando.",
@@ -3151,50 +3129,23 @@
     "minors": "Menores de Idade",
     "minorsValue": "Vão para o responsável financeiro",
     "remindersStop": "Param quando a cobrança é paga, cancelada, renegociada ou vai para conferência.",
-    "teacherTitle": "O que os Professores da {{unit}} podem fazer",
+    "teacherTitle": "Permissões do Professor",
     "teacher": {
       "agendaEdit": "Editar e Cancelar Aulas",
       "studentContacts": "Ver Contatos",
-      "trialClasses": "Ver Aulas Experimentais",
       "studentRecord": "Ver Ficha do Aluno"
     },
     "teacherHelp": {
       "agendaEdit": "Das turmas dele ou em que é substituto",
       "studentContacts": "Telefone, e-mail e contato de emergência dos alunos das turmas dele",
-      "trialClasses": "Das Aulas Dele, com “Não Compareceu”",
       "studentRecord": "Abre a ficha dos alunos das turmas dele, sem dados financeiros, CPF nem endereço."
     },
     "permissionsLink": "Ver Tabela de Permissões",
-    "orgRules": {
-      "title": "Vale para todas as unidades",
-      "change": "Alterar em Organização",
-      "error": "Não foi possível carregar as regras da organização.",
-      "modalities": "As modalidades e a graduação são da organização.",
-      "permissionsFixed": "A tabela de permissões dos perfis é fixa e vale para todas as unidades.",
-      "days_one": "{{count}} dia",
-      "days_other": "{{count}} dias",
-      "months_one": "{{count}} mês",
-      "months_other": "{{count}} meses"
-    },
     "teacherLock": "O Professor nunca vê valores, plano, benefício, CPF, endereço nem situação financeira.",
-    "trialLink": "Link Público de Aula Experimental",
-    "selfRegistrationLink": "Link Público de Autocadastro",
     "links": {
-      "on": "Ligado",
-      "trial": {
-        "title": "Pedido de Aula Experimental",
-        "text": "Página com a marca da organização"
-      },
-      "selfRegistration": {
-        "title": "Autocadastro de Matrícula",
-        "text": "A ficha fica “Aguardando aprovação”; nada é cobrado antes"
-      },
-      "trialLimit": "Limite de Aulas Experimentais por Pessoa",
-      "trialLimitHint": "Contado pelo telefone, somando as modalidades.",
-      "offNote": "Desligado, o link mostra o contato da unidade.",
       "portalRequests": {
         "title": "Pedidos pelo Portal",
-        "text": "O que o aluno pode pedir pelo portal nesta unidade. Desligado, ele vê “Fale com a academia” com o contato da unidade.",
+        "text": "O que o aluno pode pedir pelo portal. Com o pedido desligado, ele vê o contato da unidade.",
         "classChange": {
           "label": "Troca de Turma",
           "help": "O aluno pede outra turma da mesma modalidade."
@@ -3207,7 +3158,7 @@
           "label": "Troca de Plano",
           "help": "O aluno pede outro plano da mesma modalidade."
         },
-        "closureNote": "O pedido de encerramento fica sempre disponível. Pedidos já abertos continuam até a resposta.",
+        "closureNote": "Pedir o encerramento fica sempre disponível. Pedidos já enviados seguem até a resposta.",
         "conflict": {
           "classChange": "Pedido de Troca de Turma pelo Portal",
           "newModality": "Pedido de Nova Modalidade pelo Portal",
@@ -3218,7 +3169,8 @@
     "discard": "Descartar",
     "save": "Salvar",
     "saved": "Salvo",
-    "saveError": "Não foi possível salvar. Confira os campos e tente de novo."
+    "saveError": "Não foi possível salvar. Confira os campos e tente de novo.",
+    "teacherText": "O que os Professores desta unidade podem fazer nas turmas deles."
   },
   "settingsIndex": {
     "title": "Configurações",
@@ -6505,7 +6457,10 @@
     "viewNotice": "Ver Aviso",
     "viewNoticeOf": "Ver aviso sobre {{title}}",
     "modality": "Modalidade",
-    "event": { "SEMINAR": "Seminário", "OTHER": "Evento" },
+    "event": {
+      "SEMINAR": "Seminário",
+      "OTHER": "Evento"
+    },
     "mainPill": "Turma Principal"
   },
   "portalAnnouncements": {

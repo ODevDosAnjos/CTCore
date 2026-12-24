@@ -40,7 +40,7 @@ export function PermissionsTablePage() {
   const narrow = useBelowSm();
   const { id = "" } = useParams();
   const unit = useUnitDetail(id);
-  const teacherTab = `${hrefOf("unitSettings", { id })}?aba=teacher`;
+  const teacherTab = `${hrefOf("unitSettings", { id })}?aba=rules`;
   const roleName = (p: Profile) => t(`layout.roles.${p}`);
   const label = (r: MatrixRow) => t(`permissionsTable.rows.${r.id}.label`);
   const groups = AREAS.map((area) => ({ area, rows: MATRIX.filter((r) => r.area === area) }));
