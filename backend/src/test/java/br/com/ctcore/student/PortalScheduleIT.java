@@ -14,8 +14,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 
 /** RF-POR-04, RN-POR-01, RN-POR-02, RN-POR-05, RN-POR-06, RN-POR-08, RN-AGE-03, RN-AGE-05: agenda do portal (tipos, escopo, avisos, dias sem aula, semana, fuso), com banco real. */
+@Import(PortalClock.class)
 class PortalScheduleIT extends PortalTermBase {
     private static final String WEEK = "2026-11-02"; // segunda-feira
 
@@ -272,7 +274,7 @@ class PortalScheduleIT extends PortalTermBase {
 
         adminJdbc().update("delete from lesson");
         adminJdbc().update("update unit set timezone = 'Pacific/Kiritimati' where id = ?", t.unitId());
-        LocalDate zoneToday = adminJdbc().queryForObject("select (now() at time zone 'Pacific/Kiritimati')::date", LocalDate.class);
+        LocalDate zoneToday = PortalClock.today("Pacific/Kiritimati");
         UUID done = lesson(t, e.klass(), e.teacher(), zoneToday.toString(), "00:00", "00:01");
         UUID ahead = lesson(t, e.klass(), e.teacher(), zoneToday.toString(), "23:58", "23:59");
         JsonNode now = schedule(t, acc, Role.STUDENT, "");

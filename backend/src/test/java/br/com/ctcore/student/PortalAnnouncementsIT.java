@@ -13,10 +13,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-POR-06, RN-POR-01, RN-POR-02, RN-POR-06, RN-POR-08, RN-COM-08, RN-INA-08: aba Avisos do portal (lista, abrir, marcar todos), com banco real. */
+@Import(PortalClock.class)
 class PortalAnnouncementsIT extends PortalTermBase {
 
     @AfterEach
@@ -172,7 +174,7 @@ class PortalAnnouncementsIT extends PortalTermBase {
         UUID acc = account("aluno@portal.example");
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         enroll(t, s, "ACTIVE", 0);
-        LocalDate today = adminJdbc().queryForObject("select (now() at time zone 'America/Sao_Paulo')::date", LocalDate.class);
+        LocalDate today = PortalClock.today("America/Sao_Paulo");
         UUID oldPinned = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z", today);
         UUID newer = notice(t, "ORGANIZATION", null, null, null, "2026-02-01T12:00:00Z");
         UUID newest = notice(t, "ORGANIZATION", null, null, null, "2026-03-01T12:00:00Z");
@@ -180,7 +182,7 @@ class PortalAnnouncementsIT extends PortalTermBase {
         assertThat(list(t, acc, Role.STUDENT, "").get("items").get(0).get("pinned").asBoolean()).isTrue();
 
         adminJdbc().update("update unit set timezone = 'Pacific/Kiritimati' where id = ?", t.unitId());
-        LocalDate kiritimati = adminJdbc().queryForObject("select (now() at time zone 'Pacific/Kiritimati')::date", LocalDate.class);
+        LocalDate kiritimati = PortalClock.today("Pacific/Kiritimati");
         adminJdbc().update("update announcement set pinned_until = ? where id = ?", kiritimati.minusDays(1), oldPinned);
         JsonNode expired = list(t, acc, Role.STUDENT, "");
         assertThat(ids(expired)).containsExactly(newest.toString(), newer.toString(), oldPinned.toString());
