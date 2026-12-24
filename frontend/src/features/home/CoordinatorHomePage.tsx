@@ -39,6 +39,9 @@ export interface CoordinatorHomeData {
   studentsOut: number;
   overdueCents: number;
   overdueCount: number;
+  termPendingCount: number;
+  incompleteCount: number;
+  emailProblemCount: number;
   units: CoordinatorHomeUnit[];
   deletionRequests: CoordinatorHomeDeletionRequest[];
 }
@@ -115,10 +118,16 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
   else if (data.units.length === 0) body = <EmptyState variant="card" title={t("home.coordinator.empty")} text={t("home.coordinator.emptyText")} />;
   else {
     const byUnit = all && data.units.length > 1;
+    // Os selos contam alunos, e o mesmo aluno aparece em mais de uma unidade: o total vem do servidor, não da soma.
+    const distinct: Partial<Record<(typeof GROUPS)[number]["count"], number>> = {
+      termPendingCount: data.termPendingCount,
+      incompleteCount: data.incompleteCount,
+      emailProblemCount: data.emailProblemCount,
+    };
     const groups = GROUPS.map((g) => ({
       ...g,
       href: `${hrefOf(g.screen)}${g.query}`,
-      total: data.units.reduce((n, u) => n + u[g.count], 0),
+      total: distinct[g.count] ?? data.units.reduce((n, u) => n + u[g.count], 0),
     })).filter((g) => g.total > 0);
     const attention = groups.length > 0 && (
       <ul className="flex flex-col divide-y divide-border">
@@ -158,29 +167,25 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
 
     const columns: Column<CoordinatorHomeUnit>[] = [
       { key: "unit", label: t("home.coordinator.unit"), render: (u) => u.name },
-      { key: "students", label: t("home.coordinator.activeStudents"), numeric: true, render: (u) => u.activeStudents },
+      { key: "students", label: t("home.coordinator.activeStudents"), align: "center", render: (u) => u.activeStudents },
       {
         key: "received",
         label: t("home.coordinator.received"),
         numeric: true,
-        render: (u) => (
-          <span className="flex flex-col whitespace-nowrap">
-            {formatCurrency(u.receivedCents)}
-            <span className="text-xs text-muted-foreground">{t("home.coordinator.previous", { value: formatCurrency(u.receivedPreviousCents) })}</span>
-          </span>
-        ),
+        render: (u) => <span className="whitespace-nowrap">{formatCurrency(u.receivedCents)}</span>,
       },
+      { key: "previous", label: t("home.coordinator.previous"), numeric: true, render: (u) => <span className="whitespace-nowrap">{formatCurrency(u.receivedPreviousCents)}</span> },
       { key: "overdue", label: t("home.coordinator.overdue"), numeric: true, render: (u) => <span className="whitespace-nowrap">{formatCurrency(u.overdueCents)}</span> },
       {
         key: "pendings",
         label: t("home.coordinator.pendings"),
-        numeric: true,
+        align: "center",
         render: (u) => {
           const value = GROUPS.reduce((n, g) => n + u[g.count], 0);
           return value === 0 ? (
             value
           ) : (
-            <button type="button" className={`${LINK} justify-end`} aria-label={t("home.coordinator.openPendings", { unit: u.name, value })} onClick={() => scope.select(u.id)}>
+            <button type="button" className={`${LINK} justify-center`} aria-label={t("home.coordinator.openPendings", { unit: u.name, value })} onClick={() => scope.select(u.id)}>
               {value}
             </button>
           );

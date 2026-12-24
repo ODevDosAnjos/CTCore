@@ -4056,6 +4056,9 @@ export const routes: Route[] = [
         studentsOut: rows.length ? 3 : 0,
         overdueCents: sum("overdueCents"),
         overdueCount: sum("overdueCount"),
+        termPendingCount: sum("termPendingCount"),
+        incompleteCount: sum("incompleteCount"),
+        emailProblemCount: sum("emailProblemCount"),
         units: rows,
         deletionRequests: [{ id: "00000000-0000-0000-0000-0000000000d1", requestedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), dueAt: new Date(Date.now() + 10 * 86_400_000).toISOString(), students: [{ id: "00000000-0000-0000-0000-0000000000e1", name: "Bruno Lima" }] }],
       });

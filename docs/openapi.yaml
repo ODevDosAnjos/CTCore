@@ -6671,7 +6671,7 @@ components:
         by: { type: string, nullable: true }
     CoordinatorHome:
       type: object
-      required: [activeStudents, receivedCents, receivedPreviousCents, monthDueCents, studentsIn, studentsOut, overdueCents, overdueCount, units, deletionRequests]
+      required: [activeStudents, receivedCents, receivedPreviousCents, monthDueCents, studentsIn, studentsOut, overdueCents, overdueCount, termPendingCount, incompleteCount, emailProblemCount, units, deletionRequests]
       properties:
         activeStudents: { type: integer, minimum: 0, description: Alunos distintos com ao menos uma modalidade ativa nas unidades. }
         receivedCents: { type: integer, format: int64, minimum: 0 }
@@ -6681,6 +6681,9 @@ components:
         studentsOut: { type: integer, minimum: 0 }
         overdueCents: { type: integer, format: int64, minimum: 0 }
         overdueCount: { type: integer, minimum: 0 }
+        termPendingCount: { type: integer, minimum: 0, description: 'Alunos ativos distintos das unidades com termo pendente (o total da lista; não é a soma das unidades).' }
+        incompleteCount: { type: integer, minimum: 0, description: 'Idem, com cadastro incompleto.' }
+        emailProblemCount: { type: integer, minimum: 0, description: 'Idem, com e-mail com problema.' }
         units: { type: array, items: { $ref: '#/components/schemas/CoordinatorHomeUnit' } }
         deletionRequests:
           type: array

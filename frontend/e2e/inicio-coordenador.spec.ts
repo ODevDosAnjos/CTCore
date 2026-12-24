@@ -16,7 +16,7 @@ const home: MswOverride = {
   path: "/home/coordinator",
   status: 200,
   body: {
-    activeStudents: 190, receivedCents: 2757000, receivedPreviousCents: 2500000, monthDueCents: 3000000, studentsIn: 9, studentsOut: 3, overdueCents: 385500, overdueCount: 23,
+    activeStudents: 190, receivedCents: 2757000, receivedPreviousCents: 2500000, monthDueCents: 3000000, studentsIn: 9, studentsOut: 3, overdueCents: 385500, overdueCount: 23, termPendingCount: 4, incompleteCount: 0, emailProblemCount: 0,
     units: [
       { ...zero, id: CENTRO, name: "Unidade Centro", activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1600000, overdueCents: 287500, overdueCount: 17, pendingProofs: 3, blockingSoonCount: 2 },
       { ...zero, id: NORTE, name: "Unidade Norte", activeStudents: 64, receivedCents: 912000, receivedPreviousCents: 900000, overdueCents: 98000, overdueCount: 6, pendingProofs: 1, openRequests: 2, termPendingCount: 4 },

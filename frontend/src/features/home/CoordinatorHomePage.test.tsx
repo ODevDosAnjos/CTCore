@@ -29,6 +29,9 @@ const allView: CoordinatorHomeData = {
   studentsOut: 1,
   overdueCents: 385500,
   overdueCount: 23,
+  termPendingCount: 0,
+  incompleteCount: 0,
+  emailProblemCount: 0,
   units: [
     { ...unitZero, id: A, name: "Barra", activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1600000, overdueCents: 287500, overdueCount: 17, pendingProofs: 3, blockingSoonCount: 2 },
     { ...unitZero, id: B, name: "Tijuca", activeStudents: 64, receivedCents: 912000, receivedPreviousCents: 900000, overdueCents: 98000, overdueCount: 6, pendingProofs: 1, openRequests: 2 },
@@ -115,7 +118,8 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     expect(within(forecast).getByRole("link", { name: "180 mensalidades" })).toHaveAttribute("href", "/cobrancas/proximas-mensalidades");
     const table = within(screen.getByRole("region", { name: /^Por unidade$/i }));
     expect(table.getAllByRole("row")).toHaveLength(3);
-    expect(table.getByText(/mês anterior: R\$\s16\.000,00/)).toBeInTheDocument();
+    expect(table.getByRole("columnheader", { name: "Mês Anterior" })).toBeInTheDocument();
+    expect(table.getByRole("cell", { name: /^R\$\s16\.000,00$/ })).toBeInTheDocument();
     expect(table.getByRole("button", { name: "Pendências da Barra: 22" })).toBeInTheDocument();
     expect(screen.queryByText("A Receber")).not.toBeInTheDocument();
   });
@@ -170,10 +174,16 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     ["emailProblemCount", "E-mails com problema: 1", "/alunos?seal=EMAIL_PROBLEM&status=ACTIVE"],
   ])("CA4: %s abre a lista filtrada", async (field, name, path) => {
     const user = userEvent.setup();
-    setup("COORDINATOR", () => HttpResponse.json({ ...allView, units: [{ ...allView.units[0], ...unitZero, [field]: 1 }] }));
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, [field]: 1, units: [{ ...allView.units[0], ...unitZero, [field]: 1 }] }));
     await ready();
     await user.click(attention().getByRole("button", { name }));
     expect(where()).toHaveTextContent(path);
+  });
+
+  it("CA4: nos selos o total é o do servidor, não a soma das unidades (o aluno em duas conta uma vez)", async () => {
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, incompleteCount: 1, units: allView.units.map((u) => ({ ...u, ...unitZero, incompleteCount: 1 })) }));
+    await ready();
+    expect(attention().getByRole("button", { name: "Cadastros incompletos: 1" })).toBeInTheDocument();
   });
 
   it("CA9: Pendências da linha escolhe a unidade", async () => {

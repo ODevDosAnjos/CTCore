@@ -71,7 +71,7 @@
       "receivedNone": "Nada recebido em {{month}} até o dia {{day}}",
       "receivedMore": "{{percent}}% a mais que {{month}} até o dia {{day}}",
       "receivedLess": "{{percent}}% a menos que {{month}} até o dia {{day}}",
-      "previous": "mês anterior: {{value}}",
+      "previous": "Mês Anterior",
       "overdue": "Em Atraso",
       "overdueCount_one": "{{count}} cobrança",
       "overdueCount_other": "{{count}} cobranças",

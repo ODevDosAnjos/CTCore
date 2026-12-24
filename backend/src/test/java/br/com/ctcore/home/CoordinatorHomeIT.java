@@ -188,6 +188,21 @@ class CoordinatorHomeIT extends OrganizationBase {
         assertThat(u.emailProblemCount()).isZero();
     }
 
+    @Test
+    @DisplayName("RF-INI-01 (923): CA4: aluno encerrado numa unidade e ativo em outra conta nas duas e uma vez no total, como na lista")
+    void sealTotalCountsStudentOnce() {
+        var t = tenant();
+        UUID b = addUnit(t, "Zeta");
+        UUID s = student(t, t.unitId(), "Ana");
+        enroll(t, s, t.unitId(), "ENDED", 0);
+        enroll(t, s, b, "ACTIVE", 1);
+
+        var v = read(who(t, Role.COORDINATOR), null);
+        assertThat(unit(v, t.unitId()).incompleteCount()).isEqualTo(1);
+        assertThat(unit(v, b).incompleteCount()).isEqualTo(1);
+        assertThat(v.incompleteCount()).isEqualTo(1);
+    }
+
     private static CoordinatorHome.UnitView unit(CoordinatorHome.View v, UUID id) {
         return v.units().stream().filter(u -> u.id().equals(id)).findFirst().orElseThrow(() -> new AssertionError("unidade ausente: " + id));
     }
@@ -315,7 +330,7 @@ class CoordinatorHomeIT extends OrganizationBase {
         assertThat(response.getStatus()).isEqualTo(200);
         JsonNode body = json.readTree(response.getContentAsString());
         assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("activeStudents", "receivedCents", "receivedPreviousCents", "monthDueCents", "studentsIn", "studentsOut",
-                "overdueCents", "overdueCount", "units", "deletionRequests");
+                "overdueCents", "overdueCount", "termPendingCount", "incompleteCount", "emailProblemCount", "units", "deletionRequests");
         assertThat(body.path("units").get(0).fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("id", "name", "activeStudents", "receivedCents", "receivedPreviousCents", "overdueCents", "overdueCount",
                         "dueTodayCount", "pendingProofs", "blockingSoonCount", "openRequests", "termPendingCount", "incompleteCount", "emailProblemCount");

@@ -1,7 +1,7 @@
 # 923 — Início do Coordenador: números do mês, Previsto para o dia 1º e pendências clicáveis
 
 Origem: issue #923 (Sprint 13; RF-INI-01, RN-INI-01 a 03, RN-INA-03; decisão do dono de 10 e 13/12/2026; comentários do dono com a nota P3 e os bloqueios vindos da #109). Branch: `item/923-inicio-coordenador`.
-Tempos: especificar 4 · construir ~15 (interrompida pela troca de sessão)
+Tempos: especificar 4 · construir ~38 (em duas sessões: ~15 até a pausa e 16 depois; 7 em 1 rodada de correção) · verificar 62 (regressão 57; 2 rodadas) · entregar 5
 
 ## 1. Objetivo
 
@@ -67,7 +67,7 @@ Relógio fixo em 15/10/2026, `America/Sao_Paulo`, salvo dito o contrário.
 - [x] T3: MSW das duas rotas — cobre CA10 — prova: `cd frontend && npx vitest run src/mocks/coordinator-home.msw.test.ts`
 - [x] T4: Início do Coordenador (atenção, cartões, "Por unidade", ordem, estados, textos) — cobre CA2, CA6, CA7, CA8, CA9, CA11 — prova: `cd frontend && npx vitest run src/features/home/CoordinatorHomePage.test.tsx src/features/home/AdministratorHomePage.test.tsx && npm run lint && npm run typecheck`
 - [x] T5: etiqueta do filtro em Atrasos — cobre CA6 — prova: `cd frontend && npx vitest run src/features/charges/OverduePage.test.tsx`
-- [ ] T6: e2e (cada número leva à lista filtrada, Previsto, moldura, 360 px) e referências do caso `inicio` — cobre CA6, CA8, CA11 — prova: `cd frontend && npm run e2e:full -- e2e/inicio-coordenador.spec.ts` e `npm run test:visual:docker -- --update-snapshots -g "inicio" --workers=2` (ficar só com `inicio-1440-*` e `inicio-390-*`)
+- [x] T6: e2e (cada número leva à lista filtrada, Previsto, moldura, 360 px) e referências do caso `inicio` — cobre CA6, CA8, CA11 — prova: `cd frontend && npm run e2e:full -- e2e/inicio-coordenador.spec.ts` e `npm run test:visual:docker -- --update-snapshots -g "inicio" --workers=2` (ficar só com `inicio-1440-*` e `inicio-390-*`)
 - Etapas: 1 = T1–T2; 2 = T3–T5; 3 = T6.
 
 ## 6. Decisões
@@ -98,3 +98,94 @@ Relógio fixo em 15/10/2026, `America/Sao_Paulo`, salvo dito o contrário.
 - Feito e commitado: etapa 1 (T1, T2) e etapa 2 (T3 a T5), com as provas acima.
 - T6, em andamento: `frontend/e2e/inicio-coordenador.spec.ts` alterado (vai neste commit WIP), sem resultado de execução registrado; o teste visual do caso `inicio` (`--update-snapshots -g "inicio"`) foi interrompido no meio, e nenhuma referência mudou.
 - Próximo passo: `construir 923` a partir da T6 (rodar o e2e do spec e gerar as referências `inicio-1440-*` e `inicio-390-*`), depois `verificar` e `entregar`. Sem PR aberto; a etiqueta `em andamento` continua.
+
+### Retomada (24/12/2026)
+
+- T6 — arquivos: `frontend/e2e/inicio-coordenador.spec.ts`, `frontend/visual/referencias/inicio-{1440,390}-{claro,escuro}.png` — prova: `npm run e2e:full -- e2e/inicio-coordenador.spec.ts` → 6 passaram; `npm run test:visual:docker -- --update-snapshots -g "inicio" --workers=2` → 28 passaram, só as 4 referências `inicio-*` mudaram
+Testes do item: `npm run lint`, `npm run typecheck` → passaram; `npx vitest run` dos 4 arquivos do item → 76 passaram; `test -Dtest='OpenApiContractTest,ContractRoutesTest'` → passou; `verify -Dit.test='CoordinatorHomeIT,OverdueChargesIT'` → 19 passaram
+Arquivos contáveis: 17.
+Referências visuais: `inicio-1440-claro.png`, `inicio-1440-escuro.png`, `inicio-390-claro.png`, `inicio-390-escuro.png` (mostram só a primeira dobra; cartões e "Por unidade" ficam abaixo e são cobertos pelo teste da tela e pelo e2e)
+Ambiente: no Windows com `core.autocrlf=true`, `frontend/scripts/visual-docker.sh` sai com CRLF nesta worktree e o `bash` recusa (`set: pipefail`); foi convertido para LF só durante a execução (pelo Git Bash; pelo PowerShell o `bash` não acha o `node`) e restaurado, sem mudança no Git.
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 24/12/2026, estado e555ad6ca3b123e599ed4b9f51a614c71f4ee194
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `CoordinatorHomeIT` 11/11 (`previousMonth`: 600 no mês anterior, corte em 28/02, estornado fora) |
+| CA2 | PASSOU | IT (`monthDueCents` sem a cancelada) e `CoordinatorHomePage.test` (percentual, previsto zero, "nenhuma cobrança") |
+| CA3 | PASSOU | IT `studentFlow` (total 1/1; troca de unidade é saída na origem e entrada no destino) |
+| CA4 | PASSOU | por unidade: IT `attentionCounts`, `OverdueChargesIT` e leitura das consultas de destino (`Charges.quick`, `PaymentProofs.list` + `groupProofs`, `PortalRequests.list`, `Students.list`) |
+| CA5 | PASSOU | `OverdueChargesIT` `blockingSoon` (hoje e hoje + 5 entram; hoje + 6, passado e unidade sem conta ficam fora) |
+| CA6 | PASSOU | e2e do spec 6/6 (total em "Todas", número da unidade, etiqueta remove o filtro); a quantidade do total está em R3, abaixo |
+| CA7 | PASSOU | `CoordinatorHomePage.test` (só grupos com contagem; sem nenhum, sem cartão) |
+| CA8 | PASSOU | `CoordinatorHomePage.test` e e2e (prévia da geração, mês no título, abre Próximas mensalidades) |
+| CA9 | PASSOU | `CoordinatorHomePage.test` (linha por unidade, some com uma unidade, "Pendências" escolhe a unidade) |
+| CA10 | PASSOU | `CoordinatorHomeIT` (404, 403, RLS, sem auditoria) e MSW |
+| CA11 | PASSOU | ordem e estados no teste da tela, axe nos dois temas no teste da tela, 360 px no e2e |
+| R3 (total de cada grupo = lista) | NÃO PASSOU | termos, cadastro incompleto e e-mail: o total soma aluno repetido (achado 1) |
+
+Comandos:
+- `mvnw test` → passou; `verify -Dit.test='CoordinatorHomeIT,OverdueChargesIT'` → 19/19
+- `npm run lint`, `typecheck`, `build` → passaram; `test:estrutura` → 962/962
+- `vitest run` dos 4 arquivos do item → 76/76; `vitest related` (CoordinatorHomePage, PaymentCases, OverduePage) → 1725/1725 em 100 arquivos (15 min)
+- `e2e:full -- e2e/inicio-coordenador.spec.ts` → 6/6
+- `test:visual:docker -- -g "inicio" --workers=2`, sem atualizar → 28/28: `inicio`, `inicio-administrador`, `inicio-professor`, `plataforma-inicio`, `portal-inicio-responsavel`, `portal-inicio-em-dia` e `site-inicio` (1440 e 390, claro e escuro) passaram (`visual-docker.sh` em LF só durante a execução, restaurado)
+- Rotas e telas: segue o padrão de rotas e telas (`test:estrutura` verde e e2e da tela dentro da moldura)
+- Regras R1 a R15: R1 e R8 com achado (2 e 3); as demais sem achado ou não se aplicam
+
+Achados:
+1. obrigatório, código, `frontend/src/features/home/CoordinatorHomePage.tsx` (`total: data.units.reduce(...)`) com `backend/src/main/java/br/com/ctcore/home/CoordinatorHome.java` (`seal`) — esperado (R3): o número do total igual à quantidade da lista aberta em "Todas"; observado: o total soma as unidades, e `Students.inUnits` põe o aluno em toda unidade onde ele tem modalidade, **ativa ou encerrada**; quem tem duas unidades, ou já trocou de unidade, e tem termo pendente, cadastro incompleto ou e-mail com problema conta 2 no Início e 1 na lista; evidência: `Students.java`, `inUnits` (linhas 384-386), e a soma no front; corrigir: o servidor manda o total distinto dos três selos (uma chamada de `Students.list` com as unidades à vista, por selo), com campo no contrato, MSW e plano §4; o front usa esse total nos três grupos (os números por unidade ficam); IT com aluno encerrado numa unidade e ativo em outra.
+2. obrigatório, código, `CoordinatorHomePage.tsx`, colunas `students` e `pendings` — esperado (R8): contagem no centro; observado: `numeric: true`, que alinha à direita (`DataTable.tsx`, `alignOf`); corrigir: `align: "center"` nas duas.
+3. obrigatório, código, `CoordinatorHomePage.tsx`, coluna `received` — esperado (R1): uma coluna, uma informação; observado: a célula traz o recebido e, embaixo, "mês anterior: R$ ..."; corrigir: coluna própria para o mês anterior (dinheiro à direita), ajustando textos e teste.
+- sugestão, código, `CoordinatorHome.java` — a lista em "Todas" inclui unidade desativada (ex.: atraso antigo) e o Início não.
+- sugestão, código, `CoordinatorHomePage.tsx` — erro só da prévia derruba a tela inteira; pela R15 caberia no cartão do Previsto (o CA11 aceita como está).
+- sugestão, código, `mocks/coordinator-home.msw.test.ts` — o laço sobre `items` passa mesmo com a lista vazia; exigir ao menos um item.
+- sugestão, código, `PaymentCases.tsx` — reindentar o `<ul>` dentro de `items.length > 0`.
+
+### Correção da rodada 1
+
+Causa: produto.
+
+- Achado 1 (total dos selos somava aluno repetido): o servidor manda o total distinto (`termPendingCount`, `incompleteCount`, `emailProblemCount` em `CoordinatorHome`, por `Students.list` com as unidades à vista) e o front o usa nos três grupos; os números por unidade ficam. Arquivos: `home/CoordinatorHome.java` e `CoordinatorHomeIT.java`, `docs/openapi.yaml`, `mocks/handlers.ts`, `CoordinatorHomePage.tsx` e `.test.tsx`, `e2e/inicio-coordenador.spec.ts` (dados) — prova: IT `sealTotalCountsStudentOnce` (encerrado numa unidade e ativo em outra: 1 e 1 por unidade, 1 no total) e teste da tela → passaram
+- Achado 2 (contagem à direita): `align: "center"` em "Alunos Ativos" e "Pendências" — prova: `CoordinatorHomePage.test.tsx` → passou
+- Achado 3 (duas informações numa célula): coluna própria "Mês Anterior", dinheiro à direita (`i18n/pt-BR.json`) — prova: `CoordinatorHomePage.test.tsx` → passou
+Testes do item: `npm run lint`, `npm run typecheck` → passaram; `npx vitest run` dos 4 arquivos do item → 77 passaram; `test -Dtest='OpenApiContractTest,ContractRoutesTest'` → passou; `verify -Dit.test=CoordinatorHomeIT` → 12 passaram
+Desvios: o plano técnico (§4) não lista os três totais novos de `CoordinatorHome`; o contrato é a referência (a construção não edita o §4). Os achados opcionais da rodada 1 não foram feitos.
+
+### Rodada 2 — OK — 24/12/2026, estado 8dfab3c2a5e9f2b35f21a95cb7ccc0dc1b37bf12
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA2, CA3, CA10 | PASSOU | `CoordinatorHomeIT` 12/12 e testes da tela |
+| CA4 | PASSOU | IT `sealTotalCountsStudentOnce` (1 e 1 por unidade, 1 no total) e teste da tela (total do servidor, não a soma); os demais grupos não se repetem entre unidades (cobrança, pedido e envio de comprovante têm uma só unidade: `payableAll` recusa lote de unidades diferentes) |
+| CA5 | PASSOU | `OverdueChargesIT` 8/8 |
+| CA6, CA8, CA11 | PASSOU | e2e do spec 6/6, testes da tela e visual |
+| CA7, CA9 | PASSOU | `CoordinatorHomePage.test` |
+| R3 (total de cada grupo = lista) | PASSOU | `Students.list` com as unidades à vista, o mesmo filtro da lista (`seal` + `status=ACTIVE`) |
+
+Achados da rodada 1: 1 (total dos selos), 2 (contagens no centro) e 3 (coluna "Mês Anterior" própria) corrigidos.
+
+Comandos:
+- `mvnw test` (inclui contrato) → passou; `verify -Dit.test=CoordinatorHomeIT,OverdueChargesIT` → 20/20
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` → passaram
+- `vitest run` dos 4 arquivos do item → 77/77; `vitest related` (CoordinatorHomePage, PaymentCases, OverduePage), em 2 shards → 1726/1726 em 100 arquivos
+- `e2e:full -- e2e/inicio-coordenador.spec.ts` → 6/6 (esperou a fila 252 s)
+- `test:visual:docker -- -g "inicio|cobrancas-atrasados" --workers=2`, sem atualizar → 44/44: `inicio`, `inicio-administrador`, `inicio-professor`, `plataforma-inicio`, `portal-inicio-responsavel`, `portal-inicio-em-dia`, `site-inicio`, `cobrancas-atrasados`, `cobrancas-atrasados-faixa`, `cobrancas-atrasados-selecao` e `cobrancas-atrasados-envio` (1440 e 390, claro e escuro) passaram (`visual-docker.sh` em LF só durante a execução, restaurado)
+- Rotas e telas: segue o padrão (`test:estrutura` verde e e2e da tela dentro da moldura)
+- Regras R1 a R15: sem achado obrigatório
+
+Achados: nenhum obrigatório. As 4 sugestões da rodada 1 continuam opcionais.
+
+## Entrega
+
+**O que muda:** o Início do Coordenador (RF-INI-01, RN-INI-01 a 03, RN-INA-03). Cartão "Números do mês" com recebido, percentual e previsto; "Previsto para o dia 1º"; pendências clicáveis que abrem a lista já filtrada, com total igual ao da lista; tabela por unidade (alunos ativos, pendências, mês anterior e recebido). Back-end em `home/CoordinatorHome.java`, filtro de "bloqueio em breve" em `billing/OverdueCharges.java`, contrato em `docs/openapi.yaml`, MSW e spec e2e.
+
+**Como foi verificado:** rodada 2 `OK` (estado `8dfab3c`). Testes do item: `CoordinatorHomeIT` 12/12, `OverdueChargesIT` 8/8, 77 unitários do front, `OpenApiContractTest` e `ContractRoutesTest`, e2e `inicio-coordenador.spec.ts` 6/6, visual 44/44 no Docker (`inicio`, `cobrancas-atrasados` e casos vizinhos, 1440 e 390, claro e escuro, sem atualizar referências).
+
+**Decisões:** as do arquivo do item, seção "Decisões". Ponto que quem revisa precisa saber: o total de cada selo (alunos com termo pendente, cadastro incompleto e e-mail com problema) vem do servidor, distinto por aluno, e não da soma das unidades (achado 1 da rodada 1).
+
+**Limitações e sugestões não feitas:** unidade desativada aparece em "Todas" e não no Início; erro só da prévia derruba a tela inteira (o CA11 aceita); o teste MSW passa com lista vazia; reindentação do `<ul>` em `PaymentCases.tsx`. Referências visuais mostram só a primeira dobra; cartões e "Por unidade" ficam com o teste da tela e o e2e.
+
+**Base:** `origin/dev` trazido por `git merge` (commit `ec50efe6`, #1011), sem conflito. A regressão local não foi rodada de novo aqui: a da verificação vale, e o CI do PR roda sobre a branch já com a base.

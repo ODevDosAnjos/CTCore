@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
@@ -37,7 +38,8 @@ public class CoordinatorHome {
     public record DeletionRequest(UUID id, Instant requestedAt, Instant dueAt, List<StudentRef> students) {}
 
     public record View(long activeStudents, long receivedCents, long receivedPreviousCents, long monthDueCents, long studentsIn, long studentsOut,
-            long overdueCents, long overdueCount, List<UnitView> units, List<DeletionRequest> deletionRequests) {}
+            long overdueCents, long overdueCount, long termPendingCount, long incompleteCount, long emailProblemCount, List<UnitView> units,
+            List<DeletionRequest> deletionRequests) {}
 
     private record Money(long received, long previous, long monthDue, long overdue, long overdueCount, long dueToday, long blockingSoon) {}
 
@@ -85,16 +87,16 @@ public class CoordinatorHome {
         if (!reach.allUnits()) throw new AccessDeniedException("Permission denied");
         List<UnitScope.Reachable> units = unitId == null ? reach.units() : reach.units().stream().filter(u -> u.id().equals(unitId)).toList();
         if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-        if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, List.of(), transactions.execute(() -> deletionRequests(who.organizationId())));
+        if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), transactions.execute(() -> deletionRequests(who.organizationId())));
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());
         params.put("units", units.stream().map(UnitScope.Reachable::id).toList());
         params.put("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
-        // ponytail: 3 consultas por unidade (até 10) pela própria lista de alunos, para o número ser o da tela; agregar aqui se o RNF-01 reprovar.
+        // ponytail: 3 consultas por unidade (até 10), mais 3 do total, pela própria lista de alunos, para o número ser o da tela; agregar aqui se o RNF-01 reprovar.
         Map<UUID, long[]> seals = new HashMap<>();
-        for (var u : units) {
-            seals.put(u.id(), new long[] {seal(who, u.id(), "TERM_PENDING"), seal(who, u.id(), "INCOMPLETE_REGISTRATION"), seal(who, u.id(), "EMAIL_PROBLEM")});
-        }
+        for (var u : units) seals.put(u.id(), seals(who, List.of(u.id())));
+        // O aluno com modalidade em duas unidades é um só na lista: o total não é a soma das unidades.
+        long[] sealTotals = seals(who, units.stream().map(UnitScope.Reachable::id).toList());
         return transactions.execute(() -> {
             String activeRows = " from enrollment_modality where organization_id = :org and status = 'ACTIVE' and unit_id in (:units)";
             Map<UUID, Long> active = counts("select unit_id, count(distinct student_id)" + activeRows + " group by unit_id", params);
@@ -127,14 +129,16 @@ public class CoordinatorHome {
             List<Money> all = units.stream().map(u -> money.getOrDefault(u.id(), NONE)).toList();
             return new View(distinct, all.stream().mapToLong(Money::received).sum(), all.stream().mapToLong(Money::previous).sum(),
                     all.stream().mapToLong(Money::monthDue).sum(), flow.in(), flow.out(), all.stream().mapToLong(Money::overdue).sum(),
-                    all.stream().mapToLong(Money::overdueCount).sum(), rows, deletionRequests(who.organizationId()));
+                    all.stream().mapToLong(Money::overdueCount).sum(), sealTotals[0], sealTotals[1], sealTotals[2], rows, deletionRequests(who.organizationId()));
         });
     }
 
-    /** O total da lista de alunos ativos da unidade com o selo. */
-    private long seal(AccountPrincipal who, UUID unit, String seal) {
-        var filter = new Students.Filter(null, List.of(unit), null, seal, null, null, null, "ACTIVE", null, null, null);
-        return students.list(who, filter, new PageRequest(1, 1, null)).total();
+    /** Os totais da lista de alunos ativos das unidades: termo pendente, cadastro incompleto e e-mail com problema. */
+    private long[] seals(AccountPrincipal who, List<UUID> units) {
+        return Stream.of("TERM_PENDING", "INCOMPLETE_REGISTRATION", "EMAIL_PROBLEM").mapToLong(seal -> {
+            var filter = new Students.Filter(null, units, null, seal, null, null, null, "ACTIVE", null, null, null);
+            return students.list(who, filter, new PageRequest(1, 1, null)).total();
+        }).toArray();
     }
 
     /** RF-LGP-03: não depende da unidade (o pedido é da organização); roda dentro da transação com RLS. */
