@@ -190,7 +190,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).getByText("ana@alfa.test")).toBeInTheDocument();
     expect(within(dialog).getByText("Marta Souza")).toBeInTheDocument();
     expect(within(dialog).getByText("Rua Um, 1 · Centro · Rio/RJ")).toBeInTheDocument();
-    expect(within(dialog).getAllByRole("tab")).toHaveLength(6);
+    expect(within(dialog).getAllByRole("tab")).toHaveLength(7);
     expect(within(dialog).queryByRole("link", { name: /WhatsApp/ })).toBeNull();
   });
 
@@ -219,11 +219,11 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(dialog).getByText(/Um erro vira um registro de “Correção”/i)).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /^Registrar graduação$/i })).toBeInTheDocument();
     await user.keyboard("{End}");
-    expect(within(dialog).getByRole("tab", { name: /^Histórico$/i, selected: true })).toHaveFocus();
+    expect(within(dialog).getByRole("tab", { name: /^Envios$/i, selected: true })).toHaveFocus();
     await user.keyboard("{ArrowRight}");
     expect(within(dialog).getByRole("tab", { name: /^Resumo$/i, selected: true })).toHaveFocus();
     await user.keyboard("{ArrowLeft}");
-    expect(within(dialog).getByRole("tab", { name: /^Histórico$/i, selected: true })).toBeInTheDocument();
+    expect(within(dialog).getByRole("tab", { name: /^Envios$/i, selected: true })).toBeInTheDocument();
     await user.keyboard("{Home}");
     expect(within(dialog).getByRole("tab", { name: /^Resumo$/i, selected: true })).toBeInTheDocument();
   });
@@ -444,6 +444,26 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(enrollmentCalls).toBe(0);
     expect(chargeCalls).toBe(0);
     expect(within(dialog).queryByText("Em Dia")).toBeNull();
+    expect(within(dialog).queryByRole("tab", { name: /^Envios$/i })).toBeNull();
+  });
+
+  it("925 CA6: a gestão abre a aba Envios em ?aba=envios e pede só os e-mails do aluno", async () => {
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    setup("/alunos/s1?q=menor");
+    server.use(
+      http.get("/api/v1/students/:id/emails", ({ request }) => {
+        asked.push(new URL(request.url).pathname + new URL(request.url).search);
+        return HttpResponse.json({
+          items: [{ id: "e1", recipient: "ana@alfa.test", subject: "Recibo do pagamento", sentAt: "2026-10-15T18:30:00Z", status: "SENT", kind: "AUTOMATIC", read: null, emailProblem: false }],
+          page: 1, size: 25, total: 1,
+        });
+      }),
+    );
+    await user.click(await screen.findByRole("tab", { name: /^Envios$/i }));
+    expect((await screen.findAllByText("Recibo do pagamento")).length).toBeGreaterThan(0);
+    // A busca da lista de alunos (`q`) não filtra os e-mails: os filtros da aba são prefixados.
+    expect(asked).toEqual(["/api/v1/students/s1/emails?page=1&size=25"]);
   });
 
   it("801 CA10: a ficha do Professor abre como tela (nome é o título), sem agenda por baixo e sem trilha, com Voltar para a aula", async () => {

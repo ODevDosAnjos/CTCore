@@ -214,6 +214,7 @@ export const casos: Caso[] = [
   { nome: "comunicados-cancelar", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Ações do comunicado" }, { clicar: "Cancelar", papel: "menuitem" }], aguardar: "[role=dialog]" },
   { nome: "comunicados-limite", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "limite" },
   { nome: "comunicados-celular", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta" },
+  { nome: "comunicados-envios", rota: "/operacao/comunicados?aba=envios", perfil: ana }, // issue 925 (RF-COM-04): aba Envios com os e-mails fictícios do MSW
   { nome: "comunicados-novo-celular", rota: "/operacao/comunicados/novo?classId=00000000-0000-0000-0000-000000000c93&type=GENERAL", perfil: ana, comunicadosCanvas: "novo-celular" },
   { nome: "configuracoes-assinatura", rota: "/configuracoes/assinatura", perfil: ana }, // issue 128: Resumo
   { nome: "configuracoes-assinatura-faturas", rota: "/configuracoes/assinatura?aba=faturas", perfil: ana },
@@ -393,6 +394,7 @@ export const casos: Caso[] = [
   // Issue 120 (RF-LGP-04): a janela Anonimizar aluno com a palavra digitada e a ficha depois de anonimizada (selo, sem Editar nem ⋯).
   { nome: "ficha-aluno-anonimizar", rota: "/alunos/00000000-0000-0000-0000-000000000724", perfil: ana, passos: [{ clicar: "Ações de" }, { clicar: "Anonimizar Aluno", papel: "menuitem" }, { preencher: ["Digite ANONIMIZAR para Confirmar", "ANONIMIZAR"] }] },
   { nome: "ficha-aluno-anonimizado", rota: "/alunos/00000000-0000-0000-0000-000000000724", perfil: ana, passos: [{ clicar: "Ações de" }, { clicar: "Anonimizar Aluno", papel: "menuitem" }, { preencher: ["Digite ANONIMIZAR para Confirmar", "ANONIMIZAR"] }, { clicar: "Anonimizar aluno" }, { preencher: ["Senha", "segredo123"] }, { clicar: "Confirmar" }], aguardar: "h1:has-text('Aluno anonimizado')" },
+  { nome: "ficha-aluno-envios", rota: "/alunos/00000000-0000-0000-0000-000000000721?aba=envios", perfil: ana }, // issue 925: aba Envios só com os endereços do aluno
   { nome: "ficha-aluno-historico", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Histórico", papel: "tab" }] },
   // Item 168: site pré-renderizado (sem MSW nem app), servido em /site/<página> só no desenvolvimento.
   { nome: "site-inicio", rota: "/site/inicio", fullPage: true },

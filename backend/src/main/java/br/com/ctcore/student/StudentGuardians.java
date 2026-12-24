@@ -131,9 +131,9 @@ public class StudentGuardians {
         });
     }
 
-    public void send(List<Mail> mails) {
+    public void send(UUID organizationId, List<Mail> mails) {
         for (Mail m : mails) {
-            if (m.code() != null) invites.sendInvite(m.email(), m.code());
+            if (m.code() != null) invites.sendInvite(organizationId, m.email(), m.code());
         }
     }
 
@@ -211,7 +211,7 @@ public class StudentGuardians {
             if (mail != null) mails.add(mail);
             return students.detail(who, studentId);
         });
-        send(mails);
+        send(who.organizationId(), mails);
         return detail;
     }
 
@@ -268,7 +268,7 @@ public class StudentGuardians {
                     Map.of("guardianId", guardianId.toString()), reason, ip));
             return students.detail(who, studentId);
         });
-        if (notify[0] != null) email.send(notify[0], EmailTemplate.GUARDIAN_UNLINKED);
+        if (notify[0] != null) email.sendUnfiltered(who.organizationId(), notify[0], EmailTemplate.GUARDIAN_UNLINKED);
         return detail;
     }
 

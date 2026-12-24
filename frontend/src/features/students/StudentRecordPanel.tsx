@@ -8,6 +8,7 @@ import { RecordPage } from "@/components/record/RecordPage";
 import type { RowAction } from "@/components/query/RowMenu";
 import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/useTabParam";
+import { EmailList } from "@/features/emails/EmailList";
 import { downloadJson } from "@/lib/downloadJson";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
@@ -27,12 +28,12 @@ import { isOpen, ModalitySituation } from "./modalitySituation";
 import { useStudentCharges } from "@/features/charges/useChargeActions";
 import { useEnrollment, useStudentBenefits, useStudentRecord } from "./useStudentRecord";
 
-const TABS = ["summary", "enrollment", "financial", "graduations", "guardians", "history"] as const;
+const TABS = ["summary", "enrollment", "financial", "graduations", "guardians", "history", "emails"] as const;
 type Tab = (typeof TABS)[number];
 // O Professor vê só o Resumo e os Responsáveis (RF-ALU-03, R26): matrícula, histórico e o que vier depois são da gestão.
 const TEACHER_TABS: readonly Tab[] = ["summary", "guardians"];
 // Nome da aba no endereço (`?aba=`, D5).
-const TAB_URL: Record<Tab, string> = { summary: "resumo", enrollment: "matricula", financial: "financeiro", graduations: "graduacoes", guardians: "responsaveis", history: "historico" };
+const TAB_URL: Record<Tab, string> = { summary: "resumo", enrollment: "matricula", financial: "financeiro", graduations: "graduacoes", guardians: "responsaveis", history: "historico", emails: "envios" };
 
 // Trilha da ficha como tela (RNF-59): "Pessoas › Alunos › Nome"; "Alunos" volta à lista com a consulta que veio no endereço.
 function RecordTrail({ name }: { name?: string }) {
@@ -111,6 +112,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
     graduations: <RecordGraduations studentId={id} studentName={data.name} canRegister={!!permissions && permissions.GRADUATION === "FULL"} onChanged={reload} />,
     guardians: <RecordGuardians record={data} onChanged={reload} canManage={canEdit} />,
     history: <RecordHistory id={id} />,
+    emails: <EmailList path={`/students/${id}/emails`} />,
   };
   return (
     <div className="flex flex-col gap-4">

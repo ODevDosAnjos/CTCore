@@ -74,7 +74,7 @@ public class CoordinationTransfer {
         if (target == null) throw new ApiValidationException("email", "informe um Administrador ativo da organização");
         guard.consume(who, CriticalAction.TRANSFER_COORDINATION, reauthToken);
         String organizationName = transactions.execute(() -> swap(who, target, keep, ip));
-        email.send(target.email(), EmailTemplate.COORDINATION_TRANSFERRED, organizationName);
+        email.sendUnfiltered(who.organizationId(), target.email(), EmailTemplate.COORDINATION_TRANSFERRED, organizationName);
     }
 
     /**
@@ -104,7 +104,7 @@ public class CoordinationTransfer {
                             "proof", proof), null, ip));
             return found;
         });
-        email.send(target.email(), EmailTemplate.COORDINATION_TRANSFERRED, name[0]);
+        email.sendUnfiltered(org, target.email(), EmailTemplate.COORDINATION_TRANSFERRED, name[0]);
     }
 
     private static Set<UUID> keepSet(List<UUID> ids) {

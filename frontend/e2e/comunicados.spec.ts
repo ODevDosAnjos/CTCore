@@ -63,3 +63,21 @@ test("Comunicados: colunas Data e Horário e Novo comunicado sem imagem, dentro 
   await expect(page.getByText(/Imagem/)).toHaveCount(0);
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });
+
+// Issue 925 (CA10): a aba Envios dentro da moldura, em ?aba=envios.
+test("Comunicados: aba Envios dentro da moldura mostra a situação e a leitura dos e-mails", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-11-24T12:00:00") });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+
+  await open(page, "/operacao/comunicados");
+  await page.getByRole("tab", { name: "Envios" }).click();
+  await expect(page).toHaveURL(/aba=envios/);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Destinatário" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "carla.dias@ctcore.test" })).toContainText("Não entregue");
+  await expect(page.getByRole("row").filter({ hasText: "Lido no portal" })).toContainText("ana.souza@ctcore.test");
+});

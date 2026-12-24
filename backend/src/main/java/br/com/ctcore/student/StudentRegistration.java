@@ -136,7 +136,7 @@ public class StudentRegistration {
         try {
             var mails = new java.util.ArrayList<StudentGuardians.Mail>();
             Students.Detail created = transactions.execute(() -> insert(who, c, ip, mails));
-            guardians.send(mails);
+            guardians.send(who.organizationId(), mails);
             return created;
         } catch (DuplicateKeyException e) {
             // Two requests with the same CPF raced past the check: the unique index decided (RN-ALU-04).

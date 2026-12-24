@@ -41,6 +41,7 @@ class CoordinationTransferIT extends CoordinationTransferBase {
         assertThat(a.units()).hasSize(2);
         assertThat(b.units()).isEmpty();
         assertThat(emails(b.email)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select organization_id from email_message where template = 'COORDINATION_TRANSFERRED' and to_email = ?", java.util.UUID.class, b.email)).isEqualTo(t.orgId());
         var rows = audit(t);
         assertThat(rows).hasSize(1);
         String trail = rows.get(0).toString();

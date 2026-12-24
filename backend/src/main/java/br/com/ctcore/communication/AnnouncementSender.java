@@ -51,7 +51,11 @@ public class AnnouncementSender {
                 + "(select no_class_day_id from announcement where organization_id = :org and id = :id)").param("org", org).param("id", id).update();
         if (row.byEmail()) {
             String text = row.title() + "\n\n" + AnnouncementText.plain(row.body());
-            for (String to : found.addresses()) email.send(org, to, EmailTemplate.ANNOUNCEMENT, text);
+            for (String to : found.addresses()) {
+                // RF-COM-04: liga a linha ao comunicado, para o histórico saber quem leu no portal.
+                jdbc.sql("update email_message set announcement_id = :a where id = :id").param("a", id)
+                        .param("id", email.send(org, to, EmailTemplate.ANNOUNCEMENT, text)).update();
+            }
         }
         return found.recipients();
     }

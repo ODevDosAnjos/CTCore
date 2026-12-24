@@ -26,8 +26,8 @@ public class EmailAccountMailer implements AccountMailer {
     }
 
     @Override
-    public void invite(String to, String code) {
-        email.send(to, EmailTemplate.INVITE, inviteLink(code));
+    public void invite(java.util.UUID organizationId, String to, String code) {
+        email.sendUnfiltered(organizationId, to, EmailTemplate.INVITE, inviteLink(code));
     }
 
     @Override

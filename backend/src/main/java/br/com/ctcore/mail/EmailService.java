@@ -79,6 +79,14 @@ public class EmailService {
     }
 
     /**
+     * RF-COM-04 (issue 925): an organization e-mail that keeps the organization in the registry without the skip rules of
+     * {@link #send(UUID, String, EmailTemplate, Object...)}, so who receives it does not change (invite and team or account notices).
+     */
+    public UUID sendUnfiltered(UUID organizationId, String to, EmailTemplate template, Object... args) {
+        return store(organizationId, null, to, template, args);
+    }
+
+    /**
      * RN-COM-12: an organization e-mail whose subject and text come ready (the organization's own text of a model). Same opt-out and problem rules as
      * {@link #send(UUID, String, EmailTemplate, Object...)}; the text is escaped here, so a field value never becomes markup.
      */

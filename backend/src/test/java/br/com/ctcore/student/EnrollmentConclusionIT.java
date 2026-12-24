@@ -401,7 +401,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         assertThat(count("select count(*) from email_message where template = 'INVITE' and to_email = ?", email)).isEqualTo(1);
 
         // falha no envio
-        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any());
+        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any());
         var failing = adult(t);
         var f = ok(post(failing, "conclude", body(modality(o, 10)), c), 201);
         assertThat(f.get("inviteStatus").asText()).isEqualTo("FAILED");
@@ -442,7 +442,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         assertThat(guardians).hasSize(2).allSatisfy(m -> assertThat(m.get("subject")).isEqualTo("Boas-vindas à " + unit));
 
         // falha no envio do convite: nenhuma boas-vindas e a matrícula fica
-        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any());
+        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any());
         var failing = adult(t);
         ok(post(failing, "conclude", body(modality(o, 10)), c), 201);
         assertThat(count("select count(*) from email_message where template = 'WELCOME'")).isEqualTo(3);

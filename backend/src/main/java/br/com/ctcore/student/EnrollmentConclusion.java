@@ -262,7 +262,7 @@ public class EnrollmentConclusion {
             throw StudentRegistration.exists(ErrorCode.STUDENT_CPF_EXISTS,
                     transactions.execute(() -> students.byCpf(who.organizationId(), clean.cpf())).orElseThrow(() -> e));
         }
-        guardians.send(guardianMails);
+        guardians.send(who.organizationId(), guardianMails);
         return afterCommit(who, done.studentId(), done, mail, seen[0]);
     }
 
@@ -294,7 +294,7 @@ public class EnrollmentConclusion {
             return done;
         }
         try {
-            invites.sendInvite(mail[0], mail[1]);
+            invites.sendInvite(who.organizationId(), mail[0], mail[1]);
             welcome.send(who.organizationId(), studentId, student.name(), unitName, false, mail[0]);
             return new Concluded(studentId, done.enrollment(), done.summary(), done.termPending(), "SENT", done.charges());
         } catch (RuntimeException e) { // R8: a matrícula já está gravada; a falha fica no log (sem e-mail nem código)

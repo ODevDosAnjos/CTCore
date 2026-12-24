@@ -391,3 +391,69 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
 async function openCancel(user: ReturnType<typeof userEvent.setup>, row: HTMLElement) {
   await rowAction(user, row, /^Ações do comunicado/, "Cancelar");
 }
+
+describe("Comunicados: aba Envios (RF-COM-04, issue 925)", () => {
+  const email = (over: object = {}) => ({
+    id: "e1", recipient: "ana@ctcore.test", subject: "Recesso de fim de ano", sentAt: "2026-10-20T13:05:00Z", status: "SENT", kind: "ANNOUNCEMENT", read: true, emailProblem: false, ...over,
+  });
+  const rows = [email(), email({ id: "e2", recipient: "carla@ctcore.test", subject: "Nova cobrança", status: "NOT_DELIVERED", kind: "AUTOMATIC", read: null, emailProblem: true })];
+  let asked: URLSearchParams[];
+  const open = (path: string, reply: () => Response = () => HttpResponse.json({ items: rows, page: 1, size: 25, total: rows.length })) => {
+    asked = [];
+    const view = setup(undefined, path);
+    server.use(
+      http.get("/api/v1/emails", ({ request }) => {
+        asked.push(new URL(request.url).searchParams);
+        return reply();
+      }),
+    );
+    return view;
+  };
+
+  it("CA3, CA5: a aba fica em ?aba=envios e mostra destinatário, assunto, data, hora, situação, leitura e o selo Com problema", async () => {
+    const user = userEvent.setup();
+    open("/operacao/comunicados?type=GENERAL");
+    await user.click(await screen.findByRole("tab", { name: /^Envios$/i }));
+    expect((await screen.findAllByText("ana@ctcore.test")).length).toBeGreaterThan(0);
+    expect(currentLocation().search).toContain("aba=envios");
+    const sent = tableRow("ana@ctcore.test");
+    for (const text of ["Recesso de fim de ano", "20/10/2026", "10h05", "Enviado", "Lido no portal"]) expect(within(sent).getByText(text)).toBeInTheDocument();
+    const failed = tableRow("carla@ctcore.test");
+    expect(within(failed).getByText("Não entregue")).toBeInTheDocument();
+    expect(within(failed).getByText("Com problema")).toBeInTheDocument();
+    expect(within(failed).getByText("—")).toBeInTheDocument();
+    // O filtro da lista de comunicados não passa para os e-mails.
+    expect(asked.at(-1)!.toString()).toBe("page=1&size=25");
+  });
+
+  it("CA4: busca e situação vão ao endereço com prefixo e à consulta; sem resultado, Limpar volta e continua na aba", async () => {
+    const user = userEvent.setup();
+    open("/operacao/comunicados?aba=envios&envios.q=zz&envios.status=NOT_DELIVERED", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0 }));
+    expect(await screen.findByText(/^Nenhum e-mail encontrado$/i)).toBeInTheDocument();
+    expect(asked.at(-1)!.get("q")).toBe("zz");
+    expect(asked.at(-1)!.get("status")).toBe("NOT_DELIVERED");
+    await user.click(screen.getByRole("button", { name: /^Limpar Filtros$/i }));
+    await waitFor(() => expect(currentLocation().search).toBe("?aba=envios"));
+  });
+
+  it("CA10: vazio, erro, sem permissão e axe a 360 px nos dois temas", async () => {
+    const empty = open("/operacao/comunicados?aba=envios", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0 }));
+    expect(await screen.findByText(/^Nenhum e-mail enviado$/i)).toBeInTheDocument();
+    empty.unmount();
+    const broken = open("/operacao/comunicados?aba=envios", () => failure(500, "X"));
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
+    broken.unmount();
+    const denied = open("/operacao/comunicados?aba=envios", () => failure(403, "FORBIDDEN"));
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
+    denied.unmount();
+    for (const dark of [false, true]) {
+      setDevicePrefersDark(dark);
+      setDeviceNarrow(true);
+      window.innerWidth = 360;
+      const { container, unmount } = open("/operacao/comunicados?aba=envios");
+      expect((await screen.findAllByText("Nova cobrança")).length).toBeGreaterThan(0);
+      expect(await axeViolations(container)).toEqual([]);
+      unmount();
+    }
+  });
+});

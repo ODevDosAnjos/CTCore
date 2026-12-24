@@ -12,6 +12,8 @@ export function useListTo(pathname: string): To {
 export function listSearch(search: string): string {
   const p = new URLSearchParams(search);
   for (const k of PANEL_PARAMS) p.delete(k);
+  // Filtros da aba Envios da ficha (RF-COM-04) são prefixados e não voltam para a lista.
+  for (const k of [...p.keys()]) if (k.startsWith("envios.")) p.delete(k);
   const qs = p.toString();
   return qs ? `?${qs}` : "";
 }

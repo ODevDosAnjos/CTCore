@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -8,6 +8,11 @@ import { Banner } from "@/components/ui/banner";
 
 import { PageHeader } from "@/components/ui/page-header";
 import { ListPage } from "@/components/query/ListPage";
+import { ListTabs } from "@/components/query/ListTabs";
+import { useTabParam } from "@/components/ui/useTabParam";
+import { useSession } from "@/features/auth/SessionProvider";
+import { EmailList } from "@/features/emails/EmailList";
+import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { RowMenu } from "@/components/query/RowMenu";
 import { RowCard } from "@/components/query/RowCard";
 import type { Column } from "@/components/query/DataTable";
@@ -73,7 +78,7 @@ function Card({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: Announce
   );
 }
 
-function Content() {
+function Content({ tabs }: { tabs: ReactNode }) {
   const { t } = useTranslation();
   const cells = useCells();
   const [cancelling, setCancelling] = useState<AnnouncementItem | null>(null);
@@ -138,6 +143,7 @@ function Content() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("announcements.title")} subtitle={subtitle} />
+      {tabs}
       {full && unitName && <Banner tone="warn">{t("announcements.limitBanner", { unit: unitName, limit })}</Banner>}
       <ListPage
         cacheKey="announcements"
@@ -162,5 +168,21 @@ function Content() {
 
 // RF-COM-01: lista de comunicados da gestão; a barreira de dados é o servidor (403 vira "sem permissão" na lista).
 export function AnnouncementsPage() {
-  return <Content />;
+  const { t } = useTranslation();
+  const { state } = useSession();
+  const role = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId)?.role : undefined;
+  const permissions = useOptionalPermissions()?.permissions;
+  // RF-COM-04: a aba Envios é só do Coordenador e do Administrador com a permissão de comunicados; o servidor confere.
+  const canSee = (role === "COORDINATOR" || role === "ADMINISTRATOR") && !!permissions && permissions.ANNOUNCEMENTS !== "NONE";
+  const ids = canSee ? ["comunicados", "envios"] : ["comunicados"];
+  const [tab, setTab] = useTabParam(ids);
+  const tabs = <ListTabs label={t("announcements.tabsLabel")} active={tab} onSelect={setTab} tabs={ids.map((id) => ({ id, label: t(`announcements.tabs.${id}`) }))} />;
+  if (tab !== "envios") return <Content tabs={tabs} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader title={t("announcements.title")} />
+      {tabs}
+      <EmailList path="/emails" />
+    </div>
+  );
 }

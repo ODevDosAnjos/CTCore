@@ -1193,7 +1193,7 @@
         "financial": "Financeiro",
         "graduations": "Graduações",
         "guardians": "Responsáveis",
-        "history": "Histórico"
+        "history": "Histórico", "emails": "Envios"
       },
       "notFound": "Aluno não encontrado.",
       "notFoundText": "Este aluno não existe ou não está ao seu alcance.",
@@ -5043,7 +5043,22 @@
       }
     }
   },
+  "emails": {
+    "columns": { "recipient": "Destinatário", "subject": "Assunto", "date": "Data", "time": "Hora", "status": "Situação", "read": "Portal" },
+    "status": { "SENT": "Enviado", "NOT_DELIVERED": "Não entregue" },
+    "kindLabel": "Tipo",
+    "kind": { "ANNOUNCEMENT": "Comunicado", "AUTOMATIC": "Automático" },
+    "emailProblem": "Com problema",
+    "read": "Lido no portal",
+    "search": "Buscar por e-mail",
+    "emptyTitle": "Nenhum E-mail Enviado",
+    "emptyText": "Os e-mails que o sistema enviar aparecem aqui.",
+    "noResultTitle": "Nenhum E-mail Encontrado",
+    "noResultText": "Ajuste a busca ou os filtros."
+  },
   "announcements": {
+    "tabsLabel": "Seções de Comunicados",
+    "tabs": { "comunicados": "Comunicados", "envios": "Envios" },
     "title": "Comunicados",
     "subtitleUsed": "{{used}} de {{limit}} enviados hoje",
     "limitBanner": "Limite de {{limit}} comunicados hoje. Cancele um agendado de hoje ou envie amanhã.",
