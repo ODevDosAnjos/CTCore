@@ -12,8 +12,8 @@ async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 }
 
-// RF-ORG-02: o Coordenador vê a lista e, pela unidade aberta, ajusta o nome curto uma vez (D3 da #484); o Administrador de uma unidade só cai direto nela (#746).
-test("@critical configurações das unidades: Coordenador abre pela lista e ajusta, Administrador cai direto na dele", async ({ page }) => {
+// RF-ORG-02: o Coordenador vê a lista e, abre a unidade, sem nome curto (issue 921); o Administrador de uma unidade só cai direto nela (#746).
+test("@critical configurações das unidades: Coordenador abre pela lista, Administrador cai direto na dele", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu Principal" });
@@ -29,12 +29,7 @@ test("@critical configurações das unidades: Coordenador abre pela lista e ajus
   await expect(page).toHaveURL(/\/configuracoes\/unidades\/[\w-]+$/);
   await expect(page.getByRole("heading", { name: "Unidade Centro", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Unidades" })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("button", { name: "Ajustar Nome Curto" }).click();
-  await page.getByLabel("Novo Nome Curto").fill("centro-novo");
-  await page.getByRole("dialog").getByRole("button", { name: "Ajustar" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0); // com a janela ainda fechando, "Novo Nome Curto" e o título dela também casam
-  await expect(page.getByLabel("Nome Curto", { exact: true })).toHaveValue("centro-novo");
-  await expect(page.getByRole("button", { name: "Ajustar Nome Curto" })).toHaveCount(0);
+  await expect(page.getByLabel("Nome Curto")).toHaveCount(0);
 
   await page.evaluate('fetch("/api/v1/auth/logout", { method: "POST" })');
   await page.goto("/entrar");

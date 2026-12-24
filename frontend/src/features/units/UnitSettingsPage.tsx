@@ -17,25 +17,22 @@ import { useEditConflict } from "@/lib/useEditConflict";
 import { hrefOf } from "@/routes";
 import { ALL, useUnitScope } from "./UnitScopeProvider";
 import { UnitDataTab } from "./UnitDataTab";
-import { UnitLinksTab } from "./UnitLinksTab";
+import { UnitModalitiesSection } from "./UnitModalitiesSection";
 import { UnitPaymentsTab } from "./UnitPaymentsTab";
 import { UnitRemindersTab } from "./UnitRemindersTab";
+import { UnitRequestsCard } from "./UnitRequestsCard";
 import { UnitTeacherTab } from "./UnitTeacherTab";
-import { OrganizationRulesCard } from "./OrganizationRulesCard";
-import { useSession } from "@/features/auth/SessionProvider";
-import { useOrganization } from "@/features/organization/useOrganization";
 import { EMAIL, REMINDER_MAX, coordinate, hoursText, isReminderDay, toBody, toDraft, type Draft, type Problems, type ReminderDayKey } from "./unitDraft";
 import { ABOUT_MAX, isWebLink, openingHoursProblems } from "@/features/organization/publicData";
-import { ONLINE_KEYS, PORTAL_REQUEST_KEYS, TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
+import { ONLINE_KEYS, PORTAL_REQUEST_KEYS, VISIBLE_TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
 
-const TABS = ["data", "payments", "reminders", "links", "teacher"] as const;
+const TABS = ["data", "modalities", "payments", "rules"] as const;
 type TabId = (typeof TABS)[number];
 
-// Aba de cada erro do servidor; o que não é de Cobrança, Lembretes nem Divulgação (nome, endereço, contatos...) é da aba Dados.
+// Aba de cada erro do servidor; o que não é de Recebimento nem de Regras (nome, endereço, contatos...) é da aba Dados.
 const tabOfServerField = (field: string): TabId => {
   if (/^settings\.(dueDay|enrollmentFee|pixKey|onlineMethods|pixKeyFallbackEnabled)/.test(field)) return "payments";
-  if (field.startsWith("settings.reminder")) return "reminders";
-  return /^settings\.(directoryEnabled|trialLi|selfRegistrationLinkEnabled|portalRequests)/.test(field) ? "links" : "data";
+  return /^settings\.(reminders|portalRequests|teacherPermissions)/.test(field) ? "rules" : "data";
 };
 
 function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useUnitDetail> }) {
@@ -54,11 +51,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof Draft>(k: K) => (v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
-  // Issue 635 (D1): regras da organização lidas uma vez por abertura, sem cópia na unidade; o link de alterar é só do Coordenador.
-  const organization = useOrganization();
-  const { state: sessionState } = useSession();
-  const session = sessionState.status === "ready" ? sessionState.session : undefined;
-  const coordinator = session?.links.find((l) => l.id === session.activeLinkId)?.role === "COORDINATOR";
 
   const lat = coordinate(d.latitude);
   const lon = coordinate(d.longitude);
@@ -90,8 +82,8 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   for (const { index, problem } of openingHoursProblems(d.hours)) problems[`openingHours[${index}]`] ??= t(`unitSettings.hours.problems.${problem}`);
   const dirty = JSON.stringify(d) !== JSON.stringify(base);
   const blocked = Object.values(problems).some(Boolean);
-  // Abas com erro: o que foi digitado (dias de vencimento são de Cobrança, os dos lembretes são de Lembretes, o resto é de Dados) e o que o servidor recusou.
-  const tabOfProblem = (key: string): TabId => (key.startsWith("reminders.") ? "reminders" : key === "dueDay" || key === "onlineMethods" ? "payments" : "data");
+  // Abas com erro: o que foi digitado (vencimento e meios online são de Recebimento, lembretes são de Regras, o resto é de Dados) e o que o servidor recusou.
+  const tabOfProblem = (key: string): TabId => (key.startsWith("reminders.") ? "rules" : key === "dueDay" || key === "onlineMethods" ? "payments" : "data");
   const localErrors = new Set(Object.entries(problems).flatMap(([k, v]): TabId[] => (v ? [tabOfProblem(k)] : [])));
   const withError = new Set<TabId>([...localErrors, ...Object.keys(errors).map(tabOfServerField)]);
 
@@ -170,10 +162,7 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
         c.reminders[k].days,
         text,
       ]),
-      ...TEACHER_KEYS.map((k): [string, unknown, unknown, (v: unknown) => string] => [t(`unitSettings.teacher.${k}`), d.teacher[k], c.teacher[k], text]),
-      [t("unitSettings.trialLink"), d.trialLinkEnabled, c.trialLinkEnabled, text],
-      [t("unitSettings.selfRegistrationLink"), d.selfRegistrationLinkEnabled, c.selfRegistrationLinkEnabled, text],
-      [t("unitSettings.links.trialLimit"), d.trialLimit, c.trialLimit, text],
+      ...VISIBLE_TEACHER_KEYS.map((k): [string, unknown, unknown, (v: unknown) => string] => [t(`unitSettings.teacher.${k}`), d.teacher[k], c.teacher[k], text]),
       ...PORTAL_REQUEST_KEYS.map((k): [string, unknown, unknown, (v: unknown) => string] => [
         t(`unitSettings.links.portalRequests.conflict.${k}`),
         d.portalRequests[k],
@@ -205,6 +194,7 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   const tabs = (
     [
       { id: "data", content: <UnitDataTab {...shared} detail={detail} photos={api.photos} /> },
+      { id: "modalities", content: <UnitModalitiesSection unitId={detail.id} unitName={detail.name} /> },
       {
         id: "payments",
         content: (
@@ -214,22 +204,18 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
           />
         ),
       },
-      { id: "reminders", content: <UnitRemindersTab {...shared} /> },
-      { id: "links", content: <UnitLinksTab d={d} set={set} errors={errors} /> },
-      { id: "teacher", content: <UnitTeacherTab d={d} set={set} unitName={detail.name} /> },
+      {
+        id: "rules",
+        content: (
+          <div className="flex flex-col gap-4">
+            <UnitRemindersTab {...shared} />
+            <UnitRequestsCard d={d} set={set} />
+            <UnitTeacherTab d={d} set={set} unitId={detail.id} />
+          </div>
+        ),
+      },
     ] as const
-  ).map((item) => ({
-    id: item.id,
-    // Issue 635: cada aba termina com as regras da organização que valem para ela.
-    content: (
-      <div className="flex flex-col gap-4">
-        {item.content}
-        <OrganizationRulesCard tab={item.id} unitId={detail.id} state={organization} coordinator={coordinator} />
-      </div>
-    ),
-    label: t(`unitSettings.tabs.${item.id}`),
-    badge: flag(item.id),
-  }));
+  ).map((item) => ({ id: item.id, content: item.content, label: t(`unitSettings.tabs.${item.id}`), badge: flag(item.id) }));
 
   return (
     <>
@@ -253,14 +239,15 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
         }}
       >
         <Tabs label={t("unitSettings.tabsLabel")} tabs={tabs} value={tab} onValueChange={setTab} />
-        <div className="sticky bottom-14 z-20 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t bg-background px-4 py-3 md:bottom-0">
+        {/* Na aba Modalidades cada caixa já grava: o rodapé só aparece se outra aba deixou alteração pendente (D7). */}
+        {(tab !== "modalities" || dirty) && <div className="sticky bottom-14 z-20 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t bg-background px-4 py-3 md:bottom-0">
           <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={discard}>
             {t("unitSettings.discard")}
           </Button>
           <Button ref={saveButton} type="submit" loading={busy} disabled={blocked || !dirty}>
             {t("unitSettings.save")}
           </Button>
-        </div>
+        </div>}
       </form>
       <EditConflictDialog
         state={conflict.state}

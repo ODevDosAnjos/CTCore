@@ -27,7 +27,7 @@ function Content() {
   const { unitId } = useSelectedUnit();
   // "Configurar" abre a aba Lembretes da unidade escolhida (ou da única ao alcance); sem uma, a lista de Unidades.
   const configId = unitId ?? (scope.units.length === 1 ? scope.units[0]?.id : undefined);
-  const configHref = configId ? `${hrefOf("unitSettings", { id: configId })}?aba=reminders` : hrefOf("units");
+  const configHref = configId ? `${hrefOf("unitSettings", { id: configId })}?aba=rules` : hrefOf("units");
   // A seleção fica na tela e vale entre páginas; trocar de unidade e enviar a zeram.
   const selection = useRowSelection<OverdueCharge>(unitId);
   const [version, setVersion] = useState(0);

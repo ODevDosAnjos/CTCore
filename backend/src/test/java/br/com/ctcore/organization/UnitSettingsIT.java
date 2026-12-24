@@ -46,7 +46,7 @@ class UnitSettingsIT extends UnitBase {
     void reads() throws Exception {
         var a = tenant();
         var unit = get(a, a.unitId(), coordinator(a));
-        assertThat(fieldNames(unit)).containsExactlyInAnyOrder("id", "name", "shortName", "postalCode", "address", "city", "latitude", "longitude",
+        assertThat(fieldNames(unit)).containsExactlyInAnyOrder("id", "name", "postalCode", "address", "city", "latitude", "longitude",
                 "phone", "email", "cnpj", "legalName", "active", "timezone", "settings", "version", "lastChange", "about", "instagram",
                 "openingHours", "coverPhoto", "photos");
         assertThat(unit.path("openingHours").isArray() && unit.path("openingHours").isEmpty()).isTrue();
@@ -115,7 +115,8 @@ class UnitSettingsIT extends UnitBase {
         assertThat(read.path("name").asText()).isEqualTo("Academia Nova");
         assertThat(read.path("phone").asText()).isEqualTo("21999998888");
         assertThat(read.path("cnpj").asText()).isEqualTo("11222333000181");
-        assertThat(read.path("shortName").asText()).isEqualTo(shortBefore);
+        assertThat(read.has("shortName")).isFalse();
+        assertThat(unitRow(a.unitId()).get("short_name")).isEqualTo(shortBefore);
         var rs = read.path("settings");
         assertThat(rs.path("dueDay").asInt()).isEqualTo(12);
         assertThat(rs.has("dueDays")).isFalse();
@@ -168,7 +169,7 @@ class UnitSettingsIT extends UnitBase {
                 Map.entry("settings.portalRequests.classChange", n -> portal(n).remove("classChange")),
                 Map.entry("settings.portalRequests.planChange", n -> portal(n).put("planChange", "sim")),
                 Map.entry("settings.onlineMethods", n -> ((ObjectNode) n.path("settings")).remove("onlineMethods")),
-                Map.entry("settings.onlineMethods", n -> online(n).put("pix", false).put("creditCard", false).put("debitCard", false).put("bankSlip", false).put("automaticDebit", false)),
+                Map.entry("settings.onlineMethods", n -> online(n).put("pix", false).put("creditCard", false).put("debitCard", false).put("bankSlip", false).put("automaticDebit", true)),
                 Map.entry("settings.onlineMethods.pix", n -> online(n).put("pix", "sim")),
                 Map.entry("settings.onlineMethods.bankSlip", n -> online(n).remove("bankSlip")),
                 Map.entry("settings.pixKeyFallbackEnabled", n -> ((ObjectNode) n.path("settings")).put("pixKeyFallbackEnabled", 1)),
@@ -296,6 +297,27 @@ class UnitSettingsIT extends UnitBase {
         unknown.put("postalCode", "99999999");
         assertThat(call(put(a.unitId(), unknown), coordinator(a)).getResponse().getStatus()).isEqualTo(200);
         assertThat(adminJdbc().queryForObject("select latitude from unit where id = ?", Object.class, a.unitId())).isNull();
+    }
+
+    @Test
+    @DisplayName("#921 CA6: o PUT grava o fuso do estado do CEP, ignora o do corpo e audita a mudança")
+    void timezoneFromPostalCode() throws Exception {
+        var a = tenant();
+        var who = coordinator(a);
+        int version = 0;
+        String previous = "America/Sao_Paulo";
+        String[][] cases = {{"69005-000", "America/Manaus"}, {"69900-000", "America/Rio_Branco"}, {"53990-000", "America/Noronha"},
+                {"01001-000", "America/Sao_Paulo"}, {"76801-000", "America/Manaus"}, {null, "America/Sao_Paulo"}};
+        for (String[] c : cases) {
+            var response = call(put(a.unitId(), payload().put("postalCode", c[0]).put("timezone", "Europe/Lisbon")).header("If-Match", "\"" + version + "\""), who).getResponse();
+            assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+            assertThat(body(response).path("timezone").asText()).as(String.valueOf(c[0])).isEqualTo(c[1]);
+            version = body(response).path("version").asInt();
+            if (!c[1].equals(previous)) {
+                assertThat(audit(a, "unit.update")).anySatisfy(row -> assertThat(row.get("a").toString()).contains("\"timezone\": \"" + c[1] + "\""));
+            }
+            previous = c[1];
+        }
     }
 
     @Test

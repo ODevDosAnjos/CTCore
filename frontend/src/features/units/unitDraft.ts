@@ -27,7 +27,7 @@ export type Draft = {
   selfRegistrationLinkEnabled: boolean;
   trialLimit: number;
   portalRequests: Record<PortalRequestKey, boolean>;
-  onlineMethods: Record<OnlineKey, boolean>;
+  onlineMethods: Record<OnlineKey | "automaticDebit", boolean>;
   pixKeyFallbackEnabled: boolean;
   about: string;
   instagram: string;

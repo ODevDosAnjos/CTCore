@@ -134,8 +134,8 @@ describe("OverduePage (RF-COB-06)", () => {
   });
 
   it.each([
-    ["uma unidade escolhida no topo", ["u1", "u2"], "u2", "/configuracoes/unidades/u2?aba=reminders"],
-    ["uma só ao alcance", ["u1"], null, "/configuracoes/unidades/u1?aba=reminders"],
+    ["uma unidade escolhida no topo", ["u1", "u2"], "u2", "/configuracoes/unidades/u2?aba=rules"],
+    ["uma só ao alcance", ["u1"], null, "/configuracoes/unidades/u1?aba=rules"],
     ["\"Todas as unidades\" com duas", ["u1", "u2"], "all", "/configuracoes/unidades"],
   ])("#748 CA6: Configurar com %s", async (_n, ids, chosen, href) => {
     localStorage.clear();

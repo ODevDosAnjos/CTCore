@@ -22,8 +22,6 @@ const session = (role: string): SessionView => ({
 const unit = (over: Partial<UnitSummary> = {}): UnitSummary => ({
   id: "u1",
   name: "Tijuca",
-  shortName: "academia-leao-tijuca",
-  shortNameAdjusted: false,
   city: "Rio de Janeiro/RJ",
   activeStudents: 131,
   administrators: [{ name: "Carla Mendes" }],
@@ -31,11 +29,11 @@ const unit = (over: Partial<UnitSummary> = {}): UnitSummary => ({
   deactivatedAt: null,
   ...over,
 });
-const barra = unit({ id: "u2", name: "Barra", shortName: "academia-leao-barra", activeStudents: 83, administrators: [{ name: "Carla Mendes" }, { name: "Diego Alves" }] });
-const meier = unit({ id: "u3", name: "Méier", shortName: "academia-leao-meier", activeStudents: 0, administrators: [], active: false, deactivatedAt: "2026-06-30T15:00:00Z" });
+const barra = unit({ id: "u2", name: "Barra", activeStudents: 83, administrators: [{ name: "Carla Mendes" }, { name: "Diego Alves" }] });
+const meier = unit({ id: "u3", name: "Méier", activeStudents: 0, administrators: [], active: false, deactivatedAt: "2026-06-30T15:00:00Z" });
 const three = [unit(), barra, meier];
 
-function setup(role: string, read: () => Response | Promise<Response> = () => HttpResponse.json(three), reach: { allUnits: boolean; units: { id: string; name: string; shortName: string }[] } = { allUnits: false, units: [] }) {
+function setup(role: string, read: () => Response | Promise<Response> = () => HttpResponse.json(three), reach: { allUnits: boolean; units: { id: string; name: string }[] } = { allUnits: false, units: [] }) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
@@ -62,7 +60,7 @@ const ready = async () => {
 
 describe("UnitsPage", () => {
   it("RNF-58 CA6: com unidade escolhida no topo abre a configuração dela; em Todas, a lista", async () => {
-    const reach = { allUnits: true, units: [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Barra", shortName: "b" }] };
+    const reach = { allUnits: true, units: [{ id: "u1", name: "Tijuca" }, { id: "u2", name: "Barra" }] };
     localStorage.setItem("ctcore.unitScope.l1", "u2");
     const { unmount } = setup("COORDINATOR", undefined, reach);
     await screen.findByRole("heading", { level: 1, name: /Configurações da unidade|Barra/i });
@@ -74,7 +72,7 @@ describe("UnitsPage", () => {
   });
 
   it("RNF-58: com uma só unidade ao alcance (sem Todas) o Coordenador ainda vê a lista e Nova unidade", async () => {
-    setup("COORDINATOR", undefined, { allUnits: false, units: [{ id: "u1", name: "Tijuca", shortName: "t" }] });
+    setup("COORDINATOR", undefined, { allUnits: false, units: [{ id: "u1", name: "Tijuca" }] });
     await ready();
     expect(screen.getByRole("link", { name: /Nova unidade/ })).toBeInTheDocument();
   });
@@ -84,7 +82,7 @@ describe("UnitsPage", () => {
     await ready();
     expect(screen.queryByText(/^2 ativas · até 10 unidades e 200 usuários por organização · unidades não mudam o preço$/)).not.toBeInTheDocument();
     const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Unidade", "Cidade", "Alunos Ativos", "Administradores", "Situação", "Nome Curto", "Ações"]);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Unidade", "Cidade", "Alunos Ativos", "Administradores", "Situação", "Ações"]);
     const rowOf = (name: string) => within(table).getAllByRole("row").find((r) => r.querySelector("td")?.textContent === name)!;
     const tijuca = rowOf("Tijuca");
     expect(within(tijuca).getByText("Rio de Janeiro/RJ")).toBeInTheDocument();

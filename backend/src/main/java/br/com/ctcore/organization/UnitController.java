@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,8 +27,6 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/v1/units")
 class UnitController {
-    record ShortNameRequest(String shortName) {}
-
     private final UnitList units;
     private final UnitCreation creation;
     private final UnitSettings settings;
@@ -110,12 +107,6 @@ class UnitController {
     @ResponseStatus(HttpStatus.CREATED)
     UnitCreation.Result create(@AuthenticationPrincipal AccountPrincipal who, @RequestBody NewUnit body, HttpServletRequest request) {
         return creation.create(who, body, request.getRemoteAddr());
-    }
-
-    @PatchMapping("/{id}/short-name")
-    UnitSummary adjustShortName(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ShortNameRequest body,
-            HttpServletRequest request) {
-        return units.adjustShortName(who, id, body.shortName(), request.getRemoteAddr());
     }
 
     @GetMapping("/{id}/deactivation-check")

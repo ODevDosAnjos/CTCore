@@ -69,7 +69,8 @@ public record UnitUpdate(String name, String postalCode, String address, String 
             var checked = new OnlineMethodSwitches(PortalRequestSwitches.bool(path + ".pix", o.pix()), PortalRequestSwitches.bool(path + ".creditCard", o.creditCard()),
                     PortalRequestSwitches.bool(path + ".debitCard", o.debitCard()), PortalRequestSwitches.bool(path + ".bankSlip", o.bankSlip()),
                     PortalRequestSwitches.bool(path + ".automaticDebit", o.automaticDebit()));
-            if (java.util.stream.Stream.of(checked.pix(), checked.creditCard(), checked.debitCard(), checked.bankSlip(), checked.automaticDebit()).noneMatch(Boolean.TRUE::equals)) {
+            // #921 (D4): o débito automático não aparece na tela (issue 103), então não conta como meio ligado.
+            if (java.util.stream.Stream.of(checked.pix(), checked.creditCard(), checked.debitCard(), checked.bankSlip()).noneMatch(Boolean.TRUE::equals)) {
                 throw new ApiValidationException(path, "mantenha ao menos um meio ligado");
             }
             return checked;

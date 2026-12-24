@@ -89,7 +89,7 @@ describe("PermissionsTablePage", () => {
       [/^Alunos: contatos e emerg/i, contacts],
     ] as const) {
       const link = within(cells(name)[2]).getByRole("link", { name: text });
-      expect(link).toHaveAttribute("href", `/configuracoes/unidades/${id}?aba=teacher`);
+      expect(link).toHaveAttribute("href", `/configuracoes/unidades/${id}?aba=rules`);
     }
     expect(within(cells(/^Agenda: ver/i)[2]).queryByRole("link")).toBeNull();
   });
@@ -99,7 +99,7 @@ describe("PermissionsTablePage", () => {
     await ready();
     expect(screen.queryByText(/● pode/)).toBeNull();
     expect(screen.queryByText("Voltar aos usuários")).toBeNull();
-    expect(screen.getByRole("link", { name: /^Voltar à Unidade$/i })).toHaveAttribute("href", "/configuracoes/unidades/u1?aba=teacher");
+    expect(screen.getByRole("link", { name: /^Voltar à Unidade$/i })).toHaveAttribute("href", "/configuracoes/unidades/u1?aba=rules");
     expect(screen.getByText("Unidade aberta: Unidade Centro")).toBeInTheDocument();
   });
 
@@ -107,7 +107,7 @@ describe("PermissionsTablePage", () => {
   it.each(["/configuracoes/usuarios/permissoes", "/configuracoes/unidade/permissoes"])("o endereço antigo %s leva à tabela", async (path) => {
     setup("COORDINATOR", path, [{ id: "u1" }, { id: "u2" }]);
     await ready();
-    expect(screen.getByRole("link", { name: /^Voltar à Unidade$/i })).toHaveAttribute("href", "/configuracoes/unidades/u1?aba=teacher");
+    expect(screen.getByRole("link", { name: /^Voltar à Unidade$/i })).toHaveAttribute("href", "/configuracoes/unidades/u1?aba=rules");
   });
 
   it("CA8: carregando enquanto lê a unidade", async () => {

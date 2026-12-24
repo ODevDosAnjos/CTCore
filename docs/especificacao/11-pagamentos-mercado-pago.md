@@ -52,7 +52,7 @@ Receber online, direto na conta do Mercado Pago de cada unidade, com baixa autom
 
 ## Requisitos
 
-- **RF-PAG-01.** Configurações › Unidades › [unidade] › Cobrança: conexão, uma chave por meio online (RN-PAG-04a), chave Pix e a chave "Aceitar Pix na chave quando o pagamento online estiver fora" (RN-PAG-17a).
+- **RF-PAG-01.** Configurações › Unidades › [unidade] › Recebimento: conexão, uma chave por meio online (RN-PAG-04a), chave Pix e a chave "Aceitar Pix na chave quando o pagamento online estiver fora" (RN-PAG-17a).
 - **RF-PAG-02.** Janela de pagamento no portal: cobrança(s) escolhida(s), total a pagar (um só, igual em todos os meios, RN-PAG-05), escolha do meio, quem processa ("Pagamento processado pelo Mercado Pago").
 - **RF-PAG-03.** Pix: QR Code, copia e cola, contador de validade, "Gerar novo".
 - **RF-PAG-04.** Cartão: formulário seguro do Mercado Pago, resposta na hora. Recusado: "Nada foi cobrado. A mensalidade continua em aberto." com "Tentar outro cartão", "Pagar com Pix" e "Pagar depois".
