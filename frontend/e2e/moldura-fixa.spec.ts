@@ -116,7 +116,7 @@ test("@critical troca de vínculo leva ao Início do vínculo novo e lê as perm
   await page.getByRole("button", { name: /Academia Beta Gestão/ }).click();
   await expect(page).toHaveURL((u) => u.pathname === "/");
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
-  expect(reads.n).toBeGreaterThan(base);
+  await expect.poll(() => reads.n).toBeGreaterThan(base);
 });
 
 test.describe("a 360 px", () => {
