@@ -16,10 +16,18 @@ async function login(page: Page, email: string) {
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
+  // #736: navegar antes de o login terminar cancela o pedido; o limite é o do teste.
+  await page.waitForURL((url) => url.pathname !== "/entrar");
+}
+// #736: a tela só mostra o que veio de GET /portal/info; espera essa resposta, não um prazo curto.
+async function waitInfo(page: Page, action: () => Promise<unknown>) {
+  const info = page.waitForResponse((response) => response.request().method() === "GET" && new URL(response.url()).pathname === "/api/v1/portal/info");
+  await action();
+  await info;
 }
 // Meus dados é a aba de Minha conta (RF-POR-07), aberta pelo endereço; a moldura do portal continua em volta.
 async function openTab(page: Page) {
-  await page.goto("/conta?aba=meus-dados");
+  await waitInfo(page, () => page.goto("/conta?aba=meus-dados"));
   await expect(page.getByRole("tab", { name: "Meus Dados", selected: true })).toBeVisible();
   await expect(page.locator("header nav a, nav[aria-label=\"Portal, abas\"] a").first()).toBeAttached();
 }
@@ -47,11 +55,11 @@ for (const [width, height] of [
         await page.getByRole("button", { name: width < 640 ? "Editar" : "Editar Contato", exact: true }).click();
         const dialog = page.getByRole("dialog", { name: "Editar Contato" });
         await dialog.getByLabel("Logradouro").fill("Rua das Flores");
-        await dialog.getByRole("button", { name: "Salvar" }).click();
+        await waitInfo(page, () => dialog.getByRole("button", { name: "Salvar" }).click());
         await expect(dialog).toBeHidden();
         await expect(page.getByText(/Rua das Flores, 2/)).toBeVisible();
 
-        await page.getByRole("group", { name: "Aluno" }).getByRole("button", { name: "Filho Fictício Dois" }).click();
+        await waitInfo(page, () => page.getByRole("group", { name: "Aluno" }).getByRole("button", { name: "Filho Fictício Dois" }).click());
         await expect(page).toHaveURL(new RegExp(`aluno=${CHILD_TWO}`));
         await expect(page).toHaveURL(/aba=meus-dados/);
         await expect(page.locator(width < 640 ? "span.font-medium" : "dd", { hasText: "Filho Fictício Dois" })).toBeVisible();
@@ -59,11 +67,11 @@ for (const [width, height] of [
         // Celular: Termos fica atrás da linha do menu.
         if (width < 640) await page.getByRole("button", { name: "Termos e Uso de Imagem" }).click();
         await expect(page.getByText("Não Autorizado")).toBeVisible();
-        await page.getByRole("button", { name: "Conceder", exact: true }).click();
+        await waitInfo(page, () => page.getByRole("button", { name: "Conceder", exact: true }).click());
         await expect(page.getByText(/^Autorizado em/)).toBeVisible();
         await page.getByRole("button", { name: "Revogar", exact: true }).click();
         const revoke = page.getByRole("dialog", { name: "Revogar Uso de Imagem" });
-        await revoke.getByRole("button", { name: "Sim, revogar", exact: true }).click();
+        await waitInfo(page, () => revoke.getByRole("button", { name: "Sim, revogar", exact: true }).click());
         await expect(revoke).toBeHidden();
         await expect(page.getByText("Não Autorizado")).toBeVisible();
 
@@ -77,7 +85,7 @@ for (const [width, height] of [
 
     test("@critical o endereço antigo leva a Meus dados e mantém o aluno", async ({ page }) => {
       await login(page, "familia@exemplo.com");
-      await page.goto(`/portal/minhas-informacoes?aluno=${CHILD_TWO}`);
+      await waitInfo(page, () => page.goto(`/portal/minhas-informacoes?aluno=${CHILD_TWO}`));
       await expect(page).toHaveURL(new RegExp(`/conta\\?aba=meus-dados&aluno=${CHILD_TWO}$`));
       await expect(page.getByRole("heading", { name: "Dados Pessoais" })).toBeVisible();
       await expect(page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: /^Minhas informações$/i })).toHaveCount(0);
