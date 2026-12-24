@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,11 +37,6 @@ class ChargesIT extends OrganizationBase {
     @Autowired Permissions permissions;
     @Autowired Students students;
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-    }
 
     private Charges charges() {
         return new Charges(jdbc, transactions, permissions, students, Clock.fixed(Instant.parse("2026-10-15T12:00:00Z"), ZoneOffset.UTC));

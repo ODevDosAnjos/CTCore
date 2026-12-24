@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,13 +19,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-MAT-24 (#659, CA16 e CA17): rascunho da matrícula no servidor, com banco real. */
 class EnrollmentDraftIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        truncateCascade(adminJdbc(), "enrollment_draft", "charge", "enrollment_start", "enrollment_modality_class", "enrollment_modality", "enrollment", "student",
-                "plan", "training_class", "teacher", "unit_modality", "organization_modality");
-        adminJdbc().update("delete from account where email like '%@draft.example'");
-    }
 
     private AccountPrincipal as(Tenant t, Role role, UUID... units) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));

@@ -8,7 +8,6 @@ import br.com.ctcore.suggestion.SuggestionBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -21,11 +20,6 @@ class PlatformSuggestionsIT extends SuggestionBase {
 
     static final String URL = "/api/v1/platform/suggestions";
     static final String TEXT = "Texto secreto da sugestão para a equipe";
-
-    @AfterEach
-    void cleanStaff() {
-        adminJdbc().update("delete from platform_staff where account_id in (select id from account where email like 'sug-%@example.com')");
-    }
 
     /** Conta sem vínculo com as duas etapas ativas (senão o portão de 2FA responde 403 no lugar da permissão). */
     private AccountPrincipal noLink() {

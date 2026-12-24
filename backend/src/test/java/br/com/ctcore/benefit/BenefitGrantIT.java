@@ -17,7 +17,6 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,16 +26,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-BEN-02: preview e concessão (409 com benefício na modalidade, validação, perfis, alcance, isolamento, auditoria e concorrência), com banco real. */
 class BenefitGrantIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        for (String table : new String[] {"benefit", "enrollment_modality", "enrollment", "student", "plan", "training_class", "teacher", "unit_modality",
-                "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
-        adminJdbc().update("delete from account where email like 'grant-%@example.com'");
-        cleanLinked("bennot-");
-    }
 
     private record Fx(UUID student, UUID row) {}
 

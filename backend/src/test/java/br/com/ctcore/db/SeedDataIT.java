@@ -39,7 +39,7 @@ public class SeedDataIT extends PostgresIT {
 
     /** Apaga tudo o que o seed cria: truncate em cascata das raízes (também usada pelo SeedLoginIT e pelos ITs de cobrança). */
     public static void cleanAll(JdbcTemplate jdbc) {
-        truncateCascade(jdbc, "organization", "account", "organization_feature", "daily_task_run"); // organization_feature não tem FK (SeedDataIT.order grava org inexistente)
+        truncateAll();
     }
 
     // Os professores do seed referenciam contas: sem apagar, os testes seguintes não conseguem limpar account.
@@ -97,6 +97,15 @@ public class SeedDataIT extends PostgresIT {
         cleanAll(jdbc);
         for (String table : new String[]{"charge_reminder", "charge", "account", "organization", "audit_log"}) {
             assertThat(jdbc.queryForObject("select count(*) from " + table, Integer.class)).as(table).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("#701 CA4: a limpeza total mantém o catálogo gravado pelas migrações")
+    void truncateAllKeepsCatalog() {
+        truncateAll();
+        for (String table : new String[]{"modality", "modality_default_level", "subscription_price"}) {
+            assertThat(count("select count(*) from " + table)).as(table).isPositive();
         }
     }
 

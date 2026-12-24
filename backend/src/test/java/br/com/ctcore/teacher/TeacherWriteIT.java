@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import javax.imageio.ImageIO;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,15 +35,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class TeacherWriteIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @Autowired S3FileStorage storage;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from training_class_assistant");
-        adminJdbc().update("delete from training_class");
-        adminJdbc().update("delete from teacher_modality");
-        adminJdbc().update("delete from teacher_unit");
-        adminJdbc().update("delete from teacher");
-    }
 
     private UUID modality(String name, boolean active, boolean graduation, Tenant t) {
         UUID id = adminJdbc().queryForObject("select id from modality where name = ?", UUID.class, name);

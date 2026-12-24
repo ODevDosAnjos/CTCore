@@ -6,18 +6,12 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 
 /** RN-COM-04, RN-COM-12 (#83, R8, CA10): o texto inicial de cada tipo vem do servidor e é o da plataforma, igual para todas as organizações. */
 class AnnouncementTemplatesIT extends AnnouncementBase {
-    @AfterEach
-    void cleanTexts() {
-        adminJdbc().update("delete from text_model");
-    }
-
     @Test
     @DisplayName("CA3: mesmo com linha em text_model vem o texto da plataforma; Professor lê; Aluno 403; anônimo 401")
     void templates() throws Exception {

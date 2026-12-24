@@ -17,7 +17,6 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,12 +26,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-COB-16: PDF do recibo aberto pelo código, sem sessão, com o que o pagamento gravou. */
 class PaymentReceiptIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from account where email like 'pay-%@example.com'");
-    }
 
     private AccountPrincipal admin(Tenant t) {
         AccountPrincipal p = who(t, Role.ADMINISTRATOR);

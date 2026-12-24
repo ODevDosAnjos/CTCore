@@ -8,18 +8,11 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /** CA1, CA8 (tabelas): permissões do papel de execução e checks da cobrança, do pagamento e do recibo. */
 class BillingSchemaIT extends OrganizationBase {
-    @AfterEach
-    void clean() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from student");
-    }
-
     @Test
     @DisplayName("CA1: o papel de execução não apaga cobrança, pagamento nem recibo, não altera pagamento e recibo, mas altera a situação da cobrança")
     void permissions() throws Exception {

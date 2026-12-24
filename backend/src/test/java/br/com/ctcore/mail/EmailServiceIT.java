@@ -90,7 +90,7 @@ class EmailServiceIT extends PostgresIT {
 
     @BeforeEach
     void setup() {
-        admin.update("delete from email_message");
+        truncateAll();
         metrics = new OperationalMetrics(registry);
         service = new EmailService(jdbc, sender, messages, clock, metrics, 5, BACKOFF);
         job = new EmailRetryJob(service, jdbc, manager, clock);
@@ -100,8 +100,8 @@ class EmailServiceIT extends PostgresIT {
 
     @AfterEach
     void clean() {
+        truncateAll();
         root.detachAppender(logs);
-        admin.update("delete from email_message");
     }
 
     Map<String, Object> row(UUID id) {

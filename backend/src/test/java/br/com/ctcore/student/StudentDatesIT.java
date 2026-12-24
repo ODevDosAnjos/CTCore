@@ -22,7 +22,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,19 +57,6 @@ class StudentDatesIT extends OrganizationBase {
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, timezone) values (?, ?, 'Tokyo', ?, 'Asia/Tokyo')", tokyo, t.orgId(),
                 "t" + tokyo.toString().substring(0, 12));
         doReturn(Instant.parse("2026-06-15T02:30:00Z")).when(clock).instant();
-    }
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        adminJdbc().update("delete from account where email like '%.example'");
     }
 
     private AccountPrincipal coordinator() {

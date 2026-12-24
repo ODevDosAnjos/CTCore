@@ -20,7 +20,6 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,13 +36,6 @@ class DailyReceiptsIT extends OrganizationBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired Permissions permissions;
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from student");
-        adminJdbc().update("delete from account where email like 'day-%@example.com'");
-    }
 
     /** Unidade criada em 2026-10-15 (São Paulo), antes do relógio fixo de 2026-10-20 (#652). */
     @Override

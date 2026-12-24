@@ -32,16 +32,6 @@ class AuditRetentionJobIT extends OrganizationBase {
     final Clock clock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
     final List<UUID> orgs = new ArrayList<>();
 
-    @AfterEach
-    void clean() {
-        adminJdbc().execute("alter table audit_log disable trigger user");
-        try {
-            for (UUID org : orgs) adminJdbc().update("delete from audit_log where organization_id = ?", org);
-        } finally {
-            adminJdbc().execute("alter table audit_log enable trigger user");
-        }
-    }
-
     private Tenant tenantWithOldAudit() {
         var t = tenant();
         orgs.add(t.orgId());

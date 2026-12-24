@@ -13,7 +13,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
@@ -28,12 +27,6 @@ abstract class ReminderBase extends OrganizationBase {
     @Autowired protected EmailService email;
     @Autowired protected SmsSender sms;
     @Autowired protected MessageSource messages;
-
-    @AfterEach
-    void cleanReminders() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from email_message where to_email like 'rem-%' or to_email like 'gen-%'");
-    }
 
     protected ReminderJob job(String instant) {
         return job(instant, sms);

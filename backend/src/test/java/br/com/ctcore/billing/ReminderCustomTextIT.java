@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.integration.Outbox;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,12 +16,6 @@ class ReminderCustomTextIT extends ReminderBase {
     @BeforeEach
     void clearOutbox() {
         outbox.clear();
-    }
-
-    @AfterEach
-    void cleanTexts() {
-        adminJdbc().update("delete from text_model");
-        adminJdbc().update("delete from account where email like 'texts-rem-%'");
     }
 
     private void custom(Tenant t, String key, String subject, String body) {

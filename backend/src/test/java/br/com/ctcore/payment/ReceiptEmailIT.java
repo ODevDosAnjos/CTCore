@@ -33,10 +33,6 @@ class ReceiptEmailIT extends OrganizationBase {
     @AfterEach
     void clean() {
         reset(email);
-        BillingFixtures.clean(adminJdbc());
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from account where email like 'pay-%@example.com'");
-        adminJdbc().update("delete from email_message where template = 'PAYMENT_CONFIRMED'");
     }
 
     private AccountPrincipal admin(Tenant t) {

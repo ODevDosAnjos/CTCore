@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -21,14 +20,6 @@ abstract class NoClassDayBase extends AgendaBase {
     @Autowired ObjectMapper json;
 
     static final String PATH = "/api/v1/no-class-days";
-
-    @AfterEach
-    void cleanAudit() {
-        adminJdbc().execute("alter table audit_log disable trigger user");
-        for (String table : new String[] {"announcement_class", "announcement", "email_message"}) adminJdbc().update("delete from " + table);
-        adminJdbc().update("delete from audit_log where action like 'no_class_day.%' or action like 'announcement.%' or action like 'agenda_event.%' or action = 'lesson.generated'");
-        adminJdbc().execute("alter table audit_log enable trigger user");
-    }
 
     /** O comunicado do dia grava a autora (FK para account): o principal sintético ganha a conta. */
     @Override

@@ -53,6 +53,11 @@ public abstract class OrganizationBase extends PostgresIT {
     @Autowired protected MockMvc mvc;
     @Autowired protected Organizations organizations;
 
+    @org.junit.jupiter.api.AfterEach
+    void cleanDatabase() {
+        truncateAll();
+    }
+
     public record Tenant(UUID orgId, UUID unitId) {}
 
     protected Tenant tenant() {

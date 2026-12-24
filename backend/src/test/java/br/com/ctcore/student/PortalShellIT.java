@@ -6,20 +6,11 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /** RF-POR-01, RN-POR-08, RN-INA-08, RN-INA-09, RN-POR-01: moldura do portal (marca, contador do sino, portal reduzido), com banco real. */
 class PortalShellIT extends PortalTermBase {
-    @AfterEach
-    void cleanShell() {
-        adminJdbc().update("delete from notification");
-        adminJdbc().update("delete from announcement_read");
-        adminJdbc().update("delete from announcement_class");
-        adminJdbc().update("delete from announcement");
-    }
-
     /** Matrícula na modalidade 0 da unidade, com o aceite do termo já dado (o portão do termo deixa passar). */
     private EnrollmentFixtures.Enrolled enroll(Tenant t, UUID student, String status) {
         var e = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, t.unitId(), status, 0, null);

@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -44,12 +43,6 @@ public abstract class PayableBase extends OrganizationBase {
     }
 
     @Autowired protected ObjectMapper json;
-
-    @AfterEach
-    protected void cleanPayables() {
-        adminJdbc().update("delete from payable");
-        adminJdbc().update("delete from account where email like 'pay-%@example.com'");
-    }
 
     protected AccountPrincipal staff(Tenant t, Role role, UUID... units) {
         UUID id = UUID.randomUUID();

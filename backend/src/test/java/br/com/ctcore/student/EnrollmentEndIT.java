@@ -18,7 +18,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,17 +30,6 @@ class EnrollmentEndIT extends OrganizationBase {
     @Autowired ObjectMapper json;
 
     record Offer(UUID unit, UUID modality, UUID klass, UUID plan) {}
-
-    @AfterEach
-    void clean() {
-        EnrollmentFixtures.clean(adminJdbc());
-        for (String table : new String[] {"account_invite", "account_session", "password_reset"}) {
-            adminJdbc().update("delete from " + table + " where account_id in (select id from account where email like '%.example')");
-        }
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in (select id from account where email like '%.example'))");
-        adminJdbc().update("delete from account_link where account_id in (select id from account where email like '%.example')");
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private AccountPrincipal principal(Tenant t, Role role, UUID... units) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));
