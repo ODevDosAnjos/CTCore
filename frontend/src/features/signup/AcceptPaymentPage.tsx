@@ -124,7 +124,7 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
       }
     } catch (err) {
       setKey(crypto.randomUUID());
-      setError(err instanceof ApiError && err.status === 503 ? t("signup.payment.unavailable") : <ActionError plain error={err} />);
+      setError(err instanceof ApiError && err.code === "PAYMENT_UNAVAILABLE" ? t("signup.payment.unavailable") : <ActionError plain error={err} />);
     } finally {
       setBusy(false);
     }

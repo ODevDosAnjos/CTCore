@@ -37,7 +37,7 @@ function ConnectDialog({ connect, onClose }: { connect: (nickname: string) => Pr
     } catch (err) {
       const field = err instanceof ApiError ? err.fields.find((f) => f.field === "nickname") : undefined;
       if (field) setError(field.message);
-      else toast.error(err instanceof ApiError && err.status === 503 ? t("unitSettings.connectUnavailable") : <ActionError plain error={err} />);
+      else toast.error(err instanceof ApiError && err.code === "PAYMENT_UNAVAILABLE" ? t("unitSettings.connectUnavailable") : <ActionError plain error={err} />);
       setBusy(false);
     }
   }
@@ -88,7 +88,7 @@ export function PaymentAccountsTab() {
       await work();
       toast.success(t(done));
     } catch (e) {
-      toast.error(e instanceof ApiError && e.status === 503 ? t("unitSettings.connectUnavailable") : <ActionError plain error={e} />);
+      toast.error(e instanceof ApiError && e.code === "PAYMENT_UNAVAILABLE" ? t("unitSettings.connectUnavailable") : <ActionError plain error={e} />);
     } finally {
       setBusy(undefined);
     }

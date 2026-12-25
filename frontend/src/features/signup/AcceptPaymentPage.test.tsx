@@ -139,6 +139,16 @@ describe("AcceptPaymentPage (RF-CAD-03)", () => {
     expect(await screen.findByText(/O pagamento está indisponível agora/)).toBeInTheDocument();
   });
 
+  it("CA3: 503 sem corpo ao pagar não afirma que nada foi cobrado", async () => {
+    server.use(http.post("*/public/signup/:id/payment", () => new HttpResponse(null, { status: 503 })));
+    const user = userEvent.setup();
+    open();
+    await accept(user);
+    await user.click(screen.getByRole("button", { name: /^Pagar R\$/ }));
+    expect(await screen.findByText(/não dá para saber se foi salvo/)).toBeInTheDocument();
+    expect(screen.queryByText(/O pagamento está indisponível agora/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ["claro", false],
     ["escuro", true],

@@ -1,7 +1,7 @@
 # 1010 — Erros pelo tamanho do problema, código de rastreio e resolver sem sair da tela
 
 Origem: issue #1010 (RNF-61, RNF-62, RNF-24, R15). Branch: `item/1010-erros-por-tamanho`.
-Tempos: especificar 3 · construir 133
+Tempos: especificar 3 · construir 135 (1 correção) · verificar 48 (regressão 44, 2 rodadas) · entregar 4
 
 ## 1. Objetivo
 
@@ -133,3 +133,79 @@ Desvios da etapa 3:
 - As chaves de tradução dos textos genéricos antigos não foram apagadas; várias são montadas por prefixo.
 - Três suítes rodadas juntas passaram do limite de 10 minutos da ferramenta e foram encerradas; rodaram de novo em grupos menores.
 Arquivos contáveis (código, testes e i18n): 173
+
+### Correção da rodada 1
+
+Causa: `produto`.
+
+- 503 sem corpo mostrava "indisponível, nada foi cobrado" (CA3, D5): pagamento da primeira fatura, pagamento da fatura da assinatura e conta de recebimento (conectar e demais ações) decidem pelo código `PAYMENT_UNAVAILABLE`, não pelo status; sem corpo, `SERVER_DOWN` vai para o `ActionError` — arquivos: `AcceptPaymentPage.tsx`, `InvoicesTab.tsx`, `PaymentAccountsTab.tsx`, `AcceptPaymentPage.test.tsx` (teste novo), `PaymentAccountsTab.test.tsx` (o mock passa a mandar o código, como o servidor) — prova: `npx vitest run` das três telas → 32 passaram; `npm run lint` e `npm run typecheck` → sem erros
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 2026-12-25, estado bfeb5b2a9b5a25192e41e1d28844ac83b6232abb
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | Vitest das telas (384 arquivos, todos passaram): erros de campo seguem como texto no campo; no diff, erro com `fields` não vira `ActionError` |
+| CA2 | PASSOU | `ActionError.test.tsx` (mensagem, "nada foi salvo", 8 caracteres, copiar); no diff, o formulário fica montado nas telas de envio |
+| CA3 | NÃO PASSOU | achado 1: 503 sem corpo em pagamento e conta de recebimento não usa o aviso de "não se sabe se foi salvo" |
+| CA4 | PASSOU | Vitest das telas; visual `cobrancas-erro`, `novidades-sugestoes-erro` e `alunos-cadastro-rapido-erro` sem diferença |
+| CA5 | PASSOU | `states.test.tsx` e testes de tela; visual `sem-acesso` e `pagina-nao-encontrada`; no diff, "Voltar à lista" ou "Ir ao Início" nas telas de não encontrado |
+| CA6 | PASSOU | `SystemGate.test.tsx` e `e2e:full -- erros-sistema` (5 passaram) |
+| CA7 | PASSOU | `SystemGate.test.tsx`, e2e de servidor fora, `api.test.ts` |
+| CA8 | PASSOU | `SystemGate.test.tsx` (sem internet e carteirinha) |
+| CA9 | PASSOU | `api.test.ts`; `queryClient` com `retry: false` |
+| CA10 | PASSOU | `ClientErrorIT` 2 de 2; `mvnw test` 245 de 245 (inclui o contrato) |
+| CA11 | PASSOU | `catalog.test.ts` |
+| CA12 | PASSOU | `ActionError.test.tsx`; mensagem própria de tela continua valendo (D7) |
+| CA13 | PASSOU | `ActionError.test.tsx`, e2e da vitrine |
+| CA14 | PASSOU | e2e da vitrine (360 px, axe nos dois temas); visual `vitrine` |
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`: sem erros. `npm run test:estrutura`: 981 passaram.
+- `npx vitest run` em três grupos (todas as pastas tocadas, os compartilhados e a raiz): 92 arquivos e 1077 testes; 47 e 419; 245 e 2713; todos passaram.
+- `mvnw test`: 245 passaram. `mvnw verify -Dit.test=ClientErrorIT`: 2 passaram.
+- `npm run e2e:full -- erros-sistema`: 5 passaram. `npm run e2e:full -- agenda.spec alunos.spec assinatura.spec barra-360px portal-pagamento sessao-unica`: 42 passaram.
+- `npm run test:visual:docker -- -g "vitrine|sem-acesso|sistema|pagina-nao-encontrada|-erro" --workers=2` (sem `--update-snapshots`): 33 passaram, nenhuma diferença (`vitrine`, `vitrine-avisos`, `sem-acesso`, `sistema-servidor-fora`, `pagina-nao-encontrada`, `novidades-sugestoes-erro`, `alunos-cadastro-rapido-erro`, `cobrancas-erro` e os demais casos que o filtro pegou).
+
+Instáveis: nenhum.
+
+Achados:
+- obrigatório, código, `frontend/src/features/signup/AcceptPaymentPage.tsx:127`, `features/subscription/InvoicesTab.tsx:46` e `features/organization/PaymentAccountsTab.tsx:40` e `:91` — esperado (CA3, D5, RNF-24): falha por 502, 503 ou 504 sem corpo da API mostra o aviso de que não se sabe se foi salvo, para conferir antes de repetir. Observado: o ramo decide por `status === 503`, e `failure()` em `lib/api.ts` devolve `ApiError(503, "SERVER_DOWN")` para o 503 sem corpo; a tela mostra então "O pagamento está indisponível agora. Nada foi cobrado." (`signup.payment.unavailable`, `subscription.pay.unavailable`) ou "provedor indisponível" (`unitSettings.connectUnavailable`). Evidência: leitura do código nas linhas citadas; 502 e 504 caem no `ActionError`, só o 503 não. Numa cobrança, afirmar que nada foi cobrado sem saber pode levar a pagar duas vezes. Corrigir: decidir pelo código (`err.code === "PAYMENT_UNAVAILABLE"`, ou o código que o servidor manda nessas rotas) em vez do status, deixando `SERVER_DOWN` ir para o `ActionError`; um teste de tela de pagamento com 503 sem corpo.
+- sugestão, código, telas com texto próprio para 429 (entrar, senha, e-mail, exclusão de conta, duas etapas) — a mensagem diz para esperar, mas não traz o "Como resolver" do catálogo (aceito por D7).
+- sugestão, código, `features/students/StudentEditPage.tsx` e `features/teachers/TeacherForm.tsx` (envio de foto) — o texto próprio não distingue falha sem resposta do servidor (desvio já anotado na construção).
+
+### Rodada 2 — OK — 2026-12-25, estado 983e8ec09487d2ed07a731799eb07a0def43b354
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA3 | PASSOU | os quatro ramos decidem pelo código `PAYMENT_UNAVAILABLE` (o mesmo que o servidor lança nessas rotas); 502, 503 e 504 sem corpo caem no `ActionError` ("não dá para saber se foi salvo"); teste novo em `AcceptPaymentPage.test.tsx` passou; busca não achou outro ramo de gravação decidindo por status 50x |
+| CA1, CA2, CA4 a CA14 | PASSOU | mantidos da rodada 1; a correção só toca os ramos acima e a regressão abaixo passou |
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`: sem erros. `npm run test:estrutura`: 45 arquivos, 981 passaram.
+- `npx vitest related <arquivos do item, sem os compartilhados, mais os testes dos compartilhados> --run`: 161 arquivos, 2253 passaram.
+- `mvnw test`: 245 passaram. `mvnw verify -Dit.test=ClientErrorIT`: 2 passaram.
+- `npm run e2e:full -- erros-sistema agenda.spec alunos.spec assinatura.spec barra-360px portal-pagamento sessao-unica cadastro-pagamento organizacao-recebimento`: 50 passaram (o `TypeError` de `AgendaPage` no log é a quebra provocada pelo `erros-sistema`).
+- `npm run test:visual:docker -- -g "vitrine|sem-acesso|sistema|pagina-nao-encontrada|-erro|cadastro-aceite|assinatura|recebimento" --workers=2` (sem `--update-snapshots`): 77 passaram, nenhuma diferença.
+
+Instáveis: nenhum.
+
+Achados:
+- o obrigatório da rodada 1 está corrigido; nenhum obrigatório novo.
+- sugestão, código, `features/subscription/InvoicesTab.tsx` e `features/organization/PaymentAccountsTab.tsx` — o caso "503 sem corpo" só tem teste em `AcceptPaymentPage`.
+- as duas sugestões da rodada 1 continuam valendo.
+
+## Entrega
+
+O que muda: erro de tela passa a ser escolhido pelo tamanho do problema. Falha de sistema (servidor fora, sem internet, tempo esgotado) vira tela cheia com botão de tentar de novo, com a conexão acompanhada pelo `SystemGate`; falha de ação (gravar, enviar, pagar) vira aviso no próprio lugar, com o formulário montado e o código de rastreio (`TraceCode`) para o suporte; o catálogo (`catalog.ts`) dá a causa e o passo de resolução. Leitura (GET) tenta de novo duas vezes com tempo máximo de 20 s. O backend devolve `traceId` no corpo e no cabeçalho `X-Trace-Id` (`ClientErrorController`, rota no `docs/openapi.yaml`).
+
+Como foi verificado: rodada 2 da verificação, OK (estado 983e8ec0). Lint, typecheck, build, testes de estrutura, vitest por grupo de pastas (161 arquivos, 2253 testes), `mvnw test` (245), `ClientErrorIT` (2), e2e `erros-sistema` e telas afetadas (50), visual sem `--update-snapshots` (77 casos sem diferença).
+
+Decisões que quem ler precisa saber:
+- Pagamento e conta de recebimento decidem pelo código `PAYMENT_UNAVAILABLE`, não pelo status HTTP: um 503 sem corpo não diz que nada foi cobrado (correção da rodada 1, CA3).
+- A rota de contrato de erro foi liberada no `OrganizationScopeFilter` para qualquer conta autenticada (plano). Coordenador sem as duas etapas de conexão ainda recebe 403.
+- Textos próprios de tela (429, falha de envio de foto, download de recibo) continuam como estão (D7); só o ramo genérico de cada `catch` passou para `ActionError`.
+- Referências visuais novas: `sistema-servidor-fora` e as da seção "Erros" da vitrine.
+
+Limitações: o aviso de 429 nas telas de entrada e senha não traz o "Como resolver" do catálogo. O `StudentEditPage` e o `TeacherForm` não distinguem falha sem resposta na foto. As chaves antigas de texto genérico não foram apagadas (várias são montadas por prefixo).

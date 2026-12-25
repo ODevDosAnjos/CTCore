@@ -41,9 +41,9 @@ export function InvoicesTab() {
       });
       if (started.checkoutUrl) goToCheckout(started.checkoutUrl, navigate);
     } catch (err) {
-      const code = err instanceof ApiError ? err.status : 0;
-      if (code === 409) reload();
-      else setError(code === 503 ? t("subscription.pay.unavailable") : <ActionError plain error={err} />);
+      const { status, code } = err instanceof ApiError ? err : { status: 0, code: "" };
+      if (status === 409) reload();
+      else setError(code === "PAYMENT_UNAVAILABLE" ? t("subscription.pay.unavailable") : <ActionError plain error={err} />);
     } finally {
       setBusy(undefined);
     }

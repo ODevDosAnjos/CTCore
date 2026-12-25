@@ -81,7 +81,7 @@ describe("PaymentAccountsTab (RF-PAG-01)", () => {
 
   it("CA6: provedor desligado avisa e nada aparece na lista", async () => {
     await login();
-    server.use(http.post("/api/v1/payment-accounts", () => new HttpResponse(null, { status: 503 })));
+    server.use(http.post("/api/v1/payment-accounts", () => HttpResponse.json({ code: "PAYMENT_UNAVAILABLE" }, { status: 503 })));
     const user = userEvent.setup();
     show();
     await screen.findByRole("heading", { name: "Nenhuma Conta Conectada" });
