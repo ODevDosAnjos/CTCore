@@ -64,6 +64,8 @@ describe("InvoicesTab", () => {
     server.use(http.get("/api/v1/subscription/payments/t1", () => HttpResponse.json({ status: "APPROVED", result: "PAID", boleto: null, checkoutUrl: null, expiresAt: null })));
     setup("COORDINATOR", at + "&pagamento=t1&resultado=sucesso");
     expect(await screen.findByText(/Fatura paga/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getAllByRole("button", { name: "Fechar" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("CA10: o recibo mostra a composição e Imprimir chama a impressão do navegador", async () => {
@@ -77,6 +79,8 @@ describe("InvoicesTab", () => {
     expect(within(dialog).getByText("Pix")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Imprimir" }));
     expect(print).toHaveBeenCalledOnce();
+    await user.click(within(dialog).getAllByRole("button", { name: "Fechar" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     print.mockRestore();
   });
 

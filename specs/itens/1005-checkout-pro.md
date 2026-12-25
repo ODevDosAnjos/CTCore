@@ -2,7 +2,7 @@
 
 Origem: issue #1005 (decisão do dono de 19/12/2026). Branch: `item/1005-checkout-pro`.
 
-Tempos: especificar 4 · construir 297 (2 rodadas de correção) · verificar 134 (regressão 121; 3 rodadas) · entregar 4
+Tempos: especificar 4 · construir 300 (3 rodadas de correção) · verificar 159 (regressão 145; 4 rodadas) · entregar 4
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -289,6 +289,13 @@ Causa: produto. CI do PR #1122 (estado 2941f919). CI pegou o que o local não pe
 - `status-tone.test.ts` — arquivo: `components/ui/status-tone.ts` (`DISPUTED` em atenção, `CHARGED_BACK` em erro) — prova: `npx vitest run src/components/ui/status-tone` → 2 de 2; `npm run lint` e `npm run typecheck` passaram.
 - `image-backend` (`dependency:go-offline`) e a publicação da Vercel (limite diário do plano): infraestrutura, sem mudança no código.
 
+### Correção da entrega (2)
+
+Causa: produto. CI do PR #1122 (estado `6ae677f8`). CI pegou o que o local não pegou: cobertura de 100% de linhas de `src/features/subscription/**` no `test:cov` (96,4%).
+
+- cobertura do front — arquivo: `features/subscription/InvoicesTab.test.tsx` (fecha a janela da volta do pagamento e o recibo; só teste) — prova: `npx vitest run src/features/subscription --coverage --coverage.include='src/features/subscription/**' --coverage.thresholds.lines=100` → 62 de 62, 100% de linhas; `npm run lint` e `npm run typecheck` passaram.
+- `image-backend`: `429 Too Many Requests` do `public.ecr.aws` ao baixar a imagem base: infraestrutura, sem mudança no código.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 2026-12-25, estado 8ac52b41f81ed344995d87b3e66d156a8b223235
@@ -398,15 +405,42 @@ Instáveis:
 
 A `origin/dev` avançou depois do merge com #816, #844 e #854 (configuração do visual, referências de `ficha-aluno-historico` e especificações), sem migração, contrato nem arquivo em comum com o item.
 
+### Rodada 4 — OK — 2026-12-25, estado a34bc36051be92a2a5f145dc18d98f8a3b9f11db
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA16 | PASSOU | mantidos da rodada 3; ITs do item reexecutados (233 de 233) e e2e 37 de 37 |
+| CA17 | PASSOU | `git grep` em `backend/src/main/java`, `frontend/src` e `docs/openapi.yaml` sem resultado |
+| CA18 a CA22 | PASSOU | mantidos da rodada 3; ITs, vitest, e2e e visual reexecutados |
+
+Desde a rodada 3: a correção da entrega (2) muda só `InvoicesTab.test.tsx` (fecha a janela da volta e o recibo, sem enfraquecer asserção) e o merge da base trouxe #816, #844 e #854, sem migração, contrato nem código do item.
+
+Comandos:
+- `mvnw clean test` → 244 de 244.
+- `mvnw verify -Dit.test=...` (ITs criados ou alterados e `SeedDataIT`, em 2 lotes) → 112 e 121 testes, 0 falhas.
+- `npm run lint`, `typecheck`, `build` → passaram; `test:estrutura` → 977 de 977.
+- `vitest run` de `components/ui/status-tone`, `features/{portal,subscription,signup,simulator,charges,units,platform}`, `features/students/enrollment-wizard`, `mocks` e `i18n` → 1418 de 1418. No lugar do `vitest related`: arquivo compartilhado.
+- `vitest run src/features/subscription --coverage` (o que o CI reprovou) → 62 de 62, 100% de linhas (167 de 167).
+- `e2e:full -- pagamento assinatura cadastro-pagamento bloqueio portal-finance cobrancas configuracao-unidade` → 37 de 37.
+- Visual, sem atualizar (`portal-pagamento|cadastro-aceite|configuracoes-assinatura|configuracoes-unidade-pagamentos|cobranca-estornar|simulador`): 60 de 60 → todos os casos do filtro passaram.
+- `numeracao.sh` → passou.
+
+Achados: nenhum obrigatório.
+- sugestão, código, as das rodadas 2 e 3 (mantidas).
+
+Instáveis: nenhum nesta rodada.
+
+A `origin/dev` avançou depois do merge só com o #1083 (um teste de back-end e a especificação dele), sem arquivo em comum com o item.
+
 ## Entrega
 
 Todo pagamento online (mensalidade no portal, fatura da assinatura e primeira fatura do cadastro) passa a ser feito na página do Mercado Pago (Checkout Pro). O ctcore cria a cobrança, redireciona, confirma pelo servidor e mostra o resultado; nenhum dado de cartão é digitado, recebido ou guardado. Boleto e débito automático saem do ctcore (RN-PAG-09, RF-PAG-05 e RF-PAG-07 também saem da especificação). Feito no simulador, sem chave real.
 
-Verificação: rodada 3 `OK` (estado `628492ad68eeb56ea57ec1b9b36294e6acc22271`). `mvnw clean test` 244 de 244; 35 ITs do item e `SeedDataIT` em 2 lotes, 0 falhas; `lint`, `typecheck`, `build`, `test:estrutura` 977 de 977; `vitest run` das pastas tocadas 1417 de 1418 (a falha é instável, ver verificação); e2e do item 37 de 37; visual dos casos das telas do item sem atualizar, 60 de 60.
+Verificação: rodada 4 `OK` (estado `a34bc36051be92a2a5f145dc18d98f8a3b9f11db`). `mvnw clean test` 244 de 244; 35 ITs do item e `SeedDataIT` em 2 lotes, 0 falhas; `lint`, `typecheck`, `build`, `test:estrutura` 977 de 977; `vitest run` das pastas tocadas 1418 de 1418; `vitest run src/features/subscription --coverage` 100% de linhas; e2e do item 37 de 37; visual dos casos das telas do item sem atualizar, 60 de 60.
 
-Correção da entrega: o CI do PR #1122 (estado `2941f919`) reprovou o `ci-gate` por cobertura de 100% de `payment` e `subscription` e pelo teste de tom de situação do front. A correção está nesta entrega (testes do back-end, `PaymentReconciliationTest`, e `status-tone.ts`), verificada na rodada 3.
+Correções da entrega: o CI do PR #1122 reprovou o `ci-gate` duas vezes. Estado `2941f919`: cobertura de 100% de `payment` e `subscription` e o teste de tom de situação do front (correção em `PaymentReconciliationTest` e `status-tone.ts`, verificada na rodada 3). Estado `6ae677f8`: cobertura de 100% de linhas de `src/features/subscription/**` (correção em `InvoicesTab.test.tsx`, só teste, verificada na rodada 4).
 
-Base: `origin/dev` avançou com #816, #844 e #854 (configuração do visual, referências e especificações), sem migração, contrato nem arquivo em comum com o item; o merge com a base fica na branch antes do push e a regressão local não é repetida, conforme a verificação.
+Base: `origin/dev` avançou com #816, #844, #854 e #1083 (configuração do visual, referências, especificações e um teste de back-end), sem migração, contrato nem arquivo em comum com o item; o merge com a base fica na branch antes do push e a regressão local não é repetida, conforme a verificação.
 
 Decisões: as da seção 6 (D1 a D12 e as duas suposições). Nenhuma decisão de produto nova na entrega.
 
