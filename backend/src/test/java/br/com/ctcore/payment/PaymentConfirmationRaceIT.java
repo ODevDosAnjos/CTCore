@@ -26,7 +26,7 @@ class PaymentConfirmationRaceIT extends PaymentOnlineBase {
         try {
             List<Future<Result>> results = new ArrayList<>();
             for (int i = 0; i < 4; i++) {
-                Callable<Result> task = () -> confirmations.apply(t.orgId(), attempt.providerId());
+                Callable<Result> task = () -> confirmations.apply(t.orgId(), attempt.id());
                 results.add(pool.submit(task));
             }
             int applied = 0;

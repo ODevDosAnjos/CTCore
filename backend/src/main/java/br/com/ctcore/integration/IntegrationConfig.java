@@ -29,23 +29,23 @@ public class IntegrationConfig {
     public Outbox outbox(Clock clock) { return new Outbox(clock); }
 
     @Bean
-    public PaymentGateway paymentGateway(IntegrationProperties p) {
-        if (on("payment", p.getPayment())) return new SimulatedPaymentGateway();
+    public PaymentGateway paymentGateway(IntegrationProperties p, Clock clock) {
+        if (on("payment", p.getPayment())) return new SimulatedPaymentGateway(clock);
         return new PaymentGateway() {
             private PaymentCharge off() { throw new IllegalStateException("payment connection is off"); }
             @Override public boolean isEnabled() { return false; }
-            @Override public PaymentCharge createCharge(String k, long a, PaymentMethod m, String card) { return off(); }
+            @Override public PaymentGateway.Checkout createCheckout(String r, long a, java.util.Set<PaymentMethod> m, java.time.Instant e) { off(); return null; }
+            @Override public void cancelCheckout(String id) { off(); }
+            @Override public java.util.List<PaymentCharge> paymentsOf(String reference) { off(); return null; }
             @Override public PaymentCharge consult(String id) { return off(); }
             @Override public PaymentCharge approve(String id) { return off(); }
             @Override public PaymentCharge refuse(String id) { return off(); }
             @Override public PaymentCharge expire(String id) { return off(); }
             @Override public PaymentCharge refund(String id) { return off(); }
             @Override public PaymentCharge dispute(String id) { return off(); }
-            @Override public PaymentCharge refund(String id, long a, String k) { return off(); }
             @Override public PaymentCharge resolveDispute(String id, boolean payerWins) { return off(); }
             @Override public PaymentCharge resendNotice(String id) { return off(); }
             @Override public String connectAccount(java.util.UUID unitId) { off(); return null; }
-            @Override public String saveCard(String cardToken) { off(); return null; }
         };
     }
 

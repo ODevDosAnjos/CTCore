@@ -4,7 +4,6 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.identity.AccountService;
 import br.com.ctcore.identity.ScopedAudit;
-import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.organization.Organizations;
 import br.com.ctcore.organization.ShortName;
 import br.com.ctcore.subscription.Discounts;
@@ -29,8 +28,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 class SignupActivation {
-    /** The approved charge: {@code cardToken} and {@code renew} only exist in the request that charged the card (never stored). */
-    record Paid(UUID chargeId, String method, String gatewayChargeId, LocalDate priceDay, String cardToken, boolean renew) {}
+    /** The approved payment of the attempt {@code chargeId}. */
+    record Paid(UUID chargeId, String method, String gatewayChargeId, LocalDate priceDay) {}
 
     private record Row(String name, String document, String responsible, String email, String phone, String hash, UUID accountId, String city, UUID couponId,
             boolean activated, UUID organizationId) {}
@@ -42,10 +41,9 @@ class SignupActivation {
     private final AccountService accounts;
     private final Subscriptions subscriptions;
     private final ScopedAudit audit;
-    private final PaymentGateway gateway;
 
     SignupActivation(@org.springframework.context.annotation.Lazy JdbcClient jdbc, @org.springframework.context.annotation.Lazy PlatformTransactionManager manager, Clock clock, Organizations organizations,
-            AccountService accounts, Subscriptions subscriptions, ScopedAudit audit, PaymentGateway gateway) {
+            AccountService accounts, Subscriptions subscriptions, ScopedAudit audit) {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(manager);
         this.clock = clock;
@@ -53,7 +51,6 @@ class SignupActivation {
         this.accounts = accounts;
         this.subscriptions = subscriptions;
         this.audit = audit;
-        this.gateway = gateway;
     }
 
     /** {@code paid} nulo: fatura zerada. Devolve o id da organização. */
@@ -105,11 +102,8 @@ class SignupActivation {
         UUID invoice = subscriptions.open(org, coupon, paid == null ? null : paid.priceDay());
         if (paid != null) {
             subscriptions.payFirstInvoice(org, invoice, paid.method(), paid.gatewayChargeId());
-            if (paid.renew() && "CREDIT_CARD".equals(paid.method()) && paid.cardToken() != null) {
-                jdbc.sql("update subscription set card_reference = :c, renew_automatically = true where organization_id = :o").param("c", gateway.saveCard(paid.cardToken()))
-                        .param("o", org).update();
-            }
-            jdbc.sql("update signup_charge set status = 'PAID' where id = :c").param("c", paid.chargeId()).update();
+            jdbc.sql("update signup_charge set status = 'PAID', method = :m, gateway_charge_id = :g where id = :c").param("m", paid.method()).param("g", paid.gatewayChargeId())
+                    .param("c", paid.chargeId()).update();
         }
         jdbc.sql("update signup set activated_at = :now, organization_id = :o, account_id = :a, password_hash = null where id = :id")
                 .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("o", org).param("a", accountId).param("id", signupId).update();

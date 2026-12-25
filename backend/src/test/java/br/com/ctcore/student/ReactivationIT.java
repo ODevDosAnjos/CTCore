@@ -110,7 +110,8 @@ class ReactivationIT extends BlockBase {
         adminJdbc().update("update student set account_id = ? where id = ?", acc, b.student());
         accepted(b.t(), b.student(), acc);
         assertThat(send(portal(b.t(), acc, Role.STUDENT), "POST", "/portal/payments", "{\"id\":\"" + UUID.randomUUID() + "\",\"chargeIds\":[\"" + b.charge()
-                + "\"],\"method\":\"CREDIT_CARD\",\"cardToken\":\"sim-card-4242-00000000-0000-4000-8000-000000000001\"}")).isEqualTo(201);
+                + "\"]}")).isEqualTo(201);
+        approveOnPage(b.charge());
         assertThat(situation(b.row())).isEqualTo("ACTIVE");
         assertThat(mails("MODALITY_REACTIVATED", "online@aluno.example")).isEqualTo(1);
     }

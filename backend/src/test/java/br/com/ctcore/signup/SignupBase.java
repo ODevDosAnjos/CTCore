@@ -110,12 +110,26 @@ abstract class SignupBase extends PostgresIT {
         return Map.of("TERMS", true, "DPA", true, "PRIVACY", true);
     }
 
-    Map<String, Object> payBody(String method, String token) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("accepted", accepted());
-        if (method != null) m.put("method", method);
-        if (token != null) m.put("cardToken", token);
-        return m;
+    Map<String, Object> payBody() {
+        return new LinkedHashMap<>(Map.of("accepted", accepted()));
+    }
+
+    @Autowired br.com.ctcore.integration.PaymentGateway gateway;
+    @Autowired br.com.ctcore.payment.PaymentNotices notices;
+
+    br.com.ctcore.integration.simulated.SimulatedPaymentGateway sim() {
+        return (br.com.ctcore.integration.simulated.SimulatedPaymentGateway) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(gateway);
+    }
+
+    /** "Pagar" e a pessoa na página do provedor; devolve o id do pagamento, sem aviso. */
+    String onPage(UUID signupId, String key, br.com.ctcore.integration.PaymentMethod method, br.com.ctcore.integration.PaymentStatus outcome) throws Exception {
+        String url = read(pay(signupId, key, payBody())).path("checkoutUrl").asText();
+        return sim().pay(url.substring(url.lastIndexOf('/') + 1), method, outcome).id();
+    }
+
+    /** Paga por cartão na página e entrega o aviso. */
+    void paidByCard(UUID signupId, String key) throws Exception {
+        notices.receive(onPage(signupId, key, br.com.ctcore.integration.PaymentMethod.CREDIT_CARD, br.com.ctcore.integration.PaymentStatus.APPROVED));
     }
 
     MvcResult pay(UUID id, String key, Object body) throws Exception {
@@ -126,10 +140,6 @@ abstract class SignupBase extends PostgresIT {
 
     MvcResult invoice(UUID id) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.get("/api/v1/public/signup/" + id + "/first-invoice").secure(true)).andReturn();
-    }
-
-    String cardOk() {
-        return "sim-card-4242-" + UUID.randomUUID();
     }
 
     long count(String table) {

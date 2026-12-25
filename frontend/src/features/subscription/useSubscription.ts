@@ -1,3 +1,5 @@
+import type { PendingBoleto } from "@/features/portal/usePortalPayment";
+import type { PaymentOutcome } from "@/features/portal/usePaymentReturn";
 import { formatDate } from "@/lib/format";
 import { useApiQuery } from "@/lib/useApiQuery";
 
@@ -5,7 +7,6 @@ import { useApiQuery } from "@/lib/useApiQuery";
 export type SubscriptionStatus = "AWAITING_PAYMENT" | "ACTIVE" | "COURTESY" | "OVERDUE" | "READ_ONLY" | "SUSPENDED" | "CANCEL_SCHEDULED" | "CANCELED" | "CLOSED";
 export type Seat = { unitId: string; unitName: string; adminName: string };
 export type Billing = { holderName: string | null; holderDocument: string | null; billingEmail: string | null };
-export type CardInfo = { saved: boolean; renewAutomatically: boolean };
 export type Forecast = { baseCents: number; seats: number; seatUnitCents: number; seatsCents: number; discountCents: number; totalCents: number; dueDate: string };
 export type Discount = { kind: "PERCENT" | "FIXED"; value: number; cyclesLeft: number | null };
 export interface SubscriptionView {
@@ -22,11 +23,10 @@ export interface SubscriptionView {
   seatList: Seat[] | null;
   exportDays: number | null;
   billing: Billing | null;
-  card: CardInfo | null;
 }
 /** A visão completa do Coordenador; o Administrador (só situação e aviso) não passa por aqui (D8, D9). */
-export type FullSubscription = SubscriptionView & { seatList: Seat[]; billing: Billing; card: CardInfo };
-export const isFull = (v: SubscriptionView): v is FullSubscription => v.billing !== null && v.billing !== undefined && !!v.seatList && !!v.card;
+export type FullSubscription = SubscriptionView & { seatList: Seat[]; billing: Billing };
+export const isFull = (v: SubscriptionView): v is FullSubscription => v.billing !== null && v.billing !== undefined && !!v.seatList;
 
 export interface Invoice {
   id: string;
@@ -42,6 +42,21 @@ export interface Invoice {
   status: "OPEN" | "PAID" | "REFUNDED";
   paidAt: string | null;
   paymentMethod: string | null;
+  /** RN-PAG-07: boleto gerado e a vencer da fatura em aberto. */
+  boleto?: PendingBoleto | null;
+}
+
+// Espelha SubscriptionPaymentAttempt do OpenAPI (issue 1005).
+export interface InvoiceAttempt {
+  id: string;
+  invoiceId: string;
+  status: "CREATED" | "APPROVED" | "REFUSED" | "EXPIRED";
+  result: PaymentOutcome;
+  amountCents: number;
+  checkoutUrl: string | null;
+  expiresAt: string | null;
+  boleto: PendingBoleto | null;
+  paidAt: string | null;
 }
 
 export const useSubscription = () => useApiQuery<SubscriptionView>("/subscription");

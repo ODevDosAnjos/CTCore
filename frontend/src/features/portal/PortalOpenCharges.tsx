@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { BoletoNotice } from "./BoletoNotice";
 import { PaymentDialog } from "./PaymentDialog";
 import { PixProofDialog } from "./PixProofDialog";
 import type { FinanceCharge } from "./usePortalFinance";
@@ -72,6 +73,15 @@ function Group({ items, showStudent, onChanged }: Props) {
         </ul>
       ) : (
         <DataTable columns={columns} rows={items} rowKey={(c) => c.id} order="" onOrder={() => {}} />
+      )}
+      {items.map(
+        (c) =>
+          c.boleto && (
+            <div key={c.id}>
+              <p className="text-sm font-medium">{what(c)}</p>
+              <BoletoNotice boleto={c.boleto} />
+            </div>
+          ),
       )}
       {chosen.length > 0 && (
         <div className="flex flex-col gap-2 rounded-md bg-surface-soft p-3">

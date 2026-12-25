@@ -49,7 +49,7 @@ public class UnitSettings {
     public enum PaymentAccount { NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED }
 
     /** RN-PAG-04a: meios online ligados na unidade. */
-    public record OnlineMethods(boolean pix, boolean creditCard, boolean debitCard, boolean bankSlip, boolean automaticDebit) {}
+    public record OnlineMethods(boolean pix, boolean creditCard, boolean debitCard, boolean bankSlip) {}
 
     public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents,
             String pixKey, PaymentAccount paymentAccount, OffsetDateTime paymentAccountAt, String paymentAccountBy, Reminders reminders, TeacherPermissions teacherPermissions,
@@ -97,7 +97,7 @@ public class UnitSettings {
                    u.about as unit_about, u.instagram as unit_instagram, u.opening_hours::text as unit_hours, u.cover_photo as unit_cover,
                    u.photos as unit_photos, s.portal_class_change_enabled, s.portal_new_modality_enabled, s.portal_plan_change_enabled,
                    s.payment_lost_reason, s.payment_status_at, s.payment_connected_by, s.online_pix_enabled, s.online_credit_card_enabled,
-                   s.online_debit_card_enabled, s.online_bank_slip_enabled, s.online_automatic_debit_enabled, s.pix_key_fallback_enabled
+                   s.online_debit_card_enabled, s.online_bank_slip_enabled, s.pix_key_fallback_enabled
             from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id
             """;
 
@@ -180,7 +180,7 @@ public class UnitSettings {
                         reminders_enabled = :remOn, reminders_hour = :remHour, trial_limit = :trialLimit,
                         portal_class_change_enabled = :portalClass, portal_new_modality_enabled = :portalModality,
                         portal_plan_change_enabled = :portalPlan, online_pix_enabled = :onPix, online_credit_card_enabled = :onCredit,
-                        online_debit_card_enabled = :onDebit, online_bank_slip_enabled = :onSlip, online_automatic_debit_enabled = :onAuto,
+                        online_debit_card_enabled = :onDebit, online_bank_slip_enabled = :onSlip,
                         pix_key_fallback_enabled = :pixFallback
                     where unit_id = :id""")
                     .param("due", s.dueDay()).param("feeOn", s.enrollmentFeeEnabled()).param("fee", s.enrollmentFeeCents())
@@ -194,7 +194,7 @@ public class UnitSettings {
                     .param("portalClass", s.portalRequests().classChange()).param("portalModality", s.portalRequests().newModality())
                     .param("portalPlan", s.portalRequests().planChange())
                     .param("onPix", s.onlineMethods().pix()).param("onCredit", s.onlineMethods().creditCard()).param("onDebit", s.onlineMethods().debitCard())
-                    .param("onSlip", s.onlineMethods().bankSlip()).param("onAuto", s.onlineMethods().automaticDebit())
+                    .param("onSlip", s.onlineMethods().bankSlip())
                     .param("pixFallback", s.pixKeyFallbackEnabled())
                     .update();
             UnitDetail after = load(unitId).orElseThrow();
@@ -274,7 +274,7 @@ public class UnitSettings {
                 new PortalRequests(rs.getBoolean("portal_class_change_enabled"), rs.getBoolean("portal_new_modality_enabled"),
                         rs.getBoolean("portal_plan_change_enabled")),
                 new OnlineMethods(rs.getBoolean("online_pix_enabled"), rs.getBoolean("online_credit_card_enabled"), rs.getBoolean("online_debit_card_enabled"),
-                        rs.getBoolean("online_bank_slip_enabled"), rs.getBoolean("online_automatic_debit_enabled")),
+                        rs.getBoolean("online_bank_slip_enabled")),
                 rs.getBoolean("pix_key_fallback_enabled"));
         return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 number(rs.getBigDecimal(6)), number(rs.getBigDecimal(7)), rs.getString(8), rs.getString(9),
@@ -364,7 +364,6 @@ public class UnitSettings {
         m.put("onlineMethods.creditCard", s.onlineMethods().creditCard());
         m.put("onlineMethods.debitCard", s.onlineMethods().debitCard());
         m.put("onlineMethods.bankSlip", s.onlineMethods().bankSlip());
-        m.put("onlineMethods.automaticDebit", s.onlineMethods().automaticDebit());
         m.put("pixKeyFallbackEnabled", s.pixKeyFallbackEnabled());
         return m;
     }

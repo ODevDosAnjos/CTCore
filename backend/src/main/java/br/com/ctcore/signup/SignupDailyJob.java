@@ -1,7 +1,6 @@
 package br.com.ctcore.signup;
 
 import br.com.ctcore.identity.AccountMailer;
-import br.com.ctcore.integration.PaymentGateway;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -19,8 +18,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * RN-CAD-04 (issue 148): daily task of the pending sign-ups. 1) settles the charges waiting for the provider (an approved one activates, even if the sign-up already
- * expired), 2) sends the reminder of the 1st and of the 5th day, once each, to confirmed e-mails, 3) erases what expired without payment, with its sends, acceptances
+ * RN-CAD-04 (issue 148): daily task of the pending sign-ups. 1) settles the payments waiting for the provider (an approved one activates, even if the sign-up already
+ * expired; a pending bank slip keeps it until the slip is due, D9 of issue 1005), 2) sends the reminder of the 1st and of the 5th day, once each, to confirmed e-mails, 3) erases what expired without payment, with its sends, acceptances
  * and charges. One failure goes to the log and does not stop the others.
  */
 @Component
@@ -36,16 +35,14 @@ public class SignupDailyJob {
     private final Clock clock;
     private final SignupFirstInvoice invoices;
     private final AccountMailer mailer;
-    private final PaymentGateway gateway;
 
     SignupDailyJob(@org.springframework.context.annotation.Lazy JdbcClient jdbc, @org.springframework.context.annotation.Lazy PlatformTransactionManager manager, Clock clock, SignupFirstInvoice invoices,
-            AccountMailer mailer, PaymentGateway gateway) {
+            AccountMailer mailer) {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(manager);
         this.clock = clock;
         this.invoices = invoices;
         this.mailer = mailer;
-        this.gateway = gateway;
     }
 
     @Scheduled(cron = "0 30 3 * * *", zone = "America/Sao_Paulo")
@@ -57,14 +54,7 @@ public class SignupDailyJob {
     /** Devolve quantos cadastros vencidos foram apagados. */
     public int runOnce() {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
-        for (UUID id : jdbc.sql("select distinct c.signup_id from signup_charge c join signup s on s.id = c.signup_id where c.status in ('PENDING', 'PAID') and s.activated_at is null")
-                .query(UUID.class).list()) {
-            try {
-                invoices.settle(id);
-            } catch (RuntimeException e) {
-                LOG.error("signup settle failed id={} cause={}", id, e.getClass().getSimpleName());
-            }
-        }
+        invoices.reconcile();
         for (Pending p : jdbc.sql("select id, email, created_at, expires_at, reminder1_sent_at is not null, reminder5_sent_at is not null from signup "
                 + "where activated_at is null and email_confirmed_at is not null and expires_at > :now").param("now", now)
                 .query((rs, n) -> new Pending(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class), rs.getObject(4, OffsetDateTime.class),
@@ -81,15 +71,12 @@ public class SignupDailyJob {
             }
         }
         int erased = 0;
-        for (UUID id : jdbc.sql("select id from signup where activated_at is null and expires_at <= :now").param("now", now).query(UUID.class).list()) {
+        for (UUID id : jdbc.sql("select id from signup s where activated_at is null and expires_at <= :now and not " + SignupFirstInvoice.PENDING_BOLETO)
+                .param("now", now).param("today", invoices.today()).query(UUID.class).list()) {
             try {
-                for (String charge : jdbc.sql("select gateway_charge_id from signup_charge where signup_id = :id and status = 'PENDING' and gateway_charge_id is not null")
+                for (String checkout : jdbc.sql("select checkout_id from signup_charge where signup_id = :id and status = 'PENDING' and checkout_id is not null")
                         .param("id", id).query(String.class).list()) {
-                    try {
-                        gateway.expire(charge); // best effort: the charge must not be paid after the sign-up is gone
-                    } catch (RuntimeException ignored) {
-                        // already decided at the provider
-                    }
+                    invoices.cancel(checkout); // the link must not be paid after the sign-up is gone
                 }
                 tx.executeWithoutResult(s -> {
                     for (String table : List.of("signup_charge", "signup_acceptance", "signup_confirmation")) {

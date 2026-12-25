@@ -33,11 +33,11 @@ class SubscriptionIsolationIT extends SubscriptionBase {
         assertThat(list.getStatus()).isEqualTo(200);
         assertThat(list.getContentAsString()).contains("\"totalCents\":15000").contains("\"status\":\"OPEN\"");
         UUID invoice = invoice(t, 0);
-        String pay = "{\"method\":\"PIX\",\"renewAutomatically\":false}";
+        String pay = "";
         assertThat(send("POST", "/api/v1/subscription/invoices/" + invoice + "/payments", pay, coordinator).getStatus()).as("sem chave").isEqualTo(400);
         var paid = send("POST", "/api/v1/subscription/invoices/" + invoice + "/payments", pay, coordinator, "Idempotency-Key", "http-1");
         assertThat(paid.getStatus()).isEqualTo(200);
-        assertThat(paid.getContentAsString()).contains("\"status\":\"PENDING\"").contains("SIMULADOR-PIX-");
+        assertThat(paid.getContentAsString()).contains("\"attemptId\"").contains("/simulador/pagamento/");
 
         var admin = who(t, Role.ADMINISTRATOR);
         var notice = send("GET", "/api/v1/subscription", null, admin);
@@ -79,7 +79,7 @@ class SubscriptionIsolationIT extends SubscriptionBase {
         var coordinatorOther = coordinator(other);
         var invoicesB = send("GET", "/api/v1/subscription/invoices", null, coordinatorB).getContentAsString();
         assertThat(invoicesB).contains(invoice(b, 0).toString()).doesNotContain(invoice(a, 0).toString());
-        assertThat(send("POST", "/api/v1/subscription/invoices/" + invoice(a, 0) + "/payments", "{\"method\":\"PIX\"}", coordinatorB, "Idempotency-Key", "z").getStatus()).isEqualTo(404);
+        assertThat(send("POST", "/api/v1/subscription/invoices/" + invoice(a, 0) + "/payments", "", coordinatorB, "Idempotency-Key", "z").getStatus()).isEqualTo(404);
         assertThat(column(a, "status")).isEqualTo("AWAITING_PAYMENT");
         assertThat(send("GET", "/api/v1/subscription", null, coordinatorOther).getStatus()).isEqualTo(404);
         assertThat(send("GET", "/api/v1/subscription/invoices", null, coordinatorOther).getContentAsString()).isEqualTo("[]");

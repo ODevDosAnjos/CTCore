@@ -132,7 +132,7 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     const { ids } = await charges();
     const refund = (id: string, body: Record<string, unknown>) => send("POST", `/charges/${id}/refund`, body);
     const ask = (over: Record<string, unknown> = {}) => ({ key: crypto.randomUUID(), kind: "PARTIAL", amountCents: 5000, reason: "STUDENT_REQUEST", ...over });
-    expect(Object.keys(openapi.paths["/charges/{id}/refund"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409", "503"]));
+    expect(Object.keys(openapi.paths["/charges/{id}/refund"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409"]));
     expect((await refund(ids[1], ask())).status).toBe(409);
     expect((await send("POST", `/charges/${ids[1]}/payments`, { method: "CASH" })).status).toBe(201);
     expect((await detail(ids[1])).actions.refund).toBe(true);

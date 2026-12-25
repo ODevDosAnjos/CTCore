@@ -31,7 +31,7 @@ export interface PlatformOrganizationDetail {
     totalCents: number;
     status: "OPEN" | "PAID" | "REFUNDED";
     paidAt: string | null;
-    paymentMethod: "PIX" | "CREDIT_CARD" | "BOLETO" | null;
+    paymentMethod: "PIX" | "CREDIT_CARD" | "DEBIT_CARD" | "BOLETO" | "MP_BALANCE" | null;
   }[];
   features: string[];
   /** Recursos que a equipe liga e desliga por organização (RF-PNL-04). */

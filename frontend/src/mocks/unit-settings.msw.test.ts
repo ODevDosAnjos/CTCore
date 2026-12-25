@@ -44,7 +44,7 @@ const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) =>
       trialLinkEnabled: true,
       selfRegistrationLinkEnabled: true,
       portalRequests: { classChange: true, newModality: true, planChange: true },
-      onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true },
+      onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true },
       pixKeyFallbackEnabled: true,
     },
   } as Body & Record<string, unknown>;
@@ -93,7 +93,7 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect((await (await read(SECOND)).json()).settings.portalRequests).toEqual({ classChange: true, newModality: true, planChange: true });
     // RN-PAG-04a e 17a: meios online e chave Pix de contingência, de cada unidade.
     expect(Object.keys(next.settings.onlineMethods).sort()).toEqual(keys("OnlineMethodSwitches"));
-    const onlinePix = { pix: true, creditCard: false, debitCard: false, bankSlip: true, automaticDebit: false };
+    const onlinePix = { pix: true, creditCard: false, debitCard: false, bankSlip: true };
     const withOnline = await (await put(FIRST, body((b) => { b.settings.onlineMethods = onlinePix; b.settings.pixKeyFallbackEnabled = false; }))).json();
     expect(withOnline.settings).toMatchObject({ onlineMethods: onlinePix, pixKeyFallbackEnabled: false });
     expect((await (await read(SECOND)).json()).settings).toMatchObject({ pixKeyFallbackEnabled: true });
@@ -138,8 +138,8 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
       [(b) => delete b.settings.trialLimit, "settings.trialLimit"],
       [(b) => delete b.settings.portalRequests, "settings.portalRequests"],
       [(b) => delete b.settings.onlineMethods, "settings.onlineMethods"],
-      [(b) => (b.settings.onlineMethods = { pix: false, creditCard: false, debitCard: false, bankSlip: false, automaticDebit: false }), "settings.onlineMethods"],
-      [(b) => (b.settings.onlineMethods = { pix: 1, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true }), "settings.onlineMethods.pix"],
+      [(b) => (b.settings.onlineMethods = { pix: false, creditCard: false, debitCard: false, bankSlip: false }), "settings.onlineMethods"],
+      [(b) => (b.settings.onlineMethods = { pix: 1, creditCard: true, debitCard: true, bankSlip: true }), "settings.onlineMethods.pix"],
       [(b) => delete b.settings.pixKeyFallbackEnabled, "settings.pixKeyFallbackEnabled"],
       [(b) => (b.settings.portalRequests = { newModality: true, planChange: true }), "settings.portalRequests.classChange"],
       [(b) => (b.settings.portalRequests = { classChange: true, newModality: 1, planChange: true }), "settings.portalRequests.newModality"],

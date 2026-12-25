@@ -30,9 +30,11 @@ public class PaymentReconciliation {
     private final PaymentConfirmations confirmations;
     private final PaymentGateway gateway;
     private final Clock clock;
+    private final List<PaymentOwner> owners;
 
     public PaymentReconciliation(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, PaymentConfirmations confirmations,
-            PaymentGateway gateway, Clock clock) {
+            PaymentGateway gateway, Clock clock, List<PaymentOwner> owners) {
+        this.owners = owners;
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.confirmations = confirmations;
@@ -53,7 +55,18 @@ public class PaymentReconciliation {
     }
 
     public void runHourly() {
-        run("a.status = 'CREATED' and a.created_at >= cast(:now as timestamptz) - interval '7 days'");
+        // Boleto aberto é consultado em qualquer idade: ele confirma dias depois.
+        run("(a.status = 'CREATED' and a.created_at >= cast(:now as timestamptz) - interval '7 days') or (a.status in ('CREATED', 'CANCELED') "
+                + "and exists (select 1 from provider_payment pp where pp.reference = a.id and pp.status = 'PENDING' and pp.boleto_due_on is not null))");
+        // Fatura da assinatura e primeira fatura do cadastro (issue 1005).
+        if (!gateway.isEnabled()) return;
+        for (PaymentOwner owner : owners) {
+            try {
+                owner.reconcile();
+            } catch (RuntimeException e) {
+                LOG.error("payment reconciliation failed kind={} cause={}", owner.kind(), e.getClass().getSimpleName());
+            }
+        }
     }
 
     public void runNightly() {
@@ -64,16 +77,16 @@ public class PaymentReconciliation {
         if (!gateway.isEnabled()) return;
         OffsetDateTime now = OffsetDateTime.now(clock);
         for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
-            List<String> attempts = transactions.provision(org, () -> jdbc.sql("select a.provider_id from payment_attempt a "
+            List<UUID> attempts = transactions.provision(org, () -> jdbc.sql("select a.id from payment_attempt a "
                     + "join unit u on u.organization_id = a.organization_id and u.id = a.unit_id "
                     + "join unit_settings s on s.organization_id = a.organization_id and s.unit_id = a.unit_id "
-                    + "where a.organization_id = :org and coalesce(btrim(s.payment_account_reference), '') <> '' and " + which + " order by a.created_at, a.id")
-                    .param("org", org).param("now", now).query(String.class).list());
-            for (String providerId : attempts) {
+                    + "where a.organization_id = :org and coalesce(btrim(s.payment_account_reference), '') <> '' and (" + which + ") order by a.created_at, a.id")
+                    .param("org", org).param("now", now).query(UUID.class).list());
+            for (UUID attempt : attempts) {
                 try {
-                    confirmations.apply(org, providerId);
+                    confirmations.apply(org, attempt);
                 } catch (RuntimeException e) {
-                    LOG.error("payment reconciliation failed org={} provider={} cause={}", org, providerId, e.getClass().getSimpleName());
+                    LOG.error("payment reconciliation failed org={} attempt={} cause={}", org, attempt, e.getClass().getSimpleName());
                 }
             }
         }

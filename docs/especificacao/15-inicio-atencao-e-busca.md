@@ -16,7 +16,7 @@ Cada perfil começa o dia vendo o que pede ação, e chega a qualquer coisa digi
 
 | Grupo | Itens |
 | --- | --- |
-| Dinheiro | Cobranças em atraso; vencimentos de hoje; comprovantes em conferência; bloqueios nos próximos 5 dias; cartões recusados no débito automático; pagamentos em duplicidade; pagamentos recebidos sem baixa na cobrança (os dois últimos entram na Sprint 11.6, #922, antes dos itens de atraso e bloqueio da Sprint 12; Decisão do dono de 11/12/2026) |
+| Dinheiro | Cobranças em atraso; vencimentos de hoje; comprovantes em conferência; bloqueios nos próximos 5 dias; pagamentos em duplicidade; pagamentos recebidos sem baixa na cobrança (os dois últimos entram na Sprint 11.6, #922, antes dos itens de atraso e bloqueio da Sprint 12; Decisão do dono de 11/12/2026) |
 | Pedidos | Pedidos de encerramento (com prazo de 7 dias); pedidos do portal; pedidos de exclusão de dados (prazo de 15 dias) |
 | Cadastro | Termos pendentes; cadastros incompletos; convites não aceitos; alunos que fizeram 18 anos; e-mails com problema; autocadastros aguardando aprovação |
 | Operação | Aulas experimentais de hoje; pedidos novos pelo link; turmas acima da capacidade; turmas sem professor ativo; Mercado Pago desconectado |

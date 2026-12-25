@@ -16,6 +16,7 @@ import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
 import { platformSuggestionRoutes, resetSuggestions, suggestionRoutes } from "./suggestions";
 import { signupRoutes } from "./signup";
+import { openSimulatedCheckout, simulatorRoutes } from "./simulator";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
 import { nextOf, stepKind } from "@/features/graduations/graduationStep";
@@ -276,7 +277,7 @@ export const resetMockSession = () => {
   resetPlatformCatalog();
   resetSuggestions();
   subscriptionBilling = { ...initialSubscriptionBilling };
-  subscriptionCard = { saved: false, renewAutomatically: false };
+  invoiceAttempts.clear();
   unitDetails = {};
   staff = initialStaff();
   mockTeachers = initialTeachers();
@@ -329,6 +330,9 @@ export const resetMockSession = () => {
   noticeRead.clear();
   noticeDismissed.clear();
   financeReview.clear();
+  financePaid.clear();
+  mockBoletos.clear();
+  portalAttempts.clear();
   mockPortalRequests = [];
   mockProofsSent = [];
   seedScenarios();
@@ -944,7 +948,7 @@ const defaultUnitSettings = () => ({
   trialLinkEnabled: true,
   selfRegistrationLinkEnabled: true,
   portalRequests: { classChange: true, newModality: true, planChange: true },
-  onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true },
+  onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true },
   pixKeyFallbackEnabled: true,
 });
 /** RN-MAT-16a: os três pedidos pelo portal com chave por unidade (o encerramento não tem). */
@@ -958,13 +962,13 @@ const portalSwitchError = (p: any): { field: string; message: string } | undefin
   return key ? { field: `${path}.${key}`, message: p[key] == null ? "obrigatório" : "use verdadeiro ou falso" } : undefined;
 };
 /** RN-PAG-04a: mesmo campo e mesma ordem do servidor (UnitUpdate.OnlineMethodSwitches): ausente ou não booleano, depois "nenhum ligado". */
-const ONLINE_METHODS = ["pix", "creditCard", "debitCard", "bankSlip", "automaticDebit"] as const;
+const ONLINE_METHODS = ["pix", "creditCard", "debitCard", "bankSlip"] as const;
 const onlineMethodsError = (o: any): { field: string; message: string } | undefined => { // eslint-disable-line @typescript-eslint/no-explicit-any
   const path = "settings.onlineMethods";
   if (o == null || typeof o !== "object") return { field: path, message: "obrigatório" };
   const key = ONLINE_METHODS.find((k) => typeof o[k] !== "boolean");
   if (key) return { field: `${path}.${key}`, message: o[key] == null ? "obrigatório" : "use verdadeiro ou falso" };
-  return ONLINE_METHODS.some((k) => k !== "automaticDebit" && o[k]) ? undefined : { field: path, message: "mantenha ao menos um meio ligado" };
+  return ONLINE_METHODS.some((k) => o[k]) ? undefined : { field: path, message: "mantenha ao menos um meio ligado" };
 };
 /** RN-COB-17: mesma ordem e mesmos campos de erro do servidor (UnitUpdate.Reminders). */
 const unitReminderError = (r: any): { field: string; message: string } | undefined => { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -2495,12 +2499,16 @@ const portalReadAll = () => {
 // Cobrança que não está em `mockCharges` vai para "Em conferência" por este conjunto.
 const THIRD_CHARGE = "00000000-0000-0000-0000-0000000007c3";
 const financeReview = new Set<string>();
+// Cobrança fixa (fora de `mockCharges`) paga pela página simulada sai das abertas.
+const financePaid = new Set<string>();
 const financeRaw = (studentId: string) =>
   [
     ...homeCharges(studentId),
     ...(studentId === CHILD_TWO ? [{ id: THIRD_CHARGE, studentId, description: "Kimono", referenceMonth: null, dueOn: dayShift(20), amountCents: 3000, status: "OPEN", unitId: CENTRO, modality: null as { id: string; name: string } | null }] : []),
-  ].map((c) => (financeReview.has(c.id) ? { ...c, status: "IN_REVIEW" } : c));
-const financeOpen = () => homeCards().flatMap((card) => financeRaw(card.id).map((c) => ({ ...c, studentName: card.name })));
+  ].filter((c) => !financePaid.has(c.id)).map((c) => (financeReview.has(c.id) ? { ...c, status: "IN_REVIEW" } : c));
+// RN-PAG-07: boleto gerado na página simulada, por cobrança.
+const mockBoletos = new Map<string, { dueOn: string; url: string }>();
+const financeOpen = () => homeCards().flatMap((card) => financeRaw(card.id).map((c) => ({ ...c, studentName: card.name, boleto: mockBoletos.get(c.id) ?? null })));
 const financeHistory = (studentId: string, year: number) => {
   if (studentId === STUDENT_MINOR) return [];
   const cy = new Date().getFullYear();
@@ -2533,7 +2541,7 @@ const portalFinance = (url: URL) => {
       const benefitCents = c.id === SECOND_CHARGE ? 1000 : 0;
       return {
         id: c.id, studentId: c.studentId, studentName: c.studentName, type: c.referenceMonth ? "MONTHLY" : "ONE_OFF", description: c.description, referenceLabel: c.description || "Cobrança", referenceMonth: c.referenceMonth, dueOn: c.dueOn,
-        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId),
+        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId), boleto: c.boleto,
       };
     });
   return HttpResponse.json({
@@ -2557,7 +2565,7 @@ const financeBatch = (ids: string[], field = "ids", pix = true) => {
   const all = financeOpen();
   const found = ids.map((id) => all.find((c) => c.id === id));
   // Paga, cancelada ou renegociada sai das abertas, mas ainda é da conta: 409 como no servidor.
-  if (found.some((c, i) => !c && mockCharges.some((x) => x.id === ids[i] && portalMine().some((s) => s.id === x.studentId)))) return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
+  if (ids.some((id) => financePaid.has(id)) || found.some((c, i) => !c && mockCharges.some((x) => x.id === ids[i] && portalMine().some((s) => s.id === x.studentId)))) return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
   if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
   const charges = found as NonNullable<(typeof found)[number]>[];
   if (charges.some((c) => c.status !== "OPEN")) return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
@@ -2565,22 +2573,22 @@ const financeBatch = (ids: string[], field = "ids", pix = true) => {
   if (pix && !financeKey(charges[0])) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
   return charges;
 };
-// RF-PAG-02, RN-PAG-04a, RN-PAG-17 (issue 98): meios da 1.0 ligados na unidade conectada, nesta ordem; vazio é "pagamento online fora" (o portal cai no Pix na chave).
-const PORTAL_METHODS = [["PIX", "pix"], ["CREDIT_CARD", "creditCard"], ["DEBIT_CARD", "debitCard"]] as const;
+// RN-PAG-17 (issue 98): online só com a unidade conectada e algum meio ligado (senão o portal cai no Pix na chave); o saldo vai sempre junto (RN-PAG-04).
 const portalMethods = (unitId: string) => {
   const s = unitDetail(unitId).settings;
-  return s.paymentAccount === "CONNECTED" ? PORTAL_METHODS.filter(([, k]) => s.onlineMethods[k]).map(([m]) => m) : [];
+  const on = ([["PIX", "pix"], ["CREDIT_CARD", "creditCard"], ["DEBIT_CARD", "debitCard"], ["BOLETO", "bankSlip"]] as const).filter(([, k]) => s.onlineMethods[k]).map(([m]) => m);
+  return s.paymentAccount === "CONNECTED" && on.length > 0 ? [...on, "MP_BALANCE" as const] : [];
 };
-// Tentativas criadas pelo portal, pela chave de idempotência (o id escolhido ao abrir a janela).
+// Tentativas criadas pelo portal, pela chave de idempotência.
 // RF-PAG-06 (issue 102): `paidAt`, `timezone` e `receipts` só na aprovada; nulos e lista vazia nas demais.
 type PortalAttempt = {
-  id: string; status: "CREATED" | "APPROVED" | "REFUSED" | "EXPIRED"; method: string; amountCents: number; pixCode: string | null; expiresAt: string | null;
-  paidAt: string | null; timezone: string | null; receipts: { chargeId: string; reference: string; number: number; code: string }[];
+  id: string; status: "CREATED" | "APPROVED"; result: "PAID" | "WAITING" | "NOT_COMPLETED"; method: string | null; amountCents: number; checkoutUrl: string; expiresAt: string;
+  boleto: { dueOn: string; url: string } | null; paidAt: string | null; timezone: string | null; receipts: { chargeId: string; reference: string; number: number; code: string; suffix: string }[];
 };
 const portalAttempts = new Map<string, PortalAttempt>();
-// RF-PAG-03 (issue 99): no Pix, código do simulador e validade de 30 min do relógio (RN-PAG-06); no cartão, nulos.
-const PIX_VALIDITY_MS = 30 * 60_000;
-// RN-INA-05 (issue 111): o cartão aprovado dá a baixa; sem outra cobrança vencida (avulsas não contam), a modalidade bloqueada por atraso volta a Ativa.
+// RN-PAG-06: o link vale 15 minutos.
+const LINK_VALIDITY_MS = 15 * 60_000;
+// RN-INA-05 (issue 111): o pagamento aprovado dá a baixa; sem outra cobrança vencida (avulsas não contam), a modalidade bloqueada por atraso volta a Ativa.
 const overdueCharge = (c: MockCharge) => c.status === "OPEN" && c.type !== "ONE_OFF" && c.dueOn < isoDay(new Date());
 const settleMock = (ids: string[]) => {
   for (const c of mockCharges.filter((x) => ids.includes(x.id))) {
@@ -2596,40 +2604,53 @@ export const blockMockOverdue = () => {
     if (m) m.status = "BLOCKED_OVERDUE";
   }
 };
-const portalPay = (b: { id?: unknown; chargeIds?: unknown; method?: unknown; cardToken?: unknown }) => {
+const portalPay = (b: { id?: unknown; chargeIds?: unknown }) => {
   const denied = portalAccess();
   if (denied) return denied;
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
   if (typeof b.id !== "string" || !/^[0-9a-f-]{36}$/i.test(b.id)) return studentBad("id", "obrigatório");
-  if (!PORTAL_METHODS.some(([m]) => m === b.method)) return studentBad("method", "valor inválido");
-  // RF-PAG-04 (issue 100): o cartão exige o código de uso único do formulário (até 200 caracteres); o Pix não leva código.
-  const pix = b.method === "PIX";
-  const badToken = pix ? b.cardToken != null : typeof b.cardToken !== "string" || !b.cardToken.trim() || b.cardToken.length > 200;
-  if (badToken) return studentBad("cardToken", "valor inválido");
-  const charges = financeBatch(Array.isArray(b.chargeIds) ? b.chargeIds.map(String) : [], "chargeIds", false);
-  if (charges instanceof Response) return charges;
   const known = portalAttempts.get(b.id);
   if (known) return HttpResponse.json(known, { status: 201 });
-  const s = unitDetail(charges[0].unitId).settings;
-  if (s.paymentAccount !== "CONNECTED") return error(422, "PAYMENT_ACCOUNT_NOT_CONNECTED", "A unidade não está conectada para pagamentos online.");
-  if (!(portalMethods(charges[0].unitId) as string[]).includes(b.method as string)) return error(422, "PAYMENT_METHOD_DISABLED", "Este meio de pagamento está desligado na unidade.");
-  // Simulador (D2): o cartão responde na hora; o de final 0002 é recusado, os outros aprovados.
-  const status = pix ? "CREATED" : String(b.cardToken).startsWith("sim-card-0002-") ? "REFUSED" : "APPROVED";
-  const started: PortalAttempt = {
+  const charges = financeBatch(Array.isArray(b.chargeIds) ? b.chargeIds.map(String) : [], "chargeIds", false);
+  if (charges instanceof Response) return charges;
+  const unitId = charges[0].unitId;
+  if (unitDetail(unitId).settings.paymentAccount !== "CONNECTED") return error(422, "PAYMENT_ACCOUNT_NOT_CONNECTED", "A unidade não está conectada para pagamentos online.");
+  const methods = portalMethods(unitId);
+  if (methods.length === 0) return error(422, "PAYMENT_METHOD_DISABLED", "Nenhum meio de pagamento está ligado na unidade.");
+  const attempt: PortalAttempt = {
     id: b.id,
-    status,
-    method: b.method as string,
+    status: "CREATED",
+    result: "WAITING",
+    method: null,
     amountCents: charges.reduce((n, c) => n + c.amountCents, 0),
-    pixCode: pix ? `SIMULADOR-PIX-${b.id}` : null,
-    expiresAt: pix ? new Date(Date.now() + PIX_VALIDITY_MS).toISOString() : null,
-    paidAt: status === "APPROVED" ? new Date(Date.now()).toISOString() : null,
-    timezone: status === "APPROVED" ? unitDetail(charges[0].unitId).timezone : null,
-    // Recibo simulado de cada cobrança, na ordem da seleção; o código RC-MOCK- abre o PDF do portal.
-    receipts: status === "APPROVED" ? charges.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${b.id}-${i + 1}`, suffix: "" })) : [],
+    checkoutUrl: "/simulador/pagamento/demo",
+    expiresAt: new Date(Date.now() + LINK_VALIDITY_MS).toISOString(),
+    boleto: null,
+    paidAt: null,
+    timezone: null,
+    receipts: [],
   };
-  portalAttempts.set(b.id, started);
-  if (status === "APPROVED") settleMock(charges.map((c) => c.id));
-  return HttpResponse.json(started, { status: 201 });
+  portalAttempts.set(b.id, attempt);
+  openSimulatedCheckout({ amountCents: attempt.amountCents, methods, returnUrl: `/portal/financeiro?pagamento=${attempt.id}&resultado=` }, (payment) => {
+    if (payment.status === "APPROVED") {
+      settleMock(charges.map((c) => c.id));
+      for (const c of charges) {
+        financePaid.add(c.id);
+        mockBoletos.delete(c.id);
+      }
+      // Recibo simulado de cada cobrança, na ordem da seleção; o código RC-MOCK- abre o PDF do portal.
+      Object.assign(attempt, {
+        status: "APPROVED", result: "PAID", method: payment.method, boleto: null, paidAt: new Date().toISOString(), timezone: unitDetail(unitId).timezone,
+        receipts: charges.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${attempt.id}-${i + 1}`, suffix: "" })),
+      });
+    } else if (payment.status === "REFUSED") attempt.result = "NOT_COMPLETED";
+    else if (payment.status === "PENDING" && payment.boletoDueOn) {
+      const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" };
+      Object.assign(attempt, { result: "WAITING", boleto });
+      for (const c of charges) mockBoletos.set(c.id, boleto);
+    }
+  });
+  return HttpResponse.json(attempt, { status: 201 });
 };
 // RF-PAG-03 (issue 99): situação da tentativa criada pelo portal, com as recusas de perfil e termo das outras rotas do portal; 404 para id desconhecido.
 // A aprovação vem do provedor: no e2e e no visual, pelo __mswOverride desta rota.
@@ -3034,7 +3055,8 @@ export const setMockSubscriptionStatus = (status: string) => void (subscriptionS
 // Dados de cobrança (RF-ASS-01, issue 128): titular, documento e e-mail das faturas moram na assinatura, não na organização.
 const initialSubscriptionBilling = { holderName: null as string | null, holderDocument: null as string | null, billingEmail: null as string | null };
 let subscriptionBilling = { ...initialSubscriptionBilling };
-let subscriptionCard = { saved: false, renewAutomatically: false };
+// Tentativas de fatura pela página do provedor, pelo id; a fatura fica paga pelo simulador.
+const invoiceAttempts = new Map<string, { id: string; invoiceId: string; status: "CREATED" | "APPROVED"; result: "PAID" | "WAITING" | "NOT_COMPLETED"; amountCents: number; checkoutUrl: string; expiresAt: string; boleto: { dueOn: string; url: string } | null; method: string | null; paidAt: string | null }>();
 const subscriptionSeats = [
   { unitId: "00000000-0000-0000-0000-000000000021", unitName: "Unidade Centro", adminName: "Bruno" },
   { unitId: "00000000-0000-0000-0000-000000000021", unitName: "Unidade Centro", adminName: "Carla" },
@@ -4120,7 +4142,7 @@ export const routes: Route[] = [
       if (denied) return denied;
       if (activeRole() !== "COORDINATOR") return HttpResponse.json({ status: subscriptionStatus, notice: subscriptionNotice() });
       return HttpResponse.json({
-        status: subscriptionStatus, notice: subscriptionNotice(), cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, seatList: subscriptionSeats, exportDays: 30, billing: subscriptionBilling, card: subscriptionCard,
+        status: subscriptionStatus, notice: subscriptionNotice(), cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, seatList: subscriptionSeats, exportDays: 30, billing: subscriptionBilling,
         nextInvoice: { baseCents: 15000, seats: 3, seatUnitCents: 5000, seatsCents: 15000, discountCents: 0, totalCents: 30000, dueDate: "2027-01-11" },
         courtesyUntil: null, exportUntil: subscriptionStatus === "CANCEL_SCHEDULED" || subscriptionStatus === "CANCELED" ? "2027-01-31" : null,
       });
@@ -4133,40 +4155,42 @@ export const routes: Route[] = [
     resolver: () => subscriptionAccess(true) ?? HttpResponse.json(subscriptionInvoices),
   },
   {
-    // RF-ASS-02 (RN-ASS-06): paga a fatura em aberto; exige Idempotency-Key. Pix e boleto ficam pendentes; o cartão com final 0002 é recusado.
+    // RF-ASS-02 (RN-ASS-06, issue 1005): abre a página do provedor para a fatura em aberto; exige Idempotency-Key.
     method: "post",
     path: "/subscription/invoices/{id}/payments",
     resolver: async ({ request, params }) => {
       const denied = subscriptionAccess(true);
       if (denied) return denied;
-      if (!request.headers.get("Idempotency-Key")) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "Idempotency-Key", message: "obrigatório" }]);
+      const key = request.headers.get("Idempotency-Key");
+      if (!key) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "Idempotency-Key", message: "obrigatório" }]);
       const invoice = subscriptionInvoices.find((i) => i.id === String(params.id));
       if (!invoice) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (invoice.status === "PAID") return HttpResponse.json({ status: "PAID", pixCode: null });
       if (invoice.status !== "OPEN") return error(409, "CHARGE_NOT_PAYABLE", "Esta fatura não pode ser paga.");
-      const body = (await request.json()) as { method?: string; cardToken?: string | null };
-      if (!["PIX", "BOLETO", "CREDIT_CARD"].includes(String(body.method))) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "method", message: "PIX, BOLETO ou CREDIT_CARD" }]);
-      if (body.method !== "CREDIT_CARD") return HttpResponse.json({ status: "PENDING", pixCode: body.method === "PIX" ? "SIMULADOR-PIX-00000000" : null });
-      if (!body.cardToken) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "cardToken", message: "obrigatório no cartão" }]);
-      if (body.cardToken.startsWith("sim-card-0002-")) return HttpResponse.json({ status: "REFUSED", pixCode: null });
-      Object.assign(invoice, { status: "PAID", paidAt: new Date().toISOString(), paymentMethod: "CREDIT_CARD" });
-      subscriptionStatus = "ACTIVE";
-      if ((body as { renewAutomatically?: boolean }).renewAutomatically) subscriptionCard = { saved: true, renewAutomatically: true };
-      return HttpResponse.json({ status: "PAID", pixCode: null });
+      const attempt = {
+        id: key, invoiceId: invoice.id, status: "CREATED" as const, result: "WAITING" as const, amountCents: invoice.totalCents, checkoutUrl: "/simulador/pagamento/demo",
+        expiresAt: new Date(Date.now() + LINK_VALIDITY_MS).toISOString(), boleto: null, method: null, paidAt: null,
+      };
+      const state = invoiceAttempts.get(key) ?? invoiceAttempts.set(key, attempt).get(key)!;
+      openSimulatedCheckout({ amountCents: invoice.totalCents, methods: ["PIX", "CREDIT_CARD", "DEBIT_CARD", "BOLETO", "MP_BALANCE"], returnUrl: `/configuracoes/assinatura?aba=faturas&pagamento=${key}&resultado=` }, (payment) => {
+        if (payment.status === "APPROVED") {
+          const paidAt = new Date().toISOString();
+          Object.assign(invoice, { status: "PAID", paidAt, paymentMethod: payment.method, boleto: null });
+          subscriptionStatus = "ACTIVE";
+          Object.assign(state, { status: "APPROVED", result: "PAID", method: payment.method, paidAt, boleto: null });
+        } else if (payment.status === "REFUSED") state.result = "NOT_COMPLETED";
+        else if (payment.status === "PENDING" && payment.boletoDueOn) {
+          const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" };
+          Object.assign(invoice, { boleto });
+          Object.assign(state, { result: "WAITING", boleto });
+        }
+      });
+      return HttpResponse.json({ attemptId: key, checkoutUrl: state.checkoutUrl });
     },
   },
   {
-    // RF-ASS-01 (issue 128): troca o cartão guardado; o servidor devolve só se há cartão e se renova.
-    method: "put",
-    path: "/subscription/card",
-    resolver: async ({ request }) => {
-      const denied = subscriptionAccess(true);
-      if (denied) return denied;
-      const body = (await request.json()) as { cardToken?: string | null };
-      if (!body.cardToken?.trim()) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "cardToken", message: "obrigatório" }]);
-      subscriptionCard = { saved: true, renewAutomatically: true };
-      return HttpResponse.json(subscriptionCard);
-    },
+    method: "get",
+    path: "/subscription/payments/{attemptId}",
+    resolver: ({ params }) => subscriptionAccess(true) ?? (invoiceAttempts.has(String(params.attemptId)) ? HttpResponse.json(invoiceAttempts.get(String(params.attemptId))) : error(404, "NOT_FOUND", "Não encontrado.")),
   },
   {
     // RF-ASS-01 (issue 128): dados de cobrança; documento só com dígitos, campos vazios limpam.
@@ -7249,18 +7273,17 @@ export const routes: Route[] = [
       const ids = (new URL(request.url).searchParams.get("ids") ?? "").split(",").filter(Boolean);
       const charges = financeBatch(ids, "ids", false);
       if (charges instanceof Response) return charges;
-      const methods = portalMethods(charges[0].unitId);
       return HttpResponse.json({
-        online: methods.length > 0,
+        online: portalMethods(charges[0].unitId).length > 0,
         unit: homeUnit(charges[0].unitId),
         totalCents: charges.reduce((n, c) => n + c.amountCents, 0),
-        methods,
+        pendingBoleto: charges.map((c) => mockBoletos.get(c.id)).find(Boolean) ?? null,
         charges: charges.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.description || "Cobrança", dueOn: c.dueOn, amountCents: c.amountCents })),
       });
     },
   },
   {
-    // Inicia o pagamento: idempotente pelo `id`; 400 no `id`, `method` ou `cardToken`, 422 sem conexão ou com o meio desligado.
+    // Inicia o pagamento: idempotente pelo `id`; 400 no `id`, 422 sem conexão ou com o meio desligado.
     method: "post",
     path: "/portal/payments",
     resolver: async ({ request }) => portalPay(((await request.json().catch(() => ({}))) as Record<string, unknown>) ?? {}),
@@ -7967,6 +7990,7 @@ export const routes: Route[] = [
     },
   },
   ...signupRoutes,
+  ...simulatorRoutes,
   ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
   ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),
   ...platformSuggestionRoutes({ staff: () => loggedIn && !!(current as { platform?: unknown }).platform, ownerId: session.account.email }),
@@ -7982,7 +8006,7 @@ function studentDataExport(list: StudentDetail[], fileName: string) {
 }
 
 // RF-ASS-05 (RN-ASS-08): com a assinatura em Somente leitura, escrita da gestão volta 403; portal, /subscription, /auth, /platform e o aviso do provedor seguem livres, como no servidor.
-const somenteLeituraLivre = /^\/(portal|subscription|auth|platform|webhooks)(\/|$)/;
+const somenteLeituraLivre = /^\/(portal|subscription|auth|platform|webhooks|simulator)(\/|$)/;
 const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
   r.method !== "get" && subscriptionStatus === "READ_ONLY" && !somenteLeituraLivre.test(r.path)
     ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")

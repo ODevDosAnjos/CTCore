@@ -1465,7 +1465,7 @@ paths:
       description: |
         O Coordenador recebe a situação, o ciclo, as vagas de Administrador agora e o pico do ciclo, o desconto vigente, a previsão da próxima fatura, a cortesia e,
         com o cancelamento agendado, a data limite da exportação. O Administrador recebe só `status` e `notice` (nulo quando não há aviso); os demais campos vêm nulos.
-        O Coordenador recebe também `seatList` (as vagas de hoje, uma linha por unidade e Administrador, sem o Coordenador), `exportDays`, `billing` (titular, documento só dígitos e e-mail das faturas) e `card` (se há cartão guardado e se renova sozinho; nunca a referência).
+        O Coordenador recebe também `seatList` (as vagas de hoje, uma linha por unidade e Administrador, sem o Coordenador), `exportDays` e `billing` (titular, documento só dígitos e e-mail das faturas).
         O Coordenador e o Administrador usam `notice` para a faixa de situação no topo da gestão (RF-ASS-04). Professor, Aluno e Responsável: 403. Organização sem assinatura: 404. Esta rota nunca é barrada pela situação da assinatura.
       security: [{ sessionCookie: [] }]
       responses:
@@ -1489,49 +1489,39 @@ paths:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     post:
-      summary: Paga a fatura em aberto (RF-ASS-03, RN-ASS-06, 08). Só o Coordenador.
+      summary: Abre a página do provedor para pagar a fatura (RF-ASS-03, RN-ASS-06, 08; issue 1005). Só o Coordenador.
       description: |
-        Exige `Idempotency-Key` (400 sem ela); a mesma chave não cobra de novo, e fatura já paga devolve `PAID` sem cobrar. `method`: `PIX`, `BOLETO` ou `CREDIT_CARD`;
-        o cartão leva só o código do formulário do provedor em `cardToken` (o número nunca chega aqui nem à auditoria). `renewAutomatically` guarda o cartão para as
-        faturas seguintes. Pix e boleto devolvem `PENDING` (com `pixCode` no Pix) e a fatura é quitada quando o provedor confirma; cartão recusado devolve `REFUSED` e a
-        fatura segue aberta. Pagar uma assinatura Somente leitura ou Suspensa devolve o acesso completo na hora. Fatura de outra organização: 404; reembolsada: 409.
-        Provedor desligado: 503 `PAYMENT_UNAVAILABLE`. Esta rota nunca é barrada pela situação da assinatura.
+        Exige `Idempotency-Key` (400 sem ela). A mesma chave devolve a mesma tentativa; um link ainda válido (15 minutos) da mesma fatura é reaproveitado (RN-PAG-06).
+        Não há corpo: o meio é escolhido na página do provedor e nenhum dado de cartão passa pelo ctcore (RN-PAG-08). A fatura só é quitada pela consulta ao provedor
+        (aviso e conciliação), o que devolve o acesso completo na hora. Fatura de outra organização: 404; paga ou reembolsada: 409 `CHARGE_NOT_PAYABLE`.
+        Provedor desligado ou falhando: 503 `PAYMENT_UNAVAILABLE`. Esta rota nunca é barrada pela situação da assinatura.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionPaymentRequest' } } }
       responses:
         '200':
-          description: O resultado da cobrança.
-          content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionPaymentResult' } } }
+          description: A tentativa e o endereço da página do provedor.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionPaymentStarted' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /subscription/card:
-    put:
-      summary: Troca o cartão guardado e liga a renovação automática (RF-ASS-01). Só o Coordenador.
-      description: |
-        `cardToken` é o código do formulário do provedor (o número nunca chega aqui); o servidor guarda só a referência devolvida pelo provedor e grava
-        `subscription.card_changed` na auditoria sem o código nem a referência. Código vazio: 400 com `field`. Organização sem assinatura: 404. Provedor desligado: 503
-        `PAYMENT_UNAVAILABLE`. Esta rota nunca é barrada pela situação da assinatura.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { type: object, required: [cardToken], properties: { cardToken: { type: string } } } } }
+  /subscription/payments/{attemptId}:
+    parameters:
+      - { name: attemptId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: Situação da tentativa de pagamento da fatura, para a volta da página (issue 1005). Só o Coordenador.
+      description: Só lê o nosso registro, atualizado pelo aviso e pela conciliação; não chama o provedor. Inexistente ou de outra organização, 404.
+      security: [{ sessionCookie: [] }]
       responses:
         '200':
-          description: O cartão ficou guardado, com renovação automática.
-          content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionCard' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
+          description: A tentativa.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionPaymentAttempt' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /subscription/billing:
     put:
       summary: Grava titular, CNPJ ou CPF e e-mail das faturas (RF-ASS-01). Só o Coordenador.
@@ -2152,11 +2142,11 @@ paths:
     post:
       summary: Estorno total ou parcial do pagamento da cobrança paga (RF-PAG-08). Coordenador e Administrador da unidade.
       description: |
-        `key` (uuid do cliente) é o id do estorno e a chave no provedor: repetir o mesmo pedido devolve o painel sem estornar de novo; a mesma chave em outra
+        `key` (uuid do cliente) é o id do estorno: repetir o mesmo pedido devolve o painel sem estornar de novo; a mesma chave em outra
         cobrança dá 409. `kind` TOTAL ou PARTIAL; `amountCents` é obrigatório nos dois: no total tem de ser o líquido do momento (pago menos o já estornado;
         senão 409), no parcial de 1 centavo até o líquido menos 1 (senão 400). `reason` da lista de estornar (STUDENT_REQUEST, DUPLICATE_PAYMENT, WRONG_VALUE,
-        AGREEMENT, SERVICE_NOT_PROVIDED ou OTHER) e `reasonText` como no cancelamento. Pagamento online é devolvido no provedor antes de gravar (desligado ou
-        falhando: 503 `PAYMENT_UNAVAILABLE` e nada é gravado); Pix na chave, dinheiro, maquininha e transferência são devolvidos por fora e só registrados
+        AGREEMENT, SERVICE_NOT_PROVIDED ou OTHER) e `reasonText` como no cancelamento. Pagamento online não se estorna no ctcore (409; o estorno feito no
+        provedor é refletido, RN-PAG-14); Pix na chave, dinheiro, maquininha e transferência são devolvidos por fora e só registrados
         (RN-PAG-15). Total: pagamento e cobrança `REFUNDED` e o recibo vigente cancelado. Parcial: cobrança e pagamento continuam pagos, o recibo vigente é
         cancelado e nasce outro com o mesmo número, o próximo sufixo (A, B, ...), o valor líquido e a observação do estorno. Cobrança fora de `PAID`: 409.
         Professor, Aluno e Responsável: 403. Outra organização ou unidade fora do alcance: 404. Grava `payment.refunded` na auditoria.
@@ -2175,7 +2165,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '503': { description: '`PAYMENT_UNAVAILABLE`: o provedor de pagamento está desligado ou não respondeu; nada foi gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /charges/renegotiate:
     post:
       summary: Renegocia cobranças em aberto do mesmo aluno em parcelas mensais (RN-COB-09). Coordenador e Administrador da unidade.
@@ -2505,8 +2494,9 @@ paths:
       summary: Primeira fatura do cadastro (RF-CAD-03). Rota pública, sem sessão.
       description: |
         A base da tabela de preços do dia, o desconto do cupom do cadastro (tipo, valor, ciclos e o abatimento em centavos, nunca acima da base) e o total, sem vagas (RN-ASS-25).
-        Total zero (cupom de 100%): `methods` vazio e o aceite basta para ativar (P7). Com um Pix ou boleto pendente (`state: PENDING`), esta consulta pergunta à porta de pagamento e,
-        se a cobrança foi aprovada, ativa a organização e devolve `ACTIVE`; cobrança expirada ou recusada volta a `AWAITING` (D8). Por isso o GET tem efeito.
+        Total zero (cupom de 100%): o aceite basta para ativar (P7). Com um link em aberto ou boleto a vencer (`state: PENDING`), esta consulta pergunta à porta de pagamento e,
+        se o pagamento foi aprovado, ativa a organização e devolve `ACTIVE`. Por isso o GET tem efeito. `result` é o que a volta da página mostra: `PAID`, `WAITING`
+        (em confirmação ou boleto a vencer) ou `NOT_COMPLETED` (recusa, link cancelado ou vencido); nulo antes da primeira tentativa.
         Cadastro inexistente ou vencido, 404 igual; e-mail ainda não confirmado, 409 `SIGNUP_EMAIL_PENDING`. Nenhum documento, telefone nem e-mail na resposta.
       security: []
       parameters:
@@ -2522,10 +2512,10 @@ paths:
       summary: Aceita os documentos e paga a primeira fatura do cadastro (RF-CAD-03). Rota pública, sem sessão, com CSRF.
       description: |
         Exige `Idempotency-Key` (400 sem ela) e os três aceites (`accepted.TERMS`, `accepted.DPA`, `accepted.PRIVACY` verdadeiros); cada aceite grava documento, versão, data, hora e IP.
-        O valor é sempre o do servidor. `method`: `CREDIT_CARD` (com `cardToken`, código de uso único do formulário do provedor, nunca guardado nem registrado), `PIX` ou `BOLETO`;
-        com total zero não há meio nem cobrança. `PAID`: a organização, a unidade, o vínculo de Coordenador e a assinatura Ativa com a primeira fatura quitada nasceram agora (RN-CAD-04);
-        `PENDING` (Pix e boleto): nada foi criado, a tela consulta o `first-invoice`; `REFUSED`: nada foi criado e outra tentativa vale. A mesma chave devolve o mesmo resultado sem nova cobrança.
-        Com uma cobrança pendente, outra tentativa dá 409 `PAYMENT_PENDING`. Limite por IP na última hora.
+        O valor é sempre o do servidor e o meio é escolhido na página do provedor (RN-PAG-08). `PENDING`: nada foi criado; o `checkoutUrl` leva à página. Um link válido de 15 minutos
+        com o mesmo valor é reaproveitado; se o valor mudou, o antigo é cancelado (RN-PAG-06). `PAID`: a organização, a unidade, o vínculo de Coordenador e a assinatura Ativa
+        com a primeira fatura quitada nasceram (RN-CAD-04), o que acontece na hora quando o total é zero. `REFUSED`: a chave é de uma tentativa encerrada; use outra.
+        Limite por IP na última hora.
       security: []
       parameters:
         - { name: signupId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2537,9 +2527,9 @@ paths:
         '200':
           description: Resultado do pagamento.
           content: { application/json: { schema: { $ref: '#/components/schemas/SignupPaymentResult' } } }
-        '400': { description: "Aceite, chave, meio ou código do cartão faltando (VALIDATION_ERROR, `fields` traz o campo). Nada é cobrado nem criado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: "Aceite ou chave faltando (VALIDATION_ERROR, `fields` traz o campo). Nada é cobrado nem criado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: "E-mail não confirmado (SIGNUP_EMAIL_PENDING) ou pagamento pendente (PAYMENT_PENDING).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "E-mail não confirmado (SIGNUP_EMAIL_PENDING).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Limite por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '503': { description: "Porta de pagamento desligada (PAYMENT_UNAVAILABLE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /public/signup/email/confirm:
@@ -2560,7 +2550,7 @@ paths:
     post:
       summary: Aviso (webhook) do provedor de pagamento (RN-PAG-10, RN-PAG-11). Rota pública, sem sessão e sem CSRF; só POST.
       description: |
-        O corpo só aponta a tentativa: o servidor consulta o provedor e decide pela resposta dele, nunca pelo corpo. Responde `200 {}` para aviso aplicado, repetido, sem
+        O corpo traz o id do pagamento no provedor: o servidor consulta o provedor, acha a tentativa pela referência externa e decide pela resposta dele, nunca pelo corpo. Responde `200 {}` para aviso aplicado, repetido, sem
         efeito ou de identificador desconhecido (a resposta não revela se a tentativa existe nem de qual organização). Falha ao processar: 500, o aviso fica como `FAILED`,
         abre alerta e a conciliação recupera. A verificação de assinatura é do adaptador real (Sprint 23). Nenhum dado do corpo é devolvido nem registrado além do `id`.
       security: []
@@ -2574,6 +2564,34 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '405': { description: "Método diferente de POST (METHOD_NOT_ALLOWED).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '500': { $ref: '#/components/responses/InternalError' }
+  /simulator/checkouts/{id}:
+    get:
+      summary: Página de teste do provedor de pagamento (issue 1005). Só no modo simulado; pública, sem sessão.
+      description: Fora do modo simulado ou com id desconhecido, 404. O id do link é um UUID aleatório.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: O link e os pagamentos feitos nele.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SimulatedCheckout' } } }
+        '404': { description: "NOT_FOUND.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /simulator/checkouts/{id}/actions:
+    post:
+      summary: Faz no simulador o que o pagador ou o provedor faria, e entrega o aviso (issue 1005). Sem sessão e sem CSRF; só no modo simulado.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SimulatedCheckoutAction' } } }
+      responses:
+        '200':
+          description: O link depois da ação.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SimulatedCheckout' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { description: "NOT_FOUND.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "Link cancelado ou vencido, meio não oferecido ou pagamento em outra situação (CONFLICT).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /age-ranges:
     get:
       summary: Faixas etárias da organização do vínculo ativo (RF-MOD-04, RN-MOD-07). Coordenador e Administrador.
@@ -5053,9 +5071,12 @@ paths:
     get:
       summary: Chave Pix da unidade para pagar várias cobranças abertas juntas (RF-POR-05, RN-COB-13). Aluno adulto e responsável financeiro.
       description: |
-        `ids` com 1 a 20 cobranças abertas da mesma unidade, todas de alunos que a conta paga. Devolve a chave Pix, o total e as cobranças. Lista vazia, mais de 20,
-        repetida ou de unidades diferentes: 422 no campo `ids`. Cobrança de aluno não ligado à conta ou de outra organização: 404; responsável não financeiro: 403;
-        fora de aberta: 409 `CHARGE_NOT_PAYABLE`; unidade sem chave Pix: 422 `PIX_KEY_MISSING`. Com termo pendente: 403 `TERM_PENDING`. Só lê; não audita. Unidade não conectada com a chave "Aceitar Pix na chave" desligada (RN-PAG-17a): `pixKey` nula e `contact` com o contato da unidade.
+        `ids` com 1 a 20 cobranças abertas da mesma unidade, todas de alunos que a conta paga. Devolve a unidade, as cobranças, `totalCents` (a soma exata dos
+        valores, sem taxa, igual em todos os meios), `online` e `pendingBoleto`. O meio é escolhido na página do provedor (RN-PAG-04). `online` é falso com o
+        provedor desligado, a unidade não conectada ou nenhum meio ligado (o portal usa o Pix na chave, RN-PAG-17). `pendingBoleto` traz o boleto já gerado e a
+        vencer de alguma das cobranças, para avisar antes de pagar de novo. Lista vazia, mais de 20, repetida ou de unidades diferentes: 422 no campo `ids`.
+        Cobrança de aluno não ligado à conta, de outra organização ou inexistente: 404; responsável não financeiro do menor: 403; fora de aberta (paga, cancelada,
+        renegociada ou em conferência): 409 `CHARGE_NOT_PAYABLE`. Com termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: ids, in: query, required: true, style: form, explode: false, schema: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid } } }
@@ -5123,20 +5144,15 @@ paths:
     post:
       summary: Inicia o pagamento online de uma ou mais cobranças abertas da mesma unidade (RF-PAG-02, RN-PAG-03, RN-PAG-05). Aluno adulto e responsável financeiro.
       description: |
-        Cria a tentativa de pagamento das cobranças com um único valor, a soma calculada no servidor (o corpo não traz valor), e audita
-        `payment_attempt.created` com a conta e o IP. `id` é a chave de idempotência, escolhida pelo portal ao abrir a janela: repetir o mesmo `id` devolve a mesma
-        tentativa, sem criar outra. Conferências, nesta ordem: `id` ausente ou `method` fora de `PIX`, `CREDIT_CARD`, `DEBIT_CARD`: 400 no campo; seleção vazia, mais
-        de 20 ou repetida: 422 em `chargeIds`; cobrança de aluno não ligado, de outra organização ou inexistente: 404; responsável não financeiro: 403; fora de
-        aberta: 409 `CHARGE_NOT_PAYABLE`; unidades diferentes: 422 em `chargeIds`; provedor desligado: 503 `PAYMENT_UNAVAILABLE`; unidade não conectada: 422
-        `PAYMENT_ACCOUNT_NOT_CONNECTED`; meio desligado na unidade: 422 `PAYMENT_METHOD_DISABLED`. Termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403. Nada é
-        gravado nas recusas.
-        No Pix (RF-PAG-03, RN-PAG-06), `pixCode` traz o código copia e cola do provedor e `expiresAt` o fim da validade, 30 minutos depois da criação da
-        tentativa; no cartão, os dois vêm nulos. "Gerar novo" é outro `POST` com um `id` novo e as mesmas cobranças: cria outra tentativa, com código e validade
-        novos, e a anterior não muda.
-        No cartão (RF-PAG-04, RN-PAG-08, RN-PAG-10), `cardToken` é obrigatório (ausente, em branco ou com mais de 200 caracteres: 400 em `cardToken`; no Pix, presente: 400
-        em `cardToken`). Os dados do cartão ficam no navegador e só o código de uso único chega ao servidor, que o repassa ao provedor sem guardá-lo. Logo depois
-        de criar a tentativa, o servidor consulta o provedor e aplica a resposta, como no aviso: `status` vem `APPROVED` (cobranças baixadas) ou `REFUSED`
-        (nada muda nas cobranças). Se a consulta falhar, vem `CREATED` e o aviso ou a conciliação resolvem depois.
+        Grava a tentativa das cobranças com um único valor, a soma calculada no servidor (o corpo não traz valor), audita `payment_attempt.created` com a conta
+        e o IP, e só então cria no provedor o link da página de pagamento, que vale 15 minutos; o portal leva a pessoa a `checkoutUrl`. `id` é a chave de
+        idempotência, escolhida pelo portal: repetir o mesmo `id` devolve a mesma tentativa e o mesmo link. Havendo link válido para as mesmas cobranças e o mesmo
+        valor, ele é reaproveitado e o `id` devolvido é o dele; se o valor mudou, o antigo é cancelado (RN-PAG-06). Os meios da página são os interruptores
+        ligados na unidade mais o saldo do provedor. Conferências, nesta ordem: `id` ausente: 400; seleção vazia, mais de 20 ou repetida: 422 em `chargeIds`;
+        cobrança de aluno não ligado, de outra organização ou inexistente: 404; responsável não financeiro: 403; fora de aberta: 409 `CHARGE_NOT_PAYABLE`;
+        unidades diferentes: 422 em `chargeIds`; provedor desligado ou sem resposta: 503 `PAYMENT_UNAVAILABLE`; unidade não conectada: 422
+        `PAYMENT_ACCOUNT_NOT_CONNECTED`; nenhum meio ligado na unidade: 422 `PAYMENT_METHOD_DISABLED`. Termo pendente: 403 `TERM_PENDING`. Gestão e Professor:
+        403. Nenhum dado de cartão é recebido (RN-PAG-08).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -5150,16 +5166,16 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: 'Seleção inválida (campo `chargeIds`), unidade não conectada (PAYMENT_ACCOUNT_NOT_CONNECTED) ou meio desligado (PAYMENT_METHOD_DISABLED).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'Seleção inválida (campo `chargeIds`), unidade não conectada (PAYMENT_ACCOUNT_NOT_CONNECTED) ou sem meio ligado (PAYMENT_METHOD_DISABLED).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /portal/payments/{id}:
     get:
       summary: Situação de uma tentativa de pagamento online (RF-PAG-03, RN-PAG-06, RN-PAG-10). Aluno adulto e responsável financeiro.
       description: |
-        Devolve a tentativa como no início (`status`, `method`, `amountCents`, `pixCode` e `expiresAt`), para o portal saber, sem recarregar, quando o Pix foi
-        aprovado, recusado ou expirou. A situação vem só do nosso registro, atualizado pelo aviso do provedor e pela conciliação; a consulta não chama o provedor,
-        não grava e não audita. Tentativa inexistente, de outra organização ou com cobrança de aluno não ligado à conta: 404; responsável não financeiro: 403.
-        Termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403.
+        Situação da tentativa para a volta da página do provedor. `result` é o que a tela mostra: `PAID`, `WAITING` (em confirmação ou boleto a vencer) ou
+        `NOT_COMPLETED` (recusado, cancelado ou link vencido). Vem só do nosso registro, atualizado pelo aviso do provedor e pela conciliação; os parâmetros da
+        volta nunca mudam o estado. A consulta não chama o provedor, não grava e não audita. Tentativa inexistente, de outra organização ou com cobrança de aluno
+        não ligado à conta: 404; responsável não financeiro: 403. Termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6312,7 +6328,6 @@ components:
         seatList: { type: array, nullable: true, items: { $ref: '#/components/schemas/SubscriptionSeat' }, description: 'Só o Coordenador: ordenado por unidade e nome.' }
         exportDays: { type: integer, nullable: true, description: 'Prazo de exportação depois do cancelamento (30).' }
         billing: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionBilling' }] }
-        card: { nullable: true, allOf: [{ $ref: '#/components/schemas/SubscriptionCard' }] }
     SubscriptionSeat:
       type: object
       required: [unitId, unitName, adminName]
@@ -6327,12 +6342,6 @@ components:
         holderName: { type: string, nullable: true, maxLength: 160 }
         holderDocument: { type: string, nullable: true, pattern: '^([0-9]{11}|[0-9]{14})$', description: 'CPF ou CNPJ, só dígitos.' }
         billingEmail: { type: string, nullable: true, maxLength: 254 }
-    SubscriptionCard:
-      type: object
-      required: [saved, renewAutomatically]
-      properties:
-        saved: { type: boolean }
-        renewAutomatically: { type: boolean }
     SubscriptionBillingRequest:
       type: object
       properties:
@@ -6374,19 +6383,27 @@ components:
         status: { type: string, enum: [OPEN, PAID, REFUNDED] }
         paidAt: { type: string, format: date-time, nullable: true }
         paymentMethod: { type: string, nullable: true }
-    SubscriptionPaymentRequest:
+        boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true, description: 'RN-PAG-07: boleto gerado e a vencer da fatura em aberto.' }
+    SubscriptionPaymentStarted:
       type: object
-      required: [method]
+      required: [attemptId, checkoutUrl]
       properties:
-        method: { type: string, enum: [PIX, BOLETO, CREDIT_CARD] }
-        cardToken: { type: string, nullable: true, description: 'Código do formulário do provedor; nunca o número do cartão.' }
-        renewAutomatically: { type: boolean }
-    SubscriptionPaymentResult:
+        attemptId: { type: string, format: uuid }
+        checkoutUrl: { type: string, nullable: true, description: 'Página do provedor (RN-PAG-06).' }
+    SubscriptionPaymentAttempt:
       type: object
-      required: [status]
+      required: [id, invoiceId, status, result, amountCents, checkoutUrl, expiresAt, boleto, method, paidAt]
       properties:
-        status: { type: string, enum: [PAID, PENDING, REFUSED] }
-        pixCode: { type: string, nullable: true }
+        id: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        status: { type: string, enum: [CREATED, APPROVED, REFUSED, EXPIRED] }
+        result: { type: string, enum: [PAID, WAITING, NOT_COMPLETED] }
+        amountCents: { type: integer, format: int64 }
+        checkoutUrl: { type: string, nullable: true }
+        expiresAt: { type: string, format: date-time }
+        boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
+        method: { type: string, nullable: true, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE] }
+        paidAt: { type: string, format: date-time, nullable: true }
     SubscriptionCancellation:
       type: object
       required: [accessUntil, exportUntil]
@@ -6405,6 +6422,34 @@ components:
       required: [password]
       properties:
         password: { type: string, format: password, description: Senha nova (conta nova) ou a senha que a pessoa já tem (conta existente). }
+    SimulatedCheckout:
+      type: object
+      required: [amountCents, methods, open, returnUrl, payments]
+      properties:
+        amountCents: { type: integer, format: int64 }
+        methods: { type: array, items: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE] } }
+        open: { type: boolean, description: "Falso com o link cancelado ou vencido." }
+        returnUrl: { type: string, description: "Caminho da tela de origem; a página acrescenta o resultado ao fim." }
+        payments:
+          type: array
+          items:
+            type: object
+            required: [id, method, status, amountCents, refundedCents]
+            properties:
+              id: { type: string }
+              method: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE] }
+              status: { type: string, enum: [PENDING, APPROVED, REFUSED, EXPIRED, REFUNDED, DISPUTED, CHARGED_BACK] }
+              amountCents: { type: integer, format: int64 }
+              refundedCents: { type: integer, format: int64 }
+              boletoDueOn: { type: string, format: date, nullable: true }
+    SimulatedCheckoutAction:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [APPROVE, REFUSE, BOLETO, REFUND, DISPUTE, RESOLVE_PAYER, RESOLVE_RECEIVER] }
+        method: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE] }
+        paymentId: { type: string }
+        amountCents: { type: integer, format: int64, minimum: 1 }
     PaymentNoticeRequest:
       type: object
       required: [id]
@@ -7236,7 +7281,7 @@ components:
               totalCents: { type: integer, format: int64 }
               status: { type: string, enum: [OPEN, PAID, REFUNDED] }
               paidAt: { type: string, format: date-time, nullable: true }
-              paymentMethod: { type: string, nullable: true, enum: [PIX, CREDIT_CARD, BOLETO] }
+              paymentMethod: { type: string, nullable: true, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE] }
         features: { type: array, items: { type: string }, description: "Chaves dos recursos ligados, em ordem alfabética." }
         featureCatalog: { type: array, items: { type: string }, description: "Chaves que podem ser ligadas (catálogo da plataforma), em ordem alfabética (RF-PNL-04)." }
     PlatformOverview:
@@ -7744,9 +7789,9 @@ components:
         resendsLeft: { type: integer, minimum: 0, maximum: 3 }
     SignupFirstInvoice:
       type: object
-      required: [state, baseCents, discount, totalCents, methods, documents, pixCode]
+      required: [state, baseCents, discount, totalCents, documents, result, checkoutUrl, boleto]
       properties:
-        state: { type: string, enum: [AWAITING, PENDING, ACTIVE], description: "AWAITING: falta pagar; PENDING: Pix ou boleto esperando a porta; ACTIVE: a organização já foi criada (os valores vêm zerados)." }
+        state: { type: string, enum: [AWAITING, PENDING, ACTIVE], description: "AWAITING: falta pagar; PENDING: link em aberto ou boleto a vencer; ACTIVE: a organização já foi criada (os valores vêm zerados)." }
         baseCents: { type: integer, format: int64 }
         discount:
           type: object
@@ -7758,7 +7803,9 @@ components:
             cyclesTotal: { type: integer, nullable: true, description: "Nulo: sem prazo." }
             cents: { type: integer, format: int64, description: "O abatimento na primeira fatura, nunca acima da base." }
         totalCents: { type: integer, format: int64 }
-        methods: { type: array, items: { type: string, enum: [BOLETO, CREDIT_CARD, PIX] }, description: "Vazio com total zero." }
+        result: { type: string, nullable: true, enum: [PAID, WAITING, NOT_COMPLETED] }
+        checkoutUrl: { type: string, nullable: true, description: 'O link que ainda vale.' }
+        boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
         documents:
           type: array
           items:
@@ -7767,7 +7814,6 @@ components:
             properties:
               kind: { type: string, enum: [TERMS, DPA, PRIVACY] }
               version: { type: integer }
-        pixCode: { type: string, nullable: true, description: "Código copia e cola do Pix pendente." }
     SignupPaymentRequest:
       type: object
       required: [accepted]
@@ -7779,15 +7825,12 @@ components:
             TERMS: { type: boolean }
             DPA: { type: boolean }
             PRIVACY: { type: boolean }
-        method: { type: string, enum: [CREDIT_CARD, PIX, BOLETO], description: "Obrigatório com total acima de zero." }
-        cardToken: { type: string, description: "Só no cartão: código de uso único do formulário do provedor." }
-        renewAutomatically: { type: boolean, description: "Só no cartão; guarda o cartão aprovado para as próximas faturas (padrão: sim)." }
     SignupPaymentResult:
       type: object
-      required: [status, pixCode]
+      required: [status, checkoutUrl]
       properties:
         status: { type: string, enum: [PAID, PENDING, REFUSED] }
-        pixCode: { type: string, nullable: true }
+        checkoutUrl: { type: string, nullable: true }
     PublicReceipt:
       type: object
       required: [unit, number, suffix, reference, amountCents, paidAt, payerInitials, note, canceled, canceledAt]
@@ -7892,7 +7935,7 @@ components:
             type: object
             required: [method, count, totalCents]
             properties:
-              method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
+              method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
               count: { type: integer }
               totalCents: { type: integer, format: int64 }
         byRegistrar:
@@ -7901,7 +7944,7 @@ components:
             type: object
             required: [registeredBy, count, totalCents]
             properties:
-              registeredBy: { allOf: [{ $ref: '#/components/schemas/DailyReceiptsPerson' }], nullable: true, description: 'Nulo: pagamento sem lançador (portal, débito automático).' }
+              registeredBy: { allOf: [{ $ref: '#/components/schemas/DailyReceiptsPerson' }], nullable: true, description: 'Nulo: pagamento sem lançador (portal).' }
               count: { type: integer }
               totalCents: { type: integer, format: int64 }
         payments:
@@ -7914,7 +7957,7 @@ components:
               paidAt: { type: string, format: date-time }
               student: { $ref: '#/components/schemas/DailyReceiptsPerson' }
               reference: { type: string, description: 'Modalidade e mês, ou a descrição da cobrança avulsa.' }
-              method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
+              method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
               registeredBy: { allOf: [{ $ref: '#/components/schemas/DailyReceiptsPerson' }], nullable: true }
               amountCents: { type: integer, format: int64 }
               receiptNumber: { type: integer }
@@ -9055,14 +9098,13 @@ components:
         paymentAccountBy: { type: string, nullable: true, description: Nome de quem conectou (só conectada). }
     OnlineMethodSwitches:
       type: object
-      description: 'RN-PAG-04a: meios online ligados na unidade (padrão: todos). No PUT as cinco são obrigatórias e booleanas, e ao menos uma além de `automaticDebit` fica ligada; senão 400 em `settings.onlineMethods` ou `settings.onlineMethods.<chave>`.'
-      required: [pix, creditCard, debitCard, bankSlip, automaticDebit]
+      description: 'RN-PAG-04a: meios online ligados na unidade (padrão: todos). No PUT as quatro são obrigatórias e booleanas, e ao menos uma fica ligada; senão 400 em `settings.onlineMethods` ou `settings.onlineMethods.<chave>`.'
+      required: [pix, creditCard, debitCard, bankSlip]
       properties:
         pix: { type: boolean }
         creditCard: { type: boolean }
         debitCard: { type: boolean }
         bankSlip: { type: boolean }
-        automaticDebit: { type: boolean }
     TeacherPermissions:
       type: object
       required: [agendaEdit, studentContacts, trialClasses, studentRecord]
@@ -9424,7 +9466,7 @@ components:
           required: [method, paidAt, amountCents]
           description: Pagamento confirmado, quando há.
           properties:
-            method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
+            method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
             paidAt: { type: string, format: date-time }
             amountCents: { type: integer, format: int64, minimum: 0, description: Valor pago em centavos. }
     ChargeCancelInput:
@@ -9763,7 +9805,7 @@ components:
             properties:
               amountCents: { type: integer, format: int64, minimum: 1 }
               kind: { type: string, enum: [TOTAL, PARTIAL] }
-              origin: { type: string, enum: [MANAGEMENT, CHARGEBACK], description: 'CHARGEBACK: contestação no cartão decidida a favor de quem pagou (RN-PAG-16), feita pelo sistema, sem motivo nem pessoa.' }
+              origin: { type: string, enum: [MANAGEMENT, CHARGEBACK, PROVIDER], description: 'CHARGEBACK: contestação no cartão decidida a favor de quem pagou (RN-PAG-16); PROVIDER: estorno feito no provedor (RN-PAG-14). Os dois são do sistema, sem motivo nem pessoa.' }
               reason: { type: string, nullable: true }
               reasonText: { type: string, nullable: true }
               refundedAt: { type: string, format: date-time }
@@ -10458,7 +10500,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, studentId, studentName, type, description, referenceLabel, referenceMonth, dueOn, situation, amountCents, planCents, benefitCents, canPay, modality, unit]
+            required: [id, studentId, studentName, type, description, referenceLabel, referenceMonth, dueOn, situation, amountCents, planCents, benefitCents, canPay, modality, unit, boleto]
             properties:
               id: { type: string, format: uuid }
               studentId: { type: string, format: uuid }
@@ -10475,6 +10517,7 @@ components:
               canPay: { type: boolean, description: 'Aberta; falso em conferência.' }
               modality: { allOf: [{ $ref: '#/components/schemas/PortalHomeRef' }], nullable: true }
               unit: { $ref: '#/components/schemas/PortalHomeRef' }
+              boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
         history:
           type: array
           items:
@@ -10487,7 +10530,7 @@ components:
               amountCents: { type: integer, format: int64, minimum: 0 }
               status: { type: string, enum: [PAID, REFUNDED, CANCELED, RENEGOTIATED] }
               paidAt: { type: string, format: date-time, nullable: true }
-              method: { type: string, nullable: true, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
+              method: { type: string, nullable: true, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
               receipt:
                 nullable: true
                 type: object
@@ -10523,9 +10566,10 @@ components:
               dueOn: { type: string, format: date }
     PaymentOptions:
       type: object
-      required: [online, unit, totalCents, methods, charges]
+      required: [online, unit, totalCents, charges, pendingBoleto]
       properties:
-        online: { type: boolean, description: 'Falso com o provedor desligado, a unidade não conectada ou nenhum meio da 1.0 ligado; então `methods` vem vazio (RN-PAG-17).' }
+        online: { type: boolean, description: 'Falso com o provedor desligado, a unidade não conectada ou nenhum meio ligado (RN-PAG-17).' }
+        pendingBoleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
         unit:
           type: object
           required: [id, name]
@@ -10533,7 +10577,6 @@ components:
             id: { type: string, format: uuid }
             name: { type: string }
         totalCents: { type: integer, format: int64, minimum: 0, description: 'Soma exata das cobranças, sem taxa, igual em todos os meios (RN-PAG-05).' }
-        methods: { type: array, items: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD] } }
         charges:
           type: array
           items:
@@ -10546,24 +10589,31 @@ components:
               referenceLabel: { type: string }
               dueOn: { type: string, format: date }
               amountCents: { type: integer, format: int64 }
+    PendingBoleto:
+      type: object
+      description: 'RN-PAG-07: boleto gerado e a vencer; a dívida segue em aberto.'
+      required: [dueOn, url]
+      properties:
+        dueOn: { type: string, format: date }
+        url: { type: string, description: 'Endereço do boleto no provedor.' }
     PaymentStart:
       type: object
-      required: [id, chargeIds, method]
+      required: [id, chargeIds]
       properties:
-        id: { type: string, format: uuid, description: 'Chave de idempotência e id da tentativa, gerada pelo portal ao abrir a janela.' }
+        id: { type: string, format: uuid, description: 'Chave de idempotência e id da tentativa, gerada pelo portal.' }
         chargeIds: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid } }
-        method: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD] }
-        cardToken: { type: string, maxLength: 200, description: "Cartão (RN-PAG-08): código de uso único do formulário seguro do provedor, gerado no navegador. Obrigatório em `CREDIT_CARD` e `DEBIT_CARD`, ausente no `PIX`. Nunca é guardado. Número, validade e código de segurança do cartão nunca chegam ao servidor." }
     PaymentStarted:
       type: object
-      required: [id, status, method, amountCents, pixCode, expiresAt, paidAt, timezone, receipts]
+      required: [id, status, result, method, amountCents, checkoutUrl, expiresAt, boleto, paidAt, timezone, receipts]
       properties:
         id: { type: string, format: uuid }
-        status: { type: string, enum: [CREATED, APPROVED, REFUSED, EXPIRED, REFUNDED, DISPUTED] }
-        method: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD] }
+        status: { type: string, enum: [CREATED, APPROVED, REFUSED, EXPIRED, REFUNDED, DISPUTED, CHARGED_BACK, CANCELED] }
+        result: { type: string, enum: [PAID, WAITING, NOT_COMPLETED] }
+        method: { type: string, nullable: true, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE], description: 'Meio escolhido na página; nulo antes da confirmação.' }
         amountCents: { type: integer, format: int64 }
-        pixCode: { type: string, nullable: true, description: 'Pix: código copia e cola do provedor (o portal desenha o QR Code a partir dele). Nulo no cartão.' }
-        expiresAt: { type: string, format: date-time, nullable: true, description: 'Pix: fim da validade, 30 minutos depois da criação (RN-PAG-06). Nulo no cartão.' }
+        checkoutUrl: { type: string, nullable: true, description: 'Página de pagamento do provedor (no simulado, endereço relativo do ctcore).' }
+        expiresAt: { type: string, format: date-time, nullable: true, description: 'Fim do link, 15 minutos depois da criação (RN-PAG-06).' }
+        boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
         paidAt: { type: string, format: date-time, nullable: true, description: 'RF-PAG-06: data e hora do pagamento. Preenchido só na tentativa aprovada que baixou alguma cobrança; nulo nas demais.' }
         timezone: { type: string, nullable: true, description: 'Fuso da unidade (ex.: America/Sao_Paulo), para mostrar paidAt como no recibo. Preenchido junto com paidAt.' }
         receipts:

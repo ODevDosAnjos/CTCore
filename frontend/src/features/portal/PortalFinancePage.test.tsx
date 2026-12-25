@@ -45,6 +45,7 @@ const charge = (over: Partial<FinanceCharge>): FinanceCharge => ({
   canPay: true,
   modality: { id: "m1", name: "Jiu-Jitsu" },
   unit: centro,
+  boleto: null,
   ...over,
 });
 const finance = (over: Partial<PortalFinanceData> = {}): PortalFinanceData => ({
@@ -400,7 +401,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     const user = userEvent.setup();
     setup("/portal/financeiro?cobranca=c9");
     const dialog = within(await screen.findByRole("dialog", { name: "Pagar" }));
-    expect(await dialog.findByRole("button", { name: /^Gerar Pix de R\$\s90,00$/ })).toBeInTheDocument();
+    expect(await dialog.findByRole("button", { name: /^Pagar R\$\s90,00$/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("aluno=s2"));
     expect(screen.getByTestId("where")).toHaveTextContent("cobranca=c9");
     await user.click(dialog.getByRole("button", { name: "Cancelar" }));

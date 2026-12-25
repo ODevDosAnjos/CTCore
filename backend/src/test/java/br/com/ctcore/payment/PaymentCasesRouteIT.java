@@ -26,7 +26,7 @@ class PaymentCasesRouteIT extends PaymentOnlineBase {
         var a = start(t, "PIX", c);
         adminJdbc().update("update charge set status = ? where id = ?", duplicate ? "PAID" : "CANCELED", c);
         sim().approve(a.providerId());
-        confirmations.apply(t.orgId(), a.providerId());
+        confirmations.apply(t.orgId(), a.id());
         return adminJdbc().queryForObject("select id from payment_duplicate where attempt_id = ?", UUID.class, a.id());
     }
 

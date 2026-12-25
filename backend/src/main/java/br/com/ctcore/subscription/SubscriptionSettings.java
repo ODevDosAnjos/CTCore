@@ -7,7 +7,6 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
-import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.HolderDocument;
 import br.com.ctcore.organization.NewUnit;
@@ -22,7 +21,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
-/** RF-ASS-01 (#128): troca do cartão guardado e dados de cobrança, só do Coordenador; ficam livres da barreira de somente leitura (D6). */
+/** RF-ASS-01 (#128): dados de cobrança, só do Coordenador; ficam livres da barreira de somente leitura (D6). */
 @Service
 public class SubscriptionSettings {
     static final int MAX_HOLDER_NAME = 160;
@@ -30,38 +29,16 @@ public class SubscriptionSettings {
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
-    private final PaymentGateway gateway;
     private final AuditService audit;
     private final Subscriptions subscriptions;
 
-    public SubscriptionSettings(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, PaymentGateway gateway, AuditService audit,
+    public SubscriptionSettings(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit,
             Subscriptions subscriptions) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
-        this.gateway = gateway;
         this.audit = audit;
         this.subscriptions = subscriptions;
-    }
-
-    /** Guarda só a referência devolvida pelo provedor e liga a renovação automática; a auditoria não leva o código nem a referência. */
-    public Subscriptions.Card changeCard(AccountPrincipal who, String cardToken, String ip) {
-        requireCoordinator(who);
-        if (cardToken == null || cardToken.isBlank()) throw new ApiValidationException("cardToken", "obrigatório");
-        if (!gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
-        UUID org = who.organizationId();
-        return Scope.run(transactions, org, () -> {
-            if (subscriptions.load(org, true).isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-            String reference;
-            try {
-                reference = gateway.saveCard(cardToken.strip());
-            } catch (IllegalStateException | IllegalArgumentException e) {
-                throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
-            }
-            jdbc.sql("update subscription set card_reference = :c, renew_automatically = true where organization_id = :o").param("c", reference).param("o", org).update();
-            audit.record(new AuditEntry(actor(who), "subscription.card_changed", "subscription", org.toString(), null, null, Map.of("renewAutomatically", true), null, ip));
-            return new Subscriptions.Card(true, true);
-        });
     }
 
     /** Valida, grava titular, documento (só dígitos) e e-mail, sobe a versão da organização e audita com o documento mascarado. Vazio limpa o campo. */

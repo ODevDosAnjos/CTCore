@@ -1,5 +1,6 @@
 import { useResource } from "@/features/students/useStudentRecord";
 import type { HomeRef, HomeStudent } from "./usePortalHome";
+import type { PendingBoleto } from "./usePortalPayment";
 
 // Espelham PortalFinance do OpenAPI (docs/openapi.yaml). Tudo calculado no servidor (RN-POR-02); sem dado de cartão nem chave de arquivo.
 export type FinanceScope = "STUDENT" | "FAMILY";
@@ -21,6 +22,8 @@ export interface FinanceCharge {
   canPay: boolean;
   modality: HomeRef | null;
   unit: HomeRef;
+  /** RN-PAG-07: boleto gerado e a vencer; a cobrança segue em aberto. */
+  boleto: PendingBoleto | null;
 }
 export interface FinanceHistoryItem {
   id: string;

@@ -45,16 +45,16 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 **Quem:** aluno ou responsável. **Antes:** unidade com Mercado Pago conectado.
 
 1. No Início do portal, toca em "Pagar" no cartão da cobrança.
-2. Vê o total a pagar (RN-PAG-05) e escolhe Pix.
-3. Copia o código ou lê o QR Code e paga no banco.
-4. A tela confirma sozinha. O recibo chega por e-mail e fica para baixar. Os lembretes param.
+2. Vê o total a pagar (RN-PAG-05) e toca em "Pagar", que abre a página do Mercado Pago.
+3. Escolhe Pix lá e paga no banco.
+4. De volta ao ctcore, a tela confirma sozinha. O recibo chega por e-mail e fica para baixar. Os lembretes param.
 
-**Variações:** Pix expira em 30 minutos: "Gerar novo". Webhook perdido: a conciliação da hora seguinte dá a baixa (RN-PAG-12). Unidade desconectada: o portal mostra a chave Pix com "Envie o comprovante" (RN-PAG-17).
+**Variações:** Link vencido (15 minutos): um novo "Pagar" gera outro. Webhook perdido: a conciliação da hora seguinte dá a baixa (RN-PAG-12). Unidade desconectada: o portal mostra a chave Pix com "Envie o comprovante" (RN-PAG-17).
 
 ## UC-06 · Responsável paga dois filhos de uma vez
 
 1. No Financeiro, abre "Toda a família".
-2. Seleciona as cobranças em aberto da mesma unidade e paga num só Pix ou cartão (RN-COB-14).
+2. Seleciona as cobranças em aberto da mesma unidade e paga num só pagamento (RN-COB-14).
 3. Cobranças de outra unidade aparecem separadas, com pagamento próprio.
 
 ## UC-07 · Pix na chave da unidade

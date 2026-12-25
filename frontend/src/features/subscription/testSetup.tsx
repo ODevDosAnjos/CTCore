@@ -35,7 +35,6 @@ export const view: SubscriptionView = {
   ],
   exportDays: 30,
   billing: { holderName: "Academia Alfa Ltda", holderDocument: "11222333000181", billingEmail: "financeiro@alfa.example" },
-  card: { saved: true, renewAutomatically: true },
 };
 
 const inv = (id: string, start: string, end: string, status: Invoice["status"]): Invoice => ({

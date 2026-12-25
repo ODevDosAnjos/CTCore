@@ -37,12 +37,12 @@ async function activeModalities(page: Page) {
   return texts;
 }
 
-// Fluxo crítico (issue 111, RN-INA-01 e 05): atraso, bloqueio, pagamento no cartão e modalidade de volta. O prazo e o aviso são provados no servidor.
+// Fluxo crítico (issue 111, RN-INA-01 e 05): atraso, bloqueio, pagamento na página do provedor e modalidade de volta. O prazo e o aviso são provados no servidor.
 test.describe("bloqueio por atraso e reativação a 360 px", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
   for (const scheme of ["light", "dark"] as const) {
-    test(`@critical aluno bloqueado paga a cobrança vencida no cartão e volta a Ativo (${scheme})`, async ({ page }) => {
+    test(`@critical aluno bloqueado paga a cobrança vencida na página do provedor e volta a Ativo (${scheme})`, async ({ page }) => {
       await page.clock.install({ time: new Date("2026-12-16T12:00:00-03:00") });
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto("/entrar");
@@ -61,16 +61,12 @@ test.describe("bloqueio por atraso e reativação a 360 px", () => {
       await open.getByRole("checkbox", { name: "Selecionar Cobrança" }).first().check(); // a vencida vem primeiro
       await open.getByRole("button", { name: /^Pagar R\$\s180,00$/ }).click();
       const choice = page.getByRole("dialog", { name: "Pagar" });
-      await choice.getByRole("radio", { name: "Cartão de crédito" }).check();
-      await choice.getByRole("button", { name: /^Pagar R\$\s180,00 no cartão$/ }).click();
-      const card = page.getByRole("dialog", { name: "Pagar com Cartão" });
-      await card.getByRole("textbox", { name: /^Número do cartão/ }).fill("4242424242424242");
-      await card.getByRole("textbox", { name: /^Nome impresso no cartão/ }).fill("Fulano de Teste");
-      await card.getByRole("textbox", { name: /^Validade/ }).fill("12/30");
-      await card.getByRole("textbox", { name: /^Código de segurança/ }).fill("123");
+      await choice.getByRole("button", { name: /^Pagar R\$\s180,00$/ }).click();
+      await page.getByRole("radio", { name: "Cartão de crédito" }).check();
+      await page.getByRole("button", { name: "Aprovar" }).click();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
-      await card.getByRole("button", { name: /^Pagar R\$\s180,00$/ }).click();
+      await page.getByRole("link", { name: "Voltar ao Sistema" }).click();
       await expect(page.getByRole("dialog").getByText("Cartão de crédito")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toBeHidden();

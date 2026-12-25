@@ -39,7 +39,7 @@ public class SubscriptionGuardFilter extends OncePerRequestFilter {
     }
 
     static boolean exempt(String path) {
-        return path.equals("/api/v1/subscription") || path.startsWith("/api/v1/subscription/") || path.startsWith("/api/v1/auth/") || path.equals("/api/v1/webhooks/payments");
+        return path.equals("/api/v1/subscription") || path.startsWith("/api/v1/subscription/") || path.startsWith("/api/v1/auth/") || path.equals("/api/v1/webhooks/payments") || path.startsWith("/api/v1/simulator/");
     }
 
     @Override

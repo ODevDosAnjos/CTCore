@@ -34,7 +34,8 @@ class OverdueFlowIT extends BlockBase {
         assertThat(situation(row)).isEqualTo("BLOCKED_OVERDUE");
 
         assertThat(send(portal(t, account, Role.STUDENT), "POST", "/portal/payments", "{\"id\":\"" + UUID.randomUUID() + "\",\"chargeIds\":[\"" + charge
-                + "\"],\"method\":\"CREDIT_CARD\",\"cardToken\":\"sim-card-4242-00000000-0000-4000-8000-000000000001\"}")).isEqualTo(201);
+                + "\"]}")).isEqualTo(201);
+        approveOnPage(charge);
         assertThat(situation(row)).isEqualTo("ACTIVE");
     }
 }

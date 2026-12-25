@@ -16,7 +16,6 @@ class PlatformOrganizationDetailPrivacyIT extends PlatformBase {
         admin.update("update organization set holder_document = '12345678912' where id = ?", o);
         admin.update("update unit set address = 'Rua Secreta 99', phone = '21999990000', email = 'unidade@example.test' where organization_id = ?", o);
         admin.update("update account set phone = '21988880000'");
-        admin.update("update subscription set card_reference = 'tok_cartao_secreto' where organization_id = ?", o);
         invoice(o, "2026-12-01", 28000, "PAID", "2026-12-02T12:00:00Z");
         admin.update("update subscription_invoice set gateway_charge_id = 'ch_secreta_123' where organization_id = ?", o);
         person(o, "Admin Visivel", "ADMINISTRATOR", "ACTIVE", admin.queryForObject("select id from unit where organization_id = ?", UUID.class, o));
@@ -24,7 +23,7 @@ class PlatformOrganizationDetailPrivacyIT extends PlatformBase {
         var mapper = new ObjectMapper().registerModule(new JavaTimeModule());
         String text = mapper.writeValueAsString(detail(o));
         assertThat(text).contains("***.***.***-12", "Coordenador de Privada", "Admin Visivel");
-        assertThat(text).doesNotContain("12345678912", "123.456.789", "Aluno Ficticio", "example.test", "21999990000", "21988880000", "Rua Secreta", "tok_cartao_secreto",
+        assertThat(text).doesNotContain("12345678912", "123.456.789", "Aluno Ficticio", "example.test", "21999990000", "21988880000", "Rua Secreta",
                 "ch_secreta_123", "@");
     }
 

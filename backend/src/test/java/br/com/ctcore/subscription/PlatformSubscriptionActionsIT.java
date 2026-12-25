@@ -24,7 +24,7 @@ class PlatformSubscriptionActionsIT extends SubscriptionBase {
     private Tenant active() {
         var t = opened();
         AccountPrincipal who = coordinator(t);
-        pay.pay(who, invoice(t, 0), "CREDIT_CARD", "sim-card-4242-" + UUID.randomUUID(), false, "pay-0", null);
+        paid(who, invoice(t, 0));
         assertThat(status(t)).isEqualTo("ACTIVE");
         return t;
     }

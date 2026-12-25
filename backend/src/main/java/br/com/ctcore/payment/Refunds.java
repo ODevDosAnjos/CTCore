@@ -7,9 +7,6 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
-import br.com.ctcore.integration.PaymentCharge;
-import br.com.ctcore.integration.PaymentGateway;
-import br.com.ctcore.integration.PaymentStatus;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
@@ -29,10 +26,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
- * RF-PAG-08, RN-PAG-14, RN-PAG-15, RN-PAG-16 (issue 104): estorno total ou parcial do pagamento confirmado de uma cobrança paga. Pagamento online é devolvido
- * no provedor antes de gravar; os outros meios são devolvidos por fora e só registrados. Cada estorno cancela o recibo vigente; o parcial emite o próximo
+ * RF-PAG-08, RN-PAG-14, RN-PAG-15, RN-PAG-16 (issues 104 e 1005): estorno total ou parcial do pagamento confirmado de uma cobrança paga. O ctcore só registra o
+ * dos meios de fora; o online se estorna no provedor, e aqui só é refletido. Cada estorno cancela o recibo vigente; o parcial emite o próximo
  * sufixo (D2, D6). A cobrança fica travada ({@code for update}) do começo ao fim, então dois pedidos nunca devolvem além do líquido.
- * ponytail: o provedor é chamado dentro da transação; se a gravação falhar depois, a mesma chave repete o pedido sem dinheiro novo (a porta é idempotente).
  */
 @Service
 public class Refunds {
@@ -50,20 +46,18 @@ public class Refunds {
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
-    private final PaymentGateway gateway;
     private final AuditService audit;
     private final Clock clock;
 
-    public Refunds(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, PaymentGateway gateway, AuditService audit, Clock clock) {
+    public Refunds(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
-        this.gateway = gateway;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** R2 a R8: 400 no campo, 403 sem cobranças, 404 fora do alcance, 409 na situação, no total diferente do líquido ou na chave de outra cobrança, 503 no provedor. */
+    /** R2 a R8: 400 no campo, 403 sem cobranças, 404 fora do alcance, 409 na situação, no pagamento online, no total diferente do líquido ou na chave de outra cobrança. */
     public void refund(AccountPrincipal who, UUID chargeId, Input in, String ip) {
         if (who == null || who.role() == null || permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
         if (in == null || in.key() == null) throw new ApiValidationException("key", "obrigatório");
@@ -91,13 +85,14 @@ public class Refunds {
         }
         if (!"PAID".equals(charge.getValue())) throw new ApiStatusException(ErrorCode.CONFLICT);
         Paid p = paid(org, chargeId).orElseThrow(() -> new ApiStatusException(ErrorCode.CONFLICT));
+        // RN-PAG-14 (issue 1005): o pagamento online só se estorna no provedor.
+        if (p.providerId() != null) throw new ApiStatusException(ErrorCode.CONFLICT);
         long amount = in.amountCents();
         boolean total = "TOTAL".equals(in.kind());
         // D11: no total o valor tem de ser o líquido do momento; no parcial, de 1 centavo até o líquido menos 1.
         if (total && amount != p.net()) throw new ApiStatusException(ErrorCode.CONFLICT);
         if (!total && amount >= p.net()) throw new ApiValidationException("amountCents", "menor que " + p.net());
         if (!total && "Z".equals(p.suffix())) throw new ApiStatusException(ErrorCode.CONFLICT); // ponytail: 26 estornos parciais por pagamento; depois, só o total
-        if (p.providerId() != null) devolve(org, p, amount, in.key());
         apply(org, chargeId, unit, p, amount, total, "MANAGEMENT", in.key(), why, who.accountId(),
                 new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "payment.refunded", ip);
         return null;
@@ -118,30 +113,35 @@ public class Refunds {
         }
     }
 
+    /**
+     * RN-PAG-14 (D8 da issue 1005): o provedor devolveu {@code delta} centavos do pagamento. Dentro da transação do aviso, com a tentativa travada: abate o líquido das
+     * cobranças dele em ordem de vencimento. Total deixa a cobrança Estornada; parcial mantém Paga com recibo novo no líquido.
+     */
+    void reflect(UUID org, UUID attemptId, String providerPaymentId, long delta) {
+        for (UUID chargeId : jdbc.sql("select c.id from payment_attempt_charge pc join charge c on c.id = pc.charge_id where pc.attempt_id = :a order by c.due_on, c.id")
+                .param("a", attemptId).query(UUID.class).list()) {
+            if (delta <= 0) return;
+            UUID unit = jdbc.sql("select unit_id from charge where id = :id and organization_id = :org for update").param("id", chargeId).param("org", org)
+                    .query(UUID.class).single();
+            var p = paid(org, chargeId).filter(x -> providerPaymentId.equals(x.providerId())).orElse(null);
+            if (p == null) continue;
+            long amount = Math.min(delta, p.net());
+            boolean total = amount == p.net();
+            if (!total && "Z".equals(p.suffix())) continue; // ponytail: 26 estornos parciais por pagamento, como na gestão
+            apply(org, chargeId, unit, p, amount, total, "PROVIDER", UUID.randomUUID(), null, null, SYSTEM, "payment.refunded", null);
+            delta -= amount;
+        }
+    }
+
     /** O pagamento confirmado da cobrança, o já devolvido, o recibo vigente e o id do provedor quando ele é online (external_id = provedor:cobrança). */
     private java.util.Optional<Paid> paid(UUID org, UUID chargeId) {
-        return jdbc.sql("select p.id, p.amount_cents, p.method, pa.provider_id, "
+        return jdbc.sql("select p.id, p.amount_cents, p.method, pp.provider_payment_id, "
                 + "coalesce((select sum(f.amount_cents) from payment_refund f where f.organization_id = p.organization_id and f.payment_id = p.id), 0), r.receipt_id, r.number, r.suffix "
                 + "from payment p join payment_latest_receipt r on r.payment_id = p.id "
-                + "left join payment_attempt pa on pa.organization_id = p.organization_id and p.external_id = pa.provider_id || ':' || p.charge_id "
+                + "left join provider_payment pp on pp.organization_id = p.organization_id and p.external_id = pp.provider_payment_id || ':' || p.charge_id "
                 + "where p.organization_id = :org and p.charge_id = :id and p.status = 'CONFIRMED'").param("org", org).param("id", chargeId)
                 .query((rs, n) -> new Paid(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getLong(5), rs.getObject(6, UUID.class),
                         rs.getInt(7), rs.getString(8))).optional();
-    }
-
-    /** R4, D10: devolve no provedor e grava na tentativa o estado que ele devolve; desligado ou falhando, 503 e nada gravado. */
-    private void devolve(UUID org, Paid p, long amount, UUID key) {
-        if (!gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
-        PaymentCharge after;
-        try {
-            after = gateway.refund(p.providerId(), amount, key.toString());
-        } catch (RuntimeException e) {
-            throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
-        }
-        if (after.status() == PaymentStatus.REFUNDED) {
-            jdbc.sql("update payment_attempt set status = 'REFUNDED', resolved_at = :now where provider_id = :p and organization_id = :org and status = 'APPROVED'")
-                    .param("now", OffsetDateTime.now(clock)).param("p", p.providerId()).param("org", org).update();
-        }
     }
 
     private void apply(UUID org, UUID chargeId, UUID unit, Paid p, long amount, boolean total, String origin, UUID id, Clean why, UUID by, AuditActor actor,

@@ -1,17 +1,18 @@
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { ErrorState, LinkExpiredState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ChoiceCards } from "@/components/ui/choice-cards";
-import { CardForm } from "@/features/portal/CardForm";
+import { BoletoNotice } from "@/features/portal/BoletoNotice";
+import { useReturnPhase } from "@/features/portal/usePaymentReturn";
 import { Line } from "@/features/subscription/SummaryTab";
 import { ApiError } from "@/lib/api";
+import { goToCheckout } from "@/lib/checkout";
 import { formatCurrency } from "@/lib/format";
-import { payFirstInvoice, useFirstInvoice, type FirstInvoice, type PayMethod } from "./useSignup";
+import { payFirstInvoice, useFirstInvoice, type FirstInvoice } from "./useSignup";
 
 type Kind = FirstInvoice["documents"][number]["kind"];
 
@@ -20,8 +21,11 @@ export function AcceptPaymentPage() {
   const { t } = useTranslation();
   const { signupId = "" } = useParams();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const { status, data, refresh, retry } = useFirstInvoice(signupId);
   const [paid, setPaid] = useState(false);
+  // Issue 1005: `retorno` marca a volta da página do provedor; só muda o texto.
+  const back = params.get("retorno");
 
   if (status === "loading") return <AuthShell title={t("signup.payment.title")}><LoadingState /></AuthShell>;
   if (status === "error") {
@@ -61,23 +65,28 @@ export function AcceptPaymentPage() {
       </AuthShell>
     );
   }
-  return data.state === "PENDING" ? <PendingStep data={data} onCheck={refresh} /> : <PayStep signupId={signupId} data={data} onPaid={() => setPaid(true)} onPending={refresh} />;
+  return back !== null ? (
+    <ReturnStep data={data} back={back} onBack={() => setParams({}, { replace: true })} />
+  ) : (
+    <PayStep signupId={signupId} data={data} onPaid={() => setPaid(true)} onRefresh={refresh} />
+  );
 }
 
-function PendingStep({ data, onCheck }: { data: FirstInvoice; onCheck: () => Promise<void> }) {
+function ReturnStep({ data, back, onBack }: { data: FirstInvoice; back: string; onBack: () => void }) {
   const { t } = useTranslation();
+  const phase = useReturnPhase(data.result, !!data.boleto, back);
+  const name = phase === "failed" ? "failed" : phase === "waiting" ? "waiting" : "confirming";
   return (
-    <AuthShell title={t("signup.payment.pendingTitle")} focusTitle>
-      <div className="space-y-4">
+    <AuthShell title={t(`signup.payment.${name}Title`)} focusTitle>
+      <div className="space-y-4" role="status">
         <p className="text-sm text-muted-foreground">{t("signup.payment.step", { current: 3, total: 3 })}</p>
-        <Banner tone="info">{t("signup.payment.pendingText")}</Banner>
-        {data.pixCode && (
-          <div className="flex flex-col gap-1 text-sm">
-            <span className="text-muted-foreground">{t("signup.payment.pixCode")}</span>
-            <code className="break-all">{data.pixCode}</code>
-          </div>
+        <Banner tone={name === "failed" ? "danger" : "info"}>{t(`signup.payment.${name}Text`)}</Banner>
+        {data.boleto && <BoletoNotice boleto={data.boleto} />}
+        {name !== "confirming" && (
+          <Button variant={name === "failed" ? "primary" : "outline"} onClick={onBack}>
+            {t(name === "failed" ? "signup.payment.tryAgain" : "signup.payment.payAgain")}
+          </Button>
         )}
-        <Button onClick={() => void onCheck()}>{t("signup.payment.alreadyPaid")}</Button>
       </div>
     </AuthShell>
   );
@@ -85,45 +94,39 @@ function PendingStep({ data, onCheck }: { data: FirstInvoice; onCheck: () => Pro
 
 const KINDS: Kind[] = ["TERMS", "DPA", "PRIVACY"];
 
-function PayStep({ signupId, data, onPaid, onPending }: { signupId: string; data: FirstInvoice; onPaid: () => void; onPending: () => Promise<void> }) {
+function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data: FirstInvoice; onPaid: () => void; onRefresh: () => Promise<void> }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const formId = useId();
   const free = data.totalCents === 0;
   const [accepted, setAccepted] = useState<Record<Kind, boolean>>({ TERMS: false, DPA: false, PRIVACY: false });
   const allAccepted = KINDS.every((k) => accepted[k]);
-  const [method, setMethod] = useState<PayMethod>("CREDIT_CARD");
-  const [renew, setRenew] = useState(true);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [refused, setRefused] = useState(false);
   const value = formatCurrency(data.totalCents);
 
-  async function pay(cardToken?: string) {
+  async function pay(e: FormEvent) {
+    e.preventDefault();
     if (busy) return;
     setBusy(true);
     setError(undefined);
-    setRefused(false);
     try {
-      const body = free ? { accepted } : method === "CREDIT_CARD" ? { accepted, method, cardToken, renewAutomatically: renew } : { accepted, method };
-      const res = await payFirstInvoice(signupId, body, key);
-      if (res.status === "REFUSED") {
+      const res = await payFirstInvoice(signupId, { accepted }, key);
+      if (res.status === "PAID") onPaid();
+      else if (res.status === "PENDING" && res.checkoutUrl) goToCheckout(res.checkoutUrl, navigate);
+      else {
+        // REFUSED: a chave era de uma tentativa encerrada.
         setKey(crypto.randomUUID());
-        setRefused(true);
-      } else if (res.status === "PAID") onPaid();
-      else await onPending();
+        setError(t("signup.payment.generic"));
+        await onRefresh();
+      }
     } catch (err) {
       setKey(crypto.randomUUID());
-      if (err instanceof ApiError && err.code === "PAYMENT_PENDING") await onPending();
-      else setError(t(err instanceof ApiError && err.status === 503 ? "signup.payment.unavailable" : "signup.payment.generic"));
+      setError(t(err instanceof ApiError && err.status === 503 ? "signup.payment.unavailable" : "signup.payment.generic"));
     } finally {
       setBusy(false);
     }
-  }
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    void pay();
   }
 
   const discount = data.discount;
@@ -143,34 +146,20 @@ function PayStep({ signupId, data, onPaid, onPending }: { signupId: string; data
           <Line label={t("signup.payment.total")} value={value} strong />
         </dl>
         <p className="text-xs text-muted-foreground">{t("signup.payment.note")}</p>
+        {data.boleto && <BoletoNotice boleto={data.boleto} text="boleto.payAgain" />}
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 text-sm font-medium">{t("signup.payment.accept")}</legend>
           {KINDS.map((k) => (
             <Checkbox key={k} label={t(`signup.payment.documents.${k}`)} checked={accepted[k]} onChange={(e) => setAccepted((a) => ({ ...a, [k]: e.target.checked }))} />
           ))}
         </fieldset>
-        {refused && <Banner tone="danger">{t("signup.payment.refused")}</Banner>}
         {error && <Banner tone="danger">{error}</Banner>}
-        {free ? (
-          <form id={formId} onSubmit={submit} noValidate>
-            <Banner tone="info">{t("signup.payment.freeText")}</Banner>
-          </form>
-        ) : (
-          <>
-            <ChoiceCards legend={t("signup.payment.method")} columns={2} options={data.methods.map((m) => ({ value: m, label: t(`signup.payment.methods.${m}`) }))} value={method} onChange={(v) => setMethod(v as PayMethod)} />
-            {method === "CREDIT_CARD" ? (
-              <>
-                <CardForm id={formId} onToken={({ token }) => void pay(token)} />
-                <Checkbox label={t("signup.payment.keepCard")} checked={renew} onChange={(e) => setRenew(e.target.checked)} />
-              </>
-            ) : (
-              <form id={formId} onSubmit={submit} noValidate />
-            )}
-          </>
-        )}
+        <form id={formId} onSubmit={pay} noValidate>
+          {free ? <Banner tone="info">{t("signup.payment.freeText")}</Banner> : <p className="text-sm text-muted-foreground">{t("signup.payment.processor")}</p>}
+        </form>
         {!allAccepted && <p className="text-xs text-muted-foreground">{t("signup.payment.acceptMissing")}</p>}
         <Button type="submit" form={formId} loading={busy} disabled={!allAccepted}>
-          {free ? t("signup.payment.activate") : method === "CREDIT_CARD" ? t("signup.payment.cardPay", { value }) : t("signup.payment.generate", { method: t(`signup.payment.methods.${method}`) })}
+          {free ? t("signup.payment.activate") : t("signup.payment.pay", { value })}
         </Button>
       </div>
     </AuthShell>

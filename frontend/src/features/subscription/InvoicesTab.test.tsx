@@ -8,22 +8,12 @@ import { setDevicePrefersDark } from "@/test/device";
 import { invoices, setup } from "./testSetup";
 
 const at = "/configuracoes/assinatura?aba=faturas";
-const open = async () => {
-  const user = userEvent.setup();
-  return user;
-};
-const fillCard = async (user: ReturnType<typeof userEvent.setup>, number = "4242424242424242") => {
-  await user.type(screen.getByLabelText(/Número do cartão/), number);
-  await user.type(screen.getByLabelText(/Nome impresso/), "Fulano de Tal");
-  await user.type(screen.getByLabelText(/Validade/), "12/99");
-  await user.type(screen.getByLabelText(/Código de segurança/), "123");
-};
-let payments: { key: string | null; body: Record<string, unknown> }[];
-const onPay = (result: object | number) =>
+let payments: { key: string | null; body: string }[];
+const onPay = (status = 200) =>
   server.use(
     http.post("/api/v1/subscription/invoices/:id/payments", async ({ request }) => {
-      payments.push({ key: request.headers.get("Idempotency-Key"), body: (await request.json()) as Record<string, unknown> });
-      return typeof result === "number" ? HttpResponse.json({ code: "PAYMENT_UNAVAILABLE" }, { status: result }) : HttpResponse.json(result);
+      payments.push({ key: request.headers.get("Idempotency-Key"), body: await request.text() });
+      return status === 200 ? HttpResponse.json({ attemptId: "t1", checkoutUrl: "/simulador/pagamento/abc" }) : HttpResponse.json({ code: "PAYMENT_UNAVAILABLE" }, { status });
     }),
   );
 beforeEach(() => {
@@ -45,91 +35,41 @@ describe("InvoicesTab", () => {
     expect(await screen.findByText("Nenhuma fatura ainda")).toBeInTheDocument();
   });
 
-  it("CA7: cartão aprovado paga e avisa; o código vai uma vez, com a chave", async () => {
-    const user = await open();
+  it("issue 1005: Pagar vai direto à página do provedor, com a chave e sem corpo", async () => {
+    const user = userEvent.setup();
     setup("COORDINATOR", at);
-    onPay({ status: "PAID", pixCode: null });
+    onPay();
     await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    await fillCard(user);
-    await user.click(screen.getByRole("button", { name: /Pagar R\$/ }));
-    expect(await screen.findByText(/Fatura paga/)).toBeInTheDocument();
-    expect(payments).toHaveLength(1);
-    expect(payments[0]!.body).toMatchObject({ method: "CREDIT_CARD", renewAutomatically: true });
-    expect(String(payments[0]!.body.cardToken)).toMatch(/^sim-card-4242-/);
+    await waitFor(() => expect(payments).toHaveLength(1));
     expect(payments[0]!.key).toBeTruthy();
-  });
-
-  it("CA7: cartão recusado diz que nada foi cobrado, deixa tentar de novo e troca a chave", async () => {
-    const user = await open();
-    setup("COORDINATOR", at);
-    onPay({ status: "REFUSED", pixCode: null });
-    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    await fillCard(user, "4000000000000002");
-    await user.click(screen.getByRole("button", { name: /Pagar R\$/ }));
-    expect(await screen.findByText(/nada foi cobrado/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Pagar R\$/ }));
-    await waitFor(() => expect(payments).toHaveLength(2));
-    expect(payments[1]!.key).not.toBe(payments[0]!.key);
-  });
-
-  it("CA8: Pix mostra o código e aguarda a confirmação; boleto também aguarda", async () => {
-    const user = await open();
-    setup("COORDINATOR", at);
-    onPay({ status: "PENDING", pixCode: "PIX-TESTE-1" });
-    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    await user.click(screen.getByRole("radio", { name: "Pix" }));
-    await user.click(screen.getByRole("button", { name: "Gerar Pix" }));
-    expect(await screen.findByText("PIX-TESTE-1")).toBeInTheDocument();
-    expect(screen.getByText(/Aguardando confirmação/)).toBeInTheDocument();
-    expect(payments[0]!.body).toEqual({ method: "PIX" });
+    expect(payments[0]!.body).toBe("");
   });
 
   it("CA8: provedor desligado (503) mostra erro claro e a fatura segue aberta", async () => {
-    const user = await open();
+    const user = userEvent.setup();
     setup("COORDINATOR", at);
     onPay(503);
     await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    await user.click(screen.getByRole("radio", { name: "Boleto" }));
-    await user.click(screen.getByRole("button", { name: "Gerar Boleto" }));
     expect(await screen.findByText(/pagamento está indisponível/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gerar Boleto" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Pagar a fatura/ })).toBeEnabled();
   });
 
-  it("CA9: clique duplo em Gerar manda uma só cobrança", async () => {
-    const user = await open();
-    setup("COORDINATOR", at);
-    onPay({ status: "PENDING", pixCode: "PIX-TESTE-1" });
-    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    await user.click(screen.getByRole("radio", { name: "Pix" }));
-    await user.dblClick(screen.getByRole("button", { name: "Gerar Pix" }));
-    await screen.findByText("PIX-TESTE-1");
-    expect(payments).toHaveLength(1);
+  it("CA11: fatura com boleto mostra o aviso, o vencimento e o link", async () => {
+    setup("COORDINATOR", at, { invoices: [{ ...invoices[1]!, boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } }] });
+    expect(await screen.findByText(/Boleto gerado, aguardando confirmação, com vencimento em 11\/12\/2026\. Não pague duas vezes/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Abrir boleto" })).toHaveAttribute("href", "https://boleto.test/1");
   });
 
-  it("CA5 (RF-ASS-02): a janela de pagar mostra base, vagas, desconto (só se houver) e total", async () => {
-    const user = await open();
-    const b = invoices[1];
-    setup("COORDINATOR", at, { invoices: [{ ...b!, discountCents: 1000, totalCents: 14700 }] });
-    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Pagar Fatura" });
-    expect(within(dialog).getByText("Base")).toBeInTheDocument();
-    expect(within(dialog).getByText("Vagas de Administrador (2 × R$ 29,00)")).toBeInTheDocument();
-    expect(within(dialog).getByText("Desconto")).toBeInTheDocument();
-    expect(within(dialog).getByText("− R$ 10,00")).toBeInTheDocument();
-    expect(within(dialog).getByText("Total: R$ 147,00")).toBeInTheDocument();
-  });
-
-  it("CA5 (RF-ASS-02): sem desconto a linha de desconto não aparece", async () => {
-    const user = await open();
-    setup("COORDINATOR", at);
-    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Pagar Fatura" });
-    expect(within(dialog).getByText("Base")).toBeInTheDocument();
-    expect(within(dialog).queryByText("Desconto")).not.toBeInTheDocument();
+  it("CA19: a volta com pagamento confirmado mostra Fatura paga", async () => {
+    server.use(http.get("/api/v1/subscription/payments/t1", () => HttpResponse.json({ status: "APPROVED", result: "PAID", boleto: null, checkoutUrl: null, expiresAt: null })));
+    setup("COORDINATOR", at + "&pagamento=t1&resultado=sucesso");
+    expect(await screen.findByText(/Fatura paga/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getAllByRole("button", { name: "Fechar" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("CA10: o recibo mostra a composição e Imprimir chama a impressão do navegador", async () => {
-    const user = await open();
+    const user = userEvent.setup();
     const print = vi.spyOn(window, "print").mockImplementation(() => {});
     setup("COORDINATOR", at);
     await user.click((await screen.findAllByRole("button", { name: /Recibo da fatura/ }))[0]!);
@@ -139,39 +79,34 @@ describe("InvoicesTab", () => {
     expect(within(dialog).getByText("Pix")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Imprimir" }));
     expect(print).toHaveBeenCalledOnce();
+    await user.click(within(dialog).getAllByRole("button", { name: "Fechar" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     print.mockRestore();
   });
 
-  it("Esc fecha o recibo e a janela de pagar; a escolha de guardar o cartão alterna", async () => {
-    const user = await open();
-    setup("COORDINATOR", at);
-    await user.click((await screen.findAllByRole("button", { name: /Recibo da fatura/ }))[0]!);
-    await screen.findByRole("dialog", { name: "Recibo" });
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    const keep = await screen.findByLabelText(/Guardar o cartão/);
-    await user.click(keep);
-    expect(keep).not.toBeChecked();
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  it.each([
+    ["DEBIT_CARD", "Cartão"],
+    ["MP_BALANCE", "Saldo do Mercado Pago"],
+  ] as const)("issue 1005: o recibo de fatura paga com %s mostra o nome do meio", async (paymentMethod, name) => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", at, { invoices: [{ ...invoices[0]!, status: "PAID", paidAt: "2026-10-10T13:00:00Z", paymentMethod }] });
+    await user.click(await screen.findByRole("button", { name: /Recibo da fatura/ }));
+    expect(await within(await screen.findByRole("dialog", { name: "Recibo" })).findByText(name)).toBeInTheDocument();
   });
 
   it.each([
     ["claro", false],
     ["escuro", true],
-  ])("CA16: janelas de pagar e recibo passam no axe a 360 px no tema %s", async (_n, dark) => {
-    const user = await open();
+  ])("CA16: faturas e recibo passam no axe a 360 px no tema %s", async (_n, dark) => {
+    const user = userEvent.setup();
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
-    setup("COORDINATOR", at);
-    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    const pay = await screen.findByRole("dialog", { name: "Pagar Fatura" });
-    expect(await axeViolations(pay)).toEqual([]);
-    await user.click(within(pay).getByRole("button", { name: "Cancelar" }));
+    setup("COORDINATOR", at, { invoices: [{ ...invoices[1]!, boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } }, invoices[0]!] });
+    await screen.findByRole("button", { name: /Pagar a fatura/ });
+    expect(await axeViolations(document.body)).toEqual([]);
     await user.click((await screen.findAllByRole("button", { name: /Recibo da fatura/ }))[0]!);
-    const receipt = await screen.findByRole("dialog", { name: "Recibo" });
-    await within(receipt).findByText("Academia Alfa Ltda");
-    expect(await axeViolations(receipt)).toEqual([]);
+    const dialog = await screen.findByRole("dialog", { name: "Recibo" });
+    await within(dialog).findByText("Academia Alfa Ltda");
+    expect(await axeViolations(dialog)).toEqual([]);
   });
 });

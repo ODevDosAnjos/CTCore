@@ -24,13 +24,13 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 class PaymentReconciliationIT extends PaymentOnlineBase {
     @Autowired PaymentReconciliation reconciliation;
 
-    private PaymentAttempts.Attempt attempt(Tenant t, String createdAt) {
+    private Paying attempt(Tenant t, String createdAt) {
         var a = start(t, "PIX", charge(t, "Aluno " + UUID.randomUUID(), 10000, "OPEN"));
         at(a, "created_at", createdAt);
         return a;
     }
 
-    private void at(PaymentAttempts.Attempt a, String column, String instant) {
+    private void at(Paying a, String column, String instant) {
         adminJdbc().update("update payment_attempt set " + column + " = ? where id = ?", Instant.parse(instant).atOffset(ZoneOffset.UTC), a.id());
     }
 
@@ -54,10 +54,10 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         assertThat(attemptStatus(missed.id())).isEqualTo("APPROVED");
         assertThat(attemptStatus(old.id())).isEqualTo("CREATED");
         assertThat(count("select count(*) from payment")).isEqualTo(1);
-        verify(gateway, times(1)).consult(missed.providerId());
-        verify(gateway, never()).consult(old.providerId());
-        verify(gateway, never()).consult(resolved.providerId());
-        verify(gateway, never()).consult(disconnected.providerId());
+        verify(gateway, times(1)).paymentsOf(missed.id().toString());
+        verify(gateway, never()).paymentsOf(old.id().toString());
+        verify(gateway, never()).paymentsOf(resolved.id().toString());
+        verify(gateway, never()).paymentsOf(disconnected.id().toString());
     }
 
     @Test
@@ -67,7 +67,7 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         doReturn(false).when(gateway).isEnabled();
         reconciliation.runHourly();
         reconciliation.runNightly();
-        verify(gateway, never()).consult(any());
+        verify(gateway, never()).paymentsOf(any());
     }
 
     @Test
@@ -77,13 +77,13 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         var broken = attempt(t, "2026-12-07T10:00:00Z");
         var fine = attempt(t, "2026-12-07T11:00:00Z");
         sim().approve(fine.providerId());
-        doThrow(new IllegalStateException("Maria 4111111111111111")).when(gateway).consult(broken.providerId());
+        doThrow(new IllegalStateException("Maria 4111111111111111")).when(gateway).paymentsOf(broken.id().toString());
 
         reconciliation.runHourly();
 
         assertThat(attemptStatus(fine.id())).isEqualTo("APPROVED");
         assertThat(attemptStatus(broken.id())).isEqualTo("CREATED");
-        assertThat(output.getAll()).contains("payment reconciliation failed").contains(broken.providerId()).doesNotContain("4111111111111111");
+        assertThat(output.getAll()).contains("payment reconciliation failed").contains(broken.id().toString()).doesNotContain("4111111111111111");
     }
 
     @Test
@@ -93,7 +93,7 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         var lateYesterday = attempt(t, "2026-12-08T02:30:00Z"); // 23:30 de 07/12 em Brasília
         var approvedYesterday = attempt(t, "2026-12-05T12:00:00Z");
         sim().approve(approvedYesterday.providerId());
-        confirmations.apply(t.orgId(), approvedYesterday.providerId());
+        confirmations.apply(t.orgId(), approvedYesterday.id());
         at(approvedYesterday, "resolved_at", "2026-12-07T12:00:00Z");
         var dayBefore = attempt(t, "2026-12-06T12:00:00Z");
         var today = attempt(t, "2026-12-08T11:00:00Z");
@@ -101,10 +101,10 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
 
         reconciliation.nightly();
 
-        verify(gateway).consult(lateYesterday.providerId());
-        verify(gateway).consult(approvedYesterday.providerId());
-        verify(gateway, never()).consult(dayBefore.providerId());
-        verify(gateway, never()).consult(today.providerId());
+        verify(gateway).paymentsOf(lateYesterday.id().toString());
+        verify(gateway).paymentsOf(approvedYesterday.id().toString());
+        verify(gateway, never()).paymentsOf(dayBefore.id().toString());
+        verify(gateway, never()).paymentsOf(today.id().toString());
         assertThat(count("select count(*) from payment_alert")).isZero();
     }
 
@@ -114,10 +114,10 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         var t = connected();
         UUID account = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", account, "concilia-" + account + "@example.com");
-        var a = attempts.start(t.orgId(), t.unitId(), java.util.List.of(charge(t, "Maria Souza", 10000, "OPEN")), "CREDIT_CARD", UUID.randomUUID(),
-                new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "STUDENT"), null);
+        var a = start(t, "CREDIT_CARD", new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "STUDENT"), charge(t, "Maria Souza", 10000, "OPEN"));
         at(a, "created_at", "2026-12-08T11:00:00Z");
         sim().refuse(a.providerId());
+        expireLink(a.id());
 
         reconciliation.runHourly();
         reconciliation.runHourly();
@@ -128,17 +128,18 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
     }
 
     @Test
-    @DisplayName("CA18: aprovada aqui e estornada no provedor gera um alerta de divergência, que não se repete")
+    @DisplayName("CA15 (issue 1005): estornada no provedor, a conciliação reflete o estorno uma vez, sem alerta de divergência")
     void divergence() {
         var t = connected();
         var a = attempt(t, "2026-12-07T12:00:00Z");
         sim().approve(a.providerId());
-        confirmations.apply(t.orgId(), a.providerId());
+        confirmations.apply(t.orgId(), a.id());
         sim().refund(a.providerId());
 
         reconciliation.runNightly();
         reconciliation.runNightly();
 
-        assertThat(adminJdbc().queryForList("select kind from payment_alert where attempt_id = ?", String.class, a.id())).containsExactly("DIVERGENCE");
+        assertThat(adminJdbc().queryForList("select kind from payment_alert where attempt_id = ?", String.class, a.id())).isEmpty();
+        assertThat(adminJdbc().queryForList("select origin from payment_refund", String.class)).containsExactly("PROVIDER");
     }
 }

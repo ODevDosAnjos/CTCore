@@ -3,22 +3,29 @@ import { useResource } from "@/features/students/useStudentRecord";
 import { api, ApiError } from "@/lib/api";
 
 // Espelham PaymentOptions, PaymentStarted e PortalChargeLink do OpenAPI (RF-PAG-02, RN-COB-21). O total vem do servidor, sem taxa (RN-PAG-05).
-export type PaymentMethod = "PIX" | "CREDIT_CARD" | "DEBIT_CARD";
+export type PaymentMethod = "PIX" | "CREDIT_CARD" | "DEBIT_CARD" | "BOLETO" | "MP_BALANCE";
+export interface PendingBoleto {
+  dueOn: string;
+  url: string;
+}
 export interface PaymentOptions {
   online: boolean;
   unit: { id: string; name: string };
   totalCents: number;
-  methods: PaymentMethod[];
+  pendingBoleto: PendingBoleto | null;
   charges: { chargeId: string; studentId: string; studentName: string; referenceLabel: string; dueOn: string; amountCents: number }[];
 }
 export interface PaymentStarted {
   id: string;
-  status: "CREATED" | "APPROVED" | "REFUSED" | "EXPIRED" | "REFUNDED" | "DISPUTED";
-  method: PaymentMethod;
+  status: "CREATED" | "APPROVED" | "REFUSED" | "EXPIRED" | "REFUNDED" | "DISPUTED" | "CHARGED_BACK" | "CANCELED";
+  result: "PAID" | "WAITING" | "NOT_COMPLETED";
+  /** Meio escolhido na página do provedor; nulo antes da confirmação. */
+  method: PaymentMethod | null;
   amountCents: number;
-  /** Pix (issue 99): código copia e cola e fim da validade de 30 min (RN-PAG-06); nulos no cartão. */
-  pixCode: string | null;
+  /** Página do provedor e fim do link (15 min, RN-PAG-06). */
+  checkoutUrl: string | null;
   expiresAt: string | null;
+  boleto: PendingBoleto | null;
   /** RF-PAG-06 (issue 102): data e hora do pagamento e fuso da unidade, só na aprovada; nulos nas demais. */
   paidAt: string | null;
   timezone: string | null;
@@ -62,41 +69,8 @@ export function usePaymentOptions(chargeIds: string[]) {
   return { state, reload: () => setTick((n) => n + 1) };
 }
 
-/**
- * `id`: a chave de idempotência, gerada ao abrir a janela; repetir devolve a mesma tentativa (D2). O corpo não leva valor. `cardToken` (issue 100, RN-PAG-08):
- * só o código de uso único do formulário do cartão; número, validade e código de segurança nunca vão ao servidor.
- */
-export const startPayment = (id: string, chargeIds: string[], method: PaymentMethod, cardToken?: string) =>
-  api<PaymentStarted>("/portal/payments", { method: "POST", body: { id, chargeIds, method, cardToken } });
+/** `id`: a chave de idempotência, gerada ao abrir a janela; repetir devolve a mesma tentativa (D2). O corpo não leva valor nem meio. */
+export const startPayment = (id: string, chargeIds: string[]) => api<PaymentStarted>("/portal/payments", { method: "POST", body: { id, chargeIds } });
 
 /** Situação da cobrança do link "Pagar agora" dos e-mails (RN-COB-21). */
 export const usePortalChargeLink = (chargeId: string | null) => useResource<PortalChargeLink>(chargeId ? `/portal/charges/${encodeURIComponent(chargeId)}` : null);
-
-/** Intervalo da consulta da situação do Pix (issue 99, D5). */
-export const PAYMENT_POLL_MS = 5_000;
-
-/**
- * Situação da tentativa (RF-PAG-03, RN-PAG-06): consulta a cada 5 s só com `active` e até a situação deixar de ser Criada; erro numa consulta não muda nada
- * e a seguinte tenta de novo.
- * A situação vem só do servidor, atualizado pelo provedor (RN-PAG-10).
- */
-export function usePaymentStatus(id: string, active: boolean) {
-  const [seen, setSeen] = useState<PaymentStarted>();
-  const current = seen?.id === id ? seen : undefined;
-  const polling = active && (!current || current.status === "CREATED");
-  useEffect(() => {
-    if (!polling) return;
-    let alive = true;
-    const timer = setInterval(() => {
-      api<PaymentStarted>(`/portal/payments/${encodeURIComponent(id)}`).then(
-        (v) => alive && setSeen(v),
-        () => undefined,
-      );
-    }, PAYMENT_POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [id, polling]);
-  return current;
-}

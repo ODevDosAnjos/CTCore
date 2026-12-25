@@ -4,7 +4,7 @@ export type MethodRow = { key: string; count: number; totalCents: number };
 export type RegistrarRow = { id: string | null; name: string | null; count: number; totalCents: number };
 
 // Ordem do canvas: portal primeiro, depois os lançados na gestão. Crédito e débito do portal viram um "Cartão pelo portal" (D2).
-const ORDER = ["PIX_MP", "CARD", "BOLETO", "CASH", "CARD_MACHINE", "PIX_KEY", "TRANSFER"];
+const ORDER = ["PIX_MP", "CARD", "BOLETO", "MP_BALANCE", "CASH", "CARD_MACHINE", "PIX_KEY", "TRANSFER"];
 export const keyOf = (method: string) => (method === "CREDIT_CARD" || method === "DEBIT_CARD" ? "CARD" : method);
 
 /** Junta crédito e débito, ordena os meios e monta a linha Total (pagamentos e valor). */

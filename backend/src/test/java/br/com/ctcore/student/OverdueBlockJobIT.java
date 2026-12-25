@@ -95,7 +95,7 @@ class OverdueBlockJobIT extends BlockBase {
         adminJdbc().update("update charge set status = 'IN_REVIEW' where id = ?", review);
         UUID unmatched = charge(t, s, row, DUE_TO_BLOCK.minusMonths(1));
         UUID attempt = UUID.randomUUID();
-        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, pix_code, expires_at) values (?, ?, ?, 'PIX', 15000, 'p-1', 'code', now())",
+        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, expires_at) values (?, ?, ?, 'PIX', 15000, 'p-1', now())",
                 attempt, t.orgId(), t.unitId());
         adminJdbc().update("insert into payment_duplicate (id, organization_id, charge_id, attempt_id, unit_id, amount_cents, method, provider_id, kind) "
                 + "values (gen_random_uuid(), ?, ?, ?, ?, 15000, 'PIX', 'p-1', 'UNMATCHED')", t.orgId(), unmatched, attempt, t.unitId());

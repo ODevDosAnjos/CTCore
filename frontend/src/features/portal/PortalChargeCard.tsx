@@ -5,10 +5,13 @@ import { Card } from "@/components/Card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { BoletoNotice } from "./BoletoNotice";
 import { PaymentDialog } from "./PaymentDialog";
 import type { HomeCharge } from "./usePortalHome";
+import type { PendingBoleto } from "./usePortalPayment";
 
-type Props = { items: HomeCharge[]; onChanged: () => void; heading?: "h2" | "h3"; labelledBy?: string };
+// O Financeiro reduzido passa as cobranças com o boleto; o Início não o recebe.
+type Props = { items: (HomeCharge & { boleto?: PendingBoleto | null })[]; onChanged: () => void; heading?: "h2" | "h3"; labelledBy?: string };
 
 // RF-POR-02, RN-POR-04: a cobrança que pede ação em destaque ("Pagar" abre a janela de pagamento, que cai no Pix com comprovante com o online fora; issue 98) ou "Tudo em dia"
 // (só no Financeiro reduzido; o Início troca o cartão vazio por uma linha, issue 907).
@@ -35,6 +38,7 @@ export function PortalChargeCard({ items, onChanged, heading: level = "h2", labe
       <p className="text-3xl font-semibold">{formatCurrency(main.amountCents)}</p>
       <p className="text-muted-foreground">{t(main.situation === "OVERDUE" ? "portalHome.charges.overdueOn" : "portalHome.charges.dueOn", { date: formatDate(main.dueOn) })}</p>
       {others.length > 0 && <p className="text-muted-foreground">{t("portalHome.charges.alsoOpen", { value: formatCurrency(others.reduce((sum, c) => sum + c.amountCents, 0)) })}</p>}
+      {main.boleto && <BoletoNotice boleto={main.boleto} />}
       {main.canPay && (
         <Button className="mt-3 min-h-11 w-full" aria-label={t("portalHome.charges.payItem", { what })} onClick={() => setPaying(main.id)}>
           {t("portalHome.charges.pay")}

@@ -5,7 +5,12 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Codes;
 import br.com.ctcore.identity.CriticalActionGuard;
 import br.com.ctcore.identity.Role;
+import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentGateway;
+import br.com.ctcore.integration.PaymentMethod;
+import br.com.ctcore.integration.PaymentStatus;
+import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
+import br.com.ctcore.payment.ProviderPayments;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.organization.OrganizationBase;
@@ -44,6 +49,9 @@ abstract class SubscriptionBase extends OrganizationBase {
     @Autowired CriticalActionGuard guard;
 
     final MutableClock clock = new MutableClock();
+    /** O provedor no mesmo relógio móvel dos serviços montados aqui (o link vence por ele); as rotas HTTP usam o bean {@code gateway}. */
+    final SimulatedPaymentGateway sim = new SimulatedPaymentGateway(clock);
+    ProviderPayments provider;
     final List<Object> events = new ArrayList<>();
     Prices prices;
     Discounts discounts;
@@ -67,7 +75,8 @@ abstract class SubscriptionBase extends OrganizationBase {
         seats = new SeatPeaks(jdbc);
         invoicing = new Invoicing(jdbc, prices, discounts, clock);
         subs = new Subscriptions(jdbc, tx, permissions, invoicing, discounts, seats, audit, events::add, clock);
-        pay = new InvoicePayments(jdbc, tx, permissions, subs, gateway, clock);
+        provider = new ProviderPayments(jdbc, clock);
+        pay = new InvoicePayments(jdbc, tx, permissions, subs, sim, provider, audit, clock);
         cancel = new Cancellation(jdbc, tx, permissions, guard, subs, audit, clock);
         courtesies = new Courtesies(jdbc, tx, subs, audit, clock);
         refunds = new SubscriptionRefunds(jdbc, tx, subs, audit, clock);
@@ -79,6 +88,18 @@ abstract class SubscriptionBase extends OrganizationBase {
         Tenant t = tenant();
         subs.open(t.orgId(), null);
         return t;
+    }
+
+    /** Abre o link da fatura e paga na página simulada, sem aplicar; devolve o pagamento. */
+    PaymentCharge onPage(AccountPrincipal who, UUID invoice, PaymentMethod method, PaymentStatus outcome) {
+        var started = pay.pay(who, invoice, UUID.randomUUID().toString(), null);
+        return sim.pay(started.checkoutUrl().substring(started.checkoutUrl().lastIndexOf('/') + 1), method, outcome);
+    }
+
+    /** Paga a fatura na página e aplica, como o aviso faria. */
+    void paid(AccountPrincipal who, UUID invoice) {
+        var p = onPage(who, invoice, PaymentMethod.CREDIT_CARD, PaymentStatus.APPROVED);
+        pay.apply(who.organizationId(), UUID.fromString(p.reference()));
     }
 
     UUID invoice(Tenant t, int index) {

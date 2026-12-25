@@ -1,8 +1,12 @@
 package br.com.ctcore.payment;
 
 import br.com.ctcore.api.error.ApiValidationException;
+import br.com.ctcore.integration.PaymentCharge;
+import br.com.ctcore.integration.PaymentGateway;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,19 +15,27 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
- * RN-PAG-10, RN-PAG-11 (D5): aviso do provedor, sem sessão. O corpo só aponta a tentativa; quem decide é a consulta ao provedor. Cada aviso é gravado
- * com o resultado (só o identificador, nunca o corpo bruto). A organização vem da função {@code payment_attempt_owner}; desconhecido responde como conhecido e não é gravado (D9).
+ * RN-PAG-10, RN-PAG-11 (D5): aviso do provedor, sem sessão. O corpo traz o id do pagamento; a consulta ao provedor devolve a nossa referência, e a função
+ * {@code payment_reference_owner} diz de quem ela é. Cada aviso é gravado com o resultado (só o identificador, nunca o corpo bruto); desconhecido responde como
+ * conhecido e não é gravado (D9).
  */
 @Service
 public class PaymentNotices {
     private static final Logger LOG = LoggerFactory.getLogger(PaymentNotices.class);
     static final int MAX_ID = 100;
 
+    private record Owner(String kind, UUID organization) {}
+
     private final JdbcClient jdbc;
     private final PaymentConfirmations confirmations;
+    private final PaymentGateway gateway;
     private final Clock clock;
 
-    public PaymentNotices(@Lazy JdbcClient jdbc, PaymentConfirmations confirmations, Clock clock) {
+    private final List<PaymentOwner> owners;
+
+    public PaymentNotices(@Lazy JdbcClient jdbc, PaymentConfirmations confirmations, PaymentGateway gateway, Clock clock, List<PaymentOwner> owners) {
+        this.owners = owners;
+        this.gateway = gateway;
         this.jdbc = jdbc;
         this.confirmations = confirmations;
         this.clock = clock;
@@ -32,18 +44,40 @@ public class PaymentNotices {
     /** Falha ao processar propaga (o provedor repete, e a conciliação recupera) depois de gravar o aviso como FAILED e abrir o alerta. */
     public void receive(String providerId) {
         if (providerId == null || providerId.isBlank() || providerId.length() > MAX_ID) throw new ApiValidationException("id", "valor inválido");
-        UUID org = jdbc.sql("select payment_attempt_owner(:p)").param("p", providerId).query(UUID.class).optional().orElse(null);
-        if (org == null) return;
+        if (!gateway.isEnabled()) return;
+        PaymentCharge payment;
+        UUID reference;
+        try {
+            payment = gateway.consult(providerId);
+            reference = UUID.fromString(String.valueOf(payment.reference()));
+        } catch (NoSuchElementException | IllegalArgumentException e) {
+            return;
+        }
+        var owner = jdbc.sql("select kind, organization_id from payment_reference_owner(:r)").param("r", reference)
+                .query((rs, n) -> new Owner(rs.getString(1), rs.getObject(2, UUID.class))).optional().orElse(null);
+        if (owner == null) return;
+        UUID org = owner.organization();
+        if (!"CHARGE".equals(owner.kind())) {
+            // Fatura e cadastro: a falha propaga, o provedor repete e a conciliação recupera. O cadastro não tem organização para gravar o aviso.
+            var result = owners.stream().filter(o -> o.kind().equals(owner.kind())).findFirst().orElseThrow().apply(org, reference);
+            if (org != null) {
+                confirmations.inOrganization(org, () -> {
+                    record(org, providerId, result.name());
+                    return null;
+                });
+            }
+            return;
+        }
         PaymentConfirmations.Result result;
         try {
-            result = confirmations.apply(org, providerId);
+            result = confirmations.apply(org, reference);
         } catch (RuntimeException e) {
             LOG.error("payment notice failed org={} cause={}", org, e.getClass().getSimpleName());
             confirmations.inOrganization(org, () -> {
                 record(org, providerId, "FAILED");
-                var attempt = jdbc.sql("select id, unit_id from payment_attempt where provider_id = :p and organization_id = :org").param("p", providerId).param("org", org)
-                        .query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).single();
-                confirmations.alert(org, attempt[0], attempt[1], "WEBHOOK_FAILURE", "falha ao processar o aviso do provedor: " + e.getClass().getSimpleName());
+                UUID unit = jdbc.sql("select unit_id from payment_attempt where id = :id and organization_id = :org").param("id", reference).param("org", org)
+                        .query(UUID.class).single();
+                confirmations.alert(org, reference, unit, "WEBHOOK_FAILURE", "falha ao processar o aviso do provedor: " + e.getClass().getSimpleName());
                 return null;
             });
             throw e;

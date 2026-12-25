@@ -1,4 +1,4 @@
-import { firstInvoiceMock, resetFirstInvoiceMock, resetSignupEmailMock } from "./signup";
+import { resetFirstInvoiceMock, resetSignupEmailMock } from "./signup";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -106,21 +106,23 @@ describe("Primeira fatura e pagamento x OpenAPI (RF-CAD-03)", () => {
     expect((await send("GET", "/public/signup/00000000-0000-0000-0000-0000000005b6/first-invoice")).status).toBe(500);
   });
 
-  it("pagamento exige os três aceites, a chave e o método; cartão 0002 é recusado, 4242 aprova e repetir não cobra de novo", async () => {
-    const bad = await pay({ accepted: { TERMS: true }, method: "PIX" }, null);
+  it("pagamento exige os três aceites e a chave; devolve o link, e a organização só nasce com o pagamento aprovado no simulador", async () => {
+    const bad = await pay({ accepted: { TERMS: true } }, null);
     expect(bad.status).toBe(400);
     const fields = (await bad.json()).fields.map((f: { field: string }) => f.field);
     expect(fields).toEqual(expect.arrayContaining(["Idempotency-Key", "accepted.DPA", "accepted.PRIVACY"]));
-    expect(await (await pay({ accepted, method: "CREDIT_CARD", cardToken: "sim-card-0002-x" })).json()).toMatchObject({ status: "REFUSED" });
-    expect(await (await pay({ accepted, method: "CREDIT_CARD", cardToken: "sim-card-4242-x" })).json()).toMatchObject({ status: "PAID" });
-    expect(await (await pay({ accepted, method: "CREDIT_CARD", cardToken: "sim-card-4242-x" })).json()).toMatchObject({ status: "PAID" });
-    expect(firstInvoiceMock.payments).toBe(2);
-  });
-
-  it("Pix fica pendente (409 ao repetir) e a consulta ativa depois das consultas combinadas", async () => {
-    expect(await (await pay({ accepted, method: "PIX" })).json()).toMatchObject({ status: "PENDING" });
-    expect((await pay({ accepted, method: "PIX" }, "k2")).status).toBe(409);
-    expect((await (await send("GET", `/public/signup/${id}/first-invoice`)).json()).state).toBe("PENDING");
-    expect((await (await send("GET", `/public/signup/${id}/first-invoice`)).json()).state).toBe("ACTIVE");
+    const started = await (await pay({ accepted })).json();
+    expect(started).toEqual({ status: "PENDING", checkoutUrl: "/simulador/pagamento/demo" });
+    for (const k of openapi.components.schemas.SignupPaymentResult.required) expect(started).toHaveProperty(k);
+    const act = (action: string) => fetch("/api/v1/simulator/checkouts/demo/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+    const read = async () => (await (await send("GET", `/public/signup/${id}/first-invoice`)).json()) as { state: string; result: string | null; boleto: unknown };
+    await act("REFUSE");
+    expect(await read()).toMatchObject({ state: "AWAITING", result: "NOT_COMPLETED" });
+    await pay({ accepted });
+    await act("BOLETO");
+    expect((await read()).boleto).toMatchObject({ dueOn: "2026-12-11" });
+    await act("APPROVE");
+    expect(await read()).toMatchObject({ state: "ACTIVE", result: "PAID" });
+    expect(await (await pay({ accepted })).json()).toMatchObject({ status: "PAID" });
   });
 });

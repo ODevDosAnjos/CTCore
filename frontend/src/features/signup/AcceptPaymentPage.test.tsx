@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -9,14 +9,15 @@ import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { AcceptPaymentPage } from "./AcceptPaymentPage";
 
-function open(id: string = SIGNUP_ID) {
+function open(id: string = SIGNUP_ID, search = "") {
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[`/cadastro/aceite/${id}`]}>
+      <MemoryRouter initialEntries={[`/cadastro/aceite/${id}${search}`]}>
         <Routes>
           <Route path="/cadastro/aceite/:signupId" element={<AcceptPaymentPage />} />
           <Route path="/cadastro" element={<h1>Tela do cadastro</h1>} />
           <Route path="/entrar" element={<h1>Tela de entrada</h1>} />
+          <Route path="/simulador/pagamento/:id" element={<h1>Página do provedor</h1>} />
         </Routes>
       </MemoryRouter>
     </ThemeProvider>,
@@ -25,13 +26,6 @@ function open(id: string = SIGNUP_ID) {
 
 async function accept(user: ReturnType<typeof userEvent.setup>) {
   for (const name of [/Termos de uso/, /tratamento de dados/, /política de privacidade/]) await user.click(await screen.findByRole("checkbox", { name }));
-}
-
-async function payByCard(user: ReturnType<typeof userEvent.setup>, number: string) {
-  await user.type(screen.getByLabelText(/Número do cartão/), number);
-  await user.type(screen.getByLabelText(/Nome impresso no cartão/), "Maria Teste");
-  await user.type(screen.getByLabelText(/Validade \(MM\/AA\)/), "12/45");
-  await user.type(screen.getByLabelText(/Código de segurança/), "123");
 }
 
 describe("AcceptPaymentPage (RF-CAD-03)", () => {
@@ -58,53 +52,56 @@ describe("AcceptPaymentPage (RF-CAD-03)", () => {
     open();
     await user.click(await screen.findByRole("checkbox", { name: /Termos de uso/ }));
     expect(screen.getByText("Marque os três aceites para continuar.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Pagar .* e Ativar/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Pagar R\$/ })).toBeDisabled();
     await user.click(screen.getByRole("checkbox", { name: /tratamento de dados/ }));
     await user.click(screen.getByRole("checkbox", { name: /política de privacidade/ }));
-    expect(screen.getByRole("button", { name: /Pagar .* e Ativar/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Pagar R\$/ })).toBeEnabled();
     expect(firstInvoiceMock.payments).toBe(0);
   });
 
-  it("CA6: cartão aprovado ativa a academia e oferece Entrar", async () => {
+  it("issue 1005: Pagar leva à página do provedor, só com os aceites", async () => {
     const user = userEvent.setup();
     open();
     await accept(user);
-    await payByCard(user, "4242424242424242");
-    await user.click(screen.getByRole("button", { name: /Pagar .* e Ativar/ }));
-    expect(await screen.findByRole("heading", { name: "Sua Academia Está Ativa" })).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Entrar" }));
-    expect(await screen.findByRole("heading", { name: "Tela de entrada" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Pagar R\$/ }));
+    expect(await screen.findByRole("heading", { name: "Página do provedor" })).toBeInTheDocument();
+    expect(firstInvoiceMock.payments).toBe(1);
   });
 
-  it("CA7: cartão recusado avisa que nada foi cobrado e deixa tentar de novo", async () => {
+  it("CA19: a volta com falha mostra Não Concluído e Tentar de novo volta ao pagamento", async () => {
+    firstInvoiceMock.result = "WAITING";
     const user = userEvent.setup();
-    open();
-    await accept(user);
-    await payByCard(user, "4000000000000002");
-    await user.click(screen.getByRole("button", { name: /Pagar .* e Ativar/ }));
-    expect(await screen.findByText(/O cartão foi recusado e nada foi cobrado/)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Sua Academia Está Ativa" })).not.toBeInTheDocument();
+    open(SIGNUP_ID, "?retorno=falha");
+    expect(await screen.findByRole("heading", { name: "Não Concluído" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Plano base")).toBeInTheDocument();
+  });
+
+  it("CA11: boleto pendente mostra o vencimento e o link, e Pagar avisa", async () => {
+    Object.assign(firstInvoiceMock, { result: "WAITING", boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } });
+    open(SIGNUP_ID, "?retorno=pendente");
+    expect(await screen.findByRole("heading", { name: "Ainda Não Confirmado" })).toBeInTheDocument();
+    expect(screen.getByText(/Vence em 11\/12\/2026/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Voltar ao pagamento" }));
+    expect(await screen.findByText(/Não pague duas vezes/)).toBeInTheDocument();
+  });
+
+  it("CA19: a volta consulta sozinha a cada 5 s e ativa quando o servidor confirma", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    firstInvoiceMock.result = "WAITING";
+    open(SIGNUP_ID, "?retorno=sucesso");
+    expect(await screen.findByRole("heading", { name: "Confirmando o Pagamento" })).toBeInTheDocument();
+    firstInvoiceMock.activated = true;
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Sua Academia Está Ativa" })).toBeInTheDocument());
   });
 
   it("CA8: total zerado pelo cupom ativa sem escolher forma de pagamento", async () => {
     const user = userEvent.setup();
     open(FIRST_INVOICE_IDS.free);
     await accept(user);
-    expect(screen.queryByText("Forma de Pagamento")).not.toBeInTheDocument();
+    expect(screen.queryByText(/página do Mercado Pago/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ativar Minha Academia" }));
-    expect(await screen.findByRole("heading", { name: "Sua Academia Está Ativa" })).toBeInTheDocument();
-  });
-
-  it("CA9: Pix fica pendente, consulta sozinho a cada 5 s e ativa quando o servidor confirma", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    open();
-    await accept(user);
-    await user.click(screen.getByRole("radio", { name: /Pix/ }));
-    await user.click(screen.getByRole("button", { name: "Gerar Pix" }));
-    expect(await screen.findByRole("heading", { name: "Aguardando o Pagamento" })).toBeInTheDocument();
-    expect(screen.getByText("00020126SIMULADOR-PIX-0001")).toBeInTheDocument();
-    await act(() => vi.advanceTimersByTimeAsync(11000));
     expect(await screen.findByRole("heading", { name: "Sua Academia Está Ativa" })).toBeInTheDocument();
   });
 
@@ -138,8 +135,7 @@ describe("AcceptPaymentPage (RF-CAD-03)", () => {
     const user = userEvent.setup();
     open();
     await accept(user);
-    await user.click(screen.getByRole("radio", { name: /Pix/ }));
-    await user.click(screen.getByRole("button", { name: "Gerar Pix" }));
+    await user.click(screen.getByRole("button", { name: /^Pagar R\$/ }));
     expect(await screen.findByText(/O pagamento está indisponível agora/)).toBeInTheDocument();
   });
 
