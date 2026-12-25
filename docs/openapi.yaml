@@ -5773,6 +5773,39 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /audit:
+    get:
+      summary: Registro de auditoria da organização (RF-AUD-01). Coordenador e Administrador.
+      description: |
+        Do mais recente para o mais antigo (RN-AUD-05). O Coordenador vê a organização inteira; o Administrador, só os registros das unidades dele (registro sem
+        unidade fica de fora e `unitId` fora do alcance devolve lista vazia). Os dias do período usam o fuso America/Sao_Paulo, com as pontas incluídas. Não leva
+        antes/depois, IP nem motivo; de Sistema, Site e equipe da plataforma não sai nome. Professor e portal: 403. Só lê; não audita.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: from, in: query, required: false, description: Primeiro dia., schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: Último dia., schema: { type: string, format: date } }
+        - { name: actorId, in: query, required: false, description: Conta de quem fez., schema: { type: string, format: uuid } }
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: area, in: query, required: false, schema: { $ref: '#/components/schemas/AuditArea' } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de registros.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AuditList' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /audit/filters:
+    get:
+      summary: Opções dos filtros Pessoa e Unidade da auditoria, só com o que está no alcance (RF-AUD-01).
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Pessoas com registro e unidades do alcance.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AuditOptions' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /emails:
     get:
       summary: Histórico dos e-mails enviados pela organização (RF-COM-04). Coordenador e Administrador com a permissão de comunicados.
@@ -9882,6 +9915,39 @@ components:
         kind: { type: string, enum: [ANNOUNCEMENT, AUTOMATIC] }
         read: { type: boolean, nullable: true, description: "Lido no portal; nulo no e-mail automático." }
         emailProblem: { type: boolean }
+    AuditArea: { type: string, enum: [STUDENTS, FINANCIAL, AGENDA, COMMUNICATION, SETTINGS, ACCESS] }
+    AuditRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    AuditItem:
+      type: object
+      required: [id, at, actorType, action, area]
+      properties:
+        id: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        actorType: { type: string, enum: [ACCOUNT, SYSTEM, PORTAL, SITE, PLATFORM_SUPPORT, PLATFORM_OWNER] }
+        actorName: { type: string, nullable: true }
+        actorProfile: { type: string, nullable: true }
+        action: { type: string }
+        subject: { type: string, nullable: true, description: 'Nome do aluno, professor, turma, plano ou conta, quando houver.' }
+        unit: { allOf: [{ $ref: '#/components/schemas/AuditRef' }], nullable: true, description: Nula quando o registro é de toda a organização. }
+        area: { $ref: '#/components/schemas/AuditArea' }
+    AuditList:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/AuditItem' } }
+    AuditOptions:
+      type: object
+      required: [people, units]
+      properties:
+        people: { type: array, items: { $ref: '#/components/schemas/AuditRef' } }
+        units: { type: array, items: { $ref: '#/components/schemas/AuditRef' } }
     EmailHistoryList:
       allOf:
         - { $ref: '#/components/schemas/Page' }

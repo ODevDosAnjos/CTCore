@@ -66,7 +66,7 @@ describe("SettingsIndexPage (R8, GMConfig)", () => {
     expect(items.queryByText("Assinatura")).not.toBeInTheDocument();
     expect(items.getByRole("link", { name: "Unidades" })).toBeInTheDocument();
     expect(items.getAllByRole("link")[0]).toHaveTextContent("Organização");
-    expect(items.queryByText("Dados e Segurança")).not.toBeInTheDocument();
+    expect(items.getByRole("link", { name: "Dados e Segurança" })).toBeInTheDocument();
   });
 
   it("CA17: o Professor recebe a tela de área indisponível", async () => {
