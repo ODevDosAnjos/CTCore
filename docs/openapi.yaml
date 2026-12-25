@@ -1526,42 +1526,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: 'Sem choice, ACCOUNT sem accountId, ou conta caída que a unidade não usa.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /units/{id}/payment-connection:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      deprecated: true
-      summary: Conecta ou reconecta a conta de pagamentos da unidade (RF-PAG-01, RN-PAG-01). Coordenador e Administrador da unidade.
-      description: |
-        Sai na última etapa da issue 1006; o servidor já não a atende (ver `/payment-accounts`). Sem corpo. Liga a conta pela porta de pagamentos (simulador até a Sprint 23): a unidade fica `CONNECTED` com a data e o nome de quem conectou,
-        e o motivo da perda anterior some. Reconectar (unidade `DISCONNECTED`, `TOKEN_EXPIRED` ou já conectada) usa a mesma rota. A referência da conta e qualquer token
-        nunca saem do servidor. Professor, portal e Administrador de outra unidade: 403; unidade de outra organização ou inexistente: 404; provedor desligado:
-        503 `PAYMENT_UNAVAILABLE`, sem mudar nada. Grava `unit.payment_connected` na auditoria, sem a referência. Não altera a versão da unidade.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      responses:
-        '200':
-          description: A conexão.
-          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentConnection' } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    delete:
-      deprecated: true
-      summary: Desconecta a conta de pagamentos da unidade (RF-PAG-01, RN-PAG-02). Coordenador e Administrador da unidade.
-      description: |
-        Exige `X-Reauth-Token` da ação `DISCONNECT_MERCADO_PAGO` (uso único; sem token válido, 403 `REAUTH_REQUIRED`). A unidade fica `DISCONNECTED` com a data e a
-        referência da conta é apagada. Unidade que já não está conectada: 409 `CONFLICT`, sem gastar o token. Os Administradores da unidade e os Coordenadores
-        recebem a notificação urgente `MP_DISCONNECTED`, com e-mail na hora. Grava `unit.payment_disconnected` na auditoria. Perfis e unidade como no POST.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: X-Reauth-Token, in: header, required: true, schema: { type: string } }
-      responses:
-        '204': { description: Unidade desconectada. }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
   /subscription:
     get:
       summary: Situação da assinatura da própria organização (RF-ASS-01, RN-ASS-09, 17). Coordenador completo; Administrador só situação e aviso.
@@ -9216,13 +9180,6 @@ components:
               id: { type: string, format: uuid }
               name: { type: string }
         pendingPayments: { type: integer, minimum: 0 }
-    PaymentConnection:
-      type: object
-      required: [paymentAccount, paymentAccountAt, paymentAccountBy]
-      properties:
-        paymentAccount: { $ref: '#/components/schemas/PaymentAccountState' }
-        paymentAccountAt: { type: string, format: date-time, nullable: true, description: Data da última mudança de situação. }
-        paymentAccountBy: { type: string, nullable: true, description: Nome de quem conectou (só conectada). }
     OnlineMethodSwitches:
       type: object
       description: 'RN-PAG-04a: meios online ligados na unidade (padrão: todos). No PUT as quatro são obrigatórias e booleanas, e ao menos uma fica ligada; senão 400 em `settings.onlineMethods` ou `settings.onlineMethods.<chave>`.'

@@ -1,7 +1,7 @@
 # 1006 — Contas de recebimento da organização: uma para todas as unidades ou uma por unidade, só o Coordenador conecta
 
 Origem: issue #1006. Branch: `item/1006-contas-de-recebimento`.
-Tempos: especificar 3 · construir 36
+Tempos: especificar 3 · construir 68 (2 rodadas) · verificar 59 (regressão 55) (2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -97,9 +97,9 @@ Etapa 2: rotas e regras de conta.
 
 Etapa 3: telas e MSW.
 
-- [ ] T5: aba Organização › Recebimento, com os quatro estados, e MSW — cobre CA7, CA8, CA17 — prova (em `frontend/`): `npx vitest run src/features/organization`
-- [ ] T6: "Conta que recebe" na unidade, faixa por perfil e janela do Pix no portal — cobre CA3, CA9, CA13 — prova (em `frontend/`): `npx vitest run src/features/units src/features/portal/PixProofDialog src/features/permissions/ManagementShell`
-- [ ] T7: e2e das duas telas (dentro da moldura, 360 px, axe nos dois temas), casos visuais da aba nova e regeração só das referências das telas listadas — cobre CA17 — prova (em `frontend/`): `npm run e2e:full -- organizacao configuracao-unidade` e `npm run test:visual:docker -- --update-snapshots -g "configuracoes" --workers=2`
+- [x] T5: aba Organização › Recebimento, com os quatro estados, e MSW — cobre CA7, CA8, CA17 — prova (em `frontend/`): `npx vitest run src/features/organization`
+- [x] T6: "Conta que recebe" na unidade, faixa por perfil e janela do Pix no portal — cobre CA3, CA9, CA13 — prova (em `frontend/`): `npx vitest run src/features/units src/features/portal/PixProofDialog src/features/permissions/ManagementShell`
+- [x] T7: e2e das duas telas (dentro da moldura, 360 px, axe nos dois temas), casos visuais da aba nova e regeração só das referências das telas listadas — cobre CA17 — prova (em `frontend/`): `npm run e2e:full -- organizacao configuracao-unidade` e `npm run test:visual:docker -- --update-snapshots -g "configuracoes" --workers=2`
 
 ## 6. Decisões
 
@@ -120,12 +120,16 @@ Etapa 3: telas e MSW.
 
 ## Construção
 
-Etapas 1 (T1 a T3) e 2 (T4) feitas. Próxima: Etapa 3 (T5 a T7).
+Etapas 1 (T1 a T3), 2 (T4) e 3 (T5 a T7) feitas.
 
 - T1 — arquivos: `docs/especificacao/00`, `01`, `02`, `11`, `12`, `docs/auditoria/decisoes-canvas.md` — prova: `git diff --stat docs/especificacao docs/auditoria` → 6 arquivos.
 - T2 — arquivos: `V128__payment_accounts.sql`, `billing/Charges` (`canBlock`), `OverdueCharges`, `ReminderJob`, `organization/UnitSettings`, `payment/PaymentConnections`, seeds `29` e `41`, `db/AccountFixtures` (ajudante de teste) e os testes que gravavam as colunas antigas — prova: `verify -Dit.test=PaymentAccountMigrationIT,PaymentAccountSchemaIT,SeedDataIT,PlatformOrganization*IT,OverdueBlockJobIT` (dentro do lote abaixo) → passou.
 - T3 — arquivos: `integration/PaymentGateway`, `IntegrationConfig`, `SimulatedPaymentGateway`, `payment/PaymentAttempts`, `PaymentConfirmations`, `PaymentReconciliation`, `PaymentNotices`, `PaymentWebhookController`, `SimulatorController`, `PortalPayments`, `PaymentProofs`, `subscription/InvoicePayments`, `signup/SignupFirstInvoice`, `docs/openapi.yaml` (`account` do aviso e `NOT_USED`); teste novo `PaymentAccountSwitchIT` — prova: lotes abaixo → passou.
 - T4 — arquivos: `payment/PaymentAccounts` e `PaymentAccountController` (saem `PaymentConnections` e `PaymentConnectionController`), `organization/UnitSettings` (`paymentChoice`, `paymentAccountId`, `paymentAccountName`), `payment/PaymentProofs` (`onlineUsed`), `messages.properties`, `docs/openapi.yaml`, `mocks/handlers.ts` (só os campos novos); testes `PaymentAccountRouteIT`, `PaymentAccountAlertsIT` e `PaymentAccountBase` no lugar dos de conexão, `UnitSettingsIT` e `PaymentProofsIT` — prova: lotes da Etapa 2 abaixo → passou.
+- T5 — arquivos: `features/organization/PaymentAccountsTab`, `usePaymentAccounts`, `OrganizationSettingsPage` (aba só do Coordenador), `i18n/pt-BR.json`, `mocks/handlers.ts` — prova: `npx vitest run src/features/organization` → passou (lote abaixo).
+- T6 — arquivos: `features/units/UnitPaymentAccountCard` (sai `PaymentConnectionCard`), `UnitPaymentsTab`, `UnitSettingsPage`, `useUnitSettings`, `PaymentBanners`, `ManagementShell`, `portal/PixProofDialog`, `usePixProof`, `docs/openapi.yaml` e MSW (sai `/units/{id}/payment-connection`) — prova: `npx vitest run src/features/organization src/features/units src/features/portal/PixProofDialog src/features/permissions/ManagementShell src/mocks` → 96 arquivos, 822 testes, 0 falhas.
+- T7 — arquivos: `e2e/organizacao-recebimento.spec.ts` (novo, dois temas, 360 px, axe), `e2e/configuracao-unidade`, `organizacao`, `bloqueio`, `portal-pagamento`, `visual/casos.ts`, `visual/telas.visual.ts`, referências — prova: `npm run e2e:full -- organizacao configuracao-unidade bloqueio portal-pagamento` → 24 de 25, a falha era o seletor "Salvar" do spec; corrigido, `-- configuracao-unidade estado-no-endereco` → 11 passaram. `npm run test:visual:docker -- --update-snapshots -g "configuracoes" --workers=2` → 140 passaram; depois do título do cartão, `-g "unidade-pagamentos"` → 16 passaram.
+
 Testes do item (back-end, `-Djacoco.skip=true`):
 - `SimulatedPaymentGatewayTest,IntegrationWiringTest,OpenApiContractTest,ContractRoutesTest,SimulatorControllerTest,PaymentReconciliationTest` → 36, 0 falhas.
 - `-Dit.test=PaymentAccount*IT,SeedDataIT,PlatformOrganization*IT,OverdueBlockJobIT,PaymentAttemptsIT,PaymentReconciliationIT,PaymentWebhook*IT,PortalPayment*IT,PaymentProofsIT,PaymentConnection*IT` → 109, 0 falhas.
@@ -139,7 +143,13 @@ Etapa 2:
 - `npx vitest run src/mocks` → 536, 0 falhas; `npm run lint` e `npm run typecheck` → passaram.
 - `bash infra/scripts/numeracao.sh` → sem repetição.
 
+Etapa 3: `npm run lint`, `npm run typecheck`, `npm run build` → passaram; `npm run test:estrutura` → 979, 0 falhas.
+
+Referências visuais: casos novos `configuracoes-organizacao-recebimento`; regeradas as de Configurações › Organização (aba nova na barra: `organizacao`, `organizacao-regras`, `faixas-*`, `faixa-nova`, `modalidades*`, `modalidade-desativar`, `termos`) e de Unidade › Recebimento (`unidade-pagamentos*`, campo "Conta que Recebe").
+
 Desvios:
+- Etapa 3: a linha nova na tabela de permissões de `02` (T1) quebrava a matriz da tela (30 linhas com permissão do servidor); virou um parágrafo abaixo da tabela.
+- Etapa 3: o cartão da unidade tem o título "Mercado Pago" e o campo "Conta que Recebe", para o nome não se repetir. Os itens de Desvios da Etapa 2 sobre a rota antiga estão resolvidos.
 - Etapa 2: `/units/{id}/payment-connection` já não existe no servidor, mas continua no OpenAPI (marcada `deprecated`) e no MSW, porque as telas atuais ainda a chamam. A T5/T6 tira os dois juntos; até lá, as telas de conexão só funcionam com MSW.
 - `paymentAccountId` e `paymentAccountName` da unidade são os da conta efetiva (a escolhida ou a padrão); `paymentChoice` diz qual foi a escolha.
 - A lista de unidades de uma conta e os avisos de queda incluem unidades desativadas que ainda a usam (podem ter cobrança em aberto).
@@ -148,3 +158,81 @@ Desvios:
 - `PaymentConnectionSchemaIT` virou `PaymentAccountSchemaIT`.
 - O simulador ganhou `accountOf` e um `paymentsOf` sem conta, controles de teste e da página simulada.
 - No seed, a conta da Barra é a padrão (R1): as outras unidades dessa organização passam a aparecer conectadas no ambiente com seed.
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 25/12/2026, estado 646e41a40f8380b0856938c2d4be567bdffc681f
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `PaymentAccountSchemaIT`, `PaymentAccountRouteIT` (no lote de ITs) |
+| CA2 | PASSOU | `PaymentAccountSwitchIT`, `PaymentAccountRouteIT` |
+| CA3 | PASSOU | `PaymentAccountSwitchIT` (sem link), `PaymentProofsIT` (chave), `OverdueChargesIT` (prazo de bloqueio em `NOT_USED`), `PixProofDialog.test` |
+| CA4 | PASSOU | `PaymentAccountRouteIT` |
+| CA5 | PASSOU | `PaymentAccountRouteIT`, `PaymentAccountSchemaIT` (RLS) |
+| CA6 | PASSOU | `PaymentAccountRouteIT` (422 e 503), `PaymentAccountsTab.test` |
+| CA7 | PASSOU | `PaymentAccountRouteIT`, `PaymentAccountsTab.test`, e2e `organizacao-recebimento` |
+| CA8 | PASSOU | `PaymentAccountRouteIT`, `PaymentAccountsTab.test` |
+| CA9 | PASSOU | `UnitPaymentAccountCard.test`, `UnitPaymentsTab.test`, visual `unidade-pagamentos*` |
+| CA10 | PASSOU | `PaymentAccountSwitchIT` |
+| CA11 | PASSOU | `SimulatedPaymentGatewayTest` (`mvnw test`) |
+| CA12 | PASSOU | `PaymentAccountAlertsIT` |
+| CA13 | PASSOU | `PaymentAccountAlertsIT`, `PaymentBanners.test`, `UnitPaymentAccountCard.test` |
+| CA14 | PASSOU | `PaymentAccountRouteIT` (auditoria sem a referência) |
+| CA15 | PASSOU | `PaymentAccountMigrationIT` |
+| CA16 | NÃO CONFERIDO | contrato (`mvnw test`) e `SeedDataIT` (30, 0 falhas) passam; nenhum teste prova que o painel da plataforma ignora a unidade `NOT_USED` |
+| CA17 | PASSOU | e2e `organizacao-recebimento` (dois temas, 360 px, axe), `PaymentAccountsTab.test` (estados), visual |
+
+Comandos:
+- `mvnw test` → 245, 0 falhas.
+- `mvnw verify -Dit.test=<45 ITs criados, alterados ou que herdam base alterada> -Djacoco.skip=true` → 265, **2 falhas** (`OverdueFlowIT`, `ReactivationIT.online`); repetidos só os dois → as mesmas 2 falhas. `-Dit.test=SeedDataIT` → 30, 0 falhas.
+- `npm run lint`, `typecheck`, `build` → ok; `test:estrutura` → 979, 0 falhas; `vitest related` → 115 arquivos, 1841, 0 falhas.
+- `npm run e2e:full -- organizacao configuracao-unidade bloqueio portal-pagamento` → 24 de 25 (ver Instáveis).
+- `npm run test:visual:docker -- -g "configuracoes|portal-pix" --workers=2` (sem atualizar) → 144 passaram, nenhum falhou.
+- `bash infra/scripts/numeracao.sh` → sem repetição.
+
+Instáveis:
+- e2e `configuracao-unidade.spec.ts:126` "horário, apresentação e foto de capa na aba Dados" (imagem da capa não apareceu em 5 s): 1 falha em 4 execuções; o item não mexe na aba Dados.
+
+Achados:
+- obrigatório, código, `backend/src/test/java/br/com/ctcore/student/BlockBase.java` (`approveOnPage`) — esperado: `OverdueFlowIT` e `ReactivationIT.online` verdes, o pagamento online reativa; observado: `expected "ACTIVE" but was "BLOCKED_OVERDUE"`; causa: o ajudante chama `notices.receive(id)`, que agora é o aviso da conta da plataforma, e o simulador não acha o pagamento da conta da academia; corrigir: passar a conta, `notices.receive(id, sim.accountOf(id).orElse(null))`, como `PortalPaymentBase` já faz no webhook. Rodar os dois ITs.
+- obrigatório, código, teste de `platform_organization_rows`/`platform_organization_detail` (`V128`) — esperado: CA16 com prova (organização com uma unidade conectada e outra sem pagamento online aparece `CONNECTED`; no detalhe a `NOT_USED` sai `NOT_CONNECTED`); observado: nenhum teste em `platform/` nem em `payment/` exercita `NOT_USED` no painel; corrigir: acrescentar o caso em `PlatformOrganizationsRiskIT` ou no IT do detalhe.
+- sugestão, código, `docs/openapi.yaml` (`PaymentConnection`) — o esquema ficou sem uso depois que a rota antiga saiu; apagar.
+- sugestão, código, `frontend/src/features/notifications/notificationActions.ts` (`MP_DISCONNECTED`) — o aviso ainda abre a aba da unidade; para o Coordenador, `?aba=recebimento` da organização poupa um clique.
+
+### Correção da rodada 1
+
+Causa da rodada: `produto` (ajudante de teste não acompanhou a porta com conta; faltava a prova do CA16). O AGENTS.md de `origin/dev` foi relido: igual ao da branch.
+
+- `OverdueFlowIT` e `ReactivationIT.online` — arquivos: `student/BlockBase.java` (`approveOnPage` manda a conta no aviso) — prova: lote abaixo → passou.
+- CA16 sem prova — arquivos: `platform/PlatformOrganizationDetailIT.java` (caso novo: linha `CONNECTED` com uma unidade sem pagamento online; no detalhe ela sai `NOT_CONNECTED`) — prova: lote abaixo → passou.
+- Sugestão aceita: saiu o esquema `PaymentConnection`, sem uso, de `docs/openapi.yaml`. A sugestão do destino do aviso `MP_DISCONNECTED` fica só registrada.
+- Lote: `verify -Dtest=OpenApiContractTest,ContractRoutesTest -Dit.test=OverdueFlowIT,ReactivationIT,PlatformOrganizationDetailIT -Djacoco.skip=true` → 7 e 17, 0 falhas. Front-end não mudou.
+
+### Rodada 2 — OK — 25/12/2026, estado 4216db90f02e7723275a5f2f2d7805e7f6357c00
+
+Desde a rodada 1 mudaram só `student/BlockBase.java`, `platform/PlatformOrganizationDetailIT.java`, `docs/openapi.yaml` e este arquivo. Os dois achados obrigatórios foram conferidos e estão resolvidos.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA15, CA17 | PASSOU | mantido da rodada 1; ITs, testes do front, e2e e visual rodados de novo, sem falha |
+| CA16 | PASSOU | `PlatformOrganizationDetailIT.unitWithoutOnlinePayment` (linha `CONNECTED` e unidade `NOT_CONNECTED` no detalhe), contrato e `SeedDataIT` |
+
+Comandos:
+- `mvnw verify -Dit.test=<46 ITs criados, alterados, que herdam base alterada e SeedDataIT> -Djacoco.skip=true`, em dois lotes → unitários 245, ITs 119 + 177, 0 falhas (inclui `OverdueFlowIT` e `ReactivationIT`).
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` → ok; `vitest related` (arquivos alterados, sem i18n e handlers) → 115 arquivos, 1841, 0 falhas; `vitest run src/mocks` → 536, 0 falhas.
+- `npm run e2e:full -- organizacao configuracao-unidade bloqueio portal-pagamento estado-no-endereco` → 30 passaram (o instável da rodada 1, `configuracao-unidade.spec.ts:126`, passou).
+- `npm run test:visual:docker -- -g "configuracoes|portal-pix" --workers=2`, sem atualizar → 144 passaram.
+- `bash infra/scripts/numeracao.sh` → sem repetição.
+
+Achados: nenhum obrigatório. Fica a sugestão já registrada do destino do aviso `MP_DISCONNECTED`.
+
+## Entrega
+
+A conta do Mercado Pago passa a ser da organização. O Coordenador conecta uma ou mais contas (apelido obrigatório e único, até 60 caracteres) e cada unidade escolhe qual usa: a padrão, outra ou nenhuma. Só o Coordenador conecta e troca conta; o Administrador vê o estado. Uma organização que conecta uma vez atende todas as unidades; a unidade que nunca escolheu segue a padrão. A conta caída (desconectada ou com token vencido) fica na lista, sem exclusão nem renomeação. Tudo no simulador: conexão real (OAuth, tokens, assinatura do webhook) fica para a issue de conexão real.
+
+Verificação: rodada 2 `OK`, estado `4216db90f02e7723275a5f2f2d7805e7f6357c00`. A rodada 1 pegou dois achados obrigatórios (ajudante `approveOnPage` sem a conta, CA16 sem prova) e ambos foram corrigidos; a rodada 2 confirmou. Regressão de back-end e de front-end, e2e de organização, configuração de unidade, bloqueio e portal, e visual `configuracoes|portal-pix` (144 passaram) feitos na verificação.
+
+Decisões que quem ler precisa saber: D1 a D13 em "Decisões" (as que mudam comportamento estão marcadas; a principal é a D5, desconectar a padrão não elege outra conta, e a D11, unidade nunca conectada passa a receber pela padrão na migração). Suposição não provada: o Mercado Pago real identifica a conta pelo endereço do webhook e reconectar mantém o mesmo recebedor; se não, o adaptador real precisa guardar o identificador do recebedor.
+
+Limitações: nenhuma conexão real. O aviso `MP_DISCONNECTED` ainda abre a aba da unidade (sugestão da rodada 1, não aceita). Teste instável já visto e fora do item: `configuracao-unidade.spec.ts:126` (imagem da capa), 1 falha em 4 execuções na rodada 1 e passou na rodada 2.

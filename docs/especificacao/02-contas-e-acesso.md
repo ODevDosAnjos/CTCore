@@ -100,7 +100,6 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Administradores (Pessoas › Administradores) | ● | — | — |
 | Configurações da unidade | ● | U | — |
 | Configurações da organização | ● | ○ | — |
-| Contas de recebimento e a conta de cada unidade (RN-PAG-01, 01a) | ● | ○ (só a situação, nas unidades dele) | — |
 | Unidades | ● | — | — |
 | Assinatura e faturas | ● | faixa de aviso | — |
 | Auditoria | ● | U | — |
@@ -110,6 +109,8 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Importar | ● | U | — |
 | Liberar acesso de suporte | ● | — | — |
 | Exigir duas etapas dos Administradores | ● | — | — |
+
+Contas de recebimento e a conta de cada unidade (RN-PAG-01 e 01a, em Configurações › Organização › Recebimento): só o Coordenador; o Administrador vê apenas a situação da conta, em texto, nas unidades dele.
 
 Professor na moldura do portal: o vínculo de Professor entra pela moldura do portal (`14`), com as abas Início, Agenda (as aulas dele, com a lista simples de alunos; a ficha abre conforme a permissão "ver ficha do aluno"), Avisos (comunicados para a equipe e notificações das turmas dele, numa única porta, sem sino). As permissões no servidor não mudam, e o Professor continua sem alcançar as rotas da gestão. (Decisão do dono de 28/11/2026; sem a aba Enviar comunicado desde 09/12/2026.)
 

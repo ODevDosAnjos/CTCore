@@ -590,7 +590,8 @@
       "regras": "Regras",
       "modalidades": "Modalidades",
       "faixas-etarias": "Faixas Etárias",
-      "termos": "Termos"
+      "termos": "Termos",
+      "recebimento": "Recebimento"
     },
     "readOnly": "Você pode ver estes dados, mas só o Coordenador altera.",
     "name": "Nome da Organização",
@@ -713,6 +714,30 @@
       "facebookPlaceholder": "https://facebook.com/suaacademia",
       "youtubePlaceholder": "https://youtube.com/@suaacademia",
       "invalid": "Use um endereço completo, começando com https://"
+    },
+    "payments": {
+      "help": "Cada unidade recebe pela conta padrão, a não ser que escolha outra na própria configuração.",
+      "emptyTitle": "Nenhuma Conta Conectada",
+      "emptyText": "Conecte uma conta do Mercado Pago para receber online. A primeira vira a padrão das unidades.",
+      "connect": "Conectar Conta",
+      "nickname": "Apelido da Conta",
+      "nicknameHint": "Até 60 caracteres. Ajuda a saber para onde vai o dinheiro.",
+      "nicknameRequired": "Informe o apelido da conta.",
+      "default": "Padrão",
+      "usedBy": "Usada por: {{units}}.",
+      "unused": "Nenhuma unidade usa esta conta.",
+      "makeDefault": "Usar Como Padrão",
+      "makeDefaultOf": "Usar Como Padrão: {{name}}",
+      "defaultDone": "Conta padrão alterada.",
+      "defaultError": "Não foi possível trocar a conta padrão agora. Tente de novo.",
+      "disconnectOf": "Desconectar: {{name}}",
+      "reconnectOf": "Reconectar: {{name}}",
+      "disconnectTitle": "Desconectar {{name}}",
+      "affected": "Unidades afetadas",
+      "pending_zero": "Não há pagamento pendente nesta conta. As unidades dela deixam de receber online.",
+      "pending_one": "Há {{count}} pagamento pendente nesta conta. As unidades dela deixam de receber online.",
+      "pending_other": "Há {{count}} pagamentos pendentes nesta conta. As unidades dela deixam de receber online.",
+      "disconnectConfirm": "Sim, Desconectar"
     }
   },
   "administrators": {
@@ -3131,10 +3156,8 @@
     "enrollmentFee": "Cobrar Taxa de Matrícula",
     "enrollmentFeeHelp": "Nasce desligada. Cobrada uma vez por aluno nesta unidade; pode ser isentada com motivo.",
     "enrollmentFeeValue": "Valor da Taxa",
-    "mercadoPago": "Mercado Pago",
     "connected": "Conectado",
     "disconnected": "Desconectado",
-    "connectedText": "A conta de recebimento da unidade está conectada.",
     "disconnectedText": "A unidade ainda não tem conta conectada.",
     "connectedBy": "Conectado em {{date}} por {{name}}.",
     "connectedOn": "Conectado em {{date}}.",
@@ -3259,7 +3282,20 @@
     "saved": "Salvo",
     "saveError": "Não foi possível salvar. Confira os campos e tente de novo.",
     "teacherText": "O que os Professores desta unidade podem fazer nas turmas deles.",
-    "onlineHelp": "Os meios ligados aparecem na página do Mercado Pago. O saldo da conta Mercado Pago aparece sempre."
+    "onlineHelp": "Os meios ligados aparecem na página do Mercado Pago. O saldo da conta Mercado Pago aparece sempre.",
+    "accountTitle": "Mercado Pago",
+    "accountLabel": "Conta que Recebe",
+    "accountDefault": "Conta padrão da organização",
+    "accountNone": "Não usar pagamento online",
+    "accountSave": "Salvar Conta",
+    "accountSaved": "Conta da unidade salva.",
+    "accountError": "Não foi possível salvar a conta agora. Tente de novo.",
+    "accountConnectFirst": "Conectar uma conta em Configurações › Organização",
+    "accountByCoordinator": "Só o Coordenador escolhe a conta da unidade.",
+    "askCoordinator": "Fale com o Coordenador.",
+    "notUsed": "Sem pagamento online",
+    "notUsedText": "A unidade não usa pagamento online.",
+    "pixKeyHelpOffline": "O aluno paga na chave e envia o comprovante."
   },
   "settingsIndex": {
     "title": "Configurações",
@@ -4219,7 +4255,8 @@
       "tokenExpired": "Mercado Pago com acesso expirado",
       "text": "{{unit}}: o recebimento online está fora do ar.",
       "action": "Reconectar",
-      "label": "Avisos de pagamentos"
+      "label": "Avisos de pagamentos",
+      "askCoordinator": "Fale com o Coordenador"
     },
     "menu": "Menu",
     "openMenu": "Abrir Menu",

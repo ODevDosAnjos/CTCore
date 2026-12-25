@@ -301,6 +301,8 @@ export const resetMockSession = () => {
   mockEnrollments = {};
   mockProofs.clear();
   mockStartedUnits.length = 0;
+  paymentAccounts = [];
+  chosenAccounts = {};
   for (const k of Object.keys(mockDrafts)) delete mockDrafts[k];
   mockCharges = [];
   mockPaymentCases = initialPaymentCases();
@@ -931,7 +933,7 @@ const defaultUnitSettings = () => ({
   enrollmentFeeEnabled: false,
   enrollmentFeeCents: 0,
   pixKey: null as string | null,
-  paymentAccount: "NOT_CONNECTED" as "CONNECTED" | "NOT_CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED",
+  paymentAccount: "NOT_CONNECTED" as "CONNECTED" | "NOT_CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED" | "NOT_USED",
   paymentAccountAt: null as string | null,
   paymentAccountBy: null as string | null,
   paymentChoice: "DEFAULT" as "DEFAULT" | "ACCOUNT" | "NONE",
@@ -1017,11 +1019,35 @@ const makeUnitDetail = (u: (typeof units)[number]) => ({
   photos: [] as { id: string; url: string }[],
 });
 let unitDetails: Record<string, UnitDetailMock> = {};
+// RF-PAG-01: contas de recebimento da organização; a situação da unidade sai da conta que ela usa (RN-PAG-01a), como na view do servidor.
+type MockPaymentAccount = { id: string; nickname: string; status: "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED"; statusAt: string; connectedBy: string | null; isDefault: boolean };
+let paymentAccounts: MockPaymentAccount[] = [];
+let chosenAccounts: Record<string, string> = {};
+const accountOfUnit = (unitId: string, choice: "DEFAULT" | "ACCOUNT" | "NONE") =>
+  choice === "NONE" ? undefined : paymentAccounts.find((a) => (choice === "ACCOUNT" ? a.id === chosenAccounts[unitId] : a.isDefault));
 const unitDetail = (id: string) => {
   const unit = units.find((u) => u.id === id)!;
   // situação vem da lista
-  return (unitDetails[id] = { ...(unitDetails[id] ?? makeUnitDetail(unit)), active: unit.active });
+  const detail = (unitDetails[id] = { ...(unitDetails[id] ?? makeUnitDetail(unit)), active: unit.active });
+  const { paymentChoice } = detail.settings;
+  const account = accountOfUnit(id, paymentChoice);
+  Object.assign(detail.settings, {
+    paymentAccount: paymentChoice === "NONE" ? "NOT_USED" : (account?.status ?? "NOT_CONNECTED"),
+    paymentAccountAt: account?.statusAt ?? null,
+    paymentAccountBy: account?.connectedBy ?? null,
+    paymentAccountId: account?.id ?? null,
+    paymentAccountName: account?.nickname ?? null,
+  });
+  return detail;
 };
+const paymentAccountView = (a: MockPaymentAccount) => ({
+  ...a,
+  units: units.filter((u) => unitDetail(u.id).settings.paymentAccountId === a.id).map(({ id, name }) => ({ id, name })),
+  pendingPayments: 0,
+});
+// Só o Coordenador; conta que não existe é 404.
+const paymentAccountAccess = (id?: string) => staffUsersRole() ?? (id && !paymentAccounts.some((a) => a.id === id) ? error(404, "NOT_FOUND", "Não encontrado.") : null);
+const connectedNow = () => ({ status: "CONNECTED" as const, statusAt: new Date().toISOString(), connectedBy: session.account.name });
 const unitSettingsRole = () => {
   if (!loggedIn) return unauthenticated();
   const role = activeRole();
@@ -2681,7 +2707,7 @@ const portalChargeLink = (id: string) => {
   return HttpResponse.json({ id, studentId: c.studentId, status: c.status === "PAID" ? "PAID" : "CLOSED", canPay: false, receipt: c.status === "PAID" && r ? { number: r.number, code: r.code, suffix: r.suffix ?? "" } : null });
 };
 // RN-PAG-17a: sem conexão e com a chave 17a desligada o portal recebe o contato da unidade, nunca a chave, e o envio de comprovante é recusado.
-const pixAvailable = (unitId: string) => unitDetail(unitId).settings.paymentAccount === "CONNECTED" || unitDetail(unitId).settings.pixKeyFallbackEnabled;
+const pixAvailable = (unitId: string) => ["CONNECTED", "NOT_USED"].includes(unitDetail(unitId).settings.paymentAccount) || unitDetail(unitId).settings.pixKeyFallbackEnabled;
 const pixDelivery = (unitId: string, key: string | null) => {
   const onlineUsed = unitDetail(unitId).settings.paymentChoice !== "NONE";
   if (pixAvailable(unitId)) return { pixKey: key, contact: null, onlineUsed };
@@ -4110,30 +4136,81 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-PAG-01: conecta ou reconecta a conta de pagamentos (simulador). Não muda a versão da unidade; a referência da conta não existe aqui.
+    // RF-PAG-01: contas de recebimento da organização (simulador); a referência da conta não existe aqui.
+    method: "get",
+    path: "/payment-accounts",
+    resolver: () => paymentAccountAccess() ?? HttpResponse.json(paymentAccounts.map(paymentAccountView)),
+  },
+  {
     method: "post",
-    path: "/units/{id}/payment-connection",
-    resolver: ({ params }) => {
-      const id = String(params.id);
-      const denied = unitSettingsAccess(id);
+    path: "/payment-accounts",
+    resolver: async ({ request }) => {
+      const denied = paymentAccountAccess();
       if (denied) return denied;
-      const settings = unitDetail(id).settings;
-      Object.assign(settings, { paymentAccount: "CONNECTED", paymentAccountAt: new Date().toISOString(), paymentAccountBy: session.account.name });
-      return HttpResponse.json({ paymentAccount: settings.paymentAccount, paymentAccountAt: settings.paymentAccountAt, paymentAccountBy: settings.paymentAccountBy });
+      const nickname = ((await request.json()) as { nickname?: string }).nickname?.trim() ?? "";
+      const rule = (message: string) => error(422, "UNPROCESSABLE", "Não foi possível processar.", [{ field: "nickname", message }]);
+      if (nickname === "" || nickname.length > 60) return rule("de 1 a 60 caracteres");
+      if (paymentAccounts.some((x) => x.nickname.toLowerCase() === nickname.toLowerCase())) return rule("já existe uma conta com este apelido");
+      const account = { id: crypto.randomUUID(), nickname, ...connectedNow(), isDefault: !paymentAccounts.some((x) => x.isDefault) };
+      paymentAccounts = [...paymentAccounts, account];
+      return HttpResponse.json(paymentAccountView(account), { status: 201 });
     },
   },
   {
-    // RF-PAG-01: desconecta com a reautenticação (RN-ACE-21); unidade que já não está conectada, 409.
-    method: "delete",
-    path: "/units/{id}/payment-connection",
-    resolver: ({ request, params }) => {
-      const id = String(params.id);
-      const denied = unitSettingsAccess(id);
+    method: "post",
+    path: "/payment-accounts/{id}/connection",
+    resolver: ({ params }) => {
+      const denied = paymentAccountAccess(String(params.id));
       if (denied) return denied;
-      const settings = unitDetail(id).settings;
-      if (settings.paymentAccount !== "CONNECTED") return error(409, "CONFLICT", "Conflito.");
+      const account = paymentAccounts.find((x) => x.id === params.id)!;
+      Object.assign(account, connectedNow());
+      return HttpResponse.json(paymentAccountView(account));
+    },
+  },
+  {
+    // Com a reautenticação (RN-ACE-21); conta já caída, 409.
+    method: "delete",
+    path: "/payment-accounts/{id}/connection",
+    resolver: ({ request, params }) => {
+      const denied = paymentAccountAccess(String(params.id));
+      if (denied) return denied;
+      const account = paymentAccounts.find((x) => x.id === params.id)!;
+      if (account.status !== "CONNECTED") return error(409, "CONFLICT", "Conflito.");
       if (!request.headers.get("X-Reauth-Token")) return error(403, "REAUTH_REQUIRED", "Confirme sua senha para continuar.");
-      Object.assign(settings, { paymentAccount: "DISCONNECTED", paymentAccountAt: new Date().toISOString(), paymentAccountBy: null });
+      Object.assign(account, { status: "DISCONNECTED", statusAt: new Date().toISOString(), connectedBy: null });
+      return new HttpResponse(null, { status: 204 });
+    },
+  },
+  {
+    method: "put",
+    path: "/payment-accounts/{id}/default",
+    resolver: ({ params }) => {
+      const denied = paymentAccountAccess(String(params.id));
+      if (denied) return denied;
+      if (paymentAccounts.find((x) => x.id === params.id)!.status !== "CONNECTED") return error(409, "CONFLICT", "Conflito.");
+      for (const x of paymentAccounts) x.isDefault = x.id === params.id;
+      return new HttpResponse(null, { status: 204 });
+    },
+  },
+  {
+    method: "put",
+    path: "/units/{id}/payment-account",
+    resolver: async ({ request, params }) => {
+      const id = String(params.id);
+      const denied = paymentAccountAccess() ?? unitSettingsAccess(id);
+      if (denied) return denied;
+      const { choice, accountId } = (await request.json()) as { choice?: "DEFAULT" | "ACCOUNT" | "NONE"; accountId?: string };
+      const rule = (field: string, message: string) => error(422, "UNPROCESSABLE", "Não foi possível processar.", [{ field, message }]);
+      if (!choice) return rule("choice", "informe a escolha");
+      const settings = unitDetail(id).settings;
+      if (choice === "ACCOUNT") {
+        if (!accountId) return rule("accountId", "informe a conta");
+        const account = paymentAccounts.find((x) => x.id === accountId);
+        if (!account) return error(404, "NOT_FOUND", "Não encontrado.");
+        if (account.status !== "CONNECTED" && settings.paymentAccountId !== accountId) return rule("accountId", "escolha uma conta conectada");
+        chosenAccounts[id] = accountId;
+      }
+      settings.paymentChoice = choice;
       return new HttpResponse(null, { status: 204 });
     },
   },

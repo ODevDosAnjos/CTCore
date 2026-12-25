@@ -36,6 +36,9 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
     paymentAccount: "NOT_CONNECTED",
     paymentAccountAt: null,
     paymentAccountBy: null,
+    paymentChoice: "DEFAULT",
+    paymentAccountId: null,
+    paymentAccountName: null,
     reminders: {
       before: { enabled: true, days: 3 },
       due: { enabled: true },

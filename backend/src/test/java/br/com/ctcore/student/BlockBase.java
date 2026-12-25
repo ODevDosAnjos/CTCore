@@ -30,7 +30,8 @@ abstract class BlockBase extends SituationBase {
         String link = adminJdbc().queryForObject("select a.provider_id from payment_attempt a join payment_attempt_charge c on c.attempt_id = a.id where c.charge_id = ?",
                 String.class, charge);
         var sim = (br.com.ctcore.integration.simulated.SimulatedPaymentGateway) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(gateway);
-        notices.receive(sim.pay(link, br.com.ctcore.integration.PaymentMethod.CREDIT_CARD, br.com.ctcore.integration.PaymentStatus.APPROVED).id());
+        var paid = sim.pay(link, br.com.ctcore.integration.PaymentMethod.CREDIT_CARD, br.com.ctcore.integration.PaymentStatus.APPROVED);
+        notices.receive(paid.id(), sim.accountOf(paid.id()).orElse(null));
     }
 
     int block(String instant) {
