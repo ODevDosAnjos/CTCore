@@ -4,7 +4,7 @@ import { RowCard } from "@/components/query/RowCard";
 import type { Column } from "@/components/query/DataTable";
 import type { Page, Query } from "@/components/query/QueryPage";
 import { api } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import { useApiQuery } from "@/lib/useApiQuery";
 
 /** Espelha AuditItem do OpenAPI (RF-AUD-01). */
@@ -56,7 +56,8 @@ export function AuditTab() {
   const area = (e: AuditItem) => t(`audit.areas.${e.area}`);
 
   const columns: Column<AuditItem>[] = [
-    { key: "when", label: t("audit.columns.when"), render: (e) => formatDateTime(e.at) },
+    { key: "date", label: t("audit.columns.date"), render: (e) => formatDate(e.at) },
+    { key: "time", label: t("audit.columns.time"), render: (e) => formatTime(e.at) },
     { key: "who", label: t("audit.columns.who"), render: who },
     { key: "what", label: t("audit.columns.what"), render: (e) => <span className="font-semibold">{what(e)}</span> },
     { key: "unit", label: t("audit.columns.unit"), render: unit },

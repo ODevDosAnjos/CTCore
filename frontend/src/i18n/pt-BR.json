@@ -7598,7 +7598,8 @@
   },
   "audit": {
     "columns": {
-      "when": "Quando",
+      "date": "Data",
+      "time": "Hora",
       "who": "Quem",
       "what": "O que Aconteceu",
       "unit": "Onde",

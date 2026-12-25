@@ -38,6 +38,9 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
     open();
     expect((await screen.findAllByText("Dados Pessoais Alterados · Aluno Fictício")).length).toBeGreaterThan(0);
     expect(tabNames()).toEqual(["Auditoria", "Duas Etapas"]);
+    // R1 das regras de tela: data e hora em colunas separadas.
+    const headers = within(panel()).getAllByRole("columnheader").map((x) => x.textContent);
+    expect(headers.slice(0, 2)).toEqual(["Data", "Hora"]);
     expect(screen.getByRole("tab", { name: "Auditoria" })).toHaveAttribute("aria-selected", "true");
   });
 
