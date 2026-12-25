@@ -1,7 +1,7 @@
 # 856 — Visual instável: pedido-aprovar-turma e pedido-aprovar-modalidade falham de forma intermitente
 
 Origem: issue #856 (corpo e comentários até 07/12/2026). Branch: `item/856-visual-pedido-aprovar`.
-Tempos: especificar 11 · construir 23 · verificar 16 (regressão 15; 1 rodada) · entregar 4
+Tempos: especificar 11 · construir 23 · verificar 26 (regressão 23; 2 rodadas) · entregar 4
 
 ## 1. Objetivo
 
@@ -86,11 +86,26 @@ Achados:
 - sugestão, código, "Construção" (T4) e comentário de 25/12 na issue #856 — dizem "todos os casos com passo `menuitem`, 84 de 84", mas o filtro deixou de fora 12 casos montados por `viaMais`, `abrirPlano` e `abrirBeneficio` (`aula-*`, `plano-*`, `beneficio-*`, `cobranca-*`). Rodados agora, todos passaram; o PR deve usar 33 casos (132 variantes) e o comentário pode ser corrigido.
 - sugestão, código, `frontend/visual/casos.ts`, `abrirPlano` — o passo `menuitem` com `seExistir` é pulado sem reabrir se o menu já tiver fechado; comportamento anterior ao item.
 
+### Rodada 2 — OK — 25/12/2026, estado 61c2472aa022db45b8d973e3abd75180104a0697
+
+Desde a rodada 1 só mudou o que veio da `dev` (`LessonGenerationIT` e o item 1083) e a seção "Entrega"; `frontend/` é idêntico. A rodada 1 não teve achado obrigatório.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | mantido da rodada 1 |
+| CA2 | PASSOU | mantido da rodada 1 |
+| CA3 | PASSOU | rodado de novo: os três casos com `--repeat-each 5`, sem `--update-snapshots` → 60 de 60 (3,7 min) |
+| CA4 | PASSOU | mantido da rodada 1; no CI do PR 1126 (cabeça b264f83d), `visual (1/2)` e `visual (2/2)` passaram |
+| CA5 | PASSOU | diff contra `origin/dev` (339fb159): `casos.ts`, `telas.visual.ts` e este arquivo; nenhuma referência |
+
+Comandos: `npm run lint`, `typecheck`, `build`, `test:estrutura` → passaram; `npx vitest related visual/casos.ts visual/telas.visual.ts --run` → 980 de 980; visual como na tabela. O visual rodou em primeiro plano com limite de 10 min (o AGENTS.md pede ao menos 55), com a porta da fila livre antes. CI do PR 1126: `ci-gate` verde; os dois status da Vercel falharam por limite diário de publicações, fora do item.
+Achados: nenhum novo; as duas sugestões da rodada 1 continuam.
+
 ## Entrega
 
 Estabiliza os casos visuais `pedido-aprovar-turma`, `pedido-aprovar-plano` e `pedido-aprovar-modalidade`. Mudança só em `frontend/visual/casos.ts` (espera pela janela e clique no menu conforme o estado real) e `frontend/visual/telas.visual.ts`. Sem mudança de código de produto, de referência visual nem de back-end.
 
-Verificado na rodada 1 (estado 47928abd, OK): lint, typecheck, build, `test:estrutura` (289 de 289), `vitest related` nos dois arquivos (980 de 980), casos visuais dos três repetidos 5 vezes (60 de 60, sem `--update-snapshots`).
+Verificado na rodada 2 (estado 61c2472a, OK): lint, typecheck, build, `test:estrutura` (289 de 289), `vitest related` nos dois arquivos (980 de 980), casos visuais dos três repetidos 5 vezes (60 de 60, sem `--update-snapshots`). A rodada 1 (estado 47928abd) deu o mesmo nos arquivos do item.
 
 Decisões: nenhuma de produto.
 
