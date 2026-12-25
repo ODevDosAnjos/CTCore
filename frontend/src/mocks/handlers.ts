@@ -10,6 +10,7 @@ import { latestDate, newsContent } from "@/features/news/content";
 import { platformActiveNotices, platformNotices, platformPublishedNotes, platformReleaseNotes, resetPlatformNotices } from "./platformNotices";
 import { platformCatalog, resetPlatformCatalog } from "./platformCatalog";
 import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
+import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
@@ -271,6 +272,7 @@ export const resetMockSession = () => {
   subscriptionStatus = "ACTIVE";
   resetPlatformNotices();
   resetPlatformCoupons();
+  resetPlatformTeam();
   resetPlatformCatalog();
   resetSuggestions();
   subscriptionBilling = { ...initialSubscriptionBilling };
@@ -3546,6 +3548,23 @@ export const routes: Route[] = [
       const role = loggedIn ? (current as { platform?: { role: string } | null }).platform?.role : undefined;
       const body = method === "get" ? {} : ((await request.json().catch(() => ({}))) as Record<string, unknown>);
       const r = platformCatalog(role, method.toUpperCase(), path, params.id ? String(params.id) : null, body);
+      return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
+    },
+  })),
+  // RF-PNL-11: equipe da plataforma (só o Dono; as regras estão em platformTeam.ts).
+  ...(
+    [
+      ["get", "/platform/staff"],
+      ["post", "/platform/staff"],
+      ["post", "/platform/staff/{id}/deactivation"],
+    ] as const
+  ).map(([method, path]) => ({
+    method,
+    path,
+    resolver: async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+      const role = loggedIn ? (current as { platform?: { role: string } | null }).platform?.role : undefined;
+      const body = method === "get" ? {} : ((await request.json().catch(() => ({}))) as Record<string, unknown>);
+      const r = platformTeam(role, method.toUpperCase(), params.id ? String(params.id) : null, body);
       return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
     },
   })),
