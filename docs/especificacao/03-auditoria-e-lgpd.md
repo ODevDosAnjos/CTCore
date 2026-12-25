@@ -36,6 +36,7 @@ Saber quem fez o quê, quando e onde, e cumprir a LGPD: a organização é a con
 - **RN-LGP-10.** O acesso de suporte da plataforma segue `17` e consta no contrato de tratamento de dados.
 - **RN-LGP-11.** Logs técnicos sem dado sensível, guardados por 30 dias.
 - **RN-LGP-12.** Existe um procedimento escrito para incidente de segurança, com quem avisa as organizações e em quanto tempo (documento operacional, fora do código: `docs/operacao/incidente-de-seguranca.md`). O Dono da plataforma avisa o Coordenador de cada organização afetada em até 24 horas depois de confirmar o incidente que envolve dado pessoal.
+- **RN-LGP-13.** Comprovante de graduação de origem enviado e não usado é apagado do armazenamento depois de 24 horas. Não é apagado o que uma graduação referencia, nem o citado em um rascunho de matrícula enquanto o rascunho existir. A rotina roda de hora em hora, grava na auditoria de cada organização só a quantidade e tenta de novo o que falhar.
 
 Os prazos desta seção são decisões de produto e precisam da confirmação de um advogado antes de entrar nos Termos.
 

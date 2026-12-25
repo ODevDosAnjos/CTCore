@@ -1,5 +1,6 @@
 package br.com.ctcore.storage;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,6 +18,8 @@ public interface FileStorage {
         public NotFound(String name) { super("File not found: " + name); }
     }
 
+    record StoredFile(String name, Instant modifiedAt) {}
+
     void put(String name, byte[] content, String contentType);
 
     /** Conteúdo do arquivo; NotFound se não existir na organização. */
@@ -30,6 +33,9 @@ public interface FileStorage {
 
     /** Nomes dos arquivos da organização que começam com {@code prefix}. */
     List<String> list(String prefix);
+
+    /** Como {@link #list}, com a data da última gravação segundo o armazenamento. */
+    List<StoredFile> listDated(String prefix);
 
     /**
      * Arquivos da conta (a foto), em pasta própria e válidos em todas as organizações. O {@code accountId} vem sempre da
