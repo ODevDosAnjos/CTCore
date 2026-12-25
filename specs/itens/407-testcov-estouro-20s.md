@@ -1,7 +1,7 @@
 # #407 · Suíte test:cov do front estoura 20 s com o paralelismo padrão: medir e estabilizar
 
 Origem: issue #407 (`gh issue view 407`), com os três comentários do dono.
-Tempos: especificar 6 · construir 74 · verificar 10 (regressão 5, 1 rodada) · entregar 3
+Tempos: especificar 6 · construir 76 (1 correção) · verificar 14 (regressão 8, 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -89,6 +89,13 @@ Desvios:
 - Nenhuma configuração estourou, nem 6 (suposição da seção 6): a escolha foi pelo tempo.
 - O branch sai de `origin/dev` anterior à correção da #1102 (`481db7ac`, #1129); a entrega traz a `dev` antes do PR.
 
+### Correção da entrega
+
+Rodada de correção 1 (causa: `ambiente`). CI do PR #1130, run 51808622470: o job `frontend` foi cancelado no limite de 15 min, com o `test:cov` verde (393 arquivos, 4588 testes; passo com cerca de 737 s). As medições do item rodaram no `tmp-407.yml`, com limite de 30 min.
+
+- `timeout-minutes` do job `frontend`: 15 → 25 — arquivos: `.github/workflows/ci.yml`, `README.md` (lista de limites) — prova: só o CI do PR (não há teste local do limite); ainda não rodou.
+- Desvio: a seção 1 ("Fora do item", folga do job em #771) e o plano ("Não mudam: `ci.yml`") deixam de valer só quanto a este número. Decisão do agente: subir o limite, como o `README.md` manda quando um job estoura. Alternativas: reduzir a suíte (é a #771, que continua aberta) ou repetir o CI até caber (o estouro volta). O cancelamento aos 15 min já acontecia com 6 processos (PR 1024, comentário em #771).
+
 ## Verificação
 
 ### Rodada 1 — OK — 25/12/2026, estado 97ccd74b34c03a7bc3b35985bd41993cdbc1f8d2
@@ -104,6 +111,24 @@ Desvios:
 Comandos (em `frontend/`): `npm run lint`, `npm run typecheck`, `npm run build` verdes; `npm run test:estrutura` → 977 passaram (45 arquivos); `npx vitest run src/components/tokens.test.ts` → 63 passaram. `vitest related` não se aplica: o único arquivo alterado é a configuração, que puxaria a suíte inteira (só CI). Sem tela, e2e e visual não se aplicam; sem mudança no back-end.
 Achados:
 - sugestão, código, `frontend/vite.config.ts` comentário do `maxWorkers` — "480 s" vem de 3 execuções; nas 10 de 75% a mediana foi 703 s (variação entre runners maior que o ganho). O comentário poderia dizer que não há ganho garantido.
+
+### Rodada 2 — OK — 25/12/2026, estado 5d9b93eca33af9486394e0119ffa5a75396e8ef9
+
+Depois da correção 1 da entrega (`timeout-minutes` do job `frontend`: 15 → 25).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | Mantido da rodada 1 (`vite.config.ts` sem mudança desde `5bd9cf8c`). No CI do PR, run 51808622470, o log do job `frontend` tem 393 arquivos de teste passando e zero "Test timed out"/"Hook timed out"/"Worker exited". |
+| CA2 | PASSOU | `CI=1 npx vitest run src/components/tokens.test.ts` → 63 passaram com `"75%"`. |
+| CA3 | PASSOU | Mantido da rodada 1. |
+| CA4 | PASSOU | Diff contra `481db7ac` não toca `testTimeout` nem `coverage`. |
+| CA5 | PASSOU | `git diff --stat 481db7ac 5d9b93ec`: `ci.yml`, `README.md`, `vite.config.ts` e o arquivo do item; sem `tmp-407.yml`. |
+
+Correção conferida: `ci.yml` muda só `timeout-minutes` do job `frontend` (25) e o `README.md` diz o mesmo número. No run 51808622470 o job foi cancelado aos 15 min com o `test:cov` terminando aos 14 min 55 s do job (passo de 737 s); o maior passo medido no item foi 767 s, então 25 min deixa folga. O limite novo só é provado pelo CI do PR, que ainda não rodou com ele; como o diff toca `.github/`, o PR também vai rodar os jobs de back-end.
+Comandos (em `frontend/`): `npm run lint`, `npm run typecheck`, `npm run build` verdes; `npm run test:estrutura` → 979 passaram (45 arquivos); `tokens.test.ts` → 63 passaram, com e sem `CI=1`. Sem tela nem mudança no back-end.
+Achados:
+- sugestão, especificação, seções 1 e 4 do item — ainda dizem que o limite do job fica na #771 e que `ci.yml` não muda; o desvio está registrado em "Correção da entrega". Citar o 15 → 25 na descrição do PR.
+- sugestão, código, `frontend/vite.config.ts` (mantida da rodada 1).
 
 ## Entrega
 
