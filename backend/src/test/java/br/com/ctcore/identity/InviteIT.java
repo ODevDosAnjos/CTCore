@@ -289,6 +289,44 @@ class InviteIT extends PostgresIT {
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> invites.resendGuardian(administrator, org, UUID.randomUUID())).isInstanceOf(AccessDeniedException.class);
     }
+
+    @Test
+    @DisplayName("RN-PNL-10: CA1, CA2, CA3: nenhum convite de organização aceita e-mail de Dono ou Suporte ativo, sem vínculo, convite nem e-mail")
+    void platformStaffIsNotInvited() {
+        for (String role : List.of("OWNER", "SUPPORT")) {
+            String email = role.toLowerCase() + "@x.com";
+            UUID staff = platformStaff(email, role, true);
+            String upper = email.toUpperCase();
+            List<org.assertj.core.api.ThrowableAssert.ThrowingCallable> calls = List.of(
+                    () -> invites.invite(coordinator, org, upper, "E", Role.ADMINISTRATOR, Set.of(), null),
+                    () -> invites.inviteTeacher(coordinator, org, upper, "E", Set.of(unit)),
+                    () -> orgTx.provision(org, () -> invites.inviteStudent(coordinator, org, upper, "E")),
+                    () -> orgTx.provision(org, () -> invites.inviteGuardian(coordinator, org, upper, "E")));
+            for (var call : calls) {
+                assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class).hasMessage("Account is deactivated");
+            }
+            assertThat(admin.queryForObject("select count(*) from account_link where account_id = ?", Long.class, staff)).isZero();
+            assertThat(admin.queryForObject("select count(*) from account_invite where account_id = ?", Long.class, staff)).isZero();
+        }
+        assertThat(mails).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RN-PNL-10: CA4: quem foi desativado da equipe da plataforma pode ser convidado")
+    void formerPlatformStaffIsInvited() {
+        UUID former = platformStaff("ex@x.com", "SUPPORT", false);
+        var issued = invites.invite(coordinator, org, "ex@x.com", "Ex", Role.ADMINISTRATOR, Set.of(), null);
+        assertThat(issued.accountId()).isEqualTo(former);
+        assertThat(one("select status from account_link where id = ?", issued.linkId())).isEqualTo("PENDING");
+        assertThat(one("select account_id::text from account_invite where id = ?", issued.inviteId())).isEqualTo(former.toString());
+    }
+
+    UUID platformStaff(String email, String role, boolean active) {
+        UUID id = accounts.provision(email, "Equipe", null, "Abcdefg1");
+        admin.update("insert into platform_staff (account_id, role, active) values (?, ?, ?)", id, role, active);
+        return id;
+    }
+
     UUID activeLink(UUID account, UUID organization, String role) {
         return admin.queryForObject("insert into account_link (account_id, organization_id, role, status) values (?, ?, ?, 'ACTIVE') returning id",
                 UUID.class, account, organization, role);
