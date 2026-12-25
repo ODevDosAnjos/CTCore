@@ -14,13 +14,13 @@ import org.junit.jupiter.api.Test;
 
 class ModalityCatalogIT extends PostgresIT {
     @Test
-    @DisplayName("CA1: 14 modalidades de nome único; o papel operacional só lê o catálogo")
-    void catalogIsReadOnlyForRuntime() throws Exception {
+    @DisplayName("CA1: 14 modalidades de nome único; o papel operacional só inclui no catálogo (painel, issue 139), sem alterar nem excluir")
+    void catalogIsNotUpdatableForRuntime() throws Exception {
         assertThat(adminJdbc().queryForObject("select count(distinct name) from modality", Integer.class)).isEqualTo(14);
         assertThat(adminJdbc().queryForObject("select count(*) from modality", Integer.class)).isEqualTo(14);
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             assertThat(sql.executeQuery("select 1 from modality").next()).isTrue();
-            for (String denied : new String[] {"insert into modality (name) values ('Sambo')", "update modality set name = 'x'", "delete from modality"}) {
+            for (String denied : new String[] {"update modality set name = 'x'", "delete from modality"}) {
                 assertThatThrownBy(() -> sql.executeUpdate(denied)).hasMessageContaining("permission denied");
             }
         }

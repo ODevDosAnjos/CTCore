@@ -3468,6 +3468,53 @@
     }
   },
   "platform": {
+    "team": {
+      "title": "Plataforma › Equipe",
+      "invite": "Convidar",
+      "inviteTitle": "Convidar para a Equipe",
+      "submit": "Enviar Convite",
+      "cancel": "Cancelar",
+      "invited": "Convite enviado.",
+      "twoFactorNotice": "A pessoa recebe um e-mail e precisa ativar as duas etapas antes de usar o painel.",
+      "emptyTitle": "Nenhuma Pessoa",
+      "emptyText": "As pessoas convidadas para a equipe aparecem aqui.",
+      "columns": {
+        "name": "Nome",
+        "email": "E-mail",
+        "role": "Papel",
+        "twoFactor": "Duas Etapas",
+        "lastAccess": "Último Acesso",
+        "actions": "Ações"
+      },
+      "twoFactor": {
+        "on": "Ativa",
+        "pending": "Pendente"
+      },
+      "never": "Nunca entrou",
+      "fields": {
+        "name": "Nome",
+        "email": "E-mail",
+        "role": "Papel"
+      },
+      "actionsFor": "Ações de {{name}}",
+      "deactivate": "Desativar",
+      "off": {
+        "title": "Desativar Acesso",
+        "summary": "A pessoa perde o acesso ao painel na hora e as sessões abertas são encerradas.",
+        "confirm": "Sim, Desativar",
+        "done": "Acesso desativado."
+      },
+      "errors": {
+        "name": "Informe o nome, com até 120 caracteres.",
+        "emailFormat": "Informe um e-mail válido.",
+        "email": "Este e-mail não pode entrar na equipe: a conta está desativada ou tem vínculo com uma academia.",
+        "role": "Escolha o papel.",
+        "conflict": "Essa pessoa já faz parte da equipe.",
+        "notFound": "Essa pessoa não está mais na equipe.",
+        "forbidden": "Você não tem permissão para esta ação.",
+        "generic": "Não foi possível salvar. Tente de novo."
+      }
+    },
     "brand": "Plataforma",
     "roles": {
       "OWNER": "Dono",
@@ -3478,7 +3525,72 @@
       "organizations": "Organizações",
       "notices": "Avisos e Novidades",
       "suggestions": "Sugestões",
-      "coupons": "Cupons"
+      "coupons": "Cupons",
+      "catalog": "Catálogo",
+      "team": "Equipe"
+    },
+    "catalog": {
+      "title": "Plataforma › Catálogo de Modalidades",
+      "new": "Nova modalidade",
+      "listTitle": "Modalidades",
+      "emptyTitle": "Nenhuma Modalidade",
+      "emptyText": "As modalidades do catálogo aparecem aqui e valem para todas as academias.",
+      "nameLabel": "Nome da modalidade",
+      "noGraduation": "Sem graduação",
+      "organizations_zero": "{{count}} organizações usando",
+      "organizations_one": "{{count}} organização usando",
+      "organizations_other": "{{count}} organizações usando",
+      "columns": {
+        "name": "Modalidade",
+        "graduation": "Graduação Padrão",
+        "organizations": "Organizações Usando",
+        "actions": "Ações"
+      },
+      "requests": {
+        "title": "Pedidos de Modalidade Nova ({{count}})",
+        "empty": "Nenhum pedido em aberto",
+        "actionsFor": "Ações do pedido {{name}}",
+        "columns": {
+          "name": "Modalidade Pedida",
+          "organization": "Organização",
+          "note": "Observação",
+          "date": "Data",
+          "actions": "Ações"
+        }
+      },
+      "create": {
+        "title": "Nova Modalidade",
+        "summary": "Ela passa a aparecer para todas as academias, que decidem se vão ativar.",
+        "confirm": "Criar",
+        "done": "Modalidade criada."
+      },
+      "include": {
+        "open": "Incluir no catálogo",
+        "title": "Incluir no Catálogo",
+        "summary": "A modalidade passa a aparecer para todas as academias e os pedidos de mesmo nome são encerrados.",
+        "confirm": "Sim, Incluir",
+        "done": "Modalidade incluída no catálogo."
+      },
+      "refuse": {
+        "open": "Recusar",
+        "title": "Recusar Pedido",
+        "summary": "O pedido é encerrado. A academia pode pedir de novo.",
+        "confirm": "Sim, Recusar",
+        "done": "Pedido recusado."
+      },
+      "graduation": {
+        "edit": "Editar Graduação",
+        "editOf": "Editar graduação de {{name}}",
+        "done": "Graduação padrão salva."
+      },
+      "errors": {
+        "nameLength": "Use de 2 a 60 caracteres.",
+        "name": "Já existe uma modalidade com este nome.",
+        "notFound": "Este pedido já foi encerrado. Atualize a página.",
+        "forbidden": "Você não tem permissão para esta ação.",
+        "conflict": "O catálogo mudou. Feche e tente de novo.",
+        "generic": "Não foi possível salvar. Tente de novo."
+      }
     },
     "suggestions": {
       "title": "Plataforma › Sugestões",

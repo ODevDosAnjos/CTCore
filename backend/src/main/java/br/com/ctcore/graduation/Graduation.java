@@ -135,10 +135,16 @@ public class Graduation {
 
     private List<LevelInput> validate(Update body) {
         if (body == null || body.enabled() == null) throw new ApiValidationException("enabled", "obrigatório");
-        if (body.levels() == null) throw new ApiValidationException("levels", "obrigatório");
-        List<LevelInput> levels = body.levels();
+        if (body.enabled() && body.levels() != null && body.levels().isEmpty()) {
+            throw new ApiValidationException("levels", "inclua ao menos um nível para ligar a graduação");
+        }
+        return checkLevels(body.levels());
+    }
+
+    /** Regras de uma lista de níveis, as mesmas na organização e no padrão do catálogo (RF-PNL-05). */
+    public static List<LevelInput> checkLevels(List<LevelInput> levels) {
+        if (levels == null) throw new ApiValidationException("levels", "obrigatório");
         if (levels.size() > MAX_LEVELS) throw new ApiValidationException("levels", "no máximo 30 níveis");
-        if (body.enabled() && levels.isEmpty()) throw new ApiValidationException("levels", "inclua ao menos um nível para ligar a graduação");
         Set<String> names = new HashSet<>();
         for (int i = 0; i < levels.size(); i++) {
             LevelInput l = levels.get(i);
@@ -159,7 +165,7 @@ public class Graduation {
         return levels;
     }
 
-    private static String blankToNull(String s) {
+    public static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s;
     }
 

@@ -8,7 +8,7 @@ Modalidades vêm de um catálogo da plataforma. A organização ativa as que ofe
 
 ## Dados
 
-- **Modalidade (catálogo da plataforma):** nome, tem graduação (sim/não), sistema de graduação padrão.
+- **Modalidade (catálogo da plataforma):** nome, ter níveis no padrão (graduação), sistema de graduação padrão.
 - **Sistema de graduação padrão:** lista ordenada de níveis (faixas), cada um com cor, grau máximo, idade mínima e máxima, e se é infantil ou adulto.
 - **Modalidade da organização:** organização, modalidade, ativa, graduação ligada, sistema de graduação da organização (cópia editável do padrão).
 - **Modalidade da unidade:** unidade, modalidade da organização, oferecida.
@@ -22,7 +22,7 @@ Modalidades vêm de um catálogo da plataforma. A organização ativa as que ofe
 - **RN-MOD-01.** Catálogo inicial: Jiu-Jitsu, Judô, Muay Thai, Boxe, Karatê, Wrestling, MMA, Taekwondo, Capoeira, Kickboxing, Luta Livre, Kung Fu, Krav Magá e Defesa pessoal.
 - **RN-MOD-02.** Só o Coordenador ativa e desativa modalidades para a organização. Cada unidade marca quais oferece: o Coordenador em qualquer unidade e o Administrador nas suas. Desativar na organização guarda as marcações das unidades, que voltam se a modalidade for reativada. O Administrador só consulta o catálogo da organização.
 - **RN-MOD-03.** Modalidade não ativa não aparece em turmas, planos, aula experimental, diretório nem portal. O aluno vê só as modalidades em que está matriculado.
-- **RN-MOD-04.** "Não achei minha modalidade" envia um pedido ao painel da plataforma. A equipe inclui a modalidade no catálogo para todos.
+- **RN-MOD-04.** "Não achei minha modalidade" envia um pedido ao painel da plataforma. A equipe inclui a modalidade no catálogo para todos, pelo painel (RF-PNL-05).
 - **RN-MOD-05.** Variações ficam no campo "variação" da turma (Gi, No-Gi, Iniciante, Intermediário, Avançado, Competição, Feminino) e na faixa etária, e entram no nome gerado (RN-TUR-01). Não existe cadastro extra. (Alterado em 20/11/2026.)
 - **RN-MOD-06.** Desativar uma modalidade exige que não haja turma ativa nem aluno com ela ativa na organização; havendo, a desativação é recusada e a tela mostra o que impede, sem "desativar assim mesmo". Desmarcar a modalidade numa unidade exige o mesmo recorte: não pode haver turma ativa dessa modalidade naquela unidade; havendo, a recusa lista as turmas que impedem e o número de alunos de cada uma. A recusa da desativação na organização lista as turmas ativas por unidade, "turma (unidade)". Aluno só impede a desativação na organização.
 
@@ -32,7 +32,7 @@ Modalidades vêm de um catálogo da plataforma. A organização ativa as que ofe
 
 ### Graduação
 
-- **RN-GRA-01.** A graduação é opcional por modalidade. O catálogo traz o padrão (Jiu-Jitsu: IBJJF completo, com faixas infantis intermediárias e grau máximo por faixa); só o Jiu-Jitsu tem padrão, e as demais modalidades começam sem níveis. O padrão é copiado para a organização ao ativar a modalidade. Só o Coordenador liga, desliga e edita níveis, cores, grau máximo e idades; o Administrador consulta. Desligar mantém os níveis e os dados já gravados, que só deixam de aparecer nas telas; ligar exige ao menos um nível. Limites: nome do nível de 2 a 40 caracteres, até 30 níveis, grau máximo de 0 a 10. O conteúdo exato do padrão (19 níveis: 12 faixas infantis de duas cores, Branca, Azul, Roxa, Marrom, Preta com 6 graus, Coral e Vermelha) e esses limites foram aceitos pelo dono em 19/10/2026. A edição grava o sistema inteiro de uma vez, e em gravações simultâneas vale a última. Nível usado por graduação de aluno não pode ser excluído: a recusa diz o nível e quantos alunos o usam (#105).
+- **RN-GRA-01.** A graduação é opcional por modalidade. O catálogo traz o padrão (Jiu-Jitsu: IBJJF completo, com faixas infantis intermediárias e grau máximo por faixa); no catálogo inicial só o Jiu-Jitsu tem padrão, e as demais modalidades começam sem níveis; o Dono edita o padrão de qualquer modalidade pelo painel (RF-PNL-05), sem alterar as cópias já feitas. O padrão é copiado para a organização ao ativar a modalidade. Só o Coordenador liga, desliga e edita níveis, cores, grau máximo e idades; o Administrador consulta. Desligar mantém os níveis e os dados já gravados, que só deixam de aparecer nas telas; ligar exige ao menos um nível. Limites: nome do nível de 2 a 40 caracteres, até 30 níveis, grau máximo de 0 a 10. O conteúdo exato do padrão (19 níveis: 12 faixas infantis de duas cores, Branca, Azul, Roxa, Marrom, Preta com 6 graus, Coral e Vermelha) e esses limites foram aceitos pelo dono em 19/10/2026. A edição grava o sistema inteiro de uma vez, e em gravações simultâneas vale a última. Nível usado por graduação de aluno não pode ser excluído: a recusa diz o nível e quantos alunos o usam (#105).
 - **RN-GRA-02.** O sistema informa e registra; o mestre decide. Não existe sugestão de quem está apto, barra de progresso, tempo mínimo, contagem de aulas nem sugestão de grau por tempo.
 - **RN-GRA-03.** Só a gestão registra: Coordenador em qualquer unidade e Administrador nas modalidades do aluno que são das suas unidades. O Professor consulta.
 - **RN-GRA-04.** A faixa é única por modalidade, mesmo com o aluno em várias unidades. Vale o registro mais recente pela data da graduação.

@@ -77,7 +77,7 @@ describe("PlatformHomePage (RF-PNL-01)", () => {
     setup();
     await ready();
     const nav = screen.getAllByRole("navigation", { name: "Menu Principal" })[0];
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Início", "Organizações", "Avisos e Novidades", "Cupons", "Sugestões"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Início", "Organizações", "Avisos e Novidades", "Cupons", "Catálogo", "Sugestões", "Equipe"]);
     await user.click(screen.getAllByRole("button", { name: /Menu da Conta/ })[0]);
     expect(screen.queryByRole("menuitem", { name: "Minha Conta" })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Sair da Conta/ })).toBeInTheDocument();

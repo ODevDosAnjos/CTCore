@@ -999,6 +999,92 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /platform/staff:
+    get:
+      summary: Lista a equipe da plataforma (RF-PNL-11).
+      description: "Só o Dono; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. Só os membros ativos, em ordem de nome. `twoFactor`: as duas etapas já foram ativadas."
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Equipe., content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PlatformStaffMember' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Convida uma pessoa para a equipe da plataforma (RF-PNL-11).
+      description: "Só o Dono. A pessoa passa a fazer parte da equipe na hora. Conta sem senha recebe o link para criá-la (7 dias, uso único); conta com senha recebe só o aviso. Conta desativada ou com vínculo ativo ou pendente com organização, 400 em `email`; quem já é membro ativo, 409. Desativado é reativado com o papel informado. Grava `platform_staff.invited`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformStaffInput' } } }
+      responses:
+        '201': { description: Convidado., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/staff/{id}/deactivation:
+    post:
+      summary: Desativa uma pessoa da equipe (RF-PNL-11).
+      description: "Só o Dono. Encerra as sessões e cancela os links de senha abertos. A própria conta, 409; id desconhecido ou já desativado, 404. Grava `platform_staff.deactivated`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Desativado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/modalities:
+    get:
+      summary: Catálogo de modalidades e pedidos de modalidade nova em aberto (RF-PNL-05).
+      description: "Só o Dono; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. Modalidades em ordem de nome, com o padrão de graduação e o número de organizações que as têm ativas; pedidos abertos de todas as organizações, do mais novo ao mais antigo, sem a pessoa que pediu (RN-PNL-01)."
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Catálogo e pedidos., content: { application/json: { schema: { $ref: '#/components/schemas/PlatformCatalog' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Cria uma modalidade no catálogo ou inclui a de um pedido (RF-PNL-05, RN-MOD-04).
+      description: "Só o Dono. Nome de 2 a 60 caracteres. Sem `requestId`, nome que já existe (sem diferença de acento e de maiúsculas) dá 400 em `name`. Com `requestId`, o pedido precisa estar aberto (senão 404) e um nome equivalente já existente é reutilizado. Nos dois casos os pedidos abertos de mesmo nome são encerrados como `ADDED`. A modalidade não é ativada em nenhuma organização. Grava `modality.created` e `modality.request_included` sem organização."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, minLength: 2, maxLength: 60 }, requestId: { type: string, format: uuid, nullable: true } } } } }
+      responses:
+        '201': { description: Incluída., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /platform/modalities/{id}/default-levels:
+    put:
+      summary: Grava a graduação padrão da modalidade (RF-PNL-05, RN-GRA-01).
+      description: "Só o Dono. A lista inteira, na ordem enviada, de 0 a 30 níveis, com as mesmas regras de nome, cor, grau e idades da organização. Erro de campo, 400 no campo; modalidade inexistente, 404. As cópias das organizações não mudam. Grava `modality.default_graduation_updated`; gravar o que já está não grava nada."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [levels], properties: { levels: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/CatalogLevel' } } } } } }
+      responses:
+        '204': { description: Salvo. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /platform/modality-requests/{id}/dismissal:
+    post:
+      summary: Recusa um pedido de modalidade nova (RF-PNL-05).
+      description: "Só o Dono. O pedido aberto vira `DISMISSED` e a organização pode pedir de novo; inexistente ou já encerrado, 404. Grava `modality.request_dismissed`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Recusado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /notices/active:
     get:
       summary: Avisos da plataforma no ar para o perfil de quem chama (RF-PNL-08, RN-PNL-09).
@@ -6156,6 +6242,23 @@ components:
         cyclesTotal: { type: integer, minimum: 1, maximum: 120, nullable: true }
         validUntil: { type: string, format: date, nullable: true }
         maxUses: { type: integer, minimum: 1, nullable: true }
+    PlatformStaffMember:
+      type: object
+      required: [accountId, name, email, role, twoFactor, lastAccessAt]
+      properties:
+        accountId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [OWNER, SUPPORT] }
+        twoFactor: { type: boolean }
+        lastAccessAt: { type: string, format: date-time, nullable: true }
+    PlatformStaffInput:
+      type: object
+      required: [name, email, role]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 254 }
+        role: { type: string, enum: [OWNER, SUPPORT] }
     ReleaseNote:
       type: object
       required: [id, publishedOn, area, title, text, createdAt]
@@ -7403,6 +7506,42 @@ components:
               minAge: { type: integer, minimum: 0, maximum: 120, nullable: true }
               maxAge: { type: integer, minimum: 0, maximum: 120, nullable: true }
               kids: { type: boolean }
+    CatalogLevel:
+      type: object
+      required: [name, color, maxDegree, kids]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+        secondaryColor: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', nullable: true }
+        maxDegree: { type: integer, minimum: 0, maximum: 10 }
+        minAge: { type: integer, minimum: 0, maximum: 120, nullable: true }
+        maxAge: { type: integer, minimum: 0, maximum: 120, nullable: true }
+        kids: { type: boolean }
+    PlatformCatalog:
+      type: object
+      required: [modalities, requests]
+      properties:
+        modalities:
+          type: array
+          items:
+            type: object
+            required: [id, name, organizations, levels]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              organizations: { type: integer }
+              levels: { type: array, items: { $ref: '#/components/schemas/CatalogLevel' } }
+        requests:
+          type: array
+          items:
+            type: object
+            required: [id, name, note, organization, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              note: { type: string, nullable: true }
+              organization: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+              createdAt: { type: string, format: date-time }
     GraduationUpdate:
       type: object
       required: [enabled, levels]

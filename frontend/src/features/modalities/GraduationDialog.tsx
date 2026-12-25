@@ -17,14 +17,14 @@ import type { AgeRange } from "@/features/age-ranges/useAgeRanges";
 import { ColorSequence, groupLevels, LevelGroups, num, type Group, type Row } from "./LevelGroups";
 
 // Cor inicial de um nível novo: o token neutro do tema; o valor final é a cor que a pessoa escolhe.
-const neutralColor = () => getComputedStyle(document.documentElement).getPropertyValue("--subtle").trim();
+export const neutralColor = () => getComputedStyle(document.documentElement).getPropertyValue("--subtle").trim();
 
-const MAX_LEVELS = 30;
-const MAX_NAME = 40;
+export const MAX_LEVELS = 30;
+export const MAX_NAME = 40;
 const LEVELS_ERROR = "graduation-levels-error";
 const LEVELS = "levels";
 
-const toRow = (l: Omit<GraduationLevel, "id"> & { id?: string }): Row => ({
+export const toRow = (l: Omit<GraduationLevel, "id"> & { id?: string }): Row => ({
   key: l.id ?? crypto.randomUUID(),
   id: l.id,
   name: l.name,

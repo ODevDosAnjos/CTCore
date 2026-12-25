@@ -814,7 +814,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await campo.selectOption({ label: (await campo.locator("option").filter({ hasText: p.escolher[1] }).first().textContent())! });
     } else {
       const botao = page.getByRole(p.papel ?? "button", { name: new RegExp(`^${p.clicar}`, "i") }).first();
-      if (!p.seExistir || (await botao.count()) > 0) await botao.click({ force: p.papel === "radio" || p.papel === "checkbox" });
+      if (!p.seExistir || (await botao.count()) > 0) {
+        await botao.click({ force: p.papel === "radio" || p.papel === "checkbox" });
+        // issue 707: a troca de aba vai em startTransition; sem esperar, o print pode pegar a aba anterior
+        if (p.papel === "tab") await expect(botao).toHaveAttribute("aria-selected", "true");
+      }
     }
   }
   // o mouse fica sobre o botão que abriu a janela e o hover dele muda conforme a carga (CI): tira o mouse da tela

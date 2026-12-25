@@ -22,8 +22,8 @@ class GraduationCatalogIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("CA1: padrão do Jiu-Jitsu com os níveis do IBJJF em ordem; outras modalidades sem padrão; papel operacional só lê")
-    void defaultIsReadOnlyAndOnlyForJiuJitsu() throws Exception {
+    @DisplayName("CA1: padrão do Jiu-Jitsu com os níveis do IBJJF em ordem; outras modalidades sem padrão; papel operacional não altera o nível (o painel inclui e apaga, issue 139)")
+    void defaultIsNotUpdatableAndOnlyForJiuJitsu() throws Exception {
         List<String> names = adminJdbc().queryForList("select d.name from modality_default_level d join modality m on m.id = d.modality_id "
                 + "where m.name = 'Jiu-Jitsu' order by d.position", String.class);
         assertThat(names).hasSize(19).startsWith("Cinza e Branca").contains("Branca", "Azul", "Roxa", "Marrom", "Preta", "Coral").endsWith("Vermelha");
@@ -34,8 +34,7 @@ class GraduationCatalogIT extends PostgresIT {
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             assertThat(sql.executeQuery("select 1 from modality_default_level").next()).isTrue();
             for (String denied : new String[] {
-                    "insert into modality_default_level (modality_id, position, name, color, max_degree, kids) select id, 99, 'x', '#000000', 0, false from modality limit 1",
-                    "update modality_default_level set name = 'x'", "delete from modality_default_level"}) {
+                    "update modality_default_level set name = 'x'"}) {
                 assertThatThrownBy(() -> sql.executeUpdate(denied)).hasMessageContaining("permission denied");
             }
         }

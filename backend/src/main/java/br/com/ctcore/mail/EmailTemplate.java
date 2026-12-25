@@ -8,6 +8,10 @@ public enum EmailTemplate {
     INVITE("mail.invite", true, true, Kind.ALWAYS),
     PASSWORD_RESET("mail.reset", true, true, Kind.ALWAYS),
     EMAIL_CHANGE("mail.email-change", true, true, Kind.ALWAYS),
+    /** RF-PNL-11: link to create the password of a new platform staff account. */
+    PLATFORM_INVITE("mail.platform-invite", true, true, Kind.ALWAYS),
+    /** RF-PNL-11: an account that already has a password joined the platform staff (link to the login). */
+    PLATFORM_ADDED("mail.platform-added", false, true, Kind.ALWAYS),
     /** RF-CAD-02: link to confirm the e-mail of the sign-up. */
     SIGNUP_CONFIRM("mail.signup-confirm", true, true, Kind.ALWAYS),
     /** RN-CAD-04 (issue 148): lembrete de pagar a primeira fatura (link, dias que faltam). */

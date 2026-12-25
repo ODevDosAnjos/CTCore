@@ -11,9 +11,9 @@ export class WriteError extends Error {
   }
 }
 
-/** Escreve e traduz o erro (`scope`: "notice", "note" ou "coupon"); 400 com campo vira erro do campo, o resto vira o texto da janela. */
-export async function writePlatform(t: TFunction, scope: "notice" | "note" | "coupon", path: string, method: "POST" | "PUT" | "DELETE", body?: unknown): Promise<{ id?: string } | undefined> {
-  const base = scope === "coupon" ? "platform.coupons.errors" : `platform.notices.${scope}.errors`;
+/** Escreve e traduz o erro (`scope`: "notice", "note", "coupon", "catalog" ou "staff"); 400 com campo vira erro do campo, o resto vira o texto da janela. */
+export async function writePlatform(t: TFunction, scope: "notice" | "note" | "coupon" | "catalog" | "staff", path: string, method: "POST" | "PUT" | "DELETE", body?: unknown): Promise<{ id?: string } | undefined> {
+  const base = scope === "staff" ? "platform.team.errors" : scope === "coupon" ? "platform.coupons.errors" : scope === "catalog" ? "platform.catalog.errors" : `platform.notices.${scope}.errors`;
   const text = (key: string) => t(`${base}.${key}`);
   try {
     return await api<{ id?: string } | undefined>(path, { method, body });

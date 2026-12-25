@@ -86,10 +86,12 @@ type Props = {
   onPatch: (key: string, change: Partial<Row>) => void;
   onMove: (group: Group, from: number, to: number) => void;
   onRemove: (key: string) => void;
+  /** Um grupo só, sem o cabeçalho de faixa etária (o padrão do catálogo, RF-PNL-05). */
+  flat?: boolean;
 };
 
 // R11 a R14: grupos por faixa etária, linha compacta que abre para editar, arrastar e setas (no foco) dentro do grupo, "⋯ Excluir".
-export function LevelGroups({ rows, groups, errors, open, onOpen, onPatch, onMove, onRemove }: Props) {
+export function LevelGroups({ rows, groups, errors, open, onOpen, onPatch, onMove, onRemove, flat }: Props) {
   const { t } = useTranslation();
   const ages = useAges();
   const [closed, setClosed] = useState<Set<string>>(new Set());
@@ -109,7 +111,7 @@ export function LevelGroups({ rows, groups, errors, open, onOpen, onPatch, onMov
       {groups.map((g, gi) => {
         const id = g.range?.id ?? "";
         const hidden = closed.has(id);
-        const title = [
+        const title = flat ? t("modalities.levels", { count: g.indices.length }) : [
           g.range?.name ?? t("modalities.graduation.noRange"),
           g.range ? ages(g.range.minAge, g.range.maxAge) : null,
           t("modalities.levels", { count: g.indices.length }),
@@ -119,7 +121,7 @@ export function LevelGroups({ rows, groups, errors, open, onOpen, onPatch, onMov
         const first = firsts[gi];
         return (
           <section key={id} aria-label={title} className="rounded-lg border">
-            <button
+            {!flat && <button
               type="button"
               aria-expanded={!hidden}
               className="flex w-full min-h-11 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -133,9 +135,9 @@ export function LevelGroups({ rows, groups, errors, open, onOpen, onPatch, onMov
             >
               <ChevronDown aria-hidden className={hidden ? "size-4 -rotate-90" : "size-4"} />
               {title}
-            </button>
+            </button>}
             {!hidden && (
-              <ul className="flex flex-col divide-y border-t">
+              <ul className={flat ? "flex flex-col divide-y" : "flex flex-col divide-y border-t"}>
                 {g.indices.map((index, k) => {
                   const r = rows[index];
                   const at = first + k;
