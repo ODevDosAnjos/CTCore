@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.Charges;
 import br.com.ctcore.deactivation.Reactivation;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -118,9 +119,9 @@ public class Payments {
                 paymentId.toString(), unit, Map.of(), Map.of("chargeId", chargeId.toString(), "amountCents", amount, "method", method, "receiptNumber", number, "receiptRequested", send),
                 null, ip));
         // O endereço vem do cadastro (nunca do cliente); o envio só sai depois do commit (D7).
-        String to = !send ? null : jdbc.sql("select coalesce(ga.email, s.email) from charge c join student s on s.id = c.student_id "
-                + "left join guardian g on g.id = c.payer_guardian_id left join account ga on ga.id = g.account_id where c.id = :id")
-                .param("id", chargeId).query(String.class).optional().orElse(null);
+        String to = !send ? null : jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " from charge c join student s on s.id = c.student_id "
+                + "left join guardian g on g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id where c.id = :id")
+                .param("now", OffsetDateTime.now(clock)).param("id", chargeId).query(String.class).optional().orElse(null);
         return new Done(new Registered(paymentId, chargeId, amount, method, paidAt, by, observation, new Receipt(number, code), "NOT_REQUESTED"), to, unit,
                 jdbc.sql("select name from student where id = :id").param("id", student).query(String.class).single(),
                 // RN-INA-05: ponto único dos três caminhos (balcão, comprovante e online); roda na transação do pagamento, com a cobrança já paga.

@@ -120,12 +120,12 @@ public class ChargeActions {
 
     private Detail read(UUID org, UUID id) {
         Charges.Row row = charges.one(org, id);
-        Extra x = jdbc.sql("select c.tolerance_days, pl.name, c.plan_id, c.plan_cents, b.type, c.benefit_cents, c.payer_guardian_id, g.name, c.origin_charge_id, c.reason, c.reason_code, "
-                + "c.canceled_at, c.canceled_by_account_id, a.name, c.status, c.renegotiation_id, (c.created_at at time zone u.timezone)::date, coalesce(pa.email, s.email), c.renegotiated_by_account_id, ra.name, c.renegotiated_at "
+        Extra x = jdbc.sql("select c.tolerance_days, pl.name, c.plan_id, c.plan_cents, b.type, c.benefit_cents, g.id, g.name, c.origin_charge_id, c.reason, c.reason_code, "
+                + "c.canceled_at, c.canceled_by_account_id, a.name, c.status, c.renegotiation_id, (c.created_at at time zone u.timezone)::date, " + Charges.payerEmail("c", "s", "pa") + ", c.renegotiated_by_account_id, ra.name, c.renegotiated_at "
                 + "from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "left join plan pl on pl.id = c.plan_id "
-                + "left join benefit b on b.id = c.benefit_id left join guardian g on g.id = c.payer_guardian_id left join account pa on pa.id = g.account_id left join account a on a.id = c.canceled_by_account_id left join account ra on ra.id = c.renegotiated_by_account_id "
-                + "where c.organization_id = :org and c.id = :id").param("org", org).param("id", id)
+                + "left join benefit b on b.id = c.benefit_id left join guardian g on g.id = " + Charges.payerGuardian("c", "s") + " left join account pa on pa.id = g.account_id left join account a on a.id = c.canceled_by_account_id left join account ra on ra.id = c.renegotiated_by_account_id "
+                + "where c.organization_id = :org and c.id = :id").param("org", org).param("id", id).param("now", OffsetDateTime.now(clock))
                 .query((rs, n) -> new Extra(rs.getInt(1), rs.getString(2), rs.getObject(3, UUID.class), rs.getLong(4), rs.getString(5), rs.getLong(6),
                         rs.getObject(7, UUID.class), rs.getString(8), rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), rs.getObject(12, OffsetDateTime.class),
                         rs.getObject(13, UUID.class), rs.getString(14), rs.getString(15), rs.getObject(16, UUID.class), rs.getObject(17, LocalDate.class), rs.getString(18),

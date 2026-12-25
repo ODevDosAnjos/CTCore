@@ -221,4 +221,18 @@ class OverdueChargesIT extends ChargeActionsBase {
         var nobody = new br.com.ctcore.identity.AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         assertThat(items("", nobody)).isEmpty();
     }
+
+    @Test
+    @DisplayName("Issue 1057 CA5: menor sem pagador gravado aparece em Em atraso com o nome e o telefone do responsável")
+    void minorPayerIsGuardian() throws Exception {
+        Tenant t = tenant();
+        var coordinator = account(t, Role.COORDINATOR);
+        UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Menor Sintetico", "2018-01-01");
+        adminJdbc().update("update student set phone = '11911111111' where id = ?", minor);
+        BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
+        overdue(t, minor, 3, 10000);
+        JsonNode payer = ok(send(HttpMethod.GET, "/charges/overdue", null, coordinator), 200).get("items").get(0).get("payer");
+        assertThat(payer.get("name").asText()).isEqualTo("Responsável");
+        assertThat(payer.get("phone").asText()).isEqualTo("11987654321");
+    }
 }

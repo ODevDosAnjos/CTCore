@@ -151,4 +151,19 @@ class ChargePanelIT extends ChargeActionsBase {
         assertThat(send(HttpMethod.GET, "/charges?studentId=" + UUID.randomUUID(), null, admin).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.GET, "/charges/" + UUID.randomUUID(), null, admin).getStatus()).isEqualTo(404);
     }
+
+    @Test
+    @DisplayName("Issue 1057 CA5: menor sem pagador gravado: o pagador exibido é o responsável financeiro")
+    void minorPayerIsGuardian() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID s = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Menor Sintetico", "2018-01-01");
+        adminJdbc().update("update student set email = 'menor-gaveta@example.com' where id = ?", s);
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), s, true);
+        JsonNode payer = ok(send(HttpMethod.GET, "/charges/" + open(t, s, 10000), null, admin), 200).get("payer");
+        assertThat(payer.get("kind").asText()).isEqualTo("GUARDIAN");
+        assertThat(payer.get("id").asText()).isEqualTo(guardian.toString());
+        assertThat(payer.get("name").asText()).isEqualTo("Responsável");
+        assertThat(payer.get("email").asText()).startsWith("gen-");
+    }
 }
