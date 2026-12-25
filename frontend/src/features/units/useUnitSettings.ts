@@ -14,7 +14,7 @@ export interface UnitChoice {
 }
 /** Situação da conexão de pagamentos da unidade (RF-PAG-01); a referência da conta nunca chega ao navegador. */
 export type PaymentAccountState = "NOT_CONNECTED" | "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED";
-/** Meios online que a unidade liga e desliga na tela (RN-PAG-04a). O débito automático é guardado, sem tela até a issue 103 (issue 921, D4). */
+/** Meios online que a unidade liga e desliga na tela (RN-PAG-04a). */
 export const ONLINE_KEYS = ["pix", "creditCard", "debitCard", "bankSlip"] as const;
 export type OnlineKey = (typeof ONLINE_KEYS)[number];
 export const TEACHER_KEYS = ["agendaEdit", "studentContacts", "trialClasses", "studentRecord"] as const;

@@ -66,7 +66,7 @@ test.describe("bloqueio por atraso e reativação a 360 px", () => {
       await page.getByRole("button", { name: "Aprovar" }).click();
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
-      await page.getByRole("link", { name: "Voltar ao ctcore" }).click();
+      await page.getByRole("link", { name: "Voltar ao Sistema" }).click();
       await expect(page.getByRole("dialog").getByText("Cartão de crédito")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toBeHidden();

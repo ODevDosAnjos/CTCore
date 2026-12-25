@@ -56,7 +56,7 @@ describe("InvoicesTab", () => {
 
   it("CA11: fatura com boleto mostra o aviso, o vencimento e o link", async () => {
     setup("COORDINATOR", at, { invoices: [{ ...invoices[1]!, boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } }] });
-    expect(await screen.findByText(/Boleto gerado, aguardando confirmação\. Vence em 11\/12\/2026/)).toBeInTheDocument();
+    expect(await screen.findByText(/Boleto gerado, aguardando confirmação, com vencimento em 11\/12\/2026\. Não pague duas vezes/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir boleto" })).toHaveAttribute("href", "https://boleto.test/1");
   });
 
@@ -78,6 +78,16 @@ describe("InvoicesTab", () => {
     await user.click(within(dialog).getByRole("button", { name: "Imprimir" }));
     expect(print).toHaveBeenCalledOnce();
     print.mockRestore();
+  });
+
+  it.each([
+    ["DEBIT_CARD", "Cartão"],
+    ["MP_BALANCE", "Saldo do Mercado Pago"],
+  ] as const)("issue 1005: o recibo de fatura paga com %s mostra o nome do meio", async (paymentMethod, name) => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", at, { invoices: [{ ...invoices[0]!, status: "PAID", paidAt: "2026-10-10T13:00:00Z", paymentMethod }] });
+    await user.click(await screen.findByRole("button", { name: /Recibo da fatura/ }));
+    expect(await within(await screen.findByRole("dialog", { name: "Recibo" })).findByText(name)).toBeInTheDocument();
   });
 
   it.each([

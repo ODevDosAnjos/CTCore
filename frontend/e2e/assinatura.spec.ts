@@ -25,7 +25,7 @@ test("@critical assinatura: abre na moldura, paga a fatura aberta e agenda o can
   await page.getByRole("tab", { name: "Faturas" }).click();
   await page.getByRole("button", { name: /Pagar a fatura/ }).first().click();
   await page.getByRole("button", { name: "Aprovar" }).click();
-  await page.getByRole("link", { name: "Voltar ao ctcore" }).click();
+  await page.getByRole("link", { name: "Voltar ao Sistema" }).click();
   const paid = page.getByRole("dialog", { name: "Pagamento" });
   await expect(paid.getByText(/Fatura paga/)).toBeVisible();
   await expect(page).toHaveURL(/aba=faturas&pagamento=.+&resultado=sucesso$/);

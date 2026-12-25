@@ -67,7 +67,7 @@ export function InvoicesTab() {
             <div className="flex flex-col gap-1 text-sm">
               <span className="font-medium">{period(i)}</span>
               <span className="text-muted-foreground">{i.status === "PAID" && i.paidAt ? t("subscription.invoices.paidAt", { date: formatDate(i.paidAt) }) : t("subscription.invoices.due", { date: formatDate(i.dueDate) })}</span>
-              {i.status === "OPEN" && i.boleto && <BoletoNotice boleto={i.boleto} />}
+              {i.status === "OPEN" && i.boleto && <BoletoNotice boleto={i.boleto} text="boleto.payAgain" />}
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-sm font-semibold">{formatCurrency(i.totalCents)}</span>

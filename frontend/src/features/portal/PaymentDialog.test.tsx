@@ -83,7 +83,7 @@ describe("PaymentDialog (RF-PAG-02)", () => {
   it("R9: com boleto aberto avisa antes de pagar de novo, com o caminho para abri-lo", async () => {
     serveOptions(() => HttpResponse.json(options({ pendingBoleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } })));
     view();
-    expect(await screen.findByText(/Há um boleto aguardando confirmação, com vencimento em 11\/12\/2026/)).toBeInTheDocument();
+    expect(await screen.findByText(/Boleto gerado, aguardando confirmação, com vencimento em 11\/12\/2026/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir boleto" })).toHaveAttribute("href", "https://boleto.test/1");
     expect(await payButton()).toBeEnabled();
   });

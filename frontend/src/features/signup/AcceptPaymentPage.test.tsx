@@ -68,11 +68,11 @@ describe("AcceptPaymentPage (RF-CAD-03)", () => {
     expect(firstInvoiceMock.payments).toBe(1);
   });
 
-  it("CA19: a volta com falha mostra Não concluído e Tentar de novo volta ao pagamento", async () => {
+  it("CA19: a volta com falha mostra Não Concluído e Tentar de novo volta ao pagamento", async () => {
     firstInvoiceMock.result = "WAITING";
     const user = userEvent.setup();
     open(SIGNUP_ID, "?retorno=falha");
-    expect(await screen.findByRole("heading", { name: "Não concluído" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Não Concluído" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByText("Plano base")).toBeInTheDocument();
   });
@@ -80,7 +80,7 @@ describe("AcceptPaymentPage (RF-CAD-03)", () => {
   it("CA11: boleto pendente mostra o vencimento e o link, e Pagar avisa", async () => {
     Object.assign(firstInvoiceMock, { result: "WAITING", boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } });
     open(SIGNUP_ID, "?retorno=pendente");
-    expect(await screen.findByRole("heading", { name: "Ainda não confirmado" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ainda Não Confirmado" })).toBeInTheDocument();
     expect(screen.getByText(/Vence em 11\/12\/2026/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Voltar ao pagamento" }));
     expect(await screen.findByText(/Não pague duas vezes/)).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe("AcceptPaymentPage (RF-CAD-03)", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     firstInvoiceMock.result = "WAITING";
     open(SIGNUP_ID, "?retorno=sucesso");
-    expect(await screen.findByRole("heading", { name: "Confirmando o pagamento" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Confirmando o Pagamento" })).toBeInTheDocument();
     firstInvoiceMock.activated = true;
     await act(() => vi.advanceTimersByTimeAsync(5000));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Sua Academia Está Ativa" })).toBeInTheDocument());

@@ -19,7 +19,7 @@ async function payOnProvider(page: Page) {
   await page.getByRole("region", { name: "Em Aberto" }).getByRole("checkbox", { name: /^Selecionar Mensalidade de Judô/ }).check();
   await page.getByRole("button", { name: /^Pagar R\$\s50,00$/ }).click();
   await page.getByRole("dialog", { name: "Pagar" }).getByRole("button", { name: /^Pagar R\$\s50,00$/ }).click();
-  await expect(page.getByRole("heading", { name: "Pagamento simulado" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pagamento Simulado" })).toBeVisible();
 }
 
 // recarregar perderia a sessão simulada: navega pelo histórico
@@ -103,7 +103,7 @@ test.describe("pagamento pelo portal a 360 px", () => {
       await payOnProvider(page);
       await page.getByRole("radio", { name: "Saldo do Mercado Pago" }).check();
       await page.getByRole("button", { name: "Aprovar" }).click();
-      await page.getByRole("link", { name: "Voltar ao ctcore" }).click();
+      await page.getByRole("link", { name: "Voltar ao Sistema" }).click();
 
       await expect(page).toHaveURL(/\/portal\/financeiro\?pagamento=.+&resultado=sucesso$/);
       const done = page.getByRole("dialog", { name: "Pagamento" });
@@ -123,9 +123,9 @@ test.describe("pagamento pelo portal a 360 px", () => {
   test("@critical boleto gerado na página volta como ainda não confirmado, com o aviso na cobrança", async ({ page }) => {
     await payOnProvider(page);
     await page.getByRole("button", { name: "Gerar boleto" }).click();
-    await page.getByRole("link", { name: "Voltar ao ctcore" }).click();
+    await page.getByRole("link", { name: "Voltar ao Sistema" }).click();
     const dialog = page.getByRole("dialog", { name: "Pagamento" });
-    await expect(dialog.getByText("Ainda não confirmado")).toBeVisible();
+    await expect(dialog.getByText("Ainda Não Confirmado")).toBeVisible();
     await expect(dialog.getByRole("link", { name: "Abrir boleto" })).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await dialog.getByRole("button", { name: "Fechar" }).last().click();
@@ -136,9 +136,9 @@ test.describe("pagamento pelo portal a 360 px", () => {
   test("@critical recusado ou abandonado volta como não concluído e nada é baixado", async ({ page }) => {
     await payOnProvider(page);
     await page.getByRole("button", { name: "Recusar" }).click();
-    await page.getByRole("link", { name: "Voltar ao ctcore" }).click();
+    await page.getByRole("link", { name: "Voltar ao Sistema" }).click();
     const dialog = page.getByRole("dialog", { name: "Pagamento" });
-    await expect(dialog.getByText("Não concluído")).toBeVisible();
+    await expect(dialog.getByText("Não Concluído")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await dialog.getByRole("button", { name: "Fechar" }).last().click();

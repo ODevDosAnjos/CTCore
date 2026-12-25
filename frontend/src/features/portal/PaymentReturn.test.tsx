@@ -49,32 +49,32 @@ describe("PaymentReturn", () => {
     await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1));
   });
 
-  it("sem resposta em 60 s: Ainda não confirmado", async () => {
+  it("sem resposta em 60 s: Ainda Não Confirmado", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     replies = [attempt()];
     view();
     await screen.findByText("Confirmando o pagamento", { selector: "p" });
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(screen.getByText("Ainda não confirmado")).toBeInTheDocument();
+    expect(screen.getByText("Ainda Não Confirmado")).toBeInTheDocument();
   });
 
-  it("boleto pendente: Ainda não confirmado, com o vencimento e o link, mesmo voltando como pendente", async () => {
+  it("boleto pendente: Ainda Não Confirmado, com o vencimento e o link, mesmo voltando como pendente", async () => {
     replies = [attempt({ boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } })];
     view("pendente");
-    expect(await screen.findByText("Ainda não confirmado")).toBeInTheDocument();
+    expect(await screen.findByText("Ainda Não Confirmado")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir boleto" })).toBeInTheDocument();
   });
 
-  it.each(["falha", "abandono"])("volta com %s: Não concluído, e Tentar de novo reabre o link que ainda vale", async (resultado) => {
+  it.each(["falha", "abandono"])("volta com %s: Não Concluído, e Tentar de novo reabre o link que ainda vale", async (resultado) => {
     replies = [attempt()];
     const user = userEvent.setup();
     view(resultado);
-    expect(await screen.findByText("Não concluído")).toBeInTheDocument();
+    expect(await screen.findByText("Não Concluído")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(currentLocation().pathname).toBe("/simulador/pagamento/abc");
   });
 
-  it("link cancelado pelo servidor: Não concluído, e Tentar de novo volta à lista", async () => {
+  it("link cancelado pelo servidor: Não Concluído, e Tentar de novo volta à lista", async () => {
     replies = [attempt({ status: "CANCELED", result: "NOT_COMPLETED" })];
     const onClose = vi.fn();
     const user = userEvent.setup();
@@ -98,7 +98,7 @@ describe("PaymentReturn", () => {
     for (const dark of [false, true]) {
       setDevicePrefersDark(dark);
       const w = view("falha");
-      await screen.findByText("Não concluído");
+      await screen.findByText("Não Concluído");
       await waitFor(async () => expect(await axeViolations(document.body)).toEqual([]));
       w.unmount();
     }

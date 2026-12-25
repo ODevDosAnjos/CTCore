@@ -3,8 +3,6 @@ package br.com.ctcore.signup;
 import br.com.ctcore.identity.AccountMailer;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -73,9 +71,8 @@ public class SignupDailyJob {
             }
         }
         int erased = 0;
-        for (UUID id : jdbc.sql("select id from signup s where activated_at is null and expires_at <= :now and not exists (select 1 from signup_charge c join provider_payment pp "
-                + "on pp.reference = c.id where c.signup_id = s.id and pp.status = 'PENDING' and pp.boleto_due_on >= :today)")
-                .param("now", now).param("today", LocalDate.now(clock.withZone(ZoneId.of("America/Sao_Paulo")))).query(UUID.class).list()) {
+        for (UUID id : jdbc.sql("select id from signup s where activated_at is null and expires_at <= :now and not " + SignupFirstInvoice.PENDING_BOLETO)
+                .param("now", now).param("today", invoices.today()).query(UUID.class).list()) {
             try {
                 for (String checkout : jdbc.sql("select checkout_id from signup_charge where signup_id = :id and status = 'PENDING' and checkout_id is not null")
                         .param("id", id).query(String.class).list()) {

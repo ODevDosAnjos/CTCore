@@ -13,7 +13,7 @@ test("@critical cadastro: aceita os documentos, paga na página do provedor e at
   await pay.click();
 
   await page.getByRole("button", { name: "Aprovar" }).click();
-  await page.getByRole("link", { name: "Voltar ao ctcore" }).click();
+  await page.getByRole("link", { name: "Voltar ao Sistema" }).click();
   await expect(page).toHaveURL(/\/cadastro\/aceite\/.+\?retorno=sucesso$/);
 
   await expect(page.getByRole("heading", { name: "Sua Academia Está Ativa" })).toBeVisible();

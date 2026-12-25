@@ -226,11 +226,11 @@
       "back": "Voltar ao Cadastro",
       "pay": "Pagar {{value}}",
       "processor": "Você escolhe o meio de pagamento na página do Mercado Pago.",
-      "confirmingTitle": "Confirmando o pagamento",
+      "confirmingTitle": "Confirmando o Pagamento",
       "confirmingText": "Esta tela confirma sozinha quando o provedor responder.",
-      "waitingTitle": "Ainda não confirmado",
+      "waitingTitle": "Ainda Não Confirmado",
       "waitingText": "Assim que o pagamento for confirmado, sua academia é ativada. Esta tela continua sozinha.",
-      "failedTitle": "Não concluído",
+      "failedTitle": "Não Concluído",
       "failedText": "O pagamento não foi concluído. Nada foi criado.",
       "tryAgain": "Tentar de novo",
       "payAgain": "Voltar ao pagamento"
@@ -3901,7 +3901,9 @@
         "methods": {
           "PIX": "Pix",
           "CREDIT_CARD": "Cartão de crédito",
-          "BOLETO": "Boleto"
+          "BOLETO": "Boleto",
+          "DEBIT_CARD": "Cartão de débito",
+          "MP_BALANCE": "Saldo do Mercado Pago"
         }
       },
       "features": {
@@ -5438,7 +5440,7 @@
     }
   },
   "simulator": {
-    "title": "Pagamento simulado",
+    "title": "Pagamento Simulado",
     "notice": "Ambiente de teste: nenhum dinheiro é movimentado.",
     "method": "Meio de pagamento",
     "methods": {
@@ -5460,9 +5462,9 @@
     "approve": "Aprovar",
     "refuse": "Recusar",
     "boleto": "Gerar boleto",
-    "confirm": "Confirmar boleto",
+    "confirm": "Confirmar Boleto",
     "abandon": "Abandonar",
-    "back": "Voltar ao ctcore",
+    "back": "Voltar ao Sistema",
     "refundAll": "Estornar total",
     "refundPart": "Estornar parte",
     "partAmount": "Valor do estorno parcial",
@@ -5473,7 +5475,7 @@
     "receiverWins": "Decidir para quem recebeu",
     "closed": "Este link foi cancelado ou venceu e não aceita novo pagamento.",
     "failed": "A ação não foi feita. Atualize a página e tente de novo.",
-    "notFoundTitle": "Link de pagamento não encontrado",
+    "notFoundTitle": "Link de Pagamento Não Encontrado",
     "notFoundText": "Volte ao ctcore e toque em Pagar de novo."
   },
   "publicReceipt": {
@@ -5736,7 +5738,9 @@
         "CREDIT_CARD": "Cartão",
         "PIX": "Pix",
         "BOLETO": "Boleto",
-        "FREE": "Sem cobrança"
+        "FREE": "Sem cobrança",
+        "DEBIT_CARD": "Cartão",
+        "MP_BALANCE": "Saldo do Mercado Pago"
       },
       "print": "Imprimir",
       "notInformed": "Não informado"
@@ -7031,16 +7035,16 @@
   },
   "boleto": {
     "pending": "Boleto gerado, aguardando confirmação. Vence em {{date}}.",
-    "payAgain": "Há um boleto aguardando confirmação, com vencimento em {{date}}. Não pague duas vezes.",
+    "payAgain": "Boleto gerado, aguardando confirmação, com vencimento em {{date}}. Não pague duas vezes.",
     "open": "Abrir boleto"
   },
   "paymentReturn": {
     "title": "Pagamento",
     "confirming": "Confirmando o pagamento",
     "confirmingText": "Esta tela confirma sozinha quando o provedor responder.",
-    "waitingTitle": "Ainda não confirmado",
+    "waitingTitle": "Ainda Não Confirmado",
     "waitingText": "O pagamento ainda não foi confirmado. Assim que for, a situação muda sozinha; você pode fechar esta janela.",
-    "failedTitle": "Não concluído",
+    "failedTitle": "Não Concluído",
     "failedText": "O pagamento não foi concluído. Nada foi baixado.",
     "tryAgain": "Tentar de novo",
     "close": "Fechar",

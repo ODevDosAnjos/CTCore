@@ -2,7 +2,7 @@
 
 Origem: issue #1005 (decisão do dono de 19/12/2026). Branch: `item/1005-checkout-pro`.
 
-Tempos: especificar 4 · construir 236
+Tempos: especificar 4 · construir 263 (1 rodada de correção) · verificar 106 (regressão 95; 2 rodadas) · entregar 4
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -264,3 +264,114 @@ Desvios:
 
 Pendências: `PlatformCouponsIT.deactivate` falha quando roda depois do `SeedDataIT` na mesma execução (sobram cupons do seed; a classe conta um só). É dependência de ordem entre testes; passou sozinha.
 
+### Correção da rodada 1
+
+Causa: produto. A `origin/dev` foi trazida para a branch (`Merge origin/dev into item/1005`, 095060b9, sem conflito).
+
+- achado 1 (RLS forçada na cópia) — arquivos: `V127__checkout_pro.sql`, `CheckoutMigrationIT` (agora roda a migração com dono `nosuperuser nobypassrls`) — prova: IT `CheckoutMigrationIT` passou; sem o `no force` de `payment_attempt` falha (0 linhas copiadas).
+- achado 2 (boleto aberto na fatura) — arquivos: `InvoicesTab.tsx` e teste (a linha em aberto avisa para não pagar duas vezes; o texto de aviso passou a começar por "Boleto gerado, aguardando confirmação", para valer R8 e R9 juntos) — prova: vitest abaixo.
+- achado 3 (débito e saldo na fatura) — arquivos: `pt-BR.json`, `usePlatformOrganization.ts`, `docs/openapi.yaml`, `InvoicesTab.test.tsx` — prova: vitest abaixo.
+- achado 4 (cadastro com boleto depois do 7º dia) — arquivos: `SignupFirstInvoice.java`, `SignupDailyJob.java` (critério único `PENDING_BOLETO`), `SignupCheckoutIT` — prova: IT abaixo.
+- achado 5 (títulos fora da régua M1) — arquivos: `pt-BR.json`, testes, e2e e `visual/casos.ts`; "Voltar ao ctcore" virou "Voltar ao Sistema" (a marca em minúscula reprova a régua) — prova: `src/i18n` no vitest abaixo.
+- achado 6 (RN-PAG-07) — arquivo: `docs/especificacao/11-pagamentos-mercado-pago.md` — conferência por leitura.
+- achado 7 (numeração) — a migração virou `V127__checkout_pro.sql` — prova: `bash infra/scripts/numeracao.sh` passou.
+- sugestões: comentário de `useUnitSettings.ts` e descrição do OpenAPI sem débito automático. A volta sem `aluno=` fica como está (Desvios da Etapa 5).
+
+Testes do item: `npm run lint` e `npm run typecheck` passaram; `npx vitest run src/i18n src/features/{subscription,signup,portal,simulator,platform,units} src/test/baseComponentClasses.test.ts` → 620 de 620; `mvnw clean verify` com `OpenApiContractTest,ContractRoutesTest` (7 de 7) e IT `CheckoutMigrationIT,SignupCheckoutIT,SignupDailyJobIT,SignupActivationIT,SeedDataIT` (42 de 42) → BUILD SUCCESS; `npm run e2e:full -- pagamento assinatura cadastro-pagamento bloqueio` → 16 de 16.
+
+Referências visuais: regeradas `portal-pagamento-nao-confirmado`, `portal-pagamento-nao-concluido` e `simulador-pagamento` (só a capitalização dos títulos e o botão de voltar); `cadastro-aceite-boleto` rodou e não mudou (título em maiúsculas pelo estilo).
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 2026-12-25, estado 8ac52b41f81ed344995d87b3e66d156a8b223235
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `CheckoutFlowIT`, `PortalPaymentsIT`, `PaymentAttemptsIT` verdes |
+| CA2 | PASSOU | `CheckoutFlowIT`, `PaymentReconciliationIT` |
+| CA3 | PASSOU | `CheckoutFlowIT`, `PaymentAttemptsIT` |
+| CA4 | PASSOU | `CheckoutFlowIT`, `UnitSettingsIT`; visual de Recebimento |
+| CA5 | PASSOU | `CheckoutFlowIT`; e2e `portal-pagamento` |
+| CA6 | PASSOU | `PaymentConfirmationsIT`, `PaymentWebhookIT` |
+| CA7 | PASSOU | `InvoiceCheckoutIT` |
+| CA8 | PASSOU | `SignupCheckoutIT`, `SignupActivationIT` |
+| CA9 | PASSOU | `CheckoutFlowIT`, `PaymentConfirmationsIT` |
+| CA10 | PASSOU | `PaymentCasesIT`, `InvoiceCheckoutIT`, `SignupCheckoutIT` |
+| CA11 | NÃO PASSOU | cadastro com boleto pendente depois do 7º dia: a tela responde 404 (achado 4) |
+| CA12 | NÃO PASSOU | na fatura da assinatura, "Pagar" com boleto aberto não avisa (achado 2) |
+| CA13 | PASSOU | `SignupCheckoutIT`, `SignupDailyJobIT` |
+| CA14 | PASSOU | `ChargeRefundIT` |
+| CA15 | PASSOU | `ProviderRefundIT` |
+| CA16 | PASSOU | `PaymentDisputeIT` |
+| CA17 | PASSOU | `git grep` em `backend/src/main`, `frontend/src`, `docs/openapi.yaml`: só migrações, sanitizadores de log e asserções negativas de teste |
+| CA18 | PASSOU | `SimulatorIT`, `SimulatorControllerTest`, testes da página |
+| CA19 | PASSOU | vitest do portal, assinatura e cadastro; e2e 37 de 37; visual |
+| CA20 | PASSOU | `PortalPaymentRouteIT`, `PaymentSchemaIT`, `SubscriptionIsolationIT` |
+| CA21 | PASSOU | `PaymentCasesIT`, `PortalPaymentsIT` e ITs atuais do pacote |
+| CA22 | NÃO PASSOU | migração (achado 1), texto na tela e contrato (achados 3 e 5), especificação (achado 6) |
+
+Comandos:
+- `mvnw test` → 243 de 243.
+- ITs criados ou alterados mais `SeedDataIT`: 1ª execução cortada aos 20 min (191 testes: 1 falha `PlatformCouponsIT.deactivate`, 1 erro de conexão JDBC em `ReactivationIT`); 2ª execução com as 4 classes `Subscription*IT` que faltavam e as duas que falharam → 54 de 54.
+- `npm run lint`, `typecheck`, `build` → passaram; `test:estrutura` → 970 de 970.
+- `vitest related` → passou de 20 min e foi encerrado (puxa quase a suíte inteira pelos mocks). No lugar: `vitest run` de `features/{portal,subscription,signup,simulator}` e `mocks` → 900 de 900; `features/{charges,units}` → 325 de 325; `EnrollmentWizardPage.test.tsx` e `src/i18n` → 46 passam, 1 falha (achado 5).
+- `e2e:full -- pagamento assinatura cadastro-pagamento bloqueio portal-finance cobrancas configuracao-unidade` → 37 de 37.
+- Visual (`portal-pagamento|cadastro-aceite|configuracoes-assinatura|configuracoes-unidade-pagamentos|cobranca-estornar|simulador`, sem atualizar): 58 passam; `configuracoes-unidade-pagamentos-admin` 1440 claro e escuro falharam e passaram nas 2 repetições (ver Instáveis). Todos os demais casos do filtro → passou.
+- `numeracao.sh` → passou na árvore do item, mas ver achado 7.
+
+Achados:
+1. obrigatório, código, `V126__checkout_pro.sql` (backfill de `provider_payment` e `update unit_settings`) — esperado: `no force row level security` em `payment_attempt` e `unit_settings` durante a cópia, e `force` de volta, como V58, V66, V115 e V116; observado: sem isso; evidência: as duas tabelas têm force RLS (V81, V3) e, num PostgreSQL 16 descartável com dono `nosuperuser nobypassrls`, o `insert ... select` da mesma forma respondeu `INSERT 0 0`; o `CheckoutMigrationIT` roda como superusuário e não pega. Nos ambientes atuais (dono superusuário ou com BYPASSRLS) copia certo; corrigir: envolver os dois trechos.
+2. obrigatório, código, `frontend/src/features/subscription/InvoicesTab.tsx` (`pay` e a linha da fatura) — esperado (R9, CA12, RN-PAG-07 na issue): com boleto aberto, "Pagar" avisa para não pagar duas vezes; observado: vai direto à página; a linha só diz "Boleto gerado, aguardando confirmação"; corrigir: avisar antes de ir (ou `BoletoNotice text="boleto.payAgain"` na linha em aberto) e testar.
+3. obrigatório, código, `frontend/src/i18n/pt-BR.json` (`subscription.receipt.methods`, `platform.organization.invoices.methods`), `usePlatformOrganization.ts` e `docs/openapi.yaml` (~linha 7181, `enum: [PIX, CREDIT_CARD, BOLETO]`) — esperado: fatura paga com `DEBIT_CARD` ou `MP_BALANCE` mostra o nome do meio e o contrato aceita; observado: o recibo mostra o código cru e o painel da plataforma a chave de tradução; corrigir: acrescentar os dois meios nos três lugares e um teste.
+4. obrigatório, código, `signup/SignupFirstInvoice.java` (`load`: `activated_at is not null or expires_at > :now`) — esperado (R8, CA11, D9): cadastro com boleto a vencer segue mostrando aviso, vencimento e link; observado: passado o 7º dia, `view` responde 404 e a tela diz "Cadastro Vencido ... Faça o cadastro de novo", com o boleto ainda válido (o `SignupCheckoutIT.boleto` só lê a tela antes do vencimento do cadastro); corrigir: o mesmo critério do `SignupDailyJob` (boleto pendente mantém o cadastro) na leitura, e ler a tela no teste depois do 7º dia.
+5. obrigatório, código, `frontend/src/i18n/pt-BR.json` — `npx vitest run src/i18n/textos.test.ts` falha (R9, regra M1 de título) em 9 chaves novas: `signup.payment.{confirmingTitle,waitingTitle,failedTitle}`, `simulator.{title,confirm,back,notFoundTitle}`, `paymentReturn.{waitingTitle,failedTitle}`; derrubaria o CI; corrigir: maiúsculas como a régua pede (ou exceção justificada), ajustar testes, e2e e referências visuais que leem esses textos.
+6. obrigatório, código, `docs/especificacao/11-pagamentos-mercado-pago.md`, RN-PAG-07 — esperado (issue e R8, R9): vence 3 dias úteis depois de gerado; gerar não é pagar (segue em aberto, sem recibo, desbloqueio nem acesso); "Pagar" avisa; vencido volta ao normal sem alerta; vale para a fatura e a do cadastro; observado: nada disso, e os "3 dias úteis" viraram prazo de confirmação que o portal "avisa", aviso que não existe na tela; corrigir: reescrever a regra.
+7. obrigatório, código, numeração — a `origin/dev` avançou e já tem `V126__platform_team.sql` (#145); o item tem de trazer a base e renumerar para o próximo livre (V127 hoje), ajustando o `CheckoutMigrationIT` (`target`).
+- sugestão, código, `features/units/useUnitSettings.ts` (comentário) e `docs/openapi.yaml` (~linha 7808) ainda citam débito automático.
+- sugestão, código, volta da página sem `aluno=` (já em "Desvios"): quem paga por um filho fora da visão padrão precisa trocar o aluno.
+
+Instáveis:
+- `configuracoes-unidade-pagamentos-admin` 1440 (claro e escuro), visual: 1 falha em 3 execuções, "Failed to take two consecutive stable screenshots" (altura alternando entre 1435 e 2383 px no print de página inteira), com outra worktree usando o Docker.
+- `ReactivationIT.managementStays`: 1 erro de conexão JDBC em 2 execuções (ambiente).
+
+Falha que não é do item: `PlatformCouponsIT.deactivate` falha quando roda depois do `SeedDataIT` na mesma JVM (4 cupons em vez de 1, do `35-cadastro.sql`; dependência de ordem desde a #1011); passa sem ele (9 de 9).
+
+### Rodada 2 — OK — 2026-12-25, estado 3a666a976a86cbc23791e65897177579f20f60d6
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA10 | PASSOU | mantidos da rodada 1; ITs do item reexecutados (229 de 229) e e2e 37 de 37 |
+| CA11 | PASSOU | achado 4 corrigido: `SignupCheckoutIT` lê a tela depois do 7º dia e o boleto aparece; `SignupFirstInvoice.PENDING_BOLETO` vale na leitura e na `SignupDailyJob` |
+| CA12 | PASSOU | achado 2 corrigido: fatura em aberto com boleto mostra "Não pague duas vezes" (`InvoicesTab.test.tsx`); `CheckoutBoletoIT` verde |
+| CA13 a CA21 | PASSOU | mantidos da rodada 1; ITs reexecutados; busca do CA17 em `backend/src/main/java`, `frontend/src` e `docs/openapi.yaml` sem resultado |
+| CA22 | PASSOU | achado 1: `CheckoutMigrationIT` aplica a V127 com dono `nosuperuser nobypassrls` e passa; achado 3: meios débito e saldo nos textos, no tipo e no contrato, com teste; achado 5: `src/i18n` verde; achado 6: RN-PAG-07 reescrita com vencimento, "gerar não é pagar", aviso e vencido sem alerta; achado 7: V127, `numeracao.sh` passa; `SeedDataIT`, contrato e MSW verdes |
+
+Comandos:
+- `mvnw clean test` → 243 de 243.
+- `mvnw verify -Dit.test=...` (35 ITs criados ou alterados e `SeedDataIT`, em 3 lotes) → 63, 96 e 70 testes, 0 falhas. `PlatformCouponsIT` rodou em lote sem o `SeedDataIT`.
+- `npm run lint`, `typecheck`, `build` → passaram; `test:estrutura` → 977 de 977.
+- `vitest run` de `features/{portal,subscription,signup,simulator}`, `mocks` e `src/i18n` → 917 de 917; `features/{charges,units,platform}` e `EnrollmentWizardPage.test.tsx` → 437 de 437. No lugar do `vitest related`, que puxa quase a suíte inteira (arquivos compartilhados).
+- `e2e:full -- pagamento assinatura cadastro-pagamento bloqueio portal-finance cobrancas configuracao-unidade` → 37 de 37.
+- Visual, sem atualizar (`portal-pagamento|cadastro-aceite|configuracoes-assinatura|configuracoes-unidade-pagamentos|cobranca-estornar|simulador`): 60 de 60 → todos os casos do filtro passaram.
+
+Achados: nenhum obrigatório; os 7 da rodada 1 conferidos.
+- sugestão, código, `frontend/src/i18n/pt-BR.json` (`simulator.notFoundText`) — ainda diz "Volte ao ctcore", enquanto o botão virou "Voltar ao Sistema".
+- sugestão, código, volta da página sem `aluno=` (mantida da rodada 1).
+
+Instáveis: nenhum nesta rodada.
+
+A `origin/dev` avançou depois do merge só com o #879 (#1119), sem migração, seed, contrato nem textos.
+
+## Entrega
+
+Todo pagamento online (mensalidade no portal, fatura da assinatura e primeira fatura do cadastro) passa a ser feito na página do Mercado Pago (Checkout Pro). O ctcore cria a cobrança, redireciona, confirma pelo servidor e mostra o resultado; nenhum dado de cartão é digitado, recebido ou guardado. Boleto e débito automático saem do ctcore (RN-PAG-09, RF-PAG-05 e RF-PAG-07 também saem da especificação). Feito no simulador, sem chave real.
+
+Verificação: rodada 2 `OK` (estado `3a666a976a86cbc23791e65897177579f20f60d6`). `mvnw clean test` 243 de 243; 35 ITs do item e `SeedDataIT` em 3 lotes, 0 falhas; `lint`, `typecheck`, `build`, `test:estrutura` 977 de 977; `vitest run` das pastas tocadas 917 + 437 de 437; e2e do item 37 de 37; visual dos casos das telas do item sem atualizar, 60 de 60.
+
+Base: `origin/dev` avançou com #1119 (`TeacherNewPage.test.tsx`, `teacherKit.tsx` e a especificação do #879), sem relação com o item; o merge com a base fica na branch antes do push e a regressão local não é repetida, conforme a verificação.
+
+Decisões: as da seção 6 (D1 a D12 e as duas suposições). Nenhuma decisão de produto nova na entrega.
+
+Limitações: a prova de Checkout Pro real (aviso com id do pagamento, consulta por referência externa) é suposição, a ser conferida na #184; o vencimento do boleto pula só sábado e domingo, sem feriados (simulador).
+
+Instáveis registrados na verificação: `configuracoes-unidade-pagamentos-admin` (visual, 1440) e `ReactivationIT.managementStays` (conexão JDBC, ambiente).

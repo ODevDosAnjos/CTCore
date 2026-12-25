@@ -96,6 +96,8 @@ class SignupCheckoutIT extends SignupBase {
         clock.now = clock.now.plus(Duration.ofDays(1));
         assertThat(job.runOnce()).isZero();
         assertThat(count("signup")).isEqualTo(1);
+        // Passado o 7º dia, a tela ainda mostra o boleto.
+        assertThat(read(invoice(id)).path("boleto").path("url").asText()).isNotBlank();
         sim().approve(payment);
         notices.receive(payment);
         assertThat(count("organization")).isEqualTo(1);

@@ -31,10 +31,13 @@ create table provider_payment (
 create index provider_payment_by_reference on provider_payment (reference);
 
 -- Attempts created before this migration: their provider_id was the payment itself, which keeps payment.external_id pointing to it.
+-- Forced RLS would hide every row from an owner without BYPASSRLS (as V58), so it is lifted for the copy.
+alter table payment_attempt no force row level security;
 insert into provider_payment (provider_payment_id, reference, organization_id, unit_id, method, status, amount_cents, refunded_cents, created_at, updated_at)
 select provider_id, id, organization_id, unit_id, method, case status when 'CREATED' then 'PENDING' else status end, amount_cents,
        case when status = 'REFUNDED' then amount_cents else 0 end, created_at, coalesce(resolved_at, created_at)
 from payment_attempt;
+alter table payment_attempt force row level security;
 
 alter table provider_payment enable row level security;
 alter table provider_payment force row level security;
@@ -168,8 +171,10 @@ $$;
 alter table payment_attempt drop column pix_code;
 alter table subscription drop column card_reference, drop column renew_automatically;
 alter table unit_settings drop constraint unit_settings_online_methods_check;
+alter table unit_settings no force row level security;
 update unit_settings set online_pix_enabled = true
     where not (online_pix_enabled or online_credit_card_enabled or online_debit_card_enabled or online_bank_slip_enabled);
+alter table unit_settings force row level security;
 alter table unit_settings drop column online_automatic_debit_enabled;
 alter table unit_settings add constraint unit_settings_online_methods_check check (
     online_pix_enabled or online_credit_card_enabled or online_debit_card_enabled or online_bank_slip_enabled);

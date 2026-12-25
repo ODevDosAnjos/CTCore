@@ -61,6 +61,10 @@ class SignupFirstInvoice implements PaymentOwner {
 
     private static final String CHARGE = "select id, signup_id, amount_cents, status, price_day, checkout_id, checkout_url, expires_at from signup_charge";
 
+    /** D9: boleto a vencer mantém o cadastro {@code s} vivo, na tela e na tarefa diária. Parâmetro {@code :today}. */
+    static final String PENDING_BOLETO = "exists (select 1 from signup_charge c join provider_payment pp on pp.reference = c.id "
+            + "where c.signup_id = s.id and pp.status = 'PENDING' and pp.boleto_due_on >= :today)";
+
     private final JdbcClient jdbc;
     private final Clock clock;
     private final SignupRateLimit limit;
@@ -86,14 +90,14 @@ class SignupFirstInvoice implements PaymentOwner {
         return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
-    private LocalDate today() {
+    LocalDate today() {
         return LocalDate.now(clock.withZone(BRASILIA));
     }
 
     /** R2: 404 for unknown or expired (the same answer), 409 when the e-mail is not confirmed. */
     private Row load(UUID id) {
-        Row row = jdbc.sql("select email_confirmed_at is not null, coupon_id, activated_at is not null from signup where id = :id and (activated_at is not null or expires_at > :now)")
-                .param("id", id).param("now", now()).query((rs, n) -> new Row(rs.getBoolean(1), rs.getObject(2, UUID.class), rs.getBoolean(3))).optional()
+        Row row = jdbc.sql("select email_confirmed_at is not null, coupon_id, activated_at is not null from signup s where id = :id and (activated_at is not null or expires_at > :now or "
+                + PENDING_BOLETO + ")").param("id", id).param("now", now()).param("today", today()).query((rs, n) -> new Row(rs.getBoolean(1), rs.getObject(2, UUID.class), rs.getBoolean(3))).optional()
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
         if (!row.confirmed()) throw new ApiStatusException(ErrorCode.SIGNUP_EMAIL_PENDING);
         return row;
