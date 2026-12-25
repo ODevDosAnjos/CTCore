@@ -79,6 +79,8 @@ export const routes: AppRoute[] = [
   { id: "platformCatalog", path: "/plataforma/catalogo", area: "platform" },
   // RF-PNL-13: sugestões das gestões; Dono e Suporte (o servidor é a barreira).
   { id: "platformSuggestions", path: "/plataforma/sugestoes", area: "platform" },
+  // RF-PNL-11: equipe da plataforma (só o Dono).
+  { id: "platformTeam", path: "/plataforma/equipe", area: "platform" },
 
   m("students", "/alunos", "STUDENT_MANAGE", "people", "Users"),
   // RNF-59 (issue 788): a ficha é tela irmã da lista, com trilha; o nome do aluno entra pela tela (useScreenTrail).

@@ -21,8 +21,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * RN-PNL-11: on start, with no active Owner, the account of the configured e-mail becomes the Owner. It writes with the Flyway (migration) data source,
- * because the runtime role only reads {@code platform_staff}: the API gets no way to create an Owner. Never logs the e-mail.
+ * RN-PNL-11: on start, with no active Owner, the account of the configured e-mail becomes the Owner. It writes with the Flyway (migration) data source.
+ * Through the API, only an active Owner creates another one ({@link PlatformTeam}). Never logs the e-mail.
  */
 @Component
 public class FirstOwnerBootstrap implements ApplicationRunner {
