@@ -179,4 +179,93 @@ class AuditLogIT extends PortalRequestBaseAccess {
         assertThat(options.path("people")).isEmpty();
         assertThat(values(options.path("units"), "id")).doesNotContain(other.unitId().toString());
     }
+
+    UUID change(Tenant tenant, String action, String entityType, Object entityId, UUID unit, String before, String after, String reason, String code) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into audit_log (id, organization_id, unit_id, actor_type, actor_id, actor_profile, action, entity_type, entity_id, "
+                + "before_data, after_data, reason, reason_code, ip, occurred_at) values (?, ?, ?, 'ACCOUNT', ?, 'COORDINATOR', ?, ?, ?, cast(? as jsonb), "
+                + "cast(? as jsonb), ?, ?, '203.0.113.9', now())", id, tenant.orgId(), unit, coordinator.accountId(), action, entityType, entityId.toString(),
+                before, after, reason, code);
+        return id;
+    }
+
+    static JsonNode field(JsonNode detail, String name) {
+        for (JsonNode change : detail.path("changes")) if (change.path("field").asText().equals(name)) return change;
+        throw new AssertionError(name + " não veio em " + detail);
+    }
+
+    @Test
+    @DisplayName("RF-AUD-02 CA1, CA4: antes e depois campo a campo, nomes no lugar de identificadores, motivo, atalho e sem IP")
+    void detail() throws Exception {
+        UUID student = student(t, "Aluna Sintética", "1990-01-01", null);
+        UUID unknown = UUID.randomUUID();
+        UUID id = change(t, "student.updated", "student", student, t.unitId(), "{\"name\":\"Antiga\",\"unitIds\":[\"" + unitB + "\",\"" + unknown + "\"]}",
+                "{\"name\":\"Nova\",\"unitIds\":[\"" + t.unitId() + "\"],\"modalities\":[\"" + unknown + ":" + unknown + ":3\"]}", "Texto do motivo", "OTHER");
+
+        JsonNode detail = get(coordinator, "/" + id, 200);
+
+        assertThat(detail.path("action").asText()).isEqualTo("student.updated");
+        assertThat(detail.path("subject").asText()).isEqualTo("Aluna Sintética");
+        assertThat(field(detail, "name").path("before").asText()).isEqualTo("Antiga");
+        assertThat(field(detail, "name").path("after").asText()).isEqualTo("Nova");
+        assertThat(field(detail, "unitIds").path("before").get(0).asText()).isNotBlank().isNotEqualTo(unitB.toString());
+        assertThat(field(detail, "unitIds").path("before").get(1).isNull()).isTrue();
+        assertThat(field(detail, "modalities").path("before").isNull()).isTrue();
+        assertThat(field(detail, "modalities").path("after").get(0).asText()).isEqualTo("3");
+        assertThat(detail.path("reason").asText()).isEqualTo("Texto do motivo");
+        assertThat(detail.path("reasonCode").asText()).isEqualTo("OTHER");
+        assertThat(detail.path("anonymized").asBoolean()).isFalse();
+        assertThat(detail.path("target").path("type").asText()).isEqualTo("student");
+        assertThat(detail.path("target").path("id").asText()).isEqualTo(student.toString());
+        assertThat(detail.toString()).doesNotContain("203.0.113.9").doesNotContain(unknown.toString()).doesNotContain(unitB.toString());
+    }
+
+    @Test
+    @DisplayName("RF-AUD-02 CA3, CA5: só criação, sem valores e item excluído sem atalho")
+    void detailWithoutSides() throws Exception {
+        UUID created = change(t, "lesson.created", "lesson", UUID.randomUUID(), t.unitId(), null, "{\"title\":\"Aula\"}", null, null);
+        UUID empty = change(t, "account.password_changed", "account", coordinator.accountId(), null, null, null, null, null);
+
+        JsonNode detail = get(coordinator, "/" + created, 200);
+        assertThat(field(detail, "title").path("before").isNull()).isTrue();
+        assertThat(field(detail, "title").path("after").asText()).isEqualTo("Aula");
+        assertThat(detail.path("target").isNull()).isTrue();
+        assertThat(detail.path("reason").isNull()).isTrue();
+        assertThat(get(coordinator, "/" + empty, 200).path("changes")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RF-AUD-02 CA8 (RN-LGP-06): aluno anonimizado, direto ou pela cobrança, sem valores nem motivo")
+    void detailAnonymized() throws Exception {
+        UUID student = student(t, "Aluna Sintética", "1990-01-01", null);
+        UUID id = change(t, "student.updated", "student", student, t.unitId(), "{\"name\":\"Antiga\"}", "{\"name\":\"Nova\"}", "nome antigo", "OTHER");
+        adminJdbc().update("update student set anonymized_at = now() where id = ?", student);
+
+        JsonNode detail = get(coordinator, "/" + id, 200);
+
+        assertThat(detail.path("anonymized").asBoolean()).isTrue();
+        assertThat(detail.path("changes")).isEmpty();
+        assertThat(detail.path("reason").isNull()).isTrue();
+        assertThat(detail.path("reasonCode").isNull()).isTrue();
+        assertThat(detail.toString()).doesNotContain("Antiga").doesNotContain("nome antigo");
+    }
+
+    @Test
+    @DisplayName("RF-AUD-02 CA7: perfis, unidades, outra organização e registro inexistente")
+    void detailAccess() throws Exception {
+        UUID own = change(t, "lesson.updated", "organization", t.orgId(), t.unitId(), null, "{\"unitId\":\"" + unitB + "\"}", null, null);
+        UUID otherUnit = change(t, "lesson.updated", "organization", t.orgId(), unitB, null, null, null, null);
+        UUID noUnit = change(t, "organization.update", "organization", t.orgId(), null, null, null, null, null);
+        Tenant other = tenant();
+        AccountPrincipal stranger = coordinator(other);
+
+        assertThat(field(get(administrator, "/" + own, 200), "unitId").path("after").isNull()).isTrue();
+        get(administrator, "/" + otherUnit, 404);
+        get(administrator, "/" + noUnit, 404);
+        get(coordinator, "/" + noUnit, 200);
+        get(stranger, "/" + own, 404);
+        get(coordinator, "/" + UUID.randomUUID(), 404);
+        for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) get(manager(t, role, t.unitId()), "/" + own, 403);
+        get(null, "/" + own, 401);
+    }
 }

@@ -5806,6 +5806,23 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/AuditOptions' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /audit/{id}:
+    get:
+      summary: Um registro da auditoria, campo a campo (RF-AUD-02). Coordenador e Administrador.
+      description: |
+        Mesma permissão e mesmo recorte da lista (RN-AUD-05): fora do alcance ou de outra organização é 404, como o que não existe. `changes` traz um item por campo,
+        com o valor gravado antes e depois; identificadores vêm trocados pelo nome (o não achado vira nulo). Aluno anonimizado (RN-LGP-06): `changes` vazio, sem motivo
+        e `anonymized` verdadeiro. `target` só quando o item ainda existe. Nunca leva IP. Só lê; não audita.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: O registro.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AuditDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /emails:
     get:
       summary: Histórico dos e-mails enviados pela organização (RF-COM-04). Coordenador e Administrador com a permissão de comunicados.
@@ -9935,6 +9952,31 @@ components:
         subject: { type: string, nullable: true, description: 'Nome do aluno, professor, turma, plano ou conta, quando houver.' }
         unit: { allOf: [{ $ref: '#/components/schemas/AuditRef' }], nullable: true, description: Nula quando o registro é de toda a organização. }
         area: { $ref: '#/components/schemas/AuditArea' }
+    AuditDetail:
+      allOf:
+        - { $ref: '#/components/schemas/AuditItem' }
+        - type: object
+          required: [changes, anonymized]
+          properties:
+            changes:
+              type: array
+              items:
+                type: object
+                required: [field]
+                properties:
+                  field: { type: string }
+                  before: { nullable: true, description: 'Valor gravado antes (texto, número, booleano, lista, objeto ou nulo).' }
+                  after: { nullable: true, description: 'Valor gravado depois.' }
+            reasonCode: { type: string, nullable: true }
+            reason: { type: string, nullable: true }
+            anonymized: { type: boolean }
+            target:
+              type: object
+              nullable: true
+              required: [type, id]
+              properties:
+                type: { type: string }
+                id: { type: string }
     AuditList:
       allOf:
         - { $ref: '#/components/schemas/Page' }
