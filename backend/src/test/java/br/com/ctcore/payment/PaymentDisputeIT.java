@@ -24,10 +24,10 @@ class PaymentDisputeIT extends PaymentOnlineBase {
         return json.readTree(r.getContentAsString());
     }
 
-    private PaymentAttempts.Attempt paidByCard(Tenant t, UUID... charges) {
-        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(charges), "CREDIT_CARD", UUID.randomUUID(), SYSTEM, null);
+    private Paying paidByCard(Tenant t, UUID... charges) {
+        var attempt = start(t, "CREDIT_CARD", SYSTEM, charges);
         sim().approve(attempt.providerId());
-        assertThat(confirmations.apply(t.orgId(), attempt.providerId())).isEqualTo(Result.APPLIED);
+        assertThat(confirmations.apply(t.orgId(), attempt.id())).isEqualTo(Result.APPLIED);
         for (UUID c : charges) assertThat(chargeStatus(c)).isEqualTo("PAID");
         return attempt;
     }
@@ -61,7 +61,7 @@ class PaymentDisputeIT extends PaymentOnlineBase {
         int notes = disputeNotes();
 
         assertThat(notice(attempt.providerId())).isEqualTo(200);
-        assertThat(confirmations.apply(t.orgId(), attempt.providerId())).isEqualTo(Result.DUPLICATE);
+        assertThat(confirmations.apply(t.orgId(), attempt.id())).isEqualTo(Result.DUPLICATE);
         assertThat(count("select count(*) from payment_alert where attempt_id = ?", attempt.id())).isEqualTo(1);
         assertThat(disputeNotes()).isEqualTo(notes);
     }
@@ -77,7 +77,7 @@ class PaymentDisputeIT extends PaymentOnlineBase {
         adminJdbc().update("update charge set due_on = date '2026-12-01', tolerance_days = 5 where id = ?", late);
         var attempt = paidByCard(t, late, later);
         sim().dispute(attempt.providerId());
-        confirmations.apply(t.orgId(), attempt.providerId());
+        confirmations.apply(t.orgId(), attempt.id());
         sim().resolveDispute(attempt.providerId(), true);
         assertThat(notice(attempt.providerId())).isEqualTo(200);
 
@@ -102,7 +102,7 @@ class PaymentDisputeIT extends PaymentOnlineBase {
         assertThat(count("select count(*) from payment_alert where attempt_id = ? and kind = 'DISPUTE' and resolved_at is not null", attempt.id())).isEqualTo(1);
         assertThat(count("select count(*) from payment_alert where attempt_id = ? and resolved_at is null", attempt.id())).isZero();
         // A cobrança em aberto pode ser paga de novo (o índice de um confirmado por cobrança foi liberado).
-        assertThat(attempts.start(t.orgId(), t.unitId(), List.of(late), "PIX", UUID.randomUUID(), SYSTEM, null).status()).isEqualTo("CREATED");
+        assertThat(start(t, "PIX", SYSTEM, late).link().status()).isEqualTo("CREATED");
     }
 
     @Test
@@ -112,7 +112,7 @@ class PaymentDisputeIT extends PaymentOnlineBase {
         UUID c = charge(t, "Maria Souza", 10000, "OPEN");
         var attempt = paidByCard(t, c);
         sim().dispute(attempt.providerId());
-        confirmations.apply(t.orgId(), attempt.providerId());
+        confirmations.apply(t.orgId(), attempt.id());
         sim().resolveDispute(attempt.providerId(), false);
         assertThat(notice(attempt.providerId())).isEqualTo(200);
         assertThat(attemptStatus(attempt.id())).isEqualTo("APPROVED");

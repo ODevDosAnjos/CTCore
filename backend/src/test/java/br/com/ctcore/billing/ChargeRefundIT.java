@@ -82,11 +82,11 @@ class ChargeRefundIT extends ChargeActionsBase {
     private Object[] pixPaid(Tenant t, long cents) {
         adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
         UUID id = charge(t, t.unitId(), student(t), DUE, cents, "OPEN");
-        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(id), "PIX", UUID.randomUUID(), new AuditActor(AuditActor.Type.SYSTEM, null, null), null);
-        sim().approve(attempt.providerId());
-        confirmations.apply(t.orgId(), attempt.providerId());
+        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(id), UUID.randomUUID(), new AuditActor(AuditActor.Type.SYSTEM, null, null), null);
+        String payment = sim().pay(attempt.providerId(), br.com.ctcore.integration.PaymentMethod.PIX, br.com.ctcore.integration.PaymentStatus.APPROVED).id();
+        confirmations.apply(t.orgId(), attempt.id());
         assertThat(status(id)).isEqualTo("PAID");
-        return new Object[] {id, attempt.providerId()};
+        return new Object[] {id, payment};
     }
 
     private JsonNode refund(UUID charge, String body, AccountPrincipal who) throws Exception {
@@ -158,15 +158,15 @@ class ChargeRefundIT extends ChargeActionsBase {
         assertThat(adminJdbc().queryForObject("select r.amount_cents from receipt r join payment p on p.id = r.payment_id where p.charge_id = ? and r.suffix = 'B' and r.number = ?",
                 Long.class, id, number)).isEqualTo(8000L);
         // O aviso do provedor depois do nosso estorno parcial não abre alerta: a tentativa continua aprovada lá e aqui.
-        assertThat(confirmations.apply(t.orgId(), provider)).isEqualTo(PaymentConfirmations.Result.DUPLICATE);
+        assertThat(confirmations.apply(t.orgId(), UUID.fromString(sim().consult(provider).reference()))).isEqualTo(PaymentConfirmations.Result.DUPLICATE);
 
         // Total com valor diferente do líquido: 409 e nada muda.
         assertThat(send(HttpMethod.POST, "/charges/" + id + "/refund", body(UUID.randomUUID(), "TOTAL", 15000, "STUDENT_REQUEST"), admin).getStatus()).isEqualTo(409);
         d = refund(id, body(UUID.randomUUID(), "TOTAL", 8000, "STUDENT_REQUEST"), admin);
         assertThat(status(id)).isEqualTo("REFUNDED");
         assertThat(sim().refundedCents(provider)).isEqualTo(15000);
-        assertThat(adminJdbc().queryForObject("select status from payment_attempt where provider_id = ?", String.class, provider)).isEqualTo("REFUNDED");
-        assertThat(confirmations.apply(t.orgId(), provider)).isEqualTo(PaymentConfirmations.Result.DUPLICATE);
+        assertThat(adminJdbc().queryForObject("select status from payment_attempt where id = (select reference from provider_payment where provider_payment_id = ?)", String.class, provider)).isEqualTo("REFUNDED");
+        assertThat(confirmations.apply(t.orgId(), UUID.fromString(sim().consult(provider).reference()))).isEqualTo(PaymentConfirmations.Result.DUPLICATE);
         assertThat(count("select count(*) from payment_alert")).isZero();
         p = d.get("payments").get(0);
         assertThat(p.get("receipt").get("suffix").asText()).isEqualTo("B");

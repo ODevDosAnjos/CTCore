@@ -22,8 +22,8 @@ class PaymentCasesIT extends PaymentOnlineBase {
     @Autowired PaymentReconciliation reconciliation;
     @Autowired ReminderJob reminders;
 
-    private Result apply(Tenant t, PaymentAttempts.Attempt a) {
-        return confirmations.apply(t.orgId(), a.providerId());
+    private Result apply(Tenant t, Paying a) {
+        return confirmations.apply(t.orgId(), a.id());
     }
 
     /** Duas pessoas de gestão da unidade: cada caso novo gera uma notificação para cada. */
@@ -38,7 +38,7 @@ class PaymentCasesIT extends PaymentOnlineBase {
                 + "select gen_random_uuid(), organization_id, id, student_id, unit_id, amount_cents, 'CASH', 'MANAGEMENT', now() from charge where id = ?", charge);
     }
 
-    private String caseOf(PaymentAttempts.Attempt a) {
+    private String caseOf(Paying a) {
         return adminJdbc().queryForList("select kind || ':' || status from payment_duplicate where attempt_id = ? order by kind", String.class, a.id()).toString();
     }
 
@@ -48,7 +48,7 @@ class PaymentCasesIT extends PaymentOnlineBase {
 
     private enum Path { DIRECT, WEBHOOK, RECONCILIATION }
 
-    private void deliver(Path path, Tenant t, PaymentAttempts.Attempt a) throws Exception {
+    private void deliver(Path path, Tenant t, Paying a) throws Exception {
         switch (path) {
             case DIRECT -> apply(t, a);
             case WEBHOOK -> assertThat(post("{\"id\":\"" + a.providerId() + "\"}").getStatus()).isEqualTo(200);
@@ -109,22 +109,22 @@ class PaymentCasesIT extends PaymentOnlineBase {
         var t = connected();
         managers(t);
         var other = start(t, "PIX", charge(t, "Maria Souza", 10000, "OPEN"));
-        doReturn(new PaymentCharge(other.providerId(), 9999, PaymentStatus.PENDING)).when(gateway).consult(other.providerId());
+        says(other, 9999, PaymentStatus.PENDING);
         apply(t, other);
-        doReturn(new PaymentCharge(other.providerId(), 9999, PaymentStatus.REFUSED)).when(gateway).consult(other.providerId());
+        says(other, 9999, PaymentStatus.REFUSED);
         apply(t, other);
         assertThat(count("select count(*) from payment_duplicate")).isZero();
-        doReturn(new PaymentCharge(other.providerId(), 9999, PaymentStatus.APPROVED)).when(gateway).consult(other.providerId());
+        says(other, 9999, PaymentStatus.APPROVED);
         deliver(Path.WEBHOOK, t, other);
         deliver(Path.RECONCILIATION, t, other);
         assertThat(caseOf(other)).isEqualTo("[UNMATCHED:OPEN]");
 
         for (String state : new String[] {"EXPIRED", "REFUSED"}) {
             var a = start(t, "PIX", charge(t, "João " + state, 5000, "OPEN"));
-            doReturn(new PaymentCharge(a.providerId(), 5000, PaymentStatus.valueOf(state))).when(gateway).consult(a.providerId());
+            says(a, 5000, PaymentStatus.valueOf(state));
             apply(t, a);
             assertThat(caseOf(a)).isEqualTo("[]");
-            doReturn(new PaymentCharge(a.providerId(), 5000, PaymentStatus.APPROVED)).when(gateway).consult(a.providerId());
+            says(a, 5000, PaymentStatus.APPROVED);
             assertThat(apply(t, a)).isEqualTo(Result.IGNORED);
             apply(t, a);
             assertThat(caseOf(a)).isEqualTo("[UNMATCHED:OPEN]");
@@ -184,7 +184,7 @@ class PaymentCasesIT extends PaymentOnlineBase {
             payAtCounter(c);
             sim().approve(a.providerId());
             apply(t, a);
-            doReturn(new PaymentCharge(a.providerId(), 10000, back)).when(gateway).consult(a.providerId());
+            says(a, 10000, back);
             if (back == PaymentStatus.CHARGED_BACK) adminJdbc().update("update payment_attempt set status = 'DISPUTED' where id = ?", a.id());
             apply(t, a);
             assertThat(caseOf(a)).as(back.name()).isEqualTo("[DUPLICATE:REFUNDED]");

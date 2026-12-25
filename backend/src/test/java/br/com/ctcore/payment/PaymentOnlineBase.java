@@ -54,8 +54,30 @@ abstract class PaymentOnlineBase extends OrganizationBase {
         return BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), name), cents, status);
     }
 
-    PaymentAttempts.Attempt start(Tenant t, String method, UUID... charges) {
-        return attempts.start(t.orgId(), t.unitId(), List.of(charges), method, UUID.randomUUID(), SYSTEM, null);
+    /** A tentativa ({@code id}) e o pagamento que o pagador abriu na página ({@code providerId}), ainda pendente: o que o provedor aprova, recusa ou estorna. */
+    record Paying(UUID id, String providerId, PaymentAttempts.Attempt link) {}
+
+    Paying start(Tenant t, String method, UUID... charges) {
+        return start(t, method, SYSTEM, charges);
+    }
+
+    Paying start(Tenant t, String method, br.com.ctcore.audit.AuditActor actor, UUID... charges) {
+        var a = attempts.start(t.orgId(), t.unitId(), List.of(charges), UUID.randomUUID(), actor, null);
+        var payment = sim().pay(a.providerId(), br.com.ctcore.integration.PaymentMethod.valueOf(method), br.com.ctcore.integration.PaymentStatus.PENDING);
+        return new Paying(a.id(), payment.id(), a);
+    }
+
+    /** O provedor passa a responder isto pelo pagamento de {@code a}. */
+    void says(Paying a, long amountCents, br.com.ctcore.integration.PaymentStatus status) {
+        var real = sim().consult(a.providerId());
+        var fake = new br.com.ctcore.integration.PaymentCharge(real.id(), amountCents, status, null, real.reference(), real.method(), 0, real.boletoDueOn(), real.boletoUrl());
+        org.mockito.Mockito.doReturn(fake).when(gateway).consult(a.providerId());
+        org.mockito.Mockito.doReturn(List.of(fake)).when(gateway).paymentsOf(a.id().toString());
+    }
+
+    /** Passa o tempo do link: a tentativa sem aprovação pode ser fechada. */
+    void expireLink(UUID attempt) {
+        adminJdbc().update("update payment_attempt set expires_at = ? where id = ?", NOW.minusSeconds(1).atOffset(ZoneOffset.UTC), attempt);
     }
 
     int count(String sql, Object... args) {

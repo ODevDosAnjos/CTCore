@@ -59,18 +59,9 @@ abstract class PortalPaymentBase extends PortalRequestBaseAccess {
         }), who).getResponse();
     }
 
-    /** Cartão (issue 100) com o código de teste aprovado; Pix sem código. */
-    MockHttpServletResponse pay(AccountPrincipal who, UUID id, String method, UUID... charges) throws Exception {
-        return pay(who, id, method, "PIX".equals(method) || method == null ? null : APPROVED_CARD, charges);
-    }
-
-    static final String APPROVED_CARD = "sim-card-4242-00000000-0000-4000-8000-000000000001";
-    static final String REFUSED_CARD = "sim-card-0002-00000000-0000-4000-8000-000000000002";
-
-    MockHttpServletResponse pay(AccountPrincipal who, UUID id, String method, String cardToken, UUID... charges) throws Exception {
+    MockHttpServletResponse pay(AccountPrincipal who, UUID id, UUID... charges) throws Exception {
         String list = Arrays.stream(charges).map(c -> "\"" + c + "\"").collect(Collectors.joining(","));
-        return pay(who, "{\"id\":" + (id == null ? "null" : "\"" + id + "\"") + ",\"chargeIds\":[" + list + "],\"method\":" + (method == null ? "null" : "\"" + method + "\"")
-                + (cardToken == null ? "" : ",\"cardToken\":\"" + cardToken + "\"") + "}");
+        return pay(who, "{\"id\":" + (id == null ? "null" : "\"" + id + "\"") + ",\"chargeIds\":[" + list + "]}");
     }
 
     MockHttpServletResponse link(AccountPrincipal who, UUID charge) throws Exception {
@@ -82,8 +73,20 @@ abstract class PortalPaymentBase extends PortalRequestBaseAccess {
         return call(MockMvcRequestBuilders.get("/api/v1/portal/payments/" + attempt), who).getResponse();
     }
 
-    String providerId(UUID attempt) {
+    /** O id do link no provedor. */
+    String checkoutId(UUID attempt) {
         return adminJdbc().queryForObject("select provider_id from payment_attempt where id = ?", String.class, attempt);
+    }
+
+    /** O pagamento que o pagador abriu na página; sem um ainda, abre um Pix pendente, que o provedor depois aprova ou recusa. */
+    String providerId(UUID attempt) {
+        var made = sim().paymentsOf(attempt.toString());
+        return made.isEmpty() ? onPage(attempt, br.com.ctcore.integration.PaymentMethod.PIX, br.com.ctcore.integration.PaymentStatus.PENDING) : made.get(made.size() - 1).id();
+    }
+
+    /** Quem está na página do provedor paga o link com o meio e o resultado dados; devolve o id do pagamento. */
+    String onPage(UUID attempt, br.com.ctcore.integration.PaymentMethod method, br.com.ctcore.integration.PaymentStatus outcome) {
+        return sim().pay(checkoutId(attempt), method, outcome).id();
     }
 
     br.com.ctcore.integration.simulated.SimulatedPaymentGateway sim() {

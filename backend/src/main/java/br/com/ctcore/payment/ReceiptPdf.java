@@ -37,7 +37,7 @@ final class ReceiptPdf {
     }
 
     static final String NOT_INVOICE = "Este recibo não é nota fiscal.";
-    private static final Map<String, String> METHODS = Map.of("CASH", "Dinheiro", "PIX_KEY", "Pix na Chave", "CARD_MACHINE", "Cartão na Maquininha", "TRANSFER", "Transferência",
+    private static final Map<String, String> METHODS = Map.of("MP_BALANCE", "Saldo do Mercado Pago", "CASH", "Dinheiro", "PIX_KEY", "Pix na Chave", "CARD_MACHINE", "Cartão na Maquininha", "TRANSFER", "Transferência",
             "PIX_MP", "Pix", "CREDIT_CARD", "Cartão de Crédito", "DEBIT_CARD", "Cartão de Débito", "BOLETO", "Boleto");
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", Locale.of("pt", "BR"));
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");

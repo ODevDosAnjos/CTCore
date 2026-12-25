@@ -30,7 +30,10 @@ public class PortalFinance {
     public enum Scope { STUDENT, FAMILY }
 
     public record Open(UUID id, UUID studentId, String studentName, String type, String description, String referenceLabel, LocalDate referenceMonth, LocalDate dueOn,
-            String situation, long amountCents, long planCents, long benefitCents, boolean canPay, PortalHome.Ref modality, PortalHome.Ref unit) {}
+            String situation, long amountCents, long planCents, long benefitCents, boolean canPay, PortalHome.Ref modality, PortalHome.Ref unit, Boleto boleto) {}
+
+    /** RN-PAG-07 (issue 1005): boleto gerado e ainda não vencido; a cobrança segue em aberto. */
+    public record Boleto(LocalDate dueOn, String url) {}
 
     /** O recibo vigente do pagamento (issue 104): {@code suffix} vazio no original, A, B, ... depois de cada estorno parcial. */
     public record Receipt(int number, String code, String suffix) {}
@@ -51,6 +54,11 @@ public class PortalFinance {
     public static final String REFERENCE = "(case when c.type = 'MONTHLY' and c.reference_month is not null then md.name || ' · ' || (array['jan','fev','mar','abr','mai','jun',"
             + "'jul','ago','set','out','nov','dez'])[extract(month from c.reference_month)::int] || '/' || extract(year from c.reference_month)::int "
             + "else coalesce(c.description, '') end)";
+    /** O boleto a vencer da cobrança {@code c}, na unidade {@code u}, como {@code b(due_on, url)}; parâmetro {@code :now}. */
+    public static final String BOLETO_JOIN = " left join lateral (select pp.boleto_due_on as due_on, pp.boleto_url as url from payment_attempt_charge pc "
+            + "join provider_payment pp on pp.organization_id = pc.organization_id and pp.reference = pc.attempt_id where pc.organization_id = c.organization_id "
+            + "and pc.charge_id = c.id and pp.status = 'PENDING' and pp.boleto_due_on >= (cast(:now as timestamptz) at time zone u.timezone)::date "
+            + "order by pp.boleto_due_on desc, pp.provider_payment_id limit 1) b on true ";
     public static final String JOIN = " left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "
             + "left join modality md on md.id = em.modality_id ";
 
@@ -108,14 +116,15 @@ public class PortalFinance {
     // R1: vencidas primeiro, depois por vencimento; a composição é a guardada na cobrança.
     private List<Open> open(UUID org, List<UUID> students, OffsetDateTime now) {
         return jdbc.sql("select c.id, c.student_id, s.name, c.type, c.description, " + REFERENCE + ", c.reference_month, c.due_on, " + PortalHome.SITUATION
-                + ", c.amount_cents, c.plan_cents, c.benefit_cents, md.id, md.name, u.id, u.name "
+                + ", c.amount_cents, c.plan_cents, c.benefit_cents, md.id, md.name, u.id, u.name, b.due_on, b.url "
                 + "from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
-                + "join student s on s.organization_id = c.organization_id and s.id = c.student_id" + JOIN
+                + "join student s on s.organization_id = c.organization_id and s.id = c.student_id" + JOIN + BOLETO_JOIN
                 + "where c.organization_id = :org and c.student_id in (:ids) and c.status in ('OPEN', 'IN_REVIEW')")
                 .param("org", org).param("ids", students).param("now", now)
                 .query((rs, n) -> new Open(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                         rs.getObject(7, LocalDate.class), rs.getObject(8, LocalDate.class), rs.getString(9), rs.getLong(10), rs.getLong(11), rs.getLong(12),
-                        !"IN_REVIEW".equals(rs.getString(9)), ref(rs.getObject(13, UUID.class), rs.getString(14)), ref(rs.getObject(15, UUID.class), rs.getString(16))))
+                        !"IN_REVIEW".equals(rs.getString(9)), ref(rs.getObject(13, UUID.class), rs.getString(14)), ref(rs.getObject(15, UUID.class), rs.getString(16)),
+                        rs.getObject(17) == null ? null : new Boleto(rs.getObject(17, LocalDate.class), rs.getString(18))))
                 .list().stream().sorted(Comparator.comparing((Open c) -> !c.situation().equals("OVERDUE")).thenComparing(Open::dueOn).thenComparing(Open::id)).toList();
     }
 

@@ -15,7 +15,7 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
 
     private void status(AccountPrincipal who, UUID charge, int expected) throws Exception {
         assertThat(options(who, ids(charge)).getStatus()).as("options").isEqualTo(expected);
-        assertThat(pay(who, UUID.randomUUID(), "PIX", charge).getStatus()).as("start").isEqualTo(expected);
+        assertThat(pay(who, UUID.randomUUID(), charge).getStatus()).as("start").isEqualTo(expected);
     }
 
     @Test
@@ -55,7 +55,7 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
     void attemptStatusProfilesAndIsolation() throws Exception {
         Fx f = family("resp@portal.example");
         UUID attempt = UUID.randomUUID();
-        assertThat(pay(f.who(), attempt, "PIX", f.a(), f.b()).getStatus()).isEqualTo(201);
+        assertThat(pay(f.who(), attempt, f.a(), f.b()).getStatus()).isEqualTo(201);
         // Issue 102 (CA7): aprovada, a resposta de quem paga traz os recibos; nenhuma recusa os expõe.
         sim().approve(providerId(attempt));
         assertThat(notice(providerId(attempt))).isEqualTo(200);
@@ -102,9 +102,9 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
         AccountPrincipal who = portal(t, acc, Role.STUDENT);
         assertThat(options(who, ids(charge)).getStatus()).isEqualTo(200);
         UUID attempt = UUID.randomUUID();
-        assertThat(pay(who, attempt, "PIX", charge).getStatus()).isEqualTo(201);
+        assertThat(pay(who, attempt, charge).getStatus()).isEqualTo(201);
         publish(t, "ENROLLMENT", 2, true);
-        for (var r : new org.springframework.mock.web.MockHttpServletResponse[] {options(who, ids(charge)), pay(who, UUID.randomUUID(), "PIX", charge), link(who, charge), status(who, attempt)}) {
+        for (var r : new org.springframework.mock.web.MockHttpServletResponse[] {options(who, ids(charge)), pay(who, UUID.randomUUID(), charge), link(who, charge), status(who, attempt)}) {
             assertThat(r.getStatus()).isEqualTo(403);
             assertThat(json(r).get("code").asText()).isEqualTo("TERM_PENDING");
         }

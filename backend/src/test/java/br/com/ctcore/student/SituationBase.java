@@ -17,7 +17,7 @@ abstract class SituationBase extends PortalRequestBase {
     @AfterEach
     void cleanSituation() {
         var db = adminJdbc();
-        PostgresIT.truncateCascade(db, "payment_duplicate", "payment_attempt_charge", "payment_attempt", "portal_request", "benefit");
+        PostgresIT.truncateCascade(db, "provider_payment", "payment_duplicate", "payment_attempt_charge", "payment_attempt", "portal_request", "benefit");
         BillingFixtures.clean(db);
     }
 

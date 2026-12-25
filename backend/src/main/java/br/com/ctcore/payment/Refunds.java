@@ -120,10 +120,10 @@ public class Refunds {
 
     /** O pagamento confirmado da cobrança, o já devolvido, o recibo vigente e o id do provedor quando ele é online (external_id = provedor:cobrança). */
     private java.util.Optional<Paid> paid(UUID org, UUID chargeId) {
-        return jdbc.sql("select p.id, p.amount_cents, p.method, pa.provider_id, "
+        return jdbc.sql("select p.id, p.amount_cents, p.method, pp.provider_payment_id, "
                 + "coalesce((select sum(f.amount_cents) from payment_refund f where f.organization_id = p.organization_id and f.payment_id = p.id), 0), r.receipt_id, r.number, r.suffix "
                 + "from payment p join payment_latest_receipt r on r.payment_id = p.id "
-                + "left join payment_attempt pa on pa.organization_id = p.organization_id and p.external_id = pa.provider_id || ':' || p.charge_id "
+                + "left join provider_payment pp on pp.organization_id = p.organization_id and p.external_id = pp.provider_payment_id || ':' || p.charge_id "
                 + "where p.organization_id = :org and p.charge_id = :id and p.status = 'CONFIRMED'").param("org", org).param("id", chargeId)
                 .query((rs, n) -> new Paid(rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getLong(5), rs.getObject(6, UUID.class),
                         rs.getInt(7), rs.getString(8))).optional();
@@ -139,7 +139,11 @@ public class Refunds {
             throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
         }
         if (after.status() == PaymentStatus.REFUNDED) {
-            jdbc.sql("update payment_attempt set status = 'REFUNDED', resolved_at = :now where provider_id = :p and organization_id = :org and status = 'APPROVED'")
+            // O registro acompanha o provedor, para o aviso deste estorno não virar divergência.
+            jdbc.sql("update payment_attempt set status = 'REFUNDED', resolved_at = :now where organization_id = :org and status = 'APPROVED' "
+                    + "and id = (select reference from provider_payment where provider_payment_id = :p)")
+                    .param("now", OffsetDateTime.now(clock)).param("p", p.providerId()).param("org", org).update();
+            jdbc.sql("update provider_payment set status = 'REFUNDED', refunded_cents = amount_cents, updated_at = :now where provider_payment_id = :p and organization_id = :org")
                     .param("now", OffsetDateTime.now(clock)).param("p", p.providerId()).param("org", org).update();
         }
     }

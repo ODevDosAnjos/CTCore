@@ -23,8 +23,8 @@ import org.springframework.dao.EmptyResultDataAccessException;
 class PaymentConfirmationsIT extends PaymentOnlineBase {
 
 
-    private Result apply(Tenant t, PaymentAttempts.Attempt a) {
-        return confirmations.apply(t.orgId(), a.providerId());
+    private Result apply(Tenant t, Paying a) {
+        return confirmations.apply(t.orgId(), a.id());
     }
 
     @Test
@@ -35,7 +35,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         adminJdbc().update("insert into receipt_counter (unit_id, organization_id, last_number) values (?, ?, 4)", t.unitId(), t.orgId());
         UUID a = charge(t, "Maria Souza", 10000, "OPEN");
         UUID b = charge(t, "João Lima", 8000, "OPEN");
-        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(a, b), "PIX", UUID.randomUUID(), SYSTEM, null);
+        var attempt = start(t, "PIX", SYSTEM, a, b);
         sim().approve(attempt.providerId());
         assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
         assertThat(attemptStatus(attempt.id())).isEqualTo("APPROVED");
@@ -119,6 +119,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         UUID c = charge(t, "Maria Souza", 10000, "OPEN");
         var attempt = start(t, "DEBIT_CARD", c);
         sim().refuse(attempt.providerId());
+        expireLink(attempt.id());
         assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
         assertThat(apply(t, attempt)).isEqualTo(Result.DUPLICATE);
         assertThat(attemptStatus(attempt.id())).isEqualTo("REFUSED");
@@ -135,6 +136,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         UUID c1 = charge(t, "Maria Souza", 10000, "OPEN");
         var expired = start(t, "BOLETO", c1);
         sim().expire(expired.providerId());
+        expireLink(expired.id());
         assertThat(apply(t, expired)).isEqualTo(Result.APPLIED);
         assertThat(attemptStatus(expired.id())).isEqualTo("EXPIRED");
         assertThat(chargeStatus(c1)).isEqualTo("OPEN");
@@ -159,7 +161,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         assertThat(count("select count(*) from payment_alert where attempt_id = ?", disputed.id())).isEqualTo(1);
         adminJdbc().update("delete from payment_alert");
 
-        doReturn(new PaymentCharge(disputed.providerId(), 5000, PaymentStatus.EXPIRED)).when(gateway).consult(disputed.providerId());
+        says(disputed, 5000, PaymentStatus.EXPIRED);
         assertThat(apply(t, disputed)).isEqualTo(Result.IGNORED);
         assertThat(attemptStatus(disputed.id())).isEqualTo("DISPUTED");
         assertThat(apply(t, disputed)).isEqualTo(Result.IGNORED);
@@ -169,7 +171,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
                 .filteredOn(x -> !x.endsWith(".created") && !x.endsWith(".approved"))
                 .containsExactlyInAnyOrder("payment_attempt.expired", "payment_attempt.refunded", "payment_attempt.disputed");
         var otherOrg = connected().orgId();
-        assertThatThrownBy(() -> confirmations.apply(otherOrg, disputed.providerId())).isInstanceOf(EmptyResultDataAccessException.class);
+        assertThatThrownBy(() -> confirmations.apply(otherOrg, disputed.id())).isInstanceOf(EmptyResultDataAccessException.class);
     }
 
     @Test
@@ -201,7 +203,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
 
         UUID c2 = charge(t, "João Lima", 5000, "OPEN");
         var other = start(t, "PIX", c2);
-        doReturn(new PaymentCharge(other.providerId(), 4999, PaymentStatus.APPROVED)).when(gateway).consult(other.providerId());
+        says(other, 4999, PaymentStatus.APPROVED);
         assertThat(apply(t, other)).isEqualTo(Result.IGNORED);
         assertThat(apply(t, other)).isEqualTo(Result.IGNORED);
         assertThat(count("select count(*) from payment_alert where attempt_id = ?", other.id())).isEqualTo(1);
@@ -231,7 +233,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         var t = connected();
         UUID c = charge(t, "Maria Souza", 10000, "OPEN");
         var attempt = start(t, "PIX", c);
-        doReturn(new PaymentCharge(attempt.providerId(), 10000, PaymentStatus.APPROVED)).when(gateway).consult(attempt.providerId());
+        says(attempt, 10000, PaymentStatus.APPROVED);
         assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
         assertThat(chargeStatus(c)).isEqualTo("PAID");
         verify(gateway, never()).approve(any());
@@ -253,8 +255,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         adminJdbc().update("update student set email = 'outro-endereco@example.com' where id in (?, ?)", first, second);
         UUID a = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), first, 15000, "OPEN");
         UUID b = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), second, 15000, "OPEN");
-        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(a, b), "CREDIT_CARD", UUID.randomUUID(),
-                new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "GUARDIAN"), null);
+        var attempt = start(t, "CREDIT_CARD", new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "GUARDIAN"), a, b);
         sim().approve(attempt.providerId());
         assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
         assertThat(apply(t, attempt)).isEqualTo(Result.DUPLICATE);
@@ -317,7 +318,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean br.com.ctcore.integration.EmailSender sender;
 
     /** Responsável financeiro de dois filhos que inicia um cartão de débito de R$ 100,00 (Kimono) e R$ 50,00 (Faixa); devolve o e-mail da conta. */
-    private record Refusal(PaymentAttempts.Attempt attempt, String email, UUID account, UUID guardian) {}
+    private record Refusal(Paying attempt, String email, UUID account, UUID guardian) {}
 
     private Refusal guardianRefusal(Tenant t) {
         UUID first = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2016-01-01");
@@ -327,9 +328,9 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         String to = adminJdbc().queryForObject("select email from account where id = ?", String.class, account);
         UUID a = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), first, null, null, "Kimono", 10000, "OPEN");
         UUID b = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), second, null, null, "Faixa", 5000, "OPEN");
-        var attempt = attempts.start(t.orgId(), t.unitId(), List.of(a, b), "DEBIT_CARD", UUID.randomUUID(),
-                new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "GUARDIAN"), null);
+        var attempt = start(t, "DEBIT_CARD", new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, account, "GUARDIAN"), a, b);
         sim().refuse(attempt.providerId());
+        expireLink(attempt.id());
         return new Refusal(attempt, to, account, guardian);
     }
 
@@ -361,6 +362,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         adminJdbc().update("update student set email = 'pagador-recusa@example.com' where id = (select student_id from charge where id = ?)", c);
         var attempt = start(t, "PIX", c);
         sim().refuse(attempt.providerId());
+        expireLink(attempt.id());
         assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
         assertThat(refusedMails()).containsExactly("pagador-recusa@example.com:SENT");
         assertThat(outbox.list().stream().filter(m -> m.recipient().equals("pagador-recusa@example.com")).map(br.com.ctcore.integration.Outbox.Message::content).toList())
@@ -370,6 +372,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         adminJdbc().update("update student set email = null where id = (select student_id from charge where id = ?)", none);
         var silent = start(t, "CREDIT_CARD", none);
         sim().refuse(silent.providerId());
+        expireLink(silent.id());
         assertThat(apply(t, silent)).isEqualTo(Result.APPLIED);
         assertThat(attemptStatus(silent.id())).isEqualTo("REFUSED");
         assertThat(refusedMails()).hasSize(1);

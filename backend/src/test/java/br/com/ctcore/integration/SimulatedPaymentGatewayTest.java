@@ -14,6 +14,33 @@ class SimulatedPaymentGatewayTest {
     private final SimulatedPaymentGateway gw = new SimulatedPaymentGateway();
 
     @Test
+    void checkoutIsIdempotentByReferenceAndTakesSeveralPayments() {
+        var clock = java.time.Clock.fixed(java.time.Instant.parse("2026-12-10T12:00:00Z"), java.time.ZoneOffset.UTC); // quinta-feira
+        var sim = new SimulatedPaymentGateway(clock);
+        var methods = java.util.Set.of(PaymentMethod.BOLETO, PaymentMethod.MP_BALANCE);
+        var until = clock.instant().plusSeconds(900);
+        var link = sim.createCheckout("ref", 500, methods, until);
+        assertThat(sim.createCheckout("ref", 500, methods, until)).isEqualTo(link);
+        assertThatThrownBy(() -> sim.createCheckout("ref", 501, methods, until)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(sim.paymentsOf("ref")).isEmpty();
+        assertThatThrownBy(() -> sim.pay(link.id(), PaymentMethod.PIX, PaymentStatus.APPROVED)).hasMessageContaining("not offered");
+
+        var boleto = sim.pay(link.id(), PaymentMethod.BOLETO, PaymentStatus.PENDING);
+        assertThat(boleto.boletoDueOn()).isEqualTo(java.time.LocalDate.parse("2026-12-15")); // 3 dias úteis: sex, seg, ter
+        assertThat(boleto.boletoUrl()).contains(link.id());
+        var balance = sim.pay(link.id(), PaymentMethod.MP_BALANCE, PaymentStatus.APPROVED);
+        assertThat(sim.paymentsOf("ref")).containsExactly(boleto, balance);
+        assertThat(balance.reference()).isEqualTo("ref");
+        assertThat(sim.refund(balance.id(), 200, "r1").refundedCents()).isEqualTo(200);
+        assertThat(sim.refund(balance.id(), 300, "r2").status()).isEqualTo(PaymentStatus.REFUNDED);
+
+        sim.cancelCheckout(link.id());
+        assertThatThrownBy(() -> sim.pay(link.id(), PaymentMethod.BOLETO, PaymentStatus.PENDING)).hasMessageContaining("canceled");
+        var late = sim.createCheckout("late", 500, methods, clock.instant());
+        assertThatThrownBy(() -> sim.pay(late.id(), PaymentMethod.BOLETO, PaymentStatus.PENDING)).hasMessageContaining("expired");
+    }
+
+    @Test
     void createIsIdempotentByKey() {
         PaymentCharge a = gw.createCharge("k1", 12345, PaymentMethod.PIX);
         PaymentCharge b = gw.createCharge("k1", 12345, PaymentMethod.PIX);

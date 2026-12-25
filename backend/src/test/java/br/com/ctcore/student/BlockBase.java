@@ -22,6 +22,16 @@ abstract class BlockBase extends SituationBase {
     @Autowired JdbcClient jdbc;
     @Autowired AuditService audit;
     @Autowired SituationNotice notice;
+    @Autowired br.com.ctcore.integration.PaymentGateway gateway;
+    @Autowired br.com.ctcore.payment.PaymentNotices notices;
+
+    /** Quem está na página do provedor aprova o link da cobrança, e o aviso chega. */
+    void approveOnPage(UUID charge) {
+        String link = adminJdbc().queryForObject("select a.provider_id from payment_attempt a join payment_attempt_charge c on c.attempt_id = a.id where c.charge_id = ?",
+                String.class, charge);
+        var sim = (br.com.ctcore.integration.simulated.SimulatedPaymentGateway) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(gateway);
+        notices.receive(sim.pay(link, br.com.ctcore.integration.PaymentMethod.CREDIT_CARD, br.com.ctcore.integration.PaymentStatus.APPROVED).id());
+    }
 
     int block(String instant) {
         return new OverdueBlockJob(transactions, jdbc, audit, notice, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC)).runOnce();

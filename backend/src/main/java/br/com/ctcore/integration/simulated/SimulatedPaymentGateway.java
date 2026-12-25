@@ -4,9 +4,17 @@ import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.integration.PaymentMethod;
 import br.com.ctcore.integration.PaymentStatus;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.UUID;
 
 /** Simulador (RNF-40). Em memória; tudo sincronizado, pois é ambiente de teste. */
@@ -16,6 +24,102 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     private final Map<String, String> idByKey = new HashMap<>();
     private final Map<String, Long> refundedById = new HashMap<>();
     private final Map<String, String> refundIdByKey = new HashMap<>();
+    private final Map<String, Link> linkById = new HashMap<>();
+    private final Map<String, Link> linkByReference = new HashMap<>();
+    private final Map<String, List<String>> paymentIdsByReference = new HashMap<>();
+    private final Clock clock;
+
+    /** O link da página simulada. */
+    private static final class Link {
+        String id;
+        String reference;
+        long amountCents;
+        Set<PaymentMethod> methods;
+        Instant expiresAt;
+        boolean canceled;
+    }
+
+    /** Boleto vence 3 dias úteis depois de gerado. ponytail: só pula sábado e domingo; o calendário de feriados é do provedor real. */
+    private static final int BOLETO_BUSINESS_DAYS = 3;
+    private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
+
+    public SimulatedPaymentGateway() {
+        this(Clock.systemUTC());
+    }
+
+    public SimulatedPaymentGateway(Clock clock) {
+        this.clock = clock;
+    }
+
+    @Override
+    public synchronized Checkout createCheckout(String reference, long amountCents, Set<PaymentMethod> methods, Instant expiresAt) {
+        if (reference == null || reference.isBlank()) throw new IllegalArgumentException("reference is required");
+        if (amountCents <= 0) throw new IllegalArgumentException("amountCents must be positive");
+        if (methods == null || methods.isEmpty()) throw new IllegalArgumentException("methods are required");
+        Link link = linkByReference.get(reference);
+        if (link == null) {
+            link = new Link();
+            link.id = UUID.randomUUID().toString();
+            link.reference = reference;
+            link.amountCents = amountCents;
+            link.methods = Set.copyOf(methods);
+            link.expiresAt = expiresAt;
+            linkById.put(link.id, link);
+            linkByReference.put(reference, link);
+        } else if (link.amountCents != amountCents) {
+            throw new IllegalArgumentException("reference reused with another amount");
+        }
+        return new Checkout(link.id, "/simulador/pagamento/" + link.id);
+    }
+
+    @Override
+    public synchronized void cancelCheckout(String checkoutId) {
+        link(checkoutId).canceled = true;
+    }
+
+    /** Os meios que o link oferece (conferência dos testes e da página do simulador). */
+    public synchronized Set<PaymentMethod> checkoutMethods(String checkoutId) {
+        return link(checkoutId).methods;
+    }
+
+    /**
+     * Controle do lado do provedor: quem está na página paga o link. {@code outcome}: APPROVED, REFUSED (a página segue aberta) ou PENDING (boleto gerado).
+     * Link cancelado ou vencido, ou meio que ele não oferece: IllegalStateException.
+     */
+    public synchronized PaymentCharge pay(String checkoutId, PaymentMethod method, PaymentStatus outcome) {
+        Link link = link(checkoutId);
+        if (link.canceled) throw new IllegalStateException("checkout canceled");
+        if (link.expiresAt != null && !clock.instant().isBefore(link.expiresAt)) throw new IllegalStateException("checkout expired");
+        if (!link.methods.contains(method)) throw new IllegalStateException("method not offered");
+        if (outcome != PaymentStatus.APPROVED && outcome != PaymentStatus.REFUSED && outcome != PaymentStatus.PENDING) throw new IllegalArgumentException("invalid outcome");
+        String id = UUID.randomUUID().toString();
+        boolean boleto = method == PaymentMethod.BOLETO;
+        PaymentCharge c = new PaymentCharge(id, link.amountCents, outcome, null, link.reference, method, 0, boleto ? boletoDueOn() : null,
+                boleto ? "/simulador/pagamento/" + checkoutId + "?boleto=" + id : null);
+        byId.put(id, c);
+        paymentIdsByReference.computeIfAbsent(link.reference, r -> new ArrayList<>()).add(id);
+        return c;
+    }
+
+    @Override
+    public synchronized List<PaymentCharge> paymentsOf(String reference) {
+        return paymentIdsByReference.getOrDefault(reference, List.of()).stream().map(byId::get).toList();
+    }
+
+    private LocalDate boletoDueOn() {
+        LocalDate day = LocalDate.ofInstant(clock.instant(), ZONE);
+        for (int left = BOLETO_BUSINESS_DAYS; left > 0;) {
+            day = day.plusDays(1);
+            if (day.getDayOfWeek() != DayOfWeek.SATURDAY && day.getDayOfWeek() != DayOfWeek.SUNDAY) left--;
+        }
+        return day;
+    }
+
+    private Link link(String checkoutId) {
+        Link link = linkById.get(checkoutId);
+        if (link == null) throw new NoSuchElementException("checkout not found");
+        return link;
+    }
 
     @Override
     public synchronized PaymentCharge createCharge(String idempotencyKey, long amountCents, PaymentMethod method, String cardToken) {
@@ -72,8 +176,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         if (refunded > c.amountCents()) throw new IllegalArgumentException("amountCents above what is left");
         refundedById.put(id, refunded);
         refundIdByKey.put(idempotencyKey, id);
-        if (refunded < c.amountCents()) return c;
-        PaymentCharge n = new PaymentCharge(c.id(), c.amountCents(), PaymentStatus.REFUNDED, c.pixCode());
+        PaymentCharge n = c.with(refunded < c.amountCents() ? PaymentStatus.APPROVED : PaymentStatus.REFUNDED, refunded);
         byId.put(id, n);
         return n;
     }
@@ -107,7 +210,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     private synchronized PaymentCharge move(String id, PaymentStatus from, PaymentStatus to) {
         PaymentCharge c = get(id);
         if (c.status() != from) throw new IllegalStateException("cannot move charge from " + c.status() + " to " + to);
-        PaymentCharge n = new PaymentCharge(c.id(), c.amountCents(), to, c.pixCode());
+        PaymentCharge n = c.with(to, to == PaymentStatus.REFUNDED ? c.amountCents() : c.refundedCents());
         byId.put(id, n);
         return n;
     }
