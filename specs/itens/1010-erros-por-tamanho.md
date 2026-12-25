@@ -132,3 +132,4 @@ Desvios da etapa 3:
 - Ficaram como estavam: falha de envio de foto (texto próprio da tela), download de recibo e de dados (leitura) e o simulador de pagamento (só desenvolvimento).
 - As chaves de tradução dos textos genéricos antigos não foram apagadas; várias são montadas por prefixo.
 - Três suítes rodadas juntas passaram do limite de 10 minutos da ferramenta e foram encerradas; rodaram de novo em grupos menores.
+Arquivos contáveis (código, testes e i18n): 173
