@@ -155,7 +155,11 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         assertThat(count("select count(*) from payment_proof")).isZero();
         assertThat(chargeStatus(f.charge())).isEqualTo("OPEN");
 
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
+        // RN-PAG-01a (issue 1006): sem pagamento online, a chave aparece mesmo com a 17a desligada.
+        adminJdbc().update("update unit_settings set payment_account_id = null, payment_online_disabled = true where unit_id = ?", t.unitId());
+        assertThat(as(f.who(), () -> proofs.instructions(f.who(), f.charge())).pixKey()).as("sem pagamento online").isEqualTo("+5511987654321");
+
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "acct-test");
         var connected = as(f.who(), () -> proofs.instructions(f.who(), f.charge()));
         assertThat(connected.pixKey()).as("conectada, 17a desligada").isEqualTo("+5511987654321");
         assertThat(connected.contact()).isNull();

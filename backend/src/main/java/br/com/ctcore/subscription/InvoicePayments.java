@@ -88,7 +88,7 @@ public class InvoicePayments implements PaymentOwner {
         if (link.checkoutUrl() != null || !"CREATED".equals(link.status())) return new Started(link.id(), link.checkoutUrl());
         PaymentGateway.Checkout checkout;
         try {
-            checkout = gateway.createCheckout(link.id().toString(), link.amountCents(), EnumSet.allOf(PaymentMethod.class), link.expiresAt().toInstant());
+            checkout = gateway.createCheckout(PaymentGateway.Account.PLATFORM, link.id().toString(), link.amountCents(), EnumSet.allOf(PaymentMethod.class), link.expiresAt().toInstant());
         } catch (RuntimeException e) {
             LOG.warn("checkout not created org={} attempt={} cause={}", org, link.id(), e.getClass().getSimpleName());
             throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
@@ -148,7 +148,7 @@ public class InvoicePayments implements PaymentOwner {
     private Result within(UUID org, UUID reference) {
         Link link = jdbc.sql(LINK + "where id = :id and organization_id = :o for update").param("id", reference).param("o", org).query(InvoicePayments::row).single();
         Result result = Result.IGNORED;
-        List<PaymentCharge> payments = gateway.paymentsOf(reference.toString());
+        List<PaymentCharge> payments = gateway.paymentsOf(PaymentGateway.Account.PLATFORM, reference.toString());
         for (PaymentCharge p : payments) {
             // Estorno e contestação de fatura só ficam registrados: o reembolso é do painel da plataforma (RN-ASS-11, D8).
             if (provider.save(org, null, reference, p)) result = Result.APPLIED;

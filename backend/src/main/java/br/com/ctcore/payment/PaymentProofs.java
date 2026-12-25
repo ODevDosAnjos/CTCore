@@ -133,7 +133,7 @@ public class PaymentProofs {
 
     private record Charge(UUID id, UUID unitId, UUID studentId, long amountCents, LocalDate dueOn, String status, String studentName, String unit, String pixKey,
             boolean pixAvailable, Contact contact) {
-        /** RN-PAG-17 / 17a: unidade não conectada só entrega a chave com a chave 17a ligada. */
+        /** RN-PAG-17 / 17a: unidade não conectada só entrega a chave com a chave 17a ligada; sem pagamento online (issue 1006), sempre. */
         String shownKey() {
             return pixAvailable ? pixKey : null;
         }
@@ -146,10 +146,11 @@ public class PaymentProofs {
     /** Cobrança travada (se {@code lock}), com a chave Pix da unidade; 404 se não existe na organização. Dentro da transação. */
     private Charge charge(UUID org, UUID chargeId, boolean lock) {
         return jdbc.sql("select c.id, c.unit_id, c.student_id, c.amount_cents, c.due_on, c.status, s.name, u.name, us.pix_key, "
-                + "(us.payment_account_reference is not null or us.pix_key_fallback_enabled), u.phone, u.email from charge c "
+                + "(upa.state in ('CONNECTED', 'NOT_USED') or us.pix_key_fallback_enabled), u.phone, u.email from charge c "
                 + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                 + "left join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
+                + "left join unit_payment_account upa on upa.unit_id = c.unit_id "
                 + "where c.id = :id and c.organization_id = :org" + (lock ? " for update of c" : ""))
                 .param("id", chargeId).param("org", org)
                 .query((rs, n) -> new Charge(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getLong(4), rs.getObject(5, LocalDate.class),

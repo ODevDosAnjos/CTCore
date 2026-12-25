@@ -204,8 +204,9 @@ public class PortalPayments {
 
     /** RN-PAG-17: falso com o provedor desligado, a unidade não conectada ou nenhum meio ligado. */
     private boolean online(UUID org, UUID unit) {
-        return gateway.isEnabled() && jdbc.sql("select coalesce(btrim(payment_account_reference), '') <> '' and (online_pix_enabled or online_credit_card_enabled "
-                + "or online_debit_card_enabled or online_bank_slip_enabled) from unit_settings where unit_id = :u and organization_id = :org")
+        return gateway.isEnabled() && jdbc.sql("select p.state = 'CONNECTED' and (s.online_pix_enabled or s.online_credit_card_enabled "
+                + "or s.online_debit_card_enabled or s.online_bank_slip_enabled) from unit_settings s join unit_payment_account p on p.unit_id = s.unit_id "
+                + "where s.unit_id = :u and s.organization_id = :org")
                 .param("u", unit).param("org", org).query(Boolean.class).optional().orElse(false);
     }
 }

@@ -33,7 +33,8 @@ abstract class PortalPaymentBase extends PortalRequestBaseAccess {
 
     Fx family(String email) {
         Tenant t = tenant();
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test', pix_key = '+5511987654321' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "acct-test");
+        adminJdbc().update("update unit_settings set pix_key = '+5511987654321' where unit_id = ?", t.unitId());
         UUID acc = account(email);
         UUID kidA = student(t, "Filho A", "2015-01-01", null), kidB = student(t, "Filho B", "2016-01-01", null);
         guardian(t, acc, "52998224725", true, kidA, kidB);
@@ -95,7 +96,7 @@ abstract class PortalPaymentBase extends PortalRequestBaseAccess {
 
     /** Aviso do provedor, sem sessão, como chega de verdade. */
     int notice(String providerId) throws Exception {
-        return mvc.perform(MockMvcRequestBuilders.post("/api/v1/webhooks/payments").secure(true).contentType("application/json").content("{\"id\":\"" + providerId + "\"}"))
+        return mvc.perform(MockMvcRequestBuilders.post("/api/v1/webhooks/payments").secure(true).contentType("application/json").content("{\"id\":\"" + providerId + "\"" + sim().accountOf(providerId).map(a -> ",\"account\":\"" + a + "\"").orElse("") + "}"))
                 .andReturn().getResponse().getStatus();
     }
 

@@ -104,9 +104,9 @@ class OverdueBlockJobIT extends BlockBase {
         UUID paused = charge(t, s, row, DUE_TO_BLOCK);
         adminJdbc().update("update charge set block_pause_days = 3 where id = ?", paused);
         assertThat(block(NOW)).isZero();
-        adminJdbc().update("update unit_settings set payment_account_reference = null where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.forget(t.unitId());
         assertThat(block("2026-12-19T15:00:00Z")).isZero();
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "acct-test");
         assertThat(block("2026-12-19T15:00:00Z")).isEqualTo(1);
     }
 

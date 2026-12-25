@@ -61,8 +61,8 @@ abstract class PaymentConnectionBase extends PaymentOnlineBase {
 
     /** Situação gravada: referência, motivo da perda e data, direto do banco. */
     Map<String, Object> stored(UUID unit) {
-        return adminJdbc().queryForMap("select payment_account_reference as ref, payment_lost_reason as reason, payment_status_at as at, payment_connected_by as by "
-                + "from unit_settings where unit_id = ?", unit);
+        return adminJdbc().queryForMap("select a.reference as ref, a.lost_reason as reason, a.status_at as at, a.connected_by as by "
+                + "from unit_settings s left join payment_account a on a.id = s.payment_account_id where s.unit_id = ?", unit);
     }
 
     int audits(Tenant t, String action) {

@@ -41,12 +41,12 @@ class PaymentConnectionRouteIT extends PaymentConnectionBase {
         var t = tenant();
         var admin = new Member(t, Role.ADMINISTRATOR, "Ana Admin", t.unitId());
         for (String reason : new String[] {"DISCONNECTED", "TOKEN_EXPIRED"}) {
-            adminJdbc().update("update unit_settings set payment_account_reference = null, payment_lost_reason = ?, payment_status_at = now() - interval '2 days' where unit_id = ?", reason, t.unitId());
+            br.com.ctcore.db.AccountFixtures.set(t.unitId(), null, reason, "2026-12-01T12:00:00Z");
             assertThat(text(send(MockMvcRequestBuilders.get("/api/v1/units/" + t.unitId()), admin.principal()))).contains("\"paymentAccount\":\"" + reason + "\"");
             assertThat(send(connect(t.unitId()), admin.principal()).getStatus()).isEqualTo(200);
             assertThat(stored(t.unitId())).containsEntry("reason", null);
             assertThat(stored(t.unitId()).get("ref")).isNotNull();
-            assertThat(count("select count(*) from unit_settings where unit_id = ? and payment_status_at = ?", t.unitId(), java.sql.Timestamp.from(NOW))).as("data nova, do relógio fixo").isEqualTo(1);
+            assertThat(count("select count(*) from unit_payment_account where unit_id = ? and status_at = ?", t.unitId(), java.sql.Timestamp.from(NOW))).as("data nova, do relógio fixo").isEqualTo(1);
         }
         assertThat(send(connect(t.unitId()), admin.principal()).getStatus()).as("reconectar conectada").isEqualTo(200);
         assertThat(audits(t, "unit.payment_connected")).isEqualTo(3);

@@ -39,7 +39,8 @@ abstract class BlockBase extends SituationBase {
 
     Tenant connected() {
         Tenant t = tenant();
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test', pix_key = '+5511987654321' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "acct-test");
+        adminJdbc().update("update unit_settings set pix_key = '+5511987654321' where unit_id = ?", t.unitId());
         return t;
     }
 

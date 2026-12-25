@@ -60,12 +60,12 @@ class UnitSettingsIT extends UnitBase {
         assertThat(s.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
         assertThat(fieldNames(s.path("teacherPermissions"))).containsExactlyInAnyOrder("agendaEdit", "studentContacts", "trialClasses", "studentRecord");
         assertThat(s.path("paymentAccount").asText()).isEqualTo("NOT_CONNECTED");
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-secreta-123' where unit_id = ?", a.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(a.unitId(), "conta-secreta-123");
         var response = call(read(a.unitId()), coordinator(a)).getResponse();
         assertThat(body(response).path("settings").path("paymentAccount").asText()).isEqualTo("CONNECTED");
         assertThat(response.getContentAsString()).doesNotContain("conta-secreta-123");
         assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200);
-        assertThat(adminJdbc().queryForObject("select payment_account_reference from unit_settings where unit_id = ?", String.class, a.unitId()))
+        assertThat(adminJdbc().queryForObject("select reference from payment_account where id = (select payment_account_id from unit_settings where unit_id = ?)", String.class, a.unitId()))
                 .isEqualTo("conta-secreta-123");
     }
 

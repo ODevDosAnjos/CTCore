@@ -72,7 +72,7 @@ class ChargeRefundIT extends ChargeActionsBase {
 
     /** Cobrança paga por Pix online: tentativa, aprovação no simulador e o aviso aplicado. */
     private UUID pixPaid(Tenant t, long cents) {
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "acct-test");
         UUID id = charge(t, t.unitId(), student(t), DUE, cents, "OPEN");
         var attempt = attempts.start(t.orgId(), t.unitId(), List.of(id), UUID.randomUUID(), new AuditActor(AuditActor.Type.SYSTEM, null, null), null);
         sim().pay(attempt.providerId(), br.com.ctcore.integration.PaymentMethod.PIX, br.com.ctcore.integration.PaymentStatus.APPROVED);

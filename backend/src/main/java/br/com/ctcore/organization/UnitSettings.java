@@ -46,7 +46,7 @@ public class UnitSettings {
     public record UnitChoice(UUID id, String name, String city, boolean active, PaymentAccount paymentAccount) {}
 
     /** RF-PAG-01 (D2): derivada da referência da conta e do motivo da perda; a referência nunca sai do servidor. */
-    public enum PaymentAccount { NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED }
+    public enum PaymentAccount { NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED, NOT_USED }
 
     /** RN-PAG-04a: meios online ligados na unidade. */
     public record OnlineMethods(boolean pix, boolean creditCard, boolean debitCard, boolean bankSlip) {}
@@ -90,15 +90,16 @@ public class UnitSettings {
     private static final String SELECT = """
             select u.id, u.name, u.postal_code, u.address, u.city, u.latitude, u.longitude, u.phone, u.email,
                    u.cnpj, u.active, s.due_day, s.enrollment_fee_enabled, s.enrollment_fee_cents, s.pix_key,
-                   s.payment_account_reference is not null, s.reminder_before_enabled, s.teacher_permissions, s.directory_enabled,
+                   p.state as payment_state, s.reminder_before_enabled, s.teacher_permissions, s.directory_enabled,
                    s.trial_link_enabled, s.self_registration_link_enabled, u.version, s.reminders_enabled, s.reminders_hour, u.timezone, s.trial_limit, u.legal_name,
                    s.reminder_before_days, s.reminder_due_enabled, s.reminder_after_first_enabled, s.reminder_after_first_days,
                    s.reminder_after_second_enabled, s.reminder_after_second_days,
                    u.about as unit_about, u.instagram as unit_instagram, u.opening_hours::text as unit_hours, u.cover_photo as unit_cover,
                    u.photos as unit_photos, s.portal_class_change_enabled, s.portal_new_modality_enabled, s.portal_plan_change_enabled,
-                   s.payment_lost_reason, s.payment_status_at, s.payment_connected_by, s.online_pix_enabled, s.online_credit_card_enabled,
+                   p.status_at as payment_status_at, p.connected_by as payment_connected_by, s.online_pix_enabled, s.online_credit_card_enabled,
                    s.online_debit_card_enabled, s.online_bank_slip_enabled, s.pix_key_fallback_enabled
             from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id
+            join unit_payment_account p on p.unit_id = u.id
             """;
 
     private final JdbcClient jdbc;
@@ -122,12 +123,12 @@ public class UnitSettings {
     public List<UnitChoice> mine(AccountPrincipal who) {
         requireRole(who);
         List<UnitChoice> all = transactions.execute(() -> jdbc
-                .sql("select u.id, u.name, u.city, u.active, s.payment_account_reference is not null, s.payment_lost_reason "
-                        + "from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id "
+                .sql("select u.id, u.name, u.city, u.active, p.state "
+                        + "from unit u join unit_payment_account p on p.unit_id = u.id "
                         + "where u.organization_id = :org order by u.name, u.id")
                 .param("org", who.organizationId())
                 .query((rs, i) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4),
-                        account(rs.getBoolean(5), rs.getString(6))))
+                        PaymentAccount.valueOf(rs.getString(5))))
                 .list());
         return all.stream().filter(u -> permissions.grant(who, Permission.UNIT_SETTINGS, u.id()) != Access.NONE).toList();
     }
@@ -261,7 +262,7 @@ public class UnitSettings {
 
     private static UnitDetail detail(ResultSet rs, int i) throws SQLException {
         Boolean[] teacher = (Boolean[]) rs.getArray(18).getArray();
-        PaymentAccount account = account(rs.getBoolean(16), rs.getString("payment_lost_reason"));
+        PaymentAccount account = PaymentAccount.valueOf(rs.getString("payment_state"));
         Settings settings = new Settings(rs.getInt(12), rs.getBoolean(13), rs.getLong(14), rs.getString(15),
                 account, rs.getObject("payment_status_at", OffsetDateTime.class), account == PaymentAccount.CONNECTED ? rs.getString("payment_connected_by") : null,
                 reminders(rs),
@@ -282,12 +283,6 @@ public class UnitSettings {
                 rs.getString("unit_about"), rs.getString("unit_instagram"), OpeningHours.parse(rs.getString("unit_hours")),
                 rs.getString("unit_cover") == null ? null : Photo.of(rs.getString("unit_cover")),
                 Arrays.stream((String[]) rs.getArray("unit_photos").getArray()).map(Photo::of).toList());
-    }
-
-    /** D2: referência preenchida é conectada; senão vale o motivo da perda; senão nunca conectada. */
-    private static PaymentAccount account(boolean hasReference, String lostReason) {
-        if (hasReference) return PaymentAccount.CONNECTED;
-        return lostReason == null ? PaymentAccount.NOT_CONNECTED : PaymentAccount.valueOf(lostReason);
     }
 
     private static Reminders reminders(ResultSet rs) throws SQLException {

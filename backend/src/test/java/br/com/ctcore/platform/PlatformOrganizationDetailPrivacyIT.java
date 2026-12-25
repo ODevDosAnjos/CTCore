@@ -36,9 +36,9 @@ class PlatformOrganizationDetailPrivacyIT extends PlatformBase {
         UUID fourteen = healthy("CatorzeDias");
         admin.update("update account_link set last_access_at = '2026-12-02T12:00:00Z' where organization_id = ?", fourteen);
         UUID six = healthy("SeisDias");
-        raw("update unit_settings set payment_account_reference = null, payment_lost_reason = 'DISCONNECTED', payment_status_at = '2026-12-10T12:00:00Z' where organization_id = ?", six);
+        br.com.ctcore.db.AccountFixtures.loseOrganization(six, "DISCONNECTED", "2026-12-10T12:00:00Z");
         UUID seven = healthy("seteDias");
-        raw("update unit_settings set payment_account_reference = null, payment_lost_reason = 'DISCONNECTED', payment_status_at = '2026-12-09T12:00:00Z' where organization_id = ?", seven);
+        br.com.ctcore.db.AccountFixtures.loseOrganization(seven, "DISCONNECTED", "2026-12-09T12:00:00Z");
         long mid = admin.queryForObject("select count(*) from audit_log", Long.class);
 
         assertThat(detail(thirteen).organization().risk().atRisk()).isFalse();

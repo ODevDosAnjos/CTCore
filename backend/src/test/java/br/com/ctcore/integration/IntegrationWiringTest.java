@@ -57,8 +57,8 @@ class IntegrationWiringTest {
             assertThat(c.getBean(MapLocator.class).isEnabled()).isFalse();
             assertThat(c.getBean(UsageMetrics.class).isEnabled()).isFalse();
 
-            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).consult("x"));
-            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).paymentsOf("x"));
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).consult(PaymentGateway.Account.PLATFORM, "x"));
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).paymentsOf(PaymentGateway.Account.PLATFORM, "x"));
             org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).connectAccount(java.util.UUID.randomUUID()));
             org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).refund("x"));
             org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).resolveDispute("x", true));

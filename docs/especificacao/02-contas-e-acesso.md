@@ -100,6 +100,7 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Administradores (Pessoas › Administradores) | ● | — | — |
 | Configurações da unidade | ● | U | — |
 | Configurações da organização | ● | ○ | — |
+| Contas de recebimento e a conta de cada unidade (RN-PAG-01, 01a) | ● | ○ (só a situação, nas unidades dele) | — |
 | Unidades | ● | — | — |
 | Assinatura e faturas | ● | faixa de aviso | — |
 | Auditoria | ● | U | — |

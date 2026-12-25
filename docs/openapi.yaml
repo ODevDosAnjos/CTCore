@@ -2550,7 +2550,7 @@ paths:
     post:
       summary: Aviso (webhook) do provedor de pagamento (RN-PAG-10, RN-PAG-11). Rota pública, sem sessão e sem CSRF; só POST.
       description: |
-        O corpo traz o id do pagamento no provedor: o servidor consulta o provedor, acha a tentativa pela referência externa e decide pela resposta dele, nunca pelo corpo. Responde `200 {}` para aviso aplicado, repetido, sem
+        O corpo traz o id do pagamento no provedor e, na conta de uma academia, o `account`: o servidor consulta o provedor nessa conta, acha a tentativa pela referência externa e decide pela resposta dele, nunca pelo corpo. Responde `200 {}` para aviso aplicado, repetido, sem
         efeito ou de identificador desconhecido (a resposta não revela se a tentativa existe nem de qual organização). Falha ao processar: 500, o aviso fica como `FAILED`,
         abre alerta e a conciliação recupera. A verificação de assinatura é do adaptador real (Sprint 23). Nenhum dado do corpo é devolvido nem registrado além do `id`.
       security: []
@@ -6453,9 +6453,10 @@ components:
     PaymentNoticeRequest:
       type: object
       required: [id]
-      description: Só o campo `id` é lido; qualquer outro campo é ignorado.
+      description: Só os campos `id` e `account` são lidos; qualquer outro campo é ignorado.
       properties:
         id: { type: string, minLength: 1, maxLength: 100, description: Identificador da cobrança no provedor. }
+        account: { type: string, format: uuid, description: 'Conta de recebimento a que o aviso se refere (id interno, no endereço registrado no provedor); ausente, a da plataforma.' }
     PasswordResetRequest:
       type: object
       required: [email]
@@ -9087,7 +9088,7 @@ components:
         paymentAccount: { $ref: '#/components/schemas/PaymentAccountState' }
     PaymentAccountState:
       type: string
-      enum: [NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED]
+      enum: [NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED, NOT_USED]
       description: 'RF-PAG-01: situação da conexão de pagamentos da unidade. Só leitura; a referência da conta nunca é devolvida.'
     PaymentConnection:
       type: object

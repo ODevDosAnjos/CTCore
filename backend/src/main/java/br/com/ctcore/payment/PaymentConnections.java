@@ -57,13 +57,23 @@ public class PaymentConnections {
     public Connection connect(AccountPrincipal who, UUID unitId, String ip) {
         requireFull(who, unitId);
         if (!gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
-        String reference = gateway.connectAccount(unitId);
         return scope.inOrganization(who.organizationId(), () -> {
             String before = state(unitId);
             String name = jdbc.sql("select name from account where id = :id").param("id", who.accountId()).query(String.class).optional().orElse(null);
-            jdbc.sql("update unit_settings set payment_account_reference = :ref, payment_lost_reason = null, payment_status_at = :now, payment_connected_by = :by "
-                    + "where unit_id = :unit and organization_id = :org")
-                    .param("ref", reference).param("now", OffsetDateTime.now(clock)).param("by", name).param("unit", unitId).param("org", who.organizationId()).update();
+            // A conta que a unidade escolheu; sem escolha, uma conta só dela, que não vira padrão.
+            UUID own = jdbc.sql("select payment_account_id from unit_settings where unit_id = :unit").param("unit", unitId)
+                    .query((rs, n) -> Optional.ofNullable(rs.getObject(1, UUID.class))).single().orElse(null);
+            UUID account = own != null ? own : UUID.randomUUID();
+            var params = Map.of("id", account, "org", who.organizationId(), "unit", unitId, "ref", gateway.connectAccount(account), "now", OffsetDateTime.now(clock));
+            if (own == null) {
+                jdbc.sql("insert into payment_account (id, organization_id, nickname, reference, status_at, connected_by) "
+                        + "select :id, :org, left(name, 23) || ' ' || cast(:id as text), :ref, :now, :by from unit where id = :unit")
+                        .params(params).param("by", name).update();
+                jdbc.sql("update unit_settings set payment_account_id = :id, payment_online_disabled = false where unit_id = :unit and organization_id = :org").params(params).update();
+            } else {
+                jdbc.sql("update payment_account set reference = :ref, lost_reason = null, status_at = :now, connected_by = :by where id = :id and organization_id = :org")
+                        .params(params).param("by", name).update();
+            }
             audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "unit.payment_connected", "unit",
                     unitId.toString(), unitId, Map.of("paymentAccount", before), Map.of("paymentAccount", "CONNECTED"), null, ip));
             return read(unitId);
@@ -90,8 +100,8 @@ public class PaymentConnections {
 
     private Optional<String> lose(UUID org, UUID unitId, String reason, String action, AuditActor actor, String ip) {
         Optional<String> unitName = scope.inOrganization(org, () -> {
-            int changed = jdbc.sql("update unit_settings set payment_account_reference = null, payment_lost_reason = :reason, payment_status_at = :now, "
-                    + "payment_connected_by = null where unit_id = :unit and organization_id = :org and payment_account_reference is not null")
+            int changed = jdbc.sql("update payment_account set reference = null, lost_reason = :reason, status_at = :now, connected_by = null "
+                    + "where id = (select account_id from unit_payment_account where unit_id = :unit) and organization_id = :org and reference is not null")
                     .param("reason", reason).param("now", OffsetDateTime.now(clock)).param("unit", unitId).param("org", org).update();
             if (changed == 0) return Optional.<String>empty();
             audit.record(new AuditEntry(actor, action, "unit", unitId.toString(), unitId, Map.of("paymentAccount", "CONNECTED"), Map.of("paymentAccount", reason), null, ip));
@@ -112,12 +122,8 @@ public class PaymentConnections {
     }
 
     private Connection read(UUID unitId) {
-        return jdbc.sql("select payment_account_reference is not null, payment_lost_reason, payment_status_at, payment_connected_by from unit_settings where unit_id = :unit")
-                .param("unit", unitId).query((rs, n) -> {
-                    boolean connected = rs.getBoolean(1);
-                    String reason = rs.getString(2);
-                    return new Connection(connected ? "CONNECTED" : reason == null ? "NOT_CONNECTED" : reason.equals("DISCONNECTED") ? "DISCONNECTED" : "TOKEN_EXPIRED",
-                            rs.getObject(3, OffsetDateTime.class), connected ? rs.getString(4) : null);
-                }).single();
+        return jdbc.sql("select state, status_at, connected_by from unit_payment_account where unit_id = :unit").param("unit", unitId)
+                .query((rs, n) -> new Connection(rs.getString(1), rs.getObject(2, OffsetDateTime.class), "CONNECTED".equals(rs.getString(1)) ? rs.getString(3) : null))
+                .single();
     }
 }
