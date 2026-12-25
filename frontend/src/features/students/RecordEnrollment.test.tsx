@@ -87,7 +87,7 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
   });
 
   it("issue 110 CA8: o cartão Situação do aluno mostra só as ações possíveis", () => {
-    const card = () => screen.queryByRole("heading", { name: "Situação do aluno" });
+    const card = () => screen.queryByRole("heading", { name: "Situação do Aluno" });
     const names = () => ["Inativar", "Reativar", "Cancelar Cobranças Acumuladas"].filter((n) => screen.queryByRole("button", { name: n }));
     const active = show(result("ready", enrollmentOf([modalityRow()])));
     expect(names()).toEqual(["Inativar"]);

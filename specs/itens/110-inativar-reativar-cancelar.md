@@ -1,7 +1,7 @@
 # 110 — Inativar, reativar e cancelar cobranças acumuladas
 
 Origem: issue #110 (RF-INA-02, com RN-INA-06 e 07; ação em lote do comentário vindo da #799). Branch: `item/110-inativar-reativar-cancelar`.
-Tempos: especificar 3 · construir 42 (1 correção) · verificar 48 (regressão 43; 2 rodadas) · entregar 4
+Tempos: especificar 3 · construir 57 (2 correções) · verificar 86 (regressão 78; 3 rodadas) · entregar 4
 
 ## 1. Objetivo
 
@@ -121,6 +121,14 @@ Arquivos contáveis (código, testes, i18n, contrato e especificação): 33
 Testes do item: `lint`, `typecheck`, `test:estrutura` (973) → passaram.
 Referências visuais: regeradas com `--update-snapshots` `ficha-aluno-(matricula|situacao|inativar|reativar|cancelar-acumuladas)` e `alunos-selecao` (28 casos passaram).
 
+### Correção da entrega
+Causa: produto. CI do PR #1110 reprovou `frontend` (`textos.test.ts`) e `visual (2/2)` (10 casos de 570).
+CI pegou o que o local não pegou: a régua de textos R9 (`src/i18n/textos.test.ts`, fora do `vitest related`) e o visual das janelas abertas sobre a aba Matrícula.
+- título "Situação do aluno" fora da regra M1 — arquivos: `pt-BR.json` ("Situação do Aluno"), `RecordEnrollment.test.tsx` — prova: `vitest run src/i18n src/features/students` → 364 passaram
+- janelas `aluno-encerrar-modalidade`, `aluno-trocar-turma`, `aluno-trocar-plano` e `aluno-transferir-modalidade`: o cartão novo aparece no fundo, na aba Matrícula (tela listada na especificação); imagens conferidas, a janela não mudou — arquivos: referências — prova: `test:visual:docker -- --update-snapshots` nesses casos e em `ficha-aluno-(matricula|situacao|inativar|reativar|cancelar-acumuladas)` → 36 passaram
+Testes do item: `lint`, `typecheck`, `test:estrutura` (973) → passaram.
+Referências visuais: 24 arquivos regerados (`aluno-encerrar-modalidade` 1440, `aluno-trocar-turma` 1440, `aluno-trocar-plano` 1440 e 390, `aluno-transferir-modalidade` 1440, `ficha-aluno-*` acima; os dois temas).
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 24/12/2026, estado 9fcfdef610959ffcbda5301a72ea0fd6c332a707
@@ -179,6 +187,30 @@ Comandos:
 Instáveis: nenhum.
 
 Achados: nenhum obrigatório. As quatro sugestões da rodada 1 continuam (testes do "Inativar" desabilitado e sem permissão; caso próprio do mês corrente e do aviso de 5 dias; "Modalidade inativada/reativada." no singular; `useStudentCharges` com `size=100`).
+
+### Rodada 3 — OK — 24/12/2026, estado 72da97e823e81f8937c02ce303e1b06d2adb91ea
+
+Lido só o que mudou desde o estado fb820908 (correção da entrega): o título "Situação do Aluno" (`pt-BR.json` e o teste) e 24 referências visuais. A `dev` não avançou desde o merge na branch.
+
+- `textos.test.ts` (reprovou no job `frontend` do CI): verde em `src/i18n`.
+- Os 10 casos `aluno-(encerrar|transferir|trocar)` do job `visual (2/2)`: passam com as referências novas; imagens conferidas (`trocar-plano` 390 e `trocar-turma` 1440), muda o cartão no fundo da aba Matrícula, tela listada na especificação.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA7 | PASSOU | mantido da rodada 2; IT repetidos e verdes |
+| CA8 | PASSOU | `RecordEnrollment.test.tsx`, e2e `ficha` (360 px, axe), visual |
+| CA9 | PASSOU | mantido da rodada 2; `StudentsPage.test.tsx` verde |
+
+Comandos:
+- front: `lint`, `typecheck`, `build`, `test:estrutura` passaram; `vitest run src/i18n src/features/students` 37 arquivos, 364 testes; `vitest related` (arquivos de `features/students`) 138 arquivos, 2036 de 2037 testes (ver "Instáveis")
+- back: `mvnw test` 244 testes; `-Dit.test=ManualDeactivationIT,ManualReactivationIT,ReactivationIT,OverdueBlockJobIT,BlockWarningIT` 24 testes
+- `npm run e2e:full -- ficha alunos` 21 passaram
+- `npm run test:visual:docker -- -g "ficha-aluno|alunos-selecao|aluno-(encerrar|transferir|trocar)" --workers=2` 88 passaram, sem atualizar
+- `bash infra/scripts/numeracao.sh` passou
+
+Instáveis: `PortalStates.test.tsx` > "/conta?aba=meus-dados > sem permissão no 403, sem dado da resposta" falhou 1 vez no `vitest related` (máquina carregada) e passou nas 3 execuções do arquivo sozinho (30 de 30). Fora do item (portal).
+
+Achados: nenhum obrigatório. Continuam as quatro sugestões da rodada 1.
 
 ## Entrega
 
