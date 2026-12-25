@@ -12,7 +12,7 @@ Precisa do Node 24 e do npm. Rode os comandos de dentro de `frontend/`.
 | Lint (inclui a regra de texto literal) | `npm run lint` |
 | Conferir tipos | `npm run typecheck` |
 | Testes | `npm test` |
-| Testes de estrutura (padrões de rota, tela e componente; menos de 1 min) | `npm run test:estrutura` |
+| Testes de estrutura (padrões de rota, tela e componente, régua de textos e tom das situações; menos de 1 min) | `npm run test:estrutura` |
 | Testes com cobertura (falha abaixo de 80% de linhas; 100% em `src/features/{billing,payments,subscription,deactivation}`) | `npm run test:cov` |
 | Ponta a ponta, só `@critical` (Playwright; 1ª vez: `npx playwright install chromium`) | `npm run e2e` |
 | Porta do e2e fora do CI: `E2E_PORT=<porta> npm run e2e`; sem ela, 5200 a 5299 derivada da pasta (no CI, 5173) | `npm run e2e` |
