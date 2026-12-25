@@ -3563,6 +3563,7 @@
       "notices": "Avisos e Novidades",
       "suggestions": "Sugestões",
       "coupons": "Cupons",
+      "prices": "Preços",
       "catalog": "Catálogo",
       "team": "Equipe"
     },
@@ -4109,6 +4110,41 @@
           "DIVERGENCE": "{{name}}: divergência da conciliação em aberto",
           "WEBHOOK_FAILURE": "{{name}}: falha de webhook em aberto"
         }
+      }
+    },
+    "prices": {
+      "title": "Plataforma › Preços",
+      "new": "Programar novo preço",
+      "current": "Em Vigor",
+      "scheduled": "Programado",
+      "none": "Nenhum preço programado.",
+      "launch": "Preço de lançamento",
+      "base": "Base",
+      "seat": "Vaga de Administrador",
+      "effectiveFrom": "Início",
+      "effectiveFromHint": "A partir de 30 dias de hoje.",
+      "announced": "Aviso enviado em {{date}}.",
+      "newTitle": "Programar Novo Preço",
+      "notice": "Ao programar, os Coordenadores de cada organização com assinatura são avisados no sistema e por e-mail.",
+      "submit": "Programar",
+      "close": "Fechar",
+      "scheduledDone": "Preço programado.",
+      "cancel": {
+        "action": "Cancelar preço programado",
+        "title": "Cancelar o Preço Programado?",
+        "summary": "O preço que começaria em {{date}} deixa de valer, o atual continua e os Coordenadores são avisados.",
+        "no": "Não",
+        "confirm": "Sim, Cancelar",
+        "done": "Preço programado cancelado."
+      },
+      "errors": {
+        "baseCents": "Informe o valor da base, de R$ 0,01 a R$ 10.000,00.",
+        "seatCents": "Informe o valor da vaga, até R$ 10.000,00.",
+        "effectiveFrom": "Escolha uma data a 30 dias ou mais de hoje.",
+        "notFound": "Este preço programado não existe mais.",
+        "forbidden": "Você não tem permissão para esta ação.",
+        "conflict": "Já há um preço programado, ou ele já começou a valer. Atualize a página.",
+        "generic": "Não foi possível salvar. Tente de novo."
       }
     },
     "coupons": {
@@ -6282,6 +6318,10 @@
       "SUBSCRIPTION_PRICE_CHANGE": {
         "title": "Reajuste da Assinatura",
         "text": "O preço da assinatura do CTCore vai mudar."
+      },
+      "SUBSCRIPTION_PRICE_CANCELED": {
+        "title": "Reajuste Cancelado",
+        "text": "O reajuste anunciado da assinatura do CTCore foi cancelado."
       },
       "PLATFORM_NOTICE": {
         "title": "Aviso da Plataforma",
