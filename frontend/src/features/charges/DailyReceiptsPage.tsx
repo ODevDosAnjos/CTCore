@@ -164,7 +164,11 @@ function Content() {
 
   const shown = data && meio && data.byMethod.some((m) => keyOf(m.method) === meio) ? onlyMethod(data, meio) : data;
   let body;
-  if (!unitId) body = <EmptyState variant="card" title={t("charges.daily.pickUnit")} text={t("charges.daily.pickUnitText")} />;
+  // Sem as unidades ao alcance não há o que escolher (issue 1096).
+  if (scope.status === "loading") body = <LoadingState variant="card" />;
+  else if (scope.status === "forbidden") body = <ForbiddenState variant="card" />;
+  else if (scope.status === "error") body = <ErrorState variant="card" onRetry={scope.retry} secondary={<SupportLink />} />;
+  else if (!unitId) body = <EmptyState variant="card" title={t("charges.daily.pickUnit")} text={t("charges.daily.pickUnitText")} />;
   else if (refused) body = null;
   else if (status === "loading" || status === "idle") body = <LoadingState variant="card" />;
   else if (status === "forbidden") body = <ForbiddenState variant="card" />;
