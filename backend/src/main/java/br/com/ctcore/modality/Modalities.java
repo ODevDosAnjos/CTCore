@@ -30,8 +30,8 @@ import org.springframework.stereotype.Service;
 /** RF-MOD-01 (RN-MOD-01..04, RN-MOD-06): catálogo global, ativação por organização e pedidos de modalidade nova. */
 @Service
 public class Modalities {
-    static final int MIN_NAME = 2;
-    static final int MAX_NAME = 60;
+    public static final int MIN_NAME = 2;
+    public static final int MAX_NAME = 60;
     static final int MAX_NOTE = 300;
 
     public record Item(UUID id, String name, boolean active, boolean canManage, boolean graduationEnabled, int levelCount,
