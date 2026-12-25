@@ -93,6 +93,8 @@ export const casos: Caso[] = [
   { nome: "plataforma-avisos-novo", rota: "/plataforma/avisos", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Novo aviso" }] }, // issue 142: janela Novo aviso
   { nome: "plataforma-cupons", rota: "/plataforma/cupons", perfil: "plataforma@exemplo.com" }, // issue 1011 (RF-PNL-12): cupons da plataforma
   { nome: "plataforma-cupons-novo", rota: "/plataforma/cupons", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Novo cupom" }] }, // issue 1011: janela Novo cupom
+  { nome: "plataforma-precos", rota: "/plataforma/precos", perfil: "plataforma@exemplo.com" }, // issue 140 (RF-PNL-06): preços da assinatura
+  { nome: "plataforma-precos-novo", rota: "/plataforma/precos", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Programar novo preço" }] }, // issue 140: janela Programar Novo Preço
   { nome: "plataforma-catalogo", rota: "/plataforma/catalogo", perfil: "plataforma@exemplo.com", fullPage: true }, // issue 139 (RF-PNL-05): catálogo de modalidades e pedidos
   { nome: "plataforma-catalogo-graduacao", rota: "/plataforma/catalogo", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Editar graduação de Jiu-Jitsu" }] }, // issue 139: graduação padrão
   { nome: "plataforma-equipe", rota: "/plataforma/equipe", perfil: "plataforma@exemplo.com" }, // issue 145 (RF-PNL-11): equipe da plataforma

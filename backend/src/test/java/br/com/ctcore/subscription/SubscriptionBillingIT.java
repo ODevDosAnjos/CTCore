@@ -219,8 +219,9 @@ class SubscriptionBillingIT extends SubscriptionBase {
     void priceChange() {
         var t = opened();
         coordinator(t);
-        assertThatThrownBy(() -> prices.schedule(20000, 6000, LocalDate.parse("2026-07-14"))).isInstanceOf(RuntimeException.class);
-        prices.schedule(20000, 6000, LocalDate.parse("2026-07-15"));
+        var owner = new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.PLATFORM_OWNER, null, "OWNER");
+        assertThatThrownBy(() -> prices.schedule(owner, 20000L, 6000L, LocalDate.parse("2026-07-14"))).isInstanceOf(RuntimeException.class);
+        prices.schedule(owner, 20000L, 6000L, LocalDate.parse("2026-07-15"));
         assertThat(count("select count(*) from notification where organization_id = ? and type = 'SUBSCRIPTION_PRICE_CHANGE'", t.orgId())).isEqualTo(1);
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'subscription.price_scheduled'", t.orgId())).isEqualTo(1);
         assertThat(create(t, "2026-07-01", "2026-08-01", 1).totalCents()).isEqualTo(20000L);
