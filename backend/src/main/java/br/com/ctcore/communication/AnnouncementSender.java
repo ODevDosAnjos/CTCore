@@ -29,8 +29,11 @@ public class AnnouncementSender {
 
     private record Row(Destination destination, String title, String body, boolean byEmail) {}
 
-    /** Número de destinatários, ou -1 se outra execução já enviou. */
+    /** Número de destinatários, ou -1 se não há o que enviar em {@code now}: já saiu, foi cancelado ou a edição o adiou. */
     public int dispatch(UUID org, UUID id, OffsetDateTime now) {
+        // Trava antes, em instrução própria: se uma edição (issue 375) estiver no meio, a leitura abaixo já vê o conteúdo e o horário novos.
+        if (jdbc.sql("select 1 from announcement where organization_id = :org and id = :id and sent_at is null and scheduled_for <= :now for update")
+                .param("org", org).param("id", id).param("now", now).query(Integer.class).optional().isEmpty()) return -1;
         Row row = jdbc.sql("select target_kind, class_id, modality_id, unit_id, title, body, 'EMAIL' = any(channels), "
                 + "array(select class_id from announcement_class c where c.organization_id = a.organization_id and c.announcement_id = a.id), "
                 + "array(select student_id from announcement_student s where s.organization_id = a.organization_id and s.announcement_id = a.id) "

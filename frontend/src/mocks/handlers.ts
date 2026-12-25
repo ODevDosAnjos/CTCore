@@ -2886,6 +2886,10 @@ const announcementChannelsBad = (b: AnnouncementBody) => {
   if (!Array.isArray(list) || list.some((c) => !["PORTAL", "EMAIL"].includes(c as string))) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "channels", message: "canal inválido" }]);
   return null;
 };
+const announcementPreview = (recipients: number, b: AnnouncementBody) => {
+  const guardians = Math.floor(recipients / 4);
+  return { recipients, students: recipients, adults: recipients - guardians, guardians, portal: recipients, email: Math.max(recipients - 2, 0), channels: announcementChannels(b) };
+};
 const announcementTarget = (b: AnnouncementBody) => {
   const role = activeRole();
   const manager = role === "COORDINATOR" || role === "ADMINISTRATOR";
@@ -2931,6 +2935,36 @@ const announcementTarget = (b: AnnouncementBody) => {
     default:
       return bad("targetKind", "destino inválido");
   }
+};
+// Validações comuns ao POST e ao PUT do comunicado; devolve a resposta de erro ou os valores prontos.
+const announcementCheck = (body: AnnouncementBody) => {
+  const fieldBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
+  const channelsBad = announcementChannelsBad(body);
+  if (channelsBad) return channelsBad;
+  if (typeof body.type !== "string" || !ANNOUNCEMENT_TYPES.includes(body.type)) return fieldBad("type", "tipo de comunicado inválido");
+  const title = (body.title ?? "").trim();
+  if (title.length < 1 || title.length > 120) return fieldBad("title", "de 1 a 120 caracteres");
+  const text = body.body ?? "";
+  if (text.trim().length < 1 || text.length > 2000) return fieldBad("body", "de 1 a 2000 caracteres");
+  if (/\]\((?!https?:\/\/)[^)]*\)/i.test(text)) return fieldBad("body", "só links http ou https");
+  if (body.pinnedUntil && (!ANNOUNCEMENT_DAY.test(body.pinnedUntil) || body.pinnedUntil < isoDay(new Date()))) return fieldBad("pinnedUntil", "hoje ou depois");
+  let when = new Date();
+  if (body.sendAt) {
+    when = new Date(body.sendAt);
+    if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) return fieldBad("sendAt", "precisa ser no futuro");
+  }
+  // RNF-53 (issue 658, D2): o agendado sai até o início do fato (a aula ou o primeiro dia sem aula), no fuso de São Paulo.
+  if (body.aboutDate && !ANNOUNCEMENT_DAY.test(body.aboutDate)) return fieldBad("aboutDate", "use AAAA-MM-DD");
+  if (body.aboutTime && (!/^\d{2}:\d{2}$/.test(body.aboutTime) || !body.aboutDate)) return fieldBad("aboutTime", "use HH:MM, com aboutDate");
+  if (body.sendAt) {
+    const day = body.noClassDayId ? mockNoClassDays.find((d) => d.id === body.noClassDayId)?.startsOn : undefined;
+    const starts = [body.aboutDate && `${body.aboutDate}T${body.aboutTime ?? "00:00"}:00-03:00`, day && `${day}T00:00:00-03:00`].filter(Boolean).map((s) => Date.parse(s as string));
+    if (starts.some((s) => when.getTime() > s)) return fieldBad("sendAt", "precisa ser antes do início do fato");
+  }
+  if (body.imageName?.trim()) return fieldBad("imageName", "comunicado não tem imagem");
+  const target = announcementTarget(body);
+  if (target instanceof Response) return target;
+  return { when, title, target };
 };
 // Notificações (RF-NOT-01, #84), em memória: uma lista do vínculo ativo. Professor recebe lista vazia; Aluno e Responsável, 403; só o Coordenador muda "receber tudo".
 type MockNotification = { id: string; unitId: string | null; type: string; createdAt: string; readAt: string | null; refType: string; refId: string; params: Record<string, unknown> };
@@ -7709,6 +7743,35 @@ export const routes: Route[] = [
     },
   },
   {
+    // RN-COM-06 (issue 375): edita o agendado. O simulado não guarda corpo, canais nem o vínculo com o dia sem aula.
+    method: "put",
+    path: "/announcements/{id}",
+    resolver: async ({ request, params }) => {
+      const denied = announcementAccess();
+      if (denied) return denied;
+      const body = (await request.json()) as AnnouncementBody;
+      const fieldBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
+      if (body.noClassDayId) return fieldBad("noClassDayId", "o comunicado de dia sem aula se altera na agenda");
+      if (!body.sendAt) return fieldBad("sendAt", "obrigatório");
+      const found = mockAnnouncements.find((a) => a.id === params.id);
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (!announcementInReach(found)) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (!found.scheduled) return error(409, "ANNOUNCEMENT_ALREADY_SENT", "Este comunicado já foi enviado e não pode ser editado.");
+      const checked = announcementCheck(body);
+      if (checked instanceof Response) return checked;
+      const { when, title, target } = checked;
+      const date = when.toISOString();
+      const day = announcementDay({ date } as MockAnnouncement);
+      const moved = found.unitId !== target.unitId || announcementDay(found) !== day;
+      if (moved && mockAnnouncements.filter((a) => a.unitId === target.unitId && announcementDay(a) === day).length >= ANNOUNCEMENT_LIMIT) {
+        return error(409, "ANNOUNCEMENT_DAILY_LIMIT", "Esta unidade já atingiu o limite de 20 comunicados por dia.");
+      }
+      const next: MockAnnouncement = { ...found, date, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type!, title, pinnedUntil: body.pinnedUntil || null };
+      mockAnnouncements = mockAnnouncements.map((a) => (a.id === found.id ? next : a));
+      return HttpResponse.json(announcementPreview(target.recipients, body));
+    },
+  },
+  {
     // RF-COM-01 (#81): cancela o agendado. Enviado: 409; Administrador só na unidade dele; Professor só o que ele agendou; id desconhecido: 404.
     method: "delete",
     path: "/announcements/{id}",
@@ -7778,9 +7841,7 @@ export const routes: Route[] = [
       if (bad) return bad;
       const target = announcementTarget(body);
       if (target instanceof Response) return target;
-      const channels = announcementChannels(body);
-      const guardians = Math.floor(target.recipients / 4);
-      return HttpResponse.json({ recipients: target.recipients, students: target.recipients, adults: target.recipients - guardians, guardians, portal: target.recipients, email: Math.max(target.recipients - 2, 0), channels });
+      return HttpResponse.json(announcementPreview(target.recipients, body));
     },
   },
   {
@@ -7791,32 +7852,9 @@ export const routes: Route[] = [
       const denied = announcementAccess();
       if (denied) return denied;
       const body = (await request.json()) as AnnouncementBody;
-      const fieldBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
-      const channelsBad = announcementChannelsBad(body);
-      if (channelsBad) return channelsBad;
-      if (typeof body.type !== "string" || !ANNOUNCEMENT_TYPES.includes(body.type)) return fieldBad("type", "tipo de comunicado inválido");
-      const title = (body.title ?? "").trim();
-      if (title.length < 1 || title.length > 120) return fieldBad("title", "de 1 a 120 caracteres");
-      const text = body.body ?? "";
-      if (text.trim().length < 1 || text.length > 2000) return fieldBad("body", "de 1 a 2000 caracteres");
-      if (/\]\((?!https?:\/\/)[^)]*\)/i.test(text)) return fieldBad("body", "só links http ou https");
-      if (body.pinnedUntil && (!ANNOUNCEMENT_DAY.test(body.pinnedUntil) || body.pinnedUntil < isoDay(new Date()))) return fieldBad("pinnedUntil", "hoje ou depois");
-      let when = new Date();
-      if (body.sendAt) {
-        when = new Date(body.sendAt);
-        if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) return fieldBad("sendAt", "precisa ser no futuro");
-      }
-      // RNF-53 (issue 658, D2): o agendado sai até o início do fato (a aula ou o primeiro dia sem aula), no fuso de São Paulo.
-      if (body.aboutDate && !ANNOUNCEMENT_DAY.test(body.aboutDate)) return fieldBad("aboutDate", "use AAAA-MM-DD");
-      if (body.aboutTime && (!/^\d{2}:\d{2}$/.test(body.aboutTime) || !body.aboutDate)) return fieldBad("aboutTime", "use HH:MM, com aboutDate");
-      if (body.sendAt) {
-        const day = body.noClassDayId ? mockNoClassDays.find((d) => d.id === body.noClassDayId)?.startsOn : undefined;
-        const starts = [body.aboutDate && `${body.aboutDate}T${body.aboutTime ?? "00:00"}:00-03:00`, day && `${day}T00:00:00-03:00`].filter(Boolean).map((s) => Date.parse(s as string));
-        if (starts.some((s) => when.getTime() > s)) return fieldBad("sendAt", "precisa ser antes do início do fato");
-      }
-      if (body.imageName?.trim()) return fieldBad("imageName", "comunicado não tem imagem");
-      const target = announcementTarget(body);
-      if (target instanceof Response) return target;
+      const checked = announcementCheck(body);
+      if (checked instanceof Response) return checked;
+      const { when, title, target } = checked;
       const iso = when.toISOString();
       const day = announcementDay({ date: iso } as MockAnnouncement);
       if (mockAnnouncements.filter((a) => a.unitId === target.unitId && announcementDay(a) === day).length >= 20) {
@@ -7824,7 +7862,7 @@ export const routes: Route[] = [
       }
       const scheduled = !!body.sendAt;
       const created: MockAnnouncement = {
-        id: crypto.randomUUID(), date: iso, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type, title,
+        id: crypto.randomUUID(), date: iso, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type!, title,
         author: current.account.name, authorId: current.account.id, scheduled, recipients: target.recipients, reads: 0, pinnedUntil: body.pinnedUntil || null,
       };
       mockAnnouncements = [...mockAnnouncements, created];

@@ -1838,6 +1838,30 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /announcements/{id}:
+    put:
+      summary: Edita um comunicado agendado (RF-COM-02, RN-COM-06). Coordenador e Administrador; o Professor não edita (403).
+      description: |
+        Substitui o comunicado ainda não enviado: o corpo é o mesmo do `POST /announcements`, com as mesmas validações (inclusive RNF-53). `type` e `sendAt` são
+        obrigatórios (a edição não envia na hora), `pinnedUntil` ausente tira a fixação e `noClassDayId` é recusado (400). O autor é mantido. A resposta é a prévia
+        de destinatários do destino e dos canais novos (RN-COM-09). Quem edita precisa alcançar o destino antigo e o novo: Coordenador tudo; Administrador só as
+        unidades dele. Comunicado enviado: 409 `ANNOUNCEMENT_ALREADY_SENT`; comunicado de dia sem aula (altera-se na agenda): 409 `CONFLICT` no campo
+        `noClassDayId`. Mudar o dia do envio ou a unidade confere o limite de 20 por dia (409 `ANNOUNCEMENT_DAILY_LIMIT`). Comunicado ou destino de outra
+        organização ou inexistente: 404. Grava `announcement.update` na auditoria com título, tipo, destino, canais e horário antes e depois, sem o texto do corpo.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementDraft' } } }
+      responses:
+        '200':
+          description: Comunicado alterado; prévia recalculada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementPreview' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       summary: Cancela um comunicado agendado (RF-COM-01, RN-COM-06).
       description: |
@@ -9377,7 +9401,7 @@ components:
     AnnouncementDraft:
       type: object
       required: [targetKind]
-      description: Entrada de `POST /announcements/preview` e de `POST /announcements`. A prévia lê só o destino e os canais.
+      description: Entrada de `POST /announcements/preview`, de `POST /announcements` e de `PUT /announcements/{id}`. A prévia lê só o destino e os canais.
       properties:
         targetKind: { type: string, enum: [CLASS, MODALITY, UNIT, ORGANIZATION, STUDENTS] }
         studentIds: { type: array, items: { type: string, format: uuid }, minItems: 1, maxItems: 100, uniqueItems: true, description: Obrigatório em `STUDENTS`. }
