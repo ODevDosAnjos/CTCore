@@ -188,6 +188,10 @@ public class InviteService {
     }
 
     private UUID linkFor(UUID organizationId, UUID accountId, Role role, Set<UUID> units) {
+        // RN-PNL-10: conta ativa na equipe da plataforma não ganha vínculo; a recusa é a da conta desativada, sem revelar o motivo.
+        if (new PlatformStaff(jdbc).role(accountId).isPresent()) {
+            throw new AccessDeniedException("Account is deactivated");
+        }
         Optional<Map.Entry<UUID, String>> existing = jdbc.sql("select id, status from account_link where account_id = :a and organization_id = :o and role = :r")
                 .param("a", accountId).param("o", organizationId).param("r", role.name())
                 .query((rs, n) -> Map.entry(rs.getObject("id", UUID.class), rs.getString("status"))).optional();
