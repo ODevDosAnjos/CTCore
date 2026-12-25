@@ -6,7 +6,7 @@ import { FormBlock, FormCard, FormPage } from "@/components/forms/FormPage";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { listSearch } from "@/components/query/useListTo";
 import { ReasonSelect } from "@/components/ReasonSelect";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { BackAction, EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -71,11 +71,11 @@ export function RenegotiatePage() {
       <PageHeader title={t(`${k}title`)} />
       {status === "loading" && <LoadingState />}
       {status === "forbidden" && <ForbiddenState />}
-      {status === "notFound" && <EmptyState title={t("charges.panel.notFound")} text={t("charges.panel.notFoundText")} />}
+      {status === "notFound" && <EmptyState title={t("charges.panel.notFound")} text={t("charges.panel.notFoundText")} action={<BackAction to={{ pathname: "/cobrancas", search: query }} label={t("states.backToList")} />} />}
       {status === "error" && <ErrorState onRetry={reload} />}
       {status === "ready" &&
         data &&
-        (data.actions.renegotiate ? <Form charge={data.charge} onClose={back} /> : <EmptyState title={t(`${k}notAllowed`)} text={t(`${k}notAllowedText`)} />)}
+        (data.actions.renegotiate ? <Form charge={data.charge} onClose={back} /> : <EmptyState title={t(`${k}notAllowed`)} text={t(`${k}notAllowedText`)} action={<BackAction to={from ?? hrefOf("chargePanel", { id })} label={t("common.back")} />} />)}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { DeactivateUserDialog } from "./DeactivateUserDialog";
 import { InviteUserDialog } from "./InviteUserDialog";
 import { resendInvite, useUsers, type StaffUser } from "./useUsers";
+import { ActionError } from "@/components/errors/ActionError";
 
 const list = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" });
 
@@ -62,8 +63,8 @@ function Content() {
     try {
       await resendInvite(u.linkId);
       toast.success(t("administrators.resendDone"));
-    } catch {
-      toast.error(t("administrators.resendError"));
+    } catch (e) {
+      toast.error(<ActionError plain error={e} />);
     }
   }
 

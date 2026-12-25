@@ -267,7 +267,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(resent).toBe(1);
     server.use(http.post("/api/v1/teachers/t1/access/resend", () => HttpResponse.json({ code: "TOO_MANY_REQUESTS" }, { status: 429 })));
     await pick(user, "Reenviar Convite");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Não foi possível reenviar/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Muitas tentativas/);
   });
 
   it("CA9: carregando, erro com Tentar de novo, sem permissão e professor não encontrado", async () => {

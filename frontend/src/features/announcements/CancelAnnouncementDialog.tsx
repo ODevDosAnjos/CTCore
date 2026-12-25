@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api";
 import { formatDate, formatTime } from "@/lib/format";
 import type { AnnouncementItem } from "./types";
 import { cancelAnnouncement } from "./useAnnouncements";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RN-COM-06: confirma o cancelamento do agendado. O erro do servidor (enviado, já apagado, sem permissão) aparece na janela;
 // o 409 não tira a linha da lista, e o 404 recarrega (a linha já não existe).
@@ -16,7 +17,7 @@ export function CancelAnnouncementDialog({ announcement, onClose, onDone }: { an
   const { t } = useTranslation();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ReactNode>("");
 
   async function confirm() {
     if (busy) return;
@@ -34,7 +35,7 @@ export function CancelAnnouncementDialog({ announcement, onClose, onDone }: { an
         onClose();
         return;
       }
-      setError(t(status === 409 ? "announcements.cancel.sent" : status === 403 ? "announcements.cancel.forbidden" : "announcements.cancel.error"));
+      setError(status === 409 ? t("announcements.cancel.sent") : status === 403 ? t("announcements.cancel.forbidden") : <ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

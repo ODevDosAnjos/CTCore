@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { ApiError } from "@/lib/api";
 import { fetchAccessRemoval, removeTeacherAccess, type AccessRemoval, type TeacherDetail } from "./useTeachers";
+import { ActionError } from "@/components/errors/ActionError";
 
 const KNOWN = ["FORBIDDEN", "CONFLICT", "NOT_FOUND"];
 
@@ -20,7 +21,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
   const { t } = useTranslation();
   const [tick, setTick] = useState(0);
   const [loaded, setLoaded] = useState<Loaded>();
-  const [form, setForm] = useState<string>();
+  const [form, setForm] = useState<ReactNode>();
 
   useEffect(() => {
     let alive = true;
@@ -41,7 +42,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
     try {
       await removeTeacherAccess(teacher.id);
     } catch (e) {
-      setForm(t(`teachers.panel.removeAccess.errors.${e instanceof ApiError && KNOWN.includes(e.code) ? e.code : "generic"}`));
+      setForm(e instanceof ApiError && KNOWN.includes(e.code) ? t(`teachers.panel.removeAccess.errors.${e.code}`) : <ActionError plain error={e} />);
       throw e; // a janela segue aberta
     }
     onDone();

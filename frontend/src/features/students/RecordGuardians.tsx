@@ -11,10 +11,11 @@ import { api, ApiError } from "@/lib/api";
 import { CopyInviteLink } from "./CopyInviteLink";
 import { GuardianLinkDialog } from "./GuardianLinkDialog";
 import type { StudentRecord, StudentRecordGuardian } from "./types";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RN-RSP-02, RN-RSP-05: lista os responsáveis e usa as rotas de #54. Recusa do servidor aparece aqui, sem fechar o painel; ao concluir, a ficha é recarregada.
 export function RecordGuardians({ record, onChanged, canManage = false }: { record: StudentRecord; onChanged: () => void; canManage?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const k = "students.record.guardians.";
   const toast = useToast();
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
       onChanged();
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "generic";
-      toast.error(t(`${k}errors.${code}`, { defaultValue: t(`${k}errors.generic`) }));
+      toast.error(i18n.exists(`${k}errors.${code}`) ? t(`${k}errors.${code}`) : <ActionError plain error={e} />);
     } finally {
       setBusyKey(null);
     }

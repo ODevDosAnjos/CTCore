@@ -435,7 +435,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(dlg.getByRole("button", { name: /^Registrar pagamento$/i })).toBeEnabled();
     server.use(http.post("/api/v1/charges/:id/payments", () => HttpResponse.json({ code: "INTERNAL_ERROR", message: "x", changed: false, fields: [], traceId: "t" }, { status: 500 })));
     await user.click(dlg.getByRole("button", { name: /^Registrar pagamento$/i }));
-    expect(await screen.findByText(/Não foi possível registrar o pagamento/)).toBeInTheDocument();
+    expect(await screen.findByText(/nada foi salvo/)).toBeInTheDocument();
   });
 
   it("CA28: sem COLLECTIONS completo a etapa 5 mostra a mensagem e nenhum botão de pagamento", async () => {

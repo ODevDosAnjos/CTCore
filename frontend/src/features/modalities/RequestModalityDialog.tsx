@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { Input, Textarea } from "@/components/ui/field";
+import { ActionError } from "@/components/errors/ActionError";
 
 const MIN_NAME = 2;
 const MAX_NAME = 60;
@@ -19,14 +20,14 @@ export function RequestModalityDialog({
   onClose: () => void;
   onSend: (name: string, note: string) => Promise<unknown>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<{
     field: "name" | "note";
-    message: string;
+    message: ReactNode;
   }>();
 
   const trimmed = name.trim();
@@ -64,12 +65,8 @@ export function RequestModalityDialog({
       close();
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
-      const message =
-        status === 409
-          ? t(`modalities.dialog.conflict.${(e as ApiError).code}`, {
-              defaultValue: t("modalities.dialog.error"),
-            })
-          : t("modalities.dialog.error");
+      const key = `modalities.dialog.conflict.${status === 409 ? (e as ApiError).code : ""}`;
+      const message = status === 409 && i18n.exists(key) ? t(key) : <ActionError plain error={e} />;
       setServerError({ field: "name", message });
     } finally {
       setBusy(false);

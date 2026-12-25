@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { deactivateClass, type ClassDetail } from "./useClasses";
 import { Banner } from "@/components/ui/banner";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Blocker = { name: string; modality: string };
 const MAX_LISTED = 5;
@@ -18,7 +19,7 @@ export function DeactivateClassDialog({ klass, onClose, onDone }: { klass: Class
 function Body({ klass, onClose, onDone }: { klass: ClassDetail; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const [blocked, setBlocked] = useState<{ count: number; list: Blocker[] }>({ count: klass.deactivation.blockingStudents, list: klass.deactivation.blockingList });
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ReactNode>();
   const [busy, setBusy] = useState(false);
 
   async function confirm() {
@@ -37,7 +38,7 @@ function Body({ klass, onClose, onDone }: { klass: ClassDetail; onClose: () => v
             return { name, modality };
           });
         setBlocked({ count: Number(e.fields.find((f) => f.field === "primaryStudents")?.message) || list.length || 1, list });
-      } else setError(t(`classes.panel.deactivateDialog.errors.${e instanceof ApiError && ["FORBIDDEN", "CONFLICT"].includes(e.code) ? e.code : "generic"}`));
+      } else setError(e instanceof ApiError && ["FORBIDDEN", "CONFLICT"].includes(e.code) ? t(`classes.panel.deactivateDialog.errors.${e.code}`) : <ActionError plain error={e} />);
       return;
     }
     setBusy(false);

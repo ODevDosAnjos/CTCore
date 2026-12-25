@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { Modal } from "@/components/Modal";
@@ -10,6 +10,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { BoletoNotice } from "./BoletoNotice";
 import { PixProofDialog } from "./PixProofDialog";
 import { startPayment, usePaymentOptions, type PaymentOptions } from "./usePortalPayment";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Props = {
   chargeIds: string[];
@@ -31,13 +32,13 @@ export function PaymentDialog(props: Props) {
 }
 
 function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reload }: Props & ReturnType<typeof usePaymentOptions>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const formId = useId();
   // D2: a chave de idempotência nasce com a janela; tentar de novo na mesma janela devolve a mesma tentativa.
   const [key] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<ReactNode>();
   const [gone, setGone] = useState(false);
   const data: PaymentOptions | undefined = state.status === "ready" && !gone ? state.data : undefined;
   const value = formatCurrency(data?.totalCents ?? 0);
@@ -59,8 +60,8 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
         setGone(true);
         onChanged?.();
       } else {
-        const code = error?.status === 403 ? "403" : (error?.code ?? "generic");
-        setFailure(t(`portalPayment.errors.${code}`, { defaultValue: t("portalPayment.errors.generic") }));
+        const key = `portalPayment.errors.${error?.status === 403 ? "403" : (error?.code ?? "generic")}`;
+        setFailure(i18n.exists(key) ? t(key) : <ActionError plain error={err} />);
       }
       setBusy(false);
     }
@@ -102,9 +103,9 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
           </div>
           {data.pendingBoleto && <BoletoNotice boleto={data.pendingBoleto} text="boleto.payAgain" />}
           {failure && (
-            <p role="alert" className="text-sm text-danger-foreground">
+            <div role="alert" className="text-sm text-danger-foreground">
               {failure}
-            </p>
+            </div>
           )}
           <p className="text-sm text-muted-foreground">{t("portalPayment.processor")}</p>
         </form>

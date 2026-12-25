@@ -38,7 +38,7 @@ export type Caso = {
   assinatura?: "OVERDUE" | "READ_ONLY" | "SUSPENDED"; // issue 131: antes de abrir a tela, a assinatura nesta situação (a faixa do topo)
   unidadeUnica?: boolean; // issue 793: antes de abrir a tela, a Coordenação enxerga só a Unidade Centro (em Todas as unidades a tela só consulta)
   faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
-  falha?: { path: string; status: number }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
+  falha?: { path: string; status: number; body?: object }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
   aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
 };
@@ -273,6 +273,8 @@ export const casos: Caso[] = [
   { nome: "convite-vencido", rota: "/convite/vencido" },
   { nome: "pagina-nao-encontrada", rota: "/pagina-que-nao-existe", perfil: ana }, // #675: sem canvas (D6); segue a especificação e os estados base
   { nome: "sem-acesso", rota: "/administradores", perfil: admin },
+  // issue 1010 (RNF-61, nível 5): servidor fora (503 sem o corpo da API), depois das novas tentativas
+  { nome: "sistema-servidor-fora", rota: "/agenda", perfil: ana, falha: { path: "/agenda", status: 503, body: {} }, aguardar: "text=Falar com o Servidor" },
   { nome: "conta-aluno", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Trocar e-mail" }] },
   { nome: "conta-duas-etapas", rota: "/conta?aba=seguranca", perfil: ana, passos: [{ clicar: "Ativar duas etapas" }], aguardar: '[role="dialog"] img' },
   { nome: "conta-codigos-reserva", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com", passos: [{ clicar: "Ver códigos de reserva novos" }, { clicar: "Guardei os códigos em lugar seguro", papel: "checkbox" }], aguardar: '[role="dialog"] ul li:nth-child(10)' },

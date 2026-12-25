@@ -4,7 +4,6 @@ import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LastChange, type LastChangeValue } from "@/components/LastChange";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Banner } from "@/components/ui/banner";
 import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
@@ -12,6 +11,7 @@ import { useTabParam } from "@/components/ui/useTabParam";
 import { SwitchRow } from "@/features/units/SwitchRow";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
+import { ActionError } from "@/components/errors/ActionError";
 
 /** Espelha AdminTwoFactorPolicy do OpenAPI (RN-ACE-24). */
 type Policy = { required: boolean; lastChange: LastChangeValue | null };
@@ -24,6 +24,7 @@ function TwoFactorTab() {
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<"error">();
+  const [cause, setFailure] = useState<unknown>(null);
 
   const q = useApiQuery<Policy>(PATH);
   if (q.status === "loading" || q.status === "idle") return <LoadingState />;
@@ -40,14 +41,16 @@ function TwoFactorTab() {
       toast.success(t(`dataSecurity.twoFactor.saved.${value ? "on" : "off"}`));
     } catch (e) {
       // Com a janela de confirmação aberta (ligar) o erro fica nela; sem janela (desligar) vira aviso.
-      if (value) setNotice("error");
-      else toast.error(t("dataSecurity.twoFactor.saveFailed"));
+      if (value) {
+        setFailure(e);
+        setNotice("error");
+      } else toast.error(<ActionError plain error={e} />);
       throw e; // mantém a janela de confirmação aberta
     } finally {
       setSaving(false);
     }
   }
-  const failure = notice === "error" && <Banner tone="danger">{t("dataSecurity.twoFactor.saveFailed")}</Banner>;
+  const failure = notice === "error" && <ActionError error={cause} />;
 
   return (
     <div className="flex flex-col gap-4">

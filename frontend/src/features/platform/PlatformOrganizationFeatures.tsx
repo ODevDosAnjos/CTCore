@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import type { PlatformOrganizationDetail } from "./usePlatformOrganization";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-PNL-04: recursos ligados da organização. O Owner liga e desliga cada recurso do catálogo; o Support só lê.
 export function PlatformOrganizationFeatures({ id, role, detail, reload }: { id: string; role: "OWNER" | "SUPPORT"; detail: PlatformOrganizationDetail; reload: () => void }) {
@@ -17,7 +18,7 @@ export function PlatformOrganizationFeatures({ id, role, detail, reload }: { id:
       toast.success(t(`platform.organization.features.toast.${enabled ? "on" : "off"}`));
       reload();
     } catch (e) {
-      toast.error(t(`platform.organization.actions.errors.${e instanceof ApiError && e.status === 404 ? "notFound" : "generic"}`));
+      toast.error(e instanceof ApiError && e.status === 404 ? t("platform.organization.actions.errors.notFound") : <ActionError plain error={e} />);
     }
   }
   const features = detail.features;

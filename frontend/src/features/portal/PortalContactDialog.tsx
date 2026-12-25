@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
 import { savePortalContact, type InfoPersonal } from "./usePortalInfo";
+import { ActionError } from "@/components/errors/ActionError";
 
 const STATES = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
 type Errors = Record<string, string>;
@@ -33,6 +34,7 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
   const [emergencyPhone, setEmergencyPhone] = useState(onlyDigits(e.phone ?? ""));
   const [serverErrors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
 
   function validate(): Errors {
     const found: Errors = {};
@@ -56,6 +58,7 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
 
   async function submit() {
     setErrors({});
+    setFailure(null);
     const invalid = form.touchAll();
     if (invalid) return;
     setBusy(true);
@@ -79,7 +82,7 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
     } catch (err) {
       const fields = err instanceof ApiError && err.status === 422 ? err.fields : [];
       if (fields.length > 0) setErrors(Object.fromEntries(fields.map((f) => [f.field, t(`${k}invalid`)])));
-      else setErrors({ form: t(`${k}failed`) });
+      else setFailure(err);
     } finally {
       setBusy(false);
     }
@@ -113,11 +116,7 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
           if (!busy) void submit();
         }}
       >
-        {errors.form && (
-          <p role="alert" className="text-sm text-danger-foreground">
-            {errors.form}
-          </p>
-        )}
+        {failure != null && <ActionError error={failure} />}
         <div>
           <PhoneField label={t(`${k}phone`)} initial={phone} onChange={setPhone} autoComplete="tel" />
           {errors.phone && (

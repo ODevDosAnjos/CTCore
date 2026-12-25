@@ -1,7 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
-import { ErrorState } from "@/components/states";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
@@ -9,6 +8,7 @@ import { ResetLinkRequest } from "./ForgotPasswordPage";
 import { PasswordFields } from "./PasswordFields";
 import { isStrongPassword } from "./PasswordRules";
 import { useSession, type SessionView } from "./SessionProvider";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-ACE-03: o código vive só no caminho da URL; a senha só no estado do formulário (R11).
 export function ResetPasswordPage() {
@@ -20,7 +20,7 @@ export function ResetPasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [invalid, setInvalid] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const valid = isStrongPassword(password) && password === confirm;
@@ -28,7 +28,7 @@ export function ResetPasswordPage() {
   async function submit(e?: FormEvent) {
     e?.preventDefault();
     if (sending || !valid) return;
-    setFailed(false);
+    setFailed(null);
     setFieldError(null);
     setSending(true);
     try {
@@ -43,7 +43,7 @@ export function ResetPasswordPage() {
         setFieldError(t(errCode === "PASSWORD_LEAKED" ? "password.leaked" : "password.weak"));
         passwordRef.current?.focus();
       } else {
-        setFailed(true);
+        setFailed(err);
       }
     } finally {
       setSending(false);
@@ -58,16 +58,10 @@ export function ResetPasswordPage() {
       </AuthShell>
     );
   }
-  if (failed) {
-    return (
-      <AuthShell title={t("reset.title")}>
-        <ErrorState onRetry={() => void submit()} />
-      </AuthShell>
-    );
-  }
   return (
     <AuthShell title={t("reset.title")} subtitle={t("reset.intro")}>
       <form noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
+        {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
         <PasswordFields
           password={password}
           confirm={confirm}

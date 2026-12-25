@@ -1,5 +1,5 @@
 import { Lock } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router";
 import { useListTo } from "@/components/query/useListTo";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import {
   type PlanDetail,
 
 } from "./usePlans";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RN-PLA-06: consulta do plano desativado (só leitura) com quem desativou e o histórico de valor; "Reativar plano" é a única ação.
 export function PlanInspectDrawer({
@@ -35,7 +36,7 @@ export function PlanInspectDrawer({
   const toast = useToast();
   const loaded = usePlanDetail(id);
   const plan = loaded.detail;
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ReactNode>();
   const [busy, setBusy] = useState(false);
   const k = "plans.inspect.";
   const frequency = !plan ? "" : plan.weeklyFrequency === null ? t("plans.table.free") : t("plans.table.perWeek", { count: plan.weeklyFrequency });
@@ -47,13 +48,7 @@ export function PlanInspectDrawer({
       await activatePlan(id);
     } catch (e) {
       setBusy(false);
-      setError(
-        t(
-          e instanceof ApiError && e.status === 409
-            ? "plans.actions.activateConflict"
-            : "plans.actions.failed",
-        ),
-      );
+      setError(e instanceof ApiError && e.status === 409 ? t("plans.actions.activateConflict") : <ActionError plain error={e} />);
       return;
     }
     setBusy(false);

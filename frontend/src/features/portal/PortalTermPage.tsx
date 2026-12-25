@@ -15,6 +15,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { ApiError } from "@/lib/api";
 import { OrgMark } from "./OrgMark";
 import { usePortalTerm, type PortalTermPending } from "./usePortalTerm";
+import { ActionError } from "@/components/errors/ActionError";
 
 const enrollmentKey = (p: PortalTermPending) => `matricula:${p.id}:${p.term.hash ?? p.term.version}`;
 const imageKey = (p: PortalTermPending) => `imagem:${p.id}:${p.imageUse.version}`;
@@ -74,6 +75,7 @@ function Term({
 // RN-MAT-11, RN-MAT-12, RN-POR-03: todos os termos pendentes na mesma tela; o uso de imagem é opcional.
 export function PortalTermPage() {
   const { t } = useTranslation();
+  const [cause, setCause] = useState<unknown>(null);
   const { state } = useSession();
   const toast = useToast();
   const term = usePortalTerm();
@@ -100,6 +102,7 @@ export function PortalTermPage() {
     } catch (e) {
       const conflict = e instanceof ApiError && e.status === 409;
       setFailure(conflict ? "conflict" : "generic");
+      setCause(e);
       if (conflict) term.retry();
       setBusy(false);
     }
@@ -170,9 +173,7 @@ export function PortalTermPage() {
           </Button>
         )}
         {failure === "generic" && (
-          <p role="alert" className="text-sm text-danger-foreground">
-            {t("portalTerm.errors.generic")}
-          </p>
+          <ActionError error={cause} />
         )}
         <div className="flex items-center justify-between gap-2">
           <LogoutButton label={t("portalTerm.leave")} />

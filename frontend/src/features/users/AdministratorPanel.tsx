@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/toast";
 import { hrefOf } from "@/routes";
 import { DeactivateUserDialog } from "./DeactivateUserDialog";
 import { resendInvite, useUsers, type StaffUser } from "./useUsers";
+import { ActionError } from "@/components/errors/ActionError";
 
 const list = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" });
 
@@ -31,8 +32,8 @@ function Panel({ user, onRefresh }: { user: StaffUser; onRefresh: () => Promise<
     try {
       await resendInvite(user.linkId);
       toast.success(t("administrators.resendDone"));
-    } catch {
-      toast.error(t("administrators.resendError"));
+    } catch (e) {
+      toast.error(<ActionError plain error={e} />);
     }
   }
 

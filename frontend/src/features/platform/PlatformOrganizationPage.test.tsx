@@ -131,6 +131,7 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     unmount();
     setup("/plataforma/organizacoes/00000000-0000-0000-0000-000000000000");
     expect(await screen.findByText("Organização Não Encontrada")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voltar à Lista" })).toBeInTheDocument();
     expect(screen.getAllByRole("navigation", { name: "Menu Principal" })[0]).toBeInTheDocument();
   });
 

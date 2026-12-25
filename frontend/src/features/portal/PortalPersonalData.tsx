@@ -12,6 +12,7 @@ import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { formatDate } from "@/lib/format";
 import { PortalContactDialog } from "./PortalContactDialog";
 import { removePortalPhoto, uploadPortalPhoto, type InfoPersonal } from "./usePortalInfo";
+import { ActionError } from "@/components/errors/ActionError";
 
 const phone = (raw: string | null) => (raw ? (isValidPhone(raw) ? formatPhone(raw) : raw) : null);
 
@@ -30,8 +31,8 @@ export function PortalPhoto({ studentId, personal, onChanged, compact = false }:
       await action();
       toast.success(t(`${k}${done}`));
       onChanged();
-    } catch {
-      toast.error(t(`${k}photoFailed`));
+    } catch (e) {
+      toast.error(<ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

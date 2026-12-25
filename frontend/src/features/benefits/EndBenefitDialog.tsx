@@ -4,7 +4,7 @@ import { formatMoney } from "@/components/fields/masks";
 import { Modal } from "@/components/Modal";
 import { ReasonSelect } from "@/components/ReasonSelect";
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
-import { EmptyState, ErrorState, ForbiddenState } from "@/components/states";
+import { EmptyState, ForbiddenState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { SummaryBox } from "@/components/ui/summary-box";
@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api";
 import { monthLabel, previousMonthLabel, untilMonth, valueText } from "./benefitFormat";
 import type { BenefitRow } from "./useBenefits";
 import { endBenefit } from "./useGrantBenefit";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Outcome = "form" | "error" | "forbidden" | "gone";
 
@@ -25,6 +26,7 @@ export function EndBenefitDialog({ benefit, onClose, onDone, onBack }: { benefit
   const [reason, setReason] = useState(EMPTY_REASON);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>("form");
+  const [failure, setFailure] = useState<unknown>(null);
   const [fieldError, setFieldError] = useState<string>();
   const valid = reasonValid(reason);
   const canSubmit = valid && !busy;
@@ -46,7 +48,10 @@ export function EndBenefitDialog({ benefit, onClose, onDone, onBack }: { benefit
       else if (status === 409) {
         setOutcome("gone");
         onDone();
-      } else setOutcome("error");
+      } else {
+        setFailure(err);
+        setOutcome("error");
+      }
     } finally {
       setBusy(false);
     }
@@ -76,7 +81,7 @@ export function EndBenefitDialog({ benefit, onClose, onDone, onBack }: { benefit
       }
     >
       {outcome === "forbidden" && <ForbiddenState />}
-      {outcome === "error" && <ErrorState onRetry={() => setOutcome("form")} />}
+      {outcome === "error" && <ActionError error={failure} action={{ label: t("states.retry"), onClick: () => setOutcome("form") }} />}
       {outcome === "gone" && <EmptyState title={t(`${k}goneTitle`)} text={t(`${k}goneText`)} action={<Button type="button" className="min-h-11" onClick={onClose}>{t("common.close")}</Button>} />}
       {outcome === "form" && (
         <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-3">

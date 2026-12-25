@@ -554,7 +554,8 @@
     "retry": "Tentar de Novo",
     "support": "Falar com o Suporte",
     "forbiddenTitle": "Você Não Tem Acesso",
-    "forbiddenText": "Seu perfil não permite ver esta tela. Fale com quem administra a sua academia."
+    "forbiddenText": "Seu perfil não permite ver esta tela. Fale com quem administra a sua academia.",
+    "backToList": "Voltar à Lista"
   },
   "record": {
     "edit": "Editar",
@@ -7086,5 +7087,513 @@
     "tryAgain": "Tentar de novo",
     "close": "Fechar",
     "notFound": "Pagamento não encontrado"
+  },
+  "systemError": {
+    "crashTitle": "Esta Tela Parou de Funcionar",
+    "crashText": "Algo deu errado ao mostrar esta tela. Tente de novo ou vá ao Início.",
+    "downTitle": "Não Conseguimos Falar com o Servidor",
+    "downText": "O ctcore está fora do ar ou demorando a responder. Espere um instante e tente de novo.",
+    "offlineTitle": "Sem Internet",
+    "offlineText": "Confira o Wi-Fi ou os dados móveis e tente de novo.",
+    "support": "Se continuar, escreva para",
+    "home": "Ir ao Início",
+    "code": "Código de rastreio:",
+    "copy": "Copiar Código",
+    "copied": "Código copiado"
+  },
+  "actionError": {
+    "howToFix": "Como Resolver",
+    "lost": "Não houve resposta do servidor e não dá para saber se foi salvo. Confira se a alteração aparece antes de tentar de novo.",
+    "unexpected": "Não foi possível concluir e nada foi salvo. Tente de novo; se continuar, informe o código ao suporte."
+  },
+  "apiErrors": {
+    "VALIDATION_ERROR": {
+      "message": "Os dados enviados são inválidos. Nada foi salvo.",
+      "steps": {
+        "1": "Confira os campos preenchidos e os avisos ao lado deles.",
+        "2": "Corrija o que estiver errado e tente de novo."
+      }
+    },
+    "UNAUTHENTICATED": {
+      "message": "É preciso entrar para continuar. Nada foi salvo.",
+      "steps": {
+        "1": "Copie o que você digitou, se precisar.",
+        "2": "Atualize a página e entre com seu e-mail e senha."
+      }
+    },
+    "SESSION_REPLACED": {
+      "message": "Sua sessão foi encerrada porque esta conta entrou em outro aparelho.",
+      "steps": {
+        "1": "Entre de novo neste aparelho.",
+        "2": "Se não foi você, troque sua senha em Minha conta."
+      }
+    },
+    "FORBIDDEN": {
+      "message": "Recurso não encontrado ou sem acesso. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a página para ver o que você pode acessar.",
+        "2": "Se precisar deste acesso, peça à coordenação da academia."
+      }
+    },
+    "NOT_FOUND": {
+      "message": "Recurso não encontrado ou sem acesso. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a página para ver a lista atual.",
+        "2": "Abra o registro de novo pela lista."
+      }
+    },
+    "CONFLICT": {
+      "message": "Os dados entram em conflito com algo que já existe. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a página e confira o que já existe.",
+        "2": "Ajuste o que se repete e tente de novo."
+      }
+    },
+    "UNPROCESSABLE": {
+      "message": "A regra não permite esta operação. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a página e confira a situação atual do registro.",
+        "2": "Ajuste os dados e tente de novo."
+      }
+    },
+    "EDIT_CONFLICT": {
+      "message": "Outra pessoa alterou estes dados depois que você os abriu. Nada foi salvo.",
+      "steps": {
+        "1": "Copie o que você digitou, se precisar.",
+        "2": "Atualize a página, confira os dados atuais e salve de novo."
+      }
+    },
+    "PRECONDITION_REQUIRED": {
+      "message": "É preciso obter a versão atual dos dados. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a página.",
+        "2": "Faça a alteração de novo e salve."
+      }
+    },
+    "UNIT_LIMIT_REACHED": {
+      "message": "A organização já tem 10 unidades, o máximo do plano. Nada foi criado.",
+      "steps": {
+        "1": "Confira se há unidade que já não é usada.",
+        "2": "Fale com o suporte se a academia precisa de mais unidades."
+      }
+    },
+    "SUGGESTION_LIMIT_REACHED": {
+      "message": "Você já enviou 10 sugestões hoje, o máximo por dia. Nada foi salvo.",
+      "steps": {
+        "1": "Guarde o texto da sugestão.",
+        "2": "Envie de novo amanhã."
+      }
+    },
+    "UNIT_HAS_BLOCKERS": {
+      "message": "A unidade não pode ser desativada agora. Nada foi salvo.",
+      "steps": {
+        "1": "Transfira ou inative os alunos e desative as turmas da unidade.",
+        "2": "A única unidade ativa não pode ser desativada."
+      }
+    },
+    "ANONYMIZATION_BLOCKED": {
+      "message": "O aluno não pode ser anonimizado agora. Nada foi salvo.",
+      "steps": {
+        "1": "Encerre as modalidades ativas do aluno.",
+        "2": "Receba ou cancele as cobranças em aberto e tente de novo."
+      }
+    },
+    "STUDENT_ANONYMIZED": {
+      "message": "Este aluno já foi anonimizado e não aceita mais alterações. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a lista de alunos.",
+        "2": "Se a pessoa voltou, faça um novo cadastro."
+      }
+    },
+    "LAST_UNIT_ADMINISTRATOR": {
+      "message": "Uma unidade ficaria sem Administrador ativo. Nada foi salvo.",
+      "steps": {
+        "1": "Nomeie ou convide outro Administrador para a unidade.",
+        "2": "Tente de novo."
+      }
+    },
+    "MODALITY_IN_USE": {
+      "message": "A modalidade não pode ser desativada enquanto houver turmas ou alunos ativos nela. Nada foi salvo.",
+      "steps": {
+        "1": "Desative as turmas e encerre a modalidade dos alunos.",
+        "2": "Tente de novo."
+      }
+    },
+    "UNIT_MODALITY_IN_USE": {
+      "message": "A unidade não pode deixar de oferecer a modalidade enquanto houver turmas ativas dela. Nada foi salvo.",
+      "steps": {
+        "1": "Desative as turmas desta modalidade na unidade.",
+        "2": "Tente de novo."
+      }
+    },
+    "TEACHER_MODALITY_IN_USE": {
+      "message": "O professor é titular ou auxiliar de turmas ativas desta modalidade. Nada foi salvo.",
+      "steps": {
+        "1": "Troque o professor nessas turmas ou desative-as.",
+        "2": "Tente de novo."
+      }
+    },
+    "MODALITY_NOT_ACTIVE": {
+      "message": "A modalidade não está ativa na organização. Nada foi salvo.",
+      "link": "Ativar a Modalidade",
+      "steps": {
+        "1": "Peça à coordenação para ativar a modalidade em Configurações › Organização.",
+        "2": "Tente de novo."
+      }
+    },
+    "REQUEST_ALREADY_OPEN": {
+      "message": "Já existe um pedido igual ainda aberto. Nada foi criado.",
+      "steps": {
+        "1": "Atualize a página para ver o pedido aberto.",
+        "2": "Aguarde a resposta antes de pedir de novo."
+      }
+    },
+    "REQUEST_NOT_OPEN": {
+      "message": "Este pedido já foi respondido ou expirou. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a lista de pedidos.",
+        "2": "Se ainda for preciso, faça um novo pedido."
+      }
+    },
+    "PORTAL_REQUEST_DISABLED": {
+      "message": "A unidade não recebe este pedido pelo portal. Nada foi criado.",
+      "steps": {
+        "1": "Fale com a academia.",
+        "2": "Faça o pedido diretamente na recepção."
+      }
+    },
+    "ALREADY_IN_CATALOG": {
+      "message": "Esta modalidade já existe no catálogo. Nada foi criado.",
+      "steps": {
+        "1": "Procure a modalidade na lista.",
+        "2": "Ative-a na própria lista."
+      }
+    },
+    "AGE_RANGE_NAME_TAKEN": {
+      "message": "Já existe uma faixa etária com este nome. Nada foi salvo.",
+      "steps": {
+        "1": "Escolha outro nome.",
+        "2": "Salve de novo."
+      }
+    },
+    "TERMS_VERSION_CONFLICT": {
+      "message": "Outra pessoa publicou uma versão deste termo agora há pouco. Nada foi salvo.",
+      "steps": {
+        "1": "Copie o texto que você escreveu.",
+        "2": "Atualize a página e publique de novo."
+      }
+    },
+    "TERM_PENDING": {
+      "message": "Aceite o termo de matrícula para continuar usando o portal.",
+      "steps": {
+        "1": "Atualize a página.",
+        "2": "Leia e aceite o termo de matrícula."
+      }
+    },
+    "CHARGE_NOT_PAYABLE": {
+      "message": "Esta cobrança não está mais em aberto. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a lista de cobranças.",
+        "2": "Confira a situação atual antes de tentar de novo."
+      }
+    },
+    "PROOF_NOT_PENDING": {
+      "message": "Este comprovante já foi decidido. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a lista de comprovantes.",
+        "2": "Confira a decisão registrada."
+      }
+    },
+    "PAYABLE_NOT_OPEN": {
+      "message": "Esta conta não está em aberto. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a lista de contas a pagar.",
+        "2": "Confira se ela já foi paga ou cancelada."
+      }
+    },
+    "PAYABLE_AMOUNT_NOT_CONFIRMED": {
+      "message": "O valor da conta ainda não foi confirmado. Nada foi salvo.",
+      "steps": {
+        "1": "Abra a conta e confirme o valor.",
+        "2": "Registre o pagamento de novo."
+      }
+    },
+    "RECURRENCE_NOT_ACTIVE": {
+      "message": "Esta conta não tem recorrência ativa. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a lista de contas a pagar.",
+        "2": "Para repetir a conta, lance uma nova com recorrência."
+      }
+    },
+    "INVALID_POSTAL_CODE": {
+      "message": "CEP inválido.",
+      "steps": {
+        "1": "Informe os 8 dígitos do CEP.",
+        "2": "Se preferir, preencha o endereço à mão."
+      }
+    },
+    "POSTAL_CODE_NOT_FOUND": {
+      "message": "Não achamos o CEP.",
+      "steps": {
+        "1": "Confira os 8 dígitos.",
+        "2": "Preencha o endereço à mão."
+      }
+    },
+    "PIX_KEY_MISSING": {
+      "message": "A unidade não tem chave Pix cadastrada.",
+      "steps": {
+        "1": "Pague por outro meio.",
+        "2": "Ou fale com a academia."
+      }
+    },
+    "ANNOUNCEMENT_ALREADY_SENT": {
+      "message": "Este comunicado já foi enviado e não pode ser cancelado. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a lista de comunicados.",
+        "2": "Se precisar corrigir, envie um novo comunicado."
+      }
+    },
+    "ANNOUNCEMENT_DAILY_LIMIT": {
+      "message": "O limite de 20 comunicados por dia foi atingido para este destino. Nada foi salvo.",
+      "steps": {
+        "1": "Escolha outro dia ou outra unidade.",
+        "2": "Envie de novo."
+      }
+    },
+    "STAFF_LIMIT_REACHED": {
+      "message": "A organização já tem 200 usuários da gestão, o máximo do plano. Nada foi criado.",
+      "steps": {
+        "1": "Desative os usuários que não usam mais o sistema.",
+        "2": "Tente de novo."
+      }
+    },
+    "ALREADY_LINKED": {
+      "message": "Esta pessoa já está ligada a esta organização neste perfil. Nada foi criado.",
+      "steps": {
+        "1": "Procure a pessoa na lista.",
+        "2": "Abra o cadastro dela em vez de criar outro."
+      }
+    },
+    "HAS_PRIMARY_STUDENTS": {
+      "message": "A turma não pode ser desativada enquanto houver alunos com ela como turma principal. Nada foi salvo.",
+      "steps": {
+        "1": "Troque a turma principal desses alunos.",
+        "2": "Tente de novo."
+      }
+    },
+    "INVALID_CREDENTIALS": {
+      "message": "E-mail ou senha incorretos.",
+      "steps": {
+        "1": "Confira o e-mail e a senha digitados.",
+        "2": "Se esqueceu a senha, peça uma nova na tela de entrada."
+      }
+    },
+    "TOO_MANY_REQUESTS": {
+      "message": "Muitas tentativas em pouco tempo.",
+      "steps": {
+        "1": "Aguarde alguns minutos.",
+        "2": "Tente de novo."
+      }
+    },
+    "CHALLENGE_FAILED": {
+      "message": "Não foi possível confirmar que você não é um robô.",
+      "steps": {
+        "1": "Atualize a página.",
+        "2": "Tente de novo."
+      }
+    },
+    "CONFIRMATION_INVALID": {
+      "message": "Este link de confirmação não vale mais.",
+      "steps": {
+        "1": "Peça um novo e-mail de confirmação.",
+        "2": "Abra o link mais recente da sua caixa de entrada."
+      }
+    },
+    "INVITE_INVALID": {
+      "message": "Este convite não é válido.",
+      "steps": {
+        "1": "Peça um novo convite à academia.",
+        "2": "Abra o link mais recente da sua caixa de entrada."
+      }
+    },
+    "RESET_LINK_INVALID": {
+      "message": "Este link não é válido ou já foi usado.",
+      "steps": {
+        "1": "Peça um novo link na tela de entrada.",
+        "2": "Abra o link mais recente da sua caixa de entrada."
+      }
+    },
+    "PASSWORD_WEAK": {
+      "message": "A senha é fraca.",
+      "steps": {
+        "1": "Use 8 ou mais caracteres.",
+        "2": "Inclua ao menos 1 número e 1 letra maiúscula."
+      }
+    },
+    "PASSWORD_LEAKED": {
+      "message": "Essa senha é muito conhecida.",
+      "steps": {
+        "1": "Escolha outra senha.",
+        "2": "Evite sequências, nomes e datas."
+      }
+    },
+    "SIGNUP_DOCUMENT_EXISTS": {
+      "message": "Já existe uma academia cadastrada com esse CPF ou CNPJ.",
+      "steps": {
+        "1": "Confira o número digitado.",
+        "2": "Se for mesmo outra academia, confirme o cadastro."
+      }
+    },
+    "SIGNUP_EMAIL_PENDING": {
+      "message": "Confirme o e-mail do cadastro antes de pagar.",
+      "steps": {
+        "1": "Abra o e-mail de confirmação e clique no link.",
+        "2": "Volte a esta tela e tente de novo."
+      }
+    },
+    "PAYMENT_PENDING": {
+      "message": "Já existe um pagamento esperando confirmação.",
+      "steps": {
+        "1": "Aguarde o resultado.",
+        "2": "Atualize a página antes de pagar de novo."
+      }
+    },
+    "COUPON_INVALID": {
+      "message": "O cupom informado não pode ser usado.",
+      "steps": {
+        "1": "Confira o código e a validade do cupom.",
+        "2": "Ou continue sem cupom."
+      }
+    },
+    "MINOR_HAS_NO_ACCOUNT": {
+      "message": "Menores de 18 anos não têm conta própria.",
+      "steps": {
+        "1": "Cadastre o responsável do aluno.",
+        "2": "Envie o convite ao responsável."
+      }
+    },
+    "STUDENT_CPF_EXISTS": {
+      "message": "Já existe um aluno com este CPF. Nada foi salvo.",
+      "steps": {
+        "1": "Procure o aluno pelo CPF na lista.",
+        "2": "Abra o cadastro dele em vez de criar outro."
+      }
+    },
+    "STUDENT_POSSIBLE_DUPLICATE": {
+      "message": "Já existe um aluno com este nome e esta data de nascimento.",
+      "steps": {
+        "1": "Procure o aluno na lista.",
+        "2": "Se for outra pessoa, confirme o cadastro."
+      }
+    },
+    "MINOR_NEEDS_GUARDIAN": {
+      "message": "Aluno menor de 18 anos precisa de ao menos um responsável. Nada foi salvo.",
+      "steps": {
+        "1": "Adicione um responsável.",
+        "2": "Salve de novo."
+      }
+    },
+    "GUARDIAN_LIMIT": {
+      "message": "Um aluno tem no máximo dois responsáveis. Nada foi salvo.",
+      "steps": {
+        "1": "Remova um dos responsáveis.",
+        "2": "Adicione o novo e salve."
+      }
+    },
+    "GUARDIAN_CONFLICT": {
+      "message": "Este e-mail ou CPF já pertence a outro responsável. Nada foi salvo.",
+      "steps": {
+        "1": "Confira o e-mail e o CPF digitados.",
+        "2": "Se for a mesma pessoa, use o responsável já cadastrado."
+      }
+    },
+    "INVALID_TWO_FACTOR_CODE": {
+      "message": "Código inválido ou vencido.",
+      "steps": {
+        "1": "Digite o código atual do aplicativo autenticador.",
+        "2": "Ou use um código de reserva."
+      }
+    },
+    "TWO_FACTOR_TICKET_INVALID": {
+      "message": "Esta etapa venceu.",
+      "steps": {
+        "1": "Volte à tela de entrada.",
+        "2": "Entre de novo com e-mail e senha."
+      }
+    },
+    "TWO_FACTOR_SETUP_REQUIRED": {
+      "message": "Ative as duas etapas para continuar. Nada foi salvo.",
+      "link": "Ativar as Duas Etapas",
+      "steps": {
+        "1": "Abra Minha conta, na aba Segurança.",
+        "2": "Ative as duas etapas e tente de novo."
+      }
+    },
+    "REAUTH_REQUIRED": {
+      "message": "É preciso confirmar sua senha para continuar. Nada foi salvo.",
+      "steps": {
+        "1": "Refaça a ação.",
+        "2": "Digite sua senha quando for pedida."
+      }
+    },
+    "EMAIL_CHANGE_INVALID": {
+      "message": "Este link não é válido ou já foi usado. Nada foi salvo.",
+      "steps": {
+        "1": "Peça a troca de e-mail de novo em Minha conta.",
+        "2": "Abra o link mais recente da sua caixa de entrada."
+      }
+    },
+    "SESSION_CURRENT": {
+      "message": "Esta é a sessão em uso. Nada foi salvo.",
+      "steps": {
+        "1": "Para encerrá-la, use Sair.",
+        "2": "As outras sessões podem ser encerradas na lista."
+      }
+    },
+    "PAYMENT_ACCOUNT_NOT_CONNECTED": {
+      "message": "A unidade ainda não conectou uma conta de pagamento online.",
+      "link": "Conectar a Conta",
+      "steps": {
+        "1": "Peça à coordenação para conectar a conta em Configurações › Organização.",
+        "2": "Enquanto isso, use outro meio de pagamento."
+      }
+    },
+    "PAYMENT_UNAVAILABLE": {
+      "message": "O pagamento online está indisponível no momento.",
+      "steps": {
+        "1": "Aguarde alguns minutos e tente de novo.",
+        "2": "Ou use outro meio de pagamento."
+      }
+    },
+    "PAYMENT_METHOD_DISABLED": {
+      "message": "Este meio de pagamento está desligado na unidade.",
+      "steps": {
+        "1": "Escolha outro meio de pagamento.",
+        "2": "Ou fale com a academia."
+      }
+    },
+    "PIX_KEY_UNAVAILABLE": {
+      "message": "O pagamento por Pix está indisponível no momento.",
+      "steps": {
+        "1": "Pague por outro meio.",
+        "2": "Ou fale com a academia."
+      }
+    },
+    "SUBSCRIPTION_READ_ONLY": {
+      "message": "A assinatura está em somente leitura. Nada foi salvo.",
+      "link": "Ver a Assinatura",
+      "steps": {
+        "1": "Peça à coordenação para pagar a fatura em aberto.",
+        "2": "Tente de novo."
+      }
+    },
+    "SUBSCRIPTION_SUSPENDED": {
+      "message": "A assinatura está suspensa.",
+      "link": "Ver a Assinatura",
+      "steps": {
+        "1": "Peça à coordenação para pagar a fatura em aberto.",
+        "2": "Tente de novo."
+      }
+    }
   }
 }

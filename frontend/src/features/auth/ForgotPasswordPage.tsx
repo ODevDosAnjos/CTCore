@@ -1,13 +1,13 @@
 import { useState, useRef, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ErrorState } from "@/components/states";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { ApiError, api } from "@/lib/api";
 import { Turnstile } from "./Turnstile";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-ACE-03 / RN-ACE-11: a tela nunca diz se o e-mail existe; a caixa azul é a mesma para qualquer e-mail.
 export function ForgotPasswordPage() {
@@ -26,7 +26,7 @@ export function ResetLinkRequest({ submitLabel }: { submitLabel: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [done, setDone] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -35,7 +35,7 @@ export function ResetLinkRequest({ submitLabel }: { submitLabel: string }) {
     e?.preventDefault();
     if (sending) return;
     setNotice(null);
-    setFailed(false);
+    setFailed(null);
     if (!email.trim()) {
       setError(t("auth.errors.emailRequired"));
       emailRef.current?.focus();
@@ -49,15 +49,15 @@ export function ResetLinkRequest({ submitLabel }: { submitLabel: string }) {
       setDone(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) setNotice(t("auth.errors.tooMany"));
-      else setFailed(true);
+      else setFailed(err);
     } finally {
       setSending(false);
     }
   }
 
-  if (failed) return <ErrorState onRetry={() => void submit()} />;
   return (
     <form noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
+      {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
       {notice && <Banner tone="danger">{notice}</Banner>}
       <Field label={t("auth.email")} error={error ?? undefined}>
         {(c) => <Input {...c} ref={emailRef} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />}

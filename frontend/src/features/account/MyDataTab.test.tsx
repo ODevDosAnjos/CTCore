@@ -255,7 +255,7 @@ describe("MyDataTab (RF-POR-07)", () => {
     const user = userEvent.setup();
     const toggle = await screen.findByRole("switch", { name: "Comunicados da Academia" });
     await user.click(toggle);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar a preferência. Tente de novo.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
   });
 
   it("preferências e termos: desligar o e-mail grava; revogar o uso de imagem grava e relê", async () => {
@@ -337,7 +337,7 @@ describe("MyDataTab (RF-POR-07)", () => {
       const user = userEvent.setup();
       await user.click(await screen.findByRole("button", { name: "Revogar" }));
       await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Sim, revogar" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar. Tente de novo.");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(calls).toHaveLength(1);
     });

@@ -9,7 +9,7 @@ import { PlatformOrganizationFeatures } from "./PlatformOrganizationFeatures";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { DataTable, type Column } from "@/components/query/DataTable";
 import { useListTo } from "@/components/query/useListTo";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { BackAction, EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
@@ -165,7 +165,7 @@ export function PlatformOrganizationPage() {
   let body;
   if (api.status === "loading") body = <LoadingState variant="card" />;
   else if (api.status === "forbidden") body = <ForbiddenState variant="card" />;
-  else if (api.status === "notFound") body = <EmptyState title={t("platform.organization.notFoundTitle")} text={t("platform.organization.notFoundText")} />;
+  else if (api.status === "notFound") body = <EmptyState title={t("platform.organization.notFoundTitle")} text={t("platform.organization.notFoundText")} action={<BackAction to={list} label={t("states.backToList")} />} />;
   else if (!api.data) body = <ErrorState variant="card" onRetry={api.reload} />;
   else body = <Detail id={id} d={api.data} role={role} reload={api.reload} />;
   return <div className="flex flex-col gap-4">{body}</div>;

@@ -127,7 +127,7 @@ describe("PaymentDialog (RF-PAG-02)", () => {
     serveOptions(() => {
       if (!first) return HttpResponse.json(options());
       first = false;
-      return HttpResponse.error();
+      return new HttpResponse(null, { status: 500 });
     });
     const user = userEvent.setup();
     const { unmount } = view();

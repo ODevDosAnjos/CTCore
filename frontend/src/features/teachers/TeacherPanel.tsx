@@ -24,6 +24,7 @@ import { ManagementSwitchDialog, type ManagementTarget } from "./ManagementSwitc
 import { TeacherAccessCard } from "./TeacherAccessCard";
 import { RemoveTeacherAccessDialog } from "./RemoveTeacherAccessDialog";
 import { resendTeacherInvite, useTeacher, type TeacherDetail } from "./useTeachers";
+import { ActionError } from "@/components/errors/ActionError";
 
 // "19:30" vira "19h30"; hora cheia perde os minutos ("10:00" vira "10h").
 const hour = (hhmm: string) => hhmm.replace(/^0/, "").replace(":00", "h").replace(":", "h");
@@ -51,8 +52,8 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
     try {
       await resendTeacherInvite(teacher.id);
       toast.success(t("teachers.panel.resendDone"));
-    } catch {
-      toast.error(t("teachers.panel.resendError"));
+    } catch (e) {
+      toast.error(<ActionError plain error={e} />);
     }
   }
 

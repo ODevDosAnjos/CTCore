@@ -322,7 +322,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Você não pode cancelar");
     status = 500;
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar comunicado$/i }));
-    await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("Não foi possível cancelar"));
+    await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent(/Recurso não encontrado/));
   });
 
   it("CA12: carregando, depois vazio sem filtro com o botão Novo comunicado", async () => {

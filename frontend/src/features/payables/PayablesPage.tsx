@@ -28,6 +28,7 @@ import { payableQuick, usePayableSections } from "./PayableFilters";
 import { amountText, categoryName, payableActions } from "./payableFormat";
 import type { Payable } from "./types";
 import { fetchPayables, stopRecurrence } from "./usePayables";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Dialog = { kind: "pay" | "confirm" | "edit" | "cancel" | "stop"; payable: Payable };
 
@@ -128,7 +129,7 @@ function Content() {
       toast.success(t("payables.stop.done"));
       reload();
     } catch (x) {
-      toast.error(t(x instanceof ApiError && x.status === 409 ? "payables.stop.conflict" : "payables.stop.error"));
+      toast.error(x instanceof ApiError && x.status === 409 ? t("payables.stop.conflict") : <ActionError plain error={x} />);
       reload();
     }
   }

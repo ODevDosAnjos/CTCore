@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api";
 import { SeatCost } from "./SeatCost";
 import { UnitChecks } from "./UnitChecks";
 import { inviteUser } from "./useUsers";
+import { ActionError } from "@/components/errors/ActionError";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const KNOWN = ["ALREADY_LINKED", "STAFF_LIMIT_REACHED", "FORBIDDEN"];
@@ -23,6 +24,7 @@ export function InviteUserDialog({ open, price, onClose, onDone }: { open: boole
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [unitIds, setUnitIds] = useState<string[]>([]);
+  const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
@@ -52,11 +54,13 @@ export function InviteUserDialog({ open, price, onClose, onDone }: { open: boole
     const invalid = form.touchAll();
     if (invalid) return;
     setBusy(true);
+    setFailure(null);
     try {
       await inviteUser({ email: email.trim(), name: name.trim(), unitIds });
     } catch (e) {
       const code = e instanceof ApiError && KNOWN.includes(e.code) ? e.code : "generic";
-      setErrors({ form: t(`administrators.invite.errors.${code}`) });
+      if (code === "generic") setFailure(e);
+      else setErrors({ form: t(`administrators.invite.errors.${code}`) });
       setBusy(false);
       return;
     }
@@ -102,6 +106,7 @@ export function InviteUserDialog({ open, price, onClose, onDone }: { open: boole
         <UnitChecks units={units} value={unitIds} onChange={setUnitIds} error={errors.units} />
         <SeatCost price={price} added={unitIds.length} />
         <p className="text-[13px] leading-normal text-muted-foreground">{t("administrators.invite.notice")}</p>
+        {failure != null && <ActionError error={failure} />}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
     </Modal>

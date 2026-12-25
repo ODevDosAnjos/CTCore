@@ -14,6 +14,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { ApiError } from "@/lib/api";
 import { createPlan, updatePlan, usePlanDetail, usePlanImpact, usePlanOptions, type PlanDetail, type PlanFrequency, type PlanInput, type PlanOptions, type PlanRow } from "./usePlans";
+import { ActionError } from "@/components/errors/ActionError";
 
 type FieldName = "unit" | "modality" | "ageRange" | "value" | "frequency" | "form";
 type Errors = Partial<Record<FieldName, string>>;
@@ -77,6 +78,7 @@ function Form({
   const [unpaid, setUnpaid] = useState<"KEEP" | "ADJUST">("KEEP");
   const [paidDifference, setPaidDifference] = useState(false);
   const [serverErrors, setErrors] = useState<Errors>({});
+  const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   // RN-PLA-02: de 1x até os dias com turma da modalidade na unidade, mais a frequência atual do plano (que vale até ser editada) e Livre.
@@ -121,7 +123,8 @@ function Form({
     } catch (e) {
       const next: Errors = {};
       if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[FIELD[f.field] ?? "form"] = f.message;
-      else next.form = t(e instanceof ApiError && e.status === 409 ? "plans.form.conflict" : "plans.form.error");
+      else if (e instanceof ApiError && e.status === 409) next.form = t("plans.form.conflict");
+      else setFailure(e);
       setErrors(next);
     } finally {
       setBusy(false);
@@ -321,6 +324,7 @@ function Form({
             {impactData && <p className="text-xs text-muted-foreground">{t(`${k}impact.note`)}</p>}
           </section>
         )}
+        {failure != null && <ActionError error={failure} />}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
     </Modal>

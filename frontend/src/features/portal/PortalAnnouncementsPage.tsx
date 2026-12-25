@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -9,6 +9,7 @@ import { PortalAnnouncementItem } from "./PortalAnnouncementItem";
 import { PortalAnnouncementView } from "./PortalAnnouncementView";
 import { PortalHeading } from "./PortalHeading";
 import { markAllPortalAnnouncementsRead, usePortalAnnouncements, type AnnouncementFilter, type PortalAnnouncementsData } from "./usePortalAnnouncements";
+import { ActionError } from "@/components/errors/ActionError";
 
 const SLUG = { ALL: "todos", UNREAD: "nao-lidos", MODALITY: "modalidade" } as const;
 const FILTERS: AnnouncementFilter[] = ["ALL", "UNREAD", "MODALITY"];
@@ -29,7 +30,7 @@ export function PortalAnnouncementsPage() {
   if (data && data !== last) setLast(data);
   const shown = data ?? last;
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string }>();
+  const [message, setMessage] = useState<{ ok: boolean; text: ReactNode }>();
 
   const change = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -48,8 +49,8 @@ export function PortalAnnouncementsPage() {
       const count = await markAllPortalAnnouncementsRead();
       setMessage({ ok: true, text: t("portalAnnouncements.cleared", { count }) });
       reload();
-    } catch {
-      setMessage({ ok: false, text: t("portalAnnouncements.clearFailed") });
+    } catch (e) {
+      setMessage({ ok: false, text: <ActionError plain error={e} /> });
     } finally {
       setBusy(false);
     }
@@ -84,9 +85,9 @@ export function PortalAnnouncementsPage() {
         )}
       </div>
       {message && (
-        <p role={message.ok ? "status" : "alert"} className={`mb-3 text-sm ${message.ok ? "" : "text-danger-foreground"}`}>
+        <div role={message.ok ? "status" : "alert"} className={`mb-3 text-sm ${message.ok ? "" : "text-danger-foreground"}`}>
           {message.text}
-        </p>
+        </div>
       )}
       {showControls && (
         <div className="mb-4 flex flex-col gap-3">

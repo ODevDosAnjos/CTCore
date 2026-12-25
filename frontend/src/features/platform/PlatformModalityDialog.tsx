@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
@@ -15,7 +15,7 @@ export function PlatformModalityDialog({ request, onClose, onSaved }: { request:
   const actions = usePlatformCatalogActions();
   const [name, setName] = useState(request?.name ?? "");
   const [error, setError] = useState("");
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<ReactNode>("");
   const [busy, setBusy] = useState(false);
   const mode = request ? "include" : "create";
 
@@ -31,7 +31,7 @@ export function PlatformModalityDialog({ request, onClose, onSaved }: { request:
     } catch (e) {
       const w = e instanceof WriteError ? e : new WriteError(t("platform.catalog.errors.generic"));
       setError(w.fields.name ?? "");
-      setFailure(w.fields.name ? "" : w.message);
+      setFailure(w.fields.name ? "" : w.failure);
       setBusy(false);
       return;
     }

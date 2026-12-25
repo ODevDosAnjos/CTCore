@@ -3098,6 +3098,8 @@ const subscriptionAccess = (full: boolean) => {
 };
 const subscriptionNotice = () => (["OVERDUE", "READ_ONLY", "SUSPENDED", "CANCELED", "CLOSED"].includes(subscriptionStatus) ? subscriptionStatus : null);
 export const routes: Route[] = [
+  // RNF-61: registro da tela que quebrou; o código mostrado é o começo deste traceId.
+  { method: "post", path: "/client-errors", resolver: () => (loggedIn ? new HttpResponse(null, { status: 204, headers: { "X-Trace-Id": "5f0c2a9e-0000-4000-8000-000000000000" } }) : unauthenticated()) },
   // RF-COM-04 (issue 925): histórico de e-mails, da organização e de um aluno; Coordenador e Administrador.
   { method: "get", path: "/emails", resolver: ({ request }) => emailHistory(request.url) },
   {

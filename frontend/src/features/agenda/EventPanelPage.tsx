@@ -18,6 +18,7 @@ import { RecessDialog } from "./RecessDialog";
 import { UndoRecessDialog } from "./UndoRecessDialog";
 import { deleteEvent, useAgendaEvent, type AgendaEvent } from "./useAgendaEvents";
 import { dayReason, useRecess, type NoClassDayItem } from "./useRecess";
+import { ActionError } from "@/components/errors/ActionError";
 
 function BackLink() {
   const { t } = useTranslation();
@@ -54,7 +55,7 @@ function DrawerShell({ hidden, title, subtitle, action, moreActions, children }:
 function DeleteEventDialog({ event, onClose, onDone }: { event: AgendaEvent; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ReactNode>("");
   async function confirm() {
     setBusy(true);
     try {
@@ -62,7 +63,7 @@ function DeleteEventDialog({ event, onClose, onDone }: { event: AgendaEvent; onC
       onClose();
       onDone();
     } catch (e) {
-      setError(t(`agenda.event.errors.${e instanceof ApiError && [403, 404].includes(e.status) ? e.status : "generic"}`));
+      setError(e instanceof ApiError && [403, 404].includes(e.status) ? t(`agenda.event.errors.${e.status}`) : <ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

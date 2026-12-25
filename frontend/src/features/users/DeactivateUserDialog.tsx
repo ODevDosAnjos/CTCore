@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
@@ -7,6 +7,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { appointMyself, deactivateUser, type StaffUser } from "./useUsers";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-ACE-06 / RN-ORG-07: desativa o vínculo; se deixaria uma unidade sem Administrador, explica e, para o Coordenador, oferece "Nomear a mim mesmo".
 export function DeactivateUserDialog({ user, onClose, onDone }: { user: StaffUser | null; onClose: () => void; onDone: () => void }) {
@@ -19,7 +20,7 @@ function Body({ user, onClose, onDone }: { user: StaffUser; onClose: () => void;
   const { units } = useUnitScope();
   const coordinator = state.status === "ready" && state.session.links.find((l) => l.id === state.session.activeLinkId)?.role === "COORDINATOR";
   const [affected, setAffected] = useState<string[]>([]);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ReactNode>();
   const [busy, setBusy] = useState(false);
 
   // Com `appoint`, o Coordenador entra como Administrador nas unidades afetadas e a desativação é repetida.
@@ -31,7 +32,7 @@ function Body({ user, onClose, onDone }: { user: StaffUser; onClose: () => void;
       await deactivateUser(user.linkId);
     } catch (e) {
       if (!appoint && e instanceof ApiError && e.code === "LAST_UNIT_ADMINISTRATOR") setAffected((e.fields[0]?.message ?? "").split(",").filter(Boolean));
-      else setError(t("administrators.deactivate.error"));
+      else setError(<ActionError plain error={e} />);
       setBusy(false);
       return;
     }

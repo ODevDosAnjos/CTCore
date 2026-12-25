@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
-import { ErrorState, ForbiddenState } from "@/components/states";
+import { ForbiddenState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -10,9 +10,10 @@ import { CodeField } from "@/features/auth/CodeField";
 import { useSession } from "@/features/auth/SessionProvider";
 import { ApiError } from "@/lib/api";
 import { deletionCase, requestAccountDeletion, type DeletionOrganization } from "./useAccountDeletion";
+import { ActionError } from "@/components/errors/ActionError";
 
 const WORD = "EXCLUIR";
-type Errors = { confirmation?: string; password?: string; code?: string; form?: string };
+type Errors = { confirmation?: string; password?: string; code?: string; form?: ReactNode };
 
 // RF-LGP-02: janela do pedido. Confirmação por palavra, senha e, com duas etapas ligadas, o código (RN-ACE-10).
 export function DeleteAccountDialog({ organizations, onClose }: { organizations: DeletionOrganization[]; onClose: () => void }) {
@@ -25,6 +26,7 @@ export function DeleteAccountDialog({ organizations, onClose }: { organizations:
   const [code, setCode] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [phase, setPhase] = useState<"form" | "failed" | "forbidden">("form");
 
   async function submit(e?: FormEvent) {
@@ -54,7 +56,10 @@ export function DeleteAccountDialog({ organizations, onClose }: { organizations:
       } else if (status === 401) void refresh(); // sessão expirada: volta ao login
       else if (status === 403) setPhase("forbidden");
       else if (status === 400) setErrors({ confirmation: t("account.deletion.errors.confirmation") });
-      else setPhase("failed");
+      else {
+        setFailure(err);
+        setPhase("failed");
+      }
     } finally {
       setSending(false);
     }
@@ -81,11 +86,10 @@ export function DeleteAccountDialog({ organizations, onClose }: { organizations:
     >
       {phase === "forbidden" ? (
         <ForbiddenState />
-      ) : phase === "failed" ? (
-        <ErrorState onRetry={() => void submit()} />
       ) : (
         <form id="delete-account" noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
           <p className="text-sm">{t("account.deletion.dialog.intro")}</p>
+          {phase === "failed" && <ActionError error={failure} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
           <ul aria-label={t("account.deletion.dialog.list")} className="divide-y rounded-md border text-sm">
             {organizations.map((o) => (

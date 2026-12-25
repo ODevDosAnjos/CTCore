@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
-import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
+import { ActionError } from "@/components/errors/ActionError";
 
 /** Código de 10 caracteres exibido em dois blocos de 5 (D5 do item 490); copiar e baixar levam o texto exibido. */
 export const formatCode = (c: string) => (c.length === 10 ? `${c.slice(0, 5)}-${c.slice(5)}` : c);
@@ -86,6 +87,7 @@ export function BackupCodesDialog({ open, codes: initial, onClose }: { open: boo
   const [codes, setCodes] = useState<string[] | null>(initial ?? null);
   const [phase, setPhase] = useState<Phase>(initial ? "codes" : "loading");
   const [saved, setSaved] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const started = useRef(false);
 
   const generate = useCallback(async () => {
@@ -95,6 +97,7 @@ export function BackupCodesDialog({ open, codes: initial, onClose }: { open: boo
       setCodes(res.backupCodes);
       setPhase("codes");
     } catch (err) {
+      setFailure(err);
       setPhase(err instanceof ApiError && err.status === 403 ? "forbidden" : "failed");
     }
   }, []);
@@ -116,7 +119,7 @@ export function BackupCodesDialog({ open, codes: initial, onClose }: { open: boo
       dismissible={phase !== "codes"}
       footer={showing && <BackupCodesFooter saved={saved} onSaved={setSaved} onDone={onClose} />}
     >
-      {showing ? <BackupCodesBody codes={codes} /> : phase === "forbidden" ? <ForbiddenState /> : phase === "failed" ? <ErrorState onRetry={() => void generate()} /> : <LoadingState />}
+      {showing ? <BackupCodesBody codes={codes} /> : phase === "forbidden" ? <ForbiddenState /> : phase === "failed" ? <ActionError error={failure} action={{ label: t("states.retry"), onClick: () => void generate() }} /> : <LoadingState />}
     </Modal>
   );
 }

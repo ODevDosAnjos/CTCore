@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "@/components/ui/toast";
+import { SystemGate } from "@/components/errors/SystemGate";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { AcceptPaymentPage } from "@/features/signup/AcceptPaymentPage";
 import { ConfirmEmailLinkPage } from "@/features/signup/ConfirmEmailLinkPage";
@@ -214,6 +215,7 @@ const Vitrine = import.meta.env.DEV ? lazy(() => import("@/dev/Vitrine")) : null
 // Precisa estar dentro de um roteador e do SessionProvider (main.tsx).
 export function App() {
   return (
+    <SystemGate>
     <Routes>
       {Vitrine && (
         <Route path="/dev/vitrine" element={<Suspense fallback={null}><Vitrine /></Suspense>} />
@@ -261,5 +263,6 @@ export function App() {
         </Route>
       </Route>
     </Routes>
+    </SystemGate>
   );
 }

@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
 import { scheduleText, type ClassChoice, type PlanChoice } from "./modalityDialogSummary";
 import { useResource } from "./useStudentRecord";
+import { ActionError } from "@/components/errors/ActionError";
 
 export interface Choice {
   id: string;
@@ -197,7 +198,7 @@ export function ModalityDialog({
   const formId = useId();
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [form, setForm] = useState<string>();
+  const [form, setForm] = useState<ReactNode>();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -216,8 +217,8 @@ export function ModalityDialog({
       if (failure?.fields.length) setErrors(Object.fromEntries(failure.fields.map((f) => [f.field.split(".").pop()!, f.message])));
       // Texto pelo código do erro, quando o prefixo tem um (ex.: PORTAL_REQUEST_DISABLED); senão pelo status.
       else {
-        const byStatus = t(`${errorPrefix}${failure?.status ?? "generic"}`, { defaultValue: t(`${errorPrefix}generic`) });
-        setForm(failure && i18n.exists(`${errorPrefix}${failure.code}`) ? t(`${errorPrefix}${failure.code}`) : byStatus);
+        const key = [failure?.code, failure?.status].map((x) => `${errorPrefix}${x}`).find((x) => i18n.exists(x));
+        setForm(key ? t(key) : <ActionError plain error={err} />);
       }
     } finally {
       setBusy(false);

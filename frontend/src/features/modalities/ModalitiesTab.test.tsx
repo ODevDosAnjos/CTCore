@@ -289,7 +289,7 @@ describe("ModalitiesTab", () => {
     server.use(http.put("/api/v1/modalities/:id/activation", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await ready();
     await user.click(within(block("Disponíveis para Ativar")).getByRole("button", { name: /Ativars*Judô/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível alterar Judô.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/nada foi salvo/);
     expect(names("Suas Modalidades")).toEqual(["Boxe"]);
   });
 

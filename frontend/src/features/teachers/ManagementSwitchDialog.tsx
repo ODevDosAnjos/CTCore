@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorState, LoadingState } from "@/components/states";
@@ -7,6 +7,7 @@ import { fetchSeatPrice } from "@/features/users/useUsers";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { setTeacherManagement, type TeacherDetail } from "./useTeachers";
+import { ActionError } from "@/components/errors/ActionError";
 
 const KNOWN = ["FORBIDDEN", "CONFLICT", "LAST_UNIT_ADMINISTRATOR", "STAFF_LIMIT_REACHED", "VALIDATION_ERROR", "NOT_FOUND"];
 
@@ -25,7 +26,7 @@ function Body({ teacher, target, onClose, onDone }: { teacher: TeacherDetail; ta
   const turningOn = !target.enabled;
   const [tick, setTick] = useState(0);
   const [price, setPrice] = useState<Price>();
-  const [form, setForm] = useState<string>();
+  const [form, setForm] = useState<ReactNode>();
 
   useEffect(() => {
     if (!turningOn) return;
@@ -46,7 +47,7 @@ function Body({ teacher, target, onClose, onDone }: { teacher: TeacherDetail; ta
     try {
       await setTeacherManagement(teacher.id, target.unitId, turningOn);
     } catch (e) {
-      setForm(t(`teachers.panel.management.errors.${e instanceof ApiError && KNOWN.includes(e.code) ? e.code : "generic"}`));
+      setForm(e instanceof ApiError && KNOWN.includes(e.code) ? t(`teachers.panel.management.errors.${e.code}`) : <ActionError plain error={e} />);
       throw e; // a janela segue aberta
     }
     onDone();

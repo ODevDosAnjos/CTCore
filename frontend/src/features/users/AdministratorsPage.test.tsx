@@ -235,7 +235,7 @@ describe("AdministratorsPage", () => {
     server.use(http.post("/api/v1/users/:id/resend", () => HttpResponse.json({ code: "TOO_MANY_REQUESTS" }, { status: 429 })));
     await ready();
     await rowAction(u, card("Carla"), /^Ações de/, /Reenviar convite/i);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/reenviar/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Muitas tentativas/);
   });
 
   it("CA21: última administração lista as unidades; o Coordenador nomeia a si mesmo e a desativação é repetida", async () => {

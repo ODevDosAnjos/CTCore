@@ -14,6 +14,7 @@ import { br, weekday } from "./agendaDates";
 import { lessonName } from "./lessonText";
 import type { LessonDetail } from "./useLesson";
 import { editLesson, useUnitTeachers } from "./useLessonActions";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-AGE-03, RN-AGE-08: corrigir o professor de aula concluída (até 30 dias), com motivo. Data e horário não mudam. O servidor reconfere.
 export function CorrectTeacherDialog({ lesson, onClose, onSaved }: { lesson: LessonDetail | null; onClose: () => void; onSaved: () => void }) {
@@ -27,6 +28,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const options = useUnitTeachers(lesson.unit.id, lesson.date);
   const [teacherId, setTeacherId] = useState(lesson.teacher.id);
   const [reason, setReason] = useState(EMPTY_REASON);
+  const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const teachers = options.teachers.some((x) => x.id === lesson.teacher.id) ? options.teachers : [lesson.teacher, ...options.teachers];
@@ -48,6 +50,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     const invalid = form.touchAll();
     if (invalid) return;
     setBusy(true);
+    setFailure(null);
     try {
       await editLesson(lesson.id, { scope: "THIS", date: lesson.date, startsAt: lesson.startsAt, endsAt: lesson.endsAt, teacherId, ...reasonBody(reason) });
       onClose();
@@ -55,7 +58,8 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     } catch (e) {
       const next: Record<string, string> = {};
       if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[f.field] = f.message;
-      else next.form = t(`agenda.correct.errors.${e instanceof ApiError && [403, 404, 409, 422].includes(e.status) ? e.status : "generic"}`);
+      else if (e instanceof ApiError && [403, 404, 409, 422].includes(e.status)) next.form = t(`agenda.correct.errors.${e.status}`);
+      else setFailure(e);
       setErrors(next);
     } finally {
       setBusy(false);
@@ -111,6 +115,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
           <ReasonSelect context="CORRECT_TEACHER" label={t("agenda.correct.reason")} value={reason} onChange={setReason} error={errors.reason} textError={errors.reasonText} />
           <SummaryBox label={t("agenda.correct.summaryLabel")} items={[t("agenda.correct.summaryDate"), t("agenda.correct.summarySubstitution"), t("agenda.correct.summaryAudit")]} />
           <p className="text-xs text-muted-foreground">{t("agenda.correct.note")}</p>
+          {failure != null && <ActionError error={failure} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>
       )}

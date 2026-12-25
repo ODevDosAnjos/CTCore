@@ -65,7 +65,7 @@ describe("UnitModalitiesSection (RF-MOD-03)", () => {
     server.use(listing({ [A]: [item("m1", "Boxe", false)] }), http.put("/api/v1/units/:id/modalities/:mid", () => HttpResponse.json({ code: "BOOM" }, { status: 500 })));
     render(ui(A));
     await user.click(await screen.findByRole("checkbox", { name: /^Boxe$/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível alterar Boxe. Nada foi salvo. Tente de novo.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/nada foi salvo/);
     expect(screen.getByRole("checkbox", { name: /^Boxe$/i })).not.toBeChecked();
   });
 
@@ -131,7 +131,7 @@ describe("UnitModalitiesSection (RF-MOD-03)", () => {
     queryClient.clear();
 
     let fail = true;
-    server.use(http.get("/api/v1/units/:id/modalities", () => (fail ? HttpResponse.error() : HttpResponse.json({ canManage: true, items: [item("m1", "Boxe", false)] }))));
+    server.use(http.get("/api/v1/units/:id/modalities", () => (fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json({ canManage: true, items: [item("m1", "Boxe", false)] }))));
     render(ui(A));
     fail = true;
     await user.click(await screen.findByRole("button", { name: /^Tentar de Novo$/i }));

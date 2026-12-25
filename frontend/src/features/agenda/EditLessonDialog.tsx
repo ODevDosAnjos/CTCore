@@ -17,6 +17,7 @@ import { LessonSummaryCard } from "./LessonSummaryCard";
 import type { LessonDetail } from "./useLesson";
 import { lessonName } from "./lessonText";
 import { editLesson, useUnitTeachers } from "./useLessonActions";
+import { ActionError } from "@/components/errors/ActionError";
 
 /** O que a edição mudou, para o comunicado pronto (R10): "Troca de professor" ou "Alteração de horário". */
 export interface EditSaved {
@@ -48,6 +49,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const [notify, setNotify] = useState(false);
   // issue 904 (RF-AGE-03): quem não envia comunicado (o Professor) não vê a chave "Avisar a turma".
   const canNotify = useOptionalPermissions()?.permissions?.ANNOUNCEMENTS !== "NONE";
+  const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const teachers = options.teachers.some((x) => x.id === lesson.teacher.id) ? options.teachers : [lesson.teacher, ...options.teachers];
@@ -77,6 +79,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     const invalid = form.touchAll();
     if (invalid) return;
     setBusy(true);
+    setFailure(null);
     try {
       await editLesson(lesson.id, { scope, date, startsAt: from, endsAt: to, teacherId });
       onClose();
@@ -84,7 +87,8 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     } catch (e) {
       const next: Record<string, string> = {};
       if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[f.field] = f.message;
-      else next.form = t(`agenda.edit.errors.${e instanceof ApiError && [403, 404, 409, 422].includes(e.status) ? e.status : "generic"}`);
+      else if (e instanceof ApiError && [403, 404, 409, 422].includes(e.status)) next.form = t(`agenda.edit.errors.${e.status}`);
+      else setFailure(e);
       setErrors(next);
     } finally {
       setBusy(false);
@@ -162,6 +166,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
           )}
           <SummaryBox label={t("agenda.edit.summaryLabel")} items={following ? summary : []} emptyText={t("agenda.edit.summaryEmpty")} />
           {canNotify && <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.edit.notify")} description={t("agenda.edit.notifyHelp")} />}
+          {failure != null && <ActionError error={failure} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>
       )}

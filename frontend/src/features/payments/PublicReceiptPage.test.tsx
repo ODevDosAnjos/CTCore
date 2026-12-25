@@ -54,11 +54,12 @@ describe("PublicReceiptPage (RN-COB-16)", () => {
     const first = open("XXXX");
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(await screen.findByText("Recibo Não Encontrado")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir ao Início" })).toHaveAttribute("href", "/");
     expect(await axeViolations(document.body)).toEqual([]);
     first.unmount();
 
     let calls = 0;
-    server.use(http.get("/api/v1/public/receipts/:code", () => (++calls === 1 ? HttpResponse.error() : HttpResponse.json(receipt))));
+    server.use(http.get("/api/v1/public/receipts/:code", () => (++calls === 1 ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(receipt))));
     open("ABCDEF0123456789");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Tentar de novo|Tentar novamente/i }));

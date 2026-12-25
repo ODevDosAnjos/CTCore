@@ -382,12 +382,12 @@ describe("OrganizationSettingsPage: última alteração e edição simultânea (
     expect(screen.queryByText("Dados salvos.")).not.toBeInTheDocument();
   });
 
-  it("CA10: erro de rede na consulta do estado atual mostra o erro com 'Tentar de novo'", async () => {
+  it("CA10: erro do servidor na consulta do estado atual mostra o erro com 'Tentar de novo'", async () => {
     const user = userEvent.setup();
     conflicting();
     await ready();
     await user.type(screen.getByLabelText(/^Nome da organização/i), "!");
-    server.use(http.get("/api/v1/organization", () => HttpResponse.error(), { once: true }));
+    server.use(http.get("/api/v1/organization", () => new HttpResponse(null, { status: 500 }), { once: true }));
     await user.click(saveButton());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     expect(await within(dialog).findByText("Não foi possível consultar o estado atual. Nada foi salvo.")).toBeInTheDocument();

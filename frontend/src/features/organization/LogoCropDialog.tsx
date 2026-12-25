@@ -4,6 +4,7 @@ import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { LOGO_SIZE } from "./logoFile";
+import { ActionError } from "@/components/errors/ActionError";
 
 const PREVIEW = 256;
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
@@ -36,6 +37,7 @@ export function LogoCropDialog({
   const drag = useRef<{ x: number; y: number } | null>(null);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [px, setPx] = useState(50);
@@ -96,7 +98,8 @@ export function LogoCropDialog({
     try {
       if (!blob) throw new Error("crop");
       await onConfirm(blob);
-    } catch {
+    } catch (err) {
+      setFailure(err);
       setFailed(true);
     } finally {
       setBusy(false);
@@ -115,7 +118,7 @@ export function LogoCropDialog({
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">{labels?.hint ?? t("organization.crop.hint")}</p>
         {failed && (
-          <Banner tone="danger">{image ? (labels?.error ?? t("organization.logoError")) : t("organization.crop.loadError")}</Banner>
+          <Banner tone="danger">{image ? (labels?.error ?? <ActionError plain error={failure} />) : t("organization.crop.loadError")}</Banner>
         )}
         <canvas
           ref={canvas}

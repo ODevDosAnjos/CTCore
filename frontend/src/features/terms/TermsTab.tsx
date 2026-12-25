@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { LastChange } from "@/components/LastChange";
@@ -12,6 +12,7 @@ import { useTabParam } from "@/components/ui/useTabParam";
 import { Field, Select, Textarea } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
 import { useTerms, type TermsKind, type TermsUnitPreview } from "./useTerms";
+import { ActionError } from "@/components/errors/ActionError";
 
 const KINDS: TermsKind[] = ["ENROLLMENT", "IMAGE_USE"];
 
@@ -57,7 +58,7 @@ function TermEditor({ kind }: { kind: TermsKind }) {
   const toast = useToast();
   const [text, setText] = useState<string>();
   const [reaccept, setReaccept] = useState<boolean>();
-  const [message, setMessage] = useState<string>();
+  const [message, setMessage] = useState<ReactNode>();
   const [busy, setBusy] = useState(false);
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
@@ -79,7 +80,7 @@ function TermEditor({ kind }: { kind: TermsKind }) {
       const status = e instanceof ApiError ? e.status : 0;
       const braces = e instanceof ApiError && e.fields.some((f) => f.message.includes("chaves"));
       const key = status === 409 ? "conflict" : braces ? "fields" : status === 400 ? "invalid" : "generic";
-      setMessage(t(`terms.errors.${key}`));
+      setMessage(key === "generic" ? <ActionError plain error={e} /> : t(`terms.errors.${key}`));
       if (status === 409) api.retry();
     } finally {
       setBusy(false);

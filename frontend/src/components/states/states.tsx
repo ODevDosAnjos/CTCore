@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import { Ban, Inbox, Lock, RefreshCw, TriangleAlert } from "lucide-react";
+import { Link, useInRouterContext, type To } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -109,6 +110,16 @@ export function ErrorState({
   );
 }
 
+/** RNF-61, nível 4: o caminho de volta. Sem `label`, é o "Ir ao Início". */
+export function BackAction({ to = "/", label }: { to?: To; label?: string }) {
+  const { t } = useTranslation();
+  return (
+    <Button asChild variant="secondary" className="max-lg:min-h-11">
+      <Link to={to}>{label ?? t("systemError.home")}</Link>
+    </Button>
+  );
+}
+
 // Só exibe: quem recusa é o servidor. Não recebe o conteúdo protegido.
 export function ForbiddenState({
   variant,
@@ -119,8 +130,11 @@ export function ForbiddenState({
   titleRef,
 }: { title?: string; text?: string; action?: ReactNode; level?: 1 | 2; titleRef?: Ref<HTMLHeadingElement> } & Card = {}) {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
+  // RNF-61, nível 4: sempre há um caminho de volta.
+  const back = action ?? (inRouter && <BackAction />);
   if (variant === "card")
-    return <StateCard tone="warn" icon={Lock} framed title={title ?? t("states.forbiddenTitle")} text={text ?? t("states.forbiddenText")} actions={action} level={level} titleRef={titleRef} />;
+    return <StateCard tone="warn" icon={Lock} framed title={title ?? t("states.forbiddenTitle")} text={text ?? t("states.forbiddenText")} actions={back} level={level} titleRef={titleRef} />;
   return (
     <section className="flex flex-col items-center gap-2 py-8 text-center">
       <span aria-hidden className="flex size-12 items-center justify-center rounded-full bg-warn text-warn-foreground">
@@ -128,6 +142,7 @@ export function ForbiddenState({
       </span>
       <h2 className="font-heading text-xl font-semibold">{t("states.forbiddenTitle")}</h2>
       <p className="text-muted-foreground">{t("states.forbiddenText")}</p>
+      {back}
     </section>
   );
 }

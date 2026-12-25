@@ -511,7 +511,7 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
     await setup("COORDINATOR", { enabled: false, required: false }, SEGURANCA, [http.delete("/api/v1/auth/sessions/:id", () => new HttpResponse(null, { status: 500 }))]);
     await ready();
     await user.click(await screen.findByRole("button", { name: /^Encerrar a sessão em Safari em iOS$/i }));
-    expect(await screen.findByText("Não conseguimos encerrar a sessão. Tente de novo.")).toBeInTheDocument();
+    expect(await screen.findByText(/nada foi salvo/)).toBeInTheDocument();
   });
 
   it("abaixo de 640 px a lista vira cartões, sem tabela", async () => {
@@ -743,7 +743,7 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
     await ready();
     const toggle = await screen.findByRole("switch", { name: /^Comunicados da Academia$/i });
     await userEvent.setup().click(toggle);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível salvar a preferência.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
     expect(toggle).toBeChecked();
   });
 

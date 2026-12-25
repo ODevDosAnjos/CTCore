@@ -14,6 +14,7 @@ import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
 import { ReasonSelect } from "@/components/ReasonSelect";
 import { OTHER, reasonBody, reasonValid, type ReasonValue } from "@/features/reasons/reasons";
+import { ActionError } from "@/components/errors/ActionError";
 
 const FIELDS = ["unitIds", "startsOn", "endsOn", "reason", "reasonText", "classIds"];
 
@@ -43,6 +44,7 @@ export function RecessDialog({
   const [reason, setReason] = useState<ReasonValue>(item ? { code: item.reason ?? OTHER, text: item.reasonText ?? "" } : { code: "", text: "" });
   const [onlySome, setOnlySome] = useState(!!item && !item.allClasses);
   const [classIds, setClassIds] = useState<string[]>(item?.classes.map((c) => c.id) ?? []);
+  const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const formId = useId();
@@ -89,6 +91,7 @@ export function RecessDialog({
       classIds: chosenClasses,
     };
     setBusy(true);
+    setFailure(null);
     try {
       if (item) await updateDay(item.id, body);
       else await createDay(body);
@@ -97,7 +100,10 @@ export function RecessDialog({
     } catch (e) {
       const next: Record<string, string> = {};
       if (e instanceof ApiError) for (const f of e.fields) next[f.field] = f.message;
-      if (!Object.keys(next).some((k) => FIELDS.includes(k))) next.form = t(`noClassDays.dialog.errors.${e instanceof ApiError && [400, 403, 404, 409, 422].includes(e.status) ? e.status : "generic"}`);
+      if (!Object.keys(next).some((k) => FIELDS.includes(k))) {
+        if (e instanceof ApiError && [400, 403, 404, 409, 422].includes(e.status)) next.form = t(`noClassDays.dialog.errors.${e.status}`);
+        else setFailure(e);
+      }
       setErrors(next);
     } finally {
       setBusy(false);
@@ -221,6 +227,7 @@ export function RecessDialog({
           )}
         </section>
         <p className="text-sm text-muted-foreground">{t("noClassDays.dialog.noticeInfo")}</p>
+        {failure != null && <ActionError error={failure} />}
         <Err text={errors.form} />
       </form>
     </Modal>

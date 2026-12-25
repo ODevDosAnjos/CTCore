@@ -105,7 +105,7 @@ describe("PlatformSuggestionsPage (RF-PNL-13)", () => {
     setup();
     await ready();
     await user.selectOptions(await screen.findByRole("combobox", { name: /Academia Alfa/ }), "DONE");
-    expect(await screen.findByText(/Não foi possível atualizar a situação/)).toBeInTheDocument();
+    expect(await screen.findByText(/nada foi salvo/)).toBeInTheDocument();
     expect(await screen.findByRole("combobox", { name: /Academia Alfa/ })).toHaveValue("RECEIVED");
   });
 

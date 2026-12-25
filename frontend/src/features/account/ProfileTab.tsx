@@ -10,6 +10,7 @@ import { useSession, type SessionView } from "@/features/auth/SessionProvider";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { api, ApiError } from "@/lib/api";
+import { ActionError } from "@/components/errors/ActionError";
 
 const k = "account.profile.";
 
@@ -33,7 +34,7 @@ function useProfileSave() {
       const field = error?.status === 422 ? error.fields[0]?.field : undefined;
       if (field === "name") return setNameError(t(`${k}nameError`));
       const key = field === "phone" ? "phoneError" : field === "file" ? "photoRejected" : error?.status === 403 ? "forbidden" : "failed";
-      toast.error(t(`${k}${key}`));
+      toast.error(key === "failed" ? <ActionError plain error={e} /> : t(`${k}${key}`));
     } finally {
       setBusy(false);
     }

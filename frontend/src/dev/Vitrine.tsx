@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Card, Section } from "@/components/Card";
+import { ActionError } from "@/components/errors/ActionError";
+import { HowToFix } from "@/components/errors/HowToFix";
+import { SystemScreen } from "@/components/errors/SystemScreen";
+import { TraceCode } from "@/components/errors/TraceCode";
+import { ApiError } from "@/lib/api";
 import { DayColumn } from "@/features/agenda/WeekBoard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Modal } from "@/components/Modal";
@@ -441,6 +446,16 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         <LinkExpiredState title="Link vencido" text="Este link valia por 1 hora." actions={<><Button>Enviar um link novo</Button><Button variant="ghost">Voltar para o login</Button></>}>
           <input aria-label="E-mail" readOnly defaultValue="ana@exemplo.test" className="min-h-11 w-full rounded-md border bg-background px-3" />
         </LinkExpiredState>
+      </Section>
+      <Section heading="h2" title={`Erros (${theme})`}>
+        <div data-erros className="flex flex-col gap-3">
+        <ActionError error={new ApiError(500, "INTERNAL_ERROR", [], "a1b2c3d4-exemplo")} />
+        <ActionError error={new ApiError(409, "CHARGE_NOT_PAYABLE")} action={{ label: "Atualizar a Lista", onClick: noop }} />
+        <ActionError error={new ApiError(429, "TOO_MANY_REQUESTS")} />
+        <TraceCode traceId="a1b2c3d4" />
+        <HowToFix steps={["Aguarde alguns minutos.", "Tente de novo."]} />
+        <SystemScreen preview problem="down" onRetry={noop} onHome={noop} />
+        </div>
       </Section>
       <Section heading="h2" title={`Movimento (${theme})`}>
         <p className="text-sm text-muted-foreground">Botão: hover e clique (escurece e encolhe 2%) iguais em toda variante. Esqueleto no formato do modelo. Aviso, janela e gaveta aparecem nas seções acima; tudo para com "reduzir movimento".</p>

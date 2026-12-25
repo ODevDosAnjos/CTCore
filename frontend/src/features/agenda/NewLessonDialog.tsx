@@ -14,6 +14,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import type { LessonDetail } from "./useLesson";
+import { ActionError } from "@/components/errors/ActionError";
 
 interface Choice {
   id: string;
@@ -35,6 +36,7 @@ export function NewLessonDialog({ unit, modalities, teachers, header, onClose, o
   const [notify, setNotify] = useState(false);
   // RN-COM-01: quem não envia comunicado (o Professor) não vê "Avisar os alunos".
   const canNotify = useOptionalPermissions()?.permissions?.ANNOUNCEMENTS !== "NONE";
+  const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const formId = useId();
@@ -65,6 +67,7 @@ export function NewLessonDialog({ unit, modalities, teachers, header, onClose, o
     const invalid = form.touchAll();
     if (invalid) return;
     setBusy(true);
+    setFailure(null);
     try {
       const created = await createLesson({ unitId: unit.id, modalityId, date, startsAt: from, endsAt: to, teacherId, ...(onlyClass ? { visibilityClassId: classId } : {}) });
       onClose();
@@ -72,7 +75,8 @@ export function NewLessonDialog({ unit, modalities, teachers, header, onClose, o
     } catch (e) {
       const next: Record<string, string> = {};
       if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[f.field] = f.message;
-      else next.form = t(`agenda.new.errors.${e instanceof ApiError && [403, 404, 422].includes(e.status) ? e.status : "generic"}`);
+      else if (e instanceof ApiError && [403, 404, 422].includes(e.status)) next.form = t(`agenda.new.errors.${e.status}`);
+      else setFailure(e);
       setErrors(next);
     } finally {
       setBusy(false);
@@ -152,6 +156,7 @@ export function NewLessonDialog({ unit, modalities, teachers, header, onClose, o
             />
           )}
           {canNotify && <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.new.notify")} description={t("agenda.new.notifyHelp")} />}
+          {failure != null && <ActionError error={failure} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </form>
       )}

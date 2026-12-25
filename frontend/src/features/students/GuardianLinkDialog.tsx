@@ -10,16 +10,17 @@ import { CpfField, PhoneField } from "@/components/fields/fields";
 import { isValidCpf, isValidPhone } from "@/components/fields/masks";
 import { api, ApiError } from "@/lib/api";
 import type { StudentGuardianInput } from "./types";
+import { ActionError } from "@/components/errors/ActionError";
 
 const empty = { name: "", cpf: "", email: "", phone: "", financial: false, reason: EMPTY_REASON as ReasonValue };
 
 // RN-RSP-02: vincula um responsável (nome, CPF, e-mail, celular, financeiro e o motivo que o servidor exige). Erro do servidor aparece junto do campo ou no alto, sem fechar.
 export function GuardianLinkDialog({ studentId, open, onOpenChange, onLinked }: { studentId: string; open: boolean; onOpenChange: (o: boolean) => void; onLinked: (name: string) => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [form, setForm] = useState(empty);
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [server, setServer] = useState<{ fields: Record<string, string>; code: string } | null>(null);
+  const [server, setServer] = useState<{ fields: Record<string, string>; code: string; error: unknown } | null>(null);
   const set = <K extends keyof typeof empty>(key: K, value: (typeof empty)[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const local: Record<string, boolean> = {
@@ -56,6 +57,7 @@ export function GuardianLinkDialog({ studentId, open, onOpenChange, onLinked }: 
       const failure = err instanceof ApiError ? err : null;
       setServer({
         code: failure?.code ?? "generic",
+      error: err,
         fields: Object.fromEntries((failure?.fields ?? []).map((f) => [f.field.split(".").pop()!, f.message])),
       });
     } finally {
@@ -64,7 +66,8 @@ export function GuardianLinkDialog({ studentId, open, onOpenChange, onLinked }: 
   }
 
   
-  const serverText = server && !Object.keys(server.fields).length ? t(`students.record.guardians.errors.${server.code}`, { defaultValue: t("students.record.guardians.errors.generic") }) : null;
+  const key = `students.record.guardians.errors.${server?.code}`;
+  const serverText = server && !Object.keys(server.fields).length ? i18n.exists(key) ? t(key) : <ActionError plain error={server.error} /> : null;
   return (
     <Modal open={open} onOpenChange={close} title={t("students.record.guardians.linkTitle")}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-3">

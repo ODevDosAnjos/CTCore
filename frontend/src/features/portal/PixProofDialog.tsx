@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Copy, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
@@ -12,13 +12,14 @@ import { SummaryBox } from "@/components/ui/summary-box";
 import { ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { pixKeyType, sendProof, usePixInstructions } from "./usePixProof";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Props = { chargeIds: string[]; onClose: () => void; onSent?: () => void; /** Nome das cobranças ("A e B"), mostrado no celular. */ description?: string };
 
 // RF-COB-05, RF-POR-05: janela "Pix na chave com comprovante" para uma ou várias cobranças da mesma unidade; o servidor confere quem paga e o arquivo.
 // Abaixo de 640 px é página cheia (canvas PortalMPixChave).
 export function PixProofDialog({ chargeIds, onClose, onSent, description }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const narrow = useBelowSm();
   const formId = useId();
@@ -27,7 +28,7 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
   const [fieldError, setFieldError] = useState<string>();
-  const [formError, setFormError] = useState<string>();
+  const [formError, setFormError] = useState<ReactNode>();
   const [copy, setCopy] = useState<"copied" | "failed">();
   const data = state.status === "ready" ? state.data : undefined;
 
@@ -55,7 +56,10 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
       const failure = err instanceof ApiError ? err : null;
       const onFile = failure?.fields.find((f) => f.field === "file");
       if (onFile) setFieldError(onFile.message);
-      else setFormError(t(`pixProof.errors.${failure?.status ?? "generic"}`, { defaultValue: t("pixProof.errors.generic") }));
+      else {
+        const key = `pixProof.errors.${failure?.status ?? "generic"}`;
+        setFormError(i18n.exists(key) ? t(key) : <ActionError plain error={err} />);
+      }
     } finally {
       setBusy(false);
     }
@@ -103,9 +107,9 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
         <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4">
           {!narrow && data.onlineUsed !== false && <Banner tone="warn">{t("pixProof.offline", { unit: data.unit })}</Banner>}
           {formError && (
-            <p role="alert" className="text-sm text-danger-foreground">
+            <div role="alert" className="text-sm text-danger-foreground">
               {formError}
-            </p>
+            </div>
           )}
           {narrow && (
             <div className="flex flex-col gap-1">

@@ -295,7 +295,7 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     const user = userEvent.setup();
     setup();
     await user.click(await screen.findByRole("button", { name: /Marcar todos como lidos/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível marcar os avisos como lidos");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
   });
 
   it("CA4: lista, paginação: Próxima página e Página anterior mudam ?pagina=", async () => {

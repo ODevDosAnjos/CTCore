@@ -5,11 +5,12 @@ import { Input } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import type { InviteLink } from "./types";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RN-ACE-26 (issue 730): pede um convite novo e copia o link; o link vale só nesta resposta, então, se o navegador não deixa copiar,
 // ele aparece num campo somente leitura (estado local, some ao sair da ficha). Acesso que já não está pendente (409) recarrega a ficha.
 export function CopyInviteLink({ path, label, onChanged }: { path: string; label: string; onChanged: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const k = "students.record.guardians.";
   const toast = useToast();
   const id = useId();
@@ -29,7 +30,7 @@ export function CopyInviteLink({ path, label, onChanged }: { path: string; label
       }
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "generic";
-      toast.error(t(`${k}errors.${code}`, { defaultValue: t(`${k}errors.generic`) }));
+      toast.error(i18n.exists(`${k}errors.${code}`) ? t(`${k}errors.${code}`) : <ActionError plain error={e} />);
       if (code === "CONFLICT" || code === "ALREADY_LINKED") onChanged();
     } finally {
       setBusy(false);

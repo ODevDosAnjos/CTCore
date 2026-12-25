@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorState, LoadingState } from "@/components/states";
@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api";
 import { deactivateTeacher, fetchDeactivationPreview, type DeactivationPreview, type TeacherDetail } from "./useTeachers";
 import { Banner } from "@/components/ui/banner";
 import { Select } from "@/components/ui/field";
+import { ActionError } from "@/components/errors/ActionError";
 
 const KNOWN = ["FORBIDDEN", "CONFLICT"];
 
@@ -19,7 +20,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
   const { t } = useTranslation();
   const [tick, setTick] = useState(0);
   const [loaded, setLoaded] = useState<{ tick: number; preview?: DeactivationPreview }>();
-  const [form, setForm] = useState<string>();
+  const [form, setForm] = useState<ReactNode>();
   // Novo titular escolhido por turma (classId -> teacherId); sem escolha a turma fica sem titular (RN-PRO-05).
   const [heads, setHeads] = useState<Record<string, string>>({});
 
@@ -44,7 +45,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
     try {
       await deactivateTeacher(teacher.id, { reason, ...(reasonText ? { reasonText } : {}), replacements });
     } catch (e) {
-      setForm(t(`teachers.panel.deactivateDialog.errors.${e instanceof ApiError && KNOWN.includes(e.code) ? e.code : "generic"}`));
+      setForm(e instanceof ApiError && KNOWN.includes(e.code) ? t(`teachers.panel.deactivateDialog.errors.${e.code}`) : <ActionError plain error={e} />);
       throw e; // a janela segue aberta
     }
     onDone();

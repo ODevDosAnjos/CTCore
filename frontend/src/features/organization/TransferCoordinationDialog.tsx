@@ -13,6 +13,7 @@ import type { UnitSummary } from "@/features/units/useUnits";
 import type { StaffUser } from "@/features/users/useUsers";
 import { ApiError, api } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Phase = "form" | "sending" | "failed" | "forbidden";
 type Errors = { email?: string; confirmation?: string; password?: string; code?: string; form?: string };
@@ -34,6 +35,7 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [phase, setPhase] = useState<Phase>("form");
+  const [failure, setFailure] = useState<unknown>(null);
   const [errors, setErrors] = useState<Errors>({});
 
   useEffect(() => {
@@ -88,6 +90,7 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
       if (apiCode === "INVALID_CREDENTIALS") return fail("form", { password: t("organization.transfer.invalidPassword") });
       if (apiCode === "INVALID_TWO_FACTOR_CODE") return fail("form", { code: t("organization.transfer.invalidCode") });
       if (status === 429) return fail("form", { form: t("organization.transfer.tooMany") });
+      setFailure(e);
       return fail(status === 403 ? "forbidden" : "failed");
     }
     try {
@@ -108,6 +111,7 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
         return fail("form", { form: t("organization.transfer.lastAdmin", { units: names.join(t("organization.transfer.unitsJoin")) }) });
       }
       if (status === 429) return fail("form", { form: t("organization.transfer.tooMany") });
+      setFailure(e);
       return fail(status === 403 ? "forbidden" : "failed");
     }
     // R11 / RN-ACE-20: sem unidade marcada a sessão de gestão acabou; vai ao login com o aviso.
@@ -141,7 +145,7 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
     ) : admins.status === "error" ? (
       <ErrorState onRetry={() => (setAdmins({ status: "loading" }), setReload((n) => n + 1))} />
     ) : phase === "failed" ? (
-      <ErrorState onRetry={() => void submit()} />
+      <ActionError error={failure} action={{ label: t("states.retry"), onClick: () => void submit() }} />
     ) : (
       <form
         id={FORM_ID}

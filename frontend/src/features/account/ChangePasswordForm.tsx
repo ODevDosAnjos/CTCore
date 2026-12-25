@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/toast";
 import { PasswordFields } from "@/features/auth/PasswordFields";
 import { isStrongPassword } from "@/features/auth/PasswordRules";
 import { ApiError, api } from "@/lib/api";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-ACE-04 / RN-ACE-20: a troca encerra as outras sessões; a tela avisa a lista para reler.
 export function ChangePasswordForm({ onChanged, onClose }: { onChanged: () => void; onClose: () => void }) {
@@ -18,7 +19,7 @@ export function ChangePasswordForm({ onChanged, onClose }: { onChanged: () => vo
   const [confirm, setConfirm] = useState("");
   const [currentError, setCurrentError] = useState<string | null>(null);
   const [newError, setNewError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<ReactNode>(null);
   const [sending, setSending] = useState(false);
   const currentRef = useRef<HTMLInputElement>(null);
   const newRef = useRef<HTMLInputElement>(null);
@@ -55,7 +56,7 @@ export function ChangePasswordForm({ onChanged, onClose }: { onChanged: () => vo
         setCurrentError(t("account.password.currentWrong"));
         currentRef.current?.focus();
       } else if (status === 429) setFormError(t("twoFactor.errors.tooMany"));
-      else setFormError(t("twoFactor.errors.failed"));
+      else setFormError(<ActionError plain error={err} />);
     } finally {
       setSending(false);
     }

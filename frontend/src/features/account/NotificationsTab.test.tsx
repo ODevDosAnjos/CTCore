@@ -81,7 +81,7 @@ describe("NotificationsTab (CA10)", () => {
     const toggle = await screen.findByRole("switch", { name: "Receber Tudo" });
     await user.click(toggle);
     await user.click(save());
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Não foi possível salvar/);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
     expect(toggle).toBeChecked();
     expect(save()).toBeEnabled();
   });

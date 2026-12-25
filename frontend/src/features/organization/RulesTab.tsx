@@ -10,6 +10,7 @@ import { OrganizationPane, type Api } from "./OrganizationPane";
 import { RANGES, invalidRules, sameRules, toDraft, toRules, type NumericRule, type RulesDraft } from "./rulesDraft";
 import { RulesCard } from "./RulesCard";
 import type { OrganizationView } from "./useOrganization";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-ORG-01 (issue 798): as regras têm formulário próprio. O PATCH é o mesmo da Geral; o que esta aba não edita vai igual ao atual.
 function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; canEdit: boolean }) {
@@ -69,7 +70,7 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
       }
       const fields = e instanceof ApiError ? e.fields : [];
       setErrors(Object.fromEntries(fields.map((f) => [f.field, f.message])));
-      toast.error(t("organization.saveError"));
+      toast.error(fields.length ? t("organization.saveError") : <ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

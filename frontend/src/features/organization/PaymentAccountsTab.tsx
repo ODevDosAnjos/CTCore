@@ -13,6 +13,7 @@ import { ReauthDialog } from "@/features/auth/ReauthDialog";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { usePaymentAccounts, type PaymentAccount } from "./usePaymentAccounts";
+import { ActionError } from "@/components/errors/ActionError";
 
 const FORM = "payment-account-form";
 
@@ -36,7 +37,7 @@ function ConnectDialog({ connect, onClose }: { connect: (nickname: string) => Pr
     } catch (err) {
       const field = err instanceof ApiError ? err.fields.find((f) => f.field === "nickname") : undefined;
       if (field) setError(field.message);
-      else toast.error(t(err instanceof ApiError && err.status === 503 ? "unitSettings.connectUnavailable" : "unitSettings.connectError"));
+      else toast.error(err instanceof ApiError && err.code === "PAYMENT_UNAVAILABLE" ? t("unitSettings.connectUnavailable") : <ActionError plain error={err} />);
       setBusy(false);
     }
   }
@@ -81,13 +82,13 @@ export function PaymentAccountsTab() {
   if (api.status === "forbidden") return <ForbiddenState />;
   if (api.status === "error") return <ErrorState onRetry={api.retry} />;
 
-  async function run(id: string, work: () => Promise<void>, done: string, failed: string) {
+  async function run(id: string, work: () => Promise<void>, done: string) {
     setBusy(id);
     try {
       await work();
       toast.success(t(done));
     } catch (e) {
-      toast.error(t(e instanceof ApiError && e.status === 503 ? "unitSettings.connectUnavailable" : failed));
+      toast.error(e instanceof ApiError && e.code === "PAYMENT_UNAVAILABLE" ? t("unitSettings.connectUnavailable") : <ActionError plain error={e} />);
     } finally {
       setBusy(undefined);
     }
@@ -144,7 +145,7 @@ export function PaymentAccountsTab() {
                             className="min-h-11"
                             loading={busy === a.id}
                             aria-label={t("organization.payments.makeDefaultOf", { name: a.nickname })}
-                            onClick={() => void run(a.id, () => api.makeDefault(a.id), "organization.payments.defaultDone", "organization.payments.defaultError")}
+                            onClick={() => void run(a.id, () => api.makeDefault(a.id), "organization.payments.defaultDone")}
                           >
                             {t("organization.payments.makeDefault")}
                           </Button>
@@ -160,7 +161,7 @@ export function PaymentAccountsTab() {
                             className="min-h-11"
                             loading={busy === a.id}
                             aria-label={t("organization.payments.reconnectOf", { name: a.nickname })}
-                            onClick={() => void run(a.id, () => api.reconnect(a.id), "unitSettings.connectDone", "unitSettings.connectError")}
+                            onClick={() => void run(a.id, () => api.reconnect(a.id), "unitSettings.connectDone")}
                           >
                             {t("unitSettings.reconnect")}
                           </Button>
@@ -197,7 +198,7 @@ export function PaymentAccountsTab() {
           onConfirmed={(token) => {
             const { id } = reauth;
             setReauth(undefined);
-            void run(id, () => api.disconnect(id, token), "unitSettings.disconnectDone", "unitSettings.disconnectError");
+            void run(id, () => api.disconnect(id, token), "unitSettings.disconnectDone");
           }}
         />
       )}

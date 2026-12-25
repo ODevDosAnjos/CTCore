@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { AgeRangeDialog } from "./AgeRangeDialog";
 import { useAgeRanges, type AgeRange } from "./useAgeRanges";
+import { ActionError } from "@/components/errors/ActionError";
 
 // Aberta com `target`: undefined = fechada, null = nova faixa, faixa = edição. `n` renova a janela a cada abertura.
 type Editing = { n: number; target: AgeRange | null };
@@ -123,8 +124,8 @@ export function AgeRangesTab() {
           try {
             await api.remove(removing.id);
             toast.success(t("ageRanges.deleted", { name: removing.name }));
-          } catch {
-            toast.error(t("ageRanges.deleteError", { name: removing.name }));
+          } catch (e) {
+            toast.error(<ActionError plain error={e} />);
           }
         }}
       />

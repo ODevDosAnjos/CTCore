@@ -29,6 +29,7 @@ import {
   type BatchStudent,
 } from "./useGraduationBatch";
 import type { GraduationOptions } from "./useGraduations";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Pick = Record<string, BatchAction>;
 const NONE = "NONE";
@@ -59,6 +60,7 @@ export function GraduationBatchPage() {
   const [teacherId, setTeacher] = useState("");
   const [notify, setNotify] = useState<boolean>();
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Trocar de turma descarta o que dependia dela (ajuste durante a renderização, sem remontar o seletor).
   const [seen, setSeen] = useState(classId);
@@ -98,6 +100,7 @@ export function GraduationBatchPage() {
     if (!ready || !canSubmit) return;
     setBusy(true);
     setErrors({});
+    setFailure(null);
     try {
       await registerBatch({
         classId: classId!,
@@ -120,10 +123,11 @@ export function GraduationBatchPage() {
           next[f.field.startsWith("items[") ? "form" : f.field] = f.message;
         if (e.status === 403) next.form = t("states.forbiddenTitle");
         setErrors(
-          Object.keys(next).length ? next : { form: t(`${k}errors.generic`) },
+          next,
         );
+        if (!Object.keys(next).length) setFailure(e);
         if (e.status === 409) context.reload();
-      } else setErrors({ form: t(`${k}errors.generic`) });
+      } else setFailure(e);
     } finally {
       setBusy(false);
     }
@@ -240,6 +244,7 @@ export function GraduationBatchPage() {
             checked={notify ?? ready.notifyDefault}
             onChange={(e) => setNotify(e.target.checked)}
           />
+          {failure != null && <ActionError error={failure} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         </FormCard>
       </>

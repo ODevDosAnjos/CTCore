@@ -706,12 +706,12 @@ describe("UnitSettingsPage: última alteração e edição simultânea (RF-ORG-0
     expect(screen.queryByText("Salvo")).not.toBeInTheDocument();
   });
 
-  it("CA4: erro de rede na consulta do estado atual mostra o erro com 'Tentar de novo'", async () => {
+  it("CA4: erro do servidor na consulta do estado atual mostra o erro com 'Tentar de novo'", async () => {
     const user = userEvent.setup();
     conflicting();
     await ready("Unidade Nome da outra pessoa");
     await user.type(screen.getByLabelText("Nome"), "!");
-    server.use(http.get("/api/v1/units/:id", () => HttpResponse.error(), { once: true }));
+    server.use(http.get("/api/v1/units/:id", () => new HttpResponse(null, { status: 500 }), { once: true }));
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     expect(await within(dialog).findByText("Não foi possível consultar o estado atual. Nada foi salvo.")).toBeInTheDocument();
