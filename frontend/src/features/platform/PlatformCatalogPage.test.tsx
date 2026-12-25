@@ -54,8 +54,8 @@ const row = async (text: string) => within((await screen.findByText(text)).close
 describe("PlatformCatalogPage (RF-PNL-05)", () => {
   it("CA2, CA7: pedidos e catálogo com a graduação e o uso, sem violação de axe", async () => {
     setup();
-    expect(await screen.findByRole("heading", { name: "Plataforma › Catálogo de modalidades", level: 1 })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Pedidos de modalidade nova (2)" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Plataforma › Catálogo de Modalidades", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Pedidos de Modalidade Nova (2)" })).toBeInTheDocument();
     expect((await row("Sambo")).getByText("Team Rocha")).toBeInTheDocument();
     const jiu = await row("Jiu-Jitsu");
     expect(jiu.getByText("19 níveis")).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe("PlatformCatalogPage (RF-PNL-05)", () => {
     expect(dialog.getByLabelText(/^Nome da modalidade/)).toHaveValue("Sambo");
     await user.click(dialog.getByRole("button", { name: "Sim, Incluir" }));
     expect(await screen.findByText("Modalidade incluída no catálogo.")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Pedidos de modalidade nova (1)" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Pedidos de Modalidade Nova (1)" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Ações do pedido Aikido" }));
     await user.click(await screen.findByRole("menuitem", { name: "Recusar" }));

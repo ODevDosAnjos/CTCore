@@ -3443,7 +3443,7 @@
       "catalog": "Catálogo"
     },
     "catalog": {
-      "title": "Plataforma › Catálogo de modalidades",
+      "title": "Plataforma › Catálogo de Modalidades",
       "new": "Nova modalidade",
       "listTitle": "Modalidades",
       "emptyTitle": "Nenhuma Modalidade",
@@ -3455,16 +3455,16 @@
       "organizations_other": "{{count}} organizações usando",
       "columns": {
         "name": "Modalidade",
-        "graduation": "Graduação padrão",
-        "organizations": "Organizações usando",
+        "graduation": "Graduação Padrão",
+        "organizations": "Organizações Usando",
         "actions": "Ações"
       },
       "requests": {
-        "title": "Pedidos de modalidade nova ({{count}})",
+        "title": "Pedidos de Modalidade Nova ({{count}})",
         "empty": "Nenhum pedido em aberto",
         "actionsFor": "Ações do pedido {{name}}",
         "columns": {
-          "name": "Modalidade pedida",
+          "name": "Modalidade Pedida",
           "organization": "Organização",
           "note": "Observação",
           "date": "Data",
@@ -3492,7 +3492,7 @@
         "done": "Pedido recusado."
       },
       "graduation": {
-        "edit": "Editar graduação",
+        "edit": "Editar Graduação",
         "editOf": "Editar graduação de {{name}}",
         "done": "Graduação padrão salva."
       },

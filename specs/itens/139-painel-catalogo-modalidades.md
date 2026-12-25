@@ -1,7 +1,7 @@
 # 139 · RF-PNL-05 · Painel: catálogo de modalidades e graduação
 
 Origem: issue #139 (`liberada`, `módulo: painel`; sem "bloqueada por"); regras RF-PNL-05 (`17`), RN-MOD-01, RN-MOD-04 e RN-GRA-01 (`04`); histórico `docs/design/canvas/PainelCatalogo.dc.html`.
-Tempos: especificar 2 · construir 23 · verificar 39 (regressão 36) · entregar 2 (1 rodada)
+Tempos: especificar 2 · construir 30 (2 rodadas) · verificar 39 (regressão 36) · entregar 2 (1 rodada)
 
 ## 1. Objetivo
 
@@ -106,6 +106,16 @@ Regressão: não roda nesta fase (é da verificação).
 Desvios: (1) no lugar de traduzir `DuplicateKeyException`, a criação usa uma trava (`pg_advisory_xact_lock`), porque o índice único não vê "sambo" igual a "Sambo"; (2) a leitura do catálogo roda numa transação (os níveis são lidos na mesma conexão); (3) um commit por etapa no branch, sem push (AGENTS, "Item é uma issue só").
 Referências visuais: novas `plataforma-catalogo-{1440,390}-{claro,escuro}` e `plataforma-catalogo-graduacao-{1440,390}-{claro,escuro}`; regeradas pelo item de menu "Catálogo" (só 1440 px) `plataforma-{inicio,organizacoes,organizacao,organizacao-acoes,sugestoes,sugestoes-vazio,avisos,avisos-notas,avisos-novo,cupons,cupons-novo}-1440-{claro,escuro}`.
 Arquivos contáveis (código, testes e i18n): 25.
+
+### Correção da entrega
+
+CI do PR 1113 (execução 51710163780), rodada de correção 1; causa: `produto`.
+
+- M1 (`textos.test.ts`): 6 textos do catálogo com inicial minúscula (título, duas colunas, título e coluna dos pedidos, botão "Editar Graduação") — arquivos: `pt-BR.json`, `PlatformCatalogPage.test.tsx`, `e2e/plataforma-catalogo.spec.ts` — prova: `npm run lint`, `typecheck` e `vitest run src/i18n src/features/platform` → 80 de 80; `npm run e2e:full -- plataforma-catalogo` → 3 de 3.
+- 6 falhas de IT: `ModalityCatalogIT` e `GraduationCatalogIT` ainda exigiam que o papel operacional não incluísse no catálogo, o que a V124 libera de propósito (seção 4). A inclusão passava, ficava no banco (`truncateAll` não limpa o catálogo) e derrubava `ModalityIT` e `SeedDataIT`. Os dois testes seguem exigindo a recusa do que continua proibido (alterar modalidade e nível, excluir modalidade) — prova: `mvnw verify -Dit.test=ModalityCatalogIT,GraduationCatalogIT,ModalityIT,SeedDataIT,PlatformCatalogIT -Djacoco.skip=true` → 50 de 50.
+- CI pegou o que o local não pegou: ITs já existentes que usam o catálogo global (`mvnw verify`) e a régua de textos (`src/i18n`, fora dos testes do item).
+- Referências visuais regeradas (texto novo): `plataforma-catalogo-{1440,390}-{claro,escuro}` e `plataforma-catalogo-graduacao-1440-{claro,escuro}` — `npm run test:visual:docker -- --update-snapshots -g "plataforma-catalogo" --workers=2` → 8 de 8.
+- Migração V124 mantida (renumeração fica para depois da #110); sem commit e sem push.
 
 ## Verificação
 

@@ -25,7 +25,7 @@ test("@critical plataforma: Catálogo abre na moldura; o Dono cria, edita a grad
   const menu = page.getByRole("navigation", { name: "Menu Principal" });
   await menu.getByRole("link", { name: "Catálogo" }).click();
   await expect(page).toHaveURL(/\/plataforma\/catalogo$/);
-  await expect(page.getByRole("heading", { name: "Plataforma › Catálogo de modalidades", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plataforma › Catálogo de Modalidades", level: 1 })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Catálogo" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("header").first()).toBeVisible();
 
@@ -58,7 +58,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 360, height: 740 });
     await login(page);
     await open(page, "/plataforma/catalogo");
-    await expect(page.getByRole("heading", { name: "Plataforma › Catálogo de modalidades", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Plataforma › Catálogo de Modalidades", level: 1 })).toBeVisible();
     await expect(page.getByText("Sambo")).toBeVisible();
     expect(await violations(page)).toEqual([]);
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
