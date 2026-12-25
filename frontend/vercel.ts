@@ -10,6 +10,10 @@ const caminhosDoApp = [
   "portal", "professores", "redefinir-senha", "relatorios", "sem-acesso", "simulador", "todas-as-unidades", "turmas",
 ];
 
+// Branch de item ou de infra não publica: o plano gratuito tem limite diário de publicações, dividido pelos dois
+// projetos, e as prévias dos PRs o gastavam antes da `dev`. Branch fora desta lista continua publicando.
+const git = { deploymentEnabled: { "item/**": false, "infra/**": false, "claude/**": false } };
+
 const noindex = [{ source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }];
 
 function obrigatoria(nome: string) {
@@ -23,6 +27,7 @@ function site() {
   const app = obrigatoria("VITE_APP_URL");
   const para = (source: string) => ({ source, destination: `${app}${source}`, permanent: false });
   return {
+    git,
     framework: null,
     buildCommand: "npm run build:site",
     outputDirectory: "dist-site",
@@ -36,6 +41,7 @@ function site() {
 
 function aplicativo() {
   return {
+    git,
     rewrites: [
       { source: "/api/:path*", destination: "https://ctcore.onrender.com/api/:path*" },
       { source: "/(.*)", destination: "/index.html" },

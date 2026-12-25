@@ -8,8 +8,11 @@ const APP = "https://app.stg.ctcore.com.br";
 const SITE = "https://stg.ctcore.com.br";
 const NOINDEX = [{ source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }];
 
+const SEM_PREVIA = { "item/**": false, "infra/**": false, "claude/**": false };
+
 type Regra = { source: string; destination: string; permanent?: boolean };
 type Config = {
+  git?: { deploymentEnabled: Record<string, boolean> };
   framework?: null;
   buildCommand?: string;
   outputDirectory?: string;
@@ -58,6 +61,7 @@ describe("publicação (issue 1007)", () => {
 
   it("CA2, CA8: sem CTCORE_PUBLICACAO, o aplicativo fica como antes e é noindex", async () => {
     expect(await configuracao({ CTCORE_SITE_INDEXAVEL: "true" })).toEqual({
+      git: { deploymentEnabled: SEM_PREVIA },
       rewrites: [
         { source: "/api/:path*", destination: "https://ctcore.onrender.com/api/:path*" },
         { source: "/(.*)", destination: "/index.html" },
@@ -104,5 +108,13 @@ describe("publicação (issue 1007)", () => {
   it("CA8: o site só é indexável com CTCORE_SITE_INDEXAVEL=true", async () => {
     expect((await configuracao(doSite)).headers).toEqual(NOINDEX);
     expect((await configuracao({ ...doSite, CTCORE_SITE_INDEXAVEL: "true" })).headers).toEqual([]);
+  });
+
+  it.each([
+    ["site", doSite],
+    ["aplicativo", {}],
+  ])("%s: as branches dos agentes não publicam e a dev não é desligada", async (_, env) => {
+    const regras = (await configuracao(env)).git?.deploymentEnabled;
+    expect(regras).toEqual(SEM_PREVIA);
   });
 });
