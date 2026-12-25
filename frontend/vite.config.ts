@@ -31,7 +31,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     // Fora do CI, 3 por agente: quatro agentes nos 12 núcleos da máquina. Rodando sozinho, VITEST_MAX_WORKERS=6 acelera.
-    maxWorkers: Number(process.env.VITEST_MAX_WORKERS) || (process.env.CI ? 6 : 3), // #519: com o padrao (11 de 12 nucleos) a suite levava 683-734 s e 2 a 4 testes estouravam; com 6, 730-766 s e 0 a 1 falha
+    // No CI, 75% dos núcleos (3 nos 4 do runner). Issue 407, medianas do test:cov no CI em 3 rodadas: 75% 480 s, 100% 543 s, 50% 613 s, 6 processos 721 s.
+    maxWorkers: Number(process.env.VITEST_MAX_WORKERS) || (process.env.CI ? "75%" : 3),
     testTimeout: 20000, // jsdom com userEvent fica lento com a máquina carregada
     css: true,
     exclude: ["e2e/**", "node_modules/**"], // e2e é do Playwright (visual/*.visual.ts não casa com *.test.*)
