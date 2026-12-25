@@ -12,11 +12,12 @@ async function assentar(page: Page, perfil?: string) {
   if (perfil) await expect(page.getByRole("status").filter({ hasText: /Carregando/ })).toHaveCount(0); // esqueletos de carregamento
 }
 
-// #675: a moldura é montada uma vez e lê permissões, unidades e portal ao entrar; os overrides do caso valem depois do login, então o caso sai da moldura (vitrine, fora dela) e volta para ela reler tudo, como numa entrada nova.
+// #675: a moldura é montada uma vez e lê permissões, unidades e portal ao entrar; os overrides do caso valem depois do login, então o caso sai da moldura e volta para ela reler tudo, como numa entrada nova.
+// issue 1120: o destino é uma rota leve, fora da moldura e já importada; a vitrine carrega sob demanda e passava dos 5 s sob carga.
 async function sairDaMoldura(page: Page) {
-  await page.evaluate(`history.pushState({}, "", "/dev/vitrine"); dispatchEvent(new PopStateEvent("popstate"))`);
-  await expect(page.locator("[data-vitrine]").first()).toBeVisible();
-  // o cache de consultas guarda o que a moldura leu antes do override, e a rolagem da vitrine passaria para o caso (antes a moldura nascia vazia e curta)
+  await page.evaluate(`history.pushState({}, "", "/esqueci-senha"); dispatchEvent(new PopStateEvent("popstate"))`);
+  await expect(page.getByRole("heading", { name: "Esqueci Minha Senha", level: 1 })).toBeVisible();
+  // o cache de consultas guarda o que a moldura leu antes do override, e a rolagem da tela anterior passaria para o caso (antes a moldura nascia vazia e curta)
   await page.evaluate(`window.__queryDropInactive?.(); window.scrollTo(0, 0)`);
 }
 
@@ -634,7 +635,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       // o reduzido já caiu no Financeiro ao entrar, com os dados do MSW: sai e volta pela navegação seguinte para o layout reler a moldura e as cobranças
       await sairDaMoldura(page);
       await page.evaluate(`history.pushState({}, "", "/conta?aba=meus-dados"); dispatchEvent(new PopStateEvent("popstate"))`);
-      await expect(page.getByRole("heading", { name: /^Dados pessoais$/i, level: 2 })).toBeVisible(); // ancorado: a vitrine, ainda na tela, tem "Dados pessoais (Tema ...)"
+      await expect(page.getByRole("heading", { name: /^Dados pessoais$/i, level: 2 })).toBeVisible();
     }
     if (pedidosCanvas) {
       // #500: Pedidos do canvas (Bruno Carvalho, Academia Leão, Tijuca): Jiu-Jitsu e Muay Thai, os três pedidos da lista e o contato da unidade no aprovado

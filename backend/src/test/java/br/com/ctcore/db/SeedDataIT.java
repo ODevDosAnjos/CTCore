@@ -20,7 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** #890: liga o agendador e a rodada da partida (desligados no perfil de teste) para o caso das aulas. */
+/**
+ * #890: liga o agendador e a rodada da partida (desligados no perfil de teste) para o caso das aulas. O agendador é um mock
+ * (issue 1107): as tarefas {@code @Scheduled} não rodam sozinhas no meio dos testes, seja qual for a duração da classe.
+ */
 @org.springframework.test.annotation.DirtiesContext // #590: fecha o contexto, senão as tarefas seguem rodando nos ITs seguintes
 @org.springframework.boot.test.context.SpringBootTest(properties = {"ctcore.scheduler.enabled=true", "ctcore.scheduler.catch-up-on-start=true"})
 public class SeedDataIT extends PostgresIT {
@@ -31,6 +34,7 @@ public class SeedDataIT extends PostgresIT {
     JdbcTemplate jdbc = adminJdbc();
     @Autowired FeatureFlags flags;
     @Autowired br.com.ctcore.scheduling.DailyCatchUp catchUp;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean(name = "taskScheduler") org.springframework.scheduling.TaskScheduler taskScheduler;
 
     @BeforeEach
     void clean() {
