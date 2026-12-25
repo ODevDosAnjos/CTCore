@@ -210,9 +210,9 @@ export const casos: Caso[] = [
   { nome: "pedido-recusar", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
   // #661: Aprovar abre o fluxo já preenchido numa janela sobre a lista (turma, plano e o assistente da nova modalidade).
   // o filtro vai no endereço: clicando no chip, o menu abria a linha da lista ainda sem filtro
-  { nome: "pedido-aprovar-turma", rota: "/operacao/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
-  { nome: "pedido-aprovar-plano", rota: "/operacao/pedidos?kind=PLAN_CHANGE", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
-  { nome: "pedido-aprovar-modalidade", rota: "/operacao/pedidos?kind=NEW_MODALITY", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }] },
+  { nome: "pedido-aprovar-turma", rota: "/operacao/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] button:has-text('Sim, trocar de turma')" },
+  { nome: "pedido-aprovar-plano", rota: "/operacao/pedidos?kind=PLAN_CHANGE", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] button:has-text('Sim, trocar de plano')" },
+  { nome: "pedido-aprovar-modalidade", rota: "/operacao/pedidos?kind=NEW_MODALITY", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] :text('Não há turma ativa')" },
   { nome: "pedidos-aviso", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   // Comunicados (#491): lista, formulário, janelas de cancelar e da organização inteira, faixa do limite e os dois de celular (390 px)
   { nome: "comunicados", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "lista" },
