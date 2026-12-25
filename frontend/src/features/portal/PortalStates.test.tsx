@@ -105,6 +105,9 @@ function setup(path: string, main: (typeof routes)[number], response: () => Resp
   server.use(
     http.get(main.url, response),
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
+    // /conta também busca sessões e atividade; sem isto o 401 relê a sessão sem parar e a tela pisca.
+    http.get("/api/v1/auth/sessions", () => HttpResponse.json([])),
+    http.get("/api/v1/auth/activity", () => HttpResponse.json([])),
     // O portão do termo e a moldura respondem bem; só a busca principal da rota muda.
     http.get("/api/v1/portal/term", () => HttpResponse.json([])),
     http.get("/api/v1/portal/students", () => HttpResponse.json([])),

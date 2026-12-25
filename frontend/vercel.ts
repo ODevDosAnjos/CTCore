@@ -44,4 +44,10 @@ function aplicativo() {
   };
 }
 
-export const config = process.env.CTCORE_PUBLICACAO === "site" ? site() : aplicativo();
+// Branch de item ou de infra não publica: o plano gratuito tem limite diário de publicações, dividido pelos dois
+// projetos, e as prévias dos PRs o gastavam antes da `dev`. Branch fora desta lista continua publicando.
+// A regra fica escrita aqui, e não dentro de site() e aplicativo(): lá a Vercel a ignorou (testado no PR 1128).
+export const config = {
+  git: { deploymentEnabled: { "item/**": false, "infra/**": false, "claude/**": false } },
+  ...(process.env.CTCORE_PUBLICACAO === "site" ? site() : aplicativo()),
+};
