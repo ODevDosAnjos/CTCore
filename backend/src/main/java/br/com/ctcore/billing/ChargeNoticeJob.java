@@ -79,10 +79,10 @@ public class ChargeNoticeJob {
         int claimed = jdbc.sql("update charge set notified_at = :now where id = :id and organization_id = :org and notified_at is null and status = 'OPEN'")
                 .param("now", now).param("id", id).param("org", org).update();
         if (claimed == 0) return 0;
-        var row = jdbc.sql("select coalesce(ga.email, s.email) as email, c.type, c.amount_cents, c.due_on, c.reference_month, c.description "
+        var row = jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " as email, c.type, c.amount_cents, c.due_on, c.reference_month, c.description "
                 + "from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
-                + "left join guardian g on g.organization_id = c.organization_id and g.id = c.payer_guardian_id left join account ga on ga.id = g.account_id "
-                + "where c.id = :id and c.organization_id = :org").param("id", id).param("org", org).query().singleRow();
+                + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id "
+                + "where c.id = :id and c.organization_id = :org").param("now", now).param("id", id).param("org", org).query().singleRow();
         String to = (String) row.get("email");
         if (to == null || !to.contains("@")) {
             record(org, id, "NO_ADDRESS", null, now);

@@ -134,7 +134,7 @@ public class OverdueCharges {
             if (f.faixa() != null) where.append(" and ").append(FAIXAS.get(f.faixa()));
             String from = " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                     + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
-                    + "left join guardian g on g.organization_id = c.organization_id and g.id = c.payer_guardian_id "
+                    + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " "
                     + "join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
                     + "join organization_settings os on os.organization_id = c.organization_id "
                     + "left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "
@@ -157,7 +157,7 @@ public class OverdueCharges {
             List<Item> items = jdbc.sql("select c.id, s.id, s.name, s.photo, u.id, u.name, md.id, md.name, c.type, c.reference_month, c.description, c.amount_cents, c.due_on, "
                     + Charges.today("u") + " - c.due_on, case when c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and " + Charges.canBlock("us") + " "
                     + "then greatest(0, " + Charges.BLOCK_DATE + " - " + Charges.today("u") + ") end, lr.created_at, lr.channel, lr.status, lr.reason, coalesce(g.name, s.name), "
-                    + "case when c.payer_guardian_id is null then s.phone else g.phone end" + from + " order by " + order + ", c.id limit :limit offset :offset")
+                    + Charges.payerPhone("c", "s", "g") + from + " order by " + order + ", c.id limit :limit offset :offset")
                     .params(params).query((rs, n) -> new Item(rs.getObject(1, UUID.class), new Charges.StudentRef(rs.getObject(2, UUID.class), rs.getString(3),
                             students.photoUrl(rs.getString(4))), new Charges.Named(rs.getObject(5, UUID.class), rs.getString(6)),
                             rs.getObject(7) == null ? null : new Charges.Named(rs.getObject(7, UUID.class), rs.getString(8)), rs.getString(9),
