@@ -3,15 +3,19 @@ import { cleanup, configure } from "@testing-library/react";
 import "@/i18n";
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { server } from "@/mocks/server";
+import { retryPolicy, setConnection } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { resetMockSession, setScenarios } from "@/mocks/handlers";
 import { setDevicePrefersDark } from "./device";
+
+retryPolicy.delaysMs = [0, 0]; // as novas tentativas de leitura continuam, sem esperar
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => setDevicePrefersDark(false));
 afterEach(() => {
   cleanup(); // desmonta antes de esvaziar o cache: uma tela montada recriaria a consulta
   queryClient.clear();
+  setConnection("ok");
   server.resetHandlers();
   setScenarios(false);
   resetMockSession();

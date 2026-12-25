@@ -1,0 +1,111 @@
+# 1010 — Erros pelo tamanho do problema, código de rastreio e resolver sem sair da tela
+
+Origem: issue #1010 (RNF-61, RNF-62, RNF-24, R15). Branch: `item/1010-erros-por-tamanho`.
+Tempos: especificar 3 · construir 19
+
+## 1. Objetivo
+
+Os erros do sistema passam a ter o tamanho do problema e a trazer a saída na própria tela, do celular ao computador. O usuário resolve sozinho e, no erro inesperado, leva ao suporte um código curto que se acha nos logs.
+
+Fora do escopo: botão "Avisar o suporte" e o chamado (#134, aberta: não aparece, RNF-57); "Ver mais" com artigo da Ajuda (não há Ajuda ainda; entra com o item que a criar); regra de negócio nova; mudar as mensagens de validação de campo que já existem.
+
+## 2. Requisitos
+
+- R1: erro de campo aparece no próprio campo, sem código de rastreio (nível 1).
+- R2: falha ao salvar ou enviar aparece no lugar da ação, com o que houve, se algo foi alterado e o que fazer, sem perder o que foi digitado (nível 2; D5).
+- R3: parte que não carregou mostra o erro só ali, com "Tentar de novo", e o resto da tela segue funcionando (nível 3).
+- R4: não encontrado, sem permissão, link expirado e bloqueado aparecem dentro da moldura (quando há moldura) e sempre com um caminho de volta (nível 4).
+- R5: tela que quebra, servidor fora e falta de internet mostram uma tela cheia com "Tentar de novo" e "Ir ao Início"; com o servidor fora, também o e-mail do suporte; "Avisar o suporte" não aparece (nível 5; D2, D3).
+- R6: falha passageira em leitura (rede, 502, 503, 504, tempo esgotado) é tentada de novo sozinha antes de aparecer; gravação e pagamento nunca (D4).
+- R7: só o erro inesperado, nos níveis 2 e 5, mostra o código de rastreio curto, discreto, com botão de copiar, e o mesmo código é achado nos logs (D1, D6).
+- R8: todo código de `ErrorCode.java` que o usuário pode ver tem, nos arquivos de tradução, a mensagem e a ação que resolve ou o "Como resolver" (D7).
+- R9: "Como resolver" abre dois ou três passos curtos na própria tela: gaveta no computador e painel de baixo abaixo de 1024 px (D8).
+- R10: nenhum texto de erro manda procurar na Ajuda.
+- R11: no celular e no tablet os botões de erro têm ao menos 44 px de altura, os da tela cheia ficam na parte de baixo, e nada depende de passar o mouse.
+- R12: as peças novas estão na vitrine, nos dois temas, funcionam a partir de 360 px e passam no axe; todo texto vem da tradução.
+
+## 3. Critérios de aceite
+
+- CA1 (R1): dado um formulário com campo inválido, quando o campo é validado ou o servidor devolve erro de campo, então a mensagem aparece no campo e não há código de rastreio.
+- CA2 (R2, R7): dado um salvar que o servidor responde com `INTERNAL_ERROR` e `traceId`, então no lugar da ação aparecem a mensagem, "nada foi salvo", os 8 primeiros caracteres do `traceId` e "Copiar código", que põe esses 8 na área de transferência; o formulário mantém o digitado.
+- CA3 (R2, R6): dado um salvar ou pagamento que falha por rede, 502, 503 ou 504 sem corpo da API, então há um único pedido, o aviso no lugar da ação diz que não se sabe se foi salvo e que é para conferir antes de tentar de novo, sem código.
+- CA4 (R3): dado um bloco cuja leitura responde 500, então só o bloco mostra o erro com "Tentar de novo", sem código, e o resto da tela responde.
+- CA5 (R4): dado sem permissão, registro inexistente, link expirado ou impedimento, então há botão ou link de volta (ou o fechar da gaveta) e a moldura continua, quando a tela tem moldura.
+- CA6 (R5, R7): dado um componente que lança erro ao desenhar, então aparece a tela cheia com "Tentar de novo" e "Ir ao Início", sem tela em branco; com a sessão válida o erro é registrado no servidor e o código curto aparece; "Ir ao Início" leva a um Início que funciona.
+- CA7 (R5): dado que as leituras respondem 502, 503 ou 504 sem corpo, falham na rede ou passam de 20 s, mesmo depois das novas tentativas, então aparece a tela cheia de servidor fora com o e-mail do suporte e sem código; "Tentar de novo" com o servidor de volta devolve a tela.
+- CA8 (R5): dado `navigator.onLine` falso e uma leitura que falha, então a tela cheia diz que não há internet, sem e-mail; na carteirinha do portal continua valendo a faixa "Sem conexão", sem tela cheia.
+- CA9 (R6): dado um GET que falha uma vez com 503 sem corpo e depois responde, então a tela mostra o dado sem erro; um GET que sempre falha faz 3 pedidos; 500 e erro previsto (inclusive `PAYMENT_UNAVAILABLE`) fazem 1; POST, PUT, PATCH e DELETE fazem sempre 1.
+- CA10 (R7): dado o `POST /api/v1/client-errors`, quando há sessão, então 204 com `X-Trace-Id` e uma linha de log com esse `traceId`; sem sessão, 401; com campo fora do formato, 400 e nada de texto livre vai ao log.
+- CA11 (R8, R10): dado o enum de `ErrorCode.java`, então todo código está no catálogo do front ou na lista de erros tratados como inesperados, com mensagem e ação ou passos em `pt-BR.json`; um código novo sem entrada reprova o teste; nenhuma mensagem de erro do front nem de `messages.properties` cita a Ajuda.
+- CA12 (R8, R2): dado uma ação recusada com erro previsto (ex.: `MODALITY_NOT_ACTIVE`, `CHARGE_NOT_PAYABLE`, `TOO_MANY_REQUESTS`), então o aviso traz a mensagem e a ação ou o "Como resolver" do catálogo, sem código; a ação que leva a outra tela só aparece para quem pode abri-la.
+- CA13 (R9, R11): dado "Como resolver", então abre dois ou três passos, em gaveta a partir de 1024 px e em painel de baixo abaixo disso, fecha com Esc e pelo botão e devolve o foco.
+- CA14 (R12, R11): dado a vitrine nos dois temas e em 360 px, então mostra o aviso da ação, o código de rastreio, "Como resolver" e a tela do sistema, sem violação no axe e sem rolagem horizontal.
+
+## 4. Plano técnico
+
+- Dados: não muda.
+- API: rota nova `POST /api/v1/client-errors`, qualquer conta autenticada, corpo `{ screen, error }`: `screen` é o padrão da rota do mapa (`^[A-Za-z0-9/:_-]{1,100}$`), `error` é o nome da classe do erro (`^[A-Za-z]{1,40}$`). 204; 400 fora do formato; 401 sem sessão. Só escreve `log.warn` (o `traceId` vem do MDC). Sem tabela, sem auditoria (não altera dado). Recusa por somente leitura, termo pendente ou duas etapas é aceita: a tela fica sem código. Entra em `docs/openapi.yaml` e no MSW. A criar: `backend/src/main/java/br/com/ctcore/api/error/ClientErrorController.java`, `ClientErrorIT` (em `backend/src/test/java/br/com/ctcore/api/error/`), `frontend/e2e/erros-sistema.spec.ts` e o caso visual da tela de sistema em `frontend/visual/casos.ts`.
+- Interface:
+  - `frontend/src/lib/api.ts`: `ApiError` ganha `traceId` (do corpo, ou do cabeçalho `X-Trace-Id`); `failure` devolve `SERVER_DOWN` para 502/503/504 sem `code`; `api` (GET) e `apiBlob` ganham tempo máximo de 20 s (`TIMEOUT`) e 2 novas tentativas (1 s e 3 s) para `NETWORK`, `TIMEOUT` e `SERVER_DOWN`; os tempos ficam num objeto exportado, zerado em `src/test/setup.ts`. O react-query segue com `retry: false` (um lugar só tenta de novo). Leitura que desiste avisa o estado de conexão (`sem internet` se `navigator.onLine` é falso, senão `servidor fora`); qualquer resposta do servidor limpa.
+  - A criar, em `frontend/src/components/errors/`: `SystemScreen.tsx` (tela cheia, botões embaixo no celular; e-mail por `platformContact()`), `SystemGate.tsx` (envolve as rotas em `App.tsx`: fronteira de erro de classe, zerada ao mudar de endereço, mais o estado de conexão; com a conexão fora, as rotas ficam montadas e escondidas, para não perder o digitado, e "Tentar de novo" limpa o estado e refaz as consultas com erro), `TraceCode.tsx`, `ActionError.tsx` (recebe o erro pego no `catch`, mensagem da tela opcional e a ação da tela), `HowToFix.tsx` e `catalog.ts`.
+  - Catálogo: por código, a chave `apiErrors.<CODE>.message` e uma saída: ação que a tela fornece (recarregar, reenviar, atualizar a lista, tentar de novo), link para rota do mapa (só se `canAccess`), ou `apiErrors.<CODE>.steps` (2 ou 3 passos). `MALFORMED_REQUEST`, `METHOD_NOT_ALLOWED`, `UNSUPPORTED_MEDIA_TYPE` e `INTERNAL_ERROR` são inesperados (D6). Mensagem específica que a tela já tem continua valendo; o catálogo cobre o que hoje cai no texto genérico.
+  - Saídas por grupo: recarregar os dados (`EDIT_CONFLICT`, `PRECONDITION_REQUIRED`, reaproveitando `useEditConflict` e `EditConflictDialog`); atualizar (`CHARGE_NOT_PAYABLE`, `PROOF_NOT_PENDING`, `PAYABLE_NOT_OPEN`, `REQUEST_NOT_OPEN`, `ANNOUNCEMENT_ALREADY_SENT`, `PAYMENT_PENDING`); entrar de novo (`UNAUTHENTICATED`, `SESSION_REPLACED`, `TWO_FACTOR_TICKET_INVALID`); link novo (`RESET_LINK_INVALID`, `INVITE_INVALID`, `CONFIRMATION_INVALID`, `EMAIL_CHANGE_INVALID`, nas telas que já têm `LinkExpiredState`); link de rota (`MODALITY_NOT_ACTIVE`, `SUBSCRIPTION_READ_ONLY`, `SUBSCRIPTION_SUSPENDED`, `PAYMENT_ACCOUNT_NOT_CONNECTED`, `TERM_PENDING`, `TWO_FACTOR_SETUP_REQUIRED`); tentar de novo pela própria ação (`PAYMENT_UNAVAILABLE`, `CHALLENGE_FAILED`, `TOO_MANY_REQUESTS`); os demais, passos.
+  - Troca nos pontos de erro de ação: os `catch` de gravação em `frontend/src/features/**` (achados com `catch (` em `*.tsx` e `use*.ts`) que hoje mostram texto genérico passam a mostrar `ActionError` no mesmo lugar (`Banner`, rodapé de janela ou toast). Onde `ErrorState` é usado para refazer uma gravação (`DeleteAccountDialog`, `ConfirmEmailPage`, `PrivacyTab`, `BackupCodesDialog`), passa a `ActionError`.
+  - `components/states/states.tsx`: `ForbiddenState` sem `action` ganha "Ir ao Início" (só dentro de roteador). Telas cheias com `EmptyState` de não encontrado ganham a volta à lista (`EventPanelPage`, `LessonPanelPage`, `ClassFormPage`, `RenegotiatePage`, `PlatformOrganizationPage`, `PublicReceiptPage`); gavetas já têm o fechar.
+  - `dev/Vitrine.tsx`: seção "Erros" nos dois temas. `i18n/pt-BR.json`: `apiErrors`, `systemError`, textos das peças. `mocks/handlers.ts`: rota nova.
+- Segurança: rota nova exige sessão e CSRF; só aceita os dois campos no formato fixo (sem texto livre, sem endereço com código de convite ou de senha, sem dado pessoal). Ela não lê nem grava dado de organização. O código curto não dá acesso a nada.
+- Documentação: `backend/README.md` (procurar o código curto com `grep <código> logs/ctcore.log`; o `traceId` começa por ele).
+- Telas que este item pode mudar:
+  - Todas as telas com ação de salvar ou enviar, só no aviso de erro da ação: entrar, cadastro, senha, convite, Minha conta, Alunos, Professores, Turmas, Agenda, Graduações, Pedidos, Comunicados, Financeiro (cobranças, comprovantes, planos, benefícios, contas a pagar), Configurações (organização, unidades, assinatura, dados e segurança), Administradores, Novidades, Plataforma e Portal.
+  - Sem permissão (`ForbiddenState`) e não encontrado (lista acima).
+  - Tela cheia de sistema (nova) e `/dev/vitrine`.
+- Reuso: `ApiError` e `TraceIdFilter` do servidor (sem mudança), `StateCard`, `ErrorState`, `ForbiddenState`, `Drawer`, o painel de baixo do `FilterSheet`, `Banner`, `useBelowSm.ts` (mais uma consulta para 1024 px), `platformContact()`, `canAccess`, `installE2eHook` (`__mswOverride`) para o e2e.
+- Riscos: teste que monta o `App` e simula falha de rede numa leitura passa a ver a tela cheia (ajustar o teste, o comportamento é o novo); `api.test.ts` espera `INTERNAL_ERROR` em casos sem corpo; janela aberta (portal do Radix) fica por cima da tela de conexão, mas gravação não aciona a tela; troca em muitos `catch` pode mudar texto que um teste procura. Contagem estimada: mais de 80 arquivos (só medida).
+
+## 5. Tarefas
+
+Etapa 1: código de rastreio, nova tentativa e nível 5.
+
+- [x] T1: `api.ts` com `traceId`, `SERVER_DOWN`, `TIMEOUT`, nova tentativa de GET e estado de conexão — cobre CA3, CA9 — prova (em `frontend/`): `npx vitest run src/lib/api.test.ts`
+- [x] T2: rota `POST /api/v1/client-errors`, OpenAPI, MSW e README — cobre CA10 — prova: `./backend/mvnw -f backend/pom.xml verify "-Dtest=OpenApiContractTest,ContractRoutesTest" -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=ClientErrorIT -Djacoco.skip=true`
+- [x] T3: `TraceCode`, `SystemScreen` e `SystemGate` no `App`, com o relato do erro e a exceção da carteirinha; README do design (R15) se a peça pedir — cobre CA6, CA7, CA8 — prova (em `frontend/`): `npx vitest run src/components/errors`
+- [x] T4: e2e do nível 5 (tela que quebra e servidor fora, com volta), em 360 px e axe nos dois temas — cobre CA6, CA7 — prova (em `frontend/`): `npm run e2e:full -- erros-sistema`
+
+Etapa 2: catálogo, peças e nível 4.
+
+- [ ] T5: `catalog.ts`, `apiErrors` em `pt-BR.json`, `ActionError` e o teste de inventário (lê `ErrorCode.java`, procura "Ajuda") — cobre CA2, CA11, CA12 — prova (em `frontend/`): `npx vitest run src/components/errors src/i18n`
+- [ ] T6: `HowToFix` (gaveta e painel de baixo) e seção "Erros" na vitrine — cobre CA13, CA14 — prova (em `frontend/`): `npx vitest run src/components/errors src/dev`
+- [ ] T7: volta em `ForbiddenState` e nas telas de não encontrado; testes de tela dos níveis 1, 3 e 4 — cobre CA1, CA4, CA5 — prova (em `frontend/`): `npx vitest run src/components/states src/features/agenda src/features/classes`
+
+Etapa 3: erros de ação nas telas.
+
+- [ ] T8: `ActionError` nas ações de acesso, conta, cadastro, portal, financeiro e assinatura — cobre CA2, CA3, CA12 — prova (em `frontend/`): `npx vitest run src/features/auth src/features/account src/features/signup src/features/portal src/features/charges src/features/payments src/features/payables src/features/subscription`
+- [ ] T9: `ActionError` nas demais ações de `features/` (alunos, professores, turmas, agenda, graduações, comunicados, planos, benefícios, organização, unidades, usuários, plataforma e outras) — cobre CA2, CA12 — prova (em `frontend/`): `npx vitest related <arquivos alterados> --run`
+- [ ] T10: caso visual da tela de sistema e regeração só das referências que mudarem (vitrine, sem permissão, não encontrado) — cobre CA14 — prova (em `frontend/`): `npm run test:visual:docker -- --update-snapshots -g "vitrine|sem-acesso|sistema" --workers=2`
+
+## 6. Decisões
+
+- D1 (muda o comportamento): o código curto são os 8 primeiros caracteres do `traceId`. O log guarda o inteiro, então `grep` acha pelo começo sem mudar o servidor. Alternativa: gerar um código próprio no servidor e registrá-lo nos logs.
+- D2 (muda o comportamento): a quebra de tela é registrada pela rota nova, só com sessão, e o código mostrado é o desse registro; sem isso o nível 5 não teria código "igual ao dos logs". Antes do login a tela quebrada não mostra código. Alternativas: não mostrar código no nível 5 (contraria a RNF-61) ou rota pública com limite por IP (superfície aberta sem necessidade).
+- D3 (muda o comportamento): a tela do nível 5 é cheia, também quando só o miolo quebrou; a saída é "Tentar de novo" ou "Ir ao Início". Uma fronteira só, em volta das rotas, cobre moldura e rota. Alternativa: fronteira dentro de cada moldura, mantendo o menu.
+- D4 (muda o comportamento): só leitura (GET) é tentada de novo, 2 vezes. Nenhuma gravação é, nem a que leva chave de idempotência: a RNF-61 permite, não obriga, e o pagamento é proibido. `PAYMENT_UNAVAILABLE` é erro previsto e não é repetido.
+- D5 (muda o comportamento): gravação que falha por conexão não abre a tela cheia: o aviso fica no lugar da ação, para não perder o digitado, e não afirma "nada foi salvo", porque não dá para saber. Só leitura que desiste abre a tela de sistema.
+- D6 (muda o comportamento): são inesperados `INTERNAL_ERROR` e os três códigos que só aparecem por defeito do front (`MALFORMED_REQUEST`, `METHOD_NOT_ALLOWED`, `UNSUPPORTED_MEDIA_TYPE`). 502/503/504 sem corpo é servidor fora, sem código, porque não há o que procurar no log.
+- D7: a mensagem e a ação ficam num catálogo único no front; texto específico que a tela já tem permanece. Alternativa: repetir a entrada de cada código em cada tela.
+- D8 (muda o comportamento): "tablet" é toda largura abaixo de 1024 px; a partir daí vale a gaveta.
+- Suposição: o proxy da hospedagem responde 502, 503 ou 504 (sem o corpo da API) quando o back-end está fora; se responder 500 ou página 200, o nível 5 de servidor fora não aparece e a detecção precisa de outro sinal.
+
+## Construção
+
+Etapa 1 pronta (T1 a T4). Faltam as etapas 2 (T5 a T7) e 3 (T8 a T10).
+
+- T1 — arquivos: `frontend/src/lib/api.ts`, `api.test.ts`, `src/test/setup.ts`; testes que simulavam falha de rede numa leitura para um erro de bloco passaram a usar 500 (`OrganizationSettingsPage`, `UnitSettingsPage`, `PublicReceiptPage`, `PaymentDialog`, `UnitModalitiesSection`) e o CA6 de `PortalCardPage` conta as 3 tentativas — prova: `npx vitest run src/lib/api.test.ts` → 17 passaram; os arquivos de teste com falha de rede ou 50x em organization, units, payments e portal → 405 passaram
+- T2 — arquivos: `api/error/ClientErrorController.java`, `isolation/OrganizationScopeFilter.java`, `identity/ClientErrorIT.java`, `docs/openapi.yaml`, `mocks/handlers.ts`, `backend/README.md` — prova: comando da tarefa → ClientErrorIT 2, ContractRoutesTest 3 e OpenApiContractTest 4, todos passaram
+- T3 — arquivos: `components/errors/TraceCode.tsx`, `SystemScreen.tsx`, `SystemGate.tsx`, `SystemGate.test.tsx`, `App.tsx`, `i18n/pt-BR.json` — prova: `npx vitest run src/components/errors` → 5 passaram
+- T4 — arquivos: `frontend/e2e/erros-sistema.spec.ts` — prova: `npm run e2e:full -- erros-sistema` → 4 passaram (claro e escuro, 360 px, axe, tela dentro da volta à moldura)
+Testes do item: `npm run lint` e `npm run typecheck` sem erros; `npm run test:estrutura` → 981 passaram; `npx vitest run src/lib/api.test.ts src/components/errors src/mocks/msw.test.ts src/i18n src/test src/components/design-readme.test.ts src/routes` → 183 passaram
+Desvios:
+- `ClientErrorIT` ficou no pacote `identity` (não em `api/error`), para reusar os auxiliares de sessão do `AuthBase`, que são do pacote.
+- A rota nova foi liberada no `OrganizationScopeFilter`: sem isso, conta sem vínculo e equipe da plataforma recebiam 403, e o plano pede qualquer conta autenticada. Coordenador que ainda não ligou as duas etapas recebe 403 (aceito pelo plano).
+- O README do design não mudou: a linha das peças entra com a vitrine (T6).
+

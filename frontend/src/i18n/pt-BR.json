@@ -7086,5 +7086,18 @@
     "tryAgain": "Tentar de novo",
     "close": "Fechar",
     "notFound": "Pagamento não encontrado"
+  },
+  "systemError": {
+    "crashTitle": "Esta Tela Parou de Funcionar",
+    "crashText": "Algo deu errado ao mostrar esta tela. Tente de novo ou vá ao Início.",
+    "downTitle": "Não Conseguimos Falar com o Servidor",
+    "downText": "O ctcore está fora do ar ou demorando a responder. Espere um instante e tente de novo.",
+    "offlineTitle": "Sem Internet",
+    "offlineText": "Confira o Wi-Fi ou os dados móveis e tente de novo.",
+    "support": "Se continuar, escreva para",
+    "home": "Ir ao Início",
+    "code": "Código de rastreio:",
+    "copy": "Copiar Código",
+    "copied": "Código copiado"
   }
 }

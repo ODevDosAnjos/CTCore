@@ -15,6 +15,29 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /client-errors:
+    post:
+      summary: Registra no log a tela que quebrou no front (RNF-61). Qualquer conta autenticada.
+      description: |
+        Só escreve uma linha de log com o `traceId` da requisição, que volta no cabeçalho `X-Trace-Id`; não grava dado nem auditoria.
+        `screen` é o padrão da rota (ex.: `/alunos/:id`), nunca o endereço aberto; `error` é o nome da classe do erro. Sem texto livre.
+        Recusa por assinatura, termo pendente ou duas etapas segue a regra geral (403), e a tela fica sem código.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [screen, error]
+              properties:
+                screen: { type: string, pattern: '^[A-Za-z0-9/:_-]{1,100}$' }
+                error: { type: string, pattern: '^[A-Za-z]{1,40}$' }
+      responses:
+        '204': { description: Registrado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /auth/login:
     post:
       summary: Entra com e-mail e senha (RN-ACE-10 a RN-ACE-12). Rota pública.

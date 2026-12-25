@@ -131,7 +131,7 @@ describe("UnitModalitiesSection (RF-MOD-03)", () => {
     queryClient.clear();
 
     let fail = true;
-    server.use(http.get("/api/v1/units/:id/modalities", () => (fail ? HttpResponse.error() : HttpResponse.json({ canManage: true, items: [item("m1", "Boxe", false)] }))));
+    server.use(http.get("/api/v1/units/:id/modalities", () => (fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json({ canManage: true, items: [item("m1", "Boxe", false)] }))));
     render(ui(A));
     fail = true;
     await user.click(await screen.findByRole("button", { name: /^Tentar de Novo$/i }));

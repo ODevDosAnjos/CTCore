@@ -224,12 +224,12 @@ describe("PortalCardPage (RF-POR-03)", () => {
 
   it("CA6: falha de rede sem cópia mostra o erro e Tentar de novo refaz a leitura", async () => {
     let calls = 0;
-    serve(() => (++calls === 1 ? HttpResponse.error() : HttpResponse.json(card())));
+    serve(() => (++calls <= 3 ? HttpResponse.error() : HttpResponse.json(card())));
     const user = userEvent.setup();
     setup();
     await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
     expect(await screen.findByRole("article")).toBeInTheDocument();
-    expect(calls).toBe(2);
+    expect(calls).toBe(4); // a leitura tenta 3 vezes antes de desistir (RNF-61)
   });
 
   it("CA3: com o portal reduzido a rota segue aberta (fora de RequireFullPortal) e mostra o selo Inativo", async () => {
