@@ -15,6 +15,8 @@ const openNew = async () => {
   await screen.findByRole("heading", { name: "Novo Professor", level: 1 });
   return document.body;
 };
+// A página 2 precisa existir: com a lista vazia, a tela tira "pagina" do endereço quando a resposta chega.
+const secondPage = () => HttpResponse.json({ items: [{ ...detail(), classCount: 0 }], page: 2, size: 25, total: 26 });
 
 describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
   it("cria: valida no cliente, envia o corpo do contrato e leva ao painel do professor novo", async () => {
@@ -238,7 +240,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
 
   it("CA5: Novo professor na lista é um link para a tela, com a consulta; quem não tem TEACHERS não o vê", async () => {
     const user = userEvent.setup();
-    baseSetup({ path: "/professores?pagina=2&status=ACTIVE" });
+    baseSetup({ path: "/professores?pagina=2&status=ACTIVE", listResponse: secondPage });
     await user.click(await screen.findByRole("link", { name: "Novo professor" }));
     expect(await screen.findByRole("heading", { name: "Novo Professor", level: 1 })).toBeInTheDocument();
     expect(screen.getByTestId("where").textContent).toBe("/professores/novo?pagina=2&status=ACTIVE");
@@ -246,8 +248,8 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
 
   it("CA5: a trilha é Pessoas › Professores › Novo professor e Cancelar volta à lista com a consulta, sem gravar", async () => {
     const user = userEvent.setup();
-    baseSetup({ path: "/professores/novo?pagina=2&status=ACTIVE" });
-    await openNew();
+    baseSetup({ path: "/professores/novo?pagina=2&status=ACTIVE", listResponse: secondPage });
+    await within(await openNew()).findByLabelText("Nome Completo *");
     expect(screen.getByRole("navigation", { name: "Você Está em" })).toHaveTextContent("Pessoas");
     await user.click(await screen.findByRole("button", { name: "Cancelar" }));
     expect(await screen.findByRole("heading", { name: "Professores", level: 1 })).toBeInTheDocument();
