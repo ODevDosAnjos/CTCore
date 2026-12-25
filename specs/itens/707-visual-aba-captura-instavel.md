@@ -1,7 +1,7 @@
 # 707 — Teste visual instável em configuracoes-unidade-professor (1440 escuro): medir e estabilizar
 
 Origem: issue #707 (corpo e comentário de 24/12/2026, verificação da #921). Branch: `item/707-visual-configuracoes-unidade-instavel`.
-Tempos: especificar 3 · construir 59 · verificar 44 (regressão 6; 1 rodada) · entregar 3
+Tempos: especificar 3 · construir 59 · verificar 54 (regressão 15; 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -85,11 +85,30 @@ Instáveis:
 Achados:
 - sugestão, especificação, T3 sem `[x]` — a medição com a correção está coberta por esta rodada; a descrição do PR deve trazer o antes (21 em 240) e o depois (CA3 acima).
 
+### Rodada 2 — OK — 25/12/2026, estado 3d58bc94c3c924b6d64ea3bc88d0e75619edc1ae
+
+Depois da mesclagem da `origin/dev` (1998c42b) na branch, HEAD daf49645, PR #1116.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | mantido da rodada 1 |
+| CA2 | PASSOU | mantido da rodada 1; o diff de `telas.visual.ts` contra a base é o mesmo |
+| CA3 | PASSOU | mantido da rodada 1 (240 execuções); agora os mesmos casos, sem repetição: 24 de 24 |
+| CA4 | PASSOU | contra a base 1998c42b, em código só `telas.visual.ts` (5 inserções, 1 remoção). A mudança em `casos.ts` desde a rodada 1 veio da `dev` |
+
+Comandos (em `frontend/`):
+- `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:estrutura` → saída 0
+- `npx vitest related visual/telas.visual.ts --run --passWithNoTests` → nenhum teste ligado ao arquivo
+- `npm run test:visual:docker -- -g "configuracoes-unidade-(regras|pagamentos)" --workers=2` → 24 passaram (1,7 min)
+- CI do PR no HEAD daf49645 (run 51734506869): `ci-gate` verde; `Visual do CI: suíte inteira → passou` (2 partes); `frontend` e `e2e` passaram
+
+Achados: nenhum obrigatório.
+
 ## Entrega
 
 O que muda: no teste visual, `abrir` espera a aba ficar `aria-selected="true"` antes de tirar o print, quando o clique é numa aba (`papel: "tab"`). A troca de aba roda em `startTransition`, então sem essa espera a captura pegava a aba anterior e reprovava por "duas capturas estáveis" consecutivas. Só `frontend/visual/telas.visual.ts` muda em código; nenhuma referência visual é regerada.
 
-Como foi verificado: medição antes da correção, 21 falhas de captura em 240 execuções de `configuracoes-unidade-(regras|pagamentos)`; com a correção, nenhuma falha de captura nessas execuções (CA3 da verificação, rodada 1, estado 5dc1c06). Lint, typecheck e build ok.
+Como foi verificado: medição antes da correção, 21 falhas de captura em 240 execuções de `configuracoes-unidade-(regras|pagamentos)`; com a correção, nenhuma falha de captura nessas execuções (CA3 da verificação, rodada 1, estado 5dc1c06). Lint, typecheck e build ok. Depois da mesclagem da `dev` (1998c42b), a verificação da rodada 2 (estado 3d58bc9) repetiu o visual de `configuracoes-unidade-(regras|pagamentos)`: 24 de 24 passaram; o CI do PR no daf49645 ficou verde, com o visual da suíte inteira passando.
 
 Decisões: a espera vale só para aba e só depois de um clique feito; o restante do arquivo fica como estava.
 
