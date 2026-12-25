@@ -1,7 +1,7 @@
 # 139 · RF-PNL-05 · Painel: catálogo de modalidades e graduação
 
 Origem: issue #139 (`liberada`, `módulo: painel`; sem "bloqueada por"); regras RF-PNL-05 (`17`), RN-MOD-01, RN-MOD-04 e RN-GRA-01 (`04`); histórico `docs/design/canvas/PainelCatalogo.dc.html`.
-Tempos: especificar 2 · construir 23
+Tempos: especificar 2 · construir 23 · verificar 39 (regressão 36) · entregar 2 (1 rodada)
 
 ## 1. Objetivo
 
@@ -106,3 +106,46 @@ Regressão: não roda nesta fase (é da verificação).
 Desvios: (1) no lugar de traduzir `DuplicateKeyException`, a criação usa uma trava (`pg_advisory_xact_lock`), porque o índice único não vê "sambo" igual a "Sambo"; (2) a leitura do catálogo roda numa transação (os níveis são lidos na mesma conexão); (3) um commit por etapa no branch, sem push (AGENTS, "Item é uma issue só").
 Referências visuais: novas `plataforma-catalogo-{1440,390}-{claro,escuro}` e `plataforma-catalogo-graduacao-{1440,390}-{claro,escuro}`; regeradas pelo item de menu "Catálogo" (só 1440 px) `plataforma-{inicio,organizacoes,organizacao,organizacao-acoes,sugestoes,sugestoes-vazio,avisos,avisos-notas,avisos-novo,cupons,cupons-novo}-1440-{claro,escuro}`.
 Arquivos contáveis (código, testes e i18n): 25.
+
+## Verificação
+
+### Rodada 1 — OK — 24/12/2026, estado c097196edb8d46915321cb4c1871edd89e7eb891
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `PlatformCatalogIT.permission` (401/403 nas quatro rotas, sem gravar); `PlatformCatalogPage.test` (Suporte sem menu e sem permissão) |
+| CA2 | PASSOU | `PlatformCatalogIT.listAndCreate` (14 modalidades, 19 níveis, só ativações ativas) |
+| CA3 | PASSOU | `PlatformCatalogIT.listAndCreate` (`/modalities` e opções do cadastro público); e2e do catálogo |
+| CA4 | PASSOU | `PlatformCatalogIT.names` (inclui duas criações simultâneas) |
+| CA5 | PASSOU | `PlatformCatalogIT.levelsValidation`; `PlatformCatalogPage.test` e e2e (edição na tela) |
+| CA6 | PASSOU | `PlatformCatalogIT.copies` |
+| CA7 | PASSOU | `PlatformCatalogIT.include` (campos da resposta sem a pessoa) |
+| CA8 | PASSOU | `PlatformCatalogIT.include`; e2e |
+| CA9 | PASSOU | `PlatformCatalogIT.dismiss` |
+| CA10 | PASSOU | `PlatformCatalogIT.copies`, `include`, `dismiss` (`audits` confere organização nula e `PLATFORM_OWNER`) |
+| CA11 | PASSOU | `PlatformCatalogPage.test` (erro, vazio, axe, cartões); e2e a 360 px com axe nos dois temas; visual `plataforma-catalogo*`; carregando e sem permissão conferidos no código e no teste do Suporte; referências abertas (1440 claro, 390 escuro, janela 390 claro e 1440 escuro) |
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`: sem erro. `npm run test:estrutura`: 971 de 971.
+- `npx vitest run src/features/platform src/features/modalities src/mocks/{platformCatalog.msw,msw,reachable,reset}`: 17 arquivos, 121 de 121.
+- `npx vitest related <arquivos do item>`: interrompido por mim depois de uns 15 min sem terminar; `PlatformShell` (via `RoleShell` e `App`) puxa quase a suíte inteira. Pela regra de arquivo compartilhado, ficou o comando acima; o resto é do CI.
+- `mvnw test`: 242 de 242. `verify -Dit.test=PlatformCatalogIT -Djacoco.skip=true`: 7 de 7.
+- `npm run e2e:full -- plataforma modalidades`: 13 de 13 (a tela abre dentro da moldura: segue o padrão de rotas e telas).
+- `npm run test:visual:docker -- -g "plataforma-|configuracoes-modalidades" --workers=2`, sem `--update-snapshots`: 76 de 76 (1440 e 390, claro e escuro): `plataforma-{inicio,organizacoes,organizacao,organizacao-acoes,sugestoes,sugestoes-vazio,avisos,avisos-notas,avisos-novo,cupons,cupons-novo,catalogo,catalogo-graduacao}` e `configuracoes-modalidades{,-administrador,-graduacao,-graduacao-desligada,-graduacao-nivel,-pedido}` (a janela da organização não mudou).
+- `bash infra/scripts/numeracao.sh`: sem repetição (V124).
+
+Regras de tela R1 a R15: sem achado obrigatório.
+
+Achados:
+- sugestão, código, `i18n/pt-BR.json` `platform.catalog.errors.notFound` e `PlatformCatalogPage.tsx`: no 404 de pedido já encerrado, recarregar a lista (`q.reload`) em vez de pedir "Atualize a página" (R15).
+- sugestão, código, `mocks/platformCatalog.ts`: `setMockCatalog` não é usado; remover.
+- sugestão, especificação, `04`, "Dados": "nome, ter níveis no padrão (graduação), sistema de graduação padrão" ficou redundante.
+
+## Entrega
+
+- O que muda: catálogo de modalidades e graduação do Painel da plataforma (RF-PNL-05): lista das modalidades com os níveis, criação e edição (nome, níveis e sistema de graduação padrão), cópia de graduação, dispensa de sugestão e 404 de pedido encerrado com recarga da lista. Back-end: migração `V124__platform_modality_catalog.sql`, rotas `PlatformCatalogController` no contrato `docs/openapi.yaml`. Front-end: rota-filha no `routes.ts`, diálogos de modalidade e de graduação, mocks MSW e textos em pt-BR.
+- Como foi verificado: Rodada 1 OK (estado `c097196edb8d46915321cb4c1871edd89e7eb891`): CA1 a CA11 passaram; `mvnw test` 242 de 242 e `PlatformCatalogIT` 7 de 7; `npm run test:estrutura` 971 de 971; testes do item 121 de 121; e2e `plataforma modalidades` 13 de 13; visual do item 76 de 76 sem regerar referência.
+- Decisões que quem lê precisa saber: a criação usa trava (`pg_advisory_xact_lock`) para o nome único sem diferenciar maiúsculas (desvio 1 da construção); a leitura do catálogo roda numa transação (desvio 2).
+- Sugestões da verificação não aplicadas nesta entrega (não são defeito de critério): recarregar a lista no 404 já tratado em código novo, remover `setMockCatalog` não usado e enxugar a redação da especificação `04` ("Dados"). Ficam como ajuste de polimento.
+- Limitações: `npx vitest related` nos arquivos do item não terminou (puxa quase a suíte inteira por `PlatformShell`); a suíte inteira do front e a visual completa ficam para o CI do PR.
+- Tabelas e estado: sem nova issue técnica; issue #139 fechada no merge (`Closes #139`).
