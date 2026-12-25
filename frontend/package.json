@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "test:estrutura": "vitest run src/test src/routes.test.ts src/index.css.test.ts src/components/layout src/components/motion.test.ts src/components/scrollbar.test.ts src/components/tokens.test.ts src/components/buttonHover.test.ts src/components/design-readme.test.ts src/features/telasCanvas src/features/permissions/buildMenu.test.ts src/features/users/permissionMatrix.test.ts src/features/portal/portalPages.test.ts src/site",
+    "test:estrutura": "vitest run src/test src/routes.test.ts src/index.css.test.ts src/components/layout src/components/motion.test.ts src/components/scrollbar.test.ts src/components/tokens.test.ts src/components/buttonHover.test.ts src/components/design-readme.test.ts src/features/telasCanvas src/features/permissions/buildMenu.test.ts src/features/users/permissionMatrix.test.ts src/features/portal/portalPages.test.ts src/site src/i18n src/components/ui/status-tone.test.ts",
     "preview": "vite preview",
     "test:cov": "vitest run --coverage",
     "e2e": "node ../infra/scripts/fila.mjs e2e -- node node_modules/@playwright/test/cli.js test --grep @critical",
