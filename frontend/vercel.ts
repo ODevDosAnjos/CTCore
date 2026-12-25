@@ -4,7 +4,7 @@
 // Primeiro trecho de cada caminho do aplicativo: no endereço do site, redirecionam para ele.
 // Caminho novo no App entra aqui (o teste src/site/publicacao.test.ts reprova o que faltar).
 const caminhosDoApp = [
-  "administradores", "agenda", "alunos", "api", "aulas-experimentais", "avisos", "beneficios", "cadastro",
+  "aceite-documentos", "administradores", "agenda", "alunos", "api", "aulas-experimentais", "avisos", "beneficios", "cadastro",
   "cobrancas", "comunicados", "configuracoes", "configurar-duas-etapas","confirmar-email", "conta", "contas-a-pagar", "convite", "dias-sem-aula", "entrar",
   "esqueci-senha", "feriados-e-recessos", "graduacao", "novidades", "operacao", "pedidos", "planos", "plataforma",
   "portal", "professores", "redefinir-senha", "relatorios", "sem-acesso", "simulador", "todas-as-unidades", "turmas",

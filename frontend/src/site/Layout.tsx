@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { href, type Contexto } from "./contexto";
 import temaInline from "./tema.inline.js?raw";
+import documentoInline from "./documento.inline.js?raw";
 import { t, valor } from "./t";
 
 export const botao = "inline-flex h-10 items-center justify-center rounded-md px-4 text-base font-medium";
@@ -94,17 +95,20 @@ export function Layout({ chave, slug, ctx, children }: Props) {
 }
 
 // Termos de uso e Política de privacidade: título, versão e seções.
-export function Documento({ chave }: { chave: "termos" | "privacidade" }) {
+const KIND = { termos: "TERMS", privacidade: "PRIVACY" } as const;
+
+export function Documento({ chave, ctx }: { chave: "termos" | "privacidade"; ctx: Contexto }) {
   return (
-    <article className="max-w-3xl">
+    <article className="max-w-3xl" data-documento={`${ctx.appUrl}/api/v1/public/documents/${KIND[chave]}`} data-modelo={t("geral.versaoDocumento")}>
       <h1 className="text-4xl">{t(`${chave}.h1`)}</h1>
-      <p className="mt-2 text-muted-foreground">{t(`${chave}.versao`)}</p>
+      <p data-versao className="mt-2 text-muted-foreground">{t(`${chave}.versao`)}</p>
       {valor<{ titulo: string; texto: string }[]>(`${chave}.secoes`).map((s) => (
         <section key={s.titulo} className="mt-8">
           <h2 className="text-2xl">{s.titulo}</h2>
           <p className="mt-2">{s.texto}</p>
         </section>
       ))}
+      <script dangerouslySetInnerHTML={{ __html: documentoInline }} />
     </article>
   );
 }

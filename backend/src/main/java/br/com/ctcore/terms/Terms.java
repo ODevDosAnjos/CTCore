@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.documents.PlatformDocuments;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.UnitScope;
@@ -32,23 +33,17 @@ public class Terms {
     static final int MIN_BODY = 20;
     static final int MAX_BODY = 20000;
 
-    // ponytail: modelo fixo no servidor (versão 0, sem linha no banco); o modelo editável é do painel da plataforma (RF-PNL-07).
-    static final String ENROLLMENT_TEMPLATE = "TERMO DE MATRÍCULA\n\n"
+    /** Versão 1 dos modelos do painel (RF-PNL-07); para a organização sem termo próprio, o modelo atual é a versão 0. */
+    public static final String ENROLLMENT_TEMPLATE = "TERMO DE MATRÍCULA\n\n"
             + "Ao matricular-se, o aluno (ou o seu responsável legal) declara conhecer e aceitar o regulamento da academia, "
             + "as condições de pagamento das mensalidades, as regras de frequência e as normas de uso das instalações e dos equipamentos.\n\n"
             + "O aluno declara estar apto à prática das modalidades contratadas e se compromete a informar à academia qualquer mudança em sua saúde.";
-    static final String IMAGE_USE_TEMPLATE = "TERMO DE USO DE IMAGEM\n\nO aluno (ou o seu responsável legal) autoriza a academia a registrar e usar fotos e vídeos das aulas, "
+    public static final String IMAGE_USE_TEMPLATE = "TERMO DE USO DE IMAGEM\n\nO aluno (ou o seu responsável legal) autoriza a academia a registrar e usar fotos e vídeos das aulas, "
             + "dos eventos e das graduações em seus canais de divulgação, sem fins comerciais de terceiros.\n\n"
             + "A autorização pode ser revogada a qualquer momento pelo portal do aluno, sem prejuízo da matrícula.";
 
     public enum Kind {
-        ENROLLMENT(ENROLLMENT_TEMPLATE), IMAGE_USE(IMAGE_USE_TEMPLATE);
-
-        final String template;
-
-        Kind(String template) {
-            this.template = template;
-        }
+        ENROLLMENT, IMAGE_USE;
 
         static Kind parse(String value) {
             try {
@@ -70,8 +65,11 @@ public class Terms {
     private final AuditService audit;
 
     private final UnitScope unitScope;
+    private final PlatformDocuments documents;
 
-    public Terms(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit, UnitScope unitScope) {
+    public Terms(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit, UnitScope unitScope,
+            PlatformDocuments documents) {
+        this.documents = documents;
         this.unitScope = unitScope;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -134,8 +132,8 @@ public class Terms {
                 .param("org", organizationId).param("kind", kind.name()).query(Terms::map).list();
     }
 
-    private static Version model(Kind kind) {
-        return new Version(0, kind.template, false, null, null, 0);
+    private Version model(Kind kind) {
+        return new Version(0, documents.current(PlatformDocuments.Kind.valueOf(kind.name())).body(), false, null, null, 0);
     }
 
     private static Version map(ResultSet rs, int row) throws SQLException {

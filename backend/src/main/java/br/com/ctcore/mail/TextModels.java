@@ -1,5 +1,6 @@
 package br.com.ctcore.mail;
 
+import br.com.ctcore.documents.PlatformDocuments;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -22,8 +23,11 @@ public class TextModels {
 
     private final MessageSource messages;
 
-    public TextModels(MessageSource messages) {
+    private final PlatformDocuments documents;
+
+    public TextModels(MessageSource messages, PlatformDocuments documents) {
         this.messages = messages;
+        this.documents = documents;
     }
 
     /** RN-COM-04, RN-COM-12: o título e o texto inicial de cada tipo de comunicado. */
@@ -42,7 +46,8 @@ public class TextModels {
     }
 
     public Text platform(TextModel model) {
-        return new Text(messages.getMessage("text." + model.name() + ".subject", null, PT_BR), messages.getMessage("text." + model.name() + ".body", null, PT_BR));
+        var current = documents.current(PlatformDocuments.Kind.valueOf(model.name()));
+        return new Text(current.subject(), current.body());
     }
 
     /** Preenche os campos em uma só passada: o valor de um campo nunca é lido como modelo. Campo sem valor fica como está. */

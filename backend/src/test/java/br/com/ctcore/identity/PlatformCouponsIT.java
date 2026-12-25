@@ -110,6 +110,7 @@ class PlatformCouponsIT extends PlatformNoticesBase {
     private void pay(UUID signup, boolean card) throws Exception {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("accepted", Map.of("TERMS", true, "DPA", true, "PRIVACY", true));
+        m.put("versions", Map.of("TERMS", 1, "DPA", 1, "PRIVACY", 1));
         JsonNode r = body(publicPost("/" + signup + "/payment", m, "k"));
         if (card) { // issue 1005: paga na página do provedor; o "Pagar" seguinte vê o pagamento
             String url = r.path("checkoutUrl").asText();
