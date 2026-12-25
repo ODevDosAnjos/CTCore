@@ -1,7 +1,7 @@
 # 1006 — Contas de recebimento da organização: uma para todas as unidades ou uma por unidade, só o Coordenador conecta
 
 Origem: issue #1006. Branch: `item/1006-contas-de-recebimento`.
-Tempos: especificar 3 · construir 68 (2 rodadas) · verificar 59 (regressão 55) (2 rodadas) · entregar 3
+Tempos: especificar 3 · construir 71 (3 rodadas) · verificar 122 (regressão 115) (3 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -159,6 +159,16 @@ Desvios:
 - O simulador ganhou `accountOf` e um `paymentsOf` sem conta, controles de teste e da página simulada.
 - No seed, a conta da Barra é a padrão (R1): as outras unidades dessa organização passam a aparecer conectadas no ambiente com seed.
 
+### Correção da entrega
+
+Causa da rodada: `produto` (a aba nova na barra de Organização mudou `modalidades-aviso`, e a referência não tinha sido regerada).
+
+CI pegou o que o local não pegou: visual `modalidades-aviso 1440` (claro e escuro); o filtro `configuracoes|portal-pix` não alcança o nome do caso.
+
+- Referências do caso regeradas — prova (em `frontend/`): `npm run test:visual:docker -- --update-snapshots -g "modalidades-aviso" --workers=2` → 4 passaram; só as duas de 1440 mudaram. Imagem (claro) conferida contra a anterior: a única diferença é a aba "Recebimento".
+
+Referências visuais: `frontend/visual/referencias/modalidades-aviso-1440-claro.png` e `modalidades-aviso-1440-escuro.png`.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 25/12/2026, estado 646e41a40f8380b0856938c2d4be567bdffc681f
@@ -227,12 +237,32 @@ Comandos:
 
 Achados: nenhum obrigatório. Fica a sugestão já registrada do destino do aviso `MP_DISCONNECTED`.
 
+### Rodada 3 — OK — 25/12/2026, estado 99ec421eea2e40568450646a7df4e727552abc58
+
+Depois da falha de visual no CI. Desde a rodada 2 mudaram só as duas referências `modalidades-aviso-1440-{claro,escuro}.png`, este arquivo e o merge de `origin/dev` (#856: `visual/casos.ts`, `visual/telas.visual.ts` e o arquivo do item 856). Referência escura aberta e comparada com a anterior: só a aba "Recebimento" é nova (a clara foi conferida na correção).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA16 | PASSOU | mantido das rodadas 1 e 2; testes rodados de novo, sem falha |
+| CA17 | PASSOU | e2e (30) e visual (160), com `modalidades-aviso` |
+
+Comandos:
+- `mvnw verify -Dit.test=<46 ITs> -Djacoco.skip=true` → unitários 245 e os 46 ITs com 0 falhas (lotes de 23; o segundo passou do limite de 10 min da ferramenta depois de 135 testes, sem falha, e os 5 ITs que faltaram rodaram à parte: 42, 0 falhas).
+- `npm run lint`, `typecheck`, `build` → ok; `test:estrutura` → 979; `vitest run src/mocks` → 536; `vitest related` (arquivos alterados, sem i18n e handlers) → 116 arquivos, 1851, 0 falhas (20 min; duas tentativas anteriores com limite menor, de 500 e 590 s, foram cortadas sem resultado).
+- `npm run e2e:full -- organizacao configuracao-unidade bloqueio portal-pagamento estado-no-endereco` → 30 passaram.
+- `npm run test:visual:docker -- -g "configuracoes|portal-pix|modalidades-aviso|pedido-aprovar" --workers=2`, sem atualizar → 160 passaram (`modalidades-aviso` claro e escuro incluídos).
+- `bash infra/scripts/numeracao.sh` → sem repetição.
+
+Achados: nenhum obrigatório.
+
 ## Entrega
 
 A conta do Mercado Pago passa a ser da organização. O Coordenador conecta uma ou mais contas (apelido obrigatório e único, até 60 caracteres) e cada unidade escolhe qual usa: a padrão, outra ou nenhuma. Só o Coordenador conecta e troca conta; o Administrador vê o estado. Uma organização que conecta uma vez atende todas as unidades; a unidade que nunca escolheu segue a padrão. A conta caída (desconectada ou com token vencido) fica na lista, sem exclusão nem renomeação. Tudo no simulador: conexão real (OAuth, tokens, assinatura do webhook) fica para a issue de conexão real.
 
-Verificação: rodada 2 `OK`, estado `4216db90f02e7723275a5f2f2d7805e7f6357c00`. A rodada 1 pegou dois achados obrigatórios (ajudante `approveOnPage` sem a conta, CA16 sem prova) e ambos foram corrigidos; a rodada 2 confirmou. Regressão de back-end e de front-end, e2e de organização, configuração de unidade, bloqueio e portal, e visual `configuracoes|portal-pix` (144 passaram) feitos na verificação.
+Verificação: rodada 3 `OK`, estado `99ec421eea2e40568450646a7df4e727552abc58`. A rodada 1 pegou dois achados obrigatórios (ajudante `approveOnPage` sem a conta, CA16 sem prova) e ambos foram corrigidos; a rodada 2 confirmou. A rodada 3 veio depois da falha de visual no CI (referências `modalidades-aviso` regeradas e conferidas). Regressão de back-end e de front-end, e2e de organização, configuração de unidade, bloqueio e portal, e visual `configuracoes|portal-pix` (144 passaram) feitos na verificação.
 
 Decisões que quem ler precisa saber: D1 a D13 em "Decisões" (as que mudam comportamento estão marcadas; a principal é a D5, desconectar a padrão não elege outra conta, e a D11, unidade nunca conectada passa a receber pela padrão na migração). Suposição não provada: o Mercado Pago real identifica a conta pelo endereço do webhook e reconectar mantém o mesmo recebedor; se não, o adaptador real precisa guardar o identificador do recebedor.
 
 Limitações: nenhuma conexão real. O aviso `MP_DISCONNECTED` ainda abre a aba da unidade (sugestão da rodada 1, não aceita). Teste instável já visto e fora do item: `configuracao-unidade.spec.ts:126` (imagem da capa), 1 falha em 4 execuções na rodada 1 e passou na rodada 2.
+
+CI do PR #1127 (run 51795943344, `estado a42ffc54020adf5c5d1b701d04c2651f615a0e88`): `ci-gate` falhou por `visual (2/2)`. Falha: `visual/telas.visual.ts:862` › `modalidades-aviso 1440 claro` e `modalidades-aviso 1440 escuro`, "327 pixels (ratio 0.01) are different", referências `frontend/visual/referencias/modalidades-aviso-1440-{claro,escuro}.png`. A referência não foi regerada pelo item (último commit dela é `5a3914e8`, #920), e a verificação não rodou esse caso (o filtro `configuracoes|portal-pix` não pega o nome `modalidades-aviso`). Causa provável: a aba nova da barra de Organização (este item) muda a tela. Ação: regerar as referências do caso com `npm run test:visual:docker -- --update-snapshots -g "modalidades-aviso" --workers=2`, conferir a imagem de diferença e listar no PR. Os demais jobs passaram (backend, frontend, e2e, security, image-*).
