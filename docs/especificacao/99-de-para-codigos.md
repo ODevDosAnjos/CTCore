@@ -468,9 +468,9 @@ Liga cada código dos documentos antigos aos códigos desta especificação, com
 | `P:RN-FNP-06` | Sem juros nem multa | `RN-COB-07` | Mantido |  |
 | `P:RF-PGO-01` | Janela de pagamento | `RF-PAG-02` | Mantido |  |
 | `P:RF-PGO-02` | Pix, cartão de crédito ou boleto | `RN-PAG-04` | Alterado | Inclui cartão de débito; boleto só quando o aluno pede. |
-| `P:RF-PGO-03` | Pix com QR Code e validade | `RF-PAG-03`, `RN-PAG-06` | Mantido |  |
-| `P:RF-PGO-04` | Pagamento com cartão, resposta na hora | `RF-PAG-04` | Mantido |  |
-| `P:RF-PGO-05` | Boleto com vencimento no dia | `RF-PAG-05`, `RN-PAG-07` | Alterado | Vence com a cobrança, ou 3 dias úteis se já vencida. |
+| `P:RF-PGO-03` | Pix com QR Code e validade | `RN-PAG-04`, `RN-PAG-06` | Alterado | O Pix é pago na página do Mercado Pago (issue 1005). |
+| `P:RF-PGO-04` | Pagamento com cartão, resposta na hora | `RN-PAG-04`, `RF-PAG-04` | Alterado | O cartão é digitado na página do Mercado Pago (issue 1005). |
+| `P:RF-PGO-05` | Boleto com vencimento no dia | `RN-PAG-07` | Alterado | Gerado na página do Mercado Pago, que define o vencimento (issue 1005). |
 | `P:RF-PGO-06` | Pagamento confirmado com comprovante | `RF-PAG-06` | Mantido |  |
 | `P:RF-PGO-07` | Pagamento não aprovado | `RF-PAG-04` | Mantido |  |
 | `P:RF-PGO-08` | Informar quem processa o pagamento | `RF-PAG-02` | Mantido |  |

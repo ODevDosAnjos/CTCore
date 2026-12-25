@@ -150,7 +150,7 @@ Conexão externa é todo serviço de terceiro que uma funcionalidade usa para fu
 
 | Conexão | Usada em | Versão simulada | Sem esta conexão |
 | --- | --- | --- | --- |
-| **Pagamento online** (Mercado Pago, `11`) | Pagar pelo portal (Pix, cartão, boleto), débito automático, estorno pelo sistema, conciliação, fatura da assinatura | Simulador de pagamento: aprovar, recusar, expirar, estornar, contestar e repetir o aviso | O aluno paga no balcão ou por Pix na chave da unidade com comprovante (RN-COB-12, RN-COB-13); estornos são marcados à mão (RN-PAG-15); a fatura da assinatura é paga por Pix na chave da plataforma e baixada pelo Dono no painel |
+| **Pagamento online** (Mercado Pago, `11`) | Pagar na página do Mercado Pago, reflexo do estorno feito lá, conciliação, fatura da assinatura | Simulador de pagamento: aprovar, recusar, expirar, estornar, contestar e repetir o aviso | O aluno paga no balcão ou por Pix na chave da unidade com comprovante (RN-COB-12, RN-COB-13); estornos são marcados à mão (RN-PAG-15); a fatura da assinatura é paga por Pix na chave da plataforma e baixada pelo Dono no painel |
 | **E-mail** | Convites, nova senha, cobranças, lembretes, recibos, comunicados, resumo da equipe | Caixa de saída | A gestão copia o link do convite ou da nova senha e envia por conta própria; os avisos ficam só no portal e no sino. Na prática, o caso real é trocar de fornecedor |
 | **SMS** | Código de confirmação de telefone (cadastro da organização, autocadastro, troca de telefone) e aviso 5 dias antes do bloqueio para quem não abriu os e-mails | Caixa de saída, com o código visível | O telefone deixa de ser confirmado por código (vale o e-mail confirmado); o aviso antes do bloqueio vai só por e-mail e portal |
 | **Push** | Cobrança vencendo, pagamento confirmado, aviso novo e aula cancelada no app instalado | Caixa de saída | Os avisos seguem por e-mail e portal |
@@ -164,7 +164,7 @@ Para retirar uma conexão de vez: desligá-la (RNF-41), marcar como **Retirado**
 
 | Conexão | Códigos que só existem por ela | Códigos que perdem um trecho |
 | --- | --- | --- |
-| Pagamento online | Todo o `11`, RNF-09, RN-COB-14, RN-COB-15, RN-COB-21, RN-ASS-06, RF-ASS-02 | RNF-08, RNF-12, RNF-14, RF-POR-05 (débito automático), RN-INA-02, RN-PNL-04, RN-PNL-05, RF-PNL-02 |
+| Pagamento online | Todo o `11`, RNF-09, RN-COB-14, RN-COB-15, RN-COB-21, RN-ASS-06, RF-ASS-02 | RNF-08, RNF-12, RNF-14, RN-INA-02, RN-PNL-04, RN-PNL-05, RF-PNL-02 |
 | E-mail | RN-COM-10, RN-COM-14, RN-ALU-10, RNF-28 | Toda regra que diz "por e-mail" (convites, lembretes, recibos, comunicados, notificações) |
 | SMS | RN-COB-20, RF-CAD-02 | RN-COB-17, RN-INA-03, `00` §11 (SMS) |
 | Push | RN-POR-12 | RN-COB-17, RN-COM-03 |
@@ -324,7 +324,7 @@ Campos de texto mostram um contador perto do limite.
 
 1. CNPJ da empresa titular, antes da primeira cobrança real e da conta da plataforma no Mercado Pago.
 2. Revisão de advogado: Termos de uso, contrato de tratamento de dados, política de privacidade, reembolso de 7 dias (Decreto 7.962/2013), prazos de 30 dias após cancelamento e 60 dias de encerramento da plataforma.
-3. Confirmar na documentação do Mercado Pago, antes da conexão real: conexão por autorização (OAuth) em nome da unidade, cartão de débito, débito automático no cartão, webhooks, estorno parcial pela API. Se algum item não existir, a regra correspondente muda ou a conexão é retirada (§9 Conexões externas).
+3. Confirmar na documentação do Mercado Pago, antes da conexão real: conexão por autorização (OAuth) em nome da unidade, cartão de débito, Checkout Pro (link, meios excluídos e validade), webhooks, consulta de estorno parcial. Se algum item não existir, a regra correspondente muda ou a conexão é retirada (§9 Conexões externas).
 4. Nome definitivo e domínio (o domínio é preciso para autenticar o remetente dos e-mails).
 5. Fornecedores de infraestrutura: hospedagem, arquivos, monitoramento. Decisão do dono em 13/10/2026: tudo o que depende dele fica no fim do plano; a contratação e a publicação automática foram para a Sprint 22 (issues #192 e #193). Até lá, o projeto roda com o docker-compose e o CI do GitHub.
 6. Fornecedores das conexões externas, antes da Entrega 2: e-mail, SMS, mapa e localização, métricas (Plausible ou Umami).

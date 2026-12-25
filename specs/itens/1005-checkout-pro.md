@@ -169,7 +169,7 @@ Etapa 4: telas
 Etapa 5: remoção, documentos e jornada
 
 - [x] T9: apagar o cartão e o Pix antigo (código, colunas na migração, contrato, MSW, textos), ajustar seeds — cobre CA17, CA22 — prova: busca do CA17 sem resultado; IT `SeedDataIT,CheckoutMigrationIT`; `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`
-- [ ] T10: especificação (`00`, `10`, `11`, `16`, `18`, `98` e onde mais citar cartão, QR do Pix, débito automático ou estorno online) e decisão 84 em `docs/auditoria/decisoes-canvas.md` — cobre CA22 — prova: busca por "cardToken|débito automático|Trocar cartão" em `docs/especificacao` só com texto de retirada
+- [x] T10: especificação (`00`, `10`, `11`, `16`, `18`, `98` e onde mais citar cartão, QR do Pix, débito automático ou estorno online) e decisão 84 em `docs/auditoria/decisoes-canvas.md` — cobre CA22 — prova: busca por "cardToken|débito automático|Trocar cartão" em `docs/especificacao` só com texto de retirada
 - [ ] T11: e2e de jornada dos três pagamentos (ida e volta pelo simulador, `@critical`, dentro da moldura no portal e na assinatura), casos visuais novos e referências das telas listadas — cobre CA19 e o "Pronto quando" — prova: `cd frontend && npm run e2e:full -- pagamento assinatura cadastro-pagamento` e `npm run test:visual:docker -- --update-snapshots -g "<casos listados>" --workers=2`
 
 ## 6. Decisões
@@ -244,3 +244,4 @@ Desvios:
 Desvios:
 - Com o débito automático fora, o banco exige um dos quatro meios ligado: não dá mais para chegar a `PAYMENT_METHOD_DISABLED`. A conferência segue no código como defesa; saíram os trechos de teste que desligavam todos os meios.
 
+- T10 — arquivos: `docs/especificacao/{00,01,10,11,13,14,15,16,18,98,99-de-para-codigos}.md`, `docs/auditoria/decisoes-canvas.md` (decisão 84) — prova: busca por "cardToken|débito automático|Trocar cartão" em `docs/especificacao` → só textos de retirada.

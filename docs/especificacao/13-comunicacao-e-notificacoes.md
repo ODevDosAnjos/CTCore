@@ -33,7 +33,7 @@ Avisar alunos e equipe do que importa, pelos canais certos, sem o aluno responde
 
 - **RN-COM-10.** Remetente: nome da unidade, no domínio da plataforma ("Academia Leão · Tijuca <avisos@ctcore.com.br>"). Com uma unidade só, é o nome da academia. Responder vai para o e-mail de contato da unidade.
 - **RN-COM-11.** E-mails automáticos:
-  - Pagamento: cobrança gerada (ao pagador, quando faltam até 10 dias para o vencimento, uma vez por cobrança, sem link de pagamento até a Sprint 11), lembretes, pagamento confirmado com recibo, pagamento recusado, débito automático falhou, comprovante recusado.
+  - Pagamento: cobrança gerada (ao pagador, quando faltam até 10 dias para o vencimento, uma vez por cobrança, sem link de pagamento até a Sprint 11), lembretes, pagamento confirmado com recibo, pagamento recusado, comprovante recusado.
   - Matrícula e situação: boas-vindas e convite, termo pendente, bloqueio, reativação, encerramento, resposta a pedidos.
   - Aulas: cancelamento (sozinho, ao cancelar a aula, sem passar por comunicado nem por "Avisar turma"; Decisão do dono de 09/12/2026), troca de professor, mudança de horário, Recesso (na hora em que é criado e na véspera, RN-AGE-10).
   - Graduação: nova graduação (quando o aviso não foi desmarcado).

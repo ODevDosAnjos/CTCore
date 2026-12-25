@@ -42,7 +42,7 @@ O Coordenador é avisado antes de cada mudança de situação.
 - **RN-ASS-03.** **Retirado** (19/11/2026): não existem faixas. Substituído pela RN-ASS-22.
 - **RN-ASS-04.** **Retirado** (19/11/2026): não existem faixas. Substituído pela RN-ASS-23.
 - **RN-ASS-05.** **Retirado** (19/11/2026): substituído pela RN-ASS-25.
-- **RN-ASS-06.** Pagamento pela conta da plataforma no Mercado Pago: cartão com renovação automática, ou Pix e boleto avulsos a cada ciclo.
+- **RN-ASS-06.** Pagamento pela conta da plataforma no Mercado Pago, na página de pagamento dele, avulso a cada fatura, com qualquer meio oferecido lá. Não há renovação automática nem cartão guardado. (Issue 1005, 25/12/2026.)
 - **RN-ASS-07.** Avisos 7 dias e 1 dia antes do vencimento, na gestão e por e-mail, com valor, data e caminho para pagar. Não são enviados se a fatura já está paga.
 - **RN-ASS-08.** Pagar a fatura devolve o acesso completo na hora, sem ação da equipe.
 - **RN-ASS-09.** Só o Coordenador vê e paga faturas. Os Administradores veem uma faixa de aviso quando há atraso, somente leitura ou suspensão.
@@ -68,8 +68,7 @@ O Coordenador é avisado antes de cada mudança de situação.
 - O "até quando" do desconto aparece em ciclos restantes ("por mais 2 ciclos", "sem prazo"), que é o que o servidor sabe.
 - O recibo é uma janela da própria tela, montada com os dados da fatura e do titular e impressa pelo navegador; o servidor não gera PDF.
 - O e-mail de cobrança (`organization.billing_email`) é guardado e mostrado; os avisos de vencimento seguem para os Coordenadores pela notificação. O envio das faturas a esse endereço fica para outra issue.
-- O cartão guardado aparece como "cartão guardado, renovação automática", sem os últimos dígitos: o servidor guarda só a referência do provedor.
-- A troca de cartão e os dados de cobrança são do Coordenador e não são barrados por somente leitura nem suspensão.
+- Os dados de cobrança são do Coordenador e não são barrados por somente leitura nem suspensão.
 
 ### Detalhes decididos na tela (issue 131)
 
@@ -92,8 +91,8 @@ O Coordenador é avisado antes de cada mudança de situação.
 
 ## Requisitos
 
-- **RF-ASS-01.** Configurações › Assinatura (Coordenador), em abas: **Resumo**, **Faturas** e **Pagamento**. Resumo: situação, vagas de Administrador ativas hoje (por unidade, com o nome de quem ocupa), pico de vagas do ciclo, desconto ativo (tipo, valor e até quando), valor previsto da próxima fatura (base, vagas, desconto e total), data da próxima fatura. Faturas: histórico com recibo e "Pagar" na fatura em aberto (RF-ASS-02). Pagamento: forma de pagamento (trocar cartão), dados de cobrança (titular, CNPJ ou CPF e e-mail que recebe as faturas, só do Coordenador; saíram de Configurações › Organização) e "Cancelar assinatura" (RF-ASS-03).
-- **RF-ASS-02.** Pagar fatura em aberto (cartão, Pix, boleto).
+- **RF-ASS-01.** Configurações › Assinatura (Coordenador), em abas: **Resumo**, **Faturas** e **Pagamento**. Resumo: situação, vagas de Administrador ativas hoje (por unidade, com o nome de quem ocupa), pico de vagas do ciclo, desconto ativo (tipo, valor e até quando), valor previsto da próxima fatura (base, vagas, desconto e total), data da próxima fatura. Faturas: histórico com recibo e "Pagar" na fatura em aberto (RF-ASS-02). Pagamento: dados de cobrança (titular, CNPJ ou CPF e e-mail que recebe as faturas, só do Coordenador; saíram de Configurações › Organização) e "Cancelar assinatura" (RF-ASS-03).
+- **RF-ASS-02.** Pagar fatura em aberto: o botão leva à página do Mercado Pago e a tela mostra a volta como em RF-PAG-04; boleto pendente aparece na fatura.
 - **RF-ASS-03.** Cancelar assinatura, mostrando até quando funciona e o prazo de exportação.
 - **RF-ASS-04.** Faixa no topo da gestão para Coordenador e Administradores conforme a situação.
 - **RF-ASS-05.** Em somente leitura, todos os botões de criar e alterar ficam desabilitados com a explicação, e a API recusa escrita.
