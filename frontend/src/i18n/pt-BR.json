@@ -4951,6 +4951,7 @@
     "panel": {
       "title": "Cobrança",
       "open": "Abrir cobrança de {{student}}: {{reference}}",
+      "openType": "Abrir cobrança de {{student}}: {{reference}}, {{type}}",
       "notFound": "Cobrança não encontrada.",
       "notFoundText": "Esta cobrança não existe ou não está ao seu alcance.",
       "subtitle": "{{unit}} · responsável financeiro: {{payer}}",
