@@ -572,6 +572,24 @@ describe("StudentsPage", () => {
     expect(screen.queryByRole("button", { name: "Graduar" })).not.toBeInTheDocument();
   });
 
+  it("issue 110 CA7, CA9: Inativar em lote pede o motivo, grava os marcados e conta os sem mudança; some para quem não gerencia", async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    setup("COORDINATOR", markedList);
+    server.use(http.post("/api/v1/students/inactivation", async ({ request }) => (sent.push(await request.json()), HttpResponse.json({ changed: 1, unchanged: 1 }))));
+    await ready();
+    const boxes = await screen.findAllByRole("checkbox", { name: "Selecionar Linha" });
+    await user.click(boxes[0]);
+    await user.click(boxes[1]);
+    await user.click(screen.getByRole("button", { name: "Inativar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Inativar Alunos" });
+    expect(within(dialog).getByRole("button", { name: "Inativar" })).toBeDisabled();
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: /Motivo/ }), "FINANCIAL");
+    await user.click(within(dialog).getByRole("button", { name: "Inativar" }));
+    expect(await screen.findByText("1 aluno inativado. 1 sem mudança.")).toBeInTheDocument();
+    expect(sent).toEqual([{ studentIds: [marked[0].id, "s2"], reason: "FINANCIAL" }]);
+  });
+
   it("issue 799 CA7, CA8: trocar de turma grava os marcados, avisa quantos já estavam e limpa a seleção; o erro por aluno fica na janela", async () => {
     const user = userEvent.setup();
     const sent: unknown[] = [];

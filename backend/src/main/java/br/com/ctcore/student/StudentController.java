@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.deactivation.ManualDeactivation;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.api.page.PageResponse;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -36,6 +37,7 @@ class StudentController {
     private final StudentRecords records;
     private final StudentEdit edit;
     private final Enrollments enrollments;
+    private final ManualDeactivation deactivation;
     private final StudentSimple simple;
     private final EnrollmentConclusion conclusion;
     private final OriginProof originProof;
@@ -48,8 +50,9 @@ class StudentController {
 
     StudentController(Students students, StudentRegistration registration, StudentGuardians guardians, StudentRecords records,
             StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof,
-            StudentGraduations graduations, StudentQuickRegistration quick) {
+            StudentGraduations graduations, StudentQuickRegistration quick, ManualDeactivation deactivation) {
         this.quick = quick;
+        this.deactivation = deactivation;
         this.graduations = graduations;
         this.conclusion = conclusion;
         this.originProof = originProof;
@@ -186,6 +189,26 @@ class StudentController {
     @GetMapping("/{id}/modalities/{modalityRowId}/end-preview")
     Enrollments.EndPreview endPreview(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable("modalityRowId") UUID rowId) {
         return enrollments.endPreview(who, id, rowId);
+    }
+
+    @PostMapping("/{id}/inactivation")
+    Enrollments.Enrollment inactivate(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ManualDeactivation.Input body,
+            HttpServletRequest request) {
+        deactivation.inactivate(who, id, body, request.getRemoteAddr());
+        return enrollments.get(who, id);
+    }
+
+    @PostMapping("/{id}/reactivation")
+    Enrollments.Enrollment reactivate(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ManualDeactivation.Input body,
+            HttpServletRequest request) {
+        deactivation.reactivate(who, id, body, request.getRemoteAddr());
+        return enrollments.get(who, id);
+    }
+
+    @PostMapping("/inactivation")
+    ManualDeactivation.BatchResult inactivateAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.BatchInput body,
+            HttpServletRequest request) {
+        return deactivation.inactivateAll(who, body, request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/enrollment/preview")

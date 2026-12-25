@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commonClasses, commonModalities, commonUnits } from "./studentBatch";
+import { commonClasses, commonModalities, commonUnits, hasActive } from "./studentBatch";
 import type { StudentRow } from "./types";
 
 const row = (blocked: boolean) =>
@@ -8,6 +8,11 @@ const row = (blocked: boolean) =>
   }) as unknown as StudentRow;
 
 describe("studentBatch", () => {
+  it("há o que inativar quando algum marcado tem modalidade não bloqueada (issue 110)", () => {
+    expect(hasActive([row(true), row(false)])).toBe(true);
+    expect(hasActive([row(true)])).toBe(false);
+  });
+
   it("modalidade bloqueada não entra em turma, modalidade nem unidade comum (RN-INA-04)", () => {
     for (const common of [commonClasses, commonModalities, commonUnits]) {
       expect(common([row(false), row(false)])).toHaveLength(1);

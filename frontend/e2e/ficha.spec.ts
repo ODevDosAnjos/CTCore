@@ -141,6 +141,53 @@ test("Ficha do aluno: modalidade bloqueada e Bloqueia em, a 360 px nos dois tema
   await expect(page.getByRole("menuitem")).toHaveText(["Encerrar"]);
 });
 
+// Issue 110 (RF-INA-02): inativar, a carência na janela de reativar e a reativação com débito, dentro da moldura, a 360 px e nos dois temas.
+test("Ficha do aluno: inativar com motivo, carência e reativar, a 360 px", async ({ page, msw }) => {
+  await entrar(page);
+  await page.evaluate(async (id) => {
+    const r = await fetch(`/api/v1/students/${id}/enrollment/conclude`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602" }], units: [] }),
+    });
+    if (!r.ok) throw new Error(String(r.status));
+  }, ADULTO);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await abrir(page, `/alunos/${ADULTO}?aba=matricula`);
+  const main = page.getByRole("main");
+  const dialog = page.getByRole("dialog");
+  const semViolacoes = async () => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      expect(await violations(page)).toEqual([]);
+    }
+  };
+  await main.getByRole("button", { name: "Inativar", exact: true }).click();
+  await dialog.getByRole("combobox", { name: /Motivo/ }).selectOption("TRAVEL");
+  await semViolacoes();
+  await dialog.getByRole("button", { name: "Inativar" }).click();
+  await expect(page.getByText("Modalidade inativada.")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Inativar", exact: true })).toHaveCount(0);
+  await main.getByRole("button", { name: "Reativar" }).click();
+  await expect(dialog.getByRole("checkbox", { name: /a partir de/ })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+
+  // Bloqueada por atraso não tem carência.
+  const row = { id: "m1", unit: { id: "u1", name: "Centro" }, modality: { id: "md1", name: "Judô" }, primaryClass: { id: "k1", name: "Turma Noite" }, otherClasses: [], plan: { id: "p1", name: "Plano Mensal" }, nextPlan: null, dueDay: 5, status: "BLOCKED_OVERDUE", startedAt: "2026-01-10T12:00:00Z", endedAt: null, canEdit: true, closureRequestedAt: null, blocksOn: null, blockedAt: null, reactivableOn: null };
+  const body = { id: "e1", status: "INACTIVE", enrolledAt: "2026-01-10T12:00:00Z", reopenedAt: null, modalities: [row] };
+  await msw.override({ method: "get", path: `/students/${ADULTO}/enrollment`, status: 200, body });
+  await msw.override({ method: "post", path: `/students/${ADULTO}/reactivation`, status: 200, body });
+  await abrir(page, "/alunos");
+  await abrir(page, `/alunos/${ADULTO}?aba=matricula`);
+  await expect(main.getByText("Judô", { exact: true })).toBeVisible();
+  await main.getByRole("button", { name: "Reativar" }).click();
+  await dialog.getByRole("combobox", { name: /Motivo/ }).selectOption("AGREEMENT");
+  await semViolacoes();
+  await dialog.getByRole("button", { name: "Reativar" }).click();
+  await expect(page.getByText("Modalidade reativada.")).toBeVisible();
+});
+
 // Issue 925 (CA6, CA10): a aba Envios da ficha, dentro da moldura, só com os endereços do aluno.
 test("Ficha do aluno: aba Envios mostra os e-mails do responsável do menor e fica vazia para o adulto sem e-mail", async ({ page }) => {
   await entrar(page);

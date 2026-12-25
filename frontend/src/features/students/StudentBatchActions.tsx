@@ -9,9 +9,10 @@ import { useToast } from "@/components/ui/toast";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { hrefOf } from "@/routes";
+import { InactivateDialog } from "./InactivateDialog";
 import { classLabel } from "./modalityDialogSummary";
 import { ModalityDialog, PickSelect, useClassChoices } from "./ModalityPickers";
-import { commonClasses, commonModalities, commonUnits, type CommonModality } from "./studentBatch";
+import { commonClasses, commonModalities, commonUnits, hasActive, type CommonModality } from "./studentBatch";
 import type { StudentRow } from "./types";
 import { changeClassBatch } from "./useStudentRecord";
 
@@ -23,6 +24,8 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
   const navigate = useNavigate();
   const { permissions } = usePermissions();
   const [changing, setChanging] = useState(false);
+  const [inactivating, setInactivating] = useState(false);
+  const active = hasActive(rows);
   const modalities = commonModalities(rows);
   const classes = commonClasses(rows);
   const units = commonUnits(rows);
@@ -37,7 +40,7 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
   const announce = () => void navigate(hrefOf("newAnnouncement"), { state: { students: marked, units } });
   const manage = permissions?.STUDENT_MANAGE === "FULL";
   const graduates = permissions?.GRADUATION === "FULL";
-  const hints = [announces && units.length === 0 && t(`${k}noCommonUnit`), graduates && classes.length === 0 && t(`${k}noCommonClass`), manage && modalities.length === 0 && t(`${k}noCommonModality`)].filter(Boolean) as string[];
+  const hints = [announces && units.length === 0 && t(`${k}noCommonUnit`), graduates && classes.length === 0 && t(`${k}noCommonClass`), manage && modalities.length === 0 && t(`${k}noCommonModality`), manage && !active && t(`${k}noActive`)].filter(Boolean) as string[];
   return (
     <>
       <SelectionBar count={rows.length} tooMany={tooMany ? t("query.tooMany") : undefined} onClear={onClear}>
@@ -68,10 +71,16 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
             {t(`${k}changeClass`)}
           </Button>
         )}
+        {manage && (
+          <Button writes type="button" variant="danger" className="min-h-11" disabled={tooMany || !active} onClick={() => setInactivating(true)}>
+            {t(`${k}inactivate`)}
+          </Button>
+        )}
         {hints.map((h) => (
           <span key={h} className="text-sm text-muted-foreground">{h}</span>
         ))}
       </SelectionBar>
+      {inactivating && <InactivateDialog students={rows} onClose={() => setInactivating(false)} onDone={onDone} />}
       {changing && <BatchClassDialog students={rows} modalities={modalities} onClose={() => setChanging(false)} onDone={onDone} />}
     </>
   );

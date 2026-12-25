@@ -1919,6 +1919,66 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /students/inactivation:
+    post:
+      summary: Inativa vários alunos pela gestão (RF-INA-02, RN-INA-06). Coordenador e Administrador da unidade.
+      description: |
+        De 1 a 100 ids sem repetir; tudo ou nada. Bloqueia pela gestão as modalidades ativas de cada um nas unidades de quem chama; quem não tem nenhuma entra em `unchanged`.
+        Cadastro anonimizado: 400 em `studentIds[n]`. Aluno de outra organização ou fora do alcance: 404 e nada muda. `reason`: STUDENT_REQUEST, TRAVEL, FINANCIAL, INJURY ou OTHER (com `reasonText` de 3 a 200).
+        Cada modalidade grava `student.modality_inactivated` e manda o e-mail de bloqueio depois do commit.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StudentInactivationBatchInput' } } }
+      responses:
+        '200':
+          description: O resultado.
+          content: { application/json: { schema: { type: object, required: [changed, unchanged], properties: { changed: { type: integer }, unchanged: { type: integer } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /students/{id}/inactivation:
+    post:
+      summary: Inativa modalidades do aluno pela gestão (RF-INA-02, RN-INA-04, RN-INA-06). Coordenador e Administrador da unidade.
+      description: |
+        As modalidades pedidas (ativas) passam a `BLOCKED_MANAGEMENT`, tudo ou nada. `reason`: STUDENT_REQUEST, TRAVEL, FINANCIAL, INJURY ou OTHER. Modalidade de unidade fora do alcance: 403; aluno ou modalidade de outra organização ou fora do alcance: 404; modalidade em outra situação: 409. Grava `student.modality_inactivated` e manda o e-mail.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ModalitySituationInput' } } }
+      responses:
+        '200':
+          description: A matrícula atualizada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Enrollment' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /students/{id}/reactivation:
+    post:
+      summary: Reativa modalidades bloqueadas, mesmo com débito (RN-INA-06, RN-INA-07). Coordenador e Administrador da unidade.
+      description: |
+        As modalidades pedidas (bloqueadas por atraso ou pela gestão) voltam a `ACTIVE`, tudo ou nada, e o prazo de bloqueio das cobranças delas recomeça hoje. A bloqueada pela gestão só a partir de 2 dias depois do bloqueio, no fuso da unidade (422 em `modalityRowIds`, com a data). `reason`: AGREEMENT, STUDENT_REQUEST, ENTERED_BY_MISTAKE ou OTHER. Grava `student.modality_reactivated` e manda o e-mail.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ModalitySituationInput' } } }
+      responses:
+        '200':
+          description: A matrícula atualizada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Enrollment' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: Modalidade ainda na carência (UNPROCESSABLE)., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /students/class-change:
     post:
       summary: Muda a turma principal de vários alunos (RN-MAT-15, RN-MAT-23). Coordenador e Administrador da unidade da turma.
@@ -9695,7 +9755,7 @@ components:
         name: { type: string }
     EnrollmentModality:
       type: object
-      required: [id, unit, modality, primaryClass, otherClasses, plan, nextPlan, dueDay, status, startedAt, endedAt, canEdit, closureRequestedAt, blocksOn]
+      required: [id, unit, modality, primaryClass, otherClasses, plan, nextPlan, dueDay, status, startedAt, endedAt, canEdit, closureRequestedAt, blocksOn, blockedAt, reactivableOn]
       properties:
         id: { type: string, format: uuid }
         unit: { $ref: '#/components/schemas/EnrollmentNamed' }
@@ -9711,6 +9771,22 @@ components:
         canEdit: { type: boolean }
         closureRequestedAt: { type: string, format: date-time, nullable: true, description: "Instante do pedido de encerramento aberto (RN-MAT-18); a modalidade aparece como Encerramento solicitado." }
         blocksOn: { type: string, format: date, nullable: true, description: "Modalidade ativa com mensalidade, parcela ou diferença de reajuste em atraso: dia em que o bloqueio vale (RN-INA-01). Nulo sem atraso." }
+        blockedAt: { type: string, format: date-time, nullable: true, description: "Quando a modalidade foi bloqueada (RN-INA-07); nulo quando ativa." }
+        reactivableOn: { type: string, format: date, nullable: true, description: "Só na bloqueada pela gestão: primeiro dia em que a reativação manual vale." }
+    ModalitySituationInput:
+      type: object
+      required: [modalityRowIds, reason]
+      properties:
+        modalityRowIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+        reason: { type: string }
+        reasonText: { type: string, nullable: true }
+    StudentInactivationBatchInput:
+      type: object
+      required: [studentIds, reason]
+      properties:
+        studentIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+        reason: { type: string }
+        reasonText: { type: string, nullable: true }
     Enrollment:
       type: object
       required: [id, status, enrolledAt, reopenedAt, modalities]

@@ -1,7 +1,7 @@
 # 110 — Inativar, reativar e cancelar cobranças acumuladas
 
 Origem: issue #110 (RF-INA-02, com RN-INA-06 e 07; ação em lote do comentário vindo da #799). Branch: `item/110-inativar-reativar-cancelar`.
-Tempos: especificar 3
+Tempos: especificar 3 · construir 42 (1 correção) · verificar 48 (regressão 43; 2 rodadas) · entregar 4
 
 ## 1. Objetivo
 
@@ -76,16 +76,16 @@ Fora do escopo: bloqueio automático e reativação por pagamento do bloqueio po
 
 Etapa 1: servidor.
 
-- [ ] T1: migração, motivos, `ManualDeactivation.inactivate` e lote, rotas, `blockedAt` no bloqueio — cobre CA1, CA2, CA7 — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=ManualDeactivationIT -Djacoco.skip=true`
-- [ ] T2: reativação manual, carência, prazo do zero (`block_from`) — cobre CA2, CA3, CA4 — prova: o mesmo comando com `-Dit.test=ManualReactivationIT,OverdueBlockJobIT,BlockWarningIT`
-- [ ] T3: pagamento reativa a Bloqueada pela gestão; cancelar não reativa — cobre CA5, CA6 — prova: o mesmo comando com `-Dit.test=ReactivationIT`
-- [ ] T4: contrato e especificação — apoio de CA1 a CA7 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'` e `bash infra/scripts/numeracao.sh`
+- [x] T1: migração, motivos, `ManualDeactivation.inactivate` e lote, rotas, `blockedAt` no bloqueio — cobre CA1, CA2, CA7 — prova: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=ManualDeactivationIT -Djacoco.skip=true`
+- [x] T2: reativação manual, carência, prazo do zero (`block_from`) — cobre CA2, CA3, CA4 — prova: o mesmo comando com `-Dit.test=ManualReactivationIT,OverdueBlockJobIT,BlockWarningIT`
+- [x] T3: pagamento reativa a Bloqueada pela gestão; cancelar não reativa — cobre CA5, CA6 — prova: o mesmo comando com `-Dit.test=ReactivationIT`
+- [x] T4: contrato e especificação — apoio de CA1 a CA7 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'` e `bash infra/scripts/numeracao.sh`
 
 Etapa 2: front-end (de `frontend/`).
 
-- [ ] T5: MSW, cartão "Situação do aluno" e as três janelas — cobre CA6, CA8 — prova: `npx vitest run src/features/students/RecordEnrollment.test.tsx`
-- [ ] T6: "Inativar" na barra de seleção — cobre CA7, CA9 — prova: `npx vitest run src/features/students/studentBatch.test.ts src/features/students/StudentsPage.test.tsx`
-- [ ] T7: e2e da ficha (inativar, carência, reativar, dentro da moldura, 360 px e axe) e referências visuais novas e alteradas das telas acima — cobre CA8 — prova: `npm run e2e:full -- ficha` e `npm run test:visual:docker -- --update-snapshots -g "ficha-|alunos-selecao" --workers=2`
+- [x] T5: MSW, cartão "Situação do aluno" e as três janelas — cobre CA6, CA8 — prova: `npx vitest run src/features/students/RecordEnrollment.test.tsx`
+- [x] T6: "Inativar" na barra de seleção — cobre CA7, CA9 — prova: `npx vitest run src/features/students/studentBatch.test.ts src/features/students/StudentsPage.test.tsx`
+- [x] T7: e2e da ficha (inativar, carência, reativar, dentro da moldura, 360 px e axe) e referências visuais novas e alteradas das telas acima — cobre CA8 — prova: `npm run e2e:full -- ficha` e `npm run test:visual:docker -- --update-snapshots -g "ficha-|alunos-selecao" --workers=2`
 
 ## 6. Decisões
 
@@ -99,3 +99,95 @@ Etapa 2: front-end (de `frontend/`).
 - D8: os motivos de inativar e reativar são os listados no plano, mais "Outro" (RNF-47). Alternativa: texto livre, como no canvas.
 - D9: a linha "deixa de contar na assinatura" do canvas não entra (RN-INA-11 retirada). Sem recurso por organização, sem arquivo de notas de versão e sem `sozinho`.
 - Suposição: o e-mail de bloqueio atual ("Procure a academia para regularizar") serve também à inativação pela gestão; se não, é um modelo novo.
+
+## Construção
+
+- T1 — arquivos: `V124__manual_deactivation.sql`, `deactivation/ManualDeactivation.java`, `reason/Reasons.java`, `student/StudentController.java`, `student/Students.java`, `student/Enrollments.java`, `deactivation/OverdueBlockJob.java`, `ManualDeactivationIT` — prova: `mvnw verify -Dit.test=ManualDeactivationIT` → passou
+- T2 — arquivos: `billing/Charges.java`, `deactivation/Reactivation.java`, `ManualReactivationIT` — prova: `-Dit.test=ManualReactivationIT,OverdueBlockJobIT,BlockWarningIT` → passou
+- T3 — arquivos: `deactivation/Reactivation.java`, `payment/Payments.java`, `ReactivationIT` — prova: `-Dit.test=ReactivationIT` → passou
+- T4 — arquivos: `docs/openapi.yaml`, `docs/especificacao/12-inativacao.md` — prova: `mvnw test -Dtest='OpenApiContractTest,ContractRoutesTest'` e `numeracao.sh` → passou
+- T5 — arquivos: `SituationCard.tsx`, `InactivateDialog.tsx`, `ReactivateDialog.tsx`, `RecordEnrollment.tsx`, `StudentRecordPanel.tsx`, `useStudentRecord.ts`, `types.ts`, `reasons.ts`, `pt-BR.json`, `mocks/handlers.ts` — prova: `vitest run RecordEnrollment.test.tsx` → passou
+- T6 — arquivos: `StudentBatchActions.tsx`, `studentBatch.ts` — prova: `vitest run studentBatch.test.ts StudentsPage.test.tsx` → passou
+- T7 — arquivos: `e2e/ficha.spec.ts`, `visual/casos.ts`, referências — prova: `npm run e2e:full -- ficha` → 7 passaram; `test:visual:docker -- --update-snapshots` nos casos das telas do item → 28 passaram
+
+Testes do item: `lint`, `typecheck`, `test:estrutura` (973) e `vitest run src/features/students` → passaram.
+Desvios: `Students.requireAccess`, `detail` e `requireNotAnonymized` passaram a `public` (o serviço fica no pacote `deactivation`); as três rotas devolvem a matrícula lida pelo `Enrollments.get`; o teste "CA5 (#787): sem a seção Situação do aluno" saiu, porque esta issue cria a seção; `ReactivationIT.counter` passou a esperar a reativação da bloqueada pela gestão (D5: a cobrança paga estava vencida); o e2e simula o bloqueio por atraso pelo `msw.override`. A carência é recusada com 422.
+Referências visuais: alteradas `alunos-selecao` e `ficha-aluno-matricula`; novas `alunos-selecao-inativar`, `ficha-aluno-situacao`, `ficha-aluno-inativar`, `ficha-aluno-reativar` e `ficha-aluno-cancelar-acumuladas` (390 e 1440, dois temas).
+Arquivos contáveis (código, testes, i18n, contrato e especificação): 33
+
+### Correção da rodada 1
+- linha do anonimizado no lote sem teste — arquivos: `ManualDeactivationIT.java` — prova: `mvnw verify -Dit.test=ManualDeactivationIT` → passou
+- R7 nas ações da situação — arquivos: `SituationCard.tsx` (uma ação visível, as demais no "⋯", destrutivas em vermelho), `StudentBatchActions.tsx` ("Inativar" em `danger`), `pt-BR.json`, `visual/casos.ts`, `RecordEnrollment.test.tsx` — prova: `vitest run src/features/students` → 353 passaram; `e2e:full -- ficha` → 7 passaram
+Testes do item: `lint`, `typecheck`, `test:estrutura` (973) → passaram.
+Referências visuais: regeradas com `--update-snapshots` `ficha-aluno-(matricula|situacao|inativar|reativar|cancelar-acumuladas)` e `alunos-selecao` (28 casos passaram).
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 24/12/2026, estado 9fcfdef610959ffcbda5301a72ea0fd6c332a707
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `ManualDeactivationIT.oneThenBoth`; sem turma e sem mensalidade: `ModalitySituationIT` (BLOCKED_MANAGEMENT) e filtro por ACTIVE já existente |
+| CA2 | PASSOU | `ManualDeactivationIT.refused` e `ManualReactivationIT.refused` (400, 409, 403, 404, nada muda) |
+| CA3 | PASSOU | `ManualReactivationIT.deadlineStartsOver` (`blocksOn` 15/01, tarefa bloqueia só em D + prazo); mês corrente e aviso de 5 dias usam o mesmo SQL (`Reactivation.activate`, `Charges.BLOCK_DATE`), com `ReactivationIT` e `BlockWarningIT` verdes |
+| CA4 | PASSOU | `ManualReactivationIT.grace` |
+| CA5 | PASSOU | `ReactivationIT.counter` e `managementStays` |
+| CA6 | PASSOU | `ReactivationIT.cancelDoesNotReactivate`, `ChargeBatchCancelIT`, `RecordEnrollment.test.tsx`; sem permissão o botão some (teste temporário, removido) |
+| CA7 | PASSOU | `ManualDeactivationIT.batchAllOrNothing`, `StudentsPage.test.tsx` |
+| CA8 | PASSOU | `RecordEnrollment.test.tsx`, e2e `ficha` (360 px, axe nos dois temas), visual |
+| CA9 | PASSOU | teste temporário (removido): desabilitado com "Nenhum marcado tem modalidade ativa"; Professor não vê a ação |
+
+Comandos:
+- front: `lint`, `typecheck`, `build`, `test:estrutura` passaram; `vitest related` (arquivos de `features/students`) 138 arquivos, 2037 testes; MSW (`msw`, `enrollment`, `students`, `reachable`, `reset`) 41 testes
+- back: `mvnw test` passou; `-Dit.test=ManualDeactivationIT,ManualReactivationIT,ReactivationIT,OverdueBlockJobIT,BlockWarningIT` 24 testes
+- cobertura do código novo: `verify -Dit.test=ManualDeactivationIT,ManualReactivationIT,ReactivationIT,ModalitySituationIT,ChargeBatchCancelIT` (21 testes verdes; o `check` do JaCoCo falha nesse recorte, como esperado; usado só o relatório por linha)
+- `npm run e2e:full -- ficha alunos` 21 passaram
+- `npm run test:visual:docker -- -g "ficha-aluno|alunos-selecao" --workers=2` 72 passaram, sem atualizar
+- `bash infra/scripts/numeracao.sh` passou
+
+Instáveis: nenhum.
+
+Achados:
+- obrigatório, código, `backend/src/main/java/br/com/ctcore/deactivation/ManualDeactivation.java` linha 101 (lote com cadastro anonimizado) — esperado: 100% de linhas no pacote `deactivation` (AGENTS.md; o `check` do JaCoCo reprova o CI); observado: linha sem nenhum teste (`nc` no relatório; só o `ManualDeactivationIT` chama a rota do lote); corrigir: caso em `ManualDeactivationIT` com um aluno anonimizado no lote (400 em `studentIds[n]`, nada muda).
+- obrigatório, código, `frontend/src/features/students/SituationCard.tsx` (e o botão "Inativar" de `StudentBatchActions.tsx`) — esperado: R7 (`docs/design/README.md`): com mais de uma ação, a principal visível e as outras no "⋯", a destrutiva por último e em vermelho; observado: até três botões `secondary` lado a lado, "Inativar" primeiro e nenhuma destrutiva em vermelho (referência `ficha-aluno-situacao`: "Reativar" e "Cancelar Cobranças Acumuladas" soltos); corrigir: uma ação visível (Reativar quando houver bloqueada) e as demais em `RowMenu`, destrutivas por último e em vermelho; "Inativar" sozinho e o da barra de seleção em `variant="danger"`; regerar só as referências dessas telas e ajustar os testes.
+- sugestão, código, `StudentsPage.test.tsx` e `RecordEnrollment.test.tsx` — não há teste do "Inativar" desabilitado com o motivo, do papel sem permissão nem de `canCancel` falso (o título do caso da issue 110 diz "some para quem não gerencia", mas não testa).
+- sugestão, código, `ManualReactivationIT` — sem caso próprio do mês corrente e do aviso de 5 dias depois da reativação manual.
+- sugestão, código, `i18n` `students.situation.*.done` — "Modalidade inativada/reativada." no singular mesmo com várias.
+- sugestão, código, `useStudentCharges` (`size=100`) — "Cancelar Cobranças Acumuladas" só enxerga as vencidas entre as 100 primeiras cobranças do aluno.
+
+### Rodada 2 — OK — 24/12/2026, estado fb8209081628320194c676977ec83a0696305e16
+
+Lido só o que mudou desde o estado 9fcfdef6 (os dois obrigatórios da rodada 1).
+
+- Lote com cadastro anonimizado: corrigido; `ManualDeactivationIT.batchAllOrNothing` recusa com 400 em `studentIds[1]` e nada muda.
+- R7: corrigido; uma ação visível e as demais no "⋯" (destrutivas por último, em vermelho), "Inativar" em `danger` na ficha e na barra de seleção; coberto em `RecordEnrollment.test.tsx` e conferido nas referências `ficha-aluno-situacao-390-claro` e `alunos-selecao-390-claro`.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1, CA3, CA4, CA5, CA6 | PASSOU | mantido da rodada 1; IT repetidos e verdes |
+| CA2, CA7 | PASSOU | `ManualDeactivationIT`, `ManualReactivationIT`, `StudentsPage.test.tsx` |
+| CA8 | PASSOU | `RecordEnrollment.test.tsx`, e2e `ficha`, visual |
+| CA9 | PASSOU | mantido da rodada 1 (mudou só a variante do botão) |
+
+Comandos:
+- front: `lint`, `typecheck`, `build`, `test:estrutura` passaram; `vitest related` (arquivos de `features/students`) 138 arquivos, 2037 testes; `vitest run msw enrollment students reachable reset` 109 arquivos, 896 testes
+- back: `mvnw test` 244 testes; `-Dit.test=ManualDeactivationIT,ManualReactivationIT,ReactivationIT,OverdueBlockJobIT,BlockWarningIT` 24 testes
+- `npm run e2e:full -- ficha alunos` 21 passaram
+- `npm run test:visual:docker -- -g "ficha-aluno|alunos-selecao" --workers=2` 72 passaram, sem atualizar
+- `bash infra/scripts/numeracao.sh` passou
+
+Instáveis: nenhum.
+
+Achados: nenhum obrigatório. As quatro sugestões da rodada 1 continuam (testes do "Inativar" desabilitado e sem permissão; caso próprio do mês corrente e do aviso de 5 dias; "Modalidade inativada/reativada." no singular; `useStudentCharges` com `size=100`).
+
+## Entrega
+
+O que muda: inativação manual de modalidades pela ficha e em lote pela barra de seleção de Alunos (bloqueio pela gestão, com motivo e auditoria); reativação com motivo, com o prazo de bloqueio das cobranças recomeçando na data; carência de 2 dias para reativar à mão a Bloqueada pela gestão; pagamento que zera o vencido reativa a Bloqueada pela gestão (D5); cancelamento das cobranças vencidas em aberto pela ficha (sem reativar modalidade); cartão "Situação do aluno" na aba Matrícula. Migração `V124__manual_deactivation.sql` (`enrollment_modality.blocked_at`, `charge.block_from`); `Charges.BLOCK_DATE` usa `block_from`.
+
+Verificação: rodada 2 OK (estado `fb8209081628320194c676977ec83a0696305e16`), CA1 a CA9 passaram. Back-end: `mvnw test` com 244 testes e os ITs do item (24 testes) verdes. Front-end: `vitest related` em `features/students` (138 arquivos, 2037 testes), `e2e:full -- ficha alunos` (21 passaram), visual `ficha-aluno|alunos-selecao` (72 passaram, sem atualizar), `numeracao.sh` passou.
+
+Decisões (na especificação, D1 a D9): inativar e reativar seguem a permissão de matricular e encerrar; carência em dias da unidade; cancelar acumuladas = vencidas em aberto de qualquer tipo, dentro do alcance de quem pede. Suposição: o e-mail de bloqueio atual serve também à inativação pela gestão.
+
+Regressão local: não rodada nesta fase. A base não avançou desde a verificação (a branch tem a `dev` inteira; só a especificação mudou depois do estado verificado).
+
+Limitações: desvios da construção listados acima; o backlog são as issues do GitHub, então não há linha de "feito" em arquivo.
