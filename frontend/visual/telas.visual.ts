@@ -813,6 +813,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   if (passos.length > 0) await assentar(page, perfil);
   // Minha conta (#490, #762): o conteúdo da aba pedida
   if (perfil && /^\/conta(\/|\?|$)/.test(rota)) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados da academia$|^Baixar meus dados$|^Excluir minha conta$/i)).first()).toBeVisible();
+  let anterior: ReturnType<Page["getByRole"]> | undefined; // último botão clicado (o "⋯" que abre o menu)
   for (const p of passos) {
     if ("preencher" in p) await page.getByLabel(rotulo(p.preencher[0])).fill(p.preencher[1]);
     else if ("responder" in p) await page.evaluate((o) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(o), p.responder);
@@ -822,7 +823,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
     } else {
       const botao = page.getByRole(p.papel ?? "button", { name: new RegExp(`^${p.clicar}`, "i") }).first();
       if (!p.seExistir || (await botao.count()) > 0) {
-        await botao.click({ force: p.papel === "radio" || p.papel === "checkbox" });
+        const abridor = anterior;
+        // issue 856: o menu "⋯" fecha com rolagem ou redimensionamento atrasado; reabre e clica de novo (com o item visível não clica no "⋯", que o fecharia)
+        if (p.papel === "menuitem" && abridor) await expect(async () => { if (!(await botao.isVisible())) await abridor.click({ timeout: 2000 }); await botao.click({ timeout: 2000 }); }).toPass();
+        else await botao.click({ force: p.papel === "radio" || p.papel === "checkbox" });
+        anterior = botao;
         // issue 707: a troca de aba vai em startTransition; sem esperar, o print pode pegar a aba anterior
         if (p.papel === "tab") await expect(botao).toHaveAttribute("aria-selected", "true");
       }
