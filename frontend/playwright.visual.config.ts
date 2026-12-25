@@ -17,9 +17,11 @@ export default defineConfig({
   use: { baseURL: "http://localhost:5174", reducedMotion: "reduce", locale: "pt-BR", timezoneId: "America/Sao_Paulo", ...devices["Desktop Chrome"], channel: "chromium", launchOptions: { args: ["--lang=pt-BR"] } },
   // #564: com a raster parcial do Chromium, recesso-novo (antes dia-sem-aula-novo) às vezes guarda um resíduo num pixel junto do anel de foco. Só ele roda sem ela.
   // O launchOptions do projeto substitui o do `use` geral, por isso repete --lang. Outro caso com o mesmo sintoma entra nas duas expressões.
+  // issue 816: a 390 px, o clique em "Histórico" rola as abas e o texto às vezes sai em cinza em vez de subpixel. Este caso roda sem subpixel.
   projects: [
-    { name: "visual", grepInvert: / recesso-novo / },
+    { name: "visual", grepInvert: / (recesso-novo|ficha-aluno-historico 390) / },
     { name: "visual-sem-raster-parcial", grep: / recesso-novo /, use: { launchOptions: { args: ["--lang=pt-BR", "--disable-partial-raster"] } } },
+    { name: "visual-sem-subpixel", grep: / ficha-aluno-historico 390 /, use: { launchOptions: { args: ["--lang=pt-BR", "--disable-lcd-text"] } } },
   ],
   webServer: {
     command: "npm run dev -- --port 5174 --strictPort",
