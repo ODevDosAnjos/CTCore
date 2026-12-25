@@ -88,7 +88,7 @@ public class Subscriptions {
         this.clock = clock;
     }
 
-    static LocalDate today(Clock clock) {
+    public static LocalDate today(Clock clock) {
         return LocalDate.now(clock.withZone(ZONE));
     }
 

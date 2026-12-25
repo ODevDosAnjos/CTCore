@@ -6,12 +6,14 @@ import br.com.ctcore.organization.OrganizationProfile.OrganizationView;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
+import br.com.ctcore.subscription.Prices;
+import br.com.ctcore.subscription.Subscriptions;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -47,15 +49,17 @@ class OrganizationController {
     private final AdminTwoFactorPolicy adminTwoFactor;
 
     private final Permissions permissions;
-    private final int adminSeatCents;
+    private final Prices prices;
+    private final Clock clock;
 
     OrganizationController(OrganizationProfile profile, CoordinationTransfer transfer, AdminTwoFactorPolicy adminTwoFactor,
-            Permissions permissions, @Value("${ctcore.billing.admin-seat-cents:5000}") int adminSeatCents) {
+            Permissions permissions, Prices prices, Clock clock) {
         this.profile = profile;
         this.transfer = transfer;
         this.adminTwoFactor = adminTwoFactor;
         this.permissions = permissions;
-        this.adminSeatCents = adminSeatCents;
+        this.prices = prices;
+        this.clock = clock;
     }
 
     @GetMapping
@@ -103,10 +107,10 @@ class OrganizationController {
         transfer.transfer(who, body.email(), body.confirmation(), body.keepUnitIds(), token, request.getRemoteAddr());
     }
 
-    // RN-ASS-21 (D3): valor da vaga de Administrador, só para o Coordenador
+    // RN-ASS-20 e RN-ASS-21: valor da vaga de Administrador pelo preço vigente hoje, só para o Coordenador
     @GetMapping("/admin-seat-price")
     SeatPrice adminSeatPrice(@AuthenticationPrincipal AccountPrincipal who) {
         if (permissions.grant(who, Permission.ORGANIZATION_SETTINGS, null) != Access.FULL) throw new AccessDeniedException("Permission denied");
-        return new SeatPrice(adminSeatCents);
+        return new SeatPrice(Math.toIntExact(prices.at(Subscriptions.today(clock)).seatCents()));
     }
 }
