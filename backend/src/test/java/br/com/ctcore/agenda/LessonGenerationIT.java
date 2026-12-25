@@ -79,10 +79,9 @@ class LessonGenerationIT extends AgendaBase {
         assertThat(lessons(active)).isEqualTo(17);
 
         // Um registro por execução que criou aulas; as que não criaram nada não gravam.
-        List<Map<String, Object>> audits = adminJdbc().queryForList("select actor_type, after_data::text as after from audit_log where organization_id = ? and action = 'lesson.generated' order by occurred_at, ctid", t.orgId());
-        assertThat(audits).hasSize(2);
-        assertThat(audits.get(0).get("actor_type")).isEqualTo("SYSTEM");
-        assertThat(audits.get(0).get("after").toString()).contains("\"created\": 16").contains("DAILY_JOB");
+        List<String> audits = adminJdbc().queryForList("select concat_ws('|', actor_type, after_data->>'created', after_data->>'origin') from audit_log "
+                + "where organization_id = ? and action = 'lesson.generated'", String.class, t.orgId());
+        assertThat(audits).containsExactlyInAnyOrder("SYSTEM|16|DAILY_JOB", "SYSTEM|1|DAILY_JOB");
     }
 
     @Test
