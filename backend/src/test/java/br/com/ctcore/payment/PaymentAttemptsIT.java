@@ -75,6 +75,18 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
     }
 
     @Test
+    @DisplayName("CA3: o provedor não consegue cancelar o link antigo: o novo sai assim mesmo")
+    void cancelFails() {
+        var t = connected();
+        UUID a = charge(t, "Maria Souza", 10000, "OPEN");
+        var first = link(t, UUID.randomUUID(), a);
+        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar")).when(gateway).cancelCheckout(first.providerId());
+        adminJdbc().update("update charge set amount_cents = 12000 where id = ?", a);
+        assertThat(link(t, UUID.randomUUID(), a).checkoutUrl()).isNotNull();
+        assertThat(attemptStatus(first.id())).isEqualTo("CANCELED");
+    }
+
+    @Test
     @DisplayName("CA2: o provedor não responde: 503 e a tentativa fica gravada sem link; repetir a chave cria o link uma vez")
     void providerFails() {
         var t = connected();

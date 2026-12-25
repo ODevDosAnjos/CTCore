@@ -2,7 +2,7 @@
 
 Origem: issue #1005 (decisão do dono de 19/12/2026). Branch: `item/1005-checkout-pro`.
 
-Tempos: especificar 4 · construir 263 (1 rodada de correção) · verificar 106 (regressão 95; 2 rodadas) · entregar 4
+Tempos: especificar 4 · construir 297 (2 rodadas de correção) · verificar 134 (regressão 121; 3 rodadas) · entregar 4
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -281,6 +281,14 @@ Testes do item: `npm run lint` e `npm run typecheck` passaram; `npx vitest run s
 
 Referências visuais: regeradas `portal-pagamento-nao-confirmado`, `portal-pagamento-nao-concluido` e `simulador-pagamento` (só a capitalização dos títulos e o botão de voltar); `cadastro-aceite-boleto` rodou e não mudou (título em maiúsculas pelo estilo).
 
+### Correção da entrega
+
+Causa: produto. CI do PR #1122 (estado 2941f919). CI pegou o que o local não pegou: cobertura de 100% dos pacotes `payment` e `subscription` (99%) e o teste de tom de situação do front.
+
+- cobertura do back-end — arquivos: `SimulatorIT`, `PaymentAttemptsIT`, `InvoiceCheckoutIT`, `SignupCheckoutIT`, novo `PaymentReconciliationTest` (só testes) — prova: `mvnw verify` acumulando o JaCoCo dos ITs de `payment`, `subscription`, `signup` e dos portais; nenhuma linha sem cobertura em `payment` e `subscription` e as duas regras de 100% deixaram de reprovar (as demais regras reprovam só porque a execução é parcial).
+- `status-tone.test.ts` — arquivo: `components/ui/status-tone.ts` (`DISPUTED` em atenção, `CHARGED_BACK` em erro) — prova: `npx vitest run src/components/ui/status-tone` → 2 de 2; `npm run lint` e `npm run typecheck` passaram.
+- `image-backend` (`dependency:go-offline`) e a publicação da Vercel (limite diário do plano): infraestrutura, sem mudança no código.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 2026-12-25, estado 8ac52b41f81ed344995d87b3e66d156a8b223235
@@ -362,13 +370,43 @@ Instáveis: nenhum nesta rodada.
 
 A `origin/dev` avançou depois do merge só com o #879 (#1119), sem migração, seed, contrato nem textos.
 
+### Rodada 3 — OK — 2026-12-25, estado 628492ad68eeb56ea57ec1b9b36294e6acc22271
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA16 | PASSOU | mantidos da rodada 2; ITs do item reexecutados (233 de 233), e2e 37 de 37 |
+| CA17 | PASSOU | `git grep` em `backend/src/main/java`, `frontend/src` e `docs/openapi.yaml` sem resultado |
+| CA18 | PASSOU | `SimulatorIT` (contestação para os dois lados e estorno acima do restante) e `SignupCheckoutIT.simulatorReturnsToSignup` verdes |
+| CA19 a CA21 | PASSOU | mantidos da rodada 2; vitest, e2e e visual reexecutados |
+| CA22 | PASSOU | mantido da rodada 2; `status-tone.test.ts` verde com `DISPUTED` e `CHARGED_BACK`; a cobertura de 100% de `payment` e `subscription` é do CI |
+
+Comandos:
+- `mvnw clean test` → 244 de 244.
+- `mvnw verify -Dit.test=...` (35 ITs criados ou alterados e `SeedDataIT`, em 2 lotes) → 119 e 114 testes, 0 falhas.
+- `npm run lint`, `typecheck`, `build` → passaram; `test:estrutura` → 977 de 977.
+- `vitest run` de `components/ui/status-tone`, `features/{portal,subscription,signup,simulator,charges,units,platform}`, `features/students/enrollment-wizard`, `mocks` e `i18n` → 1417 de 1418 (ver Instáveis). No lugar do `vitest related`: arquivo compartilhado.
+- `e2e:full -- pagamento assinatura cadastro-pagamento bloqueio portal-finance cobrancas configuracao-unidade` → 37 de 37.
+- Visual, sem atualizar (`portal-pagamento|cadastro-aceite|configuracoes-assinatura|configuracoes-unidade-pagamentos|cobranca-estornar|simulador`): 60 de 60 → todos os casos do filtro passaram.
+- `numeracao.sh` → passou.
+
+Achados: nenhum obrigatório.
+- sugestão, código, `payment/PaymentReconciliationTest.java` — usa `Clock.systemUTC()`; o resultado não depende da data, mas um `Clock.fixed` segue a regra de testes e relógio.
+- sugestão, código, as duas da rodada 2 (mantidas).
+
+Instáveis:
+- `PortalStates.test.tsx`, `/conta?aba=meus-dados`, "sem permissão no 403, sem dado da resposta": falhou 1 vez na execução conjunta (o título não apareceu a tempo, com o back-end rodando ao lado) e passou nas 3 repetições do arquivo (30 de 30). O item não muda essa tela.
+
+A `origin/dev` avançou depois do merge com #816, #844 e #854 (configuração do visual, referências de `ficha-aluno-historico` e especificações), sem migração, contrato nem arquivo em comum com o item.
+
 ## Entrega
 
 Todo pagamento online (mensalidade no portal, fatura da assinatura e primeira fatura do cadastro) passa a ser feito na página do Mercado Pago (Checkout Pro). O ctcore cria a cobrança, redireciona, confirma pelo servidor e mostra o resultado; nenhum dado de cartão é digitado, recebido ou guardado. Boleto e débito automático saem do ctcore (RN-PAG-09, RF-PAG-05 e RF-PAG-07 também saem da especificação). Feito no simulador, sem chave real.
 
-Verificação: rodada 2 `OK` (estado `3a666a976a86cbc23791e65897177579f20f60d6`). `mvnw clean test` 243 de 243; 35 ITs do item e `SeedDataIT` em 3 lotes, 0 falhas; `lint`, `typecheck`, `build`, `test:estrutura` 977 de 977; `vitest run` das pastas tocadas 917 + 437 de 437; e2e do item 37 de 37; visual dos casos das telas do item sem atualizar, 60 de 60.
+Verificação: rodada 3 `OK` (estado `628492ad68eeb56ea57ec1b9b36294e6acc22271`). `mvnw clean test` 244 de 244; 35 ITs do item e `SeedDataIT` em 2 lotes, 0 falhas; `lint`, `typecheck`, `build`, `test:estrutura` 977 de 977; `vitest run` das pastas tocadas 1417 de 1418 (a falha é instável, ver verificação); e2e do item 37 de 37; visual dos casos das telas do item sem atualizar, 60 de 60.
 
-Base: `origin/dev` avançou com #1119 (`TeacherNewPage.test.tsx`, `teacherKit.tsx` e a especificação do #879), sem relação com o item; o merge com a base fica na branch antes do push e a regressão local não é repetida, conforme a verificação.
+Correção da entrega: o CI do PR #1122 (estado `2941f919`) reprovou o `ci-gate` por cobertura de 100% de `payment` e `subscription` e pelo teste de tom de situação do front. A correção está nesta entrega (testes do back-end, `PaymentReconciliationTest`, e `status-tone.ts`), verificada na rodada 3.
+
+Base: `origin/dev` avançou com #816, #844 e #854 (configuração do visual, referências e especificações), sem migração, contrato nem arquivo em comum com o item; o merge com a base fica na branch antes do push e a regressão local não é repetida, conforme a verificação.
 
 Decisões: as da seção 6 (D1 a D12 e as duas suposições). Nenhuma decisão de produto nova na entrega.
 

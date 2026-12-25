@@ -52,4 +52,28 @@ class SimulatorIT extends PortalPaymentBase {
         assertThat(again.getStatus()).isEqualTo(409);
         assertThat(send(MockMvcRequestBuilders.get("/api/v1/simulator/checkouts/" + UUID.randomUUID())).getStatus()).isEqualTo(404);
     }
+    @Test
+    @DisplayName("CA18: contestar e resolver para os dois lados mudam o pagamento; estorno maior que o que resta dá 400")
+    void disputes() throws Exception {
+        Fx f = family("disputa@portal.example");
+        UUID id = UUID.randomUUID();
+        assertThat(pay(f.who(), id, f.a()).getStatus()).isEqualTo(201);
+        String checkout = checkoutId(id);
+        String payment = act(checkout, "{\"action\":\"APPROVE\",\"method\":\"CREDIT_CARD\"}").get("payments").get(0).get("id").asText();
+        String target = "\",\"paymentId\":\"" + payment + "\"";
+
+        var invalid = send(MockMvcRequestBuilders.post("/api/v1/simulator/checkouts/" + checkout + "/actions").contentType("application/json")
+                .content("{\"action\":\"REFUND" + target + ",\"amountCents\":999999}"));
+        assertThat(invalid.getStatus()).isEqualTo(400);
+
+        assertThat(state(act(checkout, "{\"action\":\"DISPUTE" + target + "}"))).isEqualTo("DISPUTED");
+        assertThat(state(act(checkout, "{\"action\":\"RESOLVE_RECEIVER" + target + "}"))).isEqualTo("APPROVED");
+        act(checkout, "{\"action\":\"DISPUTE" + target + "}");
+        assertThat(state(act(checkout, "{\"action\":\"RESOLVE_PAYER" + target + "}"))).isEqualTo("CHARGED_BACK");
+    }
+
+    private static String state(JsonNode view) {
+        return view.get("payments").get(0).get("status").asText();
+    }
+
 }

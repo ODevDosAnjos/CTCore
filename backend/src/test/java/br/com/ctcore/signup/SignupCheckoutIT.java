@@ -42,6 +42,16 @@ class SignupCheckoutIT extends SignupBase {
     }
 
     @Test
+    @DisplayName("CA18: a página simulada volta para o aceite do cadastro")
+    void simulatorReturnsToSignup() throws Exception {
+        UUID id = confirmedSignup(null);
+        String url = read(pay(id, "k1", payBody())).path("checkoutUrl").asText();
+        String view = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/v1/simulator/checkouts/" + url.substring(url.lastIndexOf('/') + 1)).secure(true)).andReturn().getResponse().getContentAsString();
+        assertThat(view).contains("\"returnUrl\":\"/cadastro/aceite/" + id + "?retorno=\"");
+    }
+
+    @Test
     @DisplayName("CA9: recusa na página mostra 'não concluído'; vencido o link, a tentativa fica REFUSED, sem e-mail; sem pagar, EXPIRED")
     void refusedAndExpired() throws Exception {
         UUID id = confirmedSignup(null);

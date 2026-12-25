@@ -27,6 +27,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class InvoiceCheckoutIT extends SubscriptionBase {
     @Autowired br.com.ctcore.payment.PaymentReconciliation reconciliation;
 
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean br.com.ctcore.integration.PaymentGateway spy;
+
     private final ObjectMapper json = new ObjectMapper();
 
     private SimulatedPaymentGateway page() {
@@ -151,4 +153,20 @@ class InvoiceCheckoutIT extends SubscriptionBase {
         assertThat(pay.status(who, attempt).status()).isEqualTo("REFUSED");
         assertThat(invoiceStatus(invoice(t, 0))).isEqualTo("OPEN");
     }
+    @Test
+    @DisplayName("CA2: a falha do provedor numa fatura não derruba a conciliação; a fatura segue em aberto e a página volta para as faturas")
+    void reconciliationSurvivesProviderFailure() throws Exception {
+        var t = opened();
+        var who = coordinator(t);
+        JsonNode started = start(who, invoice(t, 0), "k1");
+        String url = started.get("checkoutUrl").asText();
+        String view = mvc.perform(MockMvcRequestBuilders.get("/api/v1/simulator/checkouts/" + url.substring(url.lastIndexOf('/') + 1)).secure(true))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(json.readTree(view).get("returnUrl").asText()).startsWith("/configuracoes/assinatura?aba=faturas&pagamento=");
+        onBeanPage(started, PIX, APPROVED);
+        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar")).when(spy).paymentsOf(org.mockito.ArgumentMatchers.anyString());
+        reconciliation.runHourly();
+        assertThat(invoiceStatus(invoice(t, 0))).isEqualTo("OPEN");
+    }
+
 }
