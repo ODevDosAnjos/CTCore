@@ -15,6 +15,7 @@ import { Banner } from "@/components/ui/banner";
 import { SwitchRow } from "@/features/units/SwitchRow";
 import type { AgeRange } from "@/features/age-ranges/useAgeRanges";
 import { ColorSequence, groupLevels, LevelGroups, num, type Group, type Row } from "./LevelGroups";
+import { ActionError } from "@/components/errors/ActionError";
 
 // Cor inicial de um nível novo: o token neutro do tema; o valor final é a cor que a pessoa escolhe.
 export const neutralColor = () => getComputedStyle(document.documentElement).getPropertyValue("--subtle").trim();
@@ -95,6 +96,7 @@ function Editor({
   const [enabled, setEnabled] = useState(data.enabled);
   const [proof, setProof] = useState(data.requireOriginProof);
   const [rows, setRows] = useState<Row[]>(() => data.levels.map(toRow));
+  const [failure, setFailure] = useState<unknown>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   // A linha aberta fica no grupo em que estava ao abrir, para mudar a idade sem a linha pular de grupo no meio da digitação.
@@ -141,6 +143,7 @@ function Editor({
     setErrors(found);
     if (openFirst(found)) return;
     setBusy(true);
+    setFailure(null);
     try {
       const saved = await save({
         enabled,
@@ -160,10 +163,11 @@ function Editor({
       onSaved(saved);
     } catch (e) {
       const fields = e instanceof ApiError ? e.fields : [];
+      if (!fields.length) setFailure(e);
       const shown = /\.(name|maxDegree|minAge|maxAge)$|^levels$/;
       const next = {
         ...Object.fromEntries(fields.map((f) => [f.field, f.message])),
-        ...(fields.length === 0 || fields.some((f) => !shown.test(f.field))
+        ...(fields.some((f) => !shown.test(f.field))
           ? { form: t("modalities.graduation.saveError") }
           : {}),
       };
@@ -264,6 +268,7 @@ function Editor({
           />
         </>
       )}
+      {failure != null && <ActionError error={failure} />}
       {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       <div className="sticky -bottom-6 -mx-6 -mb-6 mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-divider bg-surface-soft px-6 py-4">
         <Button type="button" variant="ghost" className="min-h-11" onClick={onClose}>

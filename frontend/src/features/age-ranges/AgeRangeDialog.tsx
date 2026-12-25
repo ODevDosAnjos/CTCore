@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import type { AgeRange, AgeRangeInput } from "./useAgeRanges";
 import { Input } from "@/components/ui/field";
+import { ActionError } from "@/components/errors/ActionError";
 
 const MIN_NAME = 2;
 const MAX_NAME = 40;
@@ -61,6 +62,7 @@ export function AgeRangeDialog({
   const [max, setMax] = useState(range?.maxAge != null ? String(range.maxAge) : "");
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [server, setServer] = useState<{ field: Field; message: string }>();
 
   const trimmed = name.trim();
@@ -85,6 +87,7 @@ export function AgeRangeDialog({
     if (Object.keys(errors).length > 0) return;
     setBusy(true);
     setServer(undefined);
+    setFailure(null);
     try {
       await onSave({ name: trimmed, minAge: minNum, maxAge: max.trim() === "" ? null : Number(max) });
       onClose();
@@ -93,7 +96,8 @@ export function AgeRangeDialog({
         setServer({ field: "name", message: t("ageRanges.dialog.taken") });
       } else {
         const bad = e instanceof ApiError && e.status === 400 ? e.fields.find((f) => ["name", "minAge", "maxAge"].includes(f.field)) : undefined;
-        setServer({ field: (bad?.field as Field | undefined) ?? "name", message: t("ageRanges.dialog.error") });
+        if (bad) setServer({ field: bad.field as Field, message: t("ageRanges.dialog.error") });
+        else setFailure(e);
       }
     } finally {
       setBusy(false);
@@ -132,6 +136,7 @@ export function AgeRangeDialog({
           void submit();
         }}
       >
+        {failure != null && <ActionError error={failure} />}
         <FieldInput id="name" label={t("ageRanges.dialog.name")} value={name} error={error("name")} onChange={(v) => change(setName, v)} />
         <FieldInput id="minAge" label={t("ageRanges.dialog.minAge")} value={min} error={error("minAge")} numeric onChange={(v) => change(setMin, v)} />
         <FieldInput id="maxAge" label={t("ageRanges.dialog.maxAge")} value={max} error={error("maxAge")} numeric onChange={(v) => change(setMax, v)} />

@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { LogoCropDialog } from "./LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "./logoFile";
 import type { OrganizationView } from "./useOrganization";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-ORG-01: cartão "Marca" do canvas: nome, logo (miniatura, trocar e remover) e a nota da marca (sem cor: RNF-22).
 // O nome é do formulário da tela (rodapé Descartar/Salvar); a logo envia e remove na hora (D5).
@@ -120,7 +121,7 @@ export function BrandCard({
             await removeLogo();
             toast.success(t("organization.logoRemoved"));
           } catch (e) {
-            toast.error(t("organization.logoError"));
+            toast.error(<ActionError plain error={e} />);
             throw e;
           }
         }}

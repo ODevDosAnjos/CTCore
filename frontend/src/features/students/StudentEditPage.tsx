@@ -23,6 +23,7 @@ import { hrefOf } from "@/routes";
 import { FormCard } from "@/components/forms/FormPage";
 import { removeStudentPhoto, updateStudent, uploadStudentPhoto, useStudentDetail } from "./useStudentRecord";
 import type { StudentDetail, StudentRef, StudentUpdate } from "./types";
+import { ActionError } from "@/components/errors/ActionError";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const GENDERS = ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"];
@@ -95,6 +96,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
   const [removePhoto, setRemovePhoto] = useState(false);
   const [photoNotice, setPhotoNotice] = useState<string>();
   const [serverErrors, setErrors] = useState<Errors>({});
+  const [failure, setFailure] = useState<unknown>(null);
   const [existing, setExisting] = useState<Existing>();
   const [busy, setBusy] = useState(false);
   // Dados já salvos, mas foto pendente: o envio da foto pode ser repetido sem salvar de novo (D6).
@@ -196,7 +198,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
       } else if (e instanceof ApiError && e.status === 403) next.form = t("states.forbiddenText");
       else if (e instanceof ApiError && e.fields.length) {
         for (const f of e.fields) next[(FIELDS as readonly string[]).includes(f.field) ? (f.field as Field) : "form"] = f.message;
-      } else next.form = t("students.edit.error");
+      } else setFailure(e);
       setErrors(next);
     } finally {
       setBusy(false);
@@ -374,6 +376,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
             </div>
           </div>
         )}
+        {failure != null && <ActionError error={failure} />}
         {errors.form && (
           <Banner tone="danger">
             {errors.form}

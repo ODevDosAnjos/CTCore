@@ -79,7 +79,7 @@ describe("ProfileTab (#763 CA6, CA7)", () => {
 
   it.each([
     [403, "Você não tem permissão para alterar o perfil."],
-    [500, "Não foi possível salvar. Tente de novo."],
+    [500, /nada foi salvo/],
   ])("resposta %s mostra aviso", async (status, text) => {
     const user = userEvent.setup();
     await open();

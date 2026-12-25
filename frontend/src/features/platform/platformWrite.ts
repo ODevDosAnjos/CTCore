@@ -1,11 +1,15 @@
+import { createElement, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { api, ApiError } from "@/lib/api";
+import { ActionError } from "@/components/errors/ActionError";
 
 /** Erro de uma escrita do painel (RF-PNL-08): o texto da janela e, quando o servidor aponta um campo, o texto de cada campo. */
 export class WriteError extends Error {
   constructor(
     message: string,
     public fields: Record<string, string> = {},
+    /** O que a tela mostra: o texto, ou o aviso padrão (com código de rastreio) na falha sem texto próprio. */
+    public failure: ReactNode = message,
   ) {
     super(message);
   }
@@ -18,11 +22,13 @@ export async function writePlatform(t: TFunction, scope: "notice" | "note" | "co
   try {
     return await api<{ id?: string } | undefined>(path, { method, body });
   } catch (e) {
-    if (!(e instanceof ApiError)) throw new WriteError(text("generic"));
+    const unexpected = () => new WriteError(text("generic"), {}, createElement(ActionError, { plain: true, error: e }));
+    if (!(e instanceof ApiError)) throw unexpected();
     if (e.status === 400 && e.fields.length > 0) {
       const fields = Object.fromEntries(e.fields.map((f) => [f.field, text(f.field === "title" ? "headline" : f.field)]));
       throw new WriteError(text("generic"), fields);
     }
-    throw new WriteError(text({ 403: "forbidden", 404: "notFound", 409: "conflict" }[e.status] ?? "generic"));
+    const known = { 403: "forbidden", 404: "notFound", 409: "conflict" }[e.status];
+    throw known ? new WriteError(text(known)) : unexpected();
   }
 }

@@ -22,6 +22,7 @@ import { LIMITS } from "@/lib/limits";
 import { classNameText, holidaysOn, VARIATIONS } from "./classText";
 import { hrefOf } from "@/routes";
 import { createClass, updateClass, useClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
+import { ActionError } from "@/components/errors/ActionError";
 
 type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | "capacity" | "head" | "assistants" | "form";
 type Errors = Partial<Record<FieldName, string>>;
@@ -113,6 +114,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   const [assistants, setAssistants] = useState(() => (klass?.assistants ?? []).map((a) => a.id).filter((id) => teachers.some((x) => x.id === id)));
   const [query, setQuery] = useState("");
   const [notify, setNotify] = useState(true);
+  const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Errors>(
     headGone && klass
       ? { head: t(headCannotTeach ? "classes.form.headCannotTeach" : "classes.form.headGone", { name: klass.head.name, modality: klass.modality.name, unit: klass.unit.name }) }
@@ -201,7 +203,8 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
     } catch (e) {
       const next: Errors = {};
       if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[FIELD[f.field] ?? "form"] = f.message;
-      else next.form = t(e instanceof ApiError && e.status === 409 ? "classes.form.conflict" : "classes.form.error");
+      else if (e instanceof ApiError && e.status === 409) next.form = t("classes.form.conflict");
+      else setFailure(e);
       setErrors(next);
     } finally {
       setBusy(false);
@@ -395,7 +398,8 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
           </Field>
         </div>
         </FormCard>
-        {errors.form && <Banner tone="danger">{errors.form}</Banner>}
+        {failure != null && <ActionError error={failure} />}
+          {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
       <FormFooter>
         {klass && (

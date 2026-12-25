@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
 import type { NotificationPreferences } from "@/features/notifications/useNotifications";
+import { ActionError } from "@/components/errors/ActionError";
 
 /** GET/PUT /notifications/preferences com rascunho local: "Salvar" grava, "Descartar" volta ao gravado. */
 export function useNotificationPrefs() {
@@ -34,8 +35,8 @@ export function useNotificationPrefs() {
         q.setData(() => saved);
         setDraft(undefined);
         toast.success(t("account.notifications.saved"));
-      } catch {
-        toast.error(t("account.notifications.saveFailed")); // a mudança fica no rascunho
+      } catch (e) {
+        toast.error(createElement(ActionError, { plain: true, error: e })); // a mudança fica no rascunho
       } finally {
         setSaving(false);
       }

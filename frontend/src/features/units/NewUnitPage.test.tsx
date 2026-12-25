@@ -197,7 +197,7 @@ describe("NewUnitPage", () => {
     setup("COORDINATOR", NEW, { post: () => HttpResponse.json({ code: "INTERNAL_ERROR", fields: [] }, { status: 500 }) });
     await toLast(user);
     await user.click(screen.getByRole("button", { name: /^Criar unidade$/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível criar a unidade");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/nada foi salvo/);
   });
 
   it("403 do servidor mostra o estado sem permissão", async () => {

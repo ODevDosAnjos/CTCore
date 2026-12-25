@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/format";
 import { PasswordFields, PasswordInput } from "./PasswordFields";
 import { isStrongPassword } from "./PasswordRules";
 import { useSession, type SessionView } from "./SessionProvider";
+import { ActionError } from "@/components/errors/ActionError";
 
 interface InviteInfo {
   email: string;
@@ -40,7 +41,7 @@ export function InvitePage() {
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [showCurrent, setShowCurrent] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const currentRef = useRef<HTMLInputElement>(null);
@@ -64,7 +65,7 @@ export function InvitePage() {
   async function submit(e?: FormEvent) {
     e?.preventDefault();
     if (sending || !valid) return;
-    setFailed(false);
+    setFailed(null);
     setNotice(null);
     setFieldError(null);
     setSending(true);
@@ -86,7 +87,7 @@ export function InvitePage() {
       } else if (status === 429) {
         setNotice(t("auth.errors.tooMany"));
       } else {
-        setFailed(true);
+        setFailed(err);
       }
     } finally {
       setSending(false);
@@ -133,13 +134,6 @@ export function InvitePage() {
   ]
     .filter(Boolean)
     .join(" · ");
-  if (failed) {
-    return (
-      <AuthShell title={title}>
-        <ErrorState onRetry={() => void submit()} />
-      </AuthShell>
-    );
-  }
   const subtitle = existing
     ? t("invite.subtitleExisting")
     : t("invite.subtitle", { organization: info.organizationName, date: formatDate(info.expiresAt) });
@@ -155,6 +149,7 @@ export function InvitePage() {
         </div>
         {!existing && info.name && <Field label={t("invite.name")}>{(c) => <Input {...c} readOnly className="bg-muted" value={info.name ?? ""} />}</Field>}
         <Field label={t("invite.email")}>{(c) => <Input {...c} type="email" readOnly className="bg-muted" autoComplete="username" value={info.email} />}</Field>
+        {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
         {notice && <Banner tone="danger">{notice}</Banner>}
         {existing ? (
           <Field label={t("invite.currentPassword")}>

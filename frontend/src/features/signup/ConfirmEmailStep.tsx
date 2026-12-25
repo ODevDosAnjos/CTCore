@@ -7,6 +7,7 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { resendSignupEmail, useSignupEmailStatus } from "./useSignup";
+import { ActionError } from "@/components/errors/ActionError";
 
 /** RF-CAD-02: etapa "E-mail" do cadastro. Continua sozinha quando o link é aberto, mesmo em outro aparelho (consulta periódica). */
 export function ConfirmEmailStep({ signupId }: { signupId: string }) {
@@ -16,6 +17,7 @@ export function ConfirmEmailStep({ signupId }: { signupId: string }) {
   const [wait, setWait] = useState(0);
   const [notice, setNotice] = useState<"sent" | "failed" | null>(null);
   const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const serverWait = data?.resendWaitSeconds;
 
   useEffect(() => {
@@ -44,7 +46,10 @@ export function ConfirmEmailStep({ signupId }: { signupId: string }) {
     } catch (e) {
       const seconds = e instanceof ApiError && e.status === 429 ? Number(e.fields.find((f) => f.field === "retryAfterSeconds")?.message) : NaN;
       if (Number.isFinite(seconds)) setWait(seconds);
-      else setNotice("failed");
+      else {
+        setFailure(e);
+        setNotice("failed");
+      }
     } finally {
       setSending(false);
     }
@@ -67,7 +72,7 @@ export function ConfirmEmailStep({ signupId }: { signupId: string }) {
           <p>{t("signup.emailStep.text", { email: data.emailMasked })}</p>
           {wait > 60 && <Banner tone="warn">{t("signup.emailStep.limit", { count: Math.ceil(wait / 60) })}</Banner>}
           {notice === "sent" && <Banner tone="ok">{t("signup.emailStep.sent")}</Banner>}
-          {notice === "failed" && <Banner tone="danger">{t("signup.emailStep.resendFailed")}</Banner>}
+          {notice === "failed" && <ActionError error={failure} />}
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" disabled={sending || wait > 0} onClick={() => void resend()}>
               {wait > 0 && wait <= 60 ? t("signup.emailStep.resendIn", { count: wait }) : t("signup.emailStep.resend")}

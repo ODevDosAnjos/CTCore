@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/toast";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import type { PhotoApi, UnitDetail } from "./useUnitSettings";
+import { ActionError } from "@/components/errors/ActionError";
 
 export const MAX_PHOTOS = 6;
 // D4 da issue 627: o navegador corta em 4:3 e envia 1200 x 900 JPEG; o servidor confere a proporção.
@@ -137,7 +138,7 @@ export function UnitPhotosCard({ detail, photos }: { detail: UnitDetail; photos:
             await (removing.cover ? photos.removeCover() : photos.remove(removing.id));
             toast.success(t("unitSettings.photos.removed"));
           } catch (e) {
-            toast.error(t("unitSettings.photos.error"));
+            toast.error(<ActionError plain error={e} />);
             throw e;
           }
         }}

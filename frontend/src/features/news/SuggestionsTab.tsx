@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, Section } from "@/components/Card";
 import { CanvasPagination } from "@/components/query/Pagination";
@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { SUGGESTION_AREAS, SUGGESTION_MAX, cleanSuggestionText } from "./suggestionFormat";
 import { sendSuggestion, useSuggestions } from "./useSuggestions";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-AJU-06: formulário (área e texto) e a lista das próprias sugestões com a situação. O texto é sempre exibido como texto.
 export function SuggestionsTab() {
@@ -24,7 +25,7 @@ export function SuggestionsTab() {
   const [area, setArea] = useState("");
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<{ area?: string; text?: string }>({});
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ReactNode>(null);
   const [sending, setSending] = useState(false);
   const k = "news.suggestions.";
 
@@ -44,7 +45,7 @@ export function SuggestionsTab() {
       if (page !== 1) params.set({ pagina: "" });
       await list.refetch();
     } catch (err) {
-      setFailure(t(err instanceof ApiError && err.status === 409 ? `${k}limit` : `${k}failure`));
+      setFailure(err instanceof ApiError && err.status === 409 ? t(`${k}limit`) : <ActionError plain error={err} />);
     } finally {
       setSending(false);
     }
@@ -101,9 +102,9 @@ export function SuggestionsTab() {
             {(c) => <Textarea {...c} value={text} maxLength={SUGGESTION_MAX} onChange={(e) => setText(e.target.value)} />}
           </Field>
           {failure && (
-            <p role="alert" className="text-sm text-danger-foreground">
+            <div role="alert" className="text-sm text-danger-foreground">
               {failure}
-            </p>
+            </div>
           )}
           <div>
             <Button type="submit" loading={sending}>

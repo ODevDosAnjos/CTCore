@@ -21,6 +21,7 @@ import { cancelReasonText, lessonName } from "./lessonText";
 import { useLesson, type LessonDetail } from "./useLesson";
 import { teachAnyway } from "./useLessonActions";
 import { ApiError } from "@/lib/api";
+import { ActionError } from "@/components/errors/ActionError";
 
 function BackLink() {
   const { t } = useTranslation();
@@ -87,7 +88,7 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
       await teachAnyway(lesson.id);
       saved("agenda.panel.teachAnywayDone")();
     } catch (e) {
-      toast.error(t(`agenda.panel.teachAnywayErrors.${e instanceof ApiError && [403, 409].includes(e.status) ? e.status : "generic"}`));
+      toast.error(e instanceof ApiError && [403, 409].includes(e.status) ? t(`agenda.panel.teachAnywayErrors.${e.status}`) : <ActionError plain error={e} />);
     } finally {
       setTeaching(false);
     }

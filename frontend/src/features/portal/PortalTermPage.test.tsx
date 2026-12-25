@@ -216,7 +216,7 @@ describe("PortalTermPage (RN-MAT-11, RN-POR-03)", () => {
     await heading();
     await userEvent.click(await screen.findByLabelText("Li e aceito o termo de matrícula"));
     await userEvent.click(screen.getByRole("button", { name: "Aceitar e Continuar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não conseguimos registrar");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
     await waitFor(() => expect(screen.getByRole("button", { name: "Aceitar e Continuar" })).toBeEnabled());
   });
 

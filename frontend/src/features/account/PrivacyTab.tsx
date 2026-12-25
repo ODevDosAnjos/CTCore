@@ -2,7 +2,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CARD_TITLE, Card } from "@/components/Card";
-import { ErrorState, ForbiddenState } from "@/components/states";
+import { ForbiddenState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { useSession } from "@/features/auth/SessionProvider";
@@ -10,12 +10,14 @@ import { usePortalStudents } from "@/features/portal/usePortalRequests";
 import { ApiError } from "@/lib/api";
 import { downloadJson } from "@/lib/downloadJson";
 import { DeleteAccountCard } from "./DeleteAccountCard";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-LGP-01: o mesmo botão na gestão (dados da conta) e no portal (dados dos alunos, com o erro no lugar e nova tentativa).
 function DownloadData({ path, inlineError = false }: { path: string; inlineError?: boolean }) {
   const { t } = useTranslation();
   const { refresh } = useSession();
   const toast = useToast();
+  const [failure, setFailure] = useState<unknown>(null);
   const [phase, setPhase] = useState<"idle" | "preparing" | "forbidden" | "error">("idle");
 
   async function download() {
@@ -28,16 +30,18 @@ function DownloadData({ path, inlineError = false }: { path: string; inlineError
       const status = err instanceof ApiError ? err.status : 0;
       if (status === 401) void refresh(); // sessão expirada: volta ao login
       else if (status === 403) setPhase("forbidden");
-      else if (inlineError) setPhase("error");
-      else {
+      else if (inlineError) {
+        setFailure(err);
+        setPhase("error");
+      } else {
         setPhase("idle");
-        toast.error(t("account.privacy.downloadFailed"));
+        toast.error(<ActionError plain error={err} />);
       }
     }
   }
 
   if (phase === "forbidden") return <ForbiddenState />;
-  if (phase === "error") return <ErrorState onRetry={() => void download()} />;
+  if (phase === "error") return <ActionError error={failure} action={{ label: t("states.retry"), onClick: () => void download() }} />;
   return (
     <Button variant="secondary" icon={<Download />} loading={phase === "preparing"} onClick={() => void download()}>
       {t(phase === "preparing" ? "account.privacy.preparing" : "account.portal.download.title")}

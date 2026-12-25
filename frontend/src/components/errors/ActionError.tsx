@@ -13,9 +13,10 @@ import { TraceCode } from "./TraceCode";
 
 /**
  * RNF-61, nível 2: a falha de salvar ou enviar, no lugar da ação. Recebe o erro pego no `catch`.
+ * `plain`: sem a faixa, para quem já está num aviso (toast, `Banner` da tela).
  * `message`: texto específico que a tela já tem (só vale para erro previsto). `action`: a saída que a própria tela dá.
  */
-export function ActionError({ error, message, action }: { error: unknown; message?: string; action?: { label: string; onClick: () => void } }) {
+export function ActionError({ error, message, action, plain }: { error: unknown; message?: string; action?: { label: string; onClick: () => void }; plain?: boolean }) {
   const { t, i18n } = useTranslation();
   const api = error instanceof ApiError ? error : undefined;
   const code = api?.code ?? "";
@@ -24,8 +25,7 @@ export function ActionError({ error, message, action }: { error: unknown; messag
   const expected = !lost && !UNEXPECTED.includes(code) && i18n.exists(`apiErrors.${code}.message`);
   const text = lost ? t("actionError.lost") : expected ? (message ?? t(`apiErrors.${code}.message`)) : t("actionError.unexpected");
   const steps = expected ? Object.values(t(`apiErrors.${code}.steps`, { returnObjects: true }) as Record<string, string>) : [];
-  return (
-    <Banner tone="danger">
+  const body = (
       <div className="flex flex-col items-start gap-2">
         <p>{text}</p>
         {!lost && !expected && api?.traceId && <TraceCode traceId={api.traceId} />}
@@ -37,8 +37,8 @@ export function ActionError({ error, message, action }: { error: unknown; messag
           expected && <Exit code={code} steps={steps} />
         )}
       </div>
-    </Banner>
   );
+  return plain ? body : <Banner tone="danger">{body}</Banner>;
 }
 
 /** Atalho para a tela que resolve, quando o usuário a alcança; senão, "Como resolver". */

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useSearchParams } from "react-router";
-import { ErrorState } from "@/components/states";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { Lock } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
@@ -14,6 +13,7 @@ import { useSession, type SessionView } from "./SessionProvider";
 import { Turnstile } from "./Turnstile";
 import { PasswordInput } from "./PasswordFields";
 import { TwoFactorStep } from "./TwoFactorStep";
+import { ActionError } from "@/components/errors/ActionError";
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -24,7 +24,7 @@ export function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [token, setToken] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [show, setShow] = useState(false);
@@ -52,7 +52,7 @@ export function LoginPage() {
     setNotice(null);
     setLockedUntil(null);
     if (next.email || next.password) return;
-    setFailed(false);
+    setFailed(null);
     setSending(true);
     try {
       const body = { email: email.trim(), password, ...(token ? { challengeToken: token } : {}) };
@@ -76,7 +76,7 @@ export function LoginPage() {
         setNotice(t("auth.errors.challenge"));
         setResetKey((k) => k + 1);
       } else {
-        setFailed(true);
+        setFailed(err);
       }
     } finally {
       setSending(false);
@@ -99,10 +99,8 @@ export function LoginPage() {
 
   return (
     <AuthShell title={t("auth.title")} subtitle={t("auth.subtitle")}>
-      {failed ? (
-        <ErrorState onRetry={() => void submit()} />
-      ) : (
         <form noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
+          {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
           {lockedUntil !== null && (
             <Banner tone="warn" icon={Lock}>
               {t("auth.errors.locked", { time: formatTime(lockedUntil) })}
@@ -144,7 +142,6 @@ export function LoginPage() {
           )}
           {lockedUntil !== null && <p className="text-sm text-muted-foreground">{t("auth.lockedNote")}</p>}
         </form>
-      )}
     </AuthShell>
   );
 }

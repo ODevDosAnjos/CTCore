@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import type { PaymentAccountState, PaymentChoice } from "./useUnitSettings";
+import { ActionError } from "@/components/errors/ActionError";
 
 export type UnitAccount = {
   status: PaymentAccountState;
@@ -59,7 +60,7 @@ function ChoiceForm({ account }: { account: UnitAccount }) {
     } catch (e) {
       const field = e instanceof ApiError ? e.fields.find((f) => f.field === "accountId") : undefined;
       if (field) setError(field.message);
-      else toast.error(t("unitSettings.accountError"));
+      else toast.error(<ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

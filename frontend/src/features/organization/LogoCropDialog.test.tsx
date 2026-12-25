@@ -111,7 +111,7 @@ describe("LogoCropDialog (CA16)", () => {
     const confirm = await screen.findByRole("button", { name: "Usar Este Corte" });
     await waitFor(() => expect(confirm).toBeEnabled());
     await userEvent.click(confirm);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível atualizar a logo");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/nada foi salvo/);
   });
 
   it("sem violações no axe", async () => {

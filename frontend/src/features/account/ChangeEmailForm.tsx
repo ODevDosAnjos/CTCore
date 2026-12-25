@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
@@ -9,6 +9,7 @@ import { SummaryBox } from "@/components/ui/summary-box";
 import { CodeField } from "@/features/auth/CodeField";
 import { useSession } from "@/features/auth/SessionProvider";
 import { ApiError, api } from "@/lib/api";
+import { ActionError } from "@/components/errors/ActionError";
 
 const FORM = "change-email-form";
 
@@ -26,7 +27,7 @@ export function ChangeEmailForm({ onClose }: { onClose: () => void }) {
     email?: string;
     password?: string;
     code?: string;
-    form?: string;
+    form?: ReactNode;
   }>({});
   const [sending, setSending] = useState(false);
 
@@ -62,7 +63,7 @@ export function ChangeEmailForm({ onClose }: { onClose: () => void }) {
       else if (status === 400) setErrors({ email: t("account.email.invalid") });
       else if (status === 429)
         setErrors({ form: t("twoFactor.errors.tooMany") });
-      else setErrors({ form: t("twoFactor.errors.failed") });
+      else setErrors({ form: <ActionError plain error={err} /> });
     } finally {
       setSending(false);
     }

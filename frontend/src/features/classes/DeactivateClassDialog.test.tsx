@@ -97,7 +97,7 @@ describe("DeactivateClassDialog (CA8)", () => {
   it.each([
     [403, "FORBIDDEN", "Você não tem permissão para desativar esta turma."],
     [409, "CONFLICT", "A turma já está desativada."],
-    [500, "INTERNAL_ERROR", "Não foi possível desativar. Nada foi salvo."],
+    [500, "INTERNAL_ERROR", "nada foi salvo"],
   ])("erro %i aparece na janela", async (status, code, text) => {
     const user = userEvent.setup();
     server.use(http.post("/api/v1/classes/c1/deactivate", () => HttpResponse.json({ code }, { status })));

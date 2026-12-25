@@ -206,7 +206,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(await within(dialog).findByText("Não foi possível salvar. Nada foi salvo. Tente de novo.")).toBeInTheDocument();
+    expect(await within(dialog).findByText(/nada foi salvo/)).toBeInTheDocument();
   });
 
   it("edita: abre preenchido com a unidade fixa; mudar horário mostra Avisar a turma marcada e voltar esconde; salva e o painel atualiza", async () => {

@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/Card";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { useUnitModalities } from "./useUnitModalities";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Failure = { name: string; classes: { name: string; students: number }[] };
 
@@ -67,7 +68,7 @@ export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; un
                     .catch((err) => {
                       const classes = refusedClasses(err);
                       if (classes.length > 0) setFailed({ name: m.name, classes });
-                      else toast.error(t("unitModalities.changeError", { name: m.name }));
+                      else toast.error(<ActionError plain error={err} />);
                     });
                 }}
               />

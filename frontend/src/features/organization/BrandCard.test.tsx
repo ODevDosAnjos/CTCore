@@ -36,7 +36,7 @@ describe("BrandCard (R2)", () => {
     show({ ...view, logoUrl: "https://x.example/l.png" }, true, vi.fn().mockRejectedValue(new Error("x")));
     await userEvent.click(screen.getByRole("button", { name: "Remover Logo" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sim, remover a logo" }));
-    expect(await within(await screen.findByRole("alert")).findByText("Não foi possível atualizar a logo. Tente de novo.")).toBeInTheDocument();
+    expect(await within(await screen.findByRole("alert")).findByText(/nada foi salvo/)).toBeInTheDocument();
   });
 
   it("CA2: sem logo mostra as iniciais e Enviar logo, sem Remover, com a nota do tamanho", () => {

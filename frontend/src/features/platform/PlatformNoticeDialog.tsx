@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
@@ -26,7 +26,7 @@ export function PlatformNoticeDialog({ notice, onClose, onSaved }: { notice: Pla
   const [startsOn, setStartsOn] = useState(notice?.startsOn ?? todayIso());
   const [endsOn, setEndsOn] = useState(notice?.endsOn ?? todayIso());
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<ReactNode>("");
   const [busy, setBusy] = useState(false);
   const e = (key: string) => t(`platform.notices.notice.errors.${key}`);
 
@@ -54,7 +54,7 @@ export function PlatformNoticeDialog({ notice, onClose, onSaved }: { notice: Pla
     } catch (err) {
       const w = err instanceof WriteError ? err : new WriteError(e("generic"));
       setErrors(w.fields);
-      setFailure(Object.keys(w.fields).length > 0 ? "" : w.message);
+      setFailure(Object.keys(w.fields).length > 0 ? "" : w.failure);
       setBusy(false);
       return;
     }

@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { AccountSessionItem } from "./useAccount";
+import { ActionError } from "@/components/errors/ActionError";
 
 const MOBILE = /iphone|ipad|android|ios/i;
 
@@ -54,8 +55,8 @@ export function SessionsSection({
     try {
       await api<void>(`/auth/sessions/${id}`, { method: "DELETE" });
       toast.success(t("account.sessions.ended"));
-    } catch {
-      toast.error(t("account.sessions.endFailed"));
+    } catch (e) {
+      toast.error(<ActionError plain error={e} />);
     }
     reload();
   }
@@ -64,7 +65,7 @@ export function SessionsSection({
     try {
       await api<void>("/auth/sessions", { method: "DELETE" });
     } catch (e) {
-      toast.error(t("account.sessions.endFailed"));
+      toast.error(<ActionError plain error={e} />);
       throw e; // a janela segue aberta
     }
     toast.success(t("account.sessions.endedAll"));

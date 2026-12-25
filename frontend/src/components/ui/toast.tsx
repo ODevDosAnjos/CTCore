@@ -7,8 +7,8 @@ import { TONE_CLASS } from "./status-tone";
 // Aviso no canto (RNF-44): sucesso e atenção somem sozinhos; erro fica até a pessoa fechar. Todos fecham.
 export const TOAST_MS = 5000;
 type Kind = "ok" | "warn" | "danger";
-type Item = { id: number; kind: Kind; text: string };
-type Api = { success: (text: string) => void; warn: (text: string) => void; error: (text: string) => void };
+type Item = { id: number; kind: Kind; text: ReactNode };
+type Api = { success: (text: string) => void; warn: (text: string) => void; error: (text: ReactNode) => void };
 
 const ICON = { ok: CheckCircle2, warn: AlertTriangle, danger: OctagonAlert } as const;
 const ToastContext = createContext<Api | null>(null);
@@ -30,7 +30,7 @@ function ToastHost({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [items, setItems] = useState<Item[]>([]);
   const close = useCallback((id: number) => setItems((l) => l.filter((i) => i.id !== id)), []);
-  const add = useCallback((kind: Kind, text: string) => setItems((l) => [...l, { id: ++seq, kind, text }]), []);
+  const add = useCallback((kind: Kind, text: ReactNode) => setItems((l) => [...l, { id: ++seq, kind, text }]), []);
   const api = useMemo<Api>(() => ({ success: (x) => add("ok", x), warn: (x) => add("warn", x), error: (x) => add("danger", x) }), [add]);
   const errors = items.filter((i) => i.kind === "danger");
   const row = (i: Item) => <ToastRow key={i.id} item={i} onClose={() => close(i.id)} label={t("toast.close")} />;
@@ -56,7 +56,7 @@ function ToastRow({ item, onClose, label }: { item: Item; onClose: () => void; l
   return (
     <div data-tone={item.kind} className={cn("pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 text-sm shadow-menu duration-200 animate-in fade-in-0 slide-in-from-bottom-2", TONE_CLASS[item.kind])}>
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <p className="min-w-0 flex-1 break-words">{item.text}</p>
+      {typeof item.text === "string" ? <p className="min-w-0 flex-1 break-words">{item.text}</p> : <div className="min-w-0 flex-1 break-words">{item.text}</div>}
       <button type="button" onClick={onClose} aria-label={label} className="relative -m-1 rounded-md p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2">
         <X aria-hidden className="size-4" />
       </button>

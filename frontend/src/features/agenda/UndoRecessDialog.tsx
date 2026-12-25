@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
@@ -6,13 +6,14 @@ import { ApiError } from "@/lib/api";
 import { deleteDay, type NoClassDayItem } from "./useRecess";
 import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-AGE-05: desfazer o Recesso futuro. "Avisar as turmas" vem ligado e manda o aviso de aulas de volta (RN-AGE-10); a unidade desfaz só o seu dia.
 export function UndoRecessDialog({ item, onClose, onDone }: { item: NoClassDayItem; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ReactNode>("");
 
   async function confirm() {
     setBusy(true);
@@ -21,7 +22,7 @@ export function UndoRecessDialog({ item, onClose, onDone }: { item: NoClassDayIt
       onClose();
       onDone();
     } catch (e) {
-      setError(t(`noClassDays.undoDialog.errors.${e instanceof ApiError && [403, 404, 409].includes(e.status) ? e.status : "generic"}`));
+      setError(e instanceof ApiError && [403, 404, 409].includes(e.status) ? t(`noClassDays.undoDialog.errors.${e.status}`) : <ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

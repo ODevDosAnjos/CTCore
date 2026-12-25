@@ -26,6 +26,7 @@ import { UnitTeacherTab } from "./UnitTeacherTab";
 import { EMAIL, REMINDER_MAX, coordinate, hoursText, isReminderDay, toBody, toDraft, type Draft, type Problems, type ReminderDayKey } from "./unitDraft";
 import { ABOUT_MAX, isWebLink, openingHoursProblems } from "@/features/organization/publicData";
 import { ONLINE_KEYS, PORTAL_REQUEST_KEYS, VISIBLE_TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
+import { ActionError } from "@/components/errors/ActionError";
 
 const TABS = ["data", "modalities", "payments", "rules"] as const;
 type TabId = (typeof TABS)[number];
@@ -116,7 +117,7 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       setErrors(Object.fromEntries(fields.map((f) => [f.field, f.message])));
       const first = fields.map((f) => tabOfServerField(f.field)).sort((a, b) => TABS.indexOf(a) - TABS.indexOf(b))[0];
       if (first) setTab(first);
-      toast.error(t("unitSettings.saveError"));
+      toast.error(fields.length ? t("unitSettings.saveError") : <ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

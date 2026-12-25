@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AuthShell } from "@/components/layout/AuthShell";
@@ -13,6 +13,7 @@ import { ApiError } from "@/lib/api";
 import { goToCheckout } from "@/lib/checkout";
 import { formatCurrency } from "@/lib/format";
 import { payFirstInvoice, useFirstInvoice, type FirstInvoice } from "./useSignup";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Kind = FirstInvoice["documents"][number]["kind"];
 
@@ -103,7 +104,7 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
   const allAccepted = KINDS.every((k) => accepted[k]);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ReactNode>();
   const value = formatCurrency(data.totalCents);
 
   async function pay(e: FormEvent) {
@@ -123,7 +124,7 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
       }
     } catch (err) {
       setKey(crypto.randomUUID());
-      setError(t(err instanceof ApiError && err.status === 503 ? "signup.payment.unavailable" : "signup.payment.generic"));
+      setError(err instanceof ApiError && err.status === 503 ? t("signup.payment.unavailable") : <ActionError plain error={err} />);
     } finally {
       setBusy(false);
     }

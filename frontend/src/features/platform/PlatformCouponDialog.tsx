@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { MoneyField, NumberField, PercentField } from "@/components/fields/fields";
 import { Modal } from "@/components/Modal";
@@ -28,7 +28,7 @@ export function PlatformCouponDialog({ coupon, onClose, onSaved }: { coupon: Cou
   const [validUntil, setValidUntil] = useState(coupon?.validUntil ?? "");
   const [maxUses, setMaxUses] = useState<number | null>(coupon?.maxUses ?? null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<ReactNode>("");
   const [busy, setBusy] = useState(false);
   const e = (key: string) => t(`platform.coupons.errors.${key}`);
 
@@ -55,7 +55,7 @@ export function PlatformCouponDialog({ coupon, onClose, onSaved }: { coupon: Cou
     } catch (err) {
       const w = err instanceof WriteError ? err : new WriteError(e("generic"));
       setErrors(w.fields);
-      setFailure(Object.keys(w.fields).length > 0 ? "" : w.message);
+      setFailure(Object.keys(w.fields).length > 0 ? "" : w.failure);
       setBusy(false);
       return;
     }

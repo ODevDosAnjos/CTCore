@@ -66,7 +66,7 @@ describe("PrivacyTab: Baixar meus dados", () => {
     server.use(http.get(URL_EXPORT, () => new HttpResponse(null, { status: 500 }), { once: true }));
     await setup();
     await user.click(button());
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não conseguimos preparar o arquivo");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
     await user.click(button());
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Arquivo com os seus dados baixado.");

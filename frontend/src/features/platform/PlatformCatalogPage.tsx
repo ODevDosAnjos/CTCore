@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { WriteError } from "./platformWrite";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Card } from "@/components/Card";
@@ -131,7 +132,7 @@ export function PlatformCatalogPage() {
             try {
               await actions.dismiss(refused.id);
             } catch (e) {
-              toast.error((e as Error).message);
+              toast.error((e as WriteError).failure);
               throw e;
             }
             toast.success(t("platform.catalog.refuse.done"));

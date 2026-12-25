@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Section } from "@/components/Card";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import type { PlatformOrganizationDetail } from "./usePlatformOrganization";
 import { usePlatformOrganizationActions } from "./usePlatformOrganizationActions";
+import type { WriteError } from "./platformWrite";
 
 type Kind = "courtesy" | "discount" | "swapDiscount" | "endDiscount" | "suspend" | "reactivate" | "cancelSubscription" | "refund" | "resend" | "transfer";
 
@@ -16,7 +17,7 @@ export function PlatformOrganizationActions({ id, role, detail, reload }: { id: 
   const { t: tr } = useTranslation();
   const { run } = usePlatformOrganizationActions(id, reload);
   const [open, setOpen] = useState<Kind | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<ReactNode>("");
   const [days, setDays] = useState("");
   const [kind, setKind] = useState("PERCENT");
   const [value, setValue] = useState("");
@@ -64,7 +65,7 @@ export function PlatformOrganizationActions({ id, role, detail, reload }: { id: 
       await fn();
       close(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "");
+      setError((e as WriteError).failure);
       throw e;
     }
   }

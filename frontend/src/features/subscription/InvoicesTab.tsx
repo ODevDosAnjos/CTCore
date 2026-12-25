@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import { Card } from "@/components/Card";
@@ -15,6 +15,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { invalidateAll } from "@/lib/queryClient";
 import { ReceiptDialog } from "./ReceiptDialog";
 import { period, useInvoices, type Invoice, type InvoiceAttempt } from "./useSubscription";
+import { ActionError } from "@/components/errors/ActionError";
 
 const TONE: Record<Invoice["status"], Tone> = { OPEN: "warn", PAID: "ok", REFUNDED: "neutral" };
 
@@ -26,7 +27,7 @@ export function InvoicesTab() {
   const [params, setParams] = useSearchParams();
   const attempt = params.get("pagamento");
   const [busy, setBusy] = useState<string>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ReactNode>();
   const [receipt, setReceipt] = useState<Invoice>();
   async function pay(invoice: Invoice) {
     if (busy) return;
@@ -42,7 +43,7 @@ export function InvoicesTab() {
     } catch (err) {
       const code = err instanceof ApiError ? err.status : 0;
       if (code === 409) reload();
-      else setError(t(code === 503 ? "subscription.pay.unavailable" : "subscription.pay.generic"));
+      else setError(code === 503 ? t("subscription.pay.unavailable") : <ActionError plain error={err} />);
     } finally {
       setBusy(undefined);
     }

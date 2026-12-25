@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import { SUGGESTION_AREAS, SUGGESTION_STATUSES } from "@/features/news/suggestionFormat";
 import { formatDate } from "@/lib/format";
 import { changeSuggestionStatus, fetchPlatformSuggestions, type PlatformSuggestionRow } from "./usePlatformSuggestions";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-PNL-13: Plataforma › Sugestões. Lista as sugestões de todas as organizações (a organização, nunca a pessoa) e troca a situação na linha.
 // Filtros de situação e de área no endereço (RNF-56). A moldura é da rota-pai (PlatformShell); o servidor é a barreira.
@@ -22,8 +23,8 @@ export function PlatformSuggestionsPage() {
     try {
       await changeSuggestionStatus(row.id, status);
       toast.success(t("platform.suggestions.changed"));
-    } catch {
-      toast.error(t("platform.suggestions.changeError"));
+    } catch (e) {
+      toast.error(<ActionError plain error={e} />);
     }
     setVersion((v) => v + 1);
   }

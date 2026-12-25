@@ -19,6 +19,7 @@ import { PaymentAccountsTab } from "./PaymentAccountsTab";
 import { RulesTab } from "./RulesTab";
 import { badLinks, LINK_KEYS, SocialLinksCard, type Links } from "./SocialLinksCard";
 import type { OrganizationView } from "./useOrganization";
+import { ActionError } from "@/components/errors/ActionError";
 
 const linksOf = (view: OrganizationView): Links => Object.fromEntries(LINK_KEYS.map((key) => [key, view[key] ?? ""])) as Links;
 const sameLinks = (a: Links, b: Links) => LINK_KEYS.every((key) => a[key].trim() === b[key].trim());
@@ -67,7 +68,7 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
       }
       const fields = e instanceof ApiError ? e.fields : [];
       setErrors(Object.fromEntries(fields.map((f) => [f.field, f.message])));
-      toast.error(t("organization.saveError"));
+      toast.error(fields.length ? t("organization.saveError") : <ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

@@ -13,6 +13,7 @@ import { LessonSummaryCard } from "./LessonSummaryCard";
 import type { LessonDetail } from "./useLesson";
 import { lessonName } from "./lessonText";
 import { cancelLesson, type CancelCode } from "./useLessonActions";
+import { ActionError } from "@/components/errors/ActionError";
 
 
 // RF-AGE-03: cancelar com motivo e canais do comunicado. Cancelar não envia comunicado (RN-AGE-05); o aviso sai por "Avisar turma". O servidor reconfere.
@@ -26,6 +27,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const formId = useId();
   const [reason, setReason] = useState(EMPTY_REASON);
   const [email, setEmail] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
@@ -50,6 +52,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     const invalid = form.touchAll();
     if (invalid || !reasonValid(reason)) return;
     setBusy(true);
+    setFailure(null);
     try {
       // D4: a decisão das experimentais entra com a Sprint 18; hoje trialClasses vale 0.
       await cancelLesson(lesson.id, {
@@ -62,7 +65,8 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     } catch (e) {
       const next: Record<string, string> = {};
       if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[f.field] = f.message;
-      else next.form = t(`agenda.cancel.errors.${e instanceof ApiError && [403, 404, 409, 422].includes(e.status) ? e.status : "generic"}`);
+      else if (e instanceof ApiError && [403, 404, 409, 422].includes(e.status)) next.form = t(`agenda.cancel.errors.${e.status}`);
+      else setFailure(e);
       setErrors(next);
     } finally {
       setBusy(false);
@@ -109,6 +113,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
           <p className="text-sm text-muted-foreground">{t("agenda.cancel.channelsHelp")}</p>
           {errors.channels && <p className="text-sm text-danger-foreground">{errors.channels}</p>}
         </fieldset>
+        {failure != null && <ActionError error={failure} />}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
     </Modal>

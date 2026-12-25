@@ -89,7 +89,7 @@ describe("SuggestionsTab (RF-AJU-06)", () => {
     expect(screen.getByLabelText(/Sua sugestão/)).toHaveValue(TEXT);
     server.use(http.post("/api/v1/suggestions", () => HttpResponse.json({ code: "INTERNAL_ERROR", message: "m", changed: false, fields: [], traceId: "t" }, { status: 500 })));
     await user.click(screen.getByRole("button", { name: "Enviar Sugestão" }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Não foi possível enviar/));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/nada foi salvo/));
     expect(screen.getByLabelText(/Sua sugestão/)).toHaveValue(TEXT);
   });
 

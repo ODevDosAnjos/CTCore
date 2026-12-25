@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
-import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
@@ -10,12 +10,13 @@ import { WindowSteps } from "@/components/ui/window-steps";
 import { ApiError, api } from "@/lib/api";
 import { BackupCodesBody, BackupCodesFooter } from "./BackupCodesDialog";
 import { CodeField } from "./CodeField";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Setup = { secret: string; otpauthUri: string };
 type Phase =
   | { name: "password"; expired?: boolean }
   | { name: "loading" }
-  | { name: "failed" }
+  | { name: "failed"; error: unknown }
   | { name: "forbidden" }
   | { name: "form"; setup: Setup; qr: string }
   | { name: "codes"; codes: string[] };
@@ -39,6 +40,7 @@ export function TwoFactorSetupDialog({ open, onClose, onEnabled, required = fals
   const [attempt, setAttempt] = useState(0);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [submitFailure, setSubmitFailure] = useState<unknown>(null);
   const [sending, setSending] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -52,7 +54,7 @@ export function TwoFactorSetupDialog({ open, onClose, onEnabled, required = fals
         if (live) setPhase(next);
       })
       .catch((err) => {
-        if (live) setPhase(err instanceof ApiError && err.status === 403 ? { name: "forbidden" } : { name: "failed" });
+        if (live) setPhase(err instanceof ApiError && err.status === 403 ? { name: "forbidden" } : { name: "failed", error: err });
       });
     return () => {
       live = false;
@@ -79,7 +81,7 @@ export function TwoFactorSetupDialog({ open, onClose, onEnabled, required = fals
       if (apiCode === "INVALID_CREDENTIALS") setErrors({ password: t("reauth.invalidPassword") });
       else if (apiCode === "INVALID_TWO_FACTOR_CODE") setErrors({ code: t("reauth.invalidCode") });
       else if (status === 429) setErrors({ form: t("twoFactor.errors.tooMany") });
-      else setPhase(status === 403 ? { name: "forbidden" } : { name: "failed" });
+      else setPhase(status === 403 ? { name: "forbidden" } : { name: "failed", error: err });
     } finally {
       setSending(false);
     }
@@ -93,6 +95,7 @@ export function TwoFactorSetupDialog({ open, onClose, onEnabled, required = fals
       return;
     }
     setError(null);
+    setSubmitFailure(null);
     setSending(true);
     try {
       if (replace) {
@@ -110,7 +113,7 @@ export function TwoFactorSetupDialog({ open, onClose, onEnabled, required = fals
         setPhase({ name: "password", expired: true });
       } else if (err instanceof ApiError && err.code === "INVALID_TWO_FACTOR_CODE") setError(t("twoFactor.setup.invalid"));
       else if (err instanceof ApiError && err.status === 429) setError(t("twoFactor.errors.tooMany"));
-      else setError(t("twoFactor.errors.failed"));
+      else setSubmitFailure(err);
     } finally {
       setSending(false);
     }
@@ -155,14 +158,18 @@ export function TwoFactorSetupDialog({ open, onClose, onEnabled, required = fals
       break;
     case "failed":
       body = (
-        <ErrorState
-          onRetry={() => {
-            if (replace) {
-              setPhase({ name: "password" });
-              return;
-            }
-            setPhase({ name: "loading" });
-            setAttempt((a) => a + 1);
+        <ActionError
+          error={phase.error}
+          action={{
+            label: t("states.retry"),
+            onClick: () => {
+              if (replace) {
+                setPhase({ name: "password" });
+                return;
+              }
+              setPhase({ name: "loading" });
+              setAttempt((a) => a + 1);
+            },
           }}
         />
       );
@@ -181,6 +188,7 @@ export function TwoFactorSetupDialog({ open, onClose, onEnabled, required = fals
               <p className="text-sm">{t("twoFactor.setup.step2")}</p>
               <p aria-label={t("twoFactor.setup.keyLabel")} className="break-all rounded-md border bg-surface-soft px-3 py-2 font-mono text-base">{groupKey(phase.setup.secret)}</p>
             </div>
+            {submitFailure != null && <ActionError error={submitFailure} />}
             <CodeField id="setup-code" label={t("twoFactor.setup.codeLabel")} placeholder={t("twoFactor.setup.placeholder")} value={code} onChange={setCode} error={error} />
             <p className="text-sm text-muted-foreground">{t(replace ? "twoFactor.replace.warning" : "twoFactor.setup.warning")}</p>
           </div>

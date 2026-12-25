@@ -41,7 +41,7 @@ describe("ModalityConfirmations (RN-MAT-13, CA9)", () => {
     render(<ToastProvider><ModalityConfirmations /></ToastProvider>);
     await userEvent.click(await screen.findByRole("checkbox", { name: "Confirmo o plano e o valor" }));
     await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Nada foi salvo");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 

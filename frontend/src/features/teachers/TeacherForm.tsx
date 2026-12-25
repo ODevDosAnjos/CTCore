@@ -31,6 +31,7 @@ import {
 import { Field, Select, Input, Textarea } from "@/components/ui/field";
 import { Banner } from "@/components/ui/banner";
 import { DegreeCounter } from "@/components/ui/degree-counter";
+import { ActionError } from "@/components/errors/ActionError";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const BIO_MAX = 300;
@@ -89,12 +90,13 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   const [removePhoto, setRemovePhoto] = useState(false);
   const [photoNotice, setPhotoNotice] = useState<string>();
   const [serverErrors, setErrors] = useState<Errors>({});
+  const [failure, setFailure] = useState<unknown>(null);
   const [blocking, setBlocking] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   // Cadastro já salvo, mas foto ou convite pendentes: cada passo pode ser repetido sem salvar de novo (D1).
   const [saved, setSaved] = useState<TeacherDetail>();
   const [photoFailed, setPhotoFailed] = useState(false);
-  const [inviteError, setInviteError] = useState<string>();
+  const [inviteError, setInviteError] = useState<ReactNode>();
   const steps = useRef<{ photo: boolean; invite: boolean; latest?: TeacherDetail }>({ photo: false, invite: false });
   const invite = canInvite && access;
 
@@ -210,7 +212,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
         await grantAccess(current.id, unitIds);
         s.invite = true;
       } catch (e) {
-        setInviteError(t(`teachers.panel.grant.errors.${e instanceof ApiError && KNOWN_INVITE.includes(e.code) ? e.code : "generic"}`));
+        setInviteError(e instanceof ApiError && KNOWN_INVITE.includes(e.code) ? t(`teachers.panel.grant.errors.${e.code}`) : <ActionError plain error={e} />);
         failed = true;
       }
     }
@@ -239,7 +241,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       setBlocking(inUse ? e.fields.filter((f) => f.field === "class").map((f) => f.message) : []);
       if (inUse) next.modalities = t("teachers.form.modalityInUse");
       else if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[FIELD[f.field] ?? "form"] = f.message;
-      else next.form = t("teachers.form.error");
+      else setFailure(e);
       setErrors(next);
     } finally {
       setBusy(false);
@@ -507,12 +509,13 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
           </FormCard>
           </FormBlock>
         </fieldset>
+        {failure != null && <ActionError error={failure} />}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         {photoFailed && <Banner tone="danger">{t(`${k}photoUploadError`)}</Banner>}
         {inviteError && (
           <Banner tone="danger">
             <p>{t(`${k}inviteFailed`)}</p>
-            <p>{inviteError}</p>
+            <div>{inviteError}</div>
           </Banner>
         )}
         {renderFooter(

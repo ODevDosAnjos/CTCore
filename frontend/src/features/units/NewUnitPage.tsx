@@ -21,6 +21,7 @@ import { usePostalCode } from "@/components/forms/usePostalCode";
 import { Text } from "./Text";
 import { useUnitScope } from "./UnitScopeProvider";
 import { createUnit, type NewUnit, type NewUnitResult } from "./useUnits";
+import { ActionError } from "@/components/errors/ActionError";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -98,7 +99,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
   });
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const [failure, setFailure] = useState<ReactNode>();
   // RN-MAT-25: o CEP completo preenche o endereço (rua) e a cidade; o que a pessoa digitou depois da consulta fica. A unidade guarda o endereço numa linha só (D6).
   const postal = usePostalCode(f.postalCode, (a, edited) =>
     setF((p) => ({ ...p, address: edited.has("address") ? p.address : a.street || p.address, city: edited.has("city") ? p.city : a.city })),
@@ -153,7 +154,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
           }),
         );
       }
-      return setFailure(t("units.new.error"));
+      return setFailure(<ActionError plain error={e} />);
     }
     const settled = await Promise.allSettled(
       chosen.map((id) =>

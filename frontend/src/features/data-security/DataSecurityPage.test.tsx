@@ -99,7 +99,7 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     await user.click(await toggle());
     await user.click(screen.getByRole("button", { name: "Sim, exigir duas etapas" }));
     const dialog = screen.getByRole("dialog");
-    expect(await within(dialog).findByText("Não foi possível salvar. Tente de novo.")).toBeInTheDocument();
+    expect(await within(dialog).findByText(/nada foi salvo/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
     expect(screen.getByRole("switch")).not.toBeChecked();
     first.unmount();
@@ -107,7 +107,7 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     server.use(http.get(POLICY, () => HttpResponse.json({ required: true, lastChange: null })));
     open();
     await user.click(await toggle());
-    expect(await screen.findByText("Não foi possível salvar. Tente de novo.")).toBeInTheDocument();
+    expect(await screen.findByText(/nada foi salvo/)).toBeInTheDocument();
     expect(screen.getByRole("switch")).toBeChecked();
   });
 

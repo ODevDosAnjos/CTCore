@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { useMyRequests } from "./usePortalRequests";
 import { formatDate } from "@/lib/format";
 import { setEmailAnnouncements, setPortalImageUse, type PortalInfoData } from "./usePortalInfo";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-POR-07, RN-COM-13: comunicados por e-mail (vale para a conta na organização).
 export function PortalPreferences({ initial }: { initial: boolean }) {
@@ -21,8 +22,8 @@ export function PortalPreferences({ initial }: { initial: boolean }) {
     try {
       setOn((await setEmailAnnouncements(next)).announcements);
       toast.success(t("portalInfo.preferences.saved"));
-    } catch {
-      toast.error(t("portalInfo.preferences.failed"));
+    } catch (e) {
+      toast.error(<ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }
@@ -54,8 +55,8 @@ export function PortalTermsAccepted({ studentId, terms, onChanged }: { studentId
       await setPortalImageUse(studentId, !imageUse.granted);
       toast.success(t(`${k}${imageUse.granted ? "revoked" : "granted"}`));
       onChanged();
-    } catch {
-      toast.error(t(`${k}failed`));
+    } catch (e) {
+      toast.error(<ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

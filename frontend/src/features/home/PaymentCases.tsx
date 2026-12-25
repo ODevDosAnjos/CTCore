@@ -5,7 +5,6 @@ import { Section } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { RowMenu } from "@/components/query/RowMenu";
 import { ErrorState, LoadingState } from "@/components/states";
-import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { RadioCard } from "@/components/ui/radio-card";
 import { useResource } from "@/features/students/useStudentRecord";
@@ -13,6 +12,7 @@ import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvide
 import { api, ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { hrefOf } from "@/routes";
+import { ActionError } from "@/components/errors/ActionError";
 
 // Espelha PaymentCase do OpenAPI (RN-PAG-19); valores em centavos.
 export interface PaymentCase {
@@ -41,7 +41,7 @@ export function PaymentCases({ showUnit = false, onResolved, children }: { showU
   const { status, data, reload } = useResource<{ items: PaymentCase[] }>(scope.status === "ready" ? `/billing/payment-cases${unitId ? `?unitId=${unitId}` : ""}` : null);
   const [target, setTarget] = useState<PaymentCase | null>(null);
   const [resolution, setResolution] = useState<Resolution | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
 
   const hidden = status === "forbidden" || status === "idle";
   const items = status === "ready" && data ? data.items : [];
@@ -56,16 +56,16 @@ export function PaymentCases({ showUnit = false, onResolved, children }: { showU
   const open = (c: PaymentCase | null) => {
     setTarget(c);
     setResolution(null);
-    setFailed(false);
+    setFailed(null);
   };
   async function resolve() {
-    setFailed(false);
+    setFailed(null);
     try {
       await api(`/billing/payment-cases/${target!.id}/resolve`, { method: "POST", body: { resolution } });
     } catch (e) {
       // 409: outra pessoa (ou o provedor) já fechou o caso; a lista nova o tira.
       if (!(e instanceof ApiError && e.status === 409)) {
-        setFailed(true);
+        setFailed(e);
         throw e;
       }
     }
@@ -130,7 +130,7 @@ export function PaymentCases({ showUnit = false, onResolved, children }: { showU
           ))}
         </fieldset>
         {target?.kind === "UNMATCHED" && <p className="text-sm text-muted-foreground">{t("paymentCases.overdueAgain")}</p>}
-        {failed && <Banner tone="danger">{t("paymentCases.error")}</Banner>}
+        {failed != null && <ActionError error={failed} />}
       </ConfirmDialog>
     </Section>
   );

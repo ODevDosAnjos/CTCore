@@ -1,7 +1,7 @@
 # 1010 — Erros pelo tamanho do problema, código de rastreio e resolver sem sair da tela
 
 Origem: issue #1010 (RNF-61, RNF-62, RNF-24, R15). Branch: `item/1010-erros-por-tamanho`.
-Tempos: especificar 3 · construir 32
+Tempos: especificar 3 · construir 133
 
 ## 1. Objetivo
 
@@ -79,9 +79,9 @@ Etapa 2: catálogo, peças e nível 4.
 
 Etapa 3: erros de ação nas telas.
 
-- [ ] T8: `ActionError` nas ações de acesso, conta, cadastro, portal, financeiro e assinatura — cobre CA2, CA3, CA12 — prova (em `frontend/`): `npx vitest run src/features/auth src/features/account src/features/signup src/features/portal src/features/charges src/features/payments src/features/payables src/features/subscription`
-- [ ] T9: `ActionError` nas demais ações de `features/` (alunos, professores, turmas, agenda, graduações, comunicados, planos, benefícios, organização, unidades, usuários, plataforma e outras) — cobre CA2, CA12 — prova (em `frontend/`): `npx vitest related <arquivos alterados> --run`
-- [ ] T10: caso visual da tela de sistema e regeração só das referências que mudarem (vitrine, sem permissão, não encontrado) — cobre CA14 — prova (em `frontend/`): `npm run test:visual:docker -- --update-snapshots -g "vitrine|sem-acesso|sistema" --workers=2`
+- [x] T8: `ActionError` nas ações de acesso, conta, cadastro, portal, financeiro e assinatura — cobre CA2, CA3, CA12 — prova (em `frontend/`): `npx vitest run src/features/auth src/features/account src/features/signup src/features/portal src/features/charges src/features/payments src/features/payables src/features/subscription`
+- [x] T9: `ActionError` nas demais ações de `features/` (alunos, professores, turmas, agenda, graduações, comunicados, planos, benefícios, organização, unidades, usuários, plataforma e outras) — cobre CA2, CA12 — prova (em `frontend/`): `npx vitest related <arquivos alterados> --run`
+- [x] T10: caso visual da tela de sistema e regeração só das referências que mudarem (vitrine, sem permissão, não encontrado) — cobre CA14 — prova (em `frontend/`): `npm run test:visual:docker -- --update-snapshots -g "vitrine|sem-acesso|sistema" --workers=2`
 
 ## 6. Decisões
 
@@ -97,7 +97,7 @@ Etapa 3: erros de ação nas telas.
 
 ## Construção
 
-Etapas 1 (T1 a T4) e 2 (T5 a T7) prontas. Falta a etapa 3 (T8 a T10).
+Etapas 1 (T1 a T4), 2 (T5 a T7) e 3 (T8 a T10) prontas.
 
 - T1 — arquivos: `frontend/src/lib/api.ts`, `api.test.ts`, `src/test/setup.ts`; testes que simulavam falha de rede numa leitura para um erro de bloco passaram a usar 500 (`OrganizationSettingsPage`, `UnitSettingsPage`, `PublicReceiptPage`, `PaymentDialog`, `UnitModalitiesSection`) e o CA6 de `PortalCardPage` conta as 3 tentativas — prova: `npx vitest run src/lib/api.test.ts` → 17 passaram; os arquivos de teste com falha de rede ou 50x em organization, units, payments e portal → 405 passaram
 - T2 — arquivos: `api/error/ClientErrorController.java`, `isolation/OrganizationScopeFilter.java`, `identity/ClientErrorIT.java`, `docs/openapi.yaml`, `mocks/handlers.ts`, `backend/README.md` — prova: comando da tarefa → ClientErrorIT 2, ContractRoutesTest 3 e OpenApiContractTest 4, todos passaram
@@ -120,3 +120,15 @@ Desvios:
 - A rota nova foi liberada no `OrganizationScopeFilter`: sem isso, conta sem vínculo e equipe da plataforma recebiam 403, e o plano pede qualquer conta autenticada. Coordenador que ainda não ligou as duas etapas recebe 403 (aceito pelo plano).
 - O README do design não mudou: a linha das peças entra com a vitrine (T6).
 
+- T8 — arquivos: telas de `features/{auth,account,signup,portal,charges,payments,payables,subscription}` com catch de gravação, `components/errors/ActionError.tsx` (`plain`), `components/ui/toast.tsx` (o aviso de erro aceita elemento) e testes que esperavam o texto genérico antigo — prova: `npx vitest run src/features/{account,auth,signup,portal,subscription}` → 691 passaram; `charges`, `payments` e `payables` passaram na rodada de T9
+- T9 — arquivos: telas das demais pastas de `features/` com catch de gravação, `platform/platformWrite.ts` (`WriteError.failure`) e testes — prova: `npx vitest run` por grupo de pastas → todos passaram depois de ajustar os textos esperados
+- T10 — arquivos: `visual/casos.ts` (caso `sistema-servidor-fora`), `visual/telas.visual.ts` (`falha.body`) — prova: `npm run test:visual:docker -- --update-snapshots -g "vitrine|sem-acesso|sistema" --workers=2` → 17 passaram
+
+Testes da etapa 3: `lint`, `typecheck` e `build` sem erros; `npm run test:estrutura` → 981; `npx vitest run src/components/{errors,ui,states} src/i18n src/mocks src/lib src/test` → 807; `npm run e2e:full -- erros-sistema` → 5 passaram
+Referências visuais: `vitrine-{390,1440}-{claro,escuro}.png` (seção "Erros") e, novas, `sistema-servidor-fora-{390,1440}-{claro,escuro}.png`; `sem-acesso` e `vitrine-avisos` sem mudança
+Desvios da etapa 3:
+- Só o ramo genérico de cada catch passou a `ActionError`; a mensagem específica que a tela já tinha continua (D7). Em charges, `CHARGE_NOT_PAYABLE` usa o catálogo.
+- Onde a tela trocava o formulário por `ErrorState` ao falhar o envio (acesso, cadastro, assistente e janelas), o aviso entra no formulário, com "Tentar de Novo" onde já havia.
+- Ficaram como estavam: falha de envio de foto (texto próprio da tela), download de recibo e de dados (leitura) e o simulador de pagamento (só desenvolvimento).
+- As chaves de tradução dos textos genéricos antigos não foram apagadas; várias são montadas por prefixo.
+- Três suítes rodadas juntas passaram do limite de 10 minutos da ferramenta e foram encerradas; rodaram de novo em grupos menores.

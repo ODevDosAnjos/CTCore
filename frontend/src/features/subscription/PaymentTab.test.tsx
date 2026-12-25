@@ -62,13 +62,13 @@ describe("PaymentTab · caminhos de erro e fechar", () => {
     setup("COORDINATOR", at);
     record("put", "/subscription/billing", () => HttpResponse.json({ code: "INTERNAL" }, { status: 500 }));
     await user.click(await screen.findByRole("button", { name: "Salvar" }));
-    expect(await screen.findByText(/Não foi possível salvar/)).toBeInTheDocument();
+    expect(await screen.findByText(/nada foi salvo/)).toBeInTheDocument();
   });
 
   it.each([
     ["INVALID_TWO_FACTOR_CODE", 401, /O código não confere/, true],
     ["TOO_MANY", 429, /Muitas tentativas/, false],
-    ["INTERNAL", 500, /Não foi possível cancelar/, false],
+    ["INTERNAL", 500, /nada foi salvo/, false],
   ])("cancelar: erro %s aparece na janela, e Esc fecha", async (code, status, text, twoFactor) => {
     const user = userEvent.setup();
     setup("COORDINATOR", at, { twoFactor });

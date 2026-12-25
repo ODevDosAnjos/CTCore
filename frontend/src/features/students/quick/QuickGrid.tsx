@@ -19,6 +19,7 @@ import {
   type Column, type ListColumn, type Option, type QuickRow,
 } from "./quickRows";
 import { useQuickRegistration } from "./useQuickRegistration";
+import { ActionError } from "@/components/errors/ActionError";
 
 const k = "students.quickRegistration.";
 type ServerRow = { errors: Partial<Record<Column, string>>; duplicate?: QuickRowCheck["duplicate"] };
@@ -38,6 +39,7 @@ export function QuickGrid({ unitId }: { unitId: string }) {
   const [overflow, setOverflow] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<"saveError" | "checkError">();
+  const [failure, setFailure] = useState<unknown>(null);
   const latest = useRef(rows);
   const focusKey = useRef<number>(undefined);
   const table = useRef<HTMLTableElement>(null);
@@ -173,6 +175,7 @@ export function QuickGrid({ unitId }: { unitId: string }) {
       }
       setServer((s) => ({ ...s, ...marked }));
       touch(sent.map((r) => r.key));
+      setFailure(e);
       setFailed("saveError");
       if (e instanceof ApiError && e.status === 409) void check(sent);
       setSaving(false);
@@ -189,7 +192,7 @@ export function QuickGrid({ unitId }: { unitId: string }) {
       <p className="text-sm text-muted-foreground">{t(`${k}hint`)}</p>
       {listFailed.length > 0 && <ErrorState onRetry={() => listFailed.forEach((r) => void r.refetch())} />}
       {overflow && <Banner tone="warn">{t(`${k}overflow`)}</Banner>}
-      {failed && <Banner tone="danger">{t(`${k}${failed}`)}</Banner>}
+      {failed === "saveError" ? <ActionError error={failure} /> : failed && <Banner tone="danger">{t(`${k}${failed}`)}</Banner>}
       <div className="overflow-x-auto">
         <table ref={table} className="border-collapse text-left text-sm">
           <caption className="sr-only">{t(`${k}grid`)}</caption>

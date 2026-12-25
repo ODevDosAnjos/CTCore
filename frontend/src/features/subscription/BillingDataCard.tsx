@@ -7,6 +7,7 @@ import { Field, Input } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
 import type { Billing } from "./useSubscription";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Errors = Partial<Record<"holderName" | "holderDocument" | "billingEmail", string>>;
 
@@ -38,7 +39,7 @@ export function BillingDataCard({ billing }: { billing: Billing }) {
       const fields = err instanceof ApiError ? err.fields : [];
       if (fields.length > 0) {
         setErrors(Object.fromEntries(fields.map((f) => [f.field, t(f.field === "holderDocument" ? "subscription.payment.holderInvalid" : f.field === "billingEmail" ? "subscription.payment.emailInvalid" : "subscription.payment.nameTooLong")])));
-      } else toast.error(t("subscription.payment.saveError"));
+      } else toast.error(<ActionError plain error={err} />);
     } finally {
       setBusy(false);
     }

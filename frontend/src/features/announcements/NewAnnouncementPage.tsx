@@ -24,6 +24,7 @@ import { templateFor } from "./announcementTemplates";
 import { ANNOUNCEMENT_TYPES, type AnnouncementChannel, type AnnouncementDraft, type AnnouncementTargets, type AnnouncementTemplates, type AnnouncementType } from "./types";
 import { invalidateAll } from "@/lib/queryClient";
 import { createAnnouncement, fetchTargets, fetchTemplates, previewAnnouncement, useDailyLimit } from "./useAnnouncements";
+import { ActionError } from "@/components/errors/ActionError";
 
 const FIELD_ORDER = ["type", "title", "body", "channels", "pinnedUntil", "sendAt"];
 const DEFAULT_LIMIT = 20;
@@ -110,7 +111,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
   const [scheduling, setScheduling] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [topError, setTopError] = useState("");
+  const [topError, setTopError] = useState<ReactNode>("");
   const [focusTick, setFocusTick] = useState(0);
   const topRef = useRef<HTMLParagraphElement>(null);
   const [previewed, setPreviewed] = useState<{ key: string; value: PreviewState }>();
@@ -204,7 +205,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
       navigate(listHref);
     } catch (err) {
       const fields: Record<string, string> = {};
-      let top = "";
+      let top: ReactNode = "";
       if (err instanceof ApiError && err.status === 400) {
         for (const f of err.fields) {
           // O servidor cita o nome e o motivo do aluno que não pode receber.
@@ -217,7 +218,7 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
         top = unitName ? t("announcements.limitBanner", { unit: unitName, limit: daily?.unit.limit ?? DEFAULT_LIMIT }) : t("announcements.new.errorLimit");
         invalidateAll(); // a recusa não gravou nada, então refaz a contagem do dia
       } else if (err instanceof ApiError && err.status === 403) top = t("announcements.new.errorForbidden");
-      else top = t("announcements.new.errorGeneric");
+      else top = <ActionError plain error={err} />;
       if (!fields.sendAt) setScheduling(false);
       setErrors(fields);
       setTopError(top);
@@ -302,9 +303,9 @@ function Form({ targets, templates }: { targets: AnnouncementTargets; templates:
     </fieldset>
   );
   const topErrorBlock = topError && (
-    <p ref={topRef} tabIndex={-1} role="alert" className="rounded-md bg-danger px-4 py-3 text-sm text-danger-foreground">
+    <div ref={topRef} tabIndex={-1} role="alert" className="rounded-md bg-danger px-4 py-3 text-sm text-danger-foreground">
       {topError}
-    </p>
+    </div>
   );
   const scheduleDialog = scheduling && <ScheduleDialog busy={busy} max={maxSendAt} error={errors.sendAt} onClose={() => setScheduling(false)} onConfirm={(at) => void submit(at)} />;
   const onSubmit = (e: FormEvent) => {

@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
 import { formatCurrency } from "@/lib/format";
+import { ActionError } from "@/components/errors/ActionError";
 
 // Espelha ModalityConfirmationItem do OpenAPI.
 interface Item {
@@ -40,8 +41,8 @@ export function ModalityConfirmations() {
       setAgreed(false);
       q.setData((all) => all?.filter((i) => i.modalityRowId !== item.modalityRowId));
       toast.success(t("portalConfirm.done"));
-    } catch {
-      toast.error(t("portalConfirm.error"));
+    } catch (e) {
+      toast.error(<ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

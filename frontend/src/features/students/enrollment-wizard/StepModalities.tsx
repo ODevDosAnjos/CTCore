@@ -19,6 +19,7 @@ import { uploadOriginProof } from "./api";
 import { monthlyText } from "./modalityMonthly";
 import { emptyBenefit, emptyOrigin, MAX_ACTIVE, modalityFilled, newModality, proofMissing } from "./request";
 import type { ModalityDraft } from "./types";
+import { ActionError } from "@/components/errors/ActionError";
 
 interface Level extends Choice {
   maxDegree: number;
@@ -37,6 +38,7 @@ function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { st
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.origin.";
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState<string>();
   const [preview, setPreview] = useState<string | null>(null);
   const o = draft.origin;
@@ -51,12 +53,14 @@ function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { st
     }
     setBusy(true);
     setError(undefined);
+    setFailure(null);
     try {
       const stored = await uploadOriginProof(studentId, file);
       setOrigin({ proofKey: stored.proofKey, proofName: file.name });
       setPreview(file.type.startsWith("image/") ? URL.createObjectURL(file) : null);
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 422 ? (e.fields[0]?.message ?? t(`${k}fileInvalid`)) : t(`${k}uploadError`));
+      if (e instanceof ApiError && e.status === 422) setError(e.fields[0]?.message ?? t(`${k}fileInvalid`));
+      else setFailure(e);
     } finally {
       setBusy(false);
     }
@@ -78,6 +82,8 @@ function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { st
           <Text label={t(`${k}achievedOn`)} type="date" value={o.achievedOn} onChange={(v) => setOrigin({ achievedOn: v })} />
           {/* R12: o comprovante só aparece quando a modalidade o exige; a falta só acusa ao tentar avançar (RNF-50). */}
           {graduation.requireOriginProof && (
+            <>
+            {failure != null && <ActionError error={failure} />}
             <FileDrop
               label={t(`${k}proofRequired`)}
               accept={PROOF_TYPES.join(",")}
@@ -91,6 +97,7 @@ function OriginBlock({ studentId, draft, graduation, showProof, onChange }: { st
                 setOrigin({ proofKey: "", proofName: "" });
               }}
             />
+            </>
           )}
         </>
       )}

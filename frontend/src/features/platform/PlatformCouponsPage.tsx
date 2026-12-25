@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { WriteError } from "./platformWrite";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -123,7 +124,7 @@ export function PlatformCouponsPage() {
             try {
               await actions.deactivate(off.id);
             } catch (e) {
-              toast.error((e as Error).message);
+              toast.error((e as WriteError).failure);
               throw e;
             }
             toast.success(t("platform.coupons.off.done"));

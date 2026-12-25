@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { ReasonSelect } from "@/components/ReasonSelect";
@@ -11,8 +11,9 @@ import { ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ChargeRow } from "./types";
 import { cancelCharge } from "./useChargeActions";
+import { ActionError } from "@/components/errors/ActionError";
 
-export type Failure = { fields: Record<string, string>; form: string };
+export type Failure = { fields: Record<string, string>; form: ReactNode };
 export const FieldError = ({ message }: { message?: string }) => (message ? <p className="text-sm text-danger-foreground">{message}</p> : null);
 export const NO_FAILURE: Failure = { fields: {}, form: "" };
 
@@ -20,7 +21,10 @@ export const NO_FAILURE: Failure = { fields: {}, form: "" };
 export function failureOf(err: unknown, t: (k: string) => string): Failure {
   const e = err instanceof ApiError ? err : null;
   const fields = Object.fromEntries((e?.fields ?? []).map((f) => [f.field, f.message]));
-  return { fields, form: e?.fields.length ? "" : t(e?.status === 409 ? "charges.actions.conflict" : e?.status === 404 ? "charges.actions.gone" : "charges.actions.error") };
+    const known = e?.status === 409 ? "charges.actions.conflict" : e?.status === 404 ? "charges.actions.gone" : null;
+  // CHARGE_NOT_PAYABLE leva o texto do catálogo, que traz a saída.
+  const form = known && e?.code !== "CHARGE_NOT_PAYABLE" ? t(known) : <ActionError plain error={err} />;
+  return { fields, form: e?.fields.length ? "" : form };
 }
 
 // RN-COB-10: cancela a cobrança em aberto com motivo obrigatório (até 200).

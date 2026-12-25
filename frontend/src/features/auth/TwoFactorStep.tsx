@@ -1,12 +1,12 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ErrorState } from "@/components/states";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { CodeField } from "./CodeField";
 import type { SessionView } from "./SessionProvider";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-ACE-01 (canvas LoginDuasEtapas e LoginCodigoReserva): segundo passo do login com o bilhete devolvido pela senha certa.
 export function TwoFactorStep({
@@ -26,7 +26,7 @@ export function TwoFactorStep({
   const [backup, setBackup] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const ref = useRef<HTMLInputElement>(null);
 
   async function submit(value = code, e?: FormEvent) {
@@ -37,7 +37,7 @@ export function TwoFactorStep({
       return;
     }
     setError(null);
-    setFailed(false);
+    setFailed(null);
     setSending(true);
     try {
       onDone(await api<SessionView>("/auth/login/two-factor", { method: "POST", body: { ticket, code: value } }));
@@ -49,7 +49,7 @@ export function TwoFactorStep({
         setError(t("twoFactor.login.invalid"));
         ref.current?.focus();
       } else if (status === 429) setError(t("twoFactor.errors.tooMany"));
-      else setFailed(true);
+      else setFailed(err);
     } finally {
       setSending(false);
     }
@@ -66,10 +66,8 @@ export function TwoFactorStep({
       title={t(backup ? "twoFactor.login.backupTitle" : "twoFactor.login.title")}
       subtitle={t(backup ? "twoFactor.login.introBackup" : "twoFactor.login.intro")}
     >
-      {failed ? (
-        <ErrorState onRetry={() => void submit()} />
-      ) : (
         <form noValidate onSubmit={(e) => void submit(code, e)} className="space-y-4" aria-busy={sending}>
+          {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
           <CodeField
             key={backup ? "backup" : "totp"}
             inputRef={ref}
@@ -98,7 +96,6 @@ export function TwoFactorStep({
             <p className="text-sm text-muted-foreground">{t("twoFactor.login.note")}</p>
           )}
         </form>
-      )}
     </AuthShell>
   );
 }

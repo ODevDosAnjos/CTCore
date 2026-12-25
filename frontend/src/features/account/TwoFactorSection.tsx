@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CARD_TITLE, Card } from "@/components/Card";
 import { Modal } from "@/components/Modal";
@@ -15,6 +15,7 @@ import { TwoFactorSetupDialog } from "@/features/auth/TwoFactorSetupDialog";
 import { ApiError, api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useReloadSession } from "./useAccount";
+import { ActionError } from "@/components/errors/ActionError";
 
 type Dialog = "setup" | "replace" | "codes" | "disable" | null;
 
@@ -122,10 +123,11 @@ function DisableDialog({
   const [errors, setErrors] = useState<{
     password?: string;
     code?: string;
-    form?: string;
+    form?: ReactNode;
   }>({});
   const [sending, setSending] = useState(false);
   const [phase, setPhase] = useState<"form" | "failed" | "forbidden">("form");
+  const [failure, setFailure] = useState<unknown>(null);
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -153,7 +155,10 @@ function DisableDialog({
       else if (status === 429)
         setErrors({ form: t("twoFactor.errors.tooMany") });
       else if (status === 403) setPhase("forbidden");
-      else setPhase("failed");
+      else {
+        setFailure(err);
+        setPhase("failed");
+      }
     } finally {
       setSending(false);
     }
@@ -180,8 +185,6 @@ function DisableDialog({
     >
       {phase === "forbidden" ? (
         <ForbiddenState />
-      ) : phase === "failed" ? (
-        <ErrorState onRetry={() => void submit()} />
       ) : (
         <form
           id="disable-two-factor"
@@ -191,6 +194,7 @@ function DisableDialog({
           aria-busy={sending}
         >
           <p className="text-sm">{t("account.twoFactor.disableIntro")}</p>
+          {phase === "failed" && <ActionError error={failure} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
           <Field
             label={t("reauth.password")}

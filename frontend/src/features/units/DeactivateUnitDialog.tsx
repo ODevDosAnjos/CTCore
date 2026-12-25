@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { ReauthDialog } from "@/features/auth/ReauthDialog";
 import { ApiError, api } from "@/lib/api";
 import type { UnitSummary } from "./useUnits";
+import { ActionError } from "@/components/errors/ActionError";
 
 // Espelha UnitDeactivationCheck do OpenAPI.
 interface Check {
@@ -31,6 +32,7 @@ export function DeactivateUnitDialog({ unit, onlyActive, onClose, onDone }: { un
   const [loaded, setLoaded] = useState<Loaded>();
   const [word, setWord] = useState("");
   const [phase, setPhase] = useState<Phase>("form");
+  const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState<string>();
   const unitId = onlyActive ? undefined : unit?.id;
   const key = `${unitId}:${tick}`;
@@ -81,7 +83,10 @@ export function DeactivateUnitDialog({ unit, onlyActive, onClose, onDone }: { un
       } else if (status === 409) {
         setTick((n) => n + 1); // mostra o que impede agora
         setPhase("form");
-      } else setPhase(status === 403 ? "forbidden" : "failed");
+      } else {
+        setFailure(e);
+        setPhase(status === 403 ? "forbidden" : "failed");
+      }
       return;
     }
     toast.success(t("units.deactivate.done"));
@@ -138,7 +143,7 @@ export function DeactivateUnitDialog({ unit, onlyActive, onClose, onDone }: { un
         {phase === "forbidden" || current?.forbidden ? (
           <ForbiddenState />
         ) : phase === "failed" ? (
-          <ErrorState onRetry={() => setPhase("reauth")} />
+          <ActionError error={failure} action={{ label: t("states.retry"), onClick: () => setPhase("reauth") }} />
         ) : !current ? (
           <LoadingState />
         ) : !check ? (

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
@@ -22,7 +22,7 @@ export function PlatformReleaseNoteDialog({ note, onClose, onSaved }: { note: Re
   const [title, setTitle] = useState(note?.title ?? "");
   const [text, setText] = useState(note?.text ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState<ReactNode>("");
   const [busy, setBusy] = useState(false);
   const e = (key: string) => t(`platform.notices.note.errors.${key}`);
 
@@ -44,7 +44,7 @@ export function PlatformReleaseNoteDialog({ note, onClose, onSaved }: { note: Re
     } catch (err) {
       const w = err instanceof WriteError ? err : new WriteError(e("generic"));
       setErrors(w.fields);
-      setFailure(Object.keys(w.fields).length > 0 ? "" : w.message);
+      setFailure(Object.keys(w.fields).length > 0 ? "" : w.failure);
       setBusy(false);
       return;
     }

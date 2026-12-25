@@ -4,7 +4,6 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input, Select } from "@/components/ui/field";
-import { ErrorState } from "@/components/states";
 import { useFormErrors } from "@/components/fields/useFormErrors";
 import { STATES } from "@/components/fields/states";
 import { formatCpfCnpj, formatPhone, isValidCpfOrCnpj, isValidPhone, onlyDigits, normalizePhone } from "@/components/fields/masks";
@@ -15,6 +14,7 @@ import { Turnstile } from "@/features/auth/Turnstile";
 import { CouponField } from "./CouponField";
 import { DuplicateDocumentDialog } from "./DuplicateDocumentDialog";
 import { sendSignup, type SignupOptions } from "./useSignup";
+import { ActionError } from "@/components/errors/ActionError";
 
 const RANGES = ["UP_TO_20", "FROM_21_TO_50", "FROM_51_TO_100", "OVER_100"];
 
@@ -27,7 +27,7 @@ export function SignupForm({ options, onDone }: { options: SignupOptions; onDone
   const [token, setToken] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState(false);
   const [server, setServer] = useState<Record<string, string>>({});
@@ -55,7 +55,7 @@ export function SignupForm({ options, onDone }: { options: SignupOptions; onDone
   async function submit(confirmDuplicate = false) {
     if (sending) return;
     setNotice(null);
-    setFailed(false);
+    setFailed(null);
     if (form.touchAll()) return;
     setSending(true);
     try {
@@ -89,7 +89,7 @@ export function SignupForm({ options, onDone }: { options: SignupOptions; onDone
         setServer((s) => ({ ...s, couponCode: t(`signup.couponReasons.${e.fields[0]?.message ?? "NOT_FOUND"}`) }));
       } else if (code === "VALIDATION_ERROR" && e instanceof ApiError && e.fields.length) {
         setServer((s) => ({ ...s, ...Object.fromEntries(e.fields.map((f) => [f.field === "modalityIds" ? "modalities" : f.field, t(f.field === "document" ? "signup.documentInvalid" : "signup.required")])) }));
-      } else setFailed(true);
+      } else setFailed(e);
     } finally {
       setSending(false);
     }
@@ -102,8 +102,8 @@ export function SignupForm({ options, onDone }: { options: SignupOptions; onDone
 
   return (
     <>
-      {failed && <ErrorState onRetry={() => void submit()} />}
-      <form noValidate hidden={failed} onSubmit={onSubmit} className="space-y-4" aria-busy={sending}>
+      <form noValidate onSubmit={onSubmit} className="space-y-4" aria-busy={sending}>
+        {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
         {notice && <Banner tone="danger">{notice}</Banner>}
         <Field label={t("signup.academyName")} required error={err("academyName")}>
           {(c) => <Input {...c} autoComplete="organization" maxLength={120} value={v.academyName} onChange={(e) => set("academyName")(e.target.value)} onBlur={() => form.touch("academyName")} />}

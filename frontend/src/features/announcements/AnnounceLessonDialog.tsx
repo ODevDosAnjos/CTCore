@@ -27,6 +27,7 @@ import {
   fetchTemplates,
   previewAnnouncement,
 } from "./useAnnouncements";
+import { ActionError } from "@/components/errors/ActionError";
 
 /** O que a aula pede: destino fixo (turma ou unidade) e os dados que preenchem o modelo. */
 export interface LessonNotice {
@@ -170,7 +171,7 @@ function Form({
   const maxSendAt = `${notice.date}T${notice.time}`;
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [topError, setTopError] = useState("");
+  const [topError, setTopError] = useState<ReactNode>("");
   const [previewed, setPreviewed] = useState<{
     key: string;
     value: AnnouncementPreview | "error";
@@ -242,7 +243,7 @@ function Form({
       navigate("/operacao/comunicados");
     } catch (err) {
       const fields: Record<string, string> = {};
-      let top = "";
+      let top: ReactNode = "";
       if (err instanceof ApiError && err.status === 400) {
         for (const f of err.fields) {
           if (["type", "title", "body", "channels", "sendAt"].includes(f.field))
@@ -257,7 +258,7 @@ function Form({
         top = t("announcements.new.errorLimit");
       else if (err instanceof ApiError && err.status === 403)
         top = t("announcements.new.errorForbidden");
-      else top = t("announcements.new.errorGeneric");
+      else top = <ActionError plain error={err} />;
       setErrors(fields);
       setTopError(top);
     } finally {

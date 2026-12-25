@@ -16,12 +16,14 @@ import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { UnitChecks } from "./UnitChecks";
 import { changeUnits, useUsers, type StaffUser } from "./useUsers";
+import { ActionError } from "@/components/errors/ActionError";
 
 // R5 / D5: o cliente envia as unidades desejadas ao seu alcance; as demais do vínculo o servidor preserva.
 function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: number; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const { units: choices } = useUnitScope();
   const [unitIds, setUnitIds] = useState(() => user.units.map((u) => u.id).filter((id) => choices.some((c) => c.id === id)));
+  const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState<string>();
   const [last, setLast] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -34,13 +36,14 @@ function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: numbe
     setLast([]);
     if (unitIds.length === 0) return setError(t("administrators.invite.unitsRequired"));
     setError(undefined);
+    setFailure(null);
     setBusy(true);
     try {
       await changeUnits(user.linkId, unitIds);
     } catch (e) {
       if (e instanceof ApiError && e.code === "LAST_UNIT_ADMINISTRATOR") {
         setLast((e.fields[0]?.message ?? "").split(",").map((id) => choices.find((c) => c.id === id)?.name ?? id));
-      } else setError(t("administrators.edit.error"));
+      } else setFailure(e);
       setBusy(false);
       return;
     }
@@ -59,6 +62,7 @@ function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: numbe
       }}
     >
       <FormCard title={t("administrators.edit.unitsCard")}>
+        {failure != null && <ActionError error={failure} />}
         <UnitChecks units={choices} value={unitIds} onChange={setUnitIds} error={error} />
         {user.status === "ACTIVE" && (added > 0 || removed) && (
           <div className="flex flex-col gap-1">

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
@@ -10,8 +10,9 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { ApiError, api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { addDays } from "./useSubscription";
+import { ActionError } from "@/components/errors/ActionError";
 
-type Errors = { word?: string; password?: string; code?: string; form?: string };
+type Errors = { word?: string; password?: string; code?: string; form?: ReactNode };
 
 // RF-ASS-03 (RN-ASS-10, RN-ACE-21): o cancelamento vale ao fim do ciclo pago; confirma com a palavra CANCELAR e a senha (mais o código, com as duas etapas).
 // A senha vira o token de uso único em /auth/reauth e ele vai em X-Reauth-Token no cancelamento.
@@ -44,7 +45,7 @@ export function CancelSubscriptionDialog({ accessUntil, exportDays, onClose }: {
       if (apiCode === "INVALID_CREDENTIALS") setErrors({ password: t("subscription.cancel.invalidPassword") });
       else if (apiCode === "INVALID_TWO_FACTOR_CODE") setErrors({ code: t("subscription.cancel.invalidCode") });
       else if (err instanceof ApiError && err.status === 429) setErrors({ form: t("subscription.cancel.tooMany") });
-      else setErrors({ form: t("subscription.cancel.error") });
+      else setErrors({ form: <ActionError plain error={err} /> });
       setBusy(false);
     }
   }

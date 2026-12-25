@@ -150,7 +150,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     const dialog = await openNew();
     await fillNew(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
-    expect(await within(dialog).findByText("Não foi possível salvar. Tente de novo.")).toBeInTheDocument();
+    expect(await within(dialog).findByText(/nada foi salvo/)).toBeInTheDocument();
   });
 
   it("opções: com erro oferece Tentar de novo e depois mostra o formulário", async () => {

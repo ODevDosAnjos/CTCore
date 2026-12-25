@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { UnitChecks } from "@/features/users/UnitChecks";
 import { ApiError } from "@/lib/api";
 import { grantAccess, type TeacherDetail } from "./useTeachers";
 import { Banner } from "@/components/ui/banner";
+import { ActionError } from "@/components/errors/ActionError";
 
 const KNOWN = ["ALREADY_LINKED", "STAFF_LIMIT_REACHED", "FORBIDDEN", "CONFLICT"];
 type Choice = { id: string; name: string };
@@ -23,7 +24,7 @@ function Body({ teacher, choices, onClose, onDone }: { teacher: TeacherDetail; c
   const { t } = useTranslation();
   const [unitIds, setUnitIds] = useState(() => choices.map((c) => c.id));
   const [error, setError] = useState<string>();
-  const [form, setForm] = useState<string>();
+  const [form, setForm] = useState<ReactNode>();
   const [busy, setBusy] = useState(false);
 
   async function submit() {
@@ -34,7 +35,7 @@ function Body({ teacher, choices, onClose, onDone }: { teacher: TeacherDetail; c
     try {
       await grantAccess(teacher.id, unitIds);
     } catch (e) {
-      setForm(t(`teachers.panel.grant.errors.${e instanceof ApiError && KNOWN.includes(e.code) ? e.code : "generic"}`));
+      setForm(e instanceof ApiError && KNOWN.includes(e.code) ? t(`teachers.panel.grant.errors.${e.code}`) : <ActionError plain error={e} />);
       setBusy(false);
       return;
     }

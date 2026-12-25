@@ -209,7 +209,7 @@ describe("AgeRangesTab", () => {
     await user.click(screen.getByRole("button", { name: /^Editar Adulto$/i }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Apagar$/i }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Sim, apagar$/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível apagar Adulto");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/nada foi salvo/);
     expect(rows()).toHaveLength(2);
   });
 

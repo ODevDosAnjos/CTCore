@@ -19,6 +19,7 @@ import { DeactivateModalityDialog, type Blocker } from "./DeactivateModalityDial
 import { GraduationDialog } from "./GraduationDialog";
 import { RequestModalityDialog } from "./RequestModalityDialog";
 import { useModalities, type Modality } from "./useModalities";
+import { ActionError } from "@/components/errors/ActionError";
 
 const HEAD = "px-4 py-3 font-medium text-muted-foreground";
 const CELL = "px-4 py-3 align-middle";
@@ -186,7 +187,7 @@ export function ModalitiesTab() {
         });
         return;
       }
-      toast.error(t("modalities.changeError", { name: m.name }));
+      toast.error(<ActionError plain error={e} />);
     }
   }
 

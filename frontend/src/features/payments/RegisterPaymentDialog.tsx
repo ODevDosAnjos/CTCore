@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@/components/fields/masks";
 import { Modal } from "@/components/Modal";
@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { PAYMENT_METHODS, registerPayment, useReceiptDownload, type PaymentMethod, type PaymentReceipt } from "./usePayment";
+import { ActionError } from "@/components/errors/ActionError";
 
 const MAX_OBSERVATION = 200;
 const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -53,7 +54,7 @@ export function RegisterPaymentDialog({
   const [observation, setObservation] = useState("");
   const [sendReceipt, setSendReceipt] = useState(!noEmail);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ReactNode>();
   const [paid, setPaid] = useState<PaymentReceipt>();
   const receipt = useReceiptDownload();
 
@@ -75,7 +76,8 @@ export function RegisterPaymentDialog({
       onPaid(done);
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
-      setError(t(status === 409 ? `${k}notPayable` : status === 400 ? `${k}invalid` : status === 422 ? `${k}amountChanged` : `${k}error`));
+      const known = status === 409 ? `${k}notPayable` : status === 400 ? `${k}invalid` : status === 422 ? `${k}amountChanged` : null;
+      setError(known ? t(known) : <ActionError plain error={e} />);
     } finally {
       setBusy(false);
     }

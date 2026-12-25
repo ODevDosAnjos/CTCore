@@ -22,6 +22,7 @@ import { StepSummary } from "./StepSummary";
 import { emptyStudentDraft, type EnrollmentConcluded, type EnrollmentDraft, type ModalityDraft, type PersonInfo, type UnitDraft, type WizardStudent } from "./types";
 import { DRAFT_STEPS, useEnrollmentDraft } from "./useEnrollmentDraft";
 import { PageHeader } from "@/components/ui/page-header";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RN-MAT-22 (item 659): sem a etapa Vencimento; a taxa, a isenção e a segunda cobrança ficam no Resumo.
 const STEPS = ["student", "modalities", "summary", "done"] as const;
@@ -56,6 +57,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   const [editing, setEditing] = useState(false); // uma modalidade em edição na etapa 2
   const [busy, setBusy] = useState(false);
   const [network, setNetwork] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [result, setResult] = useState<EnrollmentConcluded>();
   const [payNow, setPayNow] = useState(false); // D9: só a intenção; o pagamento acontece na etapa 5
   const concluding = useRef(false); // duplo clique não conclui duas vezes (R12)
@@ -209,7 +211,10 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
       saving.start();
       if (e instanceof ApiError && e.code === "REQUEST_NOT_OPEN" && embedded?.onStale) embedded.onStale(); // RN-MAT-16: o pedido foi decidido por outra pessoa
       else if (e instanceof ApiError && [400, 409, 422].includes(e.status)) fail(e);
-      else setNetwork(true);
+      else {
+        setFailure(e);
+        setNetwork(true);
+      }
     } finally {
       concluding.current = false;
       setBusy(false);
@@ -299,7 +304,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
           />
         </>
       )}
-      {step === 2 && network && <ErrorState onRetry={() => void conclude()} />}
+      {step === 2 && network && <ActionError error={failure} action={{ label: t("states.retry"), onClick: () => void conclude() }} />}
       {step === 3 && result && <StepDone name={name} detail={person} result={result} payNow={payNow} onBack={() => (embedded ? embedded.onExit(result) : navigate("/alunos"))} onRecord={() => (embedded ? embedded.onExit(result) : navigate(`/alunos/${result.studentId}`))} />}
         </div>
         {footer && (

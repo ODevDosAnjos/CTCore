@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api";
 import { todayIso } from "./agendaDates";
 import { createEvent, updateEvent, type AgendaEvent, type EventKind } from "./useAgendaEvents";
+import { ActionError } from "@/components/errors/ActionError";
 
 const FIELDS = ["title", "date", "startsAt", "endsAt", "notes"];
 
@@ -37,6 +38,7 @@ export function EventFormDialog({
   const [to, setTo] = useState(item?.endsAt ?? "");
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [notify, setNotify] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const formId = useId();
@@ -57,6 +59,7 @@ export function EventFormDialog({
     setErrors({});
     if (form.touchAll()) return;
     setBusy(true);
+    setFailure(null);
     try {
       const body = { unitId: item?.unit.id ?? unit.id, kind, title: title.trim(), date, startsAt: from, endsAt: to, ...(notes.trim() ? { notes: notes.trim() } : {}) };
       const saved = item ? await updateEvent(item.id, body) : await createEvent(body);
@@ -65,7 +68,10 @@ export function EventFormDialog({
     } catch (e) {
       const next: Record<string, string> = {};
       if (e instanceof ApiError) for (const f of e.fields) next[f.field] = f.message;
-      if (!Object.keys(next).some((k) => FIELDS.includes(k))) next.form = t(`agenda.event.errors.${e instanceof ApiError && [403, 404].includes(e.status) ? e.status : "generic"}`);
+      if (!Object.keys(next).some((k) => FIELDS.includes(k))) {
+        if (e instanceof ApiError && [403, 404].includes(e.status)) next.form = t(`agenda.event.errors.${e.status}`);
+        else setFailure(e);
+      }
       setErrors(next);
     } finally {
       setBusy(false);
@@ -121,6 +127,7 @@ export function EventFormDialog({
         </Field>
         {!item && kind !== "MEETING" && <Switch checked={notify} onCheckedChange={setNotify} label={t("agenda.new.notify")} description={t("agenda.event.notifyHelp")} />}
         {kind === "MEETING" && <p className="text-sm text-muted-foreground">{t("agenda.event.meetingHelp")}</p>}
+        {failure != null && <ActionError error={failure} />}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
     </Modal>

@@ -9,6 +9,7 @@ import { MAX_LEVELS, MAX_NAME, neutralColor, toRow } from "@/features/modalities
 import { ColorSequence, groupLevels, LevelGroups, num, type Row } from "@/features/modalities/LevelGroups";
 import { ApiError } from "@/lib/api";
 import { usePlatformCatalogActions, type PlatformModality } from "./usePlatformCatalog";
+import { ActionError } from "@/components/errors/ActionError";
 
 // RF-PNL-05 (RN-GRA-01): o padrão do catálogo, numa lista só (faixas etárias são de cada organização), gravado inteiro.
 export function PlatformGraduationDialog({ modality, onClose, onSaved }: { modality: PlatformModality; onClose: () => void; onSaved: () => void }) {
@@ -17,6 +18,7 @@ export function PlatformGraduationDialog({ modality, onClose, onSaved }: { modal
   const actions = usePlatformCatalogActions();
   const [rows, setRows] = useState<Row[]>(() => modality.levels.map(toRow));
   const [open, setOpen] = useState<string | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -43,6 +45,7 @@ export function PlatformGraduationDialog({ modality, onClose, onSaved }: { modal
     });
     if (show(found)) return;
     setBusy(true);
+    setFailure(null);
     try {
       await actions.saveLevels(
         modality.id,
@@ -50,10 +53,11 @@ export function PlatformGraduationDialog({ modality, onClose, onSaved }: { modal
       );
     } catch (e) {
       const fields = e instanceof ApiError ? e.fields : [];
+      if (!fields.length) setFailure(e);
       const shown = /\.(name|maxDegree|minAge|maxAge)$/;
       show({
         ...Object.fromEntries(fields.map((f) => [f.field, f.message])),
-        ...(fields.length === 0 || fields.some((f) => !shown.test(f.field)) ? { form: t("modalities.graduation.saveError") } : {}),
+        ...(fields.some((f) => !shown.test(f.field)) ? { form: t("modalities.graduation.saveError") } : {}),
       });
       setBusy(false);
       return;
@@ -83,6 +87,7 @@ export function PlatformGraduationDialog({ modality, onClose, onSaved }: { modal
       }
     >
       <form id="platform-graduation-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {failure != null && <ActionError error={failure} />}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
         {rows.length === 0 ? (
           <p className="text-muted-foreground">{t("modalities.graduation.empty")}</p>
