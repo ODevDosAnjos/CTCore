@@ -169,7 +169,7 @@ class UnitSettingsIT extends UnitBase {
                 Map.entry("settings.portalRequests.classChange", n -> portal(n).remove("classChange")),
                 Map.entry("settings.portalRequests.planChange", n -> portal(n).put("planChange", "sim")),
                 Map.entry("settings.onlineMethods", n -> ((ObjectNode) n.path("settings")).remove("onlineMethods")),
-                Map.entry("settings.onlineMethods", n -> online(n).put("pix", false).put("creditCard", false).put("debitCard", false).put("bankSlip", false).put("automaticDebit", true)),
+                Map.entry("settings.onlineMethods", n -> online(n).put("pix", false).put("creditCard", false).put("debitCard", false).put("bankSlip", false)),
                 Map.entry("settings.onlineMethods.pix", n -> online(n).put("pix", "sim")),
                 Map.entry("settings.onlineMethods.bankSlip", n -> online(n).remove("bankSlip")),
                 Map.entry("settings.pixKeyFallbackEnabled", n -> ((ObjectNode) n.path("settings")).put("pixKeyFallbackEnabled", 1)),
@@ -250,7 +250,7 @@ class UnitSettingsIT extends UnitBase {
     void onlineMethodSwitches() throws Exception {
         var a = tenant();
         var first = get(a, a.unitId(), coordinator(a)).path("settings");
-        assertThat(first.path("onlineMethods")).isEqualTo(json.readTree("{\"pix\":true,\"creditCard\":true,\"debitCard\":true,\"bankSlip\":true,\"automaticDebit\":true}"));
+        assertThat(first.path("onlineMethods")).isEqualTo(json.readTree("{\"pix\":true,\"creditCard\":true,\"debitCard\":true,\"bankSlip\":true}"));
         assertThat(first.path("pixKeyFallbackEnabled").asBoolean()).isTrue();
         assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
         int audits = audit(a, "unit.update").size();
@@ -260,7 +260,7 @@ class UnitSettingsIT extends UnitBase {
         var response = call(put(a.unitId(), body), coordinator(a)).getResponse();
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
         var s = get(a, a.unitId(), coordinator(a)).path("settings");
-        assertThat(s.path("onlineMethods")).isEqualTo(json.readTree("{\"pix\":true,\"creditCard\":true,\"debitCard\":true,\"bankSlip\":false,\"automaticDebit\":true}"));
+        assertThat(s.path("onlineMethods")).isEqualTo(json.readTree("{\"pix\":true,\"creditCard\":true,\"debitCard\":true,\"bankSlip\":false}"));
         assertThat(s.path("pixKeyFallbackEnabled").asBoolean()).isFalse();
         assertThat(audit(a, "unit.update")).hasSize(audits + 1);
         var row = adminJdbc().queryForMap("select before_data::text as was, after_data::text as now from audit_log "

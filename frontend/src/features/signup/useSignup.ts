@@ -1,3 +1,5 @@
+import type { PaymentOutcome } from "@/features/portal/usePaymentReturn";
+import type { PendingBoleto } from "@/features/portal/usePortalPayment";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 
@@ -101,32 +103,32 @@ export function useSignupEmailStatus(signupId: string) {
 }
 
 // RF-CAD-03: primeira fatura, aceite e pagamento do cadastro. Só o servidor calcula o valor; a chave de idempotência nasce a cada tentativa.
-export type PayMethod = "CREDIT_CARD" | "PIX" | "BOLETO";
-
 export interface FirstInvoice {
-  /** AWAITING: falta pagar; PENDING: Pix ou boleto esperando o provedor; ACTIVE: a organização já foi criada. */
+  /** AWAITING: falta pagar; PENDING: link em aberto ou boleto a vencer; ACTIVE: a organização já foi criada. */
   state: "AWAITING" | "PENDING" | "ACTIVE";
   baseCents: number;
   discount: { kind: "PERCENT" | "FIXED"; value: number; cyclesTotal: number | null; cents: number } | null;
   totalCents: number;
-  methods: PayMethod[];
   documents: { kind: "TERMS" | "DPA" | "PRIVACY"; version: number }[];
-  pixCode: string | null;
+  /** O que a volta da página mostra; nulo antes da primeira tentativa. */
+  result: PaymentOutcome | null;
+  checkoutUrl: string | null;
+  boleto: PendingBoleto | null;
 }
 
 export interface PaymentResult {
   status: "PAID" | "PENDING" | "REFUSED";
-  pixCode: string | null;
+  checkoutUrl: string | null;
 }
 
-export type PaymentBody = { accepted: Record<"TERMS" | "DPA" | "PRIVACY", boolean>; method?: PayMethod; cardToken?: string; renewAutomatically?: boolean };
+export type PaymentBody = { accepted: Record<"TERMS" | "DPA" | "PRIVACY", boolean> };
 
 export const payFirstInvoice = (signupId: string, body: PaymentBody, key: string) =>
   api<PaymentResult>(`/public/signup/${signupId}/payment`, { method: "POST", body, headers: { "Idempotency-Key": key } });
 
 export const FIRST_INVOICE_POLL_MS = 5000;
 
-/** A fatura do cadastro; com Pix ou boleto pendente consulta a cada poucos segundos (D8), e `refresh` consulta na hora. */
+/** A fatura do cadastro; com pagamento pendente consulta a cada poucos segundos (D8), e `refresh` consulta na hora. */
 export function useFirstInvoice(signupId: string) {
   const [state, setState] = useState<{ status: "loading" | "error" | "gone" | "emailPending" | "ready"; data?: FirstInvoice }>({ status: "loading" });
   const pending = state.data?.state === "PENDING";

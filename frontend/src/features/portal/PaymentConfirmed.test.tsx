@@ -10,8 +10,10 @@ const approved = (over: Partial<PaymentStarted> = {}): PaymentStarted => ({
   status: "APPROVED",
   method: "CREDIT_CARD",
   amountCents: 30000,
-  pixCode: null,
+  result: "PAID",
+  checkoutUrl: null,
   expiresAt: null,
+  boleto: null,
   paidAt: "2026-12-08T12:05:00Z",
   timezone: "America/Manaus",
   receipts: [
@@ -27,7 +29,7 @@ const view = (started: PaymentStarted) =>
     </ThemeProvider>,
   );
 
-// RF-PAG-06 (issue 102): passo "Pagamento confirmado" do Pix e do cartão.
+// RF-PAG-06 (issue 102): "Pagamento confirmado".
 describe("PaymentConfirmed (RF-PAG-06)", () => {
   it("CA9: valor, meio, data e hora no fuso recebido, as referências e um link de recibo por cobrança, sem taxa, WhatsApp, boleto nem débito automático", () => {
     view(approved());

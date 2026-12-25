@@ -51,7 +51,7 @@ const detail = (id: string, name: string): UnitDetail => ({
     paymentAccount: "NOT_CONNECTED",
     paymentAccountAt: null,
     paymentAccountBy: null,
-    onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true },
+    onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true },
     pixKeyFallbackEnabled: true,
     reminders: {
       before: { enabled: true, days: 3 },
@@ -213,7 +213,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(data).toMatchObject({ name: "Unidade A", phone: "21999998888", cnpj: null, latitude: null });
     expect(settings.dueDay).toBe(20);
     expect(settings).toMatchObject({ enrollmentFeeEnabled: true, enrollmentFeeCents: 15000, trialLinkEnabled: true, selfRegistrationLinkEnabled: true, directoryEnabled: false, trialLimit: 2 });
-    expect(settings.onlineMethods).toMatchObject({ automaticDebit: true });
+    expect(settings.onlineMethods).toMatchObject({ bankSlip: true });
     expect(settings.reminders).toEqual({
       before: { enabled: true, days: 3 },
       due: { enabled: true },

@@ -51,7 +51,7 @@ export interface UnitSettingsData {
   trialLinkEnabled: boolean;
   selfRegistrationLinkEnabled: boolean;
   portalRequests: Record<PortalRequestKey, boolean>;
-  onlineMethods: Record<OnlineKey | "automaticDebit", boolean>;
+  onlineMethods: Record<OnlineKey, boolean>;
   /** RN-PAG-17a: aceitar Pix na chave quando o pagamento online estiver fora. */
   pixKeyFallbackEnabled: boolean;
 }

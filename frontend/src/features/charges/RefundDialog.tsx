@@ -20,10 +20,7 @@ import { useReference } from "./ChargeCards";
 import type { ChargeDetail } from "./types";
 import { refundCharge } from "./useChargeActions";
 
-// Meios que passam pelo provedor: o estorno é devolvido por ele (RN-PAG-14); os demais só são registrados (RN-PAG-15).
-const ONLINE = ["PIX_MP", "CREDIT_CARD", "DEBIT_CARD", "BOLETO"];
-
-// RF-PAG-08: estorno total ou parcial do pagamento confirmado da cobrança paga, com motivo. O servidor confere o líquido sob trava.
+// RF-PAG-08: estorno total ou parcial de pagamento de fora (RN-PAG-15; o online não tem estorno aqui), com motivo. O servidor confere o líquido sob trava.
 export function RefundDialog({
   detail,
   onClose,
@@ -178,7 +175,7 @@ export function RefundDialog({
           <p className="text-xs text-danger-foreground">{err.fields.kind}</p>
         )}
         <Banner tone="info">
-          {t(ONLINE.includes(payment.method) ? `${k}online` : `${k}manual`)}
+          {t(`${k}manual`)}
         </Banner>
         <ReasonSelect
           context="REFUND"

@@ -211,24 +211,10 @@
         "PRIVACY": "Li e aceito a política de privacidade"
       },
       "acceptMissing": "Marque os três aceites para continuar.",
-      "method": "Forma de Pagamento",
-      "methods": {
-        "CREDIT_CARD": "Cartão",
-        "PIX": "Pix",
-        "BOLETO": "Boleto"
-      },
-      "keepCard": "Guardar o cartão para renovar a assinatura sozinha",
-      "cardPay": "Pagar {{value}} e Ativar",
-      "generate": "Gerar {{method}}",
       "activate": "Ativar Minha Academia",
       "freeText": "Sua primeira fatura está zerada pelo cupom. Aceite os documentos para ativar a academia, sem pagamento.",
-      "refused": "O cartão foi recusado e nada foi cobrado. Confira os dados ou use outro cartão.",
       "unavailable": "O pagamento está indisponível agora. Nada foi cobrado. Tente de novo em alguns minutos.",
       "generic": "Não foi possível pagar. Nada foi cobrado. Tente de novo.",
-      "pendingTitle": "Aguardando o Pagamento",
-      "pendingText": "Assim que o pagamento for confirmado, sua academia é ativada. Esta tela continua sozinha.",
-      "pixCode": "Código Pix",
-      "alreadyPaid": "Já Paguei",
       "activeTitle": "Sua Academia Está Ativa",
       "activeText": "Pagamento confirmado. Entre com o e-mail e a senha que você cadastrou para configurar a sua academia.",
       "enter": "Entrar",
@@ -237,7 +223,17 @@
       "restart": "Recomeçar o Cadastro",
       "emailTitle": "Confirme o E-mail Primeiro",
       "emailText": "Abra o link que enviamos ao seu e-mail para continuar o cadastro.",
-      "back": "Voltar ao Cadastro"
+      "back": "Voltar ao Cadastro",
+      "pay": "Pagar {{value}}",
+      "processor": "Você escolhe o meio de pagamento na página do Mercado Pago.",
+      "confirmingTitle": "Confirmando o pagamento",
+      "confirmingText": "Esta tela confirma sozinha quando o provedor responder.",
+      "waitingTitle": "Ainda não confirmado",
+      "waitingText": "Assim que o pagamento for confirmado, sua academia é ativada. Esta tela continua sozinha.",
+      "failedTitle": "Não concluído",
+      "failedText": "O pagamento não foi concluído. Nada foi criado.",
+      "tryAgain": "Tentar de novo",
+      "payAgain": "Voltar ao pagamento"
     }
   },
   "auth": {
@@ -1231,7 +1227,8 @@
         "financial": "Financeiro",
         "graduations": "Graduações",
         "guardians": "Responsáveis",
-        "history": "Histórico", "emails": "Envios"
+        "history": "Histórico",
+        "emails": "Envios"
       },
       "notFound": "Aluno não encontrado.",
       "notFoundText": "Este aluno não existe ou não está ao seu alcance.",
@@ -3261,7 +3258,8 @@
     "save": "Salvar",
     "saved": "Salvo",
     "saveError": "Não foi possível salvar. Confira os campos e tente de novo.",
-    "teacherText": "O que os Professores desta unidade podem fazer nas turmas deles."
+    "teacherText": "O que os Professores desta unidade podem fazer nas turmas deles.",
+    "onlineHelp": "Os meios ligados aparecem na página do Mercado Pago. O saldo da conta Mercado Pago aparece sempre."
   },
   "settingsIndex": {
     "title": "Configurações",
@@ -4943,7 +4941,8 @@
         "CASH": "Dinheiro",
         "CARD_MACHINE": "Cartão na Maquininha",
         "PIX_KEY": "Pix na Chave",
-        "TRANSFER": "Transferência"
+        "TRANSFER": "Transferência",
+        "MP_BALANCE": "Saldo do Mercado Pago"
       },
       "columns": {
         "method": "Meio",
@@ -5046,7 +5045,6 @@
       "partial": "Parcial",
       "partialText": "Devolve parte do valor; a cobrança continua paga.",
       "amount": "Valor a Devolver",
-      "online": "A devolução sai pelo pagamento online, no mesmo meio que o aluno usou.",
       "manual": "A devolução é feita por você, fora do sistema; o sistema só registra o estorno.",
       "effect": "O Que Acontece",
       "effectTotal": "A cobrança fica Estornada e o recibo nº {{number}} é cancelado.",
@@ -5086,10 +5084,23 @@
     }
   },
   "emails": {
-    "columns": { "recipient": "Destinatário", "subject": "Assunto", "date": "Data", "time": "Hora", "status": "Situação", "read": "Portal" },
-    "status": { "SENT": "Enviado", "NOT_DELIVERED": "Não entregue" },
+    "columns": {
+      "recipient": "Destinatário",
+      "subject": "Assunto",
+      "date": "Data",
+      "time": "Hora",
+      "status": "Situação",
+      "read": "Portal"
+    },
+    "status": {
+      "SENT": "Enviado",
+      "NOT_DELIVERED": "Não entregue"
+    },
     "kindLabel": "Tipo",
-    "kind": { "ANNOUNCEMENT": "Comunicado", "AUTOMATIC": "Automático" },
+    "kind": {
+      "ANNOUNCEMENT": "Comunicado",
+      "AUTOMATIC": "Automático"
+    },
     "emailProblem": "Com problema",
     "read": "Lido no portal",
     "search": "Buscar por e-mail",
@@ -5100,7 +5111,10 @@
   },
   "announcements": {
     "tabsLabel": "Seções de Comunicados",
-    "tabs": { "comunicados": "Comunicados", "envios": "Envios" },
+    "tabs": {
+      "comunicados": "Comunicados",
+      "envios": "Envios"
+    },
     "title": "Comunicados",
     "subtitleUsed": "{{used}} de {{limit}} enviados hoje",
     "limitBanner": "Limite de {{limit}} comunicados hoje. Cancele um agendado de hoje ou envie amanhã.",
@@ -5375,7 +5389,8 @@
       "CASH": "Dinheiro",
       "PIX_KEY": "Pix pela Chave",
       "CARD_MACHINE": "Maquininha de Cartão",
-      "TRANSFER": "Transferência"
+      "TRANSFER": "Transferência",
+      "MP_BALANCE": "Saldo do Mercado Pago"
     },
     "dialog": {
       "title": "Registrar Pagamento",
@@ -5589,28 +5604,9 @@
       "list": "Faturas"
     },
     "pay": {
-      "title": "Pagar Fatura",
-      "total": "Total: {{value}}",
-      "method": "Forma de Pagamento",
-      "methods": {
-        "CREDIT_CARD": "Cartão",
-        "PIX": "Pix",
-        "BOLETO": "Boleto"
-      },
-      "keepCard": "Guardar o cartão para renovar a assinatura sozinha",
-      "generate": "Gerar {{method}}",
       "paid": "Fatura paga. A assinatura segue com o acesso completo.",
-      "pending": "Aguardando confirmação. Assim que o pagamento for confirmado, a fatura passa a paga.",
-      "pixCode": "Código Pix",
-      "copy": "Copiar código",
-      "copied": "Código copiado.",
-      "refused": "O cartão foi recusado e nada foi cobrado. Confira os dados ou use outro cartão.",
-      "tryAgain": "Tentar de novo",
       "unavailable": "O pagamento está indisponível agora. Nada foi cobrado. Tente de novo em alguns minutos.",
-      "generic": "Não foi possível pagar. Nada foi cobrado. Tente de novo.",
-      "done": "Concluir",
-      "cardSubmit": "Pagar com o cartão",
-      "cardPay": "Pagar {{value}}"
+      "generic": "Não foi possível pagar. Nada foi cobrado. Tente de novo."
     },
     "receipt": {
       "title": "Recibo",
@@ -5634,11 +5630,6 @@
       "notInformed": "Não informado"
     },
     "payment": {
-      "methodTitle": "Forma de Pagamento",
-      "cardSaved": "Cartão guardado, renovação automática.",
-      "cardNone": "Sem cartão guardado. A fatura de cada ciclo é paga por você.",
-      "changeCard": "Trocar cartão",
-      "addCard": "Cadastrar cartão",
       "billingTitle": "Dados de Cobrança",
       "holderName": "Titular (Razão Social ou Nome)",
       "holderDocument": "CNPJ ou CPF do Titular",
@@ -5657,14 +5648,6 @@
       "scheduled": "A assinatura funciona até {{date}}; exporte seus dados até {{export}}.",
       "canceled": "A assinatura foi cancelada; exporte seus dados até {{export}}.",
       "closed": "A assinatura está encerrada e o prazo de exportação acabou."
-    },
-    "card": {
-      "title": "Trocar Cartão",
-      "intro": "Os dados do cartão vão direto ao provedor de pagamento. O sistema guarda só a referência e usa o cartão para renovar a assinatura.",
-      "submit": "Guardar Cartão",
-      "saved": "Cartão guardado. A renovação automática está ligada.",
-      "unavailable": "O pagamento está indisponível agora. O cartão não foi trocado. Tente de novo em alguns minutos.",
-      "generic": "Não foi possível trocar o cartão. Nada foi salvo. Tente de novo."
     },
     "cancel": {
       "title": "Cancelar Assinatura",
@@ -6335,18 +6318,15 @@
     "charges": "Cobranças Deste Pagamento",
     "unit": "Unidade {{unit}}",
     "total": "Total a pagar",
-    "method": "Meio de pagamento",
     "methods": {
       "PIX": "Pix",
       "CREDIT_CARD": "Cartão de crédito",
-      "DEBIT_CARD": "Cartão de débito"
+      "DEBIT_CARD": "Cartão de débito",
+      "BOLETO": "Boleto",
+      "MP_BALANCE": "Saldo do Mercado Pago"
     },
-    "processor": "Pagamento processado pelo Mercado Pago",
-    "submit": {
-      "PIX": "Gerar Pix de {{value}}",
-      "CREDIT_CARD": "Pagar {{value}} no cartão",
-      "DEBIT_CARD": "Pagar {{value}} no cartão"
-    },
+    "processor": "Você escolhe o meio de pagamento na página do Mercado Pago.",
+    "submit": "Pagar {{value}}",
     "close": "Fechar",
     "notPayableTitle": "Esta Cobrança Não Está Mais em Aberto",
     "notPayableText": "Ela foi paga ou está em conferência. A lista do Financeiro foi atualizada.",
@@ -6356,54 +6336,10 @@
     "errors": {
       "403": "Você não tem permissão para pagar esta cobrança.",
       "PAYMENT_ACCOUNT_NOT_CONNECTED": "A unidade não está recebendo pagamentos online neste momento. Fale com a academia.",
-      "PAYMENT_METHOD_DISABLED": "Este meio de pagamento foi desligado pela unidade. Escolha outro.",
       "PAYMENT_UNAVAILABLE": "O pagamento online está fora do ar. Tente de novo em alguns minutos.",
-      "generic": "Não foi possível iniciar o pagamento. Nada foi cobrado; tente de novo."
+      "generic": "Não foi possível iniciar o pagamento. Nada foi cobrado; tente de novo.",
+      "PAYMENT_METHOD_DISABLED": "Os meios de pagamento online foram desligados pela unidade. Fale com a academia."
     }
-  },
-  "portalPix": {
-    "title": "Pagar com Pix",
-    "total": "Total a pagar",
-    "qrAlt": "QR Code do Pix de {{value}}",
-    "code": "Código Pix copia e cola",
-    "copy": "Copiar código",
-    "copied": "Código copiado",
-    "copyFailed": "Não foi possível copiar. Selecione o código e copie.",
-    "validFor": "Vale por {{time}}",
-    "autoConfirm": "Esta tela confirma sozinha quando o pagamento chegar.",
-    "expired": "Este Pix expirou. Gere um novo para pagar.",
-    "refused": "O pagamento não foi aprovado. Nada foi cobrado.",
-    "renew": "Gerar novo",
-    "otherWay": "Pagar de outro jeito",
-    "close": "Fechar"
-  },
-  "portalCardPayment": {
-    "title": "Pagar com Cartão",
-    "total": "Total a pagar",
-    "number": "Número do cartão",
-    "name": "Nome impresso no cartão",
-    "expiry": "Validade (MM/AA)",
-    "cvc": "Código de segurança",
-    "errors": {
-      "number": "Digite de 13 a 19 números.",
-      "name": "Digite o nome impresso no cartão.",
-      "expiry": "Digite a validade no formato MM/AA.",
-      "expired": "Este cartão está vencido.",
-      "cvc": "Digite 3 ou 4 números."
-    },
-    "back": "Voltar",
-    "pay": "Pagar {{value}}",
-    "confirmingTitle": "Confirmando o Pagamento",
-    "confirmingText": "Esta tela confirma sozinha quando o banco responder.",
-    "refusedTitle": "Cartão Recusado",
-    "stillOpen_one": "Nada foi cobrado. A mensalidade continua em aberto.",
-    "stillOpen_other": "Nada foi cobrado. As mensalidades continuam em aberto.",
-    "refusedText": "O banco do cartão final {{last4}} não autorizou. Você pode tentar outro cartão ou pagar com Pix na hora.",
-    "refusedTextNoPix": "O banco do cartão final {{last4}} não autorizou. Você pode tentar outro cartão.",
-    "later": "Pagar depois",
-    "payPix": "Pagar com Pix",
-    "tryAnother": "Tentar outro cartão",
-    "close": "Fechar"
   },
   "portalPaymentConfirmed": {
     "title": "Pagamento Confirmado",
@@ -6980,5 +6916,22 @@
       "preferences": "Preferências de E-mail"
     },
     "reducedNote": "Treinos, plano, graduação e pedidos voltam a aparecer quando uma modalidade estiver ativa de novo."
+  },
+  "boleto": {
+    "pending": "Boleto gerado, aguardando confirmação. Vence em {{date}}.",
+    "payAgain": "Há um boleto aguardando confirmação, com vencimento em {{date}}. Não pague duas vezes.",
+    "open": "Abrir boleto"
+  },
+  "paymentReturn": {
+    "title": "Pagamento",
+    "confirming": "Confirmando o pagamento",
+    "confirmingText": "Esta tela confirma sozinha quando o provedor responder.",
+    "waitingTitle": "Ainda não confirmado",
+    "waitingText": "O pagamento ainda não foi confirmado. Assim que for, a situação muda sozinha; você pode fechar esta janela.",
+    "failedTitle": "Não concluído",
+    "failedText": "O pagamento não foi concluído. Nada foi baixado.",
+    "tryAgain": "Tentar de novo",
+    "close": "Fechar",
+    "notFound": "Pagamento não encontrado"
   }
 }

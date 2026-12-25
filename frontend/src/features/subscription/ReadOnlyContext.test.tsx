@@ -11,7 +11,7 @@ import type { SubscriptionStatus, SubscriptionView } from "./useSubscription";
 // RF-ASS-05 / RN-ASS-09: o botão que escreve avisa antes do clique; a barreira segue sendo o servidor.
 const reason = "Assinatura em somente leitura: pague a fatura para voltar a cadastrar e alterar.";
 const as = (status: SubscriptionStatus): SubscriptionView => ({ ...view, status, notice: status });
-const admin = (status: SubscriptionStatus): SubscriptionView => ({ ...as(status), billing: null, card: null, seatList: null });
+const admin = (status: SubscriptionStatus): SubscriptionView => ({ ...as(status), billing: null, seatList: null });
 const newCharge = () => screen.findByRole("button", { name: "Nova cobrança" });
 
 describe("Somente leitura (RF-ASS-05)", () => {
@@ -61,7 +61,7 @@ describe("Somente leitura (RF-ASS-05)", () => {
       http.get("/api/v1/subscription", () => HttpResponse.json(current)),
       http.post("/api/v1/subscription/invoices/i3/payments", () => {
         current = as("ACTIVE");
-        return HttpResponse.json({ status: "PAID", pixCode: null });
+        return HttpResponse.json({ status: "PAID" });
       }),
     );
     const button = await newCharge();
@@ -79,9 +79,9 @@ describe("Somente leitura (RF-ASS-05)", () => {
     expect(await newCharge()).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("R2/CA3: a tela Assinatura não é barrada (pagar e trocar cartão seguem ativos)", async () => {
+  it("R2/CA3: a tela Assinatura não é barrada (os dados de cobrança e o cancelamento seguem ativos)", async () => {
     setup("COORDINATOR", "/configuracoes/assinatura?aba=pagamento", { view: as("READ_ONLY") });
-    const change = await screen.findByRole("button", { name: /Trocar cartão|Cadastrar cartão/ });
+    const change = await screen.findByRole("button", { name: "Cancelar Assinatura" });
     await new Promise((r) => setTimeout(r, 50));
     expect(change).not.toHaveAttribute("aria-disabled");
   });

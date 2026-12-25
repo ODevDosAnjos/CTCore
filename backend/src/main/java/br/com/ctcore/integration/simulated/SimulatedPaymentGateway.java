@@ -21,7 +21,6 @@ import java.util.UUID;
 public class SimulatedPaymentGateway implements PaymentGateway {
 
     private final Map<String, PaymentCharge> byId = new HashMap<>();
-    private final Map<String, String> idByKey = new HashMap<>();
     private final Map<String, Long> refundedById = new HashMap<>();
     private final Map<String, String> refundIdByKey = new HashMap<>();
     private final Map<String, Link> linkById = new HashMap<>();
@@ -102,7 +101,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         if (outcome != PaymentStatus.APPROVED && outcome != PaymentStatus.REFUSED && outcome != PaymentStatus.PENDING) throw new IllegalArgumentException("invalid outcome");
         String id = UUID.randomUUID().toString();
         boolean boleto = method == PaymentMethod.BOLETO;
-        PaymentCharge c = new PaymentCharge(id, link.amountCents, outcome, null, link.reference, method, 0, boleto ? boletoDueOn() : null,
+        PaymentCharge c = new PaymentCharge(id, link.amountCents, outcome, link.reference, method, 0, boleto ? boletoDueOn() : null,
                 boleto ? "/simulador/pagamento/" + checkoutId + "?boleto=" + id : null);
         byId.put(id, c);
         paymentIdsByReference.computeIfAbsent(link.reference, r -> new ArrayList<>()).add(id);
@@ -129,34 +128,6 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         return link;
     }
 
-    @Override
-    public synchronized PaymentCharge createCharge(String idempotencyKey, long amountCents, PaymentMethod method, String cardToken) {
-        if (idempotencyKey == null || idempotencyKey.isBlank()) throw new IllegalArgumentException("idempotencyKey is required");
-        if (method == null) throw new IllegalArgumentException("method is required");
-        if (amountCents <= 0) throw new IllegalArgumentException("amountCents must be positive");
-        String existing = idByKey.get(idempotencyKey);
-        if (existing != null) {
-            PaymentCharge c = byId.get(existing);
-            if (c.amountCents() != amountCents) throw new IllegalArgumentException("idempotency key reused with another amount");
-            return c;
-        }
-        String id = UUID.randomUUID().toString();
-        // issue 99 (D6): lê como QR Code, mas não é um Pix válido em banco nenhum, de propósito; não leva o id do provedor, que não sai para o portal.
-        PaymentCharge c = new PaymentCharge(id, amountCents, cardStatus(method, cardToken), method == PaymentMethod.PIX ? "SIMULADOR-PIX-" + UUID.randomUUID() : null);
-        byId.put(c.id(), c);
-        idByKey.put(idempotencyKey, c.id());
-        return c;
-    }
-
-    /**
-     * Issue 100 (D2): cartão com código responde na hora; o do formulário simulado ({@code sim-card-<4 últimos>-<uuid>}) de final 0002 é recusado, como o
-     * cartão de teste. Sem código (ou no Pix), fica pendente.
-     */
-    private static PaymentStatus cardStatus(PaymentMethod method, String cardToken) {
-        if (cardToken == null || (method != PaymentMethod.CREDIT_CARD && method != PaymentMethod.DEBIT_CARD)) return PaymentStatus.PENDING;
-        return cardToken.matches("sim-(card|saved)-0002-.*") ? PaymentStatus.REFUSED : PaymentStatus.APPROVED;
-    }
-
     @Override public PaymentCharge approve(String id) { return move(id, PaymentStatus.PENDING, PaymentStatus.APPROVED); }
     @Override public PaymentCharge refuse(String id) { return move(id, PaymentStatus.PENDING, PaymentStatus.REFUSED); }
     @Override public PaymentCharge expire(String id) { return move(id, PaymentStatus.PENDING, PaymentStatus.EXPIRED); }
@@ -168,8 +139,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         return move(id, PaymentStatus.DISPUTED, payerWins ? PaymentStatus.CHARGED_BACK : PaymentStatus.APPROVED);
     }
 
-    /** Issue 104 (D9): estorno parcial e idempotente pela chave; REFUNDED só quando o devolvido soma o valor. */
-    @Override
+    /** Estorno parcial feito no provedor (controle do simulador, RN-PAG-14); idempotente pela chave; REFUNDED só quando o devolvido soma o valor. */
     public synchronized PaymentCharge refund(String id, long amountCents, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) throw new IllegalArgumentException("idempotencyKey is required");
         PaymentCharge c = get(id);
@@ -197,14 +167,6 @@ public class SimulatedPaymentGateway implements PaymentGateway {
 
     @Override
     public synchronized PaymentCharge resendNotice(String id) { return get(id); }
-
-    /** Issue 127: a referência do cartão guardado ({@code sim-saved-<4 últimos>-<uuid>}) é cobrada como cartão aprovado, salvo o de final 0002. */
-    @Override
-    public String saveCard(String cardToken) {
-        if (cardToken == null || cardToken.isBlank()) throw new IllegalArgumentException("cardToken is required");
-        String last4 = cardToken.matches("sim-card-\\d{4}-.*") ? cardToken.substring(9, 13) : "0000";
-        return "sim-saved-" + last4 + "-" + UUID.randomUUID();
-    }
 
     @Override
     public String connectAccount(UUID unitId) {

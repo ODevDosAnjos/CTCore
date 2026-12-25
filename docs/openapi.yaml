@@ -7675,7 +7675,6 @@ components:
             properties:
               kind: { type: string, enum: [TERMS, DPA, PRIVACY] }
               version: { type: integer }
-        pixCode: { type: string, nullable: true, description: "Código copia e cola do Pix pendente." }
     SignupPaymentRequest:
       type: object
       required: [accepted]
@@ -8960,14 +8959,13 @@ components:
         paymentAccountBy: { type: string, nullable: true, description: Nome de quem conectou (só conectada). }
     OnlineMethodSwitches:
       type: object
-      description: 'RN-PAG-04a: meios online ligados na unidade (padrão: todos). No PUT as cinco são obrigatórias e booleanas, e ao menos uma além de `automaticDebit` fica ligada; senão 400 em `settings.onlineMethods` ou `settings.onlineMethods.<chave>`.'
-      required: [pix, creditCard, debitCard, bankSlip, automaticDebit]
+      description: 'RN-PAG-04a: meios online ligados na unidade (padrão: todos). No PUT as quatro são obrigatórias e booleanas, e ao menos uma fica ligada; senão 400 em `settings.onlineMethods` ou `settings.onlineMethods.<chave>`.'
+      required: [pix, creditCard, debitCard, bankSlip]
       properties:
         pix: { type: boolean }
         creditCard: { type: boolean }
         debitCard: { type: boolean }
         bankSlip: { type: boolean }
-        automaticDebit: { type: boolean }
     TeacherPermissions:
       type: object
       required: [agendaEdit, studentContacts, trialClasses, studentRecord]

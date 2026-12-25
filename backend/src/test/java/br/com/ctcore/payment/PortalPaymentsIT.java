@@ -79,10 +79,6 @@ class PortalPaymentsIT extends PortalPaymentBase {
         Mockito.doReturn(false).when(gateway).isEnabled();
         assertOffline(f, q, 503, "PAYMENT_UNAVAILABLE");
         Mockito.reset(gateway);
-
-        adminJdbc().update("update unit_settings set online_pix_enabled = false, online_credit_card_enabled = false, online_debit_card_enabled = false, "
-                + "online_bank_slip_enabled = false, online_automatic_debit_enabled = true where unit_id = ?", f.t().unitId());
-        assertOffline(f, q, 422, "PAYMENT_METHOD_DISABLED");
         noAttempt();
     }
 

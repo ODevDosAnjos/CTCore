@@ -9,7 +9,7 @@ import { setup, view } from "./testSetup";
 import type { SubscriptionStatus, SubscriptionView } from "./useSubscription";
 
 const admin = (status: SubscriptionStatus): SubscriptionView => ({
-  status, notice: status, cycleStart: null, cycleEnd: null, seatsNow: null, seatsPeak: null, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: null, exportDays: null, billing: null, card: null,
+  status, notice: status, cycleStart: null, cycleEnd: null, seatsNow: null, seatsPeak: null, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: null, exportDays: null, billing: null,
 });
 const as = (status: SubscriptionStatus): SubscriptionView => ({ ...view, status, notice: status });
 const banner = () => screen.findByRole("region", { name: "Aviso da assinatura" });
@@ -65,23 +65,17 @@ describe("SubscriptionBanner (RF-ASS-04)", () => {
     expect(await banner()).toBeInTheDocument();
   });
 
-  it("CA6: pagar a fatura tira a faixa sem recarregar", async () => {
+  it("CA6: a volta do pagamento confirmado tira a faixa sem recarregar", async () => {
     let status: SubscriptionStatus = "OVERDUE";
-    const user = userEvent.setup();
-    setup("COORDINATOR", "/configuracoes/assinatura?aba=faturas");
+    setup("COORDINATOR", "/configuracoes/assinatura?aba=faturas&pagamento=t1");
     server.use(
       http.get("/api/v1/subscription", () => HttpResponse.json(as(status))),
-      http.post("/api/v1/subscription/invoices/:id/payments", () => {
+      http.get("/api/v1/subscription/payments/t1", () => {
         status = "ACTIVE";
-        return HttpResponse.json({ status: "PAID", pixCode: null });
+        return HttpResponse.json({ status: "APPROVED", result: "PAID", boleto: null, checkoutUrl: null, expiresAt: null });
       }),
     );
-    await user.click(await screen.findByRole("button", { name: /Pagar a fatura/ }));
-    await user.type(screen.getByLabelText(/Número do cartão/), "4242424242424242");
-    await user.type(screen.getByLabelText(/Nome impresso/), "Fulano de Tal");
-    await user.type(screen.getByLabelText(/Validade/), "12/99");
-    await user.type(screen.getByLabelText(/Código de segurança/), "123");
-    await user.click(screen.getByRole("button", { name: /Pagar R\$/ }));
+    await screen.findByText(/Fatura paga/);
     await waitFor(() => expect(none()).not.toBeInTheDocument());
   });
 

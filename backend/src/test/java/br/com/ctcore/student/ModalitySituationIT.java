@@ -137,7 +137,7 @@ class ModalitySituationIT extends SituationBase {
         adminJdbc().update("update charge set status = 'OPEN' where id = ?", late);
 
         UUID attempt = UUID.randomUUID();
-        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, pix_code, expires_at) values (?, ?, ?, 'PIX', 100, 'p-109', 'code', now())",
+        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, expires_at) values (?, ?, ?, 'PIX', 100, 'p-109', now())",
                 attempt, t.orgId(), t.unitId());
         adminJdbc().update("insert into payment_attempt_charge (organization_id, attempt_id, charge_id, amount_cents) values (?, ?, ?, 100)", t.orgId(), attempt, late);
         adminJdbc().update("insert into payment_duplicate (id, organization_id, charge_id, attempt_id, unit_id, amount_cents, method, provider_id, kind) "

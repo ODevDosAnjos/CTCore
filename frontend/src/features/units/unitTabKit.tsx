@@ -50,7 +50,7 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
     selfRegistrationLinkEnabled: true,
     trialLimit: 2,
     portalRequests: { classChange: true, newModality: true, planChange: true },
-    onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true, automaticDebit: true },
+    onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true },
     pixKeyFallbackEnabled: true,
     ...settings,
   },

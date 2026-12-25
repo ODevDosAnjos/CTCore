@@ -162,13 +162,13 @@ Etapa 3: simulador
 
 Etapa 4: telas
 
-- [ ] T6: portal (janela Pagar, retorno, aviso de boleto), MSW e i18n — cobre CA11, CA12, CA19 — prova: `cd frontend && npx vitest run src/features/portal src/mocks/portal-payment.msw.test.ts`
-- [ ] T7: assinatura e cadastro — cobre CA11, CA19 — prova: `cd frontend && npx vitest run src/features/subscription src/features/signup src/mocks/subscription.msw.test.ts src/mocks/signup.msw.test.ts`
-- [ ] T8: unidade sem débito automático, cobranças sem estorno online e meio saldo (servidor e front) — cobre CA4, CA14 — prova: IT `UnitSettings*IT` e `cd frontend && npx vitest run src/features/units/UnitPaymentsTab.test.tsx src/features/charges`
+- [x] T6: portal (janela Pagar, retorno, aviso de boleto), MSW e i18n — cobre CA11, CA12, CA19 — prova: `cd frontend && npx vitest run src/features/portal src/mocks/portal-payment.msw.test.ts`
+- [x] T7: assinatura e cadastro — cobre CA11, CA19 — prova: `cd frontend && npx vitest run src/features/subscription src/features/signup src/mocks/subscription.msw.test.ts src/mocks/signup.msw.test.ts`
+- [x] T8: unidade sem débito automático, cobranças sem estorno online e meio saldo (servidor e front) — cobre CA4, CA14 — prova: IT `UnitSettings*IT` e `cd frontend && npx vitest run src/features/units/UnitPaymentsTab.test.tsx src/features/charges`
 
 Etapa 5: remoção, documentos e jornada
 
-- [ ] T9: apagar o cartão e o Pix antigo (código, colunas na migração, contrato, MSW, textos), ajustar seeds — cobre CA17, CA22 — prova: busca do CA17 sem resultado; IT `SeedDataIT,CheckoutMigrationIT`; `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`
+- [x] T9: apagar o cartão e o Pix antigo (código, colunas na migração, contrato, MSW, textos), ajustar seeds — cobre CA17, CA22 — prova: busca do CA17 sem resultado; IT `SeedDataIT,CheckoutMigrationIT`; `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`
 - [ ] T10: especificação (`00`, `10`, `11`, `16`, `18`, `98` e onde mais citar cartão, QR do Pix, débito automático ou estorno online) e decisão 84 em `docs/auditoria/decisoes-canvas.md` — cobre CA22 — prova: busca por "cardToken|débito automático|Trocar cartão" em `docs/especificacao` só com texto de retirada
 - [ ] T11: e2e de jornada dos três pagamentos (ida e volta pelo simulador, `@critical`, dentro da moldura no portal e na assinatura), casos visuais novos e referências das telas listadas — cobre CA19 e o "Pronto quando" — prova: `cd frontend && npm run e2e:full -- pagamento assinatura cadastro-pagamento` e `npm run test:visual:docker -- --update-snapshots -g "<casos listados>" --workers=2`
 
@@ -233,3 +233,14 @@ Desvios:
 - O MSW da página tem um link próprio (`demo`); ligar os links dos mocks do portal, da assinatura e do cadastro a ele fica nas T6 e T7.
 - `src/mocks/msw.test.ts` está vermelho desde a Etapa 2 e não estava registrado: o MSW ainda tem `PUT /subscription/card`, que saiu do contrato (some na T7).
 - A dev ganhou `V125__platform_modality_catalog.sql` (#139): ao trazer a base, `V125__checkout_pro.sql` vira o próximo número livre.
+
+### Etapa 4
+
+- T6 — arquivos: `lib/checkout.ts`, `features/portal/{PaymentDialog,PaymentReturn,BoletoNotice,PaymentConfirmed,PortalFinancePage,PortalChargeCard,PortalOpenCharges}.tsx`, `features/portal/{usePaymentReturn,usePortalPayment,usePortalFinance}.ts`, `mocks/{handlers,simulator}.ts`, `i18n/pt-BR.json`; saem `PixPayment`, `CardPayment` e `CardForm` — prova: `npx vitest run src/features/portal src/mocks/portal-payment.msw.test.ts` (junto com a de T7) → 38 arquivos, 393 testes passaram.
+- T7 — arquivos: `features/subscription/{InvoicesTab,PaymentTab}.tsx`, `useSubscription.ts`, `features/signup/{AcceptPaymentPage.tsx,useSignup.ts}`, `mocks/{handlers,signup}.ts`; saem `ChangeCardDialog` e `PayInvoiceDialog` — prova: `npx vitest run src/features/subscription src/features/signup src/mocks/{subscription,signup}.msw.test.ts` → passou (na mesma execução da T6).
+- T8 — arquivos: `organization/{UnitSettings,UnitUpdate}.java`, `features/units/{UnitPaymentsTab,unitTabKit}.tsx`, `{unitDraft,useUnitSettings}.ts`, `features/charges/{RefundDialog.tsx,receiptRows.ts,types.ts}`, contrato, MSW e textos — prova: `npx vitest run src/features/units src/features/charges src/mocks/unit-settings.msw.test.ts src/features/students/enrollment-wizard` → 433 de 433; IT `UnitSettings*IT` na execução da T9.
+- T9 — arquivos: porta, simulador, `IntegrationConfig`, `PaymentCharge`, `V126__checkout_pro.sql` (renumerada: a dev usa a V125; sai `pix_code`, `card_reference`, `renew_automatically` e `online_automatic_debit_enabled`), `infra/seed/41-checkout.sql` (novo), seed 28 e testes — prova: `-Dit.test=UnitSettings*IT,SeedDataIT,CheckoutMigrationIT,Payment*IT,...` → 131 testes, 2 erros (testes que desligavam todos os meios), corrigidos, e `PaymentAttemptsIT,PortalPaymentsIT` → 16 de 16; `SimulatedPaymentGatewayTest,IntegrationWiringTest,UnitUpdateValidationTest,OpenApiContractTest,ContractRoutesTest,SimulatorControllerTest` → 47 de 47; `numeracao.sh` → passou; busca do CA17 → só a lista de sanitização de `AuditSanitizer` e os specs e2e e visual, que mudam na T11; `npm run lint` e `npm run typecheck` → passaram.
+
+Desvios:
+- Com o débito automático fora, o banco exige um dos quatro meios ligado: não dá mais para chegar a `PAYMENT_METHOD_DISABLED`. A conferência segue no código como defesa; saíram os trechos de teste que desligavam todos os meios.
+

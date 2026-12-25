@@ -62,14 +62,12 @@ public record UnitUpdate(String name, String postalCode, String address, String 
     }
 
     /** RN-PAG-04a: meio online ligado na unidade; ao menos um fica ligado. Mesmo molde de {@link PortalRequestSwitches}. */
-    public record OnlineMethodSwitches(Object pix, Object creditCard, Object debitCard, Object bankSlip, Object automaticDebit) {
+    public record OnlineMethodSwitches(Object pix, Object creditCard, Object debitCard, Object bankSlip) {
         private static OnlineMethodSwitches validated(OnlineMethodSwitches o) {
             String path = "settings.onlineMethods";
             required(path, o);
             var checked = new OnlineMethodSwitches(PortalRequestSwitches.bool(path + ".pix", o.pix()), PortalRequestSwitches.bool(path + ".creditCard", o.creditCard()),
-                    PortalRequestSwitches.bool(path + ".debitCard", o.debitCard()), PortalRequestSwitches.bool(path + ".bankSlip", o.bankSlip()),
-                    PortalRequestSwitches.bool(path + ".automaticDebit", o.automaticDebit()));
-            // #921 (D4): o débito automático não aparece na tela (issue 103), então não conta como meio ligado.
+                    PortalRequestSwitches.bool(path + ".debitCard", o.debitCard()), PortalRequestSwitches.bool(path + ".bankSlip", o.bankSlip()));
             if (java.util.stream.Stream.of(checked.pix(), checked.creditCard(), checked.debitCard(), checked.bankSlip()).noneMatch(Boolean.TRUE::equals)) {
                 throw new ApiValidationException(path, "mantenha ao menos um meio ligado");
             }

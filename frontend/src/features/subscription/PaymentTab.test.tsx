@@ -19,38 +19,6 @@ const record = (method: "put" | "post", path: string, answer: () => Response) =>
     }),
   );
 
-describe("PaymentTab · cartão", () => {
-  it("CA11: troca o cartão mandando só o código de uso único", async () => {
-    const user = userEvent.setup();
-    setup("COORDINATOR", at);
-    record("put", "/subscription/card", () => HttpResponse.json({ saved: true, renewAutomatically: true }));
-    expect(await screen.findByText(/Cartão guardado, renovação automática/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Trocar cartão" }));
-    await user.type(screen.getByLabelText(/Número do cartão/), "4242424242424242");
-    await user.type(screen.getByLabelText(/Nome impresso/), "Fulano de Tal");
-    await user.type(screen.getByLabelText(/Validade/), "12/99");
-    await user.type(screen.getByLabelText(/Código de segurança/), "123");
-    await user.click(screen.getByRole("button", { name: "Guardar Cartão" }));
-    await waitFor(() => expect(calls).toHaveLength(1));
-    expect(Object.keys(calls[0]!.body!)).toEqual(["cardToken"]);
-    expect(String(calls[0]!.body!.cardToken)).toMatch(/^sim-card-4242-/);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  it("CA11: provedor desligado mostra o erro e mantém a janela", async () => {
-    const user = userEvent.setup();
-    setup("COORDINATOR", at, { view: { ...view, card: { saved: false, renewAutomatically: false } } });
-    record("put", "/subscription/card", () => HttpResponse.json({ code: "PAYMENT_UNAVAILABLE" }, { status: 503 }));
-    await user.click(await screen.findByRole("button", { name: "Cadastrar cartão" }));
-    await user.type(screen.getByLabelText(/Número do cartão/), "4242424242424242");
-    await user.type(screen.getByLabelText(/Nome impresso/), "Fulano de Tal");
-    await user.type(screen.getByLabelText(/Validade/), "12/99");
-    await user.type(screen.getByLabelText(/Código de segurança/), "123");
-    await user.click(screen.getByRole("button", { name: "Guardar Cartão" }));
-    expect(await screen.findByText(/pagamento está indisponível/)).toBeInTheDocument();
-  });
-});
-
 describe("PaymentTab · dados de cobrança", () => {
   it("CA12: mostra o titular com máscara e salva só dígitos; vazio limpa", async () => {
     const user = userEvent.setup();
@@ -95,15 +63,6 @@ describe("PaymentTab · caminhos de erro e fechar", () => {
     record("put", "/subscription/billing", () => HttpResponse.json({ code: "INTERNAL" }, { status: 500 }));
     await user.click(await screen.findByRole("button", { name: "Salvar" }));
     expect(await screen.findByText(/Não foi possível salvar/)).toBeInTheDocument();
-  });
-
-  it("Esc fecha a janela do cartão", async () => {
-    const user = userEvent.setup();
-    setup("COORDINATOR", at);
-    await user.click(await screen.findByRole("button", { name: "Trocar cartão" }));
-    await screen.findByRole("dialog");
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it.each([

@@ -70,7 +70,7 @@ abstract class PaymentOnlineBase extends OrganizationBase {
     /** O provedor passa a responder isto pelo pagamento de {@code a}. */
     void says(Paying a, long amountCents, br.com.ctcore.integration.PaymentStatus status) {
         var real = sim().consult(a.providerId());
-        var fake = new br.com.ctcore.integration.PaymentCharge(real.id(), amountCents, status, null, real.reference(), real.method(), 0, real.boletoDueOn(), real.boletoUrl());
+        var fake = new br.com.ctcore.integration.PaymentCharge(real.id(), amountCents, status, real.reference(), real.method(), 0, real.boletoDueOn(), real.boletoUrl());
         org.mockito.Mockito.doReturn(fake).when(gateway).consult(a.providerId());
         org.mockito.Mockito.doReturn(List.of(fake)).when(gateway).paymentsOf(a.id().toString());
     }

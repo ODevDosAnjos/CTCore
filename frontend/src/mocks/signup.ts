@@ -2,6 +2,7 @@ import { HttpResponse } from "msw";
 import { isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
 import { isStrongPassword } from "@/features/auth/PasswordRules";
 import type { Route } from "./handlers";
+import { openSimulatedCheckout } from "./simulator";
 
 // RF-CAD-01: cadastro público da organização. Cenários pelo valor digitado:
 // cupons BEMVINDO10 (válido), FIXO (válido, valor fixo), INATIVO, VENCIDO, ESGOTADO, USADO (ALREADY_USED); outro código é NOT_FOUND.
@@ -124,17 +125,18 @@ signupRoutes.push(
 );
 
 // RF-CAD-03: primeira fatura e pagamento. Cenários pelo id do cadastro: SIGNUP_ID (sem cupom, R$ 150,00), COUPON (cupom de 20% por 3 ciclos), FREE (cupom de 100%),
-// EMAIL_PENDING (409), ERROR (500); qualquer outro id é 404. Cartão de final 0002 é recusado; Pix e boleto ficam pendentes e a consulta ativa a organização depois de
-// `approveAfterPolls` consultas (padrão: 2). O estado vive no módulo; `resetFirstInvoiceMock` volta ao início.
+// EMAIL_PENDING (409), ERROR (500); qualquer outro id é 404. O pagamento leva à página simulada: aprovar ativa a organização, recusar e gerar boleto
+// mudam o resultado da fatura. O estado vive no módulo; `resetFirstInvoiceMock` volta ao início.
 export const FIRST_INVOICE_IDS = {
   coupon: "00000000-0000-0000-0000-0000000005b2",
   free: "00000000-0000-0000-0000-0000000005b3",
   emailPending: "00000000-0000-0000-0000-0000000005b4",
   error: "00000000-0000-0000-0000-0000000005b6",
 };
-export const firstInvoiceMock = { activated: false, pending: false, polls: 0, approveAfterPolls: 2, payments: 0 };
+type Result = "PAID" | "WAITING" | "NOT_COMPLETED" | null;
+export const firstInvoiceMock = { activated: false, payments: 0, result: null as Result, boleto: null as { dueOn: string; url: string } | null };
 export function resetFirstInvoiceMock() {
-  Object.assign(firstInvoiceMock, { activated: false, pending: false, polls: 0, approveAfterPolls: 2, payments: 0 });
+  Object.assign(firstInvoiceMock, { activated: false, payments: 0, result: null, boleto: null });
 }
 
 const BASE = 15000;
@@ -147,7 +149,7 @@ const preview = (id: string) => {
   const discount =
     id === FIRST_INVOICE_IDS.coupon ? { kind: "PERCENT", value: 20, cyclesTotal: 3, cents: 3000 } : id === FIRST_INVOICE_IDS.free ? { kind: "PERCENT", value: 100, cyclesTotal: 1, cents: BASE } : null;
   const total = BASE - (discount?.cents ?? 0);
-  return { baseCents: BASE, discount, totalCents: total, methods: total === 0 ? [] : ["CREDIT_CARD", "PIX", "BOLETO"], documents: DOCUMENTS };
+  return { baseCents: BASE, discount, totalCents: total, documents: DOCUMENTS };
 };
 const reachable = (id: string) => {
   if (id === FIRST_INVOICE_IDS.error) return error(500, "INTERNAL_ERROR");
@@ -164,9 +166,9 @@ signupRoutes.push(
       const id = String(params.signupId);
       const blocked = reachable(id);
       if (blocked) return blocked;
-      if (firstInvoiceMock.pending && ++firstInvoiceMock.polls >= firstInvoiceMock.approveAfterPolls) Object.assign(firstInvoiceMock, { pending: false, activated: true });
-      const state = firstInvoiceMock.activated ? "ACTIVE" : firstInvoiceMock.pending ? "PENDING" : "AWAITING";
-      return HttpResponse.json({ ...preview(id), state, pixCode: state === "PENDING" ? "00020126SIMULADOR-PIX-0001" : null });
+      const pending = firstInvoiceMock.result === "WAITING";
+      const state = firstInvoiceMock.activated ? "ACTIVE" : pending ? "PENDING" : "AWAITING";
+      return HttpResponse.json({ ...preview(id), state, result: firstInvoiceMock.result, checkoutUrl: pending ? "/simulador/pagamento/demo" : null, boleto: firstInvoiceMock.boleto });
     },
   },
   {
@@ -176,24 +178,25 @@ signupRoutes.push(
       const id = String(params.signupId);
       const blocked = reachable(id);
       if (blocked) return blocked;
-      const b = (await request.json().catch(() => ({}))) as { accepted?: Record<string, boolean>; method?: string; cardToken?: string };
+      const b = (await request.json().catch(() => ({}))) as { accepted?: Record<string, boolean> };
       const fields: { field: string; message: string }[] = [];
       if (!request.headers.get("Idempotency-Key")) fields.push({ field: "Idempotency-Key", message: "obrigatório" });
       for (const k of ["TERMS", "DPA", "PRIVACY"]) if (b.accepted?.[k] !== true) fields.push({ field: `accepted.${k}`, message: "obrigatório" });
-      const total = preview(id).totalCents;
-      if (total > 0 && !["CREDIT_CARD", "PIX", "BOLETO"].includes(String(b.method))) fields.push({ field: "method", message: "PIX, BOLETO ou CREDIT_CARD" });
-      if (b.method === "CREDIT_CARD" && !b.cardToken) fields.push({ field: "cardToken", message: "obrigatório no cartão" });
       if (fields.length) return error(400, "VALIDATION_ERROR", fields);
-      if (firstInvoiceMock.activated) return HttpResponse.json({ status: "PAID", pixCode: null });
-      if (firstInvoiceMock.pending) return error(409, "PAYMENT_PENDING");
+      if (firstInvoiceMock.activated) return HttpResponse.json({ status: "PAID", checkoutUrl: null });
       firstInvoiceMock.payments++;
-      if (total === 0 || (b.method === "CREDIT_CARD" && !/^sim-card-0002-/.test(String(b.cardToken)))) {
+      const total = preview(id).totalCents;
+      if (total === 0) {
         firstInvoiceMock.activated = true;
-        return HttpResponse.json({ status: "PAID", pixCode: null });
+        return HttpResponse.json({ status: "PAID", checkoutUrl: null });
       }
-      if (b.method === "CREDIT_CARD") return HttpResponse.json({ status: "REFUSED", pixCode: null });
-      Object.assign(firstInvoiceMock, { pending: true, polls: 0 });
-      return HttpResponse.json({ status: "PENDING", pixCode: b.method === "PIX" ? "00020126SIMULADOR-PIX-0001" : null });
+      firstInvoiceMock.result = "WAITING";
+      openSimulatedCheckout({ amountCents: total, methods: ["PIX", "CREDIT_CARD", "DEBIT_CARD", "BOLETO", "MP_BALANCE"], returnUrl: `/cadastro/aceite/${id}?retorno=` }, (payment) => {
+        if (payment.status === "APPROVED") Object.assign(firstInvoiceMock, { activated: true, result: "PAID", boleto: null });
+        else if (payment.status === "REFUSED") firstInvoiceMock.result = "NOT_COMPLETED";
+        else if (payment.status === "PENDING" && payment.boletoDueOn) Object.assign(firstInvoiceMock, { result: "WAITING", boleto: { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" } });
+      });
+      return HttpResponse.json({ status: "PENDING", checkoutUrl: "/simulador/pagamento/demo" });
     },
   },
 );

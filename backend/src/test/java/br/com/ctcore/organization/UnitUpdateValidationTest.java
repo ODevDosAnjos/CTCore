@@ -28,7 +28,7 @@ class UnitUpdateValidationTest {
 
     private static Settings settings() {
         return new Settings(10, false, 0L, null, four(true, 3, 3, 10), new TeacherPermissions(true, true, true, false),
-                false, true, true, true, 9, 2, ON, new OnlineMethodSwitches(true, true, true, true, true), true);
+                false, true, true, true, 9, 2, ON, new OnlineMethodSwitches(true, true, true, true), true);
     }
 
     private static UnitUpdate valid(UnaryOperator<Settings> change) {
@@ -231,16 +231,16 @@ class UnitUpdateValidationTest {
     @Test
     @DisplayName("RF-PAG-01 CA7 / CA10: cinco chaves por meio e a chave 17a booleanas passam; nenhum meio ligado, valor não booleano ou ausente apontam o campo")
     void onlineMethods() {
-        var oneOn = new OnlineMethodSwitches(false, false, false, true, false);
+        var oneOn = new OnlineMethodSwitches(false, false, false, true);
         assertThat(valid(s -> online(s, oneOn, false)).validated().settings().onlineMethods()).isEqualTo(oneOn);
         assertThat(valid(s -> online(s, oneOn, false)).validated().settings().pixKeyFallbackEnabled()).isEqualTo(false);
-        refuses(valid(s -> online(s, new OnlineMethodSwitches(false, false, false, false, false), true)), "settings.onlineMethods");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(false, false, false, false), true)), "settings.onlineMethods");
         refuses(valid(s -> online(s, null, true)), "settings.onlineMethods");
-        refuses(valid(s -> online(s, new OnlineMethodSwitches(null, true, true, true, true), true)), "settings.onlineMethods.pix");
-        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, "sim", true, true, true), true)), "settings.onlineMethods.creditCard");
-        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, true, 1, true, true), true)), "settings.onlineMethods.debitCard");
-        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, true, true, null, true), true)), "settings.onlineMethods.bankSlip");
-        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, true, true, true, "x"), true)), "settings.onlineMethods.automaticDebit");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(null, true, true, true), true)), "settings.onlineMethods.pix");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, "sim", true, true), true)), "settings.onlineMethods.creditCard");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, true, 1, true), true)), "settings.onlineMethods.debitCard");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, true, true, null), true)), "settings.onlineMethods.bankSlip");
+        refuses(valid(s -> online(s, new OnlineMethodSwitches(true, true, true, "x"), true)), "settings.onlineMethods.bankSlip");
         refuses(valid(s -> online(s, s.onlineMethods(), null)), "settings.pixKeyFallbackEnabled");
         refuses(valid(s -> online(s, s.onlineMethods(), "sim")), "settings.pixKeyFallbackEnabled");
     }

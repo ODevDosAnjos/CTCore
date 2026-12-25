@@ -16,9 +16,11 @@ import { PortalHeading } from "./PortalHeading";
 import { PortalReceiptsCard } from "./PortalReceiptsCard";
 import { PortalOpenCharges } from "./PortalOpenCharges";
 import { usePortalFinance, type PortalFinanceData } from "./usePortalFinance";
+import { PaymentConfirmed } from "./PaymentConfirmed";
 import { PaymentDialog } from "./PaymentDialog";
+import { PaymentReturn } from "./PaymentReturn";
 import { PortalChargeLinkDialog } from "./PortalChargeLinkDialog";
-import { usePortalChargeLink } from "./usePortalPayment";
+import { usePortalChargeLink, type PaymentStarted } from "./usePortalPayment";
 
 const FAMILY = "FAMILY";
 
@@ -31,6 +33,8 @@ export function PortalFinancePage() {
   const family = params.get("visao") === "familia";
   const year = params.get("aba");
   const charge = params.get("cobranca");
+  // Issue 1005 (D5): a volta da página do provedor abre aqui mesmo.
+  const paymentId = params.get("pagamento");
   const link = usePortalChargeLink(charge);
   const payable = link.status === "ready" && link.data?.status === "OPEN" && link.data.canPay ? link.data : undefined;
   const { status, data, reload } = usePortalFinance(student, family ? FAMILY : "STUDENT", year);
@@ -119,6 +123,15 @@ export function PortalFinancePage() {
         </div>
       ) : (
         <ErrorState variant="card" title={t("portalFinance.states.errorTitle")} onRetry={reload} />
+      )}
+      {paymentId && (
+        <PaymentReturn<PaymentStarted>
+          path={`/portal/payments/${encodeURIComponent(paymentId)}`}
+          resultado={params.get("resultado")}
+          onClose={() => change({ pagamento: null, resultado: null })}
+          onPaid={reload}
+          paid={(started) => <PaymentConfirmed started={started} />}
+        />
       )}
       {charge && (payable ? <PaymentDialog chargeIds={[charge]} onClose={closeLink} onChanged={reload} /> : <PortalChargeLinkDialog link={link} onClose={closeLink} />)}
     </>

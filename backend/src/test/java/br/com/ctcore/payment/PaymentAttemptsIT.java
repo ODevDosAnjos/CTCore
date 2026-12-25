@@ -104,16 +104,12 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
     }
 
     @Test
-    @DisplayName("RF-PAG-01 CA8: sem nenhum meio ligado na unidade é recusado com PAYMENT_METHOD_DISABLED sem gravar; o link já criado continua confirmado")
-    void disabledMethod() {
+    @DisplayName("RF-PAG-01 CA8: desligar o meio na unidade não derruba o link já criado, que continua confirmado")
+    void switchedOffLaterStillConfirms() {
         var t = connected();
         UUID a = charge(t, "Maria Souza", 10000, "OPEN");
         var kept = start(t, "CREDIT_CARD", a);
-        // A restrição do banco exige um meio ligado; o débito automático, que sai na última etapa, segura a linha.
-        adminJdbc().update("update unit_settings set online_pix_enabled = false, online_credit_card_enabled = false, online_debit_card_enabled = false, "
-                + "online_bank_slip_enabled = false, online_automatic_debit_enabled = true where unit_id = ?", t.unitId());
-        org.mockito.Mockito.clearInvocations(gateway);
-        refused(t, ErrorCode.PAYMENT_METHOD_DISABLED, charge(t, "João Lima", 8000, "OPEN"));
+        adminJdbc().update("update unit_settings set online_credit_card_enabled = false where unit_id = ?", t.unitId());
         sim().approve(kept.providerId());
         assertThat(confirmations.apply(t.orgId(), kept.id())).isEqualTo(PaymentConfirmations.Result.APPLIED);
         assertThat(attemptStatus(kept.id())).isEqualTo("APPROVED");

@@ -64,10 +64,10 @@ describe("RefundDialog (RF-PAG-08)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("CA16: parcial pede o valor (menor que o líquido), mostra o recibo novo com sufixo e, no online, avisa que sai pelo pagamento online", async () => {
-    const { sent } = setup(detail(payment({ method: "PIX_MP", origin: "PORTAL", refundedCents: 5000, receipt: { number: 153, code: "ABC", suffix: "A", canceled: false } })));
+  it("CA16: parcial pede o valor (menor que o líquido), mostra o recibo novo com sufixo e, avisa que a devolução é por fora", async () => {
+    const { sent } = setup(detail(payment({ method: "BOLETO", refundedCents: 5000, receipt: { number: 153, code: "ABC", suffix: "A", canceled: false } })));
     const dialog = within(await screen.findByRole("dialog", { name: "Estornar" }));
-    expect(dialog.getByText(/pagamento online/)).toBeInTheDocument();
+    expect(dialog.getByText(/fora do sistema/)).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(dialog.getByRole("radio", { name: /Parcial/ }));
     await pickReason(user, dialog, "SERVICE_NOT_PROVIDED");

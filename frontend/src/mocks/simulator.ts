@@ -12,10 +12,19 @@ const initial = (): SimulatedCheckout => ({
 });
 let checkout = initial();
 let made = 0;
+type Payment = SimulatedCheckout["payments"][number];
+let onPayment: ((payment: Payment) => void) | undefined;
+
+/** O link "demo" passa a cobrar o que o mock do portal, da assinatura ou do cadastro pediu; `changed` recebe cada pagamento mexido na página. */
+export function openSimulatedCheckout(of: Pick<SimulatedCheckout, "amountCents" | "methods" | "returnUrl">, changed: (payment: Payment) => void) {
+  checkout = { ...of, open: true, payments: [] };
+  onPayment = changed;
+}
 
 export function resetSimulator() {
   checkout = initial();
   made = 0;
+  onPayment = undefined;
 }
 
 const notFound = () => HttpResponse.json({ code: "NOT_FOUND", message: "m", changed: false, fields: [], traceId: "mock" }, { status: 404 });
@@ -48,6 +57,8 @@ export const simulatorRoutes: Route[] = [
           boletoDueOn: boleto ? "2026-12-11" : null,
         });
       }
+      const changed = paid ?? checkout.payments.at(-1);
+      if (changed) onPayment?.(changed);
       return HttpResponse.json(checkout);
     },
   },

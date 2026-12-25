@@ -17,7 +17,7 @@ class PaymentSchemaIT extends PaymentOnlineBase {
 
     private UUID attempt(Tenant t, UUID charge, String providerId) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, pix_code, expires_at) values (?, ?, ?, 'PIX', 100, ?, 'code', now())", id, t.orgId(), t.unitId(), providerId);
+        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, expires_at) values (?, ?, ?, 'PIX', 100, ?, now())", id, t.orgId(), t.unitId(), providerId);
         adminJdbc().update("insert into payment_attempt_charge (organization_id, attempt_id, charge_id, amount_cents) values (?, ?, ?, 100)", t.orgId(), id, charge);
         adminJdbc().update("insert into payment_duplicate (id, organization_id, charge_id, attempt_id, unit_id, amount_cents, method, provider_id) values (?, ?, ?, ?, ?, 100, 'PIX', ?)",
                 UUID.randomUUID(), t.orgId(), charge, id, t.unitId(), providerId);

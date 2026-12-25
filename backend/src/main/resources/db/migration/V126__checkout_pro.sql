@@ -162,3 +162,14 @@ as $$
     where pp.duplicate and pp.status = 'APPROVED'
     order by 5 desc, 2
 $$;
+
+-- RN-PAG-08, RNF-09 (issue 1005): no card, no Pix code and no automatic debit are kept by the system any more.
+-- Revert (manual): add the columns back (V82, V83, V93) and restore unit_settings_online_methods_check.
+alter table payment_attempt drop column pix_code;
+alter table subscription drop column card_reference, drop column renew_automatically;
+alter table unit_settings drop constraint unit_settings_online_methods_check;
+update unit_settings set online_pix_enabled = true
+    where not (online_pix_enabled or online_credit_card_enabled or online_debit_card_enabled or online_bank_slip_enabled);
+alter table unit_settings drop column online_automatic_debit_enabled;
+alter table unit_settings add constraint unit_settings_online_methods_check check (
+    online_pix_enabled or online_credit_card_enabled or online_debit_card_enabled or online_bank_slip_enabled);

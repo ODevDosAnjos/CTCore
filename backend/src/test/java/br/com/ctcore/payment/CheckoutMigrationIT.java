@@ -10,7 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Issue 1005 (CA22): a V125 não perde o vínculo entre o pagamento antigo e a tentativa. */
+/** Issue 1005 (CA22): a V126 não perde o vínculo entre o pagamento antigo e a tentativa. */
 class CheckoutMigrationIT extends PostgresIT {
     JdbcTemplate jdbc = adminJdbc();
 
@@ -34,7 +34,7 @@ class CheckoutMigrationIT extends PostgresIT {
         jdbc.update(insert, pending, org, unit, "old-pending", "CREATED");
         jdbc.update(insert, refunded, org, unit, "old-refunded", "REFUNDED");
 
-        config.target("125").load().migrate();
+        config.target("126").load().migrate();
 
         String row = "select reference, status, refunded_cents, organization_id from v124_check.provider_payment where provider_payment_id = ?";
         assertThat(jdbc.queryForMap(row, "old-approved")).containsEntry("reference", approved).containsEntry("status", "APPROVED").containsEntry("organization_id", org)
