@@ -102,6 +102,13 @@ public class PaymentConfirmations {
         return result;
     }
 
+    /** Issue 1006 (R7): a conta em que a tentativa foi criada, que não muda quando a unidade troca de conta. Dentro da transação. */
+    PaymentGateway.Account accountOfAttempt(UUID org, UUID attempt) {
+        return jdbc.sql("select a.payment_account_id, p.reference from payment_attempt a left join payment_account p on p.id = a.payment_account_id "
+                + "where a.id = :id and a.organization_id = :org").param("id", attempt).param("org", org)
+                .query((rs, n) -> new PaymentGateway.Account(rs.getObject(1, UUID.class), rs.getString(2))).single();
+    }
+
     private Attempt locked(UUID org, UUID reference) {
         return jdbc.sql("select id, unit_id, status, amount_cents, expires_at from payment_attempt where id = :id and organization_id = :org for update")
                 .param("id", reference).param("org", org)
@@ -111,7 +118,7 @@ public class PaymentConfirmations {
 
     private Result within(UUID org, UUID reference, List<PaymentCharge> seen, List<Runnable> after) {
         Attempt a = locked(org, reference);
-        seen.addAll(gateway.paymentsOf(reference.toString()));
+        seen.addAll(gateway.paymentsOf(accountOfAttempt(org, reference), reference.toString()));
         Result result = Result.IGNORED;
         for (PaymentCharge p : seen) {
             Result one = one(org, locked(org, reference), p, after);

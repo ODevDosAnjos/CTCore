@@ -13,7 +13,9 @@ export interface UnitChoice {
   paymentAccount: PaymentAccountState;
 }
 /** Situação da conexão de pagamentos da unidade (RF-PAG-01); a referência da conta nunca chega ao navegador. */
-export type PaymentAccountState = "NOT_CONNECTED" | "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED";
+export type PaymentAccountState = "NOT_CONNECTED" | "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED" | "NOT_USED";
+/** A escolha da unidade (RN-PAG-01a): a conta padrão da organização, outra conta ou nenhuma. */
+export type PaymentChoice = "DEFAULT" | "ACCOUNT" | "NONE";
 /** Meios online que a unidade liga e desliga na tela (RN-PAG-04a). */
 export const ONLINE_KEYS = ["pix", "creditCard", "debitCard", "bankSlip"] as const;
 export type OnlineKey = (typeof ONLINE_KEYS)[number];
@@ -42,6 +44,9 @@ export interface UnitSettingsData {
   /** Data da última mudança da conexão e quem conectou (só conectada). */
   paymentAccountAt: string | null;
   paymentAccountBy: string | null;
+  paymentChoice: PaymentChoice;
+  paymentAccountId: string | null;
+  paymentAccountName: string | null;
   reminders: UnitReminders;
   remindersEnabled: boolean;
   remindersHour: number;
@@ -84,7 +89,7 @@ export interface UnitPhoto {
   url: string;
 }
 export type UnitUpdate = Omit<UnitDetail, "id" | "active" | "timezone" | "settings" | "version" | "lastChange" | "coverPhoto" | "photos"> & {
-  settings: Omit<UnitSettingsData, "paymentAccount" | "paymentAccountAt" | "paymentAccountBy" | "enrollmentFeeCents"> & { enrollmentFeeCents: number | null };
+  settings: Omit<UnitSettingsData, "paymentAccount" | "paymentAccountAt" | "paymentAccountBy" | "paymentChoice" | "paymentAccountId" | "paymentAccountName" | "enrollmentFeeCents"> & { enrollmentFeeCents: number | null };
 };
 
 export type PhotoApi = ReturnType<typeof useUnitDetail>["photos"];
@@ -113,17 +118,10 @@ export function useUnitDetail(id: string) {
     save: async (body: UnitUpdate, version = q.data?.version) => apply(api<UnitDetail>(`/units/${id}`, { method: "PUT", body, headers: { "If-Match": String(version) } })),
     fetchCurrent: () => api<UnitDetail>(`/units/${id}`),
     adopt: (detail: UnitDetail) => q.setData(() => detail),
-    payment: {
-      connect: async () => {
-        await api(`/units/${id}/payment-connection`, { method: "POST" });
-        await q.refresh();
-        notifyPaymentConnection();
-      },
-      disconnect: async (reauthToken: string) => {
-        await api(`/units/${id}/payment-connection`, { method: "DELETE", headers: { "X-Reauth-Token": reauthToken } });
-        await q.refresh();
-        notifyPaymentConnection();
-      },
+    assignAccount: async (choice: PaymentChoice, accountId?: string) => {
+      await api(`/units/${id}/payment-account`, { method: "PUT", body: { choice, accountId } });
+      await q.refresh();
+      notifyPaymentConnection();
     },
     photos: {
       uploadCover: (photo: Blob) => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "PUT", body: photoForm(photo) })),

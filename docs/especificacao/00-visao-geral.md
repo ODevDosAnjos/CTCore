@@ -17,7 +17,7 @@ Versão 1.2 · 09/10/2026 · Dono do produto: Nathan.
 
 Plataforma de gestão para academias e equipes de artes marciais, vendida por assinatura. Começa pelo Jiu-Jitsu, mas o núcleo é genérico: modalidades vêm de um catálogo e as particularidades (graduação, por exemplo) são opcionais por modalidade.
 
-A plataforma não toca no dinheiro dos alunos: cada unidade recebe 100% na própria conta do Mercado Pago. A única receita da plataforma é a assinatura mensal das organizações.
+A plataforma não toca no dinheiro dos alunos: a academia recebe 100% na própria conta do Mercado Pago (uma para todas as unidades ou uma por unidade, RN-PAG-01). A única receita da plataforma é a assinatura mensal das organizações.
 
 ### Áreas
 

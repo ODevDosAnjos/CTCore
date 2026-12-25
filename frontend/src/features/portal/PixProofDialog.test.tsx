@@ -50,6 +50,14 @@ describe("PixProofDialog (RF-COB-05)", () => {
     expect(dialog.queryByRole("button", { name: /^Enviar comprovante$/i })).toBeNull();
   });
 
+  it("RN-PAG-01a: unidade sem pagamento online mostra a chave sem dizer que o pagamento está fora do ar", async () => {
+    pixGet(() => HttpResponse.json({ ...instructions, onlineUsed: false }));
+    view();
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText("pix@alfa.test")).toBeInTheDocument();
+    expect(dialog.queryByText(/fora do ar/)).toBeNull();
+  });
+
   it("CA16: mostra a chave, o valor e a unidade, copia a chave e envia o arquivo; no sucesso avisa da conferência", async () => {
     pixGet(() => HttpResponse.json(instructions));
     const onSent = vi.fn();

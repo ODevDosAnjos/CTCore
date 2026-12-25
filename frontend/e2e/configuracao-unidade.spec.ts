@@ -29,7 +29,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await page.getByRole("switch", { name: "Cobrar Taxa de Matrícula" }).click();
   await page.getByLabel("Valor da Taxa").fill("");
   await page.getByLabel("Valor da Taxa").pressSequentially("15000");
-  await page.getByRole("button", { name: "Salvar" }).click();
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
@@ -207,38 +207,4 @@ test("@critical configurações da unidade: quatro abas, modalidades gravadas na
   await page.getByRole("tab", { name: "Regras" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Lembretes", "Pedidos pelo Portal", "Permissões do Professor"]);
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
-});
-
-// RF-PAG-01 (issue 97): conectar, desconectar com a senha, faixa vermelha no Início e Reconectar; tudo dentro da moldura e a 360 px sem rolagem horizontal.
-test("@critical conexão de pagamentos da unidade: conectar, desconectar com a senha, faixa vermelha e reconectar", async ({ page }) => {
-  await loginAs(page, "ana@exemplo.com");
-  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=payments`);
-  await expect(page.getByRole("navigation").first()).toBeVisible();
-  const banner = page.getByRole("region", { name: "Avisos de pagamentos" });
-  await expect(banner).toHaveCount(0);
-
-  await page.getByRole("button", { name: "Conectar" }).click();
-  await expect(page.getByText("Conectado", { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Conectado em .* por /)).toBeVisible();
-
-  await page.getByRole("button", { name: "Desconectar" }).click();
-  await page.getByLabel("Senha").fill("segredo123");
-  await page.getByRole("button", { name: "Confirmar" }).click();
-  await expect(page.getByText("Desconectado", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Enquanto Estiver Desconectado" })).toBeVisible();
-  // issue 954: a faixa só aparece no Início e no Financeiro; o link dela leva de volta a esta aba.
-  await expect(banner).toHaveCount(0);
-  await open(page, "/");
-  await expect(banner.getByText(/Mercado Pago desconectado/)).toBeVisible();
-  await banner.getByRole("link").click();
-  await expect(page.getByRole("heading", { name: "Enquanto Estiver Desconectado" })).toBeVisible();
-
-  await page.setViewportSize({ width: 360, height: 740 });
-  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
-  await page.setViewportSize({ width: 1280, height: 720 });
-
-  await page.getByRole("button", { name: "Reconectar" }).first().click();
-  await expect(page.getByText("Conectado", { exact: true })).toBeVisible();
-  await expect(banner).toHaveCount(0);
 });

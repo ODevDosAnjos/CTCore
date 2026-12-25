@@ -42,7 +42,7 @@ class PaymentWebhookIsolationIT extends PaymentOnlineBase {
         sim().approve(attempt.providerId());
         for (var role : br.com.ctcore.identity.Role.values()) {
             var request = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/webhooks/payments")
-                    .contentType("application/json").content("{\"id\":\"" + attempt.providerId() + "\"}");
+                    .contentType("application/json").content("{\"id\":\"" + attempt.providerId() + "\",\"account\":\"" + sim().accountOf(attempt.providerId()).orElseThrow() + "\"}");
             var response = raw(request, linked(b.orgId(), role, "payon-", b.unitId())).getResponse();
             assertThat(response.getStatus()).as(role.name()).isEqualTo(200);
             assertThat(response.getContentAsString()).isEqualTo("{}");

@@ -469,11 +469,18 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
 });
 
 describe("OrganizationSettingsPage: abas (#747)", () => {
-  it.each(["/configuracoes/organizacao", "/configuracoes/organizacao?aba=nada"])("CA2: %s mostra a aba Geral, com as cinco abas na ordem e o h1 Organização", async (at) => {
+  it("CA7: o Administrador não vê a aba Recebimento, nem pelo endereço", async () => {
+    setup("ADMINISTRATOR", full, undefined, "/configuracoes/organizacao?aba=recebimento");
+    await ready();
+    expect(screen.queryByRole("tab", { name: "Recebimento" })).not.toBeInTheDocument();
+    expect(tab("Geral")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it.each(["/configuracoes/organizacao", "/configuracoes/organizacao?aba=nada"])("CA2: %s mostra a aba Geral, com as abas do Coordenador na ordem e o h1 Organização", async (at) => {
     setup("COORDINATOR", full, undefined, at);
     await ready();
     const list = screen.getByRole("tablist", { name: /^Seções da Organização$/i });
-    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Geral", "Regras", "Modalidades", "Faixas Etárias", "Termos"]);
+    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Geral", "Regras", "Modalidades", "Faixas Etárias", "Termos", "Recebimento"]);
     expect(tab("Geral")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByLabelText(/^Nome da organização/i)).toHaveValue("Academia Alfa");
   });

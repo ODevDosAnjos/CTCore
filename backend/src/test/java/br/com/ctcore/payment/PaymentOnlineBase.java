@@ -46,7 +46,7 @@ abstract class PaymentOnlineBase extends OrganizationBase {
 
     Tenant connected() {
         var t = tenant();
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "acct-test");
         return t;
     }
 
@@ -69,10 +69,10 @@ abstract class PaymentOnlineBase extends OrganizationBase {
 
     /** O provedor passa a responder isto pelo pagamento de {@code a}. */
     void says(Paying a, long amountCents, br.com.ctcore.integration.PaymentStatus status) {
-        var real = sim().consult(a.providerId());
+        var real = sim().consult(account(a.providerId()), a.providerId());
         var fake = new br.com.ctcore.integration.PaymentCharge(real.id(), amountCents, status, real.reference(), real.method(), 0, real.boletoDueOn(), real.boletoUrl());
-        org.mockito.Mockito.doReturn(fake).when(gateway).consult(a.providerId());
-        org.mockito.Mockito.doReturn(List.of(fake)).when(gateway).paymentsOf(a.id().toString());
+        org.mockito.Mockito.doReturn(fake).when(gateway).consult(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(a.providerId()));
+        org.mockito.Mockito.doReturn(List.of(fake)).when(gateway).paymentsOf(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(a.id().toString()));
     }
 
     /** Passa o tempo do link: a tentativa sem aprovação pode ser fechada. */
@@ -94,8 +94,19 @@ abstract class PaymentOnlineBase extends OrganizationBase {
 
     org.springframework.mock.web.MockHttpServletResponse post(String body) throws Exception {
         var request = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/webhooks/payments").secure(true);
-        if (body != null) request.contentType("application/json").content(body);
+        if (body != null) request.contentType("application/json").content(addressed(body));
         return mvc.perform(request).andReturn().getResponse();
+    }
+
+    private PaymentGateway.Account account(String providerId) {
+        return new PaymentGateway.Account(sim().accountOf(providerId).orElseThrow(), null);
+    }
+
+    /** O provedor manda o aviso ao endereço da conta: acrescenta a do pagamento ao corpo, quando o simulador o conhece. */
+    private String addressed(String body) {
+        var id = java.util.regex.Pattern.compile("^\\{\"id\":\"([^\"]+)\"").matcher(body);
+        var account = id.find() ? sim().accountOf(id.group(1)) : java.util.Optional.<UUID>empty();
+        return account.map(a -> "{\"account\":\"" + a + "\"," + body.substring(1)).orElse(body);
     }
 
     br.com.ctcore.integration.simulated.SimulatedPaymentGateway sim() {

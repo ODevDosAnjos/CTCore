@@ -8,20 +8,19 @@ const violations = async (page: Page) => {
   return page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations);
 };
 const noOverflow = (page: Page) => page.evaluate("document.documentElement.scrollWidth <= window.innerWidth");
-const CENTRO = "00000000-0000-0000-0000-000000000021";
 
 // recarregar perderia o estado simulado: navega pelo histórico
 const go = (page: Page, path: string) => page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 
 // A Coordenação conecta a unidade Centro ao pagamento online e o aluno entra de novo.
 const connectCentro = (page: Page) =>
-  page.evaluate(async (unit) => {
+  page.evaluate(async () => {
     const post = (path: string, body?: unknown) => fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     await post("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-    const r = await post(`/units/${unit}/payment-connection`);
+    const r = await post("/payment-accounts", { nickname: "Matriz" });
     if (!r.ok) throw new Error(`conexão do caso: ${r.status}`);
     await post("/auth/login", { email: "aluno@exemplo.com", password: "segredo123" });
-  }, CENTRO);
+  });
 
 // Abre "Trocar de Turma" e devolve as modalidades ativas que o portal oferece.
 async function activeModalities(page: Page) {

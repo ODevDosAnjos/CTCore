@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { useEditConflict } from "@/lib/useEditConflict";
 import { hrefOf } from "@/routes";
+import { useSession } from "@/features/auth/SessionProvider";
 import { ALL, useUnitScope } from "./UnitScopeProvider";
 import { UnitDataTab } from "./UnitDataTab";
 import { UnitModalitiesSection } from "./UnitModalitiesSection";
@@ -39,6 +40,8 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   const { t } = useTranslation();
   const toast = useToast();
   const { save, adopt } = api;
+  const { state } = useSession();
+  const coordinator = state.status === "ready" && state.session.links.find((l) => l.id === state.session.activeLinkId)?.role === "COORDINATOR";
   const saveButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const conflict = useEditConflict(api.fetchCurrent);
@@ -200,7 +203,16 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
         content: (
           <UnitPaymentsTab
             {...shared}
-            connection={{ status: detail.settings.paymentAccount, at: detail.settings.paymentAccountAt, by: detail.settings.paymentAccountBy, ...api.payment }}
+            coordinator={coordinator}
+            account={{
+              status: detail.settings.paymentAccount,
+              choice: detail.settings.paymentChoice,
+              accountId: detail.settings.paymentAccountId,
+              name: detail.settings.paymentAccountName,
+              at: detail.settings.paymentAccountAt,
+              by: detail.settings.paymentAccountBy,
+              assign: api.assignAccount,
+            }}
           />
         ),
       },

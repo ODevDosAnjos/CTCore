@@ -19,9 +19,9 @@ class SimulatedPaymentGatewayTest {
         var sim = new SimulatedPaymentGateway(clock);
         var methods = java.util.Set.of(PaymentMethod.BOLETO, PaymentMethod.MP_BALANCE);
         var until = clock.instant().plusSeconds(900);
-        var link = sim.createCheckout("ref", 500, methods, until);
-        assertThat(sim.createCheckout("ref", 500, methods, until)).isEqualTo(link);
-        assertThatThrownBy(() -> sim.createCheckout("ref", 501, methods, until)).isInstanceOf(IllegalArgumentException.class);
+        var link = sim.createCheckout(A, "ref", 500, methods, until);
+        assertThat(sim.createCheckout(A, "ref", 500, methods, until)).isEqualTo(link);
+        assertThatThrownBy(() -> sim.createCheckout(A, "ref", 501, methods, until)).isInstanceOf(IllegalArgumentException.class);
         assertThat(sim.paymentsOf("ref")).isEmpty();
         assertThatThrownBy(() -> sim.pay(link.id(), PaymentMethod.PIX, PaymentStatus.APPROVED)).hasMessageContaining("not offered");
 
@@ -34,11 +34,13 @@ class SimulatedPaymentGatewayTest {
         assertThat(sim.refund(balance.id(), 200, "r1").refundedCents()).isEqualTo(200);
         assertThat(sim.refund(balance.id(), 300, "r2").status()).isEqualTo(PaymentStatus.REFUNDED);
 
-        sim.cancelCheckout(link.id());
+        sim.cancelCheckout(A, link.id());
         assertThatThrownBy(() -> sim.pay(link.id(), PaymentMethod.BOLETO, PaymentStatus.PENDING)).hasMessageContaining("canceled");
-        var late = sim.createCheckout("late", 500, methods, clock.instant());
+        var late = sim.createCheckout(A, "late", 500, methods, clock.instant());
         assertThatThrownBy(() -> sim.pay(late.id(), PaymentMethod.BOLETO, PaymentStatus.PENDING)).hasMessageContaining("expired");
     }
+
+    private static final br.com.ctcore.integration.PaymentGateway.Account A = br.com.ctcore.integration.PaymentGateway.Account.PLATFORM;
 
     @Test
     void validTransitions() {
@@ -81,7 +83,7 @@ class SimulatedPaymentGatewayTest {
 
     @Test
     void resendReturnsTheSameEventWithoutChangingState() {
-        PaymentCharge c = gw.consult(pending());
+        PaymentCharge c = gw.consult(A, pending());
         assertThat(gw.resendNotice(c.id())).isEqualTo(c);
         PaymentCharge ok = gw.approve(c.id());
         assertThat(gw.resendNotice(c.id())).isEqualTo(ok);
@@ -90,11 +92,11 @@ class SimulatedPaymentGatewayTest {
 
     @Test
     void consultReturnsTheCurrentState() {
-        PaymentCharge c = gw.consult(pending());
-        assertThat(gw.consult(c.id())).isEqualTo(c);
+        PaymentCharge c = gw.consult(A, pending());
+        assertThat(gw.consult(A, c.id())).isEqualTo(c);
         PaymentCharge ok = gw.approve(c.id());
-        assertThat(gw.consult(c.id())).isEqualTo(ok);
-        assertThatThrownBy(() -> gw.consult("nope")).isInstanceOf(NoSuchElementException.class);
+        assertThat(gw.consult(A, c.id())).isEqualTo(ok);
+        assertThatThrownBy(() -> gw.consult(A, "nope")).isInstanceOf(NoSuchElementException.class);
     }
 
     @Test
@@ -121,7 +123,7 @@ class SimulatedPaymentGatewayTest {
         assertThatThrownBy(() -> gw.refund(other, 1, "r1")).isInstanceOf(IllegalArgumentException.class);
         assertThat(gw.refund(id, 10000, "r4").status()).isEqualTo(PaymentStatus.REFUNDED);
         assertThat(gw.refundedCents(id)).isEqualTo(15000);
-        assertThat(gw.consult(id).status()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(gw.consult(A, id).status()).isEqualTo(PaymentStatus.REFUNDED);
         assertThatThrownBy(() -> gw.refund(id, 1, "r5")).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> gw.refundedCents("nope")).isInstanceOf(NoSuchElementException.class);
     }
@@ -147,7 +149,24 @@ class SimulatedPaymentGatewayTest {
 
     /** Um boleto gerado num link novo: o pagamento pendente que os controles do provedor movem. */
     private String pending(long amountCents) {
-        var link = gw.createCheckout(java.util.UUID.randomUUID().toString(), amountCents, java.util.Set.of(PaymentMethod.BOLETO), java.time.Instant.now().plusSeconds(900));
+        var link = gw.createCheckout(A, java.util.UUID.randomUUID().toString(), amountCents, java.util.Set.of(PaymentMethod.BOLETO), java.time.Instant.now().plusSeconds(900));
         return gw.pay(link.id(), PaymentMethod.BOLETO, PaymentStatus.PENDING).id();
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("CA11: o link criado numa conta não é encontrado por outra; reconectar (outra referência) continua achando")
+    void accountsDoNotSeeEachOther() {
+        var sim = new br.com.ctcore.integration.simulated.SimulatedPaymentGateway();
+        var mine = new br.com.ctcore.integration.PaymentGateway.Account(java.util.UUID.randomUUID(), "ref-1");
+        var other = new br.com.ctcore.integration.PaymentGateway.Account(java.util.UUID.randomUUID(), "ref-2");
+        var link = sim.createCheckout(mine, "r", 500, java.util.Set.of(PaymentMethod.PIX), java.time.Instant.now().plusSeconds(900));
+        var paid = sim.pay(link.id(), PaymentMethod.PIX, PaymentStatus.APPROVED);
+        assertThat(sim.paymentsOf(other, "r")).isEmpty();
+        assertThatThrownBy(() -> sim.consult(other, paid.id())).isInstanceOf(NoSuchElementException.class);
+        assertThatThrownBy(() -> sim.cancelCheckout(other, link.id())).isInstanceOf(NoSuchElementException.class);
+        var reconnected = new br.com.ctcore.integration.PaymentGateway.Account(mine.id(), "ref-3");
+        assertThat(sim.paymentsOf(reconnected, "r")).containsExactly(paid);
+        assertThat(sim.consult(reconnected, paid.id())).isEqualTo(paid);
+        sim.cancelCheckout(reconnected, link.id());
     }
 }

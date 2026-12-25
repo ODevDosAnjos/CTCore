@@ -76,7 +76,7 @@ test("@critical organização em abas: moldura, troca de aba, tipo de termo apó
   const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Organização" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("tablist", { name: "Seções da Organização" }).getByRole("tab")).toHaveText(["Geral", "Regras", "Modalidades", "Faixas Etárias", "Termos"]);
+  await expect(page.getByRole("tablist", { name: "Seções da Organização" }).getByRole("tab")).toHaveText(["Geral", "Regras", "Modalidades", "Faixas Etárias", "Termos", "Recebimento"]);
 
   await page.getByRole("tab", { name: "Termos" }).click();
   await expect(page).toHaveURL(/\/configuracoes\/organizacao\?aba=termos$/);

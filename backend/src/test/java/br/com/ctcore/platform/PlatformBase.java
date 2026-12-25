@@ -118,8 +118,8 @@ abstract class PlatformBase extends PostgresIT {
     UUID unit(UUID org, String name, String city, boolean active, String reference, String lostReason, String lostAt) {
         UUID id = UUID.randomUUID();
         raw("insert into unit (id, organization_id, name, short_name, city, active) values (?, ?, ?, ?, ?, ?)", id, org, name, id.toString().substring(0, 8), city, active);
-        raw("insert into unit_settings (organization_id, unit_id, payment_account_reference, payment_lost_reason, payment_status_at) values (?, ?, ?, ?, ?::timestamptz)",
-                org, id, reference, lostReason, lostAt);
+        raw("insert into unit_settings (organization_id, unit_id) values (?, ?)", org, id);
+        if (reference != null || lostReason != null) br.com.ctcore.db.AccountFixtures.set(id, reference, lostReason, lostAt);
         return id;
     }
 

@@ -89,11 +89,18 @@ public class Charges {
     }
 
     /**
+     * RN-INA-02, RN-PAG-18: a unidade deixa bloquear por atraso se a conta dela está conectada ou se não usa pagamento online. Alias de unit_settings.
+     */
+    public static String canBlock(String settings) {
+        return "exists (select 1 from unit_payment_account upa where upa.unit_id = " + settings + ".unit_id and upa.state in ('CONNECTED', 'NOT_USED'))";
+    }
+
+    /**
      * RN-INA-01, 02: a cobrança conta para o bloqueio (mensalidade, parcela ou diferença de reajuste em atraso, com meio de pagamento na unidade). Aliases
      * {@code c}, {@code u} e {@code us} (unit_settings).
      */
     public static String blocking() {
-        return "(" + overdue("c", "u") + " and c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and us.payment_account_reference is not null)";
+        return "(" + overdue("c", "u") + " and c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and " + canBlock("us") + ")";
     }
 
     /**

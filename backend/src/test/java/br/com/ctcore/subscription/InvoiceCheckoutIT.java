@@ -164,7 +164,7 @@ class InvoiceCheckoutIT extends SubscriptionBase {
                 .andReturn().getResponse().getContentAsString();
         assertThat(json.readTree(view).get("returnUrl").asText()).startsWith("/configuracoes/assinatura?aba=faturas&pagamento=");
         onBeanPage(started, PIX, APPROVED);
-        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar")).when(spy).paymentsOf(org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar")).when(spy).paymentsOf(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString());
         reconciliation.runHourly();
         assertThat(invoiceStatus(invoice(t, 0))).isEqualTo("OPEN");
     }

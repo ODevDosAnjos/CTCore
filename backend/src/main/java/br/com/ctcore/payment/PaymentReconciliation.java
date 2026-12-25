@@ -79,8 +79,9 @@ public class PaymentReconciliation {
         for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
             List<UUID> attempts = transactions.provision(org, () -> jdbc.sql("select a.id from payment_attempt a "
                     + "join unit u on u.organization_id = a.organization_id and u.id = a.unit_id "
-                    + "join unit_settings s on s.organization_id = a.organization_id and s.unit_id = a.unit_id "
-                    + "where a.organization_id = :org and coalesce(btrim(s.payment_account_reference), '') <> '' and (" + which + ") order by a.created_at, a.id")
+                    // Issue 1006 (D13): a conta é a da tentativa, não a que a unidade usa hoje; a de conta caída espera reconectar.
+                    + "join payment_account p on p.organization_id = a.organization_id and p.id = a.payment_account_id "
+                    + "where a.organization_id = :org and p.reference is not null and (" + which + ") order by a.created_at, a.id")
                     .param("org", org).param("now", now).query(UUID.class).list());
             for (UUID attempt : attempts) {
                 try {

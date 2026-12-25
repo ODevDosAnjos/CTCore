@@ -248,7 +248,7 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         var who = coordinator(t);
         PaymentGateway down = mock(PaymentGateway.class);
         when(down.isEnabled()).thenReturn(true);
-        when(down.createCheckout(anyString(), anyLong(), any(), any())).thenThrow(new IllegalStateException("fora do ar"));
+        when(down.createCheckout(any(), anyString(), anyLong(), any(), any())).thenThrow(new IllegalStateException("fora do ar"));
         var broken = new InvoicePayments(jdbc, tx, permissions, subs, down, provider, audit, clock);
         UUID id = invoice(t, 0);
         assertThatThrownBy(() -> broken.pay(who, id, "k", null)).isInstanceOf(ApiStatusException.class);
