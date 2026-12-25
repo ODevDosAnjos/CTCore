@@ -8,6 +8,7 @@ import { platformAction, platformOrganizationDetail, platformOrganizationList, p
 import { isCalendarDate } from "@/lib/format";
 import { latestDate, newsContent } from "@/features/news/content";
 import { platformActiveNotices, platformNotices, platformPublishedNotes, platformReleaseNotes, resetPlatformNotices } from "./platformNotices";
+import { platformCatalog, resetPlatformCatalog } from "./platformCatalog";
 import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
@@ -270,6 +271,7 @@ export const resetMockSession = () => {
   subscriptionStatus = "ACTIVE";
   resetPlatformNotices();
   resetPlatformCoupons();
+  resetPlatformCatalog();
   resetSuggestions();
   subscriptionBilling = { ...initialSubscriptionBilling };
   subscriptionCard = { saved: false, renewAutomatically: false };
@@ -3526,6 +3528,24 @@ export const routes: Route[] = [
       const body = method === "get" || method === "delete" ? {} : ((await request.json().catch(() => ({}))) as Record<string, unknown>);
       const id = params.id ? String(params.id) : null;
       const r = kind === "notes" ? platformReleaseNotes(role, method.toUpperCase(), id, body) : platformNotices(role, method.toUpperCase(), id, kind === "end", body);
+      return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
+    },
+  })),
+  // RF-PNL-05: catálogo de modalidades do painel (só o Dono; as regras estão em platformCatalog.ts).
+  ...(
+    [
+      ["get", "/platform/modalities"],
+      ["post", "/platform/modalities"],
+      ["put", "/platform/modalities/{id}/default-levels"],
+      ["post", "/platform/modality-requests/{id}/dismissal"],
+    ] as const
+  ).map(([method, path]) => ({
+    method,
+    path,
+    resolver: async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+      const role = loggedIn ? (current as { platform?: { role: string } | null }).platform?.role : undefined;
+      const body = method === "get" ? {} : ((await request.json().catch(() => ({}))) as Record<string, unknown>);
+      const r = platformCatalog(role, method.toUpperCase(), path, params.id ? String(params.id) : null, body);
       return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
     },
   })),
