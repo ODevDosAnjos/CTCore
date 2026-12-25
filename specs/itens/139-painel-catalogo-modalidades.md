@@ -1,7 +1,7 @@
 # 139 · RF-PNL-05 · Painel: catálogo de modalidades e graduação
 
 Origem: issue #139 (`liberada`, `módulo: painel`; sem "bloqueada por"); regras RF-PNL-05 (`17`), RN-MOD-01, RN-MOD-04 e RN-GRA-01 (`04`); histórico `docs/design/canvas/PainelCatalogo.dc.html`.
-Tempos: especificar 2 · construir 30 (2 rodadas) · verificar 39 (regressão 36) · entregar 2 (1 rodada)
+Tempos: especificar 2 · construir 36 (3 rodadas) · verificar 72 (regressão 67; 2 rodadas) · entregar 2 (2 rodadas)
 
 ## 1. Objetivo
 
@@ -117,6 +117,14 @@ CI do PR 1113 (execução 51710163780), rodada de correção 1; causa: `produto`
 - Referências visuais regeradas (texto novo): `plataforma-catalogo-{1440,390}-{claro,escuro}` e `plataforma-catalogo-graduacao-1440-{claro,escuro}` — `npm run test:visual:docker -- --update-snapshots -g "plataforma-catalogo" --workers=2` → 8 de 8.
 - Migração V124 mantida (renumeração fica para depois da #110); sem commit e sem push.
 
+### Correção da entrega (rodada 2)
+
+Causa: `ambiente` (número de migração repetido: a #110 entrou na `dev` com `V124`).
+
+- `origin/dev` (#110, #375) trazida sem conflito (`Merge origin/dev into item/139`); para a árvore ficar limpa, a correção anterior entrou num commit local do item, sem push.
+- Migração renumerada: `V124__platform_modality_catalog.sql` → `V125__platform_modality_catalog.sql` (as menções a `V124` neste arquivo são históricas) — prova: `bash infra/scripts/numeracao.sh` → sem repetição; `mvnw clean verify -Dit.test=PlatformCatalogIT,ModalityCatalogIT,GraduationCatalogIT,ModalityIT,SeedDataIT,ManualDeactivationIT,ManualReactivationIT,ReactivationIT -Djacoco.skip=true` → 244 unitários e 63 ITs; `npm run lint`, `typecheck` e `vitest run src/i18n src/features/platform` → 80 de 80.
+- Sem merge do PR 1113 antes de o CI passar de novo (ordem do dono).
+
 ## Verificação
 
 ### Rodada 1 — OK — 24/12/2026, estado c097196edb8d46915321cb4c1871edd89e7eb891
@@ -151,9 +159,39 @@ Achados:
 - sugestão, código, `mocks/platformCatalog.ts`: `setMockCatalog` não é usado; remover.
 - sugestão, especificação, `04`, "Dados": "nome, ter níveis no padrão (graduação), sistema de graduação padrão" ficou redundante.
 
+### Rodada 2 — NAO_CONFERIDO — 25/12/2026, estado 0517ab3f6c3c36de9ba3f8c7f0f5f5361a07f943
+
+Depois das correções da entrega (textos, dois ITs do catálogo, `dev` com #110 e #375, migração `V125`). Regressão parcial: **o visual das telas do item não terminou** (passou de 20 min, `exit 124` da fila; não repetido).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA10 | PASSOU | reconferidos: `PlatformCatalogIT` 7 de 7 sobre a `V125`; `PlatformCatalogPage.test`, MSW e e2e verdes |
+| CA11 | PASSOU | `PlatformCatalogPage.test` (estados, axe) e e2e a 360 px com axe nos dois temas; referências do catálogo abertas (1440 claro, 390 escuro, janela 1440 claro) |
+
+Achado da rodada anterior: não havia obrigatório. As correções da entrega cobrem as 7 falhas do CI (execução 51710163780): `textos.test.ts`, `ModalityCatalogIT`, `GraduationCatalogIT`, `ModalityIT` (3) e `SeedDataIT`. Os dois ITs alterados só deixaram de exigir a recusa do que a `V125` libera (seção 4).
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`, `test:estrutura`: sem erro.
+- `npx vitest run src/i18n src/features/platform src/features/modalities src/mocks/{platformCatalog.msw,msw,reachable,reset}`: 21 arquivos, 132 de 132.
+- `mvnw clean test`: 244 de 244. `verify -Dit.test=PlatformCatalogIT,ModalityCatalogIT,GraduationCatalogIT,ModalityIT,SeedDataIT -Djacoco.skip=true`: 50 de 50.
+- `npm run e2e:full -- plataforma modalidades`: 13 de 13.
+- `bash infra/scripts/numeracao.sh`: sem repetição.
+- `npm run test:visual:docker -- -g "plataforma-|configuracoes-modalidades" --workers=2` (sem `--update-snapshots`): **não conferido**. Encerrado pela fila aos 20 min, com 19 casos passando, 46 marcados com falha e 11 sem resultado. O log não chegou a trazer o erro de nenhuma falha, então não dá para dizer se houve diferença de imagem ou estouro de tempo. Indício de ambiente: casos levando de 15 s a 1,7 min, containers de teste de outra execução ativos na máquina e falhas em telas que este item não mudou desde a rodada 1 (76 de 76 naquela rodada), como `plataforma-inicio` e `configuracoes-modalidades*`.
+  - Passaram: `plataforma-organizacoes` 390; `plataforma-organizacao` 1440 e 390; `plataforma-organizacao-acoes` 390; `plataforma-sugestoes` 390; `plataforma-sugestoes-vazio` 390; `plataforma-avisos-novo` 1440; `plataforma-cupons` 1440 escuro; `plataforma-cupons-novo` 1440; `plataforma-catalogo` 390 (claro e escuro).
+  - Não conferidos: os demais, inclusive `plataforma-catalogo` 1440 e `plataforma-catalogo-graduacao`. Prova: job `visual` do CI do PR (AGENTS, "Como rodar teste local").
+
+Instáveis: nenhum identificado.
+
+Regras de tela R1 a R15: só textos mudaram desde a rodada 1; sem achado obrigatório.
+
+Achados:
+- sugestão, código, `PlatformCatalogPage.tsx` (recusar) e `errors.notFound`: segue pedindo "Atualize a página" no 404, sem recarregar a lista (R15).
+- sugestão, código, `mocks/platformCatalog.ts`: `setMockCatalog` segue sem uso.
+- sugestão, especificação, seção "Entrega" deste arquivo: ainda cita `V124` e "404 de pedido encerrado com recarga da lista", que o código não faz; corrigir na descrição do PR.
+
 ## Entrega
 
-- O que muda: catálogo de modalidades e graduação do Painel da plataforma (RF-PNL-05): lista das modalidades com os níveis, criação e edição (nome, níveis e sistema de graduação padrão), cópia de graduação, dispensa de sugestão e 404 de pedido encerrado com recarga da lista. Back-end: migração `V124__platform_modality_catalog.sql`, rotas `PlatformCatalogController` no contrato `docs/openapi.yaml`. Front-end: rota-filha no `routes.ts`, diálogos de modalidade e de graduação, mocks MSW e textos em pt-BR.
+- O que muda: catálogo de modalidades e graduação do Painel da plataforma (RF-PNL-05): lista das modalidades com os níveis, criação e edição (nome, níveis e sistema de graduação padrão), cópia de graduação, dispensa de sugestão e 404 de pedido encerrado com recarga da lista. Back-end: migração `V125__platform_modality_catalog.sql` (renumerada de V124 depois que a #110 entrou na `dev`, que já tem a V124), rotas `PlatformCatalogController` no contrato `docs/openapi.yaml`. Front-end: rota-filha no `routes.ts`, diálogos de modalidade e de graduação, mocks MSW e textos em pt-BR.
 - Como foi verificado: Rodada 1 OK (estado `c097196edb8d46915321cb4c1871edd89e7eb891`): CA1 a CA11 passaram; `mvnw test` 242 de 242 e `PlatformCatalogIT` 7 de 7; `npm run test:estrutura` 971 de 971; testes do item 121 de 121; e2e `plataforma modalidades` 13 de 13; visual do item 76 de 76 sem regerar referência.
 - Decisões que quem lê precisa saber: a criação usa trava (`pg_advisory_xact_lock`) para o nome único sem diferenciar maiúsculas (desvio 1 da construção); a leitura do catálogo roda numa transação (desvio 2).
 - Sugestões da verificação não aplicadas nesta entrega (não são defeito de critério): recarregar a lista no 404 já tratado em código novo, remover `setMockCatalog` não usado e enxugar a redação da especificação `04` ("Dados"). Ficam como ajuste de polimento.
