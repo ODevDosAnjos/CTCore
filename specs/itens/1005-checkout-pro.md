@@ -2,7 +2,7 @@
 
 Origem: issue #1005 (decisão do dono de 19/12/2026). Branch: `item/1005-checkout-pro`.
 
-Tempos: especificar 4 · construir 100
+Tempos: especificar 4 · construir 125
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -158,7 +158,7 @@ Etapa 2: estorno, assinatura e cadastro no servidor
 
 Etapa 3: simulador
 
-- [ ] T5: rotas do simulador e página de teste, com MSW — cobre CA18 — prova: IT `SimulatorIT` (a criar) e `cd frontend && npx vitest run src/features/simulator`
+- [x] T5: rotas do simulador e página de teste, com MSW — cobre CA18 — prova: IT `SimulatorIT` (a criar) e `cd frontend && npx vitest run src/features/simulator`
 
 Etapa 4: telas
 
@@ -191,7 +191,7 @@ Etapa 5: remoção, documentos e jornada
 
 ## Construção
 
-Etapas 1 e 2 feitas (T1 a T4). Falta: Etapas 3 a 5 (T5 a T11). Contagem até aqui: 62 arquivos contáveis.
+Etapas 1 a 3 feitas (T1 a T5). Falta: Etapas 4 e 5 (T6 a T11). Contagem até aqui: 76 arquivos contáveis (aproximada).
 
 - T1 — arquivos: `integration/{PaymentGateway,PaymentCharge,PaymentMethod,IntegrationConfig}.java`, `integration/simulated/SimulatedPaymentGateway.java`, `payment/ReceiptPdf.java`, `V125__checkout_pro.sql` — prova: `mvnw verify -Dtest=SimulatedPaymentGatewayTest,... -Dit.test=CheckoutMigrationIT` → passou.
 - T2 — arquivos: `payment/{PaymentAttempts,PaymentConfirmations,PaymentNotices,PaymentReconciliation,PortalPayments,PortalPaymentController,Refunds}.java`, `student/PortalFinance.java`, `docs/openapi.yaml`, ITs de `payment`, `billing/ChargeRefundIT` e `student/{BlockBase,SituationBase,OverdueFlowIT,ReactivationIT}`, novos `CheckoutFlowIT` e `CheckoutBoletoIT` — prova: `-Dit.test=Payment*IT,PortalPayment*IT,Checkout*IT,ChargeRefundIT,...` → 152 testes, 8 falhas (2 do item: restrição do meio sem `MP_BALANCE` e verificação do mock; o resto, conexão JDBC esgotada e uma asserção de log), corrigidas; as classes que falharam e `SeedDataIT` passaram na nova execução, e a última (`PaymentConfirmationsIT,PaymentReconciliationIT,CheckoutFlowIT,CheckoutBoletoIT,PaymentCasesIT` mais contrato e simulador) → BUILD SUCCESS.
@@ -222,3 +222,14 @@ Desvios:
 - O caminho antigo da porta (`createCharge`, `saveCard`, `refund` com chave, `pixCode`) e as colunas de cartão saem na T9.
 
 Pendências: o seletor `br/com/ctcore/<pacote>/*IT` foi usado para rodar os ITs dos pacotes tocados; os demais ITs do back-end ficam para o CI.
+
+### Etapa 3
+
+- T5 — arquivos: `payment/SimulatorController.java`, `integration/simulated/SimulatedPaymentGateway.java`, `config/SecurityConfig.java`, `identity/TwoFactorGateFilter.java`, `isolation/OrganizationScopeFilter.java`, `subscription/SubscriptionGuardFilter.java`, `docs/openapi.yaml`, `SimulatorIT`, `SimulatorControllerTest`, `features/simulator/SimulatedCheckoutPage{,.test}.tsx`, `mocks/{simulator,handlers}.ts`, `App.tsx`, `test/routePattern.test.ts`, `i18n/pt-BR.json` — prova: `mvnw verify -Dtest=SimulatorControllerTest,SimulatedPaymentGatewayTest,OpenApiContractTest,ContractRoutesTest -Dit.test=SimulatorIT` → unitários 20 de 20; o IT falhou uma vez por tempo esgotado na conexão JDBC (outras worktrees usando o Docker) e passou na repetição (1 de 1). `npx vitest run src/features/simulator src/test/{routePattern,noInternalAnchors,baseComponentClasses}.test.ts` → 15 de 15; `npm run lint` e `npm run typecheck` → passaram.
+
+Desvios:
+- A volta da página simulada: o servidor devolve `returnUrl` terminando em `resultado=` (portal e assinatura) ou `retorno=` (cadastro), e a página acrescenta `sucesso`, `falha`, `pendente` ou `abandono`. As telas das T6 e T7 leem esses valores.
+- O controller fica em `payment` e existe sempre; fora do simulador responde 404 (em vez de o bean não ser criado).
+- O MSW da página tem um link próprio (`demo`); ligar os links dos mocks do portal, da assinatura e do cadastro a ele fica nas T6 e T7.
+- `src/mocks/msw.test.ts` está vermelho desde a Etapa 2 e não estava registrado: o MSW ainda tem `PUT /subscription/card`, que saiu do contrato (some na T7).
+- A dev ganhou `V125__platform_modality_catalog.sql` (#139): ao trazer a base, `V125__checkout_pro.sql` vira o próximo número livre.

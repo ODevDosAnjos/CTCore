@@ -2478,6 +2478,34 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '405': { description: "Método diferente de POST (METHOD_NOT_ALLOWED).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '500': { $ref: '#/components/responses/InternalError' }
+  /simulator/checkouts/{id}:
+    get:
+      summary: Página de teste do provedor de pagamento (issue 1005). Só no modo simulado; pública, sem sessão.
+      description: Fora do modo simulado ou com id desconhecido, 404. O id do link é um UUID aleatório.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: O link e os pagamentos feitos nele.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SimulatedCheckout' } } }
+        '404': { description: "NOT_FOUND.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /simulator/checkouts/{id}/actions:
+    post:
+      summary: Faz no simulador o que o pagador ou o provedor faria, e entrega o aviso (issue 1005). Sem sessão e sem CSRF; só no modo simulado.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SimulatedCheckoutAction' } } }
+      responses:
+        '200':
+          description: O link depois da ação.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SimulatedCheckout' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { description: "NOT_FOUND.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "Link cancelado ou vencido, meio não oferecido ou pagamento em outra situação (CONFLICT).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /age-ranges:
     get:
       summary: Faixas etárias da organização do vínculo ativo (RF-MOD-04, RN-MOD-07). Coordenador e Administrador.
@@ -6291,6 +6319,34 @@ components:
       required: [password]
       properties:
         password: { type: string, format: password, description: Senha nova (conta nova) ou a senha que a pessoa já tem (conta existente). }
+    SimulatedCheckout:
+      type: object
+      required: [amountCents, methods, open, returnUrl, payments]
+      properties:
+        amountCents: { type: integer, format: int64 }
+        methods: { type: array, items: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE] } }
+        open: { type: boolean, description: "Falso com o link cancelado ou vencido." }
+        returnUrl: { type: string, description: "Caminho da tela de origem; a página acrescenta o resultado ao fim." }
+        payments:
+          type: array
+          items:
+            type: object
+            required: [id, method, status, amountCents, refundedCents]
+            properties:
+              id: { type: string }
+              method: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE] }
+              status: { type: string, enum: [PENDING, APPROVED, REFUSED, EXPIRED, REFUNDED, DISPUTED, CHARGED_BACK] }
+              amountCents: { type: integer, format: int64 }
+              refundedCents: { type: integer, format: int64 }
+              boletoDueOn: { type: string, format: date, nullable: true }
+    SimulatedCheckoutAction:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [APPROVE, REFUSE, BOLETO, REFUND, DISPUTE, RESOLVE_PAYER, RESOLVE_RECEIVER] }
+        method: { type: string, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE] }
+        paymentId: { type: string }
+        amountCents: { type: integer, format: int64, minimum: 1 }
     PaymentNoticeRequest:
       type: object
       required: [id]

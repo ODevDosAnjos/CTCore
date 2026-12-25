@@ -42,6 +42,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").permitAll()
                         // RN-PAG-10: aviso do provedor, sem sessão; qualquer método chega ao controller, que só aceita POST (405 nos outros).
                         .requestMatchers("/api/v1/webhooks/payments").permitAll()
+                        // Issue 1005: página de teste do provedor, sem sessão; fora do modo simulado o controller responde 404.
+                        .requestMatchers("/api/v1/simulator/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/login/two-factor", "/api/v1/auth/password-reset",
                                 "/api/v1/auth/password-reset/*", "/api/v1/auth/invitations/*/accept",
                                 "/api/v1/public/signup", "/api/v1/public/signup/coupon-check", "/api/v1/public/signup/email/confirm",
@@ -51,7 +53,7 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 // D7: toda resposta garante o cookie XSRF-TOKEN; o SPA o lê e devolve em X-XSRF-TOKEN.
-                .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()).ignoringRequestMatchers("/api/v1/webhooks/payments")
+                .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()).ignoringRequestMatchers("/api/v1/webhooks/payments", "/api/v1/simulator/**")
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
                 .headers(h -> h.httpStrictTransportSecurity(s -> s.maxAgeInSeconds(31536000).includeSubDomains(true)));
         if (requireHttps) {

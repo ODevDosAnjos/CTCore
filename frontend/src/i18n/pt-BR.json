@@ -5311,6 +5311,45 @@
       "sending": "Enviando…"
     }
   },
+  "simulator": {
+    "title": "Pagamento simulado",
+    "notice": "Ambiente de teste: nenhum dinheiro é movimentado.",
+    "method": "Meio de pagamento",
+    "methods": {
+      "PIX": "Pix",
+      "CREDIT_CARD": "Cartão de crédito",
+      "DEBIT_CARD": "Cartão de débito",
+      "BOLETO": "Boleto",
+      "MP_BALANCE": "Saldo do Mercado Pago"
+    },
+    "status": {
+      "PENDING": "Aguardando",
+      "APPROVED": "Aprovado",
+      "REFUSED": "Recusado",
+      "EXPIRED": "Vencido",
+      "REFUNDED": "Estornado",
+      "DISPUTED": "Contestado",
+      "CHARGED_BACK": "Contestação perdida"
+    },
+    "approve": "Aprovar",
+    "refuse": "Recusar",
+    "boleto": "Gerar boleto",
+    "confirm": "Confirmar boleto",
+    "abandon": "Abandonar",
+    "back": "Voltar ao ctcore",
+    "refundAll": "Estornar total",
+    "refundPart": "Estornar parte",
+    "partAmount": "Valor do estorno parcial",
+    "refunded": "Devolvido: {{value}}",
+    "dueOn": "Vence em {{date}}",
+    "dispute": "Contestar",
+    "payerWins": "Decidir para quem pagou",
+    "receiverWins": "Decidir para quem recebeu",
+    "closed": "Este link foi cancelado ou venceu e não aceita novo pagamento.",
+    "failed": "A ação não foi feita. Atualize a página e tente de novo.",
+    "notFoundTitle": "Link de pagamento não encontrado",
+    "notFoundText": "Volte ao ctcore e toque em Pagar de novo."
+  },
   "publicReceipt": {
     "title": "Recibo Número {{number}}",
     "unit": "Unidade",

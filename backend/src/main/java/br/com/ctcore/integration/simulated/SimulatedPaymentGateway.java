@@ -77,6 +77,14 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         link(checkoutId).canceled = true;
     }
 
+    /** O link como a página simulada o mostra. */
+    public record CheckoutState(String reference, long amountCents, Set<PaymentMethod> methods, boolean open) {}
+
+    public synchronized CheckoutState checkout(String checkoutId) {
+        Link link = link(checkoutId);
+        return new CheckoutState(link.reference, link.amountCents, link.methods, !link.canceled && (link.expiresAt == null || clock.instant().isBefore(link.expiresAt)));
+    }
+
     /** Os meios que o link oferece (conferência dos testes e da página do simulador). */
     public synchronized Set<PaymentMethod> checkoutMethods(String checkoutId) {
         return link(checkoutId).methods;

@@ -14,6 +14,7 @@ import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
 import { platformSuggestionRoutes, resetSuggestions, suggestionRoutes } from "./suggestions";
 import { signupRoutes } from "./signup";
+import { simulatorRoutes } from "./simulator";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
 import { nextOf, stepKind } from "@/features/graduations/graduationStep";
@@ -7928,6 +7929,7 @@ export const routes: Route[] = [
     },
   },
   ...signupRoutes,
+  ...simulatorRoutes,
   ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
   ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),
   ...platformSuggestionRoutes({ staff: () => loggedIn && !!(current as { platform?: unknown }).platform, ownerId: session.account.email }),
@@ -7943,7 +7945,7 @@ function studentDataExport(list: StudentDetail[], fileName: string) {
 }
 
 // RF-ASS-05 (RN-ASS-08): com a assinatura em Somente leitura, escrita da gestão volta 403; portal, /subscription, /auth, /platform e o aviso do provedor seguem livres, como no servidor.
-const somenteLeituraLivre = /^\/(portal|subscription|auth|platform|webhooks)(\/|$)/;
+const somenteLeituraLivre = /^\/(portal|subscription|auth|platform|webhooks|simulator)(\/|$)/;
 const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
   r.method !== "get" && subscriptionStatus === "READ_ONLY" && !somenteLeituraLivre.test(r.path)
     ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")
