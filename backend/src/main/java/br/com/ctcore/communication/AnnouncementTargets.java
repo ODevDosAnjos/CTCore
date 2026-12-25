@@ -60,6 +60,11 @@ public class AnnouncementTargets {
         if (who == null || who.role() == null || permissions.effective(who).get(Permission.ANNOUNCEMENTS) == Access.NONE) throw new AccessDeniedException("Permission denied");
     }
 
+    /** 403 se o perfil não alcança a unidade do comunicado (nula: "todas as unidades", só o Coordenador). Professor não tem a permissão. */
+    void requireReach(AccountPrincipal who, UUID unitId) {
+        if (permissions.grant(who, Permission.ANNOUNCEMENTS, unitId) == Access.NONE) throw new AccessDeniedException("Permission denied");
+    }
+
     public Targets targets(AccountPrincipal who) {
         requireAnnouncements(who);
         return transactions.execute(() -> {
