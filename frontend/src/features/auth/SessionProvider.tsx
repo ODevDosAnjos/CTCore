@@ -26,7 +26,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // O cache de consultas vale para um vínculo só: troca de vínculo, saída e sessão substituída o esvaziam (R6).
   // Esvazia antes de a árvore nova renderizar; a primeira entrada (cache já vazio) e o "carregando" do refresh não esvaziam.
   const linkRef = useRef<string | null>(null);
+  // A leitura da sessão pode responder (ou desistir, depois das novas tentativas) com o provedor já desmontado.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => void (mountedRef.current = false);
+  }, []);
   const setState = useCallback((next: State) => {
+    if (!mountedRef.current) return;
     if (next.status !== "loading") {
       const link = next.status === "ready" ? (next.session.activeLinkId ?? "") : null;
       if (link !== linkRef.current && linkRef.current !== null) clearQueries();
@@ -47,7 +54,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => setSessionReplacedHandler(undefined);
   }, [setState]);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial da sessão
     void refresh();
   }, [refresh]);
   const value = useMemo(() => ({ state, refresh, setSession: (session: SessionView) => setState({ status: "ready", session }), clear: (transferred?: boolean) => setState({ status: "anon", out: true, transferred: transferred === true }) }), [state, refresh, setState]);

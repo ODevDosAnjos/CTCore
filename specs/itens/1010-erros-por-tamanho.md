@@ -1,7 +1,7 @@
 # 1010 — Erros pelo tamanho do problema, código de rastreio e resolver sem sair da tela
 
 Origem: issue #1010 (RNF-61, RNF-62, RNF-24, R15). Branch: `item/1010-erros-por-tamanho`.
-Tempos: especificar 3 · construir 135 (1 correção) · verificar 48 (regressão 44, 2 rodadas) · entregar 4
+Tempos: especificar 3 · construir 142 (2 correções) · verificar 70 (regressão 63, 3 rodadas) · entregar 4
 
 ## 1. Objetivo
 
@@ -140,6 +140,12 @@ Causa: `produto`.
 
 - 503 sem corpo mostrava "indisponível, nada foi cobrado" (CA3, D5): pagamento da primeira fatura, pagamento da fatura da assinatura e conta de recebimento (conectar e demais ações) decidem pelo código `PAYMENT_UNAVAILABLE`, não pelo status; sem corpo, `SERVER_DOWN` vai para o `ActionError` — arquivos: `AcceptPaymentPage.tsx`, `InvoicesTab.tsx`, `PaymentAccountsTab.tsx`, `AcceptPaymentPage.test.tsx` (teste novo), `PaymentAccountsTab.test.tsx` (o mock passa a mandar o código, como o servidor) — prova: `npx vitest run` das três telas → 32 passaram; `npm run lint` e `npm run typecheck` → sem erros
 
+### Correção da entrega
+
+Causa: `produto`. CI pegou o que o local não pegou: `test:cov` com 2 erros não tratados (`window is not defined` em `SessionProvider`).
+
+- A leitura da sessão, agora com novas tentativas, podia desistir depois de o provedor desmontar e o ambiente do teste acabar; o `SessionProvider` passa a ignorar a resposta depois de desmontado (cobre os dois arquivos que falharam e qualquer outro que monte o provedor) — arquivos: `features/auth/SessionProvider.tsx` (sai também o `eslint-disable` que ficou sem uso), `SessionProvider.unmount.test.tsx` (novo; reproduzia o erro não tratado sem a correção) — prova: `npx vitest run src/features/auth src/components/errors/SystemGate.test.tsx` → 18 arquivos, 162 passaram, sem erro não tratado; `src/features/students/enrollment-wizard` passou na mesma correção; `npm run lint`, `typecheck` sem erros; `npm run test:estrutura` → 994 passaram
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 2026-12-25, estado bfeb5b2a9b5a25192e41e1d28844ac83b6232abb
@@ -196,6 +202,26 @@ Achados:
 - sugestão, código, `features/subscription/InvoicesTab.tsx` e `features/organization/PaymentAccountsTab.tsx` — o caso "503 sem corpo" só tem teste em `AcceptPaymentPage`.
 - as duas sugestões da rodada 1 continuam valendo.
 
+### Rodada 3 — OK — 2026-12-25, estado c2894ae9929ed2a5e1df72e3feb6e4ce77b2231d
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA14 | PASSOU | mantidos das rodadas 1 e 2; a correção só faz o `SessionProvider` ignorar a resposta depois de desmontado, e a regressão abaixo passou já com a `dev` mesclada (ca74b266) |
+
+Correção da entrega conferida: `SessionProvider.unmount.test.tsx` passa com a correção; sem a guarda (retirada em memória por um plugin de transformação, sem tocar no arquivo), o vitest acusa 1 erro não tratado. `SystemGate.test.tsx` e `enrollment-wizard`, origem das duas falhas do CI, passaram sem erro não tratado.
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`: sem erros. `npm run test:estrutura`: 50 arquivos, 994 passaram.
+- `npx vitest run <39 testes do item> src/features/auth src/components/errors src/features/students/enrollment-wizard`: 65 arquivos, 915 passaram (o `SessionProvider` é compartilhado e ficou fora do `vitest related`).
+- `mvnw test`: 245 passaram. `mvnw verify -Dit.test=ClientErrorIT`: 2 passaram.
+- `npm run e2e:full -- erros-sistema agenda.spec alunos.spec assinatura.spec barra-360px portal-pagamento sessao-unica cadastro-pagamento organizacao-recebimento`: 50 passaram.
+- `npm run test:visual:docker -- -g "vitrine|sem-acesso|sistema|pagina-nao-encontrada|-erro|cadastro-aceite|assinatura|recebimento" --workers=2` (sem `--update-snapshots`): 77 passaram, nenhuma diferença.
+
+Instáveis: nenhum.
+
+Achados:
+- nenhum obrigatório novo; as sugestões das rodadas anteriores continuam valendo.
+
 ## Entrega
 
 O que muda: erro de tela passa a ser escolhido pelo tamanho do problema. Falha de sistema (servidor fora, sem internet, tempo esgotado) vira tela cheia com botão de tentar de novo, com a conexão acompanhada pelo `SystemGate`; falha de ação (gravar, enviar, pagar) vira aviso no próprio lugar, com o formulário montado e o código de rastreio (`TraceCode`) para o suporte; o catálogo (`catalog.ts`) dá a causa e o passo de resolução. Leitura (GET) tenta de novo duas vezes com tempo máximo de 20 s. O backend devolve `traceId` no corpo e no cabeçalho `X-Trace-Id` (`ClientErrorController`, rota no `docs/openapi.yaml`).
@@ -209,3 +235,5 @@ Decisões que quem ler precisa saber:
 - Referências visuais novas: `sistema-servidor-fora` e as da seção "Erros" da vitrine.
 
 Limitações: o aviso de 429 nas telas de entrada e senha não traz o "Como resolver" do catálogo. O `StudentEditPage` e o `TeacherForm` não distinguem falha sem resposta na foto. As chaves antigas de texto genérico não foram apagadas (várias são montadas por prefixo).
+
+Falha do CI (PR #1137, run 51831827354, job `frontend`, passo `npm run test:cov`): 397 arquivos e 4633 testes passaram, mas o vitest reportou 2 erros não tratados e encerrou com falha. Causa: `ReferenceError: window is not defined` disparado por `setStateRaw` em `src/features/auth/SessionProvider.tsx:35`, durante o teardown do ambiente, vindo de `src/components/errors/SystemGate.test.tsx` (teste novo deste item) e de `src/features/students/enrollment-wizard/StepDone.test.tsx`. Efeito de atualização de estado assíncrono que sobra depois do fim do teste. Correção feita na verificação (rodada 3, estado c2894ae9): o `SessionProvider` ignora a resposta depois de desmontado (guarda no `SessionProvider.tsx`) e o teste `SessionProvider.unmount.test.tsx` prova a guarda. Sem a correção, o teste acusa o erro não tratado; com ela, passa. Antes do push, a `dev` foi mesclada (commit `Merge origin/dev into item/1010`), e o CI do PR roda sobre essa branch.
