@@ -84,7 +84,7 @@ function Where() {
   return <aside aria-label="endereço" data-testid="where">{pathname + search}</aside>;
 }
 
-export function setup(opts: { role?: string; path?: string; optionsResponse?: () => Response | Promise<Response> } = {}) {
+export function setup(opts: { role?: string; path?: string; optionsResponse?: () => Response | Promise<Response>; listResponse?: () => Response } = {}) {
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   const role = opts.role ?? "COORDINATOR";
   const path = opts.path ?? "/professores";
@@ -96,7 +96,7 @@ export function setup(opts: { role?: string; path?: string; optionsResponse?: ()
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
-    http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })),
+    http.get("/api/v1/teachers", () => (opts.listResponse ? opts.listResponse() : HttpResponse.json({ items: [], page: 1, size: 25, total: 0 }))),
     http.get("/api/v1/teachers/options", () => (opts.optionsResponse ? opts.optionsResponse() : HttpResponse.json(options))),
     http.get("/api/v1/teachers/t1", () => HttpResponse.json(state.current)),
     http.get("/api/v1/teachers/n1", () => HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa" }))),
