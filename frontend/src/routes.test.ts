@@ -108,7 +108,7 @@ const ALL = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"];
 const GESTAO = ["COORDINATOR", "ADMINISTRATOR"];
 const legacy: Record<string, string[]> = {
   agenda: ALL, lesson: ALL, agendaEvent: ALL, teacherRecord: ["TEACHER"], teacherNotices: ["TEACHER"], newAnnouncement: GESTAO,
-  newUnit: ["COORDINATOR"], administrators: ["COORDINATOR"], administratorPanel: ["COORDINATOR"], administratorEdit: ["COORDINATOR"], dataSecurity: ["COORDINATOR"],
+  newUnit: ["COORDINATOR"], administrators: ["COORDINATOR"], administratorPanel: ["COORDINATOR"], administratorEdit: ["COORDINATOR"], dataSecurity: GESTAO,
 };
 
 describe("equivalência do acesso por permissão com a lista de perfis de hoje (CA5, D1)", () => {

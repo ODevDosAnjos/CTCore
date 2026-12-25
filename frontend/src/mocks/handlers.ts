@@ -426,6 +426,54 @@ function emailHistory(url: string, addresses?: string[]) {
   return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length });
 }
 
+// RF-AUD-01 (issue 114): registros fictícios com datas fixas; o Administrador só vê os da unidade dele.
+const AUDIT_UNITS = [{ id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro" }, { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte" }];
+const AUDIT_PEOPLE = [{ id: "00000000-0000-0000-0000-000000000001", name: "Ana" }, { id: "00000000-0000-0000-0000-000000000041", name: "Bruno" }];
+const auditRow = (n: number, at: string, actorType: string, person: number | null, actorProfile: string | null, action: string, subject: string | null, unit: number | null, area: string) => ({
+  id: `00000000-0000-0000-0000-000000000a${String(n).padStart(2, "0")}`, at, actorType, actorName: person === null ? null : AUDIT_PEOPLE[person].name,
+  actorId: person === null ? null : AUDIT_PEOPLE[person].id, actorProfile, action, subject, unit: unit === null ? null : AUDIT_UNITS[unit], area,
+});
+const mockAudit = [
+  auditRow(1, "2026-10-20T13:05:00Z", "ACCOUNT", 0, "COORDINATOR", "student.updated", "Aluno Fictício", 0, "STUDENTS"),
+  auditRow(2, "2026-10-19T21:30:00Z", "ACCOUNT", 1, "ADMINISTRATOR", "charge.canceled", "Aluna Fictícia", 0, "FINANCIAL"),
+  auditRow(3, "2026-10-18T11:00:00Z", "SYSTEM", null, null, "lesson.generated", null, 1, "AGENDA"),
+  auditRow(4, "2026-10-17T15:40:00Z", "ACCOUNT", 0, "COORDINATOR", "organization.update", null, null, "SETTINGS"),
+  auditRow(5, "2026-10-16T09:15:00Z", "PLATFORM_SUPPORT", null, null, "subscription.courtesy_granted", null, null, "FINANCIAL"),
+];
+function auditScope() {
+  const admin = activeRole() === "ADMINISTRATOR";
+  return { rows: admin ? mockAudit.filter((e) => e.unit?.id === ADMIN_UNIT) : mockAudit, units: admin ? AUDIT_UNITS.filter((u) => u.id === ADMIN_UNIT) : AUDIT_UNITS };
+}
+const auditRole = () => {
+  if (!loggedIn) return unauthenticated();
+  const role = activeRole();
+  return role === "COORDINATOR" || role === "ADMINISTRATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
+};
+function auditList(url: string) {
+  const denied = auditRole();
+  if (denied) return denied;
+  const p = new URL(url).searchParams;
+  const day = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const found = auditScope().rows.filter(
+    (e) =>
+      (!p.get("actorId") || e.actorId === p.get("actorId")) &&
+      (!p.get("unitId") || e.unit?.id === p.get("unitId")) &&
+      (!p.get("area") || e.area === p.get("area")) &&
+      (!p.get("from") || day(e.at) >= p.get("from")!) &&
+      (!p.get("to") || day(e.at) <= p.get("to")!),
+  );
+  const page = Number(p.get("page") ?? 1);
+  const size = Number(p.get("size") ?? 25);
+  const items = found.slice((page - 1) * size, page * size).map((e) => ({ ...e, actorId: undefined }));
+  return HttpResponse.json({ items, page, size, total: found.length });
+}
+function auditFilters() {
+  const denied = auditRole();
+  if (denied) return denied;
+  const { rows, units } = auditScope();
+  return HttpResponse.json({ people: AUDIT_PEOPLE.filter((x) => rows.some((e) => e.actorId === x.id)), units });
+}
+
 // Leitura: Coordenador e Administrador; escrita: só o Coordenador. Professor e portal: 403 (FORBIDDEN).
 const organizationAccess = (write: boolean) => {
   if (!loggedIn) return unauthenticated();
@@ -3102,6 +3150,8 @@ export const routes: Route[] = [
   { method: "post", path: "/client-errors", resolver: () => (loggedIn ? new HttpResponse(null, { status: 204, headers: { "X-Trace-Id": "5f0c2a9e-0000-4000-8000-000000000000" } }) : unauthenticated()) },
   // RF-COM-04 (issue 925): histórico de e-mails, da organização e de um aluno; Coordenador e Administrador.
   { method: "get", path: "/emails", resolver: ({ request }) => emailHistory(request.url) },
+  { method: "get", path: "/audit", resolver: ({ request }) => auditList(request.url) },
+  { method: "get", path: "/audit/filters", resolver: () => auditFilters() },
   {
     method: "get",
     path: "/students/{id}/emails",

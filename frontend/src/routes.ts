@@ -169,7 +169,7 @@ export const routes: AppRoute[] = [
   sub("permissionsTable", "/configuracoes/unidades/:id/permissoes", "units", "UNIT_SETTINGS", { trail: "permissionsTable.title" }),
   m("subscription", "/configuracoes/assinatura", "SUBSCRIPTION", "settings", "CreditCard"),
   // #628: a única aba pronta é Duas etapas, só do Coordenador.
-  m("dataSecurity", "/configuracoes/dados-e-seguranca", "REQUIRE_ADMIN_TWO_FACTOR", "settings", "ScrollText"),
+  m("dataSecurity", "/configuracoes/dados-e-seguranca", "AUDIT", "settings", "ScrollText"),
 
   { id: "portalRequests", path: "/portal/pedidos", area: "portal" },
   { id: "portalCard", path: "/portal/carteirinha", area: "portal" },
