@@ -13,6 +13,8 @@ import { ChangePlanDialog } from "./ChangePlanDialog";
 import { EndModalityDialog } from "./EndModalityDialog";
 import { isOpen, ModalitySituation } from "./modalitySituation";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
+import { SituationCard } from "./SituationCard";
+import type { ChargeRow } from "@/features/charges/types";
 import { TransferDialog } from "./TransferDialog";
 import type { useEnrollment } from "./useStudentRecord";
 import type { Enrollment, EnrollmentModality } from "./types";
@@ -74,7 +76,7 @@ function Actions({ row, onAction, canGrant }: { row: EnrollmentModality; onActio
 }
 
 // RF-ALU-03 (R23): matrícula e modalidades do aluno, com as trocas por modalidade (só nas que a pessoa pode alterar). O servidor decide `canEdit`; a barreira é dele.
-export function RecordEnrollment({ studentId, studentName, enrollment, canGrant = false, onChanged }: { studentId: string; studentName: string; enrollment: ReturnType<typeof useEnrollment>; canGrant?: boolean; onChanged: () => void }) {
+export function RecordEnrollment({ studentId, studentName, enrollment, canGrant = false, overdue = [], canCancel = false, onChanged }: { studentId: string; studentName: string; enrollment: ReturnType<typeof useEnrollment>; canGrant?: boolean; overdue?: ChargeRow[]; canCancel?: boolean; onChanged: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const narrow = useBelowSm();
@@ -146,6 +148,7 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
         ) : (
           <DataTable columns={columns} rows={data.modalities} rowKey={(m) => m.id} order="" onOrder={() => {}} />
         )}
+        <SituationCard studentId={studentId} studentName={studentName} data={data} overdue={overdue} canCancel={canCancel} onDone={() => { reload(); onChanged(); }} />
       </div>
       {action?.kind === "class" && <ChangeClassDialog {...props} row={action.row} />}
       {action?.kind === "plan" && <ChangePlanDialog {...props} row={action.row} />}

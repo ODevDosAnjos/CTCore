@@ -9,6 +9,8 @@ function common<T extends { id: string }>(rows: StudentRow[], of: (m: StudentRow
 
 export type CommonModality = { id: string; name: string; unitId: string; modalityId: string };
 
+/** RN-INA-06: há o que inativar quando algum marcado tem modalidade não bloqueada. */
+export const hasActive = (rows: StudentRow[]) => rows.some((r) => r.modalities.some((m) => !m.blocked));
 export const commonClasses = (rows: StudentRow[]) => common(rows, (m) => m.primaryClass);
 export const commonUnits = (rows: StudentRow[]) => common(rows, (m) => m.unit);
 export const commonModalities = (rows: StudentRow[]): CommonModality[] =>

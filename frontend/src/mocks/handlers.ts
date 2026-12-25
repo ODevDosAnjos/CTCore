@@ -1643,7 +1643,7 @@ let guardianResends = 0;
 const initialPortalAccess = (): Record<string, "PENDING" | "ACTIVE"> => ({ "00000000-0000-0000-0000-000000000721": "PENDING" });
 let studentPortalAccess = initialPortalAccess();
 // RN-MAT-01, 02, 03, 19 (#63): matrícula em memória, com as mesmas recusas do servidor (400, 403 fora do alcance, 404, 409 e 422).
-type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED"; startedAt: string; endedAt: string | null };
+type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED"; startedAt: string; endedAt: string | null; blockedAt?: string | null };
 export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; modalities: MockEnrollmentModality[] };
 let mockEnrollments: Record<string, MockEnrollment> = {};
 // RN-COB-01: o dia de vencimento é o da unidade, lido na hora (como o servidor).
@@ -1659,6 +1659,8 @@ const blockedStudent = (studentId: string) => !!mockEnrollments[studentId]?.moda
 // RN-INA-01: o mock usa os dias até o bloqueio da própria cobrança em atraso.
 const blocksOn = (m: { id: string; status: string }) =>
   m.status !== "ACTIVE" ? null : (mockCharges.filter((c) => c.modalityRowId === m.id && c.status === "OPEN" && c.daysToBlock !== undefined).map((c) => dayShift(c.daysToBlock!)).sort()[0] ?? null);
+// RN-INA-07: a bloqueada pela gestão só volta à mão 2 dias depois.
+const reactivableOn = (m: MockEnrollmentModality) => (m.status === "BLOCKED_MANAGEMENT" && m.blockedAt ? isoDay(new Date(Date.parse(m.blockedAt) + 2 * 86_400_000)) : null);
 const enrollmentView = (studentId: string) => {
   const e = mockEnrollments[studentId];
   if (!e) return { id: null, status: "NONE", enrolledAt: null, reopenedAt: null, modalities: [] };
@@ -1670,10 +1672,29 @@ const enrollmentView = (studentId: string) => {
     modalities: e.modalities.map((m) => ({
       id: m.id, unit: named(m.unitId, units.find((u) => u.id === m.unitId)?.name ?? ""), modality: named(m.modalityId, modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? ""),
       primaryClass: className(m.primaryClassId), otherClasses: m.otherClassIds.map(className), plan: planName(m.planId), nextPlan: m.nextPlanId ? planName(m.nextPlanId) : null,
-      dueDay: unitDueDay(m.unitId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id), blocksOn: blocksOn(m),
+      dueDay: unitDueDay(m.unitId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id), blocksOn: blocksOn(m), blockedAt: m.blockedAt ?? null, reactivableOn: reactivableOn(m),
     })),
   };
 };
+async function changeSituation(request: Request, studentId: string, context: "INACTIVATE" | "REACTIVATE") {
+  const body = (await request.json().catch(() => ({}))) as { modalityRowIds?: string[]; reason?: string; reasonText?: string };
+  const bad = reasonCheck(context, body.reason, body.reasonText);
+  if (bad) return studentBad(bad.field, bad.message);
+  const ids = body.modalityRowIds ?? [];
+  if (!batchIds(ids)) return studentBad("modalityRowIds", "de 1 a 100, sem repetir");
+  const rows = [];
+  for (const id of ids) {
+    const found = modalityRowFor(studentId, id, true);
+    if (found instanceof Response) return found;
+    rows.push(found.row);
+  }
+  const inactivating = context === "INACTIVATE";
+  if (rows.some((m) => (inactivating ? m.status !== "ACTIVE" : !m.status.startsWith("BLOCKED")))) return error(409, "CONFLICT", "Conflito.");
+  if (!inactivating && rows.some((m) => (reactivableOn(m) ?? "") > isoDay(new Date()))) return rule("modalityRowIds", "ainda na carência");
+  rows.forEach((m) => Object.assign(m, inactivating ? { status: "BLOCKED_MANAGEMENT", blockedAt: new Date().toISOString() } : { status: "ACTIVE", blockedAt: null }));
+  logStudent(studentId, inactivating ? "student.modality_inactivated" : "student.modality_reactivated", null);
+  return HttpResponse.json(enrollmentView(studentId));
+}
 type ModalityBody = { unitId?: string; modalityId?: string; primaryClassId?: string; otherClassIds?: string[] | null; planId?: string; reason?: string | null; reasonText?: string | null };
 // RF-MAT-01 (#67): nova matrícula em etapas. Prévia sem gravar, conclusão que só grava depois de validar tudo, e o comprovante da graduação de origem.
 type ConclusionBody = {
@@ -2888,6 +2909,10 @@ const announcementChannelsBad = (b: AnnouncementBody) => {
   if (!Array.isArray(list) || list.some((c) => !["PORTAL", "EMAIL"].includes(c as string))) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "channels", message: "canal inválido" }]);
   return null;
 };
+const announcementPreview = (recipients: number, b: AnnouncementBody) => {
+  const guardians = Math.floor(recipients / 4);
+  return { recipients, students: recipients, adults: recipients - guardians, guardians, portal: recipients, email: Math.max(recipients - 2, 0), channels: announcementChannels(b) };
+};
 const announcementTarget = (b: AnnouncementBody) => {
   const role = activeRole();
   const manager = role === "COORDINATOR" || role === "ADMINISTRATOR";
@@ -2933,6 +2958,36 @@ const announcementTarget = (b: AnnouncementBody) => {
     default:
       return bad("targetKind", "destino inválido");
   }
+};
+// Validações comuns ao POST e ao PUT do comunicado; devolve a resposta de erro ou os valores prontos.
+const announcementCheck = (body: AnnouncementBody) => {
+  const fieldBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
+  const channelsBad = announcementChannelsBad(body);
+  if (channelsBad) return channelsBad;
+  if (typeof body.type !== "string" || !ANNOUNCEMENT_TYPES.includes(body.type)) return fieldBad("type", "tipo de comunicado inválido");
+  const title = (body.title ?? "").trim();
+  if (title.length < 1 || title.length > 120) return fieldBad("title", "de 1 a 120 caracteres");
+  const text = body.body ?? "";
+  if (text.trim().length < 1 || text.length > 2000) return fieldBad("body", "de 1 a 2000 caracteres");
+  if (/\]\((?!https?:\/\/)[^)]*\)/i.test(text)) return fieldBad("body", "só links http ou https");
+  if (body.pinnedUntil && (!ANNOUNCEMENT_DAY.test(body.pinnedUntil) || body.pinnedUntil < isoDay(new Date()))) return fieldBad("pinnedUntil", "hoje ou depois");
+  let when = new Date();
+  if (body.sendAt) {
+    when = new Date(body.sendAt);
+    if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) return fieldBad("sendAt", "precisa ser no futuro");
+  }
+  // RNF-53 (issue 658, D2): o agendado sai até o início do fato (a aula ou o primeiro dia sem aula), no fuso de São Paulo.
+  if (body.aboutDate && !ANNOUNCEMENT_DAY.test(body.aboutDate)) return fieldBad("aboutDate", "use AAAA-MM-DD");
+  if (body.aboutTime && (!/^\d{2}:\d{2}$/.test(body.aboutTime) || !body.aboutDate)) return fieldBad("aboutTime", "use HH:MM, com aboutDate");
+  if (body.sendAt) {
+    const day = body.noClassDayId ? mockNoClassDays.find((d) => d.id === body.noClassDayId)?.startsOn : undefined;
+    const starts = [body.aboutDate && `${body.aboutDate}T${body.aboutTime ?? "00:00"}:00-03:00`, day && `${day}T00:00:00-03:00`].filter(Boolean).map((s) => Date.parse(s as string));
+    if (starts.some((s) => when.getTime() > s)) return fieldBad("sendAt", "precisa ser antes do início do fato");
+  }
+  if (body.imageName?.trim()) return fieldBad("imageName", "comunicado não tem imagem");
+  const target = announcementTarget(body);
+  if (target instanceof Response) return target;
+  return { when, title, target };
 };
 // Notificações (RF-NOT-01, #84), em memória: uma lista do vínculo ativo. Professor recebe lista vazia; Aluno e Responsável, 403; só o Coordenador muda "receber tudo".
 type MockNotification = { id: string; unitId: string | null; type: string; createdAt: string; readAt: string | null; refType: string; refId: string; params: Record<string, unknown> };
@@ -5664,6 +5719,43 @@ export const routes: Route[] = [
     },
   },
   {
+    // RF-INA-02 (issue 110): inativação em lote pela gestão, tudo ou nada.
+    method: "post",
+    path: "/students/inactivation",
+    resolver: async ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const body = (await request.json().catch(() => ({}))) as { studentIds?: string[]; reason?: string; reasonText?: string };
+      const bad = reasonCheck("INACTIVATE", body.reason, body.reasonText);
+      if (bad) return studentBad(bad.field, bad.message);
+      const ids = body.studentIds ?? [];
+      if (!batchIds(ids)) return studentBad("studentIds", "de 1 a 100, sem repetir");
+      if (ids.some((id) => !mockStudents.some((s) => s.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
+      let changed = 0;
+      for (const id of ids) {
+        const rows = (mockEnrollments[id]?.modalities ?? []).filter((m) => m.status === "ACTIVE" && (activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT));
+        rows.forEach((m) => Object.assign(m, { status: "BLOCKED_MANAGEMENT", blockedAt: new Date().toISOString() }));
+        if (rows.length) {
+          changed++;
+          logStudent(id, "student.modality_inactivated", null);
+        }
+      }
+      return HttpResponse.json({ changed, unchanged: ids.length - changed });
+    },
+  },
+  {
+    // RN-INA-06 (issue 110): inativa modalidades ativas do aluno.
+    method: "post",
+    path: "/students/{id}/inactivation",
+    resolver: ({ request, params }) => changeSituation(request, params.id as string, "INACTIVATE"),
+  },
+  {
+    // RN-INA-06 e 07 (issue 110): reativa modalidades bloqueadas, com a carência da bloqueada pela gestão.
+    method: "post",
+    path: "/students/{id}/reactivation",
+    resolver: ({ request, params }) => changeSituation(request, params.id as string, "REACTIVATE"),
+  },
+  {
     // Issue 799 (RN-MAT-15, RN-MAT-23): troca de turma em lote, tudo ou nada.
     method: "post",
     path: "/students/class-change",
@@ -7729,6 +7821,35 @@ export const routes: Route[] = [
     },
   },
   {
+    // RN-COM-06 (issue 375): edita o agendado. O simulado não guarda corpo, canais nem o vínculo com o dia sem aula.
+    method: "put",
+    path: "/announcements/{id}",
+    resolver: async ({ request, params }) => {
+      const denied = announcementAccess();
+      if (denied) return denied;
+      const body = (await request.json()) as AnnouncementBody;
+      const fieldBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
+      if (body.noClassDayId) return fieldBad("noClassDayId", "o comunicado de dia sem aula se altera na agenda");
+      if (!body.sendAt) return fieldBad("sendAt", "obrigatório");
+      const found = mockAnnouncements.find((a) => a.id === params.id);
+      if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (!announcementInReach(found)) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (!found.scheduled) return error(409, "ANNOUNCEMENT_ALREADY_SENT", "Este comunicado já foi enviado e não pode ser editado.");
+      const checked = announcementCheck(body);
+      if (checked instanceof Response) return checked;
+      const { when, title, target } = checked;
+      const date = when.toISOString();
+      const day = announcementDay({ date } as MockAnnouncement);
+      const moved = found.unitId !== target.unitId || announcementDay(found) !== day;
+      if (moved && mockAnnouncements.filter((a) => a.unitId === target.unitId && announcementDay(a) === day).length >= ANNOUNCEMENT_LIMIT) {
+        return error(409, "ANNOUNCEMENT_DAILY_LIMIT", "Esta unidade já atingiu o limite de 20 comunicados por dia.");
+      }
+      const next: MockAnnouncement = { ...found, date, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type!, title, pinnedUntil: body.pinnedUntil || null };
+      mockAnnouncements = mockAnnouncements.map((a) => (a.id === found.id ? next : a));
+      return HttpResponse.json(announcementPreview(target.recipients, body));
+    },
+  },
+  {
     // RF-COM-01 (#81): cancela o agendado. Enviado: 409; Administrador só na unidade dele; Professor só o que ele agendou; id desconhecido: 404.
     method: "delete",
     path: "/announcements/{id}",
@@ -7798,9 +7919,7 @@ export const routes: Route[] = [
       if (bad) return bad;
       const target = announcementTarget(body);
       if (target instanceof Response) return target;
-      const channels = announcementChannels(body);
-      const guardians = Math.floor(target.recipients / 4);
-      return HttpResponse.json({ recipients: target.recipients, students: target.recipients, adults: target.recipients - guardians, guardians, portal: target.recipients, email: Math.max(target.recipients - 2, 0), channels });
+      return HttpResponse.json(announcementPreview(target.recipients, body));
     },
   },
   {
@@ -7811,32 +7930,9 @@ export const routes: Route[] = [
       const denied = announcementAccess();
       if (denied) return denied;
       const body = (await request.json()) as AnnouncementBody;
-      const fieldBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
-      const channelsBad = announcementChannelsBad(body);
-      if (channelsBad) return channelsBad;
-      if (typeof body.type !== "string" || !ANNOUNCEMENT_TYPES.includes(body.type)) return fieldBad("type", "tipo de comunicado inválido");
-      const title = (body.title ?? "").trim();
-      if (title.length < 1 || title.length > 120) return fieldBad("title", "de 1 a 120 caracteres");
-      const text = body.body ?? "";
-      if (text.trim().length < 1 || text.length > 2000) return fieldBad("body", "de 1 a 2000 caracteres");
-      if (/\]\((?!https?:\/\/)[^)]*\)/i.test(text)) return fieldBad("body", "só links http ou https");
-      if (body.pinnedUntil && (!ANNOUNCEMENT_DAY.test(body.pinnedUntil) || body.pinnedUntil < isoDay(new Date()))) return fieldBad("pinnedUntil", "hoje ou depois");
-      let when = new Date();
-      if (body.sendAt) {
-        when = new Date(body.sendAt);
-        if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) return fieldBad("sendAt", "precisa ser no futuro");
-      }
-      // RNF-53 (issue 658, D2): o agendado sai até o início do fato (a aula ou o primeiro dia sem aula), no fuso de São Paulo.
-      if (body.aboutDate && !ANNOUNCEMENT_DAY.test(body.aboutDate)) return fieldBad("aboutDate", "use AAAA-MM-DD");
-      if (body.aboutTime && (!/^\d{2}:\d{2}$/.test(body.aboutTime) || !body.aboutDate)) return fieldBad("aboutTime", "use HH:MM, com aboutDate");
-      if (body.sendAt) {
-        const day = body.noClassDayId ? mockNoClassDays.find((d) => d.id === body.noClassDayId)?.startsOn : undefined;
-        const starts = [body.aboutDate && `${body.aboutDate}T${body.aboutTime ?? "00:00"}:00-03:00`, day && `${day}T00:00:00-03:00`].filter(Boolean).map((s) => Date.parse(s as string));
-        if (starts.some((s) => when.getTime() > s)) return fieldBad("sendAt", "precisa ser antes do início do fato");
-      }
-      if (body.imageName?.trim()) return fieldBad("imageName", "comunicado não tem imagem");
-      const target = announcementTarget(body);
-      if (target instanceof Response) return target;
+      const checked = announcementCheck(body);
+      if (checked instanceof Response) return checked;
+      const { when, title, target } = checked;
       const iso = when.toISOString();
       const day = announcementDay({ date: iso } as MockAnnouncement);
       if (mockAnnouncements.filter((a) => a.unitId === target.unitId && announcementDay(a) === day).length >= 20) {
@@ -7844,7 +7940,7 @@ export const routes: Route[] = [
       }
       const scheduled = !!body.sendAt;
       const created: MockAnnouncement = {
-        id: crypto.randomUUID(), date: iso, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type, title,
+        id: crypto.randomUUID(), date: iso, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type!, title,
         author: current.account.name, authorId: current.account.id, scheduled, recipients: target.recipients, reads: 0, pinnedUntil: body.pinnedUntil || null,
       };
       mockAnnouncements = [...mockAnnouncements, created];

@@ -20,6 +20,7 @@ const UNIT = "00000000-0000-0000-0000-000000000021";
 const NORTE = "00000000-0000-0000-0000-000000000022";
 const MISSING = "00000000-0000-0000-0000-0000000000de";
 const valid = { targetKind: "CLASS", classId: CLASS, type: "GENERAL", title: "Aviso", body: "Texto **importante**", channels: ["EMAIL"] };
+const put = (id: string, body: unknown) => fetch(`/api/v1/announcements/${id}`, { method: "PUT", headers: json, body: JSON.stringify(body) });
 const fieldOf = async (res: Response) => ((await res.json()).fields as { field: string }[])[0]?.field;
 
 describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => {
@@ -157,5 +158,37 @@ describe("comunicados x OpenAPI (issue 658): tipos novos e janela do agendamento
     expect(await fieldOf(await post("/announcements", { ...valid, aboutDate: "2099-05-10", sendAt: "2099-05-10T00:30:00-03:00" }))).toBe("sendAt");
     expect(await fieldOf(await post("/announcements", { ...valid, aboutDate: "10/05/2099", sendAt: "2099-05-01T12:00:00-03:00" }))).toBe("aboutDate");
     expect(await fieldOf(await post("/announcements", { ...valid, aboutTime: "19:00", sendAt: "2099-05-01T12:00:00-03:00" }))).toBe("aboutTime");
+  });
+});
+
+describe("comunicados: editar o agendado x OpenAPI (RN-COM-06, issue 375)", () => {
+  const SENT = "00000000-0000-0000-0000-000000000a01";
+  const SCHEDULED = "00000000-0000-0000-0000-000000000a03";
+  const edit = { ...valid, title: "Editado", sendAt: "2099-03-01T12:00:00-03:00" };
+
+  it("200 com a prévia e a lista alterada; 400 no campo, 404 e 409 no enviado", async () => {
+    expect(Object.keys(openapi.paths["/announcements/{id}"].put.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409"]));
+    expect((await put(SCHEDULED, edit)).status).toBe(401);
+    await login("ana@exemplo.com");
+    const res = await put(SCHEDULED, edit);
+    expect([res.status, (await res.json()).recipients]).toEqual([200, 8]);
+    const items = (await (await get("/announcements?size=100")).json()).items as { id: string; title: string; status: string }[];
+    expect(items.find((i) => i.id === SCHEDULED)).toMatchObject({ title: "Editado", status: "SCHEDULED" });
+    const noTime = await put(SCHEDULED, { ...edit, sendAt: undefined });
+    expect([noTime.status, await fieldOf(noTime)]).toEqual([400, "sendAt"]);
+    expect((await put(MISSING, edit)).status).toBe(404);
+    const sent = await put(SENT, edit);
+    expect([sent.status, (await sent.json()).code]).toEqual([409, "ANNOUNCEMENT_ALREADY_SENT"]);
+  });
+
+  it("Professor e Aluno: 403; o Administrador não leva o da unidade dele para fora", async () => {
+    await login("varios@exemplo.com", TEACHER_LINK);
+    expect((await put(SCHEDULED, edit)).status).toBe(403);
+    await login("varios@exemplo.com", STUDENT_LINK);
+    expect((await put(SCHEDULED, edit)).status).toBe(403);
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await put(SCHEDULED, { ...edit, targetKind: "ORGANIZATION" })).status).toBe(403);
+    expect((await put(SCHEDULED, { ...edit, targetKind: "UNIT", unitId: NORTE })).status).toBe(403);
+    expect((await put(SCHEDULED, edit)).status).toBe(200);
   });
 });

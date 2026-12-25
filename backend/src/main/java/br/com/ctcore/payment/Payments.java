@@ -124,7 +124,7 @@ public class Payments {
         return new Done(new Registered(paymentId, chargeId, amount, method, paidAt, by, observation, new Receipt(number, code), "NOT_REQUESTED"), to, unit,
                 jdbc.sql("select name from student where id = :id").param("id", student).query(String.class).single(),
                 // RN-INA-05: ponto único dos três caminhos (balcão, comprovante e online); roda na transação do pagamento, com a cobrança já paga.
-                reactivation.apply(org, student, actor));
+                reactivation.apply(org, student, chargeId, actor));
     }
 
     /** Depois do commit: avisos da reativação (RN-INA-05, 10). */

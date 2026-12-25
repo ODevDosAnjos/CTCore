@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** RN-INA-05 (issue 111): pago tudo, as modalidades bloqueadas por atraso voltam a Ativa; a bloqueada pela gestão não muda. */
+/** RN-INA-05 e 07: pago tudo, as modalidades bloqueadas por atraso voltam a Ativa; a bloqueada pela gestão só quando a cobrança paga estava vencida. */
 @Component
 public class Reactivation {
     public record Line(UUID row, UUID unit, UUID student, String studentName) {}
@@ -28,10 +28,14 @@ public class Reactivation {
 
     /** D6: se o vencimento do mês já passou, a geração só volta no mês seguinte. */
     private static final String MONTH = "cast(date_trunc('month', " + Charges.today("u") + ") as date)";
-    private static final String APPLY = "update enrollment_modality m set status = 'ACTIVE', next_charge_ref = case when " + Charges.today("u") + " > " + MONTH
+    private static final String APPLY = "update enrollment_modality m set status = 'ACTIVE', blocked_at = null, next_charge_ref = case when " + Charges.today("u") + " > " + MONTH
             + " + us.due_day - 1 then greatest(m.next_charge_ref, cast(" + MONTH + " + interval '1 month' as date)) else m.next_charge_ref end "
             + "from unit u, unit_settings us where u.organization_id = m.organization_id and u.id = m.unit_id and us.organization_id = m.organization_id "
-            + "and us.unit_id = m.unit_id and m.organization_id = :org and m.student_id = :s and m.status = 'BLOCKED_OVERDUE' returning m.id, m.unit_id";
+            + "and us.unit_id = m.unit_id and m.organization_id = :org and m.id in (:rows)";
+
+    /** D5: a cobrança paga estava vencida e não é avulsa. */
+    private static final String WAS_OVERDUE = "select c.type <> 'ONE_OFF' and c.due_on + c.tolerance_days < " + Charges.today("u")
+            + " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id where c.organization_id = :org and c.id = :charge";
 
     private final JdbcClient jdbc;
     private final AuditService audit;
@@ -47,20 +51,34 @@ public class Reactivation {
         this.clock = clock;
     }
 
-    /** Dentro da transação do pagamento. Devolve o que voltou, para {@link #notify} depois do commit. */
-    public List<Line> apply(UUID org, UUID studentId, AuditActor actor) {
+    /** Dentro da transação do pagamento da cobrança {@code chargeId}. Devolve o que voltou, para {@link #notify} depois do commit. */
+    public List<Line> apply(UUID org, UUID studentId, UUID chargeId, AuditActor actor) {
         // A trava da tarefa de bloqueio; as consultas seguintes já veem o que foi confirmado enquanto se esperava por ela.
         String name = jdbc.sql("select name from student where organization_id = :org and id = :s for no key update").param("org", org).param("s", studentId)
                 .query(String.class).single();
-        OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        OffsetDateTime now = now();
         if (jdbc.sql(PENDING).param("org", org).param("s", studentId).param("now", now).query(Boolean.class).single()) return List.of();
-        List<Line> lines = jdbc.sql(APPLY).param("org", org).param("s", studentId).param("now", now)
-                .query((rs, n) -> new Line(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), studentId, name)).list();
-        for (Line l : lines) {
-            audit.record(new AuditEntry(actor, "student.modality_reactivated", "student", studentId.toString(), l.unit(), Map.of("status", "BLOCKED_OVERDUE"),
-                    Map.of("status", "ACTIVE", "modalityRowId", l.row().toString()), null, null));
+        boolean management = jdbc.sql(WAS_OVERDUE).param("org", org).param("charge", chargeId).param("now", now).query(Boolean.class).single();
+        record Held(UUID row, UUID unit, String status) {}
+        List<Held> held = jdbc.sql("select id, unit_id, status from enrollment_modality where organization_id = :org and student_id = :s and status in (:statuses)")
+                .param("org", org).param("s", studentId).param("statuses", management ? List.of("BLOCKED_OVERDUE", "BLOCKED_MANAGEMENT") : List.of("BLOCKED_OVERDUE"))
+                .query((rs, n) -> new Held(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3))).list();
+        if (held.isEmpty()) return List.of();
+        activate(org, held.stream().map(Held::row).toList(), now);
+        for (Held h : held) {
+            audit.record(new AuditEntry(actor, "student.modality_reactivated", "student", studentId.toString(), h.unit(), Map.of("status", h.status()),
+                    Map.of("status", "ACTIVE", "modalityRowId", h.row().toString()), null, null));
         }
-        return lines;
+        return held.stream().map(h -> new Line(h.row(), h.unit(), studentId, name)).toList();
+    }
+
+    /** Volta as linhas a Ativa (o pagamento e a reativação manual); com o vencimento do mês já passado, a mensalidade só volta no mês seguinte. */
+    void activate(UUID org, List<UUID> rows, OffsetDateTime now) {
+        jdbc.sql(APPLY).param("org", org).param("rows", rows).param("now", now).update();
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
     /** Depois do commit: e-mail ao pagador por modalidade e uma notificação no sino por aluno e unidade (D7). */

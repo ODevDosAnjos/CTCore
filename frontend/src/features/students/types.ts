@@ -206,6 +206,9 @@ export interface EnrollmentModality {
   status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED";
   /** RN-INA-01: dia em que o atraso bloqueia a modalidade ativa; nulo sem atraso. */
   blocksOn: string | null;
+  blockedAt: string | null;
+  /** Só na bloqueada pela gestão: primeiro dia em que a reativação manual vale (RN-INA-07). */
+  reactivableOn: string | null;
   startedAt: string;
   endedAt: string | null;
   canEdit: boolean;
