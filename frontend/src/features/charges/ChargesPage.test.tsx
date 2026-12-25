@@ -405,6 +405,16 @@ describe("ChargesPage · celular (R7)", () => {
     }
   });
 
+  it("issue 1065 CA1: o nome do botão da coluna Tipo contém o texto visível e abre o painel", async () => {
+    const user = userEvent.setup();
+    server.use(http.get("/api/v1/charges/:id", () => HttpResponse.json({ code: "NOT_FOUND", message: "m", fields: [], traceId: "t" }, { status: 404 })));
+    setup();
+    const type = await screen.findByRole("button", { name: "Abrir cobrança de Ana Souza: Jiu-Jitsu · 03/2026, Mensalidade" });
+    expect(type).toHaveTextContent("Mensalidade");
+    await user.click(type);
+    expect(await screen.findByText("Cobrança não encontrada.")).toBeInTheDocument();
+  });
+
   it("issue 799 CA1: a caixa do cartão marca sem abrir o painel e mostra a barra", async () => {
     const user = userEvent.setup();
     setDeviceNarrow(true);
