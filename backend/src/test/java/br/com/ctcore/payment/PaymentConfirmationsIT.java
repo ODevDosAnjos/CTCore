@@ -424,4 +424,19 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         assertThat(row.get("next_attempt_at")).isNotNull();
         assertThat(attemptStatus(r.attempt().id())).isEqualTo("REFUSED");
     }
+
+    @Test
+    @DisplayName("Issue 1057 CA3: recusa sem conta iniciadora, de menor sem pagador gravado, vai ao responsável financeiro e não ao aluno")
+    void refusedMailOfMinorGoesToGuardian() {
+        var t = connected();
+        UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2016-01-01");
+        adminJdbc().update("update student set email = 'menor-recusa@example.com' where id = ?", minor);
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
+        String to = adminJdbc().queryForObject("select a.email from guardian g join account a on a.id = g.account_id where g.id = ?", String.class, guardian);
+        var attempt = start(t, "PIX", BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), minor, 10000, "OPEN"));
+        sim().refuse(attempt.providerId());
+        expireLink(attempt.id());
+        assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
+        assertThat(refusedMails()).containsExactly(to + ":SENT");
+    }
 }

@@ -77,6 +77,30 @@ public class Charges {
         return "(cast(:now as timestamptz) at time zone " + unit + ".timezone)::date";
     }
 
+    /** RN-COB-18: o aluno de alias {@code student} tem menos de 18 anos em {@code :now}, no fuso da unidade da cobrança de alias {@code charge}. */
+    public static String minor(String charge, String student) {
+        return "(" + student + ".birth_date + interval '18 years' > (select " + today("mu") + " from unit mu where mu.id = " + charge + ".unit_id))";
+    }
+
+    /**
+     * RN-RSP-02: id do responsável que paga a cobrança. No menor é sempre o financeiro de hoje (nulo sem ele), mesmo que a cobrança guarde outro ou nenhum; no
+     * adulto, o gravado na cobrança.
+     */
+    public static String payerGuardian(String charge, String student) {
+        return "(case when " + minor(charge, student) + " then (select fin.guardian_id from student_guardian fin where fin.organization_id = " + charge
+                + ".organization_id and fin.student_id = " + student + ".id and fin.financial limit 1) else " + charge + ".payer_guardian_id end)";
+    }
+
+    /** RN-COB-18: e-mail do pagador; {@code account} é a conta do responsável de {@link #payerGuardian}. O do aluno menor nunca é usado. */
+    public static String payerEmail(String charge, String student, String account) {
+        return "(case when " + minor(charge, student) + " then " + account + ".email else coalesce(" + account + ".email, " + student + ".email) end)";
+    }
+
+    /** O telefone, pela mesma regra de {@link #payerEmail}; {@code guardian} é o de {@link #payerGuardian}. */
+    public static String payerPhone(String charge, String student, String guardian) {
+        return "(case when " + minor(charge, student) + " or " + guardian + ".id is not null then " + guardian + ".phone else " + student + ".phone end)";
+    }
+
     /** RN-PAG-19 (issue 922): há pagamento aprovado sem baixa, ainda em aberto, para a cobrança de alias {@code charge}. */
     public static String heldByPayment(String charge) {
         return "exists (select 1 from payment_duplicate held where held.charge_id = " + charge + ".id and held.kind = 'UNMATCHED' and held.status = 'OPEN')";

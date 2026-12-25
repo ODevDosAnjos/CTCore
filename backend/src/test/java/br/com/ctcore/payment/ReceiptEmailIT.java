@@ -140,4 +140,21 @@ class ReceiptEmailIT extends OrganizationBase {
         assertThat(adminJdbc().queryForList("select status || ':' || last_error from email_message where template = 'PAYMENT_CONFIRMED'", String.class))
                 .containsExactly("SKIPPED:EMAIL_PROBLEM");
     }
+
+    @Test
+    @DisplayName("Issue 1057 CA3, CA4: menor sem pagador gravado, ou com outro responsável gravado, manda o recibo ao financeiro de hoje, nunca ao aluno")
+    void minorReceiptGoesToCurrentGuardian() throws Exception {
+        var t = tenant();
+        var admin = admin(t);
+        UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2018-01-01");
+        adminJdbc().update("update student set email = 'pay-menor@example.com' where id = ?", minor);
+        UUID old = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, false);
+        UUID current = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
+        String to = adminJdbc().queryForObject("select a.email from guardian g join account a on a.id = g.account_id where g.id = ?", String.class, current);
+        pay(admin, chargeOf(t, minor), "{\"method\":\"CASH\",\"sendReceipt\":true}");
+        UUID stored = chargeOf(t, minor);
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", old, stored);
+        pay(admin, stored, "{\"method\":\"CASH\",\"sendReceipt\":true}");
+        assertThat(adminJdbc().queryForList("select to_email from email_message where template = 'PAYMENT_CONFIRMED'", String.class)).containsExactly(to, to);
+    }
 }

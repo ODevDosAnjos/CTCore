@@ -69,10 +69,10 @@ class ReminderSender {
                 .query(Integer.class).optional().isPresent()) {
             return null;
         }
-        var row = jdbc.sql("select coalesce(ga.email, s.email) as email, c.amount_cents, c.due_on, c.reference_month, c.description "
+        var row = jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " as email, c.amount_cents, c.due_on, c.reference_month, c.description "
                 + "from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
-                + "left join guardian g on g.organization_id = c.organization_id and g.id = c.payer_guardian_id left join account ga on ga.id = g.account_id "
-                + "where c.id = :id and c.organization_id = :org").param("id", chargeId).param("org", org).query().singleRow();
+                + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id "
+                + "where c.id = :id and c.organization_id = :org").param("now", OffsetDateTime.now(clock)).param("id", chargeId).param("org", org).query().singleRow();
         String to = (String) row.get("email");
         Result result = Result.NO_ADDRESS;
         UUID message = null;
