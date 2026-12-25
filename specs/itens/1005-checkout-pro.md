@@ -2,7 +2,7 @@
 
 Origem: issue #1005 (decisão do dono de 19/12/2026). Branch: `item/1005-checkout-pro`.
 
-Tempos: especificar 4 · construir 125
+Tempos: especificar 4 · construir 238 (2)
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -170,7 +170,7 @@ Etapa 5: remoção, documentos e jornada
 
 - [x] T9: apagar o cartão e o Pix antigo (código, colunas na migração, contrato, MSW, textos), ajustar seeds — cobre CA17, CA22 — prova: busca do CA17 sem resultado; IT `SeedDataIT,CheckoutMigrationIT`; `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`
 - [x] T10: especificação (`00`, `10`, `11`, `16`, `18`, `98` e onde mais citar cartão, QR do Pix, débito automático ou estorno online) e decisão 84 em `docs/auditoria/decisoes-canvas.md` — cobre CA22 — prova: busca por "cardToken|débito automático|Trocar cartão" em `docs/especificacao` só com texto de retirada
-- [ ] T11: e2e de jornada dos três pagamentos (ida e volta pelo simulador, `@critical`, dentro da moldura no portal e na assinatura), casos visuais novos e referências das telas listadas — cobre CA19 e o "Pronto quando" — prova: `cd frontend && npm run e2e:full -- pagamento assinatura cadastro-pagamento` e `npm run test:visual:docker -- --update-snapshots -g "<casos listados>" --workers=2`
+- [x] T11: e2e de jornada dos três pagamentos (ida e volta pelo simulador, `@critical`, dentro da moldura no portal e na assinatura), casos visuais novos e referências das telas listadas — cobre CA19 e o "Pronto quando" — prova: `cd frontend && npm run e2e:full -- pagamento assinatura cadastro-pagamento` e `npm run test:visual:docker -- --update-snapshots -g "<casos listados>" --workers=2`
 
 ## 6. Decisões
 
@@ -245,3 +245,22 @@ Desvios:
 - Com o débito automático fora, o banco exige um dos quatro meios ligado: não dá mais para chegar a `PAYMENT_METHOD_DISABLED`. A conferência segue no código como defesa; saíram os trechos de teste que desligavam todos os meios.
 
 - T10 — arquivos: `docs/especificacao/{00,01,10,11,13,14,15,16,18,98,99-de-para-codigos}.md`, `docs/auditoria/decisoes-canvas.md` (decisão 84) — prova: busca por "cardToken|débito automático|Trocar cartão" em `docs/especificacao` → só textos de retirada.
+
+### Etapa 5
+
+- T11 — arquivos: `e2e/{portal-pagamento,cadastro-pagamento,assinatura,bloqueio}.spec.ts`, `visual/{casos,telas.visual}.ts` e referências; correções achadas pelas provas: `vercel.ts` (redireciona `/simulador`), `shell.test.ts` (a página do simulador é pública, fora da regra de PageHeader), espaçamento do texto em `UnitPaymentsTab.tsx` — prova: `npm run e2e:full -- pagamento assinatura cadastro-pagamento bloqueio portal-finance` → 21 de 21 (`assinatura` repetido no fim, passou); `test:visual:docker -- --update-snapshots` das telas abaixo → passou. A conferência sem atualizar é da verificação.
+
+Referências visuais:
+- novas: `portal-pagamento-nao-confirmado`, `portal-pagamento-nao-concluido`, `simulador-pagamento`, `cadastro-aceite-boleto`;
+- regeradas: `portal-pagamento`, `portal-pagamento-confirmado`, `cadastro-aceite`, `configuracoes-assinatura-pagamento`, `configuracoes-unidade-pagamentos` (e `-admin`, `-desconectado`, `-expirado`);
+- removidas: `portal-pix`, `portal-cartao`, `portal-cartao-recusado`, `cadastro-aceite-pix`;
+- `configuracoes-assinatura`, `configuracoes-assinatura-faturas` e `cobranca-estornar` rodaram e não mudaram.
+
+Provas finais da construção: `npm run lint`, `npm run typecheck`, `npm run build` e `npm run test:estrutura` (970 de 970) → passaram; `npx vitest run` das pastas do item e `src/mocks` → 1335 de 1335; os ITs criados ou alterados pelo item, com `SeedDataIT` → 229 testes, 1 falha (`PlatformCouponsIT.deactivate`, ver Pendências), e a classe sozinha → 9 de 9. Arquivos contáveis: 147 no diff (sem imagens, especificação e item).
+
+Desvios:
+- A volta da página abre o Financeiro sem o aluno escolhido (o endereço de volta não leva `aluno=`): quem paga por um filho que não é o da visão padrão precisa trocar o aluno para ver a cobrança.
+- Na fatura da assinatura, a volta aprovada mostra "Fatura paga" no lugar de "Pagamento Confirmado".
+
+Pendências: `PlatformCouponsIT.deactivate` falha quando roda depois do `SeedDataIT` na mesma execução (sobram cupons do seed; a classe conta um só). É dependência de ordem entre testes; passou sozinha.
+

@@ -43,7 +43,7 @@ export function UnitPaymentsTab({ d, set, problems, errors, connection }: TabPro
       )}
 
       <Card heading="h2" title={t("unitSettings.feesTitle")}>
-        <p className="text-sm text-muted-foreground">{t("unitSettings.onlineHelp")}</p>
+        <p className="mb-3 text-sm text-muted-foreground">{t("unitSettings.onlineHelp")}</p>
         <div className="overflow-hidden rounded-md border">
           <table className="w-full text-sm">
             <thead className="bg-surface-soft text-left text-xs font-semibold text-muted-foreground">

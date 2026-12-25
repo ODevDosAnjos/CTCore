@@ -7,7 +7,7 @@ const caminhosDoApp = [
   "administradores", "agenda", "alunos", "api", "aulas-experimentais", "avisos", "beneficios", "cadastro",
   "cobrancas", "comunicados", "configuracoes", "configurar-duas-etapas","confirmar-email", "conta", "contas-a-pagar", "convite", "dias-sem-aula", "entrar",
   "esqueci-senha", "feriados-e-recessos", "graduacao", "novidades", "operacao", "pedidos", "planos", "plataforma",
-  "portal", "professores", "redefinir-senha", "relatorios", "sem-acesso", "todas-as-unidades", "turmas",
+  "portal", "professores", "redefinir-senha", "relatorios", "sem-acesso", "simulador", "todas-as-unidades", "turmas",
 ];
 
 const noindex = [{ source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex" }] }];

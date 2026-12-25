@@ -12,7 +12,7 @@ async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 }
 
-// RF-ASS-01 a RF-ASS-03 (issue 128): a tela abre dentro da moldura, o Coordenador paga uma fatura em Pix e agenda o cancelamento.
+// RF-ASS-01 a RF-ASS-03 (issue 128): a tela abre dentro da moldura, o Coordenador paga uma fatura na página do provedor e agenda o cancelamento.
 test("@critical assinatura: abre na moldura, paga a fatura aberta e agenda o cancelamento", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
@@ -24,10 +24,13 @@ test("@critical assinatura: abre na moldura, paga a fatura aberta e agenda o can
 
   await page.getByRole("tab", { name: "Faturas" }).click();
   await page.getByRole("button", { name: /Pagar a fatura/ }).first().click();
-  await page.getByRole("radio", { name: "Pix" }).check();
-  await page.getByRole("button", { name: "Gerar Pix" }).click();
-  await expect(page.getByText(/Aguardando confirmação/)).toBeVisible();
-  await page.getByRole("button", { name: "Concluir" }).click();
+  await page.getByRole("button", { name: "Aprovar" }).click();
+  await page.getByRole("link", { name: "Voltar ao ctcore" }).click();
+  const paid = page.getByRole("dialog", { name: "Pagamento" });
+  await expect(paid.getByText(/Fatura paga/)).toBeVisible();
+  await expect(page).toHaveURL(/aba=faturas&pagamento=.+&resultado=sucesso$/);
+  await paid.getByRole("button", { name: "Fechar" }).last().click();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
 
   await page.getByRole("tab", { name: "Pagamento" }).click();
   await page.getByRole("button", { name: "Cancelar Assinatura" }).click();
@@ -47,7 +50,7 @@ test("@critical assinatura em atraso: a faixa aparece no Início e leva às fatu
   await page.goto("/entrar");
   await page.waitForFunction("window.__mswOverride");
   await page.evaluate(() => {
-    const body = { status: "OVERDUE", notice: "OVERDUE", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null }, card: { saved: false, renewAutomatically: false } };
+    const body = { status: "OVERDUE", notice: "OVERDUE", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } };
     (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride({ method: "get", path: "/subscription", status: 200, body });
   });
   // sem recarregar a página: o override vive na memória dela
@@ -69,7 +72,7 @@ test("@critical somente leitura: Cobranças abre na moldura com o botão de escr
   await page.goto("/entrar");
   await page.waitForFunction("window.__mswOverride");
   await page.evaluate(() => {
-    const body = { status: "READ_ONLY", notice: "READ_ONLY", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null }, card: { saved: false, renewAutomatically: false } };
+    const body = { status: "READ_ONLY", notice: "READ_ONLY", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } };
     (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride({ method: "get", path: "/subscription", status: 200, body });
   });
   await page.getByLabel("E-mail").fill("ana@exemplo.com");

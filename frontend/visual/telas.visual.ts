@@ -462,7 +462,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
     if (financeiroCanvas) {
       // #497: o Financeiro do canvas (Bruno Carvalho, Tijuca): abertas Muay Thai set/2026 vencida, Jiu-Jitsu e Muay Thai out/2026, histórico de 2026 e a chave Pix CNPJ da unidade
       await page.waitForFunction("window.__mswOverride");
-      await page.evaluate(async (agora) => {
+      await page.evaluate(async () => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
         const base = (await (await fetch("/api/v1/portal/finance")).json()) as Record<string, unknown>;
         const jiu = { id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu" };
@@ -510,7 +510,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             charges: open.slice(0, 2).map((c) => ({ chargeId: c.id, studentName: c.studentName, amountCents: c.amountCents, dueOn: c.dueOn })),
           },
         });
-        // issue 98: a janela "Pagar" com a unidade conectada e os três meios da 1.0 ligados
+        // issue 98: a janela "Pagar" com a unidade conectada e a unidade conectada
         override({
           method: "get",
           path: "/portal/payments/options",
@@ -519,25 +519,18 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             online: true,
             unit: tijuca,
             totalCents: 34000,
-            methods: ["PIX", "CREDIT_CARD", "DEBIT_CARD"],
+            pendingBoleto: null,
             charges: open.slice(0, 2).map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.referenceLabel, dueOn: c.dueOn, amountCents: c.amountCents })),
           },
         });
-        // issue 99: o Pix gerado, com código fixo (o QR Code não varia) e "Vale por 29:41", como o canvas
+        // issue 1005: o Pagar da janela leva direto à volta, sem passar pelo simulador
         override({
           method: "post",
           path: "/portal/payments",
           status: 201,
-          body: {
-            id: "00000000-0000-0000-0000-0000000007e9",
-            status: "CREATED",
-            method: "PIX",
-            amountCents: 34000,
-            pixCode: "SIMULADOR-PIX-00000000-0000-0000-0000-0000000007e9",
-            expiresAt: new Date(agora + (29 * 60 + 41) * 1000).toISOString(),
-          },
+          body: { id: "00000000-0000-0000-0000-0000000007e9", status: "CREATED", result: "WAITING", method: null, amountCents: 34000, checkoutUrl: "/portal/financeiro?pagamento=00000000-0000-0000-0000-0000000007e9&resultado=sucesso", expiresAt: null, boleto: null, paidAt: null, timezone: null, receipts: [] },
         });
-      }, AGORA.getTime());
+      });
     }
     if (informacoesCanvas) {
       // #498: Meus dados e Minha conta do canvas (Bruno Carvalho, Tijuca): dados, Jiu-Jitsu e Muay Thai com plano e mensalidade, termos e as duas sessões
@@ -705,7 +698,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(
         ({ status, completo }) => {
           const body = completo
-            ? { status, notice: status, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null }, card: { saved: false, renewAutomatically: false } }
+            ? { status, notice: status, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } }
             : { status, notice: status };
           (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: "/subscription", status: 200, body });
         },
