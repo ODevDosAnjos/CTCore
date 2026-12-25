@@ -972,6 +972,41 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /platform/prices:
+    get:
+      summary: Preço da assinatura em vigor e o programado (RF-PNL-06).
+      description: "Só o Dono; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. `current.effectiveFrom` nulo é o preço de lançamento; `scheduled` nulo quando não há preço programado."
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Preços., content: { application/json: { schema: { $ref: '#/components/schemas/PlatformPrices' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Programa o próximo preço (RF-PNL-06, RN-PNL-06).
+      description: "Só o Dono. Base maior que zero e vaga zero ou mais, ambas até R$ 10.000,00, em centavos; início a 30 dias ou mais de hoje (Brasília). Campo inválido, 400 no campo; já há um preço programado, 409. Avisa os Coordenadores das organizações com assinatura e grava `subscription.price_scheduled`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformPriceInput' } } }
+      responses:
+        '201': { description: Programado., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/prices/{id}:
+    delete:
+      summary: Cancela um preço programado (RF-PNL-06).
+      description: "Só o Dono. Preço que já começou, 409; id inexistente, 404. Avisa os Coordenadores e grava `subscription.price_canceled`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Cancelado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /platform/coupons:
     get:
       summary: Lista os cupons (RF-PNL-12).
@@ -1197,7 +1232,7 @@ paths:
   /organization/admin-seat-price:
     get:
       summary: Valor mensal da vaga de Administrador, em centavos (RN-ASS-21). Só o Coordenador.
-      description: Lido da configuração `ctcore.billing.admin-seat-cents` (padrão 5000). Administrador, Professor e portal recebem 403.
+      description: A vaga do preço vigente hoje (RN-ASS-20; o programado não vale antes do início). Administrador, Professor e portal recebem 403.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -6322,6 +6357,34 @@ components:
         organizations:
           type: array
           items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+    PlatformPrices:
+      type: object
+      required: [current, scheduled]
+      properties:
+        current:
+          type: object
+          required: [baseCents, seatCents, effectiveFrom]
+          properties:
+            baseCents: { type: integer, format: int64 }
+            seatCents: { type: integer, format: int64 }
+            effectiveFrom: { type: string, format: date, nullable: true }
+        scheduled:
+          type: object
+          nullable: true
+          required: [id, baseCents, seatCents, effectiveFrom, announcedAt]
+          properties:
+            id: { type: string, format: uuid }
+            baseCents: { type: integer, format: int64 }
+            seatCents: { type: integer, format: int64 }
+            effectiveFrom: { type: string, format: date }
+            announcedAt: { type: string, format: date-time }
+    PlatformPriceInput:
+      type: object
+      required: [baseCents, seatCents, effectiveFrom]
+      properties:
+        baseCents: { type: integer, format: int64, minimum: 1, maximum: 1000000 }
+        seatCents: { type: integer, format: int64, minimum: 0, maximum: 1000000 }
+        effectiveFrom: { type: string, format: date }
     CouponInput:
       type: object
       required: [code, kind, value]
@@ -7744,7 +7807,7 @@ components:
         canResolve: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, MODALITY_REACTIVATED]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]

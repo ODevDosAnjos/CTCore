@@ -10,6 +10,7 @@ import { latestDate, newsContent } from "@/features/news/content";
 import { platformActiveNotices, platformNotices, platformPublishedNotes, platformReleaseNotes, resetPlatformNotices } from "./platformNotices";
 import { platformCatalog, resetPlatformCatalog } from "./platformCatalog";
 import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
+import { platformPrices, resetPlatformPrices } from "./platformPrices";
 import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
@@ -273,6 +274,7 @@ export const resetMockSession = () => {
   subscriptionStatus = "ACTIVE";
   resetPlatformNotices();
   resetPlatformCoupons();
+  resetPlatformPrices();
   resetPlatformTeam();
   resetPlatformCatalog();
   resetSuggestions();
@@ -3619,6 +3621,23 @@ export const routes: Route[] = [
       const role = loggedIn ? (current as { platform?: { role: string } | null }).platform?.role : undefined;
       const body = method === "get" ? {} : ((await request.json().catch(() => ({}))) as Record<string, unknown>);
       const r = platformTeam(role, method.toUpperCase(), params.id ? String(params.id) : null, body);
+      return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
+    },
+  })),
+  // RF-PNL-06: preços da assinatura no painel (só o Dono; as regras estão em platformPrices.ts).
+  ...(
+    [
+      ["get", "/platform/prices"],
+      ["post", "/platform/prices"],
+      ["delete", "/platform/prices/{id}"],
+    ] as const
+  ).map(([method, path]) => ({
+    method,
+    path,
+    resolver: async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+      const role = loggedIn ? (current as { platform?: { role: string } | null }).platform?.role : undefined;
+      const body = method === "post" ? ((await request.json().catch(() => ({}))) as Record<string, unknown>) : {};
+      const r = platformPrices(role, method.toUpperCase(), params.id ? String(params.id) : null, body);
       return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
     },
   })),

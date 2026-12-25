@@ -145,7 +145,7 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
     }
 
     @Test
-    @DisplayName("CA8: só o Coordenador lê o valor da vaga; o valor vem da configuração")
+    @DisplayName("CA8: só o Coordenador lê o valor da vaga; o valor vem da tabela de preços")
     void seatPrice() throws Exception {
         var t = tenant();
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
@@ -158,7 +158,5 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
                     .as(role.name()).isEqualTo(403);
         }
         assertThat(call(MockMvcRequestBuilders.get("/api/v1/organization/admin-seat-price"), null).getResponse().getStatus()).isEqualTo(401);
-        var other = new OrganizationController(null, null, null, permissions, 7000);
-        assertThat(other.adminSeatPrice(a.principal())).isEqualTo(new OrganizationController.SeatPrice(7000));
     }
 }

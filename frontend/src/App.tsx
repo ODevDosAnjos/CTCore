@@ -84,6 +84,7 @@ import { PlatformOrganizationsPage } from "@/features/platform/PlatformOrganizat
 import { PlatformNoticesPage } from "@/features/platform/PlatformNoticesPage";
 import { PlatformCatalogPage } from "@/features/platform/PlatformCatalogPage";
 import { PlatformCouponsPage } from "@/features/platform/PlatformCouponsPage";
+import { PlatformPricesPage } from "@/features/platform/PlatformPricesPage";
 import { PlatformOrganizationPage } from "@/features/platform/PlatformOrganizationPage";
 import { PlatformSuggestionsPage } from "@/features/platform/PlatformSuggestionsPage";
 import { PlatformTeamPage } from "@/features/platform/PlatformTeamPage";
@@ -245,6 +246,7 @@ export function App() {
             <Route path={P("platformOrganization")} element={<PlatformRoute><PlatformOrganizationPage /></PlatformRoute>} />
             <Route path={P("platformNotices")} element={<PlatformRoute><PlatformNoticesPage /></PlatformRoute>} />
             <Route path={P("platformCoupons")} element={<PlatformRoute><PlatformCouponsPage /></PlatformRoute>} />
+            <Route path={P("platformPrices")} element={<PlatformRoute><PlatformPricesPage /></PlatformRoute>} />
             <Route path={P("platformCatalog")} element={<PlatformRoute><PlatformCatalogPage /></PlatformRoute>} />
             <Route path={P("platformSuggestions")} element={<PlatformRoute><PlatformSuggestionsPage /></PlatformRoute>} />
             <Route path={P("platformTeam")} element={<PlatformRoute><PlatformTeamPage /></PlatformRoute>} />
