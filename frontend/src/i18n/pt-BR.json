@@ -3473,8 +3473,8 @@
     "team": {
       "title": "Plataforma › Equipe",
       "invite": "Convidar",
-      "inviteTitle": "Convidar para a equipe",
-      "submit": "Enviar convite",
+      "inviteTitle": "Convidar para a Equipe",
+      "submit": "Enviar Convite",
       "cancel": "Cancelar",
       "invited": "Convite enviado.",
       "twoFactorNotice": "A pessoa recebe um e-mail e precisa ativar as duas etapas antes de usar o painel.",
@@ -3484,8 +3484,8 @@
         "name": "Nome",
         "email": "E-mail",
         "role": "Papel",
-        "twoFactor": "Duas etapas",
-        "lastAccess": "Último acesso",
+        "twoFactor": "Duas Etapas",
+        "lastAccess": "Último Acesso",
         "actions": "Ações"
       },
       "twoFactor": {

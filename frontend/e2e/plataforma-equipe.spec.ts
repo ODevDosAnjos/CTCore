@@ -30,7 +30,7 @@ test("@critical plataforma: Equipe abre na moldura; o Dono convida e desativa", 
   await page.getByRole("button", { name: "Convidar" }).click();
   await page.getByLabel(/^Nome/).fill("Bia Teste");
   await page.getByLabel(/^E-mail/).fill("bia@exemplo.com");
-  await page.getByRole("button", { name: "Enviar convite" }).click();
+  await page.getByRole("button", { name: "Enviar Convite" }).click();
   await expect(page.getByText("Convite enviado.")).toBeVisible();
   const row = page.getByRole("row").filter({ hasText: "bia@exemplo.com" });
   await expect(row).toContainText("Suporte");

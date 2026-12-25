@@ -1,7 +1,7 @@
 # 145 · RF-PNL-11 · Painel: equipe da plataforma
 
 Origem: issue #145. Branch: `item/145-painel-equipe-plataforma`.
-Tempos: especificar 5 · construir 59 · verificar 17 (regressão 17; 1 rodada) · entregar 3
+Tempos: especificar 5 · construir 70 (1 rodada de correção) · verificar 33 (regressão 29; 2 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -102,6 +102,15 @@ Desvios: o `vitest related` da página (prova da T3) puxa quase a suíte inteira
 
 Referências visuais: novas `plataforma-equipe-*` e `plataforma-equipe-convidar-*` (8); regeradas, só pelo item novo do menu, as 1440 claro e escuro de `plataforma-inicio`, `-organizacoes`, `-organizacao`, `-organizacao-acoes`, `-sugestoes`, `-sugestoes-vazio`, `-avisos`, `-avisos-notas`, `-avisos-novo`, `-cupons`, `-cupons-novo`, `-catalogo`, `-catalogo-graduacao` (26).
 
+### Correção da entrega
+
+Causa: produto. O CI do PR 1117 reprovou `frontend` e `e2e`. CI pegou o que o local não pegou: a régua de textos (`src/i18n/textos.test.ts`) e o menu do painel em `e2e/plataforma.spec.ts`.
+
+- quatro textos de `platform.team` em Title Case (M1) — arquivos: `pt-BR.json`, `PlatformTeamPage.test.tsx`, `e2e/plataforma-equipe.spec.ts` — prova: `npx vitest run src/i18n src/features/platform` → 87 passaram; `lint` e `typecheck` → sem erro
+- item "Equipe" na lista do menu — arquivo: `e2e/plataforma.spec.ts` — prova: `npm run e2e:full -- plataforma` → 13 passaram; depois dos textos, `-- plataforma-equipe` → 3 passaram
+
+Referências visuais: regeradas pelos textos novos `plataforma-equipe-390-*` e `plataforma-equipe-convidar-*` (6), com `-g "plataforma-equipe" --update-snapshots` → 8 passaram.
+
 ## Verificação
 
 ### Rodada 1 — OK — 25/12/2026, estado 6ede55368e22c65f8204dc524341c8385549c957
@@ -133,11 +142,29 @@ Achados:
 - sugestão, código, `PlatformTeamIT.permissionAndList` — afirmar `twoFactor` verdadeiro e `lastAccessAt` preenchido na linha do Dono; hoje o IT só vê os valores falso e nulo.
 - sugestão, código, `PlatformTeamPage.tsx` (cartão abaixo de 640 px) — o selo "Pendente"/"Ativa" aparece sem o rótulo "Duas etapas", e não diz a que se refere.
 
+### Rodada 2 — OK — 25/12/2026, estado 7e6a6b85db3ab5916dbbe9ec76bee5536e054b72
+
+Conferida a correção da entrega (CI do PR 1117 em `2fa9692e`: 1 falha em `frontend`, `src/i18n/textos.test.ts`; 1 em `e2e`, menu em `plataforma.spec.ts`). Desde a rodada 1 mudaram quatro textos em `pt-BR.json`, os testes que os citam, a lista do menu no e2e, 6 referências de `plataforma-equipe` e o registro no arquivo do item.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA8 | PASSOU | `PlatformTeamIT` 8 de 8, rodado de novo; testes da pasta do painel |
+| CA9 | PASSOU | e2e `plataforma` (13, inclui a tela e o menu); visual `plataforma` 60 de 60 sem atualizar; `textos.test.ts` verde |
+
+Comandos (reforço "Tempo e falhas de CI": `src/i18n`, testes dos arquivos compartilhados e e2e das telas com o menu do painel):
+- `npm run lint`, `typecheck`, `build` → sem erro; `test:estrutura` → 980 passaram.
+- `vitest run src/i18n src/features/platform src/mocks/platform src/mocks/msw.test.ts src/routes src/test/baseComponentClasses` → 22 arquivos, 193 passaram.
+- `npm run e2e:full -- plataforma` → 13 passaram.
+- `npm run test:visual:docker -- -g "plataforma" --workers=2` → 60 passaram.
+- `mvnw test` → 244, 0 falhas; `verify -Dit.test=PlatformTeamIT` → 8, 0 falhas; `numeracao.sh` → sem repetição.
+
+Achados: nenhum obrigatório; as duas sugestões da rodada 1 continuam.
+
 ## Entrega
 
 Painel da plataforma ganha a tela Equipe (`/plataforma/equipe`, só para o Dono): lista quem é Dono ou Suporte ativo, convida por e-mail e desativa. Quem é convidado entra na equipe e recebe um link de criação de senha (7 dias), pelo mesmo mecanismo do primeiro Dono; a tela e o menu "Equipe" aparecem só para o Dono. Migração `V126__platform_team.sql` (amplia o check de modelos de e-mail com os dois novos), rotas em `/api/v1` com contrato no `openapi.yaml`, auditoria de cada convite e desativação, e MSW para a tela.
 
-Verificação: rodada 1 OK (estado 6ede55368e22c65f8204dc524341c8385549c957). Testes do back-end `PlatformTeamIT` (8), `mvnw test` (244) e contrato; front com lint, typecheck, build, `test:estrutura`, testes da pasta do painel; e2e `plataforma-equipe` (3); visual `-g "plataforma"` (60, sem atualizar).
+Verificação: rodada 1 OK (estado 6ede55368e22c65f8204dc524341c8385549c957); rodada 2 OK (estado 7e6a6b85db3ab5916dbbe9ec76bee5536e054b72), correção da entrega após o CI do PR 1117 (textos da régua e menu do e2e). Testes do back-end `PlatformTeamIT` (8), `mvnw test` (244) e contrato; front com lint, typecheck, build, `test:estrutura`, testes da pasta do painel; e2e `plataforma-equipe` (3); visual `-g "plataforma"` (60, sem atualizar).
 
 Decisões do agente (todas com `decidido pelo agente`): D1 convite por link de senha, sem tabela de aceite; D2 só o Dono vê a tela; D3 desativado ou vinculado a organização não entra, reconvidar reativa; D4 desativados saem da lista; D5 ninguém desativa a si mesmo; D6 o item do menu só muda a moldura do painel.
 

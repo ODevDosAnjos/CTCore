@@ -79,7 +79,7 @@ describe("PlatformTeamPage (RF-PNL-11)", () => {
     await user.click(await screen.findByRole("button", { name: "Convidar" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getByText(/duas etapas/)).toBeInTheDocument();
-    const send = () => user.click(dialog.getByRole("button", { name: "Enviar convite" }));
+    const send = () => user.click(dialog.getByRole("button", { name: "Enviar Convite" }));
     await send();
     expect(dialog.getByText("Informe o nome, com até 120 caracteres.")).toBeInTheDocument();
     expect(dialog.getByText("Informe um e-mail válido.")).toBeInTheDocument();
