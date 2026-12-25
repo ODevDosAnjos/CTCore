@@ -934,6 +934,9 @@ const defaultUnitSettings = () => ({
   paymentAccount: "NOT_CONNECTED" as "CONNECTED" | "NOT_CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED",
   paymentAccountAt: null as string | null,
   paymentAccountBy: null as string | null,
+  paymentChoice: "DEFAULT" as "DEFAULT" | "ACCOUNT" | "NONE",
+  paymentAccountId: null as string | null,
+  paymentAccountName: null as string | null,
   reminders: {
     before: { enabled: true, days: 3 },
     due: { enabled: true },
@@ -2680,9 +2683,10 @@ const portalChargeLink = (id: string) => {
 // RN-PAG-17a: sem conexão e com a chave 17a desligada o portal recebe o contato da unidade, nunca a chave, e o envio de comprovante é recusado.
 const pixAvailable = (unitId: string) => unitDetail(unitId).settings.paymentAccount === "CONNECTED" || unitDetail(unitId).settings.pixKeyFallbackEnabled;
 const pixDelivery = (unitId: string, key: string | null) => {
-  if (pixAvailable(unitId)) return { pixKey: key, contact: null };
+  const onlineUsed = unitDetail(unitId).settings.paymentChoice !== "NONE";
+  if (pixAvailable(unitId)) return { pixKey: key, contact: null, onlineUsed };
   const u = unitDetail(unitId);
-  return { pixKey: null, contact: { phone: u.phone, email: u.email } };
+  return { pixKey: null, contact: { phone: u.phone, email: u.email }, onlineUsed };
 };
 const pixUnavailable = () => error(422, "PIX_KEY_UNAVAILABLE", "O pagamento por Pix está indisponível no momento.");
 // As cobranças fixas do simulado (fora de `mockCharges`) trazem a chave delas, para a tela poder ser provada sem a gestão cadastrar uma.
@@ -4430,6 +4434,9 @@ export const routes: Route[] = [
           paymentAccount: current.settings.paymentAccount,
           paymentAccountAt: current.settings.paymentAccountAt,
           paymentAccountBy: current.settings.paymentAccountBy,
+          paymentChoice: current.settings.paymentChoice,
+          paymentAccountId: current.settings.paymentAccountId,
+          paymentAccountName: current.settings.paymentAccountName,
         },
       };
       const { version, lastChange, ...rest } = next;

@@ -48,11 +48,15 @@ public class UnitSettings {
     /** RF-PAG-01 (D2): derivada da referência da conta e do motivo da perda; a referência nunca sai do servidor. */
     public enum PaymentAccount { NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED, NOT_USED }
 
+    /** RN-PAG-01a: a conta padrão da organização, outra conta ou nenhuma. */
+    public enum PaymentChoice { DEFAULT, ACCOUNT, NONE }
+
     /** RN-PAG-04a: meios online ligados na unidade. */
     public record OnlineMethods(boolean pix, boolean creditCard, boolean debitCard, boolean bankSlip) {}
 
     public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents,
-            String pixKey, PaymentAccount paymentAccount, OffsetDateTime paymentAccountAt, String paymentAccountBy, Reminders reminders, TeacherPermissions teacherPermissions,
+            String pixKey, PaymentAccount paymentAccount, OffsetDateTime paymentAccountAt, String paymentAccountBy,
+            PaymentChoice paymentChoice, UUID paymentAccountId, String paymentAccountName, Reminders reminders, TeacherPermissions teacherPermissions,
             boolean directoryEnabled, boolean trialLinkEnabled, boolean selfRegistrationLinkEnabled, boolean remindersEnabled,
             int remindersHour, int trialLimit, PortalRequests portalRequests, OnlineMethods onlineMethods, boolean pixKeyFallbackEnabled) {}
 
@@ -97,7 +101,8 @@ public class UnitSettings {
                    u.about as unit_about, u.instagram as unit_instagram, u.opening_hours::text as unit_hours, u.cover_photo as unit_cover,
                    u.photos as unit_photos, s.portal_class_change_enabled, s.portal_new_modality_enabled, s.portal_plan_change_enabled,
                    p.status_at as payment_status_at, p.connected_by as payment_connected_by, s.online_pix_enabled, s.online_credit_card_enabled,
-                   s.online_debit_card_enabled, s.online_bank_slip_enabled, s.pix_key_fallback_enabled
+                   s.online_debit_card_enabled, s.online_bank_slip_enabled, s.pix_key_fallback_enabled,
+                   p.choice as payment_choice, p.account_id as payment_account_id, p.nickname as payment_account_name
             from unit u join unit_settings s on s.unit_id = u.id and s.organization_id = u.organization_id
             join unit_payment_account p on p.unit_id = u.id
             """;
@@ -265,6 +270,7 @@ public class UnitSettings {
         PaymentAccount account = PaymentAccount.valueOf(rs.getString("payment_state"));
         Settings settings = new Settings(rs.getInt(12), rs.getBoolean(13), rs.getLong(14), rs.getString(15),
                 account, rs.getObject("payment_status_at", OffsetDateTime.class), account == PaymentAccount.CONNECTED ? rs.getString("payment_connected_by") : null,
+                PaymentChoice.valueOf(rs.getString("payment_choice")), rs.getObject("payment_account_id", UUID.class), rs.getString("payment_account_name"),
                 reminders(rs),
                 new TeacherPermissions(
                         teacher[PermissionTable.teacherFlag(Permission.AGENDA_EDIT)],

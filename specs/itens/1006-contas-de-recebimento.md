@@ -1,7 +1,7 @@
 # 1006 — Contas de recebimento da organização: uma para todas as unidades ou uma por unidade, só o Coordenador conecta
 
 Origem: issue #1006. Branch: `item/1006-contas-de-recebimento`.
-Tempos: especificar 3 · construir 20
+Tempos: especificar 3 · construir 36
 
 ## 1. Objetivo
 
@@ -93,7 +93,7 @@ Etapa 1: modelo, porta e servidor sem mudar o contrato das telas.
 
 Etapa 2: rotas e regras de conta.
 
-- [ ] T4: `PaymentAccounts`, controller, rotas, permissão, auditoria, notificação por unidade e OpenAPI (substitui os ITs de conexão) — cobre CA4, CA5, CA6, CA8, CA12, CA13, CA14, CA16 — prova: `./backend/mvnw -f backend/pom.xml verify "-Dtest=OpenApiContractTest,ContractRoutesTest" -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=PaymentAccountsIT,PaymentAccountRouteIT" -Djacoco.skip=true`
+- [x] T4: `PaymentAccounts`, controller, rotas, permissão, auditoria, notificação por unidade e OpenAPI (substitui os ITs de conexão) — cobre CA4, CA5, CA6, CA8, CA12, CA13, CA14, CA16 — prova: `./backend/mvnw -f backend/pom.xml verify "-Dtest=OpenApiContractTest,ContractRoutesTest" -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=PaymentAccountsIT,PaymentAccountRouteIT" -Djacoco.skip=true`
 
 Etapa 3: telas e MSW.
 
@@ -120,11 +120,12 @@ Etapa 3: telas e MSW.
 
 ## Construção
 
-Etapa 1 (T1 a T3) feita. Próxima: Etapa 2 (T4).
+Etapas 1 (T1 a T3) e 2 (T4) feitas. Próxima: Etapa 3 (T5 a T7).
 
 - T1 — arquivos: `docs/especificacao/00`, `01`, `02`, `11`, `12`, `docs/auditoria/decisoes-canvas.md` — prova: `git diff --stat docs/especificacao docs/auditoria` → 6 arquivos.
 - T2 — arquivos: `V128__payment_accounts.sql`, `billing/Charges` (`canBlock`), `OverdueCharges`, `ReminderJob`, `organization/UnitSettings`, `payment/PaymentConnections`, seeds `29` e `41`, `db/AccountFixtures` (ajudante de teste) e os testes que gravavam as colunas antigas — prova: `verify -Dit.test=PaymentAccountMigrationIT,PaymentAccountSchemaIT,SeedDataIT,PlatformOrganization*IT,OverdueBlockJobIT` (dentro do lote abaixo) → passou.
 - T3 — arquivos: `integration/PaymentGateway`, `IntegrationConfig`, `SimulatedPaymentGateway`, `payment/PaymentAttempts`, `PaymentConfirmations`, `PaymentReconciliation`, `PaymentNotices`, `PaymentWebhookController`, `SimulatorController`, `PortalPayments`, `PaymentProofs`, `subscription/InvoicePayments`, `signup/SignupFirstInvoice`, `docs/openapi.yaml` (`account` do aviso e `NOT_USED`); teste novo `PaymentAccountSwitchIT` — prova: lotes abaixo → passou.
+- T4 — arquivos: `payment/PaymentAccounts` e `PaymentAccountController` (saem `PaymentConnections` e `PaymentConnectionController`), `organization/UnitSettings` (`paymentChoice`, `paymentAccountId`, `paymentAccountName`), `payment/PaymentProofs` (`onlineUsed`), `messages.properties`, `docs/openapi.yaml`, `mocks/handlers.ts` (só os campos novos); testes `PaymentAccountRouteIT`, `PaymentAccountAlertsIT` e `PaymentAccountBase` no lugar dos de conexão, `UnitSettingsIT` e `PaymentProofsIT` — prova: lotes da Etapa 2 abaixo → passou.
 Testes do item (back-end, `-Djacoco.skip=true`):
 - `SimulatedPaymentGatewayTest,IntegrationWiringTest,OpenApiContractTest,ContractRoutesTest,SimulatorControllerTest,PaymentReconciliationTest` → 36, 0 falhas.
 - `-Dit.test=PaymentAccount*IT,SeedDataIT,PlatformOrganization*IT,OverdueBlockJobIT,PaymentAttemptsIT,PaymentReconciliationIT,PaymentWebhook*IT,PortalPayment*IT,PaymentProofsIT,PaymentConnection*IT` → 109, 0 falhas.
@@ -132,7 +133,17 @@ Testes do item (back-end, `-Djacoco.skip=true`):
 - `PaymentAccountSwitchIT,OverdueChargesIT,PaymentProofsIT` → 23, 0 falhas.
 - `bash infra/scripts/numeracao.sh` → sem repetição. Front-end não mudou nesta etapa (`lint` e `typecheck` não rodaram).
 
+Etapa 2:
+- `verify -Dtest=OpenApiContractTest,ContractRoutesTest -Dit.test=PaymentAccount*IT,PaymentProofsIT,PaymentProofControllerIT,UnitSettings*IT,PlatformOrganization*IT,SeedDataIT` → 7 e 103; 2 falhas de asserção dos testes, corrigidas; `PaymentAccountAlertsIT,UnitSettings*IT` → 27, 0 falhas.
+- `verify -Dtest=OpenApiContractTest,ContractRoutesTest,IntegrationWiringTest -Dit.test=PortalMultiProofIT,PaymentAccount*IT,PortalPayment*IT` → 24 e 30, 0 falhas.
+- `npx vitest run src/mocks` → 536, 0 falhas; `npm run lint` e `npm run typecheck` → passaram.
+- `bash infra/scripts/numeracao.sh` → sem repetição.
+
 Desvios:
+- Etapa 2: `/units/{id}/payment-connection` já não existe no servidor, mas continua no OpenAPI (marcada `deprecated`) e no MSW, porque as telas atuais ainda a chamam. A T5/T6 tira os dois juntos; até lá, as telas de conexão só funcionam com MSW.
+- `paymentAccountId` e `paymentAccountName` da unidade são os da conta efetiva (a escolhida ou a padrão); `paymentChoice` diz qual foi a escolha.
+- A lista de unidades de uma conta e os avisos de queda incluem unidades desativadas que ainda a usam (podem ter cobrança em aberto).
+- `PUT` de padrão e de conta da unidade respondem 204.
 - Até a T4, as rotas antigas `/units/{id}/payment-connection` continuam, adaptadas ao modelo novo: conectar cria (ou reconecta) uma conta da unidade, sem virar padrão; desconectar e expirar avisam só a unidade da ação, mesmo que a conta seja compartilhada (migração ou seed). A T4 substitui.
 - `PaymentConnectionSchemaIT` virou `PaymentAccountSchemaIT`.
 - O simulador ganhou `accountOf` e um `paymentsOf` sem conta, controles de teste e da página simulada.

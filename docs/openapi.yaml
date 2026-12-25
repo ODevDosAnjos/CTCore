@@ -1253,7 +1253,7 @@ paths:
       summary: Dados e configurações de uma unidade (RF-ORG-04). Coordenador e Administrador da unidade.
       description: |
         Professor, portal e Administrador de outra unidade recebem 403. Unidade de outra organização ou inexistente responde 404.
-        `settings.paymentAccount` mostra só a situação da conexão; a referência da conta nunca é devolvida.
+        `settings.paymentAccount` mostra a situação da conta que recebe e `paymentChoice`, `paymentAccountId` e `paymentAccountName` (só leitura) dizem qual é; a referência da conta nunca é devolvida.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -1425,13 +1425,115 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /payment-accounts:
+    get:
+      summary: Contas de recebimento da organização (RF-PAG-01). Só o Coordenador.
+      description: |
+        Em ordem de criação, cada uma com a situação, as unidades cuja conta efetiva é ela e os pagamentos pendentes (link ainda válido ou boleto gerado e não pago).
+        A referência da conta no provedor nunca sai do servidor. Administrador, Professor e portal: 403.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: As contas.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PaymentAccountView' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Conecta uma conta de recebimento (RF-PAG-01, RN-PAG-01). Só o Coordenador.
+      description: |
+        Liga a conta pela porta de pagamentos (simulador). Sem conta padrão na organização, ela vira a padrão. Grava `payment_account.connected` na auditoria, sem a referência.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nickname]
+              properties:
+                nickname: { type: string, maxLength: 60, description: 'Apelido, sem repetir na organização (sem distinguir maiúsculas).' }
+      responses:
+        '201': { description: A conta conectada., content: { application/json: { schema: { $ref: '#/components/schemas/PaymentAccountView' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Apelido vazio, longo ou repetido (campo nickname).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /payment-accounts/{id}/connection:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: Reconecta a conta (RF-PAG-01). Só o Coordenador.
+      description: Grava `payment_account.reconnected` na auditoria.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        '200': { description: A conta., content: { application/json: { schema: { $ref: '#/components/schemas/PaymentAccountView' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    delete:
+      summary: Desconecta a conta (RF-PAG-01, RN-PAG-02). Só o Coordenador.
+      description: |
+        Exige `X-Reauth-Token` da ação `DISCONNECT_MERCADO_PAGO` (uso único; sem token válido, 403 `REAUTH_REQUIRED`). Conta que já caiu: 409, sem gastar o token.
+        A padrão não é trocada por outra. Cada unidade que usa a conta gera a notificação urgente `MP_DISCONNECTED` para os Coordenadores e os Administradores dela.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: X-Reauth-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Conta desconectada. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /payment-accounts/{id}/default:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: Usa a conta como padrão da organização (RN-PAG-01). Só o Coordenador.
+      description: Vale para toda unidade que não escolheu outra. Conta caída responde 409. Grava `payment_account.default_changed` na auditoria.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        '204': { description: É a padrão. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /units/{id}/payment-account:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: Escolhe a conta que recebe pela unidade (RN-PAG-01a). Só o Coordenador.
+      description: |
+        `DEFAULT` (a padrão da organização), `ACCOUNT` (com `accountId`) ou `NONE` (não usar pagamento online). Vale para os próximos pagamentos.
+        Não muda a versão da unidade. Grava `unit.payment_account_changed` na auditoria quando a escolha muda.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [choice]
+              properties:
+                choice: { $ref: '#/components/schemas/PaymentChoice' }
+                accountId: { type: string, format: uuid, nullable: true }
+      responses:
+        '204': { description: Escolha gravada. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'Sem choice, ACCOUNT sem accountId, ou conta caída que a unidade não usa.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /units/{id}/payment-connection:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     post:
+      deprecated: true
       summary: Conecta ou reconecta a conta de pagamentos da unidade (RF-PAG-01, RN-PAG-01). Coordenador e Administrador da unidade.
       description: |
-        Sem corpo. Liga a conta pela porta de pagamentos (simulador até a Sprint 23): a unidade fica `CONNECTED` com a data e o nome de quem conectou,
+        Sai na última etapa da issue 1006; o servidor já não a atende (ver `/payment-accounts`). Sem corpo. Liga a conta pela porta de pagamentos (simulador até a Sprint 23): a unidade fica `CONNECTED` com a data e o nome de quem conectou,
         e o motivo da perda anterior some. Reconectar (unidade `DISCONNECTED`, `TOKEN_EXPIRED` ou já conectada) usa a mesma rota. A referência da conta e qualquer token
         nunca saem do servidor. Professor, portal e Administrador de outra unidade: 403; unidade de outra organização ou inexistente: 404; provedor desligado:
         503 `PAYMENT_UNAVAILABLE`, sem mudar nada. Grava `unit.payment_connected` na auditoria, sem a referência. Não altera a versão da unidade.
@@ -1445,6 +1547,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     delete:
+      deprecated: true
       summary: Desconecta a conta de pagamentos da unidade (RF-PAG-01, RN-PAG-02). Coordenador e Administrador da unidade.
       description: |
         Exige `X-Reauth-Token` da ação `DISCONNECT_MERCADO_PAGO` (uso único; sem token válido, 403 `REAUTH_REQUIRED`). A unidade fica `DISCONNECTED` com a data e a
@@ -9090,6 +9193,29 @@ components:
       type: string
       enum: [NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED, NOT_USED]
       description: 'RF-PAG-01: situação da conexão de pagamentos da unidade. Só leitura; a referência da conta nunca é devolvida.'
+    PaymentChoice:
+      type: string
+      enum: [DEFAULT, ACCOUNT, NONE]
+      description: 'RN-PAG-01a: a conta padrão da organização, outra conta ou nenhuma.'
+    PaymentAccountView:
+      type: object
+      required: [id, nickname, status, statusAt, connectedBy, isDefault, units, pendingPayments]
+      properties:
+        id: { type: string, format: uuid }
+        nickname: { type: string, maxLength: 60 }
+        status: { type: string, enum: [CONNECTED, DISCONNECTED, TOKEN_EXPIRED] }
+        statusAt: { type: string, format: date-time }
+        connectedBy: { type: string, nullable: true, description: Nome de quem conectou (só conectada). }
+        isDefault: { type: boolean }
+        units:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        pendingPayments: { type: integer, minimum: 0 }
     PaymentConnection:
       type: object
       required: [paymentAccount, paymentAccountAt, paymentAccountBy]
@@ -9142,7 +9268,7 @@ components:
         afterSecond: { $ref: '#/components/schemas/UnitReminderAfter' }
     UnitSettingsView:
       type: object
-      required: [dueDay, enrollmentFeeEnabled, enrollmentFeeCents, pixKey, paymentAccount, paymentAccountAt, paymentAccountBy, reminders, teacherPermissions,
+      required: [dueDay, enrollmentFeeEnabled, enrollmentFeeCents, pixKey, paymentAccount, paymentAccountAt, paymentAccountBy, paymentChoice, paymentAccountId, paymentAccountName, reminders, teacherPermissions,
         directoryEnabled, trialLinkEnabled, selfRegistrationLinkEnabled, remindersEnabled, remindersHour, trialLimit, portalRequests, onlineMethods, pixKeyFallbackEnabled]
       properties:
         dueDay: { type: integer, minimum: 5, maximum: 28, description: 'RN-COB-01: o dia de vencimento único da unidade (padrão 10).' }
@@ -9152,6 +9278,9 @@ components:
         paymentAccount: { $ref: '#/components/schemas/PaymentAccountState' }
         paymentAccountAt: { type: string, format: date-time, nullable: true, description: 'Só leitura: data da última mudança de situação da conexão.' }
         paymentAccountBy: { type: string, nullable: true, description: 'Só leitura: nome de quem conectou (só com a conta conectada).' }
+        paymentChoice: { $ref: '#/components/schemas/PaymentChoice' }
+        paymentAccountId: { type: string, format: uuid, nullable: true, description: 'Só leitura: a conta efetiva da unidade; nula sem conta ou sem pagamento online.' }
+        paymentAccountName: { type: string, nullable: true, description: 'Só leitura: apelido da conta efetiva.' }
         reminders: { $ref: '#/components/schemas/UnitReminders' }
         teacherPermissions: { $ref: '#/components/schemas/TeacherPermissions' }
         directoryEnabled: { type: boolean }
@@ -10549,8 +10678,9 @@ components:
         email: { type: string, nullable: true }
     PixBatchInstructions:
       type: object
-      required: [pixKey, contact, totalCents, unit, charges]
+      required: [pixKey, contact, totalCents, unit, charges, onlineUsed]
       properties:
+        onlineUsed: { type: boolean, description: 'RN-PAG-01a: falso na unidade sem pagamento online (a tela não diz que o pagamento está fora do ar).' }
         pixKey: { type: string, nullable: true, description: 'Nula quando a unidade não está conectada e a chave 17a está desligada; então `contact` traz o contato da unidade.' }
         contact: { allOf: [{ $ref: '#/components/schemas/UnitContact' }], nullable: true, description: 'Só quando `pixKey` é nula.' }
         totalCents: { type: integer, format: int64, minimum: 0 }
@@ -11182,8 +11312,9 @@ components:
             counts: { $ref: '#/components/schemas/PortalRequestCounts' }
     PixInstructions:
       type: object
-      required: [chargeId, pixKey, contact, amountCents, dueOn, unit]
+      required: [chargeId, pixKey, contact, amountCents, dueOn, unit, onlineUsed]
       properties:
+        onlineUsed: { type: boolean, description: 'RN-PAG-01a: falso na unidade sem pagamento online (a tela não diz que o pagamento está fora do ar).' }
         chargeId: { type: string, format: uuid }
         pixKey: { type: string, nullable: true, description: 'Nula quando a unidade não está conectada e a chave 17a está desligada; então `contact` traz o contato da unidade.' }
         contact: { allOf: [{ $ref: '#/components/schemas/UnitContact' }], nullable: true, description: 'Só quando `pixKey` é nula.' }

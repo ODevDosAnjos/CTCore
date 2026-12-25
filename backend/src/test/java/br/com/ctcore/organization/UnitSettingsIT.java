@@ -54,7 +54,8 @@ class UnitSettingsIT extends UnitBase {
         assertThat(unit.path("coverPhoto").isNull()).isTrue();
         var s = unit.path("settings");
         assertThat(fieldNames(s)).containsExactlyInAnyOrder("dueDay", "enrollmentFeeEnabled", "enrollmentFeeCents", "pixKey",
-                "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit", "portalRequests", "paymentAccountAt", "paymentAccountBy", "onlineMethods", "pixKeyFallbackEnabled");
+                "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit", "portalRequests", "paymentAccountAt", "paymentAccountBy", "onlineMethods", "pixKeyFallbackEnabled",
+                "paymentChoice", "paymentAccountId", "paymentAccountName");
         assertThat(s.path("portalRequests")).isEqualTo(json.readTree("{\"classChange\":true,\"newModality\":true,\"planChange\":true}"));
         assertThat(s.path("dueDay").asInt()).isEqualTo(10);
         assertThat(s.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
