@@ -999,6 +999,42 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /platform/staff:
+    get:
+      summary: Lista a equipe da plataforma (RF-PNL-11).
+      description: "Só o Dono; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. Só os membros ativos, em ordem de nome. `twoFactor`: as duas etapas já foram ativadas."
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Equipe., content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PlatformStaffMember' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Convida uma pessoa para a equipe da plataforma (RF-PNL-11).
+      description: "Só o Dono. A pessoa passa a fazer parte da equipe na hora. Conta sem senha recebe o link para criá-la (7 dias, uso único); conta com senha recebe só o aviso. Conta desativada ou com vínculo ativo ou pendente com organização, 400 em `email`; quem já é membro ativo, 409. Desativado é reativado com o papel informado. Grava `platform_staff.invited`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PlatformStaffInput' } } }
+      responses:
+        '201': { description: Convidado., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/staff/{id}/deactivation:
+    post:
+      summary: Desativa uma pessoa da equipe (RF-PNL-11).
+      description: "Só o Dono. Encerra as sessões e cancela os links de senha abertos. A própria conta, 409; id desconhecido ou já desativado, 404. Grava `platform_staff.deactivated`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Desativado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /platform/modalities:
     get:
       summary: Catálogo de modalidades e pedidos de modalidade nova em aberto (RF-PNL-05).
@@ -6190,6 +6226,23 @@ components:
         cyclesTotal: { type: integer, minimum: 1, maximum: 120, nullable: true }
         validUntil: { type: string, format: date, nullable: true }
         maxUses: { type: integer, minimum: 1, nullable: true }
+    PlatformStaffMember:
+      type: object
+      required: [accountId, name, email, role, twoFactor, lastAccessAt]
+      properties:
+        accountId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [OWNER, SUPPORT] }
+        twoFactor: { type: boolean }
+        lastAccessAt: { type: string, format: date-time, nullable: true }
+    PlatformStaffInput:
+      type: object
+      required: [name, email, role]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 254 }
+        role: { type: string, enum: [OWNER, SUPPORT] }
     ReleaseNote:
       type: object
       required: [id, publishedOn, area, title, text, createdAt]

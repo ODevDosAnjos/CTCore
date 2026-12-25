@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** RF-PNL-01 (D1): the platform staff (Owner or Support), accounts without an organization. The table has no RLS and the runtime role only reads it. */
+/** RF-PNL-01 (D1): the platform staff (Owner or Support), accounts without an organization. The table has no RLS; only {@code platform.PlatformTeam} writes it (RF-PNL-11). */
 @Component
 public class PlatformStaff {
     private final JdbcClient jdbc;
