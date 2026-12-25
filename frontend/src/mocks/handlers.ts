@@ -469,6 +469,36 @@ function auditList(url: string) {
   const items = found.slice((page - 1) * size, page * size).map((e) => ({ ...e, actorId: undefined }));
   return HttpResponse.json({ items, page, size, total: found.length });
 }
+// RF-AUD-02: campo a campo dos registros acima; o 1 é uma mudança, o 2 tem motivo, o 3 não guarda valores e o 4 é de aluno anonimizado.
+const AUDIT_DETAILS: Record<number, { changes?: { field: string; before: unknown; after: unknown }[]; reasonCode?: string; reason?: string; anonymized?: boolean; target?: { type: string; id: string } }> = {
+  1: {
+    changes: [
+      { field: "name", before: "Aluno Antigo", after: "Aluno Fictício" },
+      { field: "phone", before: "informado", after: "alterado" },
+      { field: "unitIds", before: ["Unidade Norte"], after: ["Unidade Centro", "Unidade Norte"] },
+    ],
+    target: { type: "student", id: "00000000-0000-0000-0000-000000000701" },
+  },
+  2: {
+    changes: [
+      { field: "status", before: "OPEN", after: "CANCELED" },
+      { field: "amountCents", before: 18000, after: 18000 },
+      { field: "dueOn", before: null, after: "2026-10-25" },
+    ],
+    reasonCode: "OTHER",
+    reason: "Cobrança lançada em dobro",
+    target: { type: "charge", id: "00000000-0000-0000-0000-000000000501" },
+  },
+  4: { anonymized: true },
+};
+function auditDetail(id: string) {
+  const denied = auditRole();
+  if (denied) return denied;
+  const row = auditScope().rows.find((e) => e.id === id);
+  if (!row) return error(404, "NOT_FOUND", "Não encontrado.");
+  const extra = AUDIT_DETAILS[mockAudit.indexOf(row) + 1];
+  return HttpResponse.json({ changes: [], reasonCode: null, reason: null, anonymized: false, target: null, ...extra, ...row, actorId: undefined });
+}
 function auditFilters() {
   const denied = auditRole();
   if (denied) return denied;
@@ -3154,6 +3184,7 @@ export const routes: Route[] = [
   { method: "get", path: "/emails", resolver: ({ request }) => emailHistory(request.url) },
   { method: "get", path: "/audit", resolver: ({ request }) => auditList(request.url) },
   { method: "get", path: "/audit/filters", resolver: () => auditFilters() },
+  { method: "get", path: "/audit/:id", resolver: ({ params }) => auditDetail(String(params.id)) },
   {
     method: "get",
     path: "/students/{id}/emails",

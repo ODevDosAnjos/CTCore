@@ -15,6 +15,7 @@ import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { RequireSession } from "@/features/auth/RequireSession";
 import { RequireTwoFactor, TWO_FACTOR_REQUIRED_PATH } from "@/features/auth/RequireTwoFactor";
 import { TwoFactorRequiredPage } from "@/features/auth/TwoFactorRequiredPage";
+import { AuditRecordPage } from "@/features/data-security/AuditRecordPage";
 import { DataSecurityPage } from "@/features/data-security/DataSecurityPage";
 import { SubscriptionPage } from "@/features/subscription/SubscriptionPage";
 import { OrganizationSettingsPage } from "@/features/organization/OrganizationSettingsPage";
@@ -163,6 +164,7 @@ const screens: Record<string, ReactNode> = {
   organizationSettings: <OrganizationSettingsPage />,
   subscription: <SubscriptionPage />,
   dataSecurity: <DataSecurityPage />,
+  auditRecord: <AuditRecordPage />,
   units: <UnitsPage />,
   newUnit: <NewUnitPage />,
   unitSettings: <UnitSettingsPage />,

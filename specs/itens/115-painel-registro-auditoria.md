@@ -1,7 +1,7 @@
 # 115 — RF-AUD-02 · Painel do registro de auditoria
 
 Origem: issue #115 (RF-AUD-02; `docs/especificacao/03-auditoria-e-lgpd.md`; canvas `AuditoriaPainel.dc.html`, só histórico). Branch: `item/115-painel-registro-auditoria`.
-Tempos: especificar 3
+Tempos: especificar 3 · construir 36
 
 ## 1. Objetivo
 
@@ -63,10 +63,10 @@ Etapa 1: servidor e contrato (um commit).
 
 Etapa 2: tela (um commit).
 
-- [ ] T2: `auditFields.ts`, textos de campos e valores e `auditoriaCampos.test.ts` (com caso negativo) — cobre CA6 — prova: em `frontend/`, `npx vitest run src/test/auditoriaCampos.test.ts`
-- [ ] T3: MSW, rota-filha, `AuditRecordPage`, link na lista, com testes (estados, axe nos dois temas, atalho por perfil) — cobre CA2 a CA5, CA7 a CA9 — prova: `npx vitest run src/features/data-security src/routes.test.ts` e `npm run test:estrutura`
-- [ ] T4: e2e em `auditoria.spec.ts` (abre dentro da moldura, endereço direto, fechar mantém filtro, 360 px) — cobre CA2, CA9 — prova: `npm run e2e:full -- auditoria`
-- [ ] T5: visual: caso novo `configuracoes-auditoria-painel` e referências dele e de `configuracoes-dados-seguranca` — cobre CA9 — prova: `npm run test:visual:docker -- --update-snapshots --workers=2 -g "configuracoes-dados-seguranca|configuracoes-auditoria-painel"`
+- [x] T2: `auditFields.ts`, textos de campos e valores e `auditoriaCampos.test.ts` (com caso negativo) — cobre CA6 — prova: em `frontend/`, `npx vitest run src/test/auditoriaCampos.test.ts`
+- [x] T3: MSW, rota-filha, `AuditRecordPage`, link na lista, com testes (estados, axe nos dois temas, atalho por perfil) — cobre CA2 a CA5, CA7 a CA9 — prova: `npx vitest run src/features/data-security src/routes.test.ts` e `npm run test:estrutura`
+- [x] T4: e2e em `auditoria.spec.ts` (abre dentro da moldura, endereço direto, fechar mantém filtro, 360 px) — cobre CA2, CA9 — prova: `npm run e2e:full -- auditoria`
+- [x] T5: visual: caso novo `configuracoes-auditoria-painel` e referências dele e de `configuracoes-dados-seguranca` — cobre CA9 — prova: `npm run test:visual:docker -- --update-snapshots --workers=2 -g "configuracoes-dados-seguranca|configuracoes-auditoria-painel"`
 
 ## 6. Decisões
 
@@ -80,3 +80,12 @@ Etapa 2: tela (um commit).
 ## Construção
 
 - T1 — arquivos: `audit/AuditLog.java`, `audit/AuditLogController.java`, `AuditLogIT.java`, `docs/openapi.yaml` — prova: `verify -Dit.test=AuditLogIT` → 11 de 11; `test -Dtest='OpenApiContractTest,ContractRoutesTest'` → 7 de 7. Desvio: a troca de identificadores também busca em `graduation_level` e `guardian` (senão nível e responsável sairiam vazios), e texto composto (`modalidade:nível:grau` do professor) vira os nomes separados por " · ". Atalho de termos usa o tipo gravado, `terms_version`.
+- T2 — arquivos: `features/data-security/auditFields.ts`, `i18n/pt-BR.json`, `test/auditoriaCampos.test.ts` — prova: `npx vitest run src/test/auditoriaCampos.test.ts` → 2 de 2. Desvio: `trialLimit` e `trialLinkEnabled` ficam ocultos (aula experimental não é da 1.0, RNF-57); `shortName` é "Sigla" (R10 reprova "Nome Curto").
+- T3 — arquivos: `AuditRecordPage.tsx` e `.test.tsx` (a criar), `AuditTab.tsx`, `DataSecurityPage.tsx`, `App.tsx`, `routes.ts`, `routes.test.ts`, `mocks/handlers.ts`, `components/layout/shell.test.ts` — prova: `npx vitest run src/features/data-security src/routes.test.ts src/test/auditoriaCampos.test.ts src/i18n` → 108 de 108; `npm run test:estrutura` → 1003 de 1004 (falha anterior, abaixo). Desvio: `AuditRecordPage` entra na lista de gavetas do `shell.test.ts` (sem `PageHeader`, como os outros painéis); os testes de `AuditTab` já existentes passam sem mudança.
+- T4 — arquivos: `e2e/auditoria.spec.ts` — prova: `npm run e2e:full -- auditoria` → 3 de 3.
+- T5 — arquivos: `visual/casos.ts`, `visual/telas.visual.ts`, referências do painel — prova: `npm run test:visual:docker -- --workers=2 -g "configuracoes-dados-seguranca|configuracoes-auditoria-painel"` → 8 de 8. Desvio: a lista não mudou de visual; o cartão a 390 px saía com o hover do mouse deixado pelo login (o título virou link), então o teste visual tira o mouse nesse caso (causa: o próprio teste) e as referências da lista ficaram como estavam.
+
+Testes do item: `npm run lint`, `npm run typecheck`, os testes de unidade, IT, contrato, e2e e visual acima → passam.
+Falha anterior, não é do item: `src/test/auditoriaAcoes.test.ts` reprova `subscription.price_canceled` (gravada por `Prices.java`, #140, sem texto em `pt-BR.json` também na `origin/dev`); vai reprovar o `test:cov` do CI (AGENTS.md, Autonomia, regra 6). Não corrigida aqui.
+`npx vitest related` dos arquivos da auditoria não foi concluído: `App.tsx` puxa quase a suíte inteira (arquivo compartilhado, fica para o CI).
+Referências visuais: novas, `configuracoes-auditoria-painel-{1440,390}-{claro,escuro}.png`.
