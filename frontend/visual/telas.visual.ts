@@ -123,6 +123,17 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             coordinator: { name: "Marcos Leão", email: "marcos@academialeao.example", twoFactorEnabled: true },
           },
         });
+        // issue 1006: uma conta padrão conectada e uma caída, para a aba Recebimento
+        const conta = { statusAt: "2026-10-05T19:22:00Z", pendingPayments: 0 };
+        override({
+          method: "get",
+          path: "/payment-accounts",
+          status: 200,
+          body: [
+            { ...conta, id: "00000000-0000-0000-0000-0000000000e1", nickname: "Matriz", status: "CONNECTED", connectedBy: "Marcos Leão", isDefault: true, units: [{ id: "u1", name: "Tijuca" }] },
+            { ...conta, id: "00000000-0000-0000-0000-0000000000e2", nickname: "Barra", status: "DISCONNECTED", connectedBy: null, isDefault: false, units: [{ id: "u2", name: "Barra" }] },
+          ],
+        });
         override({
           method: "get",
           path: "/users",
@@ -176,9 +187,14 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
               // Issue 97: conectada mostra quando e por quem; desconectada ou expirada, a data da queda
               paymentAccountAt: conta === "conectada" ? "2026-10-05T19:22:00Z" : "2026-12-02T15:00:00Z",
               paymentAccountBy: conta === "conectada" ? "Carla Mendes" : null,
+              paymentChoice: "DEFAULT",
+              paymentAccountId: "00000000-0000-0000-0000-0000000000e1",
+              paymentAccountName: "Matriz",
             },
           },
         });
+        // issue 1006: o campo "Conta que Recebe" lê as contas da organização
+        override({ method: "get", path: "/payment-accounts", status: 200, body: [{ id: "00000000-0000-0000-0000-0000000000e1", nickname: "Matriz", status: "CONNECTED", statusAt: "2026-10-05T19:22:00Z", connectedBy: "Carla Mendes", isDefault: true, units: [], pendingPayments: 0 }] });
         // Issue 97: a faixa vermelha da moldura lê as unidades da pessoa
         override({ method: "get", path: "/units/mine", status: 200, body: [{ id: sul.id, name: "Tijuca", shortName: "Tijuca", city: "Rio de Janeiro", active: true, paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta] }] });
         (globalThis as unknown as EventTarget).dispatchEvent(new Event("ctcore:payment-connection-changed")); // a moldura já abriu: a faixa lê as unidades de novo

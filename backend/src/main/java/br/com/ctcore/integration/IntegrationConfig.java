@@ -34,10 +34,10 @@ public class IntegrationConfig {
         return new PaymentGateway() {
             private PaymentCharge off() { throw new IllegalStateException("payment connection is off"); }
             @Override public boolean isEnabled() { return false; }
-            @Override public PaymentGateway.Checkout createCheckout(String r, long a, java.util.Set<PaymentMethod> m, java.time.Instant e) { off(); return null; }
-            @Override public void cancelCheckout(String id) { off(); }
-            @Override public java.util.List<PaymentCharge> paymentsOf(String reference) { off(); return null; }
-            @Override public PaymentCharge consult(String id) { return off(); }
+            @Override public PaymentGateway.Checkout createCheckout(PaymentGateway.Account c, String r, long a, java.util.Set<PaymentMethod> m, java.time.Instant e) { off(); return null; }
+            @Override public void cancelCheckout(PaymentGateway.Account c, String id) { off(); }
+            @Override public java.util.List<PaymentCharge> paymentsOf(PaymentGateway.Account c, String reference) { off(); return null; }
+            @Override public PaymentCharge consult(PaymentGateway.Account c, String id) { return off(); }
             @Override public PaymentCharge approve(String id) { return off(); }
             @Override public PaymentCharge refuse(String id) { return off(); }
             @Override public PaymentCharge expire(String id) { return off(); }
@@ -45,7 +45,7 @@ public class IntegrationConfig {
             @Override public PaymentCharge dispute(String id) { return off(); }
             @Override public PaymentCharge resolveDispute(String id, boolean payerWins) { return off(); }
             @Override public PaymentCharge resendNotice(String id) { return off(); }
-            @Override public String connectAccount(java.util.UUID unitId) { off(); return null; }
+            @Override public String connectAccount(java.util.UUID accountId) { off(); return null; }
         };
     }
 

@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,14 +42,25 @@ public class PaymentNotices {
         this.clock = clock;
     }
 
-    /** Falha ao processar propaga (o provedor repete, e a conciliação recupera) depois de gravar o aviso como FAILED e abrir o alerta. */
+    /** Aviso da conta da plataforma (fatura e cadastro). */
     public void receive(String providerId) {
+        receive(providerId, null);
+    }
+
+    /**
+     * {@code accountId}: a conta da academia a que o aviso se refere (issue 1006, D9); nulo é a da plataforma. Conta desconhecida não encontra pagamento
+     * e não faz nada. Falha ao processar propaga (o provedor repete, e a conciliação recupera) depois de gravar o aviso como FAILED e abrir o alerta.
+     */
+    public void receive(String providerId, UUID accountId) {
         if (providerId == null || providerId.isBlank() || providerId.length() > MAX_ID) throw new ApiValidationException("id", "valor inválido");
         if (!gateway.isEnabled()) return;
         PaymentCharge payment;
         UUID reference;
         try {
-            payment = gateway.consult(providerId);
+            PaymentGateway.Account account = accountId == null || accountId.equals(PaymentGateway.Account.PLATFORM.id()) ? PaymentGateway.Account.PLATFORM
+                    : new PaymentGateway.Account(accountId, jdbc.sql("select payment_account_reference(:a)").param("a", accountId)
+                            .query((rs, n) -> Optional.ofNullable(rs.getString(1))).single().orElse(null));
+            payment = gateway.consult(account, providerId);
             reference = UUID.fromString(String.valueOf(payment.reference()));
         } catch (NoSuchElementException | IllegalArgumentException e) {
             return;

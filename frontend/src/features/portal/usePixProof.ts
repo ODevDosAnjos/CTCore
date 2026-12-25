@@ -11,6 +11,8 @@ export interface PixInstructions {
   pixKey: string;
   amountCents: number;
   unit: string;
+  /** RN-PAG-01a: falso na unidade sem pagamento online. */
+  onlineUsed?: boolean;
   /** Só ao pagar várias juntas: as cobranças que somam `amountCents`. */
   charges?: { chargeId: string; studentName: string; amountCents: number; dueOn: string }[];
 }

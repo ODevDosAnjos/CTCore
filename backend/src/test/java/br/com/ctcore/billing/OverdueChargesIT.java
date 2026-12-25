@@ -120,7 +120,7 @@ class OverdueChargesIT extends ChargeActionsBase {
         adminJdbc().update("update charge set type = 'MONTHLY' where organization_id = ?", t.orgId());
         overdue(t, s, 27, 999);
         assertThat(items("?faixa=BLOCKING_SOON", coordinator)).isEmpty();
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-sintetica' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
 
         JsonNode body = ok(send(HttpMethod.GET, "/charges/overdue?faixa=BLOCKING_SOON&sort=amount,asc", null, coordinator), 200);
         assertThat(body.get("items").findValues("amountCents")).extracting(JsonNode::asInt).containsExactly(25, 30);
@@ -136,20 +136,23 @@ class OverdueChargesIT extends ChargeActionsBase {
         UUID s = named(t, "bloqueio");
         UUID near = overdue(t, s, 25, 100), far = overdue(t, s, 40, 200), oneOff = overdue(t, s, 30, 300);
         adminJdbc().update("update charge set type = 'MONTHLY' where id in (?, ?)", near, far);
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-sintetica' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
         JsonNode items = items("?sort=amount,asc", admin);
         assertThat(items.get(0).get("daysToBlock").asInt()).isEqualTo(5);
         assertThat(items.get(1).get("daysToBlock").asInt()).isZero();
         assertThat(items.get(2).get("daysToBlock").isNull()).as(oneOff.toString()).isTrue();
         // RN-PAG-18 (RF-PAG-01): desconectar e expirar tiram a data de bloqueio; reconectar devolve.
         for (String reason : new String[] {"DISCONNECTED", "TOKEN_EXPIRED"}) {
-            adminJdbc().update("update unit_settings set payment_account_reference = null, payment_lost_reason = ?, payment_status_at = now() where unit_id = ?", reason, t.unitId());
+            br.com.ctcore.db.AccountFixtures.lose(t.unitId(), reason);
             assertThat(items("?sort=amount,asc", admin).get(0).get("daysToBlock").isNull()).as(reason).isTrue();
-            adminJdbc().update("update unit_settings set payment_account_reference = 'conta-sintetica', payment_lost_reason = null where unit_id = ?", t.unitId());
+            br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
             assertThat(items("?sort=amount,asc", admin).get(0).get("daysToBlock").asInt()).as("reconectada").isEqualTo(5);
         }
-        adminJdbc().update("update unit_settings set payment_account_reference = null where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.forget(t.unitId());
         assertThat(items("?sort=amount,asc", admin).get(0).get("daysToBlock").isNull()).isTrue();
+        // RN-PAG-01a (issue 1006): sem pagamento online, o atraso bloqueia.
+        adminJdbc().update("update unit_settings set payment_account_id = null, payment_online_disabled = true where unit_id = ?", t.unitId());
+        assertThat(items("?sort=amount,asc", admin).get(0).get("daysToBlock").asInt()).isEqualTo(5);
     }
 
     @Test

@@ -22,7 +22,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         int before = count("select count(*) from payment_attempt");
         assertThatThrownBy(() -> start(t, "PIX", charges)).isInstanceOfSatisfying(ApiStatusException.class, e -> assertThat(e.code).isEqualTo(code));
         assertThat(count("select count(*) from payment_attempt")).isEqualTo(before);
-        verify(gateway, never()).createCheckout(any(), org.mockito.ArgumentMatchers.anyLong(), any(), any());
+        verify(gateway, never()).createCheckout(any(), any(), org.mockito.ArgumentMatchers.anyLong(), any(), any());
     }
 
     private PaymentAttempts.Attempt link(Tenant t, UUID key, UUID... charges) {
@@ -47,7 +47,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         assertThat(again.providerId()).isEqualTo(first.providerId());
         assertThat(again.checkoutUrl()).isEqualTo(first.checkoutUrl());
         assertThat(count("select count(*) from payment_attempt where organization_id = ?", t.orgId())).isEqualTo(1);
-        verify(gateway, org.mockito.Mockito.times(1)).createCheckout(org.mockito.ArgumentMatchers.eq(key.toString()), org.mockito.ArgumentMatchers.eq(18000L), any(), any());
+        verify(gateway, org.mockito.Mockito.times(1)).createCheckout(any(), org.mockito.ArgumentMatchers.eq(key.toString()), org.mockito.ArgumentMatchers.eq(18000L), any(), any());
         var audits = adminJdbc().queryForList("select actor_type, after_data::text as after from audit_log where action = \u0027payment_attempt.created\u0027 and entity_id = ?", key.toString());
         assertThat(audits).singleElement().satisfies(r -> {
             assertThat(r).containsEntry("actor_type", "SYSTEM");
@@ -70,7 +70,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         assertThat(third.id()).isNotEqualTo(second.id());
         assertThat(third.amountCents()).isEqualTo(12000);
         assertThat(attemptStatus(second.id())).isEqualTo("CANCELED");
-        verify(gateway).cancelCheckout(second.providerId());
+        verify(gateway).cancelCheckout(any(), org.mockito.ArgumentMatchers.eq(second.providerId()));
         assertThat(count("select count(*) from audit_log where action = \u0027payment_attempt.canceled\u0027 and entity_id = ?", second.id().toString())).isEqualTo(1);
     }
 
@@ -80,7 +80,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         var t = connected();
         UUID a = charge(t, "Maria Souza", 10000, "OPEN");
         var first = link(t, UUID.randomUUID(), a);
-        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar")).when(gateway).cancelCheckout(first.providerId());
+        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar")).when(gateway).cancelCheckout(any(), org.mockito.ArgumentMatchers.eq(first.providerId()));
         adminJdbc().update("update charge set amount_cents = 12000 where id = ?", a);
         assertThat(link(t, UUID.randomUUID(), a).checkoutUrl()).isNotNull();
         assertThat(attemptStatus(first.id())).isEqualTo("CANCELED");
@@ -92,7 +92,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         var t = connected();
         UUID a = charge(t, "Maria Souza", 10000, "OPEN");
         UUID key = UUID.randomUUID();
-        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar")).when(gateway).createCheckout(any(), org.mockito.ArgumentMatchers.anyLong(), any(), any());
+        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar")).when(gateway).createCheckout(any(), any(), org.mockito.ArgumentMatchers.anyLong(), any(), any());
         assertThatThrownBy(() -> link(t, key, a)).isInstanceOfSatisfying(ApiStatusException.class, e -> assertThat(e.code).isEqualTo(ErrorCode.PAYMENT_UNAVAILABLE));
         assertThat(count("select count(*) from payment_attempt where id = ? and provider_id is null and status = \u0027CREATED\u0027", key)).isEqualTo(1);
         org.mockito.Mockito.reset(gateway);
@@ -136,7 +136,7 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         assertThatThrownBy(() -> attempts.start(t.orgId(), t.unitId(), null, UUID.randomUUID(), SYSTEM, null)).isInstanceOf(ApiValidationException.class);
         assertThatThrownBy(() -> link(t, UUID.randomUUID(), a, a)).isInstanceOf(ApiValidationException.class);
         assertThat(count("select count(*) from payment_attempt")).isZero();
-        verify(gateway, never()).createCheckout(any(), org.mockito.ArgumentMatchers.anyLong(), any(), any());
+        verify(gateway, never()).createCheckout(any(), any(), org.mockito.ArgumentMatchers.anyLong(), any(), any());
     }
 
     @Test
@@ -178,11 +178,9 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
         refused(t, ErrorCode.NOT_FOUND, open, UUID.randomUUID());
         assertThatThrownBy(() -> attempts.start(t.orgId(), UUID.randomUUID(), List.of(open), UUID.randomUUID(), SYSTEM, null))
                 .isInstanceOfSatisfying(ApiStatusException.class, e -> assertThat(e.code).isEqualTo(ErrorCode.NOT_FOUND));
-        adminJdbc().update("update unit_settings set payment_account_reference = null where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.forget(t.unitId());
         refused(t, ErrorCode.PAYMENT_ACCOUNT_NOT_CONNECTED, open);
-        adminJdbc().update("update unit_settings set payment_account_reference = ' ' where unit_id = ?", t.unitId());
-        refused(t, ErrorCode.PAYMENT_ACCOUNT_NOT_CONNECTED, open);
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "acct-test");
         org.mockito.Mockito.doReturn(false).when(gateway).isEnabled();
         refused(t, ErrorCode.PAYMENT_UNAVAILABLE, open);
     }

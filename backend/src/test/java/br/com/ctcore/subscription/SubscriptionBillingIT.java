@@ -151,7 +151,7 @@ class SubscriptionBillingIT extends SubscriptionBase {
 
     /** O valor que o link leva ao provedor. */
     private long charged(AccountPrincipal who, UUID invoice) {
-        return sim.consult(onPage(who, invoice, PaymentMethod.PIX, PaymentStatus.PENDING).id()).amountCents();
+        return sim.consult(br.com.ctcore.integration.PaymentGateway.Account.PLATFORM, onPage(who, invoice, PaymentMethod.PIX, PaymentStatus.PENDING).id()).amountCents();
     }
 
     @Test

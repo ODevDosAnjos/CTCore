@@ -30,7 +30,8 @@ abstract class BlockBase extends SituationBase {
         String link = adminJdbc().queryForObject("select a.provider_id from payment_attempt a join payment_attempt_charge c on c.attempt_id = a.id where c.charge_id = ?",
                 String.class, charge);
         var sim = (br.com.ctcore.integration.simulated.SimulatedPaymentGateway) org.springframework.test.util.AopTestUtils.getUltimateTargetObject(gateway);
-        notices.receive(sim.pay(link, br.com.ctcore.integration.PaymentMethod.CREDIT_CARD, br.com.ctcore.integration.PaymentStatus.APPROVED).id());
+        var paid = sim.pay(link, br.com.ctcore.integration.PaymentMethod.CREDIT_CARD, br.com.ctcore.integration.PaymentStatus.APPROVED);
+        notices.receive(paid.id(), sim.accountOf(paid.id()).orElse(null));
     }
 
     int block(String instant) {
@@ -39,7 +40,8 @@ abstract class BlockBase extends SituationBase {
 
     Tenant connected() {
         Tenant t = tenant();
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test', pix_key = '+5511987654321' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "acct-test");
+        adminJdbc().update("update unit_settings set pix_key = '+5511987654321' where unit_id = ?", t.unitId());
         return t;
     }
 

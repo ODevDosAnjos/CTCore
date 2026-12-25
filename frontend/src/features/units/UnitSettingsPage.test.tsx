@@ -51,6 +51,9 @@ const detail = (id: string, name: string): UnitDetail => ({
     paymentAccount: "NOT_CONNECTED",
     paymentAccountAt: null,
     paymentAccountBy: null,
+    paymentChoice: "DEFAULT",
+    paymentAccountId: null,
+    paymentAccountName: null,
     onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true },
     pixKeyFallbackEnabled: true,
     reminders: {
@@ -97,6 +100,7 @@ function setup(
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", opts.reachable ?? (() => HttpResponse.json({ allUnits: role === "COORDINATOR", units: units.map(reach) }))),
     http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "m1", name: "Judô", offered: true, classCount: 1, planCount: 3, graduationEnabled: true }] })),
+    http.get("/api/v1/payment-accounts", () => HttpResponse.json([])),
     http.get("/api/v1/units/mine", () => HttpResponse.json([])), // a faixa de pagamentos da moldura (issue 97) lê as unidades; não é leitura da unidade aberta
     http.get("/api/v1/units/:id", opts.read ?? (({ params }) => HttpResponse.json(stored[String(params.id)]))),
     http.put("/api/v1/units/:id", async ({ request, params }) => {

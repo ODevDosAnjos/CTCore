@@ -71,7 +71,7 @@ describe("pagamento pelo portal x OpenAPI", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-08T12:00:00Z"));
     await login("ana@exemplo.com");
-    expect((await send("POST", `/units/${CENTRO}/payment-connection`)).status).toBe(200);
+    expect((await send("POST", "/payment-accounts", { nickname: "Matriz" })).status).toBe(201);
     await login("familia@exemplo.com");
     const o = await (await send("GET", `/portal/payments/options?ids=${SECOND},${THIRD}`)).json();
     expect(o).toMatchObject({ online: true, totalCents: 8000 });
@@ -102,7 +102,7 @@ describe("pagamento pelo portal x OpenAPI", () => {
 
   it("entradas inválidas 400 e 422; desconhecida 404; em conferência 409", async () => {
     await login("ana@exemplo.com");
-    expect((await send("POST", `/units/${CENTRO}/payment-connection`)).status).toBe(200);
+    expect((await send("POST", "/payment-accounts", { nickname: "Matriz" })).status).toBe(201);
     await login("familia@exemplo.com");
     const bad = await pay(null, [SECOND]);
     expect(bad.status).toBe(400);

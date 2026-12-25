@@ -82,7 +82,7 @@ class SimulatorController {
         } catch (IllegalArgumentException e) {
             throw new ApiValidationException("amountCents", "valor inválido");
         }
-        notices.receive(done.id());
+        notices.receive(done.id(), link.accountId());
         return view(id);
     }
 

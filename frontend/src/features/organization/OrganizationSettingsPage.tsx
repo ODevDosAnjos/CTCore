@@ -15,6 +15,7 @@ import { useEditConflict } from "@/lib/useEditConflict";
 import { BrandCard } from "./BrandCard";
 import { CoordinationCard } from "./CoordinationCard";
 import { OrganizationPane, type Api } from "./OrganizationPane";
+import { PaymentAccountsTab } from "./PaymentAccountsTab";
 import { RulesTab } from "./RulesTab";
 import { badLinks, LINK_KEYS, SocialLinksCard, type Links } from "./SocialLinksCard";
 import type { OrganizationView } from "./useOrganization";
@@ -154,20 +155,24 @@ function GeneralTab({ canEdit }: { canEdit: boolean }) {
 }
 
 const TABS = ["geral", "regras", "modalidades", "faixas-etarias", "termos"] as const;
+// Recebimento é só do Coordenador (RF-PAG-01): para os demais a aba não existe e `?aba=recebimento` cai na Geral.
+const COORDINATOR_TABS = [...TABS, "recebimento"] as const;
 
 // RF-ORG-01: o Coordenador edita; o Administrador só vê (D8). A barreira é o servidor; aqui só se esconde o que não funciona.
 export function OrganizationSettingsPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useTabParam(TABS);
   const { state } = useSession();
   const session = state.status === "ready" ? state.session : undefined;
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
+  const ids: readonly (typeof COORDINATOR_TABS)[number][] = role === "COORDINATOR" ? COORDINATOR_TABS : TABS;
+  const [tab, setTab] = useTabParam(ids);
   const content = {
     geral: <GeneralTab canEdit={role === "COORDINATOR"} />,
     regras: <RulesTab canEdit={role === "COORDINATOR"} />,
     modalidades: <ModalitiesTab />,
     "faixas-etarias": <AgeRangesTab />,
     termos: <TermsTab />,
+    recebimento: <PaymentAccountsTab />,
   };
   return (
     <div className="flex flex-col gap-4">
@@ -176,7 +181,7 @@ export function OrganizationSettingsPage() {
         label={t("organization.tabs.label")}
         value={tab}
         onValueChange={setTab}
-        tabs={TABS.map((id) => ({
+        tabs={ids.map((id) => ({
           id,
           label: t(`organization.tabs.${id}`),
           content: content[id],

@@ -9,7 +9,7 @@ import type { UnitChoice } from "./useUnitSettings";
 
 // RF-PAG-01: faixa vermelha, uma por unidade desconectada ou com o acesso expirado, em toda tela da gestão; só some ao reconectar.
 // Lê `/units/mine` (as unidades que a pessoa gere); sem permissão ou com erro, não mostra nada: o aviso é ajuda, não barreira.
-export function PaymentBanners() {
+export function PaymentBanners({ coordinator }: { coordinator: boolean }) {
   const { t } = useTranslation();
   const { data, reload } = useApiQuery<UnitChoice[]>("/units/mine");
   const units = useMemo(() => (Array.isArray(data) ? data : []), [data]);
@@ -24,9 +24,13 @@ export function PaymentBanners() {
             <span>
               <strong>{t(u.paymentAccount === "TOKEN_EXPIRED" ? "layout.paymentBanner.tokenExpired" : "layout.paymentBanner.disconnected")}.</strong> {t("layout.paymentBanner.text", { unit: u.name })}
             </span>
-            <Link to={`${hrefOf("unitSettings", { id: u.id })}?aba=payments`} className="font-medium underline">
-              {t("layout.paymentBanner.action")}
-            </Link>
+            {coordinator ? (
+              <Link to={`${hrefOf("organizationSettings")}?aba=recebimento`} className="font-medium underline">
+                {t("layout.paymentBanner.action")}
+              </Link>
+            ) : (
+              <span className="font-medium">{t("layout.paymentBanner.askCoordinator")}</span>
+            )}
           </span>
         </Banner>
       ))}

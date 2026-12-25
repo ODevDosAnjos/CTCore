@@ -33,19 +33,18 @@ async function login(page: Page, email: string) {
   await expect(page.getByRole("heading", { name: /^Olá/ })).toBeVisible();
 }
 
-const CENTRO = "00000000-0000-0000-0000-000000000021";
 const SECOND_CHARGE = "00000000-0000-0000-0000-0000000007c1";
 const CHILD_TWO = "00000000-0000-0000-0000-000000000703";
 
 // A Coordenação conecta a unidade Centro ao pagamento online e a família entra de novo (o MSW começa com a unidade não conectada).
 async function connectCentro(page: Page, email = "familia@exemplo.com") {
-  await page.evaluate(async ([unit, back]) => {
+  await page.evaluate(async (back) => {
     const post = (path: string, body?: unknown) => fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     await post("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-    const r = await post(`/units/${unit}/payment-connection`);
+    const r = await post("/payment-accounts", { nickname: "Matriz" });
     if (!r.ok) throw new Error(`conexão do caso: ${r.status}`);
     await post("/auth/login", { email: back, password: "segredo123" });
-  }, [CENTRO, email]);
+  }, email);
 }
 
 // RF-PAG-02, RN-COB-21 (issue 98): janela "Pagar" do portal a 360 px, nos dois temas, e o link "Pagar agora" do e-mail.

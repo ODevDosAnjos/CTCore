@@ -23,9 +23,9 @@ class PlatformOrganizationsRiskIT extends PlatformBase {
         admin.update("update subscription set status = 'OVERDUE' where organization_id = ?", overdue);
         // Mercado Pago desconectado há 8 dias; há 6 dias não é risco.
         UUID mp = healthy("MpPerdido");
-        raw("update unit_settings set payment_account_reference = null, payment_lost_reason = 'DISCONNECTED', payment_status_at = '2026-12-08T12:00:00Z' where organization_id = ?", mp);
+        br.com.ctcore.db.AccountFixtures.loseOrganization(mp, "DISCONNECTED", "2026-12-08T12:00:00Z");
         UUID mpSix = healthy("MpSeisDias");
-        raw("update unit_settings set payment_account_reference = null, payment_lost_reason = 'TOKEN_EXPIRED', payment_status_at = '2026-12-10T12:00:00Z' where organization_id = ?", mpSix);
+        br.com.ctcore.db.AccountFixtures.loseOrganization(mpSix, "TOKEN_EXPIRED", "2026-12-10T12:00:00Z");
         // Alunos: base de 10 há dois ciclos (ciclo de 01/12: base em 01/10); agora 8 (queda de 20%) ou 9 (19% não existe com 10; usa 100 alunos)
         UUID drop = org("Queda", "2026-01-01T12:00:00Z");
         UUID dropUnit = studentsOrg(drop, 10, 2);

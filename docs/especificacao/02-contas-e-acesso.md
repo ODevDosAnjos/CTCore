@@ -110,6 +110,8 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Liberar acesso de suporte | ● | — | — |
 | Exigir duas etapas dos Administradores | ● | — | — |
 
+Contas de recebimento e a conta de cada unidade (RN-PAG-01 e 01a, em Configurações › Organização › Recebimento): só o Coordenador; o Administrador vê apenas a situação da conta, em texto, nas unidades dele.
+
 Professor na moldura do portal: o vínculo de Professor entra pela moldura do portal (`14`), com as abas Início, Agenda (as aulas dele, com a lista simples de alunos; a ficha abre conforme a permissão "ver ficha do aluno"), Avisos (comunicados para a equipe e notificações das turmas dele, numa única porta, sem sino). As permissões no servidor não mudam, e o Professor continua sem alcançar as rotas da gestão. (Decisão do dono de 28/11/2026; sem a aba Enviar comunicado desde 09/12/2026.)
 
 Permissões do Professor por unidade, ligadas ou desligadas pelo Administrador da unidade: **editar e cancelar aulas**, **ver contatos** e **ver aulas experimentais** (as três ligadas por padrão) e **ver ficha do aluno** (desligada por padrão). A permissão de enviar comunicado saiu em 09/12/2026 (decisão 51). Ligada, o Professor abre a ficha dos alunos das suas turmas; desligada, não abre a ficha, mas continua vendo os alunos da turma ou da aula como lista simples, e isso não depende de chave. Contatos e emergência continuam sendo a chave própria "ver contatos", também na ficha.
