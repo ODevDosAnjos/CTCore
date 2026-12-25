@@ -38,6 +38,10 @@ export const changePlan = (id: string, rowId: string, planId: string, reason: { 
 export const transferModality = (id: string, rowId: string, body: { unitId: string; primaryClassId: string; otherClassIds: string[]; planId: string; reason?: string; reasonText?: string }) =>
   api<Enrollment>(`${row(id, rowId)}/transfer`, { method: "POST", body });
 export const endModality = (id: string, rowId: string, body: { reason: string; reasonText?: string; note?: string; charges?: ChargeDecision[] }) => api<Enrollment>(`${row(id, rowId)}/end`, { method: "POST", body });
+type SituationBody = { modalityRowIds: string[]; reason: string; reasonText?: string };
+export const inactivateModalities = (id: string, body: SituationBody) => api<Enrollment>(`/students/${id}/inactivation`, { method: "POST", body });
+export const reactivateModalities = (id: string, body: SituationBody) => api<Enrollment>(`/students/${id}/reactivation`, { method: "POST", body });
+export const inactivateStudents = (body: { studentIds: string[]; reason: string; reasonText?: string }) => api<{ changed: number; unchanged: number }>("/students/inactivation", { method: "POST", body });
 export const useEndPreview = (id: string, rowId: string) => useResource<EndPreview>(`${row(id, rowId)}/end-preview`);
 
 // Dados pessoais completos para a janela de edição (RF-ALU-04).

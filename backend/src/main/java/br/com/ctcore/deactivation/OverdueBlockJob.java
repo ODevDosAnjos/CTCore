@@ -83,7 +83,7 @@ public class OverdueBlockJob {
     private List<Blocked> block(UUID org, UUID student, OffsetDateTime now) {
         jdbc.sql("select 1 from student where organization_id = :org and id = :s for no key update").param("org", org).param("s", student)
                 .query(Integer.class).single();
-        List<Blocked> blocked = jdbc.sql("update enrollment_modality m set status = 'BLOCKED_OVERDUE' where m.organization_id = :org and m.student_id = :s "
+        List<Blocked> blocked = jdbc.sql("update enrollment_modality m set status = 'BLOCKED_OVERDUE', blocked_at = :now where m.organization_id = :org and m.student_id = :s "
                 + "and m.status = 'ACTIVE' and " + DUE + " returning m.id, m.unit_id").param("org", org).param("s", student).param("now", now)
                 .query((rs, n) -> new Blocked(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).list();
         for (Blocked b : blocked) {

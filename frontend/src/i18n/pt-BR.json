@@ -963,12 +963,52 @@
     "messageGuardian": "Olá, {{contact}}! Hoje é aniversário de {{name}}. A equipe da unidade {{unit, unit}} deseja um feliz aniversário a {{name}}!"
   },
   "students": {
+    "situation": {
+      "title": "Situação do Aluno",
+      "modalities": "Modalidades",
+      "reason": "Motivo",
+      "actions": {
+        "inactivate": "Inativar",
+        "reactivate": "Reativar",
+        "cancel": "Cancelar Cobranças Acumuladas"
+      },
+      "more": "Mais ações da situação",
+      "inactivate": {
+        "title": "Inativar {{student}}",
+        "batchTitle": "Inativar Alunos",
+        "submit": "Inativar",
+        "blocked": "As modalidades ficam Bloqueadas pela gestão: saem das turmas e não geram cobrança nova.",
+        "staysActive": "{{student}} continua como aluno Ativo pelas outras modalidades.",
+        "becomesInactive": "{{student}} fica como aluno Inativo.",
+        "email": "O aluno ou o responsável financeiro recebe um e-mail.",
+        "batch_one": "Todas as modalidades ativas de {{count}} aluno, nas suas unidades.",
+        "batch_other": "Todas as modalidades ativas de {{count}} alunos, nas suas unidades.",
+        "done": "Modalidade inativada.",
+        "doneBatch_one": "{{count}} aluno inativado.",
+        "doneBatch_other": "{{count}} alunos inativados.",
+        "unchanged_one": "{{count}} sem mudança.",
+        "unchanged_other": "{{count}} sem mudança."
+      },
+      "reactivate": {
+        "title": "Reativar {{student}}",
+        "submit": "Reativar",
+        "from": "a partir de {{date}}",
+        "active": "As modalidades voltam a Ativa e às turmas.",
+        "deadline": "O prazo de bloqueio das cobranças recomeça hoje.",
+        "email": "O aluno ou o responsável financeiro recebe um e-mail.",
+        "done": "Modalidade reativada.",
+        "overdue_one": "Há {{count}} cobrança vencida ({{total}}). A reativação não a quita.",
+        "overdue_other": "Há {{count}} cobranças vencidas ({{total}}). A reativação não as quita."
+      }
+    },
     "bulk": {
       "selectOne": "Selecionar {{name}}",
       "announce": "Enviar Comunicado",
       "noCommonUnit": "Para enviar comunicado, marque alunos de uma mesma unidade",
       "graduate": "Graduar",
       "changeClass": "Trocar de Turma",
+      "inactivate": "Inativar",
+      "noActive": "Nenhum marcado tem modalidade ativa",
       "pickClass": "Escolha a turma",
       "noCommonClass": "Marque alunos da mesma turma principal",
       "noCommonModality": "Para trocar de turma, marque alunos da mesma unidade e modalidade",
@@ -1506,6 +1546,7 @@
           "student_modality_added": "Modalidade Adicionada",
           "student_modality_ended": "Modalidade Encerrada",
           "student_modality_blocked": "Modalidade Bloqueada por Atraso",
+          "student_modality_inactivated": "Modalidade Inativada pela Gestão",
           "student_modality_reactivated": "Modalidade Reativada",
           "student_modality_transferred": "Modalidade Transferida",
           "student_class_changed": "Turma Trocada",
@@ -4162,6 +4203,7 @@
     "FINANCIAL": "Motivo Financeiro",
     "SCHEDULE": "Horário",
     "INJURY": "Lesão",
+    "TRAVEL": "Viagem",
     "DISSATISFACTION": "Insatisfação",
     "DUPLICATE_PAYMENT": "Pagamento em Duplicidade",
     "SERVICE_NOT_PROVIDED": "Serviço Não Prestado",

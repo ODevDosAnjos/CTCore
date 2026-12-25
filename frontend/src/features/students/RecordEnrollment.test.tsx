@@ -1,5 +1,5 @@
 import { pickReason } from "@/test/reason";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
 import userEvent from "@testing-library/user-event";
@@ -11,17 +11,18 @@ import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { choiceRoutes, enrollmentOf, modalityRow } from "./enrollmentFixtures";
 import { RecordEnrollment } from "./RecordEnrollment";
+import type { ChargeRow } from "@/features/charges/types";
 import type { Enrollment } from "./types";
 
 type Result = Parameters<typeof RecordEnrollment>[0]["enrollment"];
 const reload = vi.fn();
 const result = (status: Result["status"], data?: Enrollment): Result => ({ status, data, reload });
-const show = (enrollment: Result, canGrant = false, path = "/") =>
+const show = (enrollment: Result, canGrant = false, path = "/", overdue: ChargeRow[] = []) =>
   render(
     <ThemeProvider>
       <SessionProvider>
         <MemoryRouter initialEntries={[path]}>
-          <ToastProvider><RecordEnrollment studentId="s1" studentName="Aluno Teste" canGrant={canGrant} enrollment={enrollment} onChanged={() => {}} /></ToastProvider>
+          <ToastProvider><RecordEnrollment studentId="s1" studentName="Aluno Teste" canGrant={canGrant} overdue={overdue} canCancel enrollment={enrollment} onChanged={() => {}} /></ToastProvider>
         </MemoryRouter>
       </SessionProvider>
     </ThemeProvider>,
@@ -85,6 +86,84 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(reload).toHaveBeenCalled();
   });
 
+  it("issue 110 CA8: o cartão Situação do aluno mostra só as ações possíveis", () => {
+    const card = () => screen.queryByRole("heading", { name: "Situação do Aluno" });
+    const names = () => ["Inativar", "Reativar", "Cancelar Cobranças Acumuladas"].filter((n) => screen.queryByRole("button", { name: n }));
+    const active = show(result("ready", enrollmentOf([modalityRow()])));
+    expect(names()).toEqual(["Inativar"]);
+    active.unmount();
+    const blocked = show(result("ready", enrollmentOf([modalityRow({ status: "BLOCKED_MANAGEMENT" })])));
+    expect(names()).toEqual(["Reativar"]);
+    blocked.unmount();
+    // R7: com as três, só Reativar fica visível; as destrutivas vão para o "⋯", em vermelho.
+    const all = show(result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m2", status: "BLOCKED_OVERDUE" })])), false, "/", [{ id: "c1", status: "OVERDUE" } as ChargeRow]);
+    expect(names()).toEqual(["Reativar"]);
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações da situação" }));
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((b) => b.textContent)).toEqual(["Inativar", "Cancelar Cobranças Acumuladas"]);
+    for (const item of items) expect(item.className).toMatch(/danger/);
+    all.unmount();
+    show(result("ready", enrollmentOf([modalityRow({ canEdit: false })])));
+    expect(card()).toBeNull();
+  });
+
+  it("issue 110 CA6, CA8: inativar, reativar com carência e cancelar as acumuladas, com motivo", async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    const done = enrollmentOf([modalityRow()]);
+    server.use(
+      http.post("/api/v1/students/s1/inactivation", async ({ request }) => (sent.push(await request.json()), HttpResponse.json(done))),
+      http.post("/api/v1/students/s1/reactivation", async ({ request }) => (sent.push(await request.json()), HttpResponse.json(done))),
+      http.post("/api/v1/charges/cancel", async ({ request }) => (sent.push(await request.json()), HttpResponse.json({ canceled: 1, alreadyCanceled: 0 }))),
+    );
+    const overdue = [{ id: "c1", amountCents: 15000, status: "OVERDUE" }] as ChargeRow[];
+    const waiting = modalityRow({ id: "m2", modality: { id: "mod2", name: "Judô" }, status: "BLOCKED_MANAGEMENT", reactivableOn: "2999-01-02" });
+    const view = render(
+      <ThemeProvider>
+        <SessionProvider>
+          <MemoryRouter>
+            <ToastProvider>
+              <RecordEnrollment studentId="s1" studentName="Aluno Teste" overdue={overdue} canCancel enrollment={result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m3", status: "BLOCKED_OVERDUE" }), waiting]))} onChanged={() => {}} />
+            </ToastProvider>
+          </MemoryRouter>
+        </SessionProvider>
+      </ThemeProvider>,
+    );
+
+    const pick = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: "Mais ações da situação" }));
+      await user.click(screen.getByRole("menuitem", { name }));
+    };
+    await pick("Inativar");
+    let dialog = await screen.findByRole("dialog", { name: "Inativar Aluno" });
+    await pickReason(user, within(dialog), "TRAVEL", undefined, /^Motivo/);
+    expect(within(dialog).getByText("Aluno fica como aluno Inativo.")).toBeInTheDocument();
+    expect(await axeViolations(dialog)).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Inativar" }));
+    expect(await screen.findByText("Modalidade inativada.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reativar" }));
+    dialog = await screen.findByRole("dialog", { name: "Reativar Aluno" });
+    expect(within(dialog).getByRole("checkbox", { name: /Judô · Centro \(a partir de 02\/01\)/ })).toBeDisabled();
+    expect(within(dialog).getByText(/Há 1 cobrança vencida/)).toBeInTheDocument();
+    await pickReason(user, within(dialog), "AGREEMENT", undefined, /^Motivo/);
+    expect(await axeViolations(dialog)).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Reativar" }));
+    expect(await screen.findByText("Modalidade reativada.")).toBeInTheDocument();
+
+    await pick("Cancelar Cobranças Acumuladas");
+    dialog = await screen.findByRole("dialog");
+    await pickReason(user, within(dialog), "AGREEMENT", undefined, /^Motivo/);
+    await user.click(within(dialog).getByRole("button", { name: /^Cancelar/ }));
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent).toEqual([
+      { modalityRowIds: ["m1"], reason: "TRAVEL" },
+      { modalityRowIds: ["m3"], reason: "AGREEMENT" },
+      { chargeIds: ["c1"], reason: "AGREEMENT" },
+    ]);
+    view.unmount();
+  });
+
   it("sem matrícula mostra o estado vazio explicativo", () => {
     show(result("ready", { id: null, status: "NONE", enrolledAt: null, reopenedAt: null, modalities: [] }));
     expect(screen.getByText("Sem Matrícula")).toBeInTheDocument();
@@ -143,12 +222,6 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     show(result("ready", enrollmentOf([modalityRow({ canEdit: false })])));
     expect(screen.queryByText("Adicionar Modalidade")).toBeNull();
     expect(screen.queryByRole("button", { name: menuName })).toBeNull();
-  });
-
-  it("CA5 (#787): sem a seção Situação do aluno nem botão desabilitado", () => {
-    show(result("ready", enrollmentOf([modalityRow()])));
-    expect(screen.queryByText("Situação do Aluno")).toBeNull();
-    for (const n of ["Inativar", "Reativar", "Cancelar cobranças acumuladas"]) expect(screen.queryByRole("button", { name: n })).toBeNull();
   });
 
   it("RN-MAT-18: a modalidade com pedido de encerramento aberto traz o selo Encerramento solicitado e segue ativa", () => {

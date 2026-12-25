@@ -45,7 +45,7 @@ class ReactivationIT extends BlockBase {
     }
 
     @Test
-    @DisplayName("CA5, CA6, CA8: o balcão reativa, audita, manda um e-mail e avisa só o Administrador da unidade; a de gestão e o outro aluno não mudam")
+    @DisplayName("CA5, CA6, CA8: o balcão reativa, audita, manda um e-mail e avisa só o Administrador da unidade; a de gestão volta junto (a paga estava vencida) e o outro aluno não muda")
     void counter() throws Exception {
         Blocked b = blocked("balcao@aluno.example"), other = blocked("outra@aluno.example");
         UUID management = setup(b.t(), b.student(), 1).row();
@@ -57,10 +57,10 @@ class ReactivationIT extends BlockBase {
         pay(coordinator(b.t()), b.charge());
 
         assertThat(situation(b.row())).isEqualTo("ACTIVE");
-        assertThat(situation(management)).isEqualTo("BLOCKED_MANAGEMENT");
+        assertThat(situation(management)).isEqualTo("ACTIVE");
         assertThat(situation(other.row())).isEqualTo("BLOCKED_OVERDUE");
-        assertThat(auditsOf("student.modality_reactivated", b.student().toString())).isEqualTo(1);
-        assertThat(mails("MODALITY_REACTIVATED", "balcao@aluno.example")).isEqualTo(1);
+        assertThat(auditsOf("student.modality_reactivated", b.student().toString())).isEqualTo(2);
+        assertThat(mails("MODALITY_REACTIVATED", "balcao@aluno.example")).isEqualTo(2);
         assertThat(notices(admin)).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select ref_type || ' ' || ref_id || ' ' || (params ->> 'studentName') from notification where link_id = ? and type = 'MODALITY_REACTIVATED'",
                 String.class, admin.activeLinkId())).isEqualTo("student " + b.student() + " Aluno balcao@aluno.example");
@@ -128,6 +128,32 @@ class ReactivationIT extends BlockBase {
             assertThat(adminJdbc().queryForObject("select max(due_on) from charge where student_id = ?", LocalDate.class, b.student()))
                     .isEqualTo(passed ? LocalDate.of(2027, 1, 10) : LocalDate.of(2026, 12, 20));
         }
+    }
+
+    @Test
+    @DisplayName("CA5: a bloqueada pela gestão não volta pagando cobrança a vencer ou avulsa, nem com outra vencida")
+    void managementStays() throws Exception {
+        for (String kind : new String[] {"NOT_DUE", "ONE_OFF", "OWING"}) {
+            Tenant t = connected();
+            UUID s = adult(t, kind.toLowerCase() + "@gestao-aluno.example");
+            UUID row = setup(t, s, 0).row();
+            status(row, "BLOCKED_MANAGEMENT");
+            UUID paid = charge(t, s, row, kind.equals("NOT_DUE") ? TODAY.plusDays(5) : DUE_TO_BLOCK);
+            if (kind.equals("ONE_OFF")) adminJdbc().update("update charge set type = 'ONE_OFF', reference_month = null, description = 'Kimono' where id = ?", paid);
+            if (kind.equals("OWING")) charge(t, s, row, TODAY.minusDays(3));
+            pay(coordinator(t), paid);
+            assertThat(situation(row)).as(kind).isEqualTo("BLOCKED_MANAGEMENT");
+        }
+    }
+
+    @Test
+    @DisplayName("CA6: cancelar as vencidas cancela todas e não reativa")
+    void cancelDoesNotReactivate() throws Exception {
+        Blocked b = blocked("cancela@aluno.example");
+        UUID second = charge(b.t(), b.student(), b.row(), TODAY.minusMonths(2));
+        assertThat(send(coordinator(b.t()), "POST", "/charges/cancel", "{\"chargeIds\":[\"" + b.charge() + "\",\"" + second + "\"],\"reason\":\"AGREEMENT\"}")).isEqualTo(200);
+        assertThat(adminJdbc().queryForObject("select count(*) from charge where student_id = ? and status = 'CANCELED'", Integer.class, b.student())).isEqualTo(2);
+        assertThat(situation(b.row())).isEqualTo("BLOCKED_OVERDUE");
     }
 
     private int generate(Tenant t, String instant) {

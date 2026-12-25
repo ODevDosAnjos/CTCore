@@ -97,7 +97,7 @@ public class Students {
         this.clock = clock;
     }
 
-    void requireAccess(AccountPrincipal who) {
+    public void requireAccess(AccountPrincipal who) {
         if (who == null || who.role() == null || permissions.effective(who).get(Permission.STUDENT_MANAGE) == Access.NONE) {
             throw new AccessDeniedException("Permission denied");
         }
@@ -421,14 +421,14 @@ public class Students {
     }
 
     /** RF-LGP-04: aluno anonimizado não aceita alteração (409); quem não existe fica para o 404 de quem chama. Roda dentro da transação da organização. */
-    void requireNotAnonymized(UUID organizationId, UUID id) {
+    public void requireNotAnonymized(UUID organizationId, UUID id) {
         boolean anonymized = jdbc.sql("select anonymized_at is not null from student where organization_id = :org and id = :id").param("org", organizationId)
                 .param("id", id).query(Boolean.class).optional().orElse(false);
         if (anonymized) throw new ApiStatusException(ErrorCode.STUDENT_ANONYMIZED);
     }
 
     /** Roda dentro da transação da organização; fora do alcance de quem chama, 404. */
-    Detail detail(AccountPrincipal who, UUID id) {
+    public Detail detail(AccountPrincipal who, UUID id) {
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         if (admin && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
