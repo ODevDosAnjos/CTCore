@@ -3439,7 +3439,71 @@
       "organizations": "Organizações",
       "notices": "Avisos e Novidades",
       "suggestions": "Sugestões",
-      "coupons": "Cupons"
+      "coupons": "Cupons",
+      "catalog": "Catálogo"
+    },
+    "catalog": {
+      "title": "Plataforma › Catálogo de modalidades",
+      "new": "Nova modalidade",
+      "listTitle": "Modalidades",
+      "emptyTitle": "Nenhuma Modalidade",
+      "emptyText": "As modalidades do catálogo aparecem aqui e valem para todas as academias.",
+      "nameLabel": "Nome da modalidade",
+      "noGraduation": "Sem graduação",
+      "organizations_zero": "{{count}} organizações usando",
+      "organizations_one": "{{count}} organização usando",
+      "organizations_other": "{{count}} organizações usando",
+      "columns": {
+        "name": "Modalidade",
+        "graduation": "Graduação padrão",
+        "organizations": "Organizações usando",
+        "actions": "Ações"
+      },
+      "requests": {
+        "title": "Pedidos de modalidade nova ({{count}})",
+        "empty": "Nenhum pedido em aberto",
+        "actionsFor": "Ações do pedido {{name}}",
+        "columns": {
+          "name": "Modalidade pedida",
+          "organization": "Organização",
+          "note": "Observação",
+          "date": "Data",
+          "actions": "Ações"
+        }
+      },
+      "create": {
+        "title": "Nova Modalidade",
+        "summary": "Ela passa a aparecer para todas as academias, que decidem se vão ativar.",
+        "confirm": "Criar",
+        "done": "Modalidade criada."
+      },
+      "include": {
+        "open": "Incluir no catálogo",
+        "title": "Incluir no Catálogo",
+        "summary": "A modalidade passa a aparecer para todas as academias e os pedidos de mesmo nome são encerrados.",
+        "confirm": "Sim, Incluir",
+        "done": "Modalidade incluída no catálogo."
+      },
+      "refuse": {
+        "open": "Recusar",
+        "title": "Recusar Pedido",
+        "summary": "O pedido é encerrado. A academia pode pedir de novo.",
+        "confirm": "Sim, Recusar",
+        "done": "Pedido recusado."
+      },
+      "graduation": {
+        "edit": "Editar graduação",
+        "editOf": "Editar graduação de {{name}}",
+        "done": "Graduação padrão salva."
+      },
+      "errors": {
+        "nameLength": "Use de 2 a 60 caracteres.",
+        "name": "Já existe uma modalidade com este nome.",
+        "notFound": "Este pedido já foi encerrado. Atualize a página.",
+        "forbidden": "Você não tem permissão para esta ação.",
+        "conflict": "O catálogo mudou. Feche e tente de novo.",
+        "generic": "Não foi possível salvar. Tente de novo."
+      }
     },
     "suggestions": {
       "title": "Plataforma › Sugestões",
