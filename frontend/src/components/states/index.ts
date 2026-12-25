@@ -1,2 +1,2 @@
-export { LoadingState, EmptyState, ErrorState, ForbiddenState, BlockedState, LinkExpiredState } from "./states";
+export { LoadingState, EmptyState, ErrorState, BackAction, ForbiddenState, BlockedState, LinkExpiredState } from "./states";
 export { StateCard } from "./StateCard";

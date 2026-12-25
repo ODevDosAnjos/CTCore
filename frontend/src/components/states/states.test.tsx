@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { BlockerChecklist } from "@/components/ui/blocker-checklist";
 import { BlockedState, EmptyState, ErrorState, ForbiddenState, LinkExpiredState, LoadingState } from ".";
 
@@ -111,5 +112,18 @@ describe("esqueleto por modelo (CA3)", () => {
     expect(screen.getByText("Carregando…")).toHaveClass("sr-only");
     expect(container.querySelector(`[data-skeleton="${shape}"]`)).not.toBeNull();
     expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(3);
+  });
+});
+
+describe("caminho de volta (issue 1010)", () => {
+  it.each([undefined, "card" as const])("CA5: sem permissão leva ao Início (%s)", (variant) => {
+    render(<ForbiddenState variant={variant} />, { wrapper: MemoryRouter });
+    expect(screen.getByRole("link", { name: "Ir ao Início" })).toHaveAttribute("href", "/");
+  });
+
+  it("CA4: o erro de bloco tem Tentar de novo e nenhum código de rastreio", () => {
+    render(<ErrorState onRetry={() => {}} />);
+    expect(screen.getByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copiar Código" })).not.toBeInTheDocument();
   });
 });

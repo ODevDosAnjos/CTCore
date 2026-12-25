@@ -54,6 +54,7 @@ describe("PublicReceiptPage (RN-COB-16)", () => {
     const first = open("XXXX");
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(await screen.findByText("Recibo Não Encontrado")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir ao Início" })).toHaveAttribute("href", "/");
     expect(await axeViolations(document.body)).toEqual([]);
     first.unmount();
 

@@ -2,9 +2,9 @@ import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
-const violations = async (page: Page) => {
+const violations = async (page: Page, context = "html") => {
   await page.addScriptTag({ path: axePath });
-  return page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations);
+  return page.evaluate(async (c) => (await (globalThis as unknown as { axe: { run: (c: string) => Promise<{ violations: unknown[] }> } }).axe.run(c)).violations, context);
 };
 const semRolagem = async (page: Page) => expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 
@@ -65,3 +65,21 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.getByRole("heading", { name: "Agenda", level: 1 })).toBeVisible();
   });
 }
+
+// CA13 e CA14: as peças de erro na vitrine, nos dois temas dela, em 360 px.
+test("@critical peças de erro na vitrine passam no axe e abrem o Como resolver (360 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/dev/vitrine");
+  await expect(page.getByRole("heading", { name: "Erros (Tema escuro)" })).toBeVisible();
+  await semRolagem(page);
+  expect(await violations(page, "[data-erros]")).toEqual([]); // o resto da vitrine tem o teste dela
+
+  const trigger = page.getByRole("button", { name: "Como Resolver" }).first();
+  await trigger.click();
+  const panel = page.getByRole("dialog", { name: "Como Resolver" });
+  await expect(panel.getByRole("listitem")).not.toHaveCount(0);
+  expect(await violations(page, "[role=dialog]")).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

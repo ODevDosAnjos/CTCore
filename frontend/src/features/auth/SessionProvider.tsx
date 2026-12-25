@@ -60,6 +60,9 @@ export function useSession() {
   return ctx;
 }
 
+/** A sessão, ou nada fora do provedor (peça que também aparece sem ela, como o aviso de erro). */
+export const useOptionalSession = () => useContext(SessionCtx);
+
 /** Vínculo ativo para a chave do cache; vazio sem sessão ou fora do provedor. */
 export function useActiveLinkId() {
   const ctx = useContext(SessionCtx);

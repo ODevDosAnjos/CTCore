@@ -1,7 +1,7 @@
 # 1010 — Erros pelo tamanho do problema, código de rastreio e resolver sem sair da tela
 
 Origem: issue #1010 (RNF-61, RNF-62, RNF-24, R15). Branch: `item/1010-erros-por-tamanho`.
-Tempos: especificar 3 · construir 19
+Tempos: especificar 3 · construir 32
 
 ## 1. Objetivo
 
@@ -73,9 +73,9 @@ Etapa 1: código de rastreio, nova tentativa e nível 5.
 
 Etapa 2: catálogo, peças e nível 4.
 
-- [ ] T5: `catalog.ts`, `apiErrors` em `pt-BR.json`, `ActionError` e o teste de inventário (lê `ErrorCode.java`, procura "Ajuda") — cobre CA2, CA11, CA12 — prova (em `frontend/`): `npx vitest run src/components/errors src/i18n`
-- [ ] T6: `HowToFix` (gaveta e painel de baixo) e seção "Erros" na vitrine — cobre CA13, CA14 — prova (em `frontend/`): `npx vitest run src/components/errors src/dev`
-- [ ] T7: volta em `ForbiddenState` e nas telas de não encontrado; testes de tela dos níveis 1, 3 e 4 — cobre CA1, CA4, CA5 — prova (em `frontend/`): `npx vitest run src/components/states src/features/agenda src/features/classes`
+- [x] T5: `catalog.ts`, `apiErrors` em `pt-BR.json`, `ActionError` e o teste de inventário (lê `ErrorCode.java`, procura "Ajuda") — cobre CA2, CA11, CA12 — prova (em `frontend/`): `npx vitest run src/components/errors src/i18n`
+- [x] T6: `HowToFix` (gaveta e painel de baixo) e seção "Erros" na vitrine — cobre CA13, CA14 — prova (em `frontend/`): `npx vitest run src/components/errors src/dev`
+- [x] T7: volta em `ForbiddenState` e nas telas de não encontrado; testes de tela dos níveis 1, 3 e 4 — cobre CA1, CA4, CA5 — prova (em `frontend/`): `npx vitest run src/components/states src/features/agenda src/features/classes`
 
 Etapa 3: erros de ação nas telas.
 
@@ -97,12 +97,23 @@ Etapa 3: erros de ação nas telas.
 
 ## Construção
 
-Etapa 1 pronta (T1 a T4). Faltam as etapas 2 (T5 a T7) e 3 (T8 a T10).
+Etapas 1 (T1 a T4) e 2 (T5 a T7) prontas. Falta a etapa 3 (T8 a T10).
 
 - T1 — arquivos: `frontend/src/lib/api.ts`, `api.test.ts`, `src/test/setup.ts`; testes que simulavam falha de rede numa leitura para um erro de bloco passaram a usar 500 (`OrganizationSettingsPage`, `UnitSettingsPage`, `PublicReceiptPage`, `PaymentDialog`, `UnitModalitiesSection`) e o CA6 de `PortalCardPage` conta as 3 tentativas — prova: `npx vitest run src/lib/api.test.ts` → 17 passaram; os arquivos de teste com falha de rede ou 50x em organization, units, payments e portal → 405 passaram
 - T2 — arquivos: `api/error/ClientErrorController.java`, `isolation/OrganizationScopeFilter.java`, `identity/ClientErrorIT.java`, `docs/openapi.yaml`, `mocks/handlers.ts`, `backend/README.md` — prova: comando da tarefa → ClientErrorIT 2, ContractRoutesTest 3 e OpenApiContractTest 4, todos passaram
 - T3 — arquivos: `components/errors/TraceCode.tsx`, `SystemScreen.tsx`, `SystemGate.tsx`, `SystemGate.test.tsx`, `App.tsx`, `i18n/pt-BR.json` — prova: `npx vitest run src/components/errors` → 5 passaram
 - T4 — arquivos: `frontend/e2e/erros-sistema.spec.ts` — prova: `npm run e2e:full -- erros-sistema` → 4 passaram (claro e escuro, 360 px, axe, tela dentro da volta à moldura)
+- T5 — arquivos: `components/errors/catalog.ts`, `ActionError.tsx`, `ActionError.test.tsx`, `catalog.test.ts`, `i18n/pt-BR.json` (`apiErrors`, `actionError`), `lib/api.ts` (`PASSING` exportado), `features/auth/SessionProvider.tsx` (`useOptionalSession`), `TraceCode.tsx` — prova: `npx vitest run src/components/errors src/i18n` → passaram
+- T6 — arquivos: `components/errors/HowToFix.tsx`, `components/query/useBelowSm.ts` (`useBelowLg`), `SystemScreen.tsx` (amostra `preview`), `dev/Vitrine.tsx`, `docs/design/README.md`, `e2e/erros-sistema.spec.ts` (vitrine em 360 px, axe nos dois temas) — prova: `npx vitest run src/components/errors src/dev` → passaram; `npm run e2e:full -- erros-sistema` → 5 passaram
+- T7 — arquivos: `components/states/states.tsx` (`BackAction`; sem permissão sempre leva ao Início), `index.ts`, `ClassFormPage.tsx`, `RenegotiatePage.tsx`, `PlatformOrganizationPage.tsx`, `PublicReceiptPage.tsx` e testes — prova: `npx vitest run src/components/states src/features/agenda src/features/classes` → passaram
+
+Testes da etapa 2: `npx vitest run src/features/portal src/features/auth src/features/account src/features/agenda src/features/classes src/dev src/components/errors src/components/states src/i18n src/test` → 883 passaram; testes de `PlatformOrganizationPage`, `PublicReceiptPage` e `RenegotiatePage` passaram; `npm run test:estrutura` → 981; `lint` e `typecheck` sem erros
+Desvios da etapa 2:
+- Catálogo mais simples que o plano: todo código previsto tem mensagem e 2 ou 3 passos; a ação da tela (recarregar, atualizar, reenviar) vem por prop de `ActionError`, e o catálogo só guarda o atalho de rota. Não há grupos por tipo de saída.
+- `TERM_PENDING` fica só com os passos: não há rota própria para aceitar o termo.
+- `LessonPanelPage` e `EventPanelPage` já tinham a volta à agenda e não mudaram.
+- O axe do e2e da vitrine olha só a seção "Erros": a página inteira já tem, em outra seção, uma área rolável sem foco (fora do item).
+
 Testes do item: `npm run lint` e `npm run typecheck` sem erros; `npm run test:estrutura` → 981 passaram; `npx vitest run src/lib/api.test.ts src/components/errors src/mocks/msw.test.ts src/i18n src/test src/components/design-readme.test.ts src/routes` → 183 passaram
 Desvios:
 - `ClientErrorIT` ficou no pacote `identity` (não em `api/error`), para reusar os auxiliares de sessão do `AuthBase`, que são do pacote.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
-import { EmptyState, ErrorState, LoadingState } from "@/components/states";
+import { BackAction, EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
@@ -48,7 +48,7 @@ export function PublicReceiptPage() {
   function body() {
     if (load.status === "loading") return <LoadingState />;
     if (load.status === "error") return <ErrorState onRetry={retry} />;
-    if (load.status === "notFound") return <EmptyState title={t("publicReceipt.notFoundTitle")} text={t("publicReceipt.notFoundText")} />;
+    if (load.status === "notFound") return <EmptyState title={t("publicReceipt.notFoundTitle")} text={t("publicReceipt.notFoundText")} action={<BackAction />} />;
     const r = load.data;
     return (
       <div className="flex flex-col gap-4">

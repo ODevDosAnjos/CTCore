@@ -29,7 +29,7 @@ export function setWriteDoneHandler(fn: (() => void) | undefined) {
 
 /** RNF-61: só leitura é tentada de novo, e desiste depois de `timeoutMs`. O teste zera as esperas (`test/setup.ts`). */
 export const retryPolicy = { timeoutMs: 20_000, delaysMs: [1000, 3000] };
-const PASSING = ["NETWORK", "TIMEOUT", "SERVER_DOWN"];
+export const PASSING = ["NETWORK", "TIMEOUT", "SERVER_DOWN"];
 
 /** Como está o servidor para as leituras; a tela cheia de sistema (`SystemGate`) acompanha. */
 export type Connection = "ok" | "offline" | "down";

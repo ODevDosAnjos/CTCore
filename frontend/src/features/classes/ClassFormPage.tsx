@@ -7,7 +7,7 @@ import { NumberField } from "@/components/fields/fields";
 import { LastChange } from "@/components/LastChange";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { listSearch, useListTo } from "@/components/query/useListTo";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { BackAction, EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -82,7 +82,7 @@ export function ClassEditPage() {
       <PageHeader title={t("classes.edit.title")} />
       {loaded.status === "loading" && <LoadingState />}
       {loaded.status === "forbidden" && <ForbiddenState />}
-      {loaded.status === "notFound" && <EmptyState title={t("classes.panel.notFoundTitle")} text={t("classes.panel.notFoundText")} />}
+      {loaded.status === "notFound" && <EmptyState title={t("classes.panel.notFoundTitle")} text={t("classes.panel.notFoundText")} action={<BackAction to={list} label={t("states.backToList")} />} />}
       {loaded.status === "error" && <ErrorState onRetry={loaded.retry} />}
       {loaded.klass && <FormScreen klass={loaded.klass} onClose={() => void navigate(panel)} onSaved={() => toast.success(t("classes.form.saved"))} />}
     </div>

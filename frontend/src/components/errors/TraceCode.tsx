@@ -10,11 +10,11 @@ export function TraceCode({ traceId }: { traceId: string }) {
   const [copied, setCopied] = useState(false);
   const copy = () => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {});
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
       <p>
         {t("systemError.code")} <code className="select-all font-mono">{code}</code>
       </p>
-      <Button variant="ghost" size="sm" icon={<Copy />} onClick={copy}>
+      <Button type="button" variant="secondary" size="sm" className="max-lg:min-h-11" icon={<Copy />} onClick={copy}>
         {t("systemError.copy")}
       </Button>
       <span role="status">{copied ? t("systemError.copied") : ""}</span>
