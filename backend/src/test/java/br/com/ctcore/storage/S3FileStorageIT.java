@@ -93,6 +93,22 @@ class S3FileStorageIT {
     }
 
     @Test
+    @DisplayName("#335: a listagem datada traz só o prefixo, na organização, com a data do armazenamento")
+    void listsWithModificationDate() {
+        try (var ignored = Scopes.open(A, null)) {
+            storage.put("datado-1.txt", bytes("a"), "text/plain");
+            storage.put("outro.txt", bytes("b"), "text/plain");
+            var files = storage.listDated("datado-");
+            assertThat(files).extracting(FileStorage.StoredFile::name).containsExactly("datado-1.txt");
+            assertThat(files.get(0).modifiedAt()).isNotNull();
+            assertThat(storage.list("datado-")).containsExactly("datado-1.txt");
+        }
+        try (var ignored = Scopes.open(B, null)) {
+            assertThat(storage.listDated("datado-")).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("RN-ORG-03: recusa arquivo vazio ou acima do limite sem criar objeto")
     void refusesEmptyAndOversizedFilesAndCreatesNothing() {
         try (var ignored = Scopes.open(A, null)) {

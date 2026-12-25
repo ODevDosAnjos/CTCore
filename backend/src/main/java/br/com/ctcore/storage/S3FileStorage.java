@@ -109,10 +109,15 @@ public class S3FileStorage implements FileStorage {
 
     @Override
     public List<String> list(String prefix) {
+        return listDated(prefix).stream().map(StoredFile::name).toList();
+    }
+
+    @Override
+    public List<StoredFile> listDated(String prefix) {
         var full = key(prefix);
         int folder = full.length() - prefix.length();
         return client.listObjectsV2Paginator(b -> b.bucket(props.getBucket()).prefix(full)).contents().stream()
-                .map(o -> o.key().substring(folder)).toList();
+                .map(o -> new StoredFile(o.key().substring(folder), o.lastModified())).toList();
     }
 
     @Override
