@@ -151,7 +151,7 @@ Endereços e chaves da hospedagem ficam só nos painéis da Vercel, do Render e 
 
 ### Site e aplicativo
 
-O site e o aplicativo saem do mesmo repositório (Root Directory `frontend`) em dois projetos da Vercel; `frontend/vercel.ts` escolhe a configuração.
+O site e o aplicativo saem do mesmo repositório (Root Directory `frontend`) em dois projetos da Vercel; `frontend/vercel.ts` escolhe a configuração. As branches `item/`, `infra/` e `claude/` não publicam (`git.deploymentEnabled`, no mesmo arquivo): as prévias dos PRs gastavam o limite diário do plano gratuito e a `dev` deixava de publicar.
 
 | Projeto | Variáveis | Staging | Produção (#192) |
 | --- | --- | --- | --- |
