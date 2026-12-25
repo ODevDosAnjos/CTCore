@@ -52,6 +52,11 @@ class PaymentSchemaIT extends PaymentOnlineBase {
                 assertThatThrownBy(() -> sql.executeUpdate("delete from " + table)).as(table).hasMessageContaining("permission denied");
                 app.rollback(savepoint);
             }
+            // Issue 1005, CA20: a primeira fatura do cadastro não tem organização e nenhuma organização a enxerga.
+            adminJdbc().update("insert into provider_payment (provider_payment_id, reference, method, status, amount_cents) values (?, ?, 'PIX', 'PENDING', 100)",
+                    "prov-signup-" + UUID.randomUUID(), UUID.randomUUID());
+            sql.execute("select set_config('app.organization_id', '" + a.orgId() + "', true)");
+            assertThat(count(sql, "select count(*) from provider_payment where organization_id is null")).isZero();
             app.rollback();
             app.setAutoCommit(true);
             assertThatThrownBy(() -> sql.executeUpdate("insert into payment_notice (id, provider_id, content) values (gen_random_uuid(), 'x', '{}'::jsonb)"))

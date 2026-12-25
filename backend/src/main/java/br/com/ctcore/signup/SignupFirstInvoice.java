@@ -3,10 +3,18 @@ package br.com.ctcore.signup;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.audit.AuditActor;
+import br.com.ctcore.audit.AuditEntry;
+import br.com.ctcore.identity.ScopedAudit;
 import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.integration.PaymentMethod;
 import br.com.ctcore.integration.PaymentStatus;
+import br.com.ctcore.payment.PaymentAttempts;
+import br.com.ctcore.payment.PaymentConfirmations;
+import br.com.ctcore.payment.PaymentOwner;
+import br.com.ctcore.payment.ProviderPayments;
+import br.com.ctcore.student.PortalFinance;
 import br.com.ctcore.subscription.Discounts;
 import br.com.ctcore.subscription.Prices;
 import java.time.Clock;
@@ -15,10 +23,14 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -27,27 +39,27 @@ import org.springframework.stereotype.Component;
  * sign-up, no seats, RN-ASS-25); the organization is created only by {@link SignupActivation}, after the approval (RN-CAD-04). Unknown or expired sign-up: 404.
  */
 @Component
-class SignupFirstInvoice {
+class SignupFirstInvoice implements PaymentOwner {
     private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
     /** D5: version of the three texts the holder accepts; raise it when a text changes. */
     static final int DOCUMENT_VERSION = 1;
     static final List<String> DOCUMENTS = List.of("TERMS", "DPA", "PRIVACY");
-    private static final Set<PaymentMethod> METHODS = Set.of(PaymentMethod.CREDIT_CARD, PaymentMethod.PIX, PaymentMethod.BOLETO);
+    private static final Logger LOG = LoggerFactory.getLogger(SignupFirstInvoice.class);
+    private static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
 
     record Doc(String kind, int version) {}
     record Discount(String kind, long value, Integer cyclesTotal, long cents) {}
-    record View(String state, long baseCents, Discount discount, long totalCents, List<String> methods, List<Doc> documents, String pixCode) {}
-    record PayRequest(Map<String, Boolean> accepted, String method, String cardToken, Boolean renewAutomatically) {}
-    record Result(String status, String pixCode) {}
-    record Outcome(boolean activated, String pixCode) {}
+    /** {@code result}: o que a volta da página mostra (D5), nulo antes da primeira tentativa; {@code checkoutUrl}: o link que ainda vale. */
+    record View(String state, long baseCents, Discount discount, long totalCents, List<Doc> documents, String result, String checkoutUrl, PortalFinance.Boleto boleto) {}
+    record PayRequest(Map<String, Boolean> accepted) {}
+    record Result(String status, String checkoutUrl) {}
 
     private record Row(boolean confirmed, UUID couponId, boolean activated) {}
     private record Preview(long baseCents, Discount discount, long totalCents) {}
-    private record Charge(UUID id, String method, long amountCents, String gatewayId, String status, LocalDate priceDay) {
-        SignupActivation.Paid paid() {
-            return new SignupActivation.Paid(id, method, gatewayId, priceDay, null, false);
-        }
-    }
+    /** A linha é a tentativa: o id é a referência do link (RN-PAG-06). */
+    private record Charge(UUID id, UUID signupId, long amountCents, String status, LocalDate priceDay, String checkoutId, String checkoutUrl, OffsetDateTime expiresAt) {}
+
+    private static final String CHARGE = "select id, signup_id, amount_cents, status, price_day, checkout_id, checkout_url, expires_at from signup_charge";
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -55,15 +67,19 @@ class SignupFirstInvoice {
     private final Prices prices;
     private final PaymentGateway gateway;
     private final SignupActivation activation;
+    private final ProviderPayments provider;
+    private final ScopedAudit audit;
 
     SignupFirstInvoice(@org.springframework.context.annotation.Lazy JdbcClient jdbc, Clock clock, SignupRateLimit limit, Prices prices, PaymentGateway gateway,
-            SignupActivation activation) {
+            SignupActivation activation, ProviderPayments provider, ScopedAudit audit) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.limit = limit;
         this.prices = prices;
         this.gateway = gateway;
         this.activation = activation;
+        this.provider = provider;
+        this.audit = audit;
     }
 
     private OffsetDateTime now() {
@@ -95,12 +111,15 @@ class SignupFirstInvoice {
 
     View view(UUID id) {
         Row row = load(id);
-        if (row.activated()) return new View("ACTIVE", 0, null, 0, List.of(), List.of(), null);
-        Outcome outcome = settle(id);
-        if (outcome.activated()) return new View("ACTIVE", 0, null, 0, List.of(), List.of(), null);
+        if (row.activated() || settle(id)) return new View("ACTIVE", 0, null, 0, List.of(), "PAID", null, null);
         Preview p = preview(row);
-        return new View(outcome.pixCode() != null || pending(id) != null ? "PENDING" : "AWAITING", p.baseCents(), p.discount(), p.totalCents(),
-                p.totalCents() == 0 ? List.of() : METHODS.stream().map(Enum::name).sorted().toList(), documents(), outcome.pixCode());
+        Charge latest = jdbc.sql(CHARGE + " where signup_id = :id order by created_at desc, id limit 1").param("id", id).query(this::charge).optional().orElse(null);
+        PortalFinance.Boleto boleto = jdbc.sql(CHARGE + " where signup_id = :id").param("id", id).query(this::charge).list().stream()
+                .map(c -> provider.boleto(c.id())).filter(Objects::nonNull).findFirst().orElse(null);
+        boolean open = latest != null && "PENDING".equals(latest.status()) && latest.expiresAt() != null && latest.expiresAt().isAfter(now());
+        String result = latest == null ? null : provider.unpaid(latest.id(), "PENDING".equals(latest.status())).name();
+        return new View(boleto != null || open ? "PENDING" : "AWAITING", p.baseCents(), p.discount(), p.totalCents(), documents(), result,
+                open ? latest.checkoutUrl() : null, boleto);
     }
 
     private static List<Doc> documents() {
@@ -118,22 +137,13 @@ class SignupFirstInvoice {
         }
         if (!errors.isEmpty()) throw new ApiStatusException(ErrorCode.VALIDATION_ERROR, errors);
         String idem = key.strip();
+        if (settle(id)) return new Result("PAID", null);
 
         Charge same = jdbc.sql(CHARGE + " where signup_id = :id and idempotency_key = :k").param("id", id).param("k", idem).query(this::charge).optional().orElse(null);
-        if (same != null) return again(id, same);
-        if (settle(id).activated()) return new Result("PAID", null);
-        if (pending(id) != null) throw new ApiStatusException(ErrorCode.PAYMENT_PENDING);
+        if (same != null) return "PENDING".equals(same.status()) ? open(same) : new Result("REFUSED", null);
 
         Preview p = preview(row);
-        PaymentMethod method = null;
-        if (p.totalCents() > 0) {
-            for (PaymentMethod m : METHODS) if (request.method() != null && m.name().equals(request.method())) method = m;
-            if (method == null) throw new ApiStatusException(ErrorCode.VALIDATION_ERROR, List.of(new ApiError.Field("method", "PIX, BOLETO ou CREDIT_CARD")));
-            if (method == PaymentMethod.CREDIT_CARD && (request.cardToken() == null || request.cardToken().isBlank())) {
-                throw new ApiStatusException(ErrorCode.VALIDATION_ERROR, List.of(new ApiError.Field("cardToken", "obrigatório no cartão")));
-            }
-            if (!gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
-        }
+        if (p.totalCents() > 0 && !gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
         for (String kind : DOCUMENTS) {
             jdbc.sql("insert into signup_acceptance (signup_id, kind, version, accepted_at, ip) values (:id, :k, :v, :now, :ip) on conflict (signup_id, kind, version) do nothing")
                     .param("id", id).param("k", kind).param("v", DOCUMENT_VERSION).param("now", now()).param("ip", ip).update();
@@ -142,76 +152,114 @@ class SignupFirstInvoice {
             activation.activate(id, null, ip);
             return new Result("PAID", null);
         }
-        PaymentCharge charge;
-        try {
-            charge = gateway.createCharge("signup-" + id + "-" + idem, p.totalCents(), method, request.cardToken());
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
+        // RN-PAG-06: o link que ainda vale é reaproveitado; com outro valor, o antigo é cancelado.
+        for (Charge live : jdbc.sql(CHARGE + " where signup_id = :id and status = 'PENDING' and expires_at > :now order by created_at desc").param("id", id).param("now", now())
+                .query(this::charge).list()) {
+            if (live.amountCents() == p.totalCents()) return open(live);
+            jdbc.sql("update signup_charge set status = 'CANCELED' where id = :c").param("c", live.id()).update();
+            cancel(live.checkoutId());
         }
-        String status = charge.status() == PaymentStatus.APPROVED ? "PAID" : charge.status() == PaymentStatus.PENDING ? "PENDING" : "REFUSED";
-        UUID chargeId = jdbc.sql("insert into signup_charge (signup_id, method, amount_cents, idempotency_key, gateway_charge_id, status, price_day, created_at, ip) "
-                + "values (:id, :m, :a, :k, :g, :s, :d, :now, :ip) returning id").param("id", id).param("m", method.name()).param("a", p.totalCents()).param("k", idem)
-                .param("g", charge.id()).param("s", status).param("d", today()).param("now", now()).param("ip", ip).query(UUID.class).single();
-        if ("PAID".equals(status)) {
-            activation.activate(id, new SignupActivation.Paid(chargeId, method.name(), charge.id(), today(), request.cardToken(),
-                    method == PaymentMethod.CREDIT_CARD && !Boolean.FALSE.equals(request.renewAutomatically())), ip);
-            return new Result("PAID", null);
-        }
-        return new Result(status, "PENDING".equals(status) ? charge.pixCode() : null);
+        UUID chargeId = UUID.randomUUID();
+        OffsetDateTime expiresAt = now().plus(PaymentAttempts.LINK_VALIDITY);
+        jdbc.sql("insert into signup_charge (id, signup_id, amount_cents, idempotency_key, status, price_day, created_at, expires_at, ip) "
+                + "values (:c, :id, :a, :k, 'PENDING', :d, :now, :e, :ip)").param("c", chargeId).param("id", id).param("a", p.totalCents()).param("k", idem)
+                .param("d", today()).param("now", now()).param("e", expiresAt).param("ip", ip).update();
+        return open(new Charge(chargeId, id, p.totalCents(), "PENDING", today(), null, null, expiresAt));
     }
 
-    /** Same key again: the same answer, without a new charge (R4). */
-    private Result again(UUID id, Charge c) {
-        return switch (c.status()) {
-            case "PAID" -> {
-                activation.activate(id, c.paid(), null);
-                yield new Result("PAID", null);
-            }
-            case "PENDING" -> {
-                Outcome o = settle(id);
-                yield o.activated() ? new Result("PAID", null) : new Result("PENDING", o.pixCode());
-            }
-            default -> new Result("REFUSED", null);
-        };
+    /** O link da tentativa; sem ele gravado, pede ao provedor (idempotente pela referência), fora de transação. */
+    private Result open(Charge c) {
+        if (c.checkoutUrl() != null) return new Result("PENDING", c.checkoutUrl());
+        PaymentGateway.Checkout checkout;
+        try {
+            checkout = gateway.createCheckout(c.id().toString(), c.amountCents(), EnumSet.allOf(PaymentMethod.class), c.expiresAt().toInstant());
+        } catch (RuntimeException e) {
+            LOG.warn("checkout not created signup={} cause={}", c.signupId(), e.getClass().getSimpleName());
+            throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
+        }
+        jdbc.sql("update signup_charge set checkout_id = :c, checkout_url = :url where id = :id and checkout_id is null").param("c", checkout.id()).param("url", checkout.url())
+                .param("id", c.id()).update();
+        return new Result("PENDING", checkout.url());
+    }
+
+    /** Melhor esforço: o link vence sozinho; se for pago antes, a confirmação trata como qualquer pagamento. */
+    void cancel(String checkoutId) {
+        if (checkoutId == null || !gateway.isEnabled()) return;
+        try {
+            gateway.cancelCheckout(checkoutId);
+        } catch (RuntimeException e) {
+            LOG.warn("signup checkout not canceled cause={}", e.getClass().getSimpleName());
+        }
     }
 
     /**
-     * D8: asks the provider about the pending charge and activates when it was approved; an expired or refused one frees a new attempt. A paid charge that was
-     * not activated (failure after the charge) is activated here too. Used by the screen query and by the daily job.
+     * D8: pergunta ao provedor pelas tentativas em aberto do cadastro (e pelas canceladas com boleto) e ativa a aprovada; devolve se o cadastro está ativado. A falha
+     * de uma vai ao log e não impede as outras. Usada pela consulta da tela, pelo "Pagar" e pelas tarefas.
      */
-    Outcome settle(UUID id) {
-        Charge c = jdbc.sql(CHARGE + " where signup_id = :id and status in ('PENDING', 'PAID') order by created_at desc limit 1").param("id", id).query(this::charge).optional()
-                .orElse(null);
-        if (c == null) return new Outcome(false, null);
-        if ("PAID".equals(c.status())) {
-            activation.activate(id, c.paid(), null);
-            return new Outcome(true, null);
+    boolean settle(UUID id) {
+        for (UUID charge : jdbc.sql("select c.id from signup_charge c where c.signup_id = :id and (c.status = 'PENDING' or exists (select 1 from provider_payment pp "
+                + "where pp.reference = c.id and pp.status = 'PENDING' and pp.boleto_due_on is not null)) order by c.created_at").param("id", id).query(UUID.class).list()) {
+            try {
+                apply(null, charge);
+            } catch (RuntimeException e) {
+                LOG.error("signup settle failed signup={} cause={}", id, e.getClass().getSimpleName());
+            }
         }
-        if (!gateway.isEnabled() || c.gatewayId() == null) return new Outcome(false, null);
-        PaymentCharge seen;
-        try {
-            seen = gateway.consult(c.gatewayId());
-        } catch (RuntimeException e) {
-            return new Outcome(false, null);
-        }
-        if (seen.status() == PaymentStatus.APPROVED && seen.amountCents() == c.amountCents()) {
-            activation.activate(id, c.paid(), null);
-            return new Outcome(true, null);
-        }
-        if (seen.status() == PaymentStatus.EXPIRED || seen.status() == PaymentStatus.REFUSED) {
-            jdbc.sql("update signup_charge set status = :s where id = :c").param("s", seen.status().name()).param("c", c.id()).update();
-            return new Outcome(false, null);
-        }
-        return new Outcome(false, seen.pixCode());
+        return jdbc.sql("select activated_at is not null from signup where id = :id").param("id", id).query(Boolean.class).optional().orElse(false);
     }
 
-    private Charge pending(UUID id) {
-        return jdbc.sql(CHARGE + " where signup_id = :id and status = 'PENDING' limit 1").param("id", id).query(this::charge).optional().orElse(null);
+    @Override
+    public String kind() {
+        return "SIGNUP";
     }
 
-    private static final String CHARGE = "select id, method, amount_cents, gateway_charge_id, status, price_day from signup_charge";
+    /** Sem organização no contexto: o pagamento do cadastro não tem uma. Repetir não ativa de novo nem marca duas vezes. */
+    @Override
+    public PaymentConfirmations.Result apply(UUID org, UUID reference) {
+        Charge c = jdbc.sql(CHARGE + " where id = :c").param("c", reference).query(this::charge).optional().orElse(null);
+        if (c == null || !gateway.isEnabled()) return PaymentConfirmations.Result.IGNORED;
+        PaymentConfirmations.Result result = PaymentConfirmations.Result.IGNORED;
+        for (PaymentCharge p : gateway.paymentsOf(reference.toString())) {
+            if (provider.save(null, null, reference, p)) result = PaymentConfirmations.Result.APPLIED;
+            if (p.status() != PaymentStatus.APPROVED) continue;
+            if (p.amountCents() == c.amountCents() && winner(c.signupId()) == null) {
+                activation.activate(c.signupId(), new SignupActivation.Paid(c.id(), p.method().name(), p.id(), c.priceDay()), null);
+                result = PaymentConfirmations.Result.APPLIED;
+            }
+            // RN-PAG-19 (D6): dinheiro aprovado que não é o que ativou o cadastro volta a quem pagou.
+            if (!p.id().equals(winner(c.signupId())) && provider.markDuplicate(p.id())) duplicate(c, p);
+        }
+        String closing = provider.closing(reference, c.expiresAt());
+        if (closing != null && jdbc.sql("update signup_charge set status = :s where id = :c and status = 'PENDING'").param("s", closing).param("c", reference).update() > 0) {
+            result = PaymentConfirmations.Result.APPLIED;
+        }
+        return result;
+    }
+
+    @Override
+    public void reconcile() {
+        for (UUID id : jdbc.sql("select distinct c.signup_id from signup_charge c where c.status = 'PENDING' or (c.status = 'CANCELED' and exists (select 1 from provider_payment pp "
+                + "where pp.reference = c.id and pp.status = 'PENDING' and pp.boleto_due_on is not null))").query(UUID.class).list()) {
+            settle(id);
+        }
+    }
+
+    /** O pagamento que ativou o cadastro; nulo antes da ativação. */
+    private String winner(UUID signupId) {
+        return jdbc.sql("select gateway_charge_id from signup_charge where signup_id = :id and status = 'PAID' limit 1").param("id", signupId)
+                .query((rs, n) -> rs.getString(1)).list().stream().filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    private void duplicate(Charge c, PaymentCharge p) {
+        UUID org = jdbc.sql("select organization_id from signup where id = :id").param("id", c.signupId()).query((rs, n) -> Optional.ofNullable(rs.getObject(1, UUID.class)))
+                .single().orElse(null);
+        if (org == null) return;
+        audit.record(org, new AuditEntry(SYSTEM, "subscription.invoice_duplicate", "signup", c.signupId().toString(), null, null,
+                Map.of("amountCents", p.amountCents(), "method", p.method().name()), null, null));
+    }
 
     private Charge charge(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
-        return new Charge(rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getString(5), rs.getObject(6, LocalDate.class));
+        return new Charge(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getObject(5, LocalDate.class), rs.getString(6),
+                rs.getString(7), rs.getObject(8, OffsetDateTime.class));
     }
 }

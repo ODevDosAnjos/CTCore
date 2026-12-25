@@ -19,8 +19,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Tarefa diária da assinatura (03:00 de Brasília e na subida do servidor, D5): confirma Pix e boleto pagos, gera a fatura do ciclo novo com o pico do ciclo que fechou
- * (RN-ASS-22, D2), cobra o cartão guardado, recalcula a situação e manda os avisos (RN-ASS-07, 13, D5). Uma transação por organização; a com falha vai para o log e não
+ * Tarefa diária da assinatura (03:00 de Brasília e na subida do servidor, D5): confirma os pagamentos na página do provedor, gera a fatura do ciclo novo com o pico do ciclo que fechou
+ * (RN-ASS-22, D2), recalcula a situação e manda os avisos (RN-ASS-07, 13, D5). Uma transação por organização; a com falha vai para o log e não
  * impede as demais. Os avisos saem depois do commit.
  */
 @Component
@@ -63,6 +63,7 @@ public class SubscriptionDailyJob {
         for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
             try {
                 List<Runnable> after = new ArrayList<>();
+                payments.reconcile(org);
                 if (Scope.run(transactions, org, () -> process(org, after))) {
                     done++;
                     after.forEach(Runnable::run);
@@ -78,10 +79,6 @@ public class SubscriptionDailyJob {
         Subscriptions.Row start = subscriptions.load(org, true).orElse(null);
         if (start == null) return false;
         LocalDate today = Subscriptions.today(clock);
-        for (UUID id : jdbc.sql("select id from subscription_invoice where organization_id = :o and status = 'OPEN' and gateway_charge_id is not null order by cycle_start")
-                .param("o", org).query(UUID.class).list()) {
-            payments.confirm(org, id);
-        }
         generate(org, subscriptions.load(org, false).orElseThrow(), today);
         Subscriptions.Transition moved = subscriptions.refresh(org, Subscriptions.SYSTEM, null);
         Subscriptions.Row row = subscriptions.load(org, false).orElseThrow();
@@ -114,6 +111,5 @@ public class SubscriptionDailyJob {
         audit.record(new AuditEntry(Subscriptions.SYSTEM, "subscription.invoice_generated", "subscription_invoice", created.id().toString(), null, null,
                 Map.of("cycleStart", row.cycleEnd().toString(), "cycleEnd", end.toString(), "totalCents", created.totalCents()), null, null));
         if (created.paid()) subscriptions.invoicePaid(org, created.id(), "FREE", Subscriptions.SYSTEM, null);
-        else if (row.renew() && row.cardReference() != null) payments.charge(org, created.id(), created.totalCents(), row.cardReference());
     }
 }

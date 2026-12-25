@@ -32,7 +32,8 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
     }
 
     private void paid(Tenant t, AccountPrincipal who, int index) {
-        assertThat(pay.pay(who, invoice(t, index), "CREDIT_CARD", "sim-card-4242-" + UUID.randomUUID(), false, "pay-" + index, null).status()).isEqualTo("PAID");
+        paid(who, invoice(t, index));
+        assertThat(adminJdbc().queryForObject("select status from subscription_invoice where id = ?", String.class, invoice(t, index))).isEqualTo("PAID");
     }
 
     private void runOn(String day) {
@@ -241,17 +242,16 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
     }
 
     @Test
-    @DisplayName("CA9 (RN-ASS-06, 08): o provedor que falha recusa o pagamento com PAYMENT_UNAVAILABLE e, na renovação automática, deixa a fatura em aberto")
+    @DisplayName("CA9 (RN-ASS-06, 08): o provedor que falha recusa o pagamento com PAYMENT_UNAVAILABLE e deixa a fatura em aberto")
     void gatewayFailure() {
         var t = opened();
         var who = coordinator(t);
         PaymentGateway down = mock(PaymentGateway.class);
         when(down.isEnabled()).thenReturn(true);
-        when(down.createCharge(anyString(), anyLong(), any(), any())).thenThrow(new IllegalStateException("fora do ar"));
-        var broken = new InvoicePayments(jdbc, tx, permissions, subs, down, clock);
+        when(down.createCheckout(anyString(), anyLong(), any(), any())).thenThrow(new IllegalStateException("fora do ar"));
+        var broken = new InvoicePayments(jdbc, tx, permissions, subs, down, provider, audit, clock);
         UUID id = invoice(t, 0);
-        assertThatThrownBy(() -> broken.pay(who, id, "PIX", null, false, "k", null)).isInstanceOf(ApiStatusException.class);
-        assertThat(Scope.run(tx, t.orgId(), () -> broken.charge(t.orgId(), id, 15000, "ref"))).isFalse();
+        assertThatThrownBy(() -> broken.pay(who, id, "k", null)).isInstanceOf(ApiStatusException.class);
         assertThat(adminJdbc().queryForObject("select status from subscription_invoice where id = ?", String.class, id)).isEqualTo("OPEN");
     }
 

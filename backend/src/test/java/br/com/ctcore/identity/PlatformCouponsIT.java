@@ -1,5 +1,11 @@
 package br.com.ctcore.identity;
 
+import br.com.ctcore.integration.PaymentGateway;
+import br.com.ctcore.integration.PaymentMethod;
+import br.com.ctcore.integration.PaymentStatus;
+import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.AopTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -24,6 +30,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-PNL-12 (issue 1011): cupons criados, editados e desativados pelo Dono e usados no cadastro (RN-CAD-08, RN-CAD-09, RN-ASS-24). */
 @Import({AuthBase.Config.class})
 class PlatformCouponsIT extends PlatformNoticesBase {
+    @Autowired PaymentGateway gateway;
+
     private static final String COUPONS = "/api/v1/platform/coupons";
 
     @BeforeEach
@@ -102,12 +110,14 @@ class PlatformCouponsIT extends PlatformNoticesBase {
     private void pay(UUID signup, boolean card) throws Exception {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("accepted", Map.of("TERMS", true, "DPA", true, "PRIVACY", true));
-        if (card) {
-            m.put("method", "CREDIT_CARD");
-            m.put("cardToken", "sim-card-4242-" + UUID.randomUUID());
+        JsonNode r = body(publicPost("/" + signup + "/payment", m, "k"));
+        if (card) { // issue 1005: paga na página do provedor; o "Pagar" seguinte vê o pagamento
+            String url = r.path("checkoutUrl").asText();
+            ((SimulatedPaymentGateway) AopTestUtils.getUltimateTargetObject(gateway))
+                    .pay(url.substring(url.lastIndexOf('/') + 1), PaymentMethod.CREDIT_CARD, PaymentStatus.APPROVED);
+            r = body(publicPost("/" + signup + "/payment", m, "k"));
         }
-        MvcResult r = publicPost("/" + signup + "/payment", m, "k");
-        assertThat(body(r).path("status").asText()).as(r.getResponse().getContentAsString()).isEqualTo("PAID");
+        assertThat(r.path("status").asText()).as(r.toString()).isEqualTo("PAID");
     }
 
     @Test

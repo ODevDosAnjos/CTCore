@@ -18,11 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/subscription")
 class SubscriptionController {
-    record PayRequest(String method, String cardToken, boolean renewAutomatically) {}
-
     record CancelRequest(String confirmation) {}
-
-    record CardRequest(String cardToken) {}
 
     record BillingRequest(String holderName, String holderDocument, String billingEmail) {}
 
@@ -49,14 +45,14 @@ class SubscriptionController {
     }
 
     @PostMapping("/invoices/{id}/payments")
-    InvoicePayments.Result pay(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody PayRequest body,
+    InvoicePayments.Started pay(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
             @RequestHeader(value = "Idempotency-Key", required = false) String key, HttpServletRequest request) {
-        return payments.pay(who, id, body.method(), body.cardToken(), body.renewAutomatically(), key, request.getRemoteAddr());
+        return payments.pay(who, id, key, request.getRemoteAddr());
     }
 
-    @PutMapping("/card")
-    Subscriptions.Card card(@AuthenticationPrincipal AccountPrincipal who, @RequestBody CardRequest body, HttpServletRequest request) {
-        return settings.changeCard(who, body.cardToken(), request.getRemoteAddr());
+    @GetMapping("/payments/{attemptId}")
+    InvoicePayments.Attempt payment(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID attemptId) {
+        return payments.status(who, attemptId);
     }
 
     @PutMapping("/billing")

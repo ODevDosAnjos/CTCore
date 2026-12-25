@@ -34,7 +34,7 @@ public class PaymentAttempts {
     public record Attempt(UUID id, String providerId, String status, long amountCents, String checkoutUrl, OffsetDateTime expiresAt) {}
 
     /** RN-PAG-06: validade do link, contada da criação da tentativa. */
-    static final Duration LINK_VALIDITY = Duration.ofMinutes(15);
+    public static final Duration LINK_VALIDITY = Duration.ofMinutes(15);
     private static final Logger LOG = LoggerFactory.getLogger(PaymentAttempts.class);
     private static final String COLUMNS = "select a.id, a.provider_id, a.status, a.amount_cents, a.checkout_url, a.expires_at from payment_attempt a ";
 

@@ -5,6 +5,7 @@ import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentGateway;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -23,12 +24,17 @@ public class PaymentNotices {
     private static final Logger LOG = LoggerFactory.getLogger(PaymentNotices.class);
     static final int MAX_ID = 100;
 
+    private record Owner(String kind, UUID organization) {}
+
     private final JdbcClient jdbc;
     private final PaymentConfirmations confirmations;
     private final PaymentGateway gateway;
     private final Clock clock;
 
-    public PaymentNotices(@Lazy JdbcClient jdbc, PaymentConfirmations confirmations, PaymentGateway gateway, Clock clock) {
+    private final List<PaymentOwner> owners;
+
+    public PaymentNotices(@Lazy JdbcClient jdbc, PaymentConfirmations confirmations, PaymentGateway gateway, Clock clock, List<PaymentOwner> owners) {
+        this.owners = owners;
         this.gateway = gateway;
         this.jdbc = jdbc;
         this.confirmations = confirmations;
@@ -47,8 +53,21 @@ public class PaymentNotices {
         } catch (NoSuchElementException | IllegalArgumentException e) {
             return;
         }
-        UUID org = jdbc.sql("select organization_id from payment_reference_owner(:r)").param("r", reference).query(UUID.class).optional().orElse(null);
-        if (org == null) return;
+        var owner = jdbc.sql("select kind, organization_id from payment_reference_owner(:r)").param("r", reference)
+                .query((rs, n) -> new Owner(rs.getString(1), rs.getObject(2, UUID.class))).optional().orElse(null);
+        if (owner == null) return;
+        UUID org = owner.organization();
+        if (!"CHARGE".equals(owner.kind())) {
+            // Fatura e cadastro: a falha propaga, o provedor repete e a conciliação recupera. O cadastro não tem organização para gravar o aviso.
+            var result = owners.stream().filter(o -> o.kind().equals(owner.kind())).findFirst().orElseThrow().apply(org, reference);
+            if (org != null) {
+                confirmations.inOrganization(org, () -> {
+                    record(org, providerId, result.name());
+                    return null;
+                });
+            }
+            return;
+        }
         PaymentConfirmations.Result result;
         try {
             result = confirmations.apply(org, reference);

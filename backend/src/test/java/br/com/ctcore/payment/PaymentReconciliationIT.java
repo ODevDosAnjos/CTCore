@@ -128,7 +128,7 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
     }
 
     @Test
-    @DisplayName("CA18: aprovada aqui e estornada no provedor gera um alerta de divergência, que não se repete")
+    @DisplayName("CA15 (issue 1005): estornada no provedor, a conciliação reflete o estorno uma vez, sem alerta de divergência")
     void divergence() {
         var t = connected();
         var a = attempt(t, "2026-12-07T12:00:00Z");
@@ -139,6 +139,7 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         reconciliation.runNightly();
         reconciliation.runNightly();
 
-        assertThat(adminJdbc().queryForList("select kind from payment_alert where attempt_id = ?", String.class, a.id())).containsExactly("DIVERGENCE");
+        assertThat(adminJdbc().queryForList("select kind from payment_alert where attempt_id = ?", String.class, a.id())).isEmpty();
+        assertThat(adminJdbc().queryForList("select origin from payment_refund", String.class)).containsExactly("PROVIDER");
     }
 }

@@ -2,12 +2,8 @@ package br.com.ctcore.subscription;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import br.com.ctcore.api.error.ApiStatusException;
-import br.com.ctcore.integration.PaymentGateway;
 
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -58,7 +54,7 @@ class SubscriptionScreenIT extends SubscriptionBase {
         assertThat(body.path("seatList").get(2).path("unitName").asText()).isEqualTo("Zeta");
         assertThat(body.path("seatList").toString()).contains("@example.com").contains("Pessoa Sintética");
         assertThat(body.path("exportDays").asInt()).isEqualTo(30);
-        assertThat(body.path("card").toString()).isEqualTo("{\"saved\":false,\"renewAutomatically\":false}");
+        assertThat(body.has("card")).isFalse();
         assertThat(body.path("billing").has("billingEmail")).isTrue();
     }
 
@@ -74,48 +70,6 @@ class SubscriptionScreenIT extends SubscriptionBase {
         assertThat(body.path("seatsNow").asInt()).isEqualTo(2);
         assertThat(body.path("seatsPeak").asInt()).isEqualTo(3);
         assertThat(body.path("nextInvoice").path("seats").asInt()).isEqualTo(3);
-    }
-
-    @Test
-    @DisplayName("CA11: provedor desligado ou que falha ao guardar o cartão devolve PAYMENT_UNAVAILABLE e não grava nada")
-    void cardGatewayUnavailable() {
-        var t = opened();
-        var who = coordinator(t);
-        PaymentGateway off = mock(PaymentGateway.class);
-        when(off.isEnabled()).thenReturn(false);
-        assertThatThrownBy(() -> new SubscriptionSettings(jdbc, tx, permissions, off, audit, subs).changeCard(who, "tok", "127.0.0.1")).isInstanceOf(ApiStatusException.class);
-        PaymentGateway down = mock(PaymentGateway.class);
-        when(down.isEnabled()).thenReturn(true);
-        when(down.saveCard(anyString())).thenThrow(new IllegalStateException("fora do ar"));
-        assertThatThrownBy(() -> new SubscriptionSettings(jdbc, tx, permissions, down, audit, subs).changeCard(who, "tok", "127.0.0.1")).isInstanceOf(ApiStatusException.class);
-        assertThat(adminJdbc().queryForObject("select card_reference from subscription where organization_id = ?", String.class, t.orgId())).isNull();
-    }
-
-    @Test
-    @DisplayName("CA11: troca de cartão guarda a referência, liga a renovação, audita sem o código nem a referência; vazio dá 400; os demais perfis 403; sem assinatura 404")
-    void changeCard() throws Exception {
-        var t = opened();
-        var coordinator = coordinator(t);
-        var done = send("PUT", "/api/v1/subscription/card", "{\"cardToken\":\"tok-segredo-1\"}", coordinator);
-        assertThat(done.getStatus()).isEqualTo(200);
-        assertThat(done.getContentAsString()).isEqualTo("{\"saved\":true,\"renewAutomatically\":true}");
-        var row = adminJdbc().queryForMap("select card_reference, renew_automatically from subscription where organization_id = ?", t.orgId());
-        assertThat(row.get("card_reference")).isNotNull();
-        assertThat(row.get("renew_automatically")).isEqualTo(true);
-        var audits = adminJdbc().queryForList("select action, before_data, after_data from audit_log where organization_id = ? and action = 'subscription.card_changed'", t.orgId());
-        assertThat(audits).hasSize(1);
-        assertThat(audits.toString()).contains("renewAutomatically").doesNotContain("tok-segredo-1").doesNotContain(row.get("card_reference").toString());
-        var view = send("GET", "/api/v1/subscription", null, coordinator).getContentAsString();
-        assertThat(view).contains("\"card\":{\"saved\":true,\"renewAutomatically\":true}").doesNotContain(row.get("card_reference").toString());
-        var empty = send("PUT", "/api/v1/subscription/card", "{\"cardToken\":\"  \"}", coordinator);
-        assertThat(empty.getStatus()).isEqualTo(400);
-        assertThat(empty.getContentAsString()).contains("cardToken");
-        for (Role role : new Role[] {Role.ADMINISTRATOR, Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            assertThat(send("PUT", "/api/v1/subscription/card", "{\"cardToken\":\"x\"}", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
-        }
-        assertThat(send("PUT", "/api/v1/subscription/card", "{\"cardToken\":\"x\"}", null).getStatus()).isEqualTo(401);
-        var other = tenant();
-        assertThat(send("PUT", "/api/v1/subscription/card", "{\"cardToken\":\"x\"}", coordinator(other)).getStatus()).isEqualTo(404);
     }
 
     @Test
@@ -151,14 +105,12 @@ class SubscriptionScreenIT extends SubscriptionBase {
     }
 
     @Test
-    @DisplayName("CA11 e CA12: a troca de cartão e os dados de uma organização nunca tocam a outra; sem assinatura, 404")
+    @DisplayName("CA12: os dados de uma organização nunca tocam a outra; sem assinatura, 404")
     void isolation() throws Exception {
         var a = opened();
         var b = opened();
         var coordinatorA = coordinator(a);
-        send("PUT", "/api/v1/subscription/card", "{\"cardToken\":\"tok-a\"}", coordinatorA);
         send("PUT", "/api/v1/subscription/billing", "{\"holderName\":\"A\",\"billingEmail\":\"a@example.com\"}", coordinatorA);
-        assertThat(adminJdbc().queryForObject("select card_reference from subscription where organization_id = ?", String.class, b.orgId())).isNull();
         assertThat(adminJdbc().queryForObject("select coalesce(holder_name, '-') || coalesce(billing_email, '-') from organization where id = ?", String.class, b.orgId())).isEqualTo("--");
         var none = tenant();
         assertThat(send("PUT", "/api/v1/subscription/billing", "{\"holderName\":\"X\"}", coordinator(none)).getStatus()).isEqualTo(404);
@@ -173,7 +125,6 @@ class SubscriptionScreenIT extends SubscriptionBase {
             adminJdbc().update("update subscription set status = ? where organization_id = ?", status, t.orgId());
             assertThat(send("GET", "/api/v1/subscription", null, coordinator).getStatus()).as(status).isEqualTo(200);
             assertThat(send("GET", "/api/v1/subscription/invoices", null, coordinator).getStatus()).as(status).isEqualTo(200);
-            assertThat(send("PUT", "/api/v1/subscription/card", "{\"cardToken\":\"t\"}", coordinator).getStatus()).as(status).isEqualTo(200);
             assertThat(send("PUT", "/api/v1/subscription/billing", "{\"holderName\":\"X\"}", coordinator).getStatus()).as(status).isEqualTo(200);
         }
     }

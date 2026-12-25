@@ -159,7 +159,13 @@ public class ChargeActions {
                 row.amountCents()), payer, origin, replaced, x.reasonCode(), x.reason(), x.canceledAt(),
                 x.canceledBy() == null ? null : new Named(x.canceledBy(), x.canceledByName()),
                 x.renegotiatedBy() == null ? null : new Named(x.renegotiatedBy(), x.renegotiatedByName()), x.renegotiatedAt(), payments, refunds, reminders,
-                new Actions(open, open, open, "PAID".equals(x.status())));
+                // RN-PAG-14 (issue 1005): o pagamento online só se estorna no provedor.
+                new Actions(open, open, open, "PAID".equals(x.status()) && !paidOnline(org, id)));
+    }
+
+    private boolean paidOnline(UUID org, UUID charge) {
+        return jdbc.sql("select count(*) > 0 from payment p join provider_payment pp on pp.organization_id = p.organization_id and p.external_id = pp.provider_payment_id || ':' || p.charge_id "
+                + "where p.organization_id = :org and p.charge_id = :id and p.status = 'CONFIRMED'").param("org", org).param("id", charge).query(Boolean.class).single();
     }
 
     private static Ref ref(java.sql.ResultSet rs, int n) throws java.sql.SQLException {

@@ -1,14 +1,6 @@
 package br.com.ctcore.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -36,7 +28,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.AopTestUtils;
 
-/** RF-PAG-08 (issue 104): estorno total e parcial pela rota, com o recibo cancelado e o sufixo, a idempotência pela chave e o provedor só no online. */
+/** RF-PAG-08 (issue 104): estorno total e parcial pela rota, com o recibo cancelado e o sufixo, a idempotência pela chave e o online recusado. */
 @Import(ChargeRefundIT.FixedClock.class)
 class ChargeRefundIT extends ChargeActionsBase {
     /** 09:00 de 08/12/2026 em Brasília. */
@@ -78,15 +70,15 @@ class ChargeRefundIT extends ChargeActionsBase {
         return id;
     }
 
-    /** Cobrança paga por Pix online: tentativa, aprovação no simulador e o aviso aplicado. Devolve {cobrança, id do provedor}. */
-    private Object[] pixPaid(Tenant t, long cents) {
+    /** Cobrança paga por Pix online: tentativa, aprovação no simulador e o aviso aplicado. */
+    private UUID pixPaid(Tenant t, long cents) {
         adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
         UUID id = charge(t, t.unitId(), student(t), DUE, cents, "OPEN");
         var attempt = attempts.start(t.orgId(), t.unitId(), List.of(id), UUID.randomUUID(), new AuditActor(AuditActor.Type.SYSTEM, null, null), null);
-        String payment = sim().pay(attempt.providerId(), br.com.ctcore.integration.PaymentMethod.PIX, br.com.ctcore.integration.PaymentStatus.APPROVED).id();
+        sim().pay(attempt.providerId(), br.com.ctcore.integration.PaymentMethod.PIX, br.com.ctcore.integration.PaymentStatus.APPROVED);
         confirmations.apply(t.orgId(), attempt.id());
         assertThat(status(id)).isEqualTo("PAID");
-        return new Object[] {id, payment};
+        return id;
     }
 
     private JsonNode refund(UUID charge, String body, AccountPrincipal who) throws Exception {
@@ -123,7 +115,6 @@ class ChargeRefundIT extends ChargeActionsBase {
         assertThat(d.get("refunds").get(0).get("kind").asText()).isEqualTo("TOTAL");
         assertThat(d.get("refunds").get(0).get("reason").asText()).isEqualTo("STUDENT_REQUEST");
         assertThat(d.get("refunds").get(0).get("refundedBy").get("name").asText()).isEqualTo("Gestora Sintética");
-        verify(gateway, never()).refund(anyString(), anyLong(), anyString());
         var audit = adminJdbc().queryForMap("select reason_code, after_data::text as after from audit_log where organization_id = ? and action = 'payment.refunded'", t.orgId());
         assertThat(audit.get("reason_code")).isEqualTo("STUDENT_REQUEST");
         assertThat((String) audit.get("after")).contains("\"kind\": \"TOTAL\"", "\"method\": \"CASH\"", "\"amountCents\": 15000", "\"canceledReceipt\": \"1\"");
@@ -132,59 +123,19 @@ class ChargeRefundIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA3, CA12: Pix online estornado em partes no provedor (0153-A, 0153-B) e depois no total; o histórico lista os três estornos; o aviso seguinte do provedor é repetido")
-    void partialsOnline() throws Exception {
+    @DisplayName("CA14 (issue 1005, RN-PAG-14): pagamento online não se estorna no ctcore: actions.refund falso, 409 e nada muda")
+    void onlineNotRefundable() throws Exception {
         Tenant t = tenant();
         var admin = account(t, Role.COORDINATOR);
-        Object[] paid = pixPaid(t, 15000);
-        UUID id = (UUID) paid[0];
-        String provider = (String) paid[1];
-        UUID k1 = UUID.randomUUID();
-        JsonNode d = refund(id, body(k1, "PARTIAL", 5000, "SERVICE_NOT_PROVIDED"), admin);
-        assertThat(sim().refundedCents(provider)).isEqualTo(5000);
-        verify(gateway).refund(provider, 5000, k1.toString());
+        UUID id = pixPaid(t, 15000);
+        JsonNode panel = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200);
+        assertThat(panel.get("actions").get("refund").asBoolean()).isFalse();
+        for (String kind : new String[] {"TOTAL", "PARTIAL"}) {
+            assertThat(send(HttpMethod.POST, "/charges/" + id + "/refund", body(UUID.randomUUID(), kind, "TOTAL".equals(kind) ? 15000 : 100, "STUDENT_REQUEST"), admin)
+                    .getStatus()).as(kind).isEqualTo(409);
+        }
+        assertThat(refunds(id)).isZero();
         assertThat(status(id)).isEqualTo("PAID");
-        JsonNode p = d.get("payments").get(0);
-        assertThat(p.get("status").asText()).isEqualTo("CONFIRMED");
-        assertThat(p.get("receipt").get("suffix").asText()).isEqualTo("A");
-        assertThat(p.get("receipt").get("canceled").asBoolean()).isFalse();
-        assertThat(d.get("actions").get("refund").asBoolean()).isTrue();
-        var a = adminJdbc().queryForMap("select r.amount_cents, r.note, r.number from receipt r join payment p on p.id = r.payment_id where p.charge_id = ? and r.suffix = 'A'", id);
-        assertThat(a).containsEntry("amount_cents", 10000L).containsEntry("note", "Estorno parcial de R$ 50,00 em 08/12/2026");
-        int number = (Integer) a.get("number");
-        assertThat(count("select count(*) from payment_refund f join receipt r on r.id = f.canceled_receipt_id where f.charge_id = ? and r.suffix = ''", id)).isEqualTo(1);
-
-        refund(id, body(UUID.randomUUID(), "PARTIAL", 2000, "AGREEMENT"), admin);
-        assertThat(adminJdbc().queryForObject("select r.amount_cents from receipt r join payment p on p.id = r.payment_id where p.charge_id = ? and r.suffix = 'B' and r.number = ?",
-                Long.class, id, number)).isEqualTo(8000L);
-        // O aviso do provedor depois do nosso estorno parcial não abre alerta: a tentativa continua aprovada lá e aqui.
-        assertThat(confirmations.apply(t.orgId(), UUID.fromString(sim().consult(provider).reference()))).isEqualTo(PaymentConfirmations.Result.DUPLICATE);
-
-        // Total com valor diferente do líquido: 409 e nada muda.
-        assertThat(send(HttpMethod.POST, "/charges/" + id + "/refund", body(UUID.randomUUID(), "TOTAL", 15000, "STUDENT_REQUEST"), admin).getStatus()).isEqualTo(409);
-        d = refund(id, body(UUID.randomUUID(), "TOTAL", 8000, "STUDENT_REQUEST"), admin);
-        assertThat(status(id)).isEqualTo("REFUNDED");
-        assertThat(sim().refundedCents(provider)).isEqualTo(15000);
-        assertThat(adminJdbc().queryForObject("select status from payment_attempt where id = (select reference from provider_payment where provider_payment_id = ?)", String.class, provider)).isEqualTo("REFUNDED");
-        assertThat(confirmations.apply(t.orgId(), UUID.fromString(sim().consult(provider).reference()))).isEqualTo(PaymentConfirmations.Result.DUPLICATE);
-        assertThat(count("select count(*) from payment_alert")).isZero();
-        p = d.get("payments").get(0);
-        assertThat(p.get("receipt").get("suffix").asText()).isEqualTo("B");
-        assertThat(p.get("receipt").get("canceled").asBoolean()).isTrue();
-        assertThat(p.get("refundedCents").asLong()).isEqualTo(15000);
-        JsonNode r = d.get("refunds");
-        assertThat(r).hasSize(3);
-        assertThat(r.get(0).get("amountCents").asLong()).isEqualTo(5000);
-        assertThat(r.get(0).get("kind").asText()).isEqualTo("PARTIAL");
-        assertThat(r.get(0).get("origin").asText()).isEqualTo("MANAGEMENT");
-        assertThat(r.get(0).get("reason").asText()).isEqualTo("SERVICE_NOT_PROVIDED");
-        assertThat(r.get(0).get("refundedAt").asText()).startsWith("2026-12-08");
-        assertThat(r.get(2).get("kind").asText()).isEqualTo("TOTAL");
-        assertThat(r.get(2).get("amountCents").asLong()).isEqualTo(8000);
-        assertThat(audits(t, "payment.refunded")).isEqualTo(3);
-        assertThat((String) adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'payment.refunded' and after_data->>'kind' = 'PARTIAL' "
-                + "and (after_data->>'amountCents')::bigint = 2000", String.class, t.orgId())).contains("\"canceledReceipt\": \"" + number + "-A\"", "\"newReceipt\": \"" + number + "-B\"",
-                "\"method\": \"PIX_MP\"");
     }
 
     @Test
@@ -231,38 +182,17 @@ class ChargeRefundIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA7: pagamento online com o provedor desligado ou falhando dá 503 PAYMENT_UNAVAILABLE e nada é gravado")
-    void providerDown() throws Exception {
-        Tenant t = tenant();
-        var admin = account(t, Role.ADMINISTRATOR);
-        UUID id = (UUID) pixPaid(t, 15000)[0];
-        doThrow(new IllegalStateException("fora do ar")).when(gateway).refund(anyString(), anyLong(), anyString());
-        var r = send(HttpMethod.POST, "/charges/" + id + "/refund", body(UUID.randomUUID(), "PARTIAL", 100, "STUDENT_REQUEST"), admin);
-        assertThat(r.getStatus()).isEqualTo(503);
-        assertThat(r.getContentAsString()).contains("PAYMENT_UNAVAILABLE");
-        doReturn(false).when(gateway).isEnabled();
-        assertThat(send(HttpMethod.POST, "/charges/" + id + "/refund", body(UUID.randomUUID(), "TOTAL", 15000, "STUDENT_REQUEST"), admin).getStatus()).isEqualTo(503);
-        assertThat(refunds(id)).isZero();
-        assertThat(status(id)).isEqualTo("PAID");
-        assertThat(count("select count(*) from receipt r join payment p on p.id = r.payment_id where p.charge_id = ?", id)).isEqualTo(1);
-        assertThat(audits(t, "payment.refunded")).isZero();
-    }
-
-    @Test
     @DisplayName("CA8: a mesma chave devolve o painel sem novo estorno nem auditoria; em outra cobrança dá 409; dois parciais simultâneos não passam do líquido")
     void idempotent() throws Exception {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
-        Object[] paid = pixPaid(t, 15000);
-        UUID id = (UUID) paid[0];
+        UUID id = cashPaid(t, admin, 15000);
         UUID key = UUID.randomUUID();
         String once = body(key, "PARTIAL", 5000, "STUDENT_REQUEST");
         JsonNode first = refund(id, once, admin);
         JsonNode again = refund(id, once, admin);
         assertThat(again.get("refunds")).hasSize(1);
         assertThat(again.get("payments")).isEqualTo(first.get("payments"));
-        verify(gateway, times(1)).refund(anyString(), anyLong(), anyString());
-        assertThat(sim().refundedCents((String) paid[1])).isEqualTo(5000);
         assertThat(audits(t, "payment.refunded")).isEqualTo(1);
         UUID other = cashPaid(t, admin, 3000);
         assertThat(send(HttpMethod.POST, "/charges/" + other + "/refund", body(key, "PARTIAL", 100, "STUDENT_REQUEST"), admin).getStatus()).isEqualTo(409);
@@ -332,14 +262,13 @@ class ChargeRefundIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("Pagamento online sem o formato provedor:cobrança é tratado como manual (não chama o provedor)")
+    @DisplayName("Pagamento online sem o formato provedor:cobrança é tratado como manual (estorna na gestão)")
     void oldOnlineWithoutProvider() throws Exception {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID id = cashPaid(t, admin, 4000);
         adminJdbc().update("update payment set external_id = 'antigo-sem-formato' where charge_id = ?", id);
         refund(id, body(UUID.randomUUID(), "TOTAL", 4000, "WRONG_VALUE"), admin);
-        verify(gateway, never()).refund(any(), anyLong(), any());
         assertThat(status(id)).isEqualTo("REFUNDED");
     }
 }

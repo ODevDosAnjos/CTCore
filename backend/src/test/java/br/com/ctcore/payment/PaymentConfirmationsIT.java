@@ -130,7 +130,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
     }
 
     @Test
-    @DisplayName("CA12: expirada, estornada e contestada só mudam a tentativa; estorno e contestação abrem alerta; transição inexistente não altera nada e abre alerta")
+    @DisplayName("CA12: expirada, estornada e contestada só mudam a tentativa; estorno estorna a cobrança, contestação abre alerta; transição inexistente não altera nada e abre alerta")
     void otherStates() {
         var t = connected();
         UUID c1 = charge(t, "Maria Souza", 10000, "OPEN");
@@ -148,8 +148,8 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         sim().refund(refunded.providerId());
         assertThat(apply(t, refunded)).isEqualTo(Result.APPLIED);
         assertThat(attemptStatus(refunded.id())).isEqualTo("REFUNDED");
-        assertThat(chargeStatus(c2)).isEqualTo("PAID");
-        assertThat(count("select count(*) from payment_alert where attempt_id = ? and kind = 'DIVERGENCE'", refunded.id())).isEqualTo(1);
+        assertThat(chargeStatus(c2)).isEqualTo("REFUNDED");
+        assertThat(count("select count(*) from payment_alert where attempt_id = ?", refunded.id())).isZero();
 
         UUID c3 = charge(t, "Ana Reis", 5000, "OPEN");
         var disputed = start(t, "CREDIT_CARD", c3);

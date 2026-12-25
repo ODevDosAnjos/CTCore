@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.audit.AuditActor;
-import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
+import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.integration.PaymentMethod;
+import br.com.ctcore.integration.PaymentStatus;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -14,8 +16,6 @@ import org.junit.jupiter.api.Test;
 /** Faturas, descontos, abertura, pagamento e preço (RN-ASS-06, 07, 08, 12, 20 a 25). */
 class SubscriptionBillingIT extends SubscriptionBase {
     static final AuditActor PANEL = new AuditActor(AuditActor.Type.PLATFORM_OWNER, null, null);
-    static final String CARD = "sim-card-4242-" + UUID.randomUUID();
-
     private Invoicing.Created create(Tenant t, String start, String end, int seatCount) {
         return Scope.run(tx, t.orgId(), () -> invoicing.create(t.orgId(), LocalDate.parse(start), LocalDate.parse(end), clock.instant().atZone(Subscriptions.ZONE).toLocalDate(), seatCount));
     }
@@ -104,64 +104,58 @@ class SubscriptionBillingIT extends SubscriptionBase {
     }
 
     @Test
-    @DisplayName("CA9 (RN-ASS-06, 08): Pix fica pendente com o código, confirma pela tarefa e ativa; repetir não cobra de novo; só o Coordenador paga")
+    @DisplayName("CA7 (issue 1005, RN-ASS-06, 08): o Pix pago na página confirma pela tarefa e ativa; fatura paga não abre outro link")
     void payPix() {
         var t = opened();
         var who = coordinator(t);
         UUID first = invoice(t, 0);
-        var pending = pay.pay(who, first, "PIX", null, false, "k1", "127.0.0.1");
-        assertThat(pending.status()).isEqualTo("PENDING");
-        assertThat(pending.pixCode()).startsWith("SIMULADOR-PIX-");
-        assertThat(pay.pay(who, first, "PIX", null, false, "k1", "127.0.0.1").pixCode()).isEqualTo(pending.pixCode());
+        onPage(who, first, PaymentMethod.PIX, PaymentStatus.APPROVED);
         assertThat(status(t)).isEqualTo("AWAITING_PAYMENT");
-        ((SimulatedPaymentGateway) gateway).approve(adminJdbc().queryForObject("select gateway_charge_id from subscription_invoice where id = ?", String.class, first));
         assertThat(job.runOnce()).isGreaterThanOrEqualTo(1);
         assertThat(column(first, "status")).isEqualTo("PAID");
         assertThat(column(first, "payment_method")).isEqualTo("PIX");
         assertThat(status(t)).isEqualTo("ACTIVE");
         assertThat(events).hasSize(1);
-        assertThat(pay.pay(who, first, "PIX", null, false, "k2", "127.0.0.1").status()).isEqualTo("PAID");
+        assertThatThrownBy(() -> pay.pay(who, first, "k2", null)).isInstanceOf(ApiStatusException.class);
+        job.runOnce();
         assertThat(events).hasSize(1);
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'subscription.invoice_paid'", t.orgId())).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("CA9: cartão aprovado quita na hora; com renovação automática guarda só a referência e a fatura do ciclo seguinte é cobrada sozinha; o número nunca é gravado")
-    void payCardAndRenew() {
+    @DisplayName("CA17 (issue 1005): a fatura do ciclo novo nasce em aberto, sem cobrança automática")
+    void newCycleIsNotChargedAlone() {
         var t = opened();
-        var who = coordinator(t);
-        assertThat(pay.pay(who, invoice(t, 0), "CREDIT_CARD", CARD, true, "c1", null).status()).isEqualTo("PAID");
-        assertThat(status(t)).isEqualTo("ACTIVE");
-        String ref = adminJdbc().queryForObject("select card_reference from subscription where organization_id = ?", String.class, t.orgId());
-        assertThat(ref).startsWith("sim-saved-4242-").isNotEqualTo(CARD);
-        assertThat(adminJdbc().queryForObject("select renew_automatically from subscription where organization_id = ?", Boolean.class, t.orgId())).isTrue();
-        assertThat(count("select count(*) from audit_log where organization_id = ? and (cast(before_data as text) like ? or cast(after_data as text) like ?)", t.orgId(), "%4242%", "%4242%")).isZero();
+        paid(coordinator(t), invoice(t, 0));
         clock.day("2026-07-15");
         job.runOnce();
-        assertThat(count("select count(*) from subscription_invoice where organization_id = ? and status = 'PAID'", t.orgId())).isEqualTo(2);
-        assertThat(status(t)).isEqualTo("ACTIVE");
+        assertThat(count("select count(*) from subscription_invoice where organization_id = ?", t.orgId())).isEqualTo(2);
+        assertThat(column(invoice(t, 1), "status")).isEqualTo("OPEN");
+        assertThat(count("select count(*) from invoice_attempt where organization_id = ?", t.orgId())).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("CA10 (RN-ASS-08): cartão recusado mantém a fatura aberta; pagar a fatura de uma assinatura Somente leitura devolve o acesso na hora")
+    @DisplayName("CA10 (RN-ASS-08): recusa na página mantém a fatura aberta; pagar a fatura de uma assinatura Somente leitura devolve o acesso na hora")
     void refusedAndRecovery() {
         var t = opened();
         var who = coordinator(t);
-        assertThat(pay.pay(who, invoice(t, 0), "CREDIT_CARD", "sim-card-0002-" + UUID.randomUUID(), false, "r1", null).status()).isEqualTo("REFUSED");
+        var refused = onPage(who, invoice(t, 0), PaymentMethod.CREDIT_CARD, PaymentStatus.REFUSED);
+        pay.apply(t.orgId(), UUID.fromString(refused.reference()));
         assertThat(column(invoice(t, 0), "status")).isEqualTo("OPEN");
         clock.day("2026-07-10"); // 15 dias de atraso: Somente leitura
         job.runOnce();
         assertThat(status(t)).isEqualTo("READ_ONLY");
-        assertThat(pay.pay(who, invoice(t, 0), "CREDIT_CARD", CARD, false, "r2", null).status()).isEqualTo("PAID");
+        paid(who, invoice(t, 0));
         assertThat(status(t)).isEqualTo("ACTIVE");
     }
 
-    private long charged(UUID invoice) {
-        return gateway.consult((String) column(invoice, "gateway_charge_id")).amountCents();
+    /** O valor que o link leva ao provedor. */
+    private long charged(AccountPrincipal who, UUID invoice) {
+        return sim.consult(onPage(who, invoice, PaymentMethod.PIX, PaymentStatus.PENDING).id()).amountCents();
     }
 
     @Test
-    @DisplayName("RF-ASS-02 (RN-ASS-24): com cupom de R$ 40 e desconto de 10% do painel, pico 3, a porta recebe 26000 (só o maior abatimento) e o Pix repetido não cobra de novo")
+    @DisplayName("RF-ASS-02 (RN-ASS-24): com cupom de R$ 40 e desconto de 10% do painel, pico 3, a porta recebe 26000 (só o maior abatimento) e o 'Pagar' repetido reaproveita o link")
     void chargesBestDiscount() {
         var t = opened();
         var who = coordinator(t);
@@ -169,10 +163,9 @@ class SubscriptionBillingIT extends SubscriptionBase {
         discounts.grant(t.orgId(), new Discounts.Spec(Discounts.Kind.FIXED, 4000, 2, "COUPON", UUID.randomUUID()), PANEL);
         var made = create(t, "2026-07-15", "2026-08-15", 3);
         assertThat(made.totalCents()).isEqualTo(26000L);
-        assertThat(pay.pay(who, made.id(), "PIX", null, false, "d1", null).status()).isEqualTo("PENDING");
-        assertThat(charged(made.id())).isEqualTo(26000L);
-        assertThat(pay.pay(who, made.id(), "PIX", null, false, "d1", null).status()).isEqualTo("PENDING");
-        assertThat(charged(made.id())).isEqualTo(26000L);
+        assertThat(charged(who, made.id())).isEqualTo(26000L);
+        assertThat(charged(who, made.id())).isEqualTo(26000L);
+        assertThat(count("select count(*) from invoice_attempt where invoice_id = ?", made.id())).isEqualTo(1);
     }
 
     @Test
@@ -182,8 +175,7 @@ class SubscriptionBillingIT extends SubscriptionBase {
         var who = coordinator(t);
         adminJdbc().update("insert into admin_seat_log (organization_id, seats, occurred_at) values (?, 1, ?::timestamptz)", t.orgId(), "2026-06-20T12:00:00Z"); // Administrador entra depois do fechamento
         UUID first = invoice(t, 0);
-        assertThat(pay.pay(who, first, "PIX", null, false, "s1", null).status()).isEqualTo("PENDING");
-        assertThat(charged(first)).isEqualTo(15000L);
+        assertThat(charged(who, first)).isEqualTo(15000L);
         int peak = Scope.run(tx, t.orgId(), () -> seats.peak(t.orgId(), LocalDate.parse("2026-06-15"), LocalDate.parse("2026-07-15")));
         assertThat(peak).isEqualTo(1);
         assertThat(create(t, "2026-07-15", "2026-08-15", peak).totalCents()).isEqualTo(20000L);
@@ -197,30 +189,28 @@ class SubscriptionBillingIT extends SubscriptionBase {
         clock.day("2026-07-01"); // 6 dias de atraso: Em atraso
         job.runOnce();
         assertThat(status(t)).isEqualTo("OVERDUE");
-        assertThat(pay.pay(who, invoice(t, 0), "CREDIT_CARD", CARD, false, "a1", null).status()).isEqualTo("PAID");
+        paid(who, invoice(t, 0));
         assertThat(status(t)).isEqualTo("ACTIVE");
         var u = opened();
         var whoU = coordinator(u);
         clock.day("2026-08-20"); // 56 dias de atraso: Suspensa
         job.runOnce();
         assertThat(status(u)).isEqualTo("SUSPENDED");
-        assertThat(pay.pay(whoU, invoice(u, 0), "CREDIT_CARD", CARD, false, "a2", null).status()).isEqualTo("PAID");
+        paid(whoU, invoice(u, 0));
         assertThat(status(u)).isEqualTo("ACTIVE");
     }
 
     @Test
-    @DisplayName("RN-ASS-06: método inválido, sem chave de idempotência, fatura de outra organização ou fatura reembolsada são recusados")
+    @DisplayName("RN-ASS-06: sem chave de idempotência, fatura de outra organização ou fatura reembolsada são recusados")
     void payValidation() {
         var t = opened();
         var other = opened();
         var who = coordinator(t);
-        assertThatThrownBy(() -> pay.pay(who, invoice(t, 0), "CASH", null, false, "k", null)).isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> pay.pay(who, invoice(t, 0), "PIX", null, false, " ", null)).isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> pay.pay(who, invoice(t, 0), "CREDIT_CARD", null, false, "k", null)).isInstanceOf(RuntimeException.class);
-        assertThatThrownBy(() -> pay.pay(who, invoice(other, 0), "PIX", null, false, "k", null)).isInstanceOf(ApiStatusException.class);
+        assertThatThrownBy(() -> pay.pay(who, invoice(t, 0), " ", null)).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> pay.pay(who, invoice(other, 0), "k", null)).isInstanceOf(ApiStatusException.class);
         adminJdbc().update("update subscription_invoice set status = 'REFUNDED' where id = ?", invoice(t, 0));
-        assertThatThrownBy(() -> pay.pay(who, invoice(t, 0), "PIX", null, false, "k", null)).isInstanceOf(ApiStatusException.class);
-        assertThatThrownBy(() -> pay.pay(member(t, br.com.ctcore.identity.Role.ADMINISTRATOR), invoice(t, 0), "PIX", null, false, "k", null))
+        assertThatThrownBy(() -> pay.pay(who, invoice(t, 0), "k", null)).isInstanceOf(ApiStatusException.class);
+        assertThatThrownBy(() -> pay.pay(member(t, br.com.ctcore.identity.Role.ADMINISTRATOR), invoice(t, 0), "k", null))
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     }
 

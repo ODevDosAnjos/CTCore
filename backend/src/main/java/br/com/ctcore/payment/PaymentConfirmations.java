@@ -57,9 +57,11 @@ public class PaymentConfirmations {
     private final Clock clock;
     private final ReceiptMailer mailer;
     private final Refunds refunds;
+    private final ProviderPayments provider;
 
     public PaymentConfirmations(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PaymentGateway gateway, Payments payments, AuditService audit,
-            Notifications notifications, Clock clock, ReceiptMailer mailer, Refunds refunds) {
+            Notifications notifications, Clock clock, ReceiptMailer mailer, Refunds refunds, ProviderPayments provider) {
+        this.provider = provider;
         this.refunds = refunds;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -128,14 +130,25 @@ public class PaymentConfirmations {
             return Result.IGNORED;
         }
         String target = p.status().name();
-        String known = jdbc.sql("select status from provider_payment where provider_payment_id = :p").param("p", p.id()).query(String.class).optional().orElse(null);
-        if (target.equals(known)) return "PENDING".equals(target) ? Result.IGNORED : Result.DUPLICATE;
+        var before = jdbc.sql("select status, refunded_cents from provider_payment where provider_payment_id = :p").param("p", p.id())
+                .query((rs, n) -> Map.entry(rs.getString(1), rs.getLong(2))).optional().orElse(null);
+        String known = before == null ? null : before.getKey();
+        // RN-PAG-14: o que o provedor devolveu desde a última consulta.
+        long refunded = p.refundedCents() - (before == null ? 0 : before.getValue());
+        if (target.equals(known)) {
+            if ("APPROVED".equals(target) && refunded > 0) {
+                provider.save(org, a.unitId(), a.id(), p);
+                refunds.reflect(org, a.id(), p.id(), refunded);
+                return Result.APPLIED;
+            }
+            return "PENDING".equals(target) ? Result.IGNORED : Result.DUPLICATE;
+        }
         if (known != null && !FROM.getOrDefault(target, Set.of()).contains(known)) {
             alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor diz " + target + ", mas o pagamento está " + known);
             if ("APPROVED".equals(target) && ("REFUSED".equals(known) || "EXPIRED".equals(known))) openUnsettled(org, a, p, after);
             return Result.IGNORED;
         }
-        save(org, a, p);
+        provider.save(org, a.unitId(), a.id(), p);
         switch (target) {
             case "APPROVED" -> {
                 // RN-PAG-16 (issue 104, D8): o banco deu razão à academia; a contestação acaba e nada mais muda.
@@ -146,13 +159,18 @@ public class PaymentConfirmations {
                     // Dinheiro que chega num link já aprovado não muda a tentativa: vira duplicidade na baixa.
                     if (!"APPROVED".equals(a.status())) move(a, "APPROVED", p);
                     settle(org, a, p, after);
+                    if (refunded > 0) refunds.reflect(org, a.id(), p.id(), refunded);
                 }
             }
-            // D11 da issue 96: estorno feito no provedor, fora do sistema, não mexe na cobrança, mas avisa na hora.
+            // RN-PAG-14: estorno total feito no provedor: a cobrança fica Estornada, sem alerta de divergência.
             case "REFUNDED" -> {
                 if (known == null) return Result.APPLIED;
-                move(a, "REFUNDED", p);
-                alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor mudou para REFUNDED; a cobrança continua paga");
+                refunds.reflect(org, a.id(), p.id(), refunded);
+                // A tentativa só muda se o devolvido é o pagamento que a aprovou (um segundo pagamento devolvido não a desfaz).
+                if (jdbc.sql("select count(*) > 0 from payment_attempt where id = :a and provider_response ->> 'id' = :p").param("a", a.id()).param("p", p.id())
+                        .query(Boolean.class).single()) {
+                    move(a, "REFUNDED", p);
+                }
             }
             // RN-PAG-16 (D8): contestação aberta: alerta e aviso no sino; a cobrança continua paga até o banco decidir.
             case "DISPUTED" -> {
@@ -174,15 +192,6 @@ public class PaymentConfirmations {
             default -> { }
         }
         return "PENDING".equals(target) && known == null ? Result.IGNORED : Result.APPLIED;
-    }
-
-    private void save(UUID org, Attempt a, PaymentCharge p) {
-        jdbc.sql("insert into provider_payment (provider_payment_id, reference, organization_id, unit_id, method, status, amount_cents, refunded_cents, boleto_due_on, "
-                + "boleto_url, created_at, updated_at) values (:p, :ref, :org, :unit, :method, :status, :amount, :refunded, :due, :url, :now, :now) "
-                + "on conflict (provider_payment_id) do update set status = excluded.status, refunded_cents = excluded.refunded_cents, updated_at = excluded.updated_at")
-                .param("p", p.id()).param("ref", a.id()).param("org", org).param("unit", a.unitId()).param("method", p.method().name()).param("status", p.status().name())
-                .param("amount", p.amountCents()).param("refunded", p.refundedCents()).param("due", p.boletoDueOn(), java.sql.Types.DATE)
-                .param("url", p.boletoUrl(), java.sql.Types.VARCHAR).param("now", OffsetDateTime.now(clock)).update();
     }
 
     /** A situação da tentativa acompanha o dinheiro que entrou por ela; o meio é o do pagamento que a mudou. */

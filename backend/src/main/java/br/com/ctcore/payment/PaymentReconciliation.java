@@ -30,9 +30,11 @@ public class PaymentReconciliation {
     private final PaymentConfirmations confirmations;
     private final PaymentGateway gateway;
     private final Clock clock;
+    private final List<PaymentOwner> owners;
 
     public PaymentReconciliation(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, PaymentConfirmations confirmations,
-            PaymentGateway gateway, Clock clock) {
+            PaymentGateway gateway, Clock clock, List<PaymentOwner> owners) {
+        this.owners = owners;
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.confirmations = confirmations;
@@ -56,6 +58,15 @@ public class PaymentReconciliation {
         // Boleto aberto é consultado em qualquer idade: ele confirma dias depois.
         run("(a.status = 'CREATED' and a.created_at >= cast(:now as timestamptz) - interval '7 days') or (a.status in ('CREATED', 'CANCELED') "
                 + "and exists (select 1 from provider_payment pp where pp.reference = a.id and pp.status = 'PENDING' and pp.boleto_due_on is not null))");
+        // Fatura da assinatura e primeira fatura do cadastro (issue 1005).
+        if (!gateway.isEnabled()) return;
+        for (PaymentOwner owner : owners) {
+            try {
+                owner.reconcile();
+            } catch (RuntimeException e) {
+                LOG.error("payment reconciliation failed kind={} cause={}", owner.kind(), e.getClass().getSimpleName());
+            }
+        }
     }
 
     public void runNightly() {

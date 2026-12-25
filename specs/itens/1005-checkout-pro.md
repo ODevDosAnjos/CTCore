@@ -2,7 +2,7 @@
 
 Origem: issue #1005 (decisão do dono de 19/12/2026). Branch: `item/1005-checkout-pro`.
 
-Tempos: especificar 4 · construir 44
+Tempos: especificar 4 · construir 100
 
 <!-- Fase 2: especificação. Escrita por `especificar`, que grava só as seções 1 a 6. -->
 
@@ -153,8 +153,8 @@ Etapa 1: porta, dados e mensalidade no servidor
 
 Etapa 2: estorno, assinatura e cadastro no servidor
 
-- [ ] T3: reflexo do estorno e da contestação do provedor; 409 no estorno online — cobre CA14 a CA16 — prova: IT `ProviderRefundIT` (a criar), `ChargeRefundIT,PaymentDisputeIT`
-- [ ] T4: fatura da assinatura e primeira fatura pelo link (`invoice_attempt`, `signup_charge`, aviso, conciliação, boleto, duplicidade no painel, tarefas diárias sem cartão) e OpenAPI — cobre CA7, CA8, CA10 a CA13, CA20 — prova: IT `InvoiceCheckoutIT,SignupCheckoutIT` (a criar), `Subscription*IT,Signup*IT`
+- [x] T3: reflexo do estorno e da contestação do provedor; 409 no estorno online — cobre CA14 a CA16 — prova: IT `ProviderRefundIT` (a criar), `ChargeRefundIT,PaymentDisputeIT`
+- [x] T4: fatura da assinatura e primeira fatura pelo link (`invoice_attempt`, `signup_charge`, aviso, conciliação, boleto, duplicidade no painel, tarefas diárias sem cartão) e OpenAPI — cobre CA7, CA8, CA10 a CA13, CA20 — prova: IT `InvoiceCheckoutIT,SignupCheckoutIT` (a criar), `Subscription*IT,Signup*IT`
 
 Etapa 3: simulador
 
@@ -191,7 +191,7 @@ Etapa 5: remoção, documentos e jornada
 
 ## Construção
 
-Etapa 1 feita (T1 e T2). Falta: Etapas 2 a 5 (T3 a T11). Contagem até aqui: 39 arquivos contáveis.
+Etapas 1 e 2 feitas (T1 a T4). Falta: Etapas 3 a 5 (T5 a T11). Contagem até aqui: 62 arquivos contáveis.
 
 - T1 — arquivos: `integration/{PaymentGateway,PaymentCharge,PaymentMethod,IntegrationConfig}.java`, `integration/simulated/SimulatedPaymentGateway.java`, `payment/ReceiptPdf.java`, `V125__checkout_pro.sql` — prova: `mvnw verify -Dtest=SimulatedPaymentGatewayTest,... -Dit.test=CheckoutMigrationIT` → passou.
 - T2 — arquivos: `payment/{PaymentAttempts,PaymentConfirmations,PaymentNotices,PaymentReconciliation,PortalPayments,PortalPaymentController,Refunds}.java`, `student/PortalFinance.java`, `docs/openapi.yaml`, ITs de `payment`, `billing/ChargeRefundIT` e `student/{BlockBase,SituationBase,OverdueFlowIT,ReactivationIT}`, novos `CheckoutFlowIT` e `CheckoutBoletoIT` — prova: `-Dit.test=Payment*IT,PortalPayment*IT,Checkout*IT,ChargeRefundIT,...` → 152 testes, 8 falhas (2 do item: restrição do meio sem `MP_BALANCE` e verificação do mock; o resto, conexão JDBC esgotada e uma asserção de log), corrigidas; as classes que falharam e `SeedDataIT` passaram na nova execução, e a última (`PaymentConfirmationsIT,PaymentReconciliationIT,CheckoutFlowIT,CheckoutBoletoIT,PaymentCasesIT` mais contrato e simulador) → BUILD SUCCESS.
@@ -205,3 +205,20 @@ Desvios:
 - `provider_payment.duplicate`, `payment_reference_owner` para fatura e cadastro, `invoice_attempt`, `signup_charge` e a origem `PROVIDER` do estorno entram nas etapas 2 e seguintes, na mesma V125.
 - O caminho antigo (`createCharge`, `pixCode`, `saveCard`, `refund` com chave) segue para assinatura, cadastro e estorno até a etapa 2.
 
+### Etapa 2
+
+- T3 — arquivos: `payment/{Refunds,PaymentConfirmations,ProviderPayments}.java`, `billing/ChargeActions.java`, `V125__checkout_pro.sql`, `ChargeRefundIT`, `PaymentConfirmationsIT`, `PaymentReconciliationIT`, novo `ProviderRefundIT` — prova: `-Dit.test=br/com/ctcore/payment/*IT,ChargeRefundIT,...` (inclui `PaymentDisputeIT`) → 322 testes, 6 falhas (3 da consulta de recibo/chave do `ProviderRefundIT`, 2 do `PlatformCouponsIT`, que ainda pagava pelo formato antigo, 1 de conexão JDBC); as classes que falharam, nova execução → 18 de 18.
+- T4 — arquivos: `payment/{PaymentOwner,ProviderPayments,PaymentNotices,PaymentReconciliation,PaymentAttempts}.java`, `subscription/{InvoicePayments,SubscriptionController,SubscriptionDailyJob,SubscriptionSettings,Subscriptions}.java`, `signup/{SignupFirstInvoice,SignupActivation,SignupDailyJob}.java`, `V125`, `docs/openapi.yaml`, ITs de `subscription`, `signup` e `identity/PlatformCouponsIT`, novos `InvoiceCheckoutIT` e `SignupCheckoutIT` — prova: `-Dit.test=br/com/ctcore/subscription/*IT,br/com/ctcore/signup/*IT` → 92 testes, 1 falha (asserção do teste novo), corrigida e reprovada na execução acima; `PaymentSchemaIT` (isolamento do `provider_payment` sem organização) → 3 de 3.
+
+Testes do item: acima; `OpenApiContractTest,ContractRoutesTest` → 7 de 7; `SimulatedPaymentGatewayTest` → 12 de 12; `npm run lint` e `npm run typecheck` → passaram; `npx vitest run src/mocks/subscription src/mocks/signup src/mocks/billing` → 21 passam, 3 falham (ver Desvios).
+Desvios:
+- Mais 3 testes de contrato do MSW ficam vermelhos até a T7 (`subscription.msw.test.ts` 2, `signup.msw.test.ts` 1), além dos 4 da Etapa 1: o OpenAPI já é o novo.
+- Fatura e primeira fatura aceitam os cinco meios; a página decide.
+- Valor pago diferente do esperado em fatura ou cadastro é marcado como duplicado (alerta no painel).
+- Falha do aviso de fatura ou cadastro não grava aviso `FAILED`; o provedor repete e a conciliação cobre.
+- O "hoje" do boleto de fatura e cadastro usa o fuso de Brasília (o cadastro não tem unidade).
+- O cadastro fica `PENDING` também enquanto há link em aberto.
+- O estorno no ctcore não chama mais o provedor (`Refunds` sem a porta).
+- O caminho antigo da porta (`createCharge`, `saveCard`, `refund` com chave, `pixCode`) e as colunas de cartão saem na T9.
+
+Pendências: o seletor `br/com/ctcore/<pacote>/*IT` foi usado para rodar os ITs dos pacotes tocados; os demais ITs do back-end ficam para o CI.

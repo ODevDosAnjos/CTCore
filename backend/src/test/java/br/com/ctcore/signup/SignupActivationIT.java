@@ -22,7 +22,7 @@ class SignupActivationIT extends SignupBase {
     void accounts() throws Exception {
         admin.update("insert into account (email, name, password_hash, status) values ('maria@exemplo.test', 'Maria Antiga', 'hash-antigo', 'ACTIVE')");
         UUID id = confirmedSignup(null);
-        assertThat(read(pay(id, "k", payBody("CREDIT_CARD", cardOk()))).path("status").asText()).isEqualTo("PAID");
+        paidByCard(id, "k");
         assertThat(count("account")).isEqualTo(1);
         assertThat(admin.queryForObject("select password_hash from account", String.class)).isEqualTo("hash-antigo");
         assertThat(count("account_link")).isEqualTo(1);
@@ -31,7 +31,7 @@ class SignupActivationIT extends SignupBase {
         UUID fresh = confirmedSignup(null);
         String hash = admin.queryForObject("select password_hash from signup where id = ?", String.class, fresh);
         assertThat(hash).isNotBlank();
-        pay(fresh, "k", payBody("CREDIT_CARD", cardOk()));
+        paidByCard(fresh, "k");
         var account = admin.queryForMap("select status, password_hash from account");
         assertThat(account).containsEntry("status", "ACTIVE").containsEntry("password_hash", hash);
         assertThat(admin.queryForObject("select password_hash from signup", String.class)).isNull();
@@ -43,7 +43,7 @@ class SignupActivationIT extends SignupBase {
     void couponUse() throws Exception {
         coupon("PROMO", "PERCENT", 20, null, 1, true);
         UUID id = confirmedSignup("PROMO");
-        pay(id, "k", payBody("CREDIT_CARD", cardOk()));
+        paidByCard(id, "k");
         assertThat(admin.queryForObject("select cycles_used from subscription_discount where source = 'COUPON'", Integer.class)).isEqualTo(1);
         assertThat(admin.queryForObject("select discount_cents from subscription_invoice", Long.class)).isEqualTo(3000);
         assertThat(admin.queryForObject("select reason from coupon_check('PROMO', '52998224725', current_date)", String.class)).isEqualTo("EXHAUSTED");
@@ -73,7 +73,7 @@ class SignupActivationIT extends SignupBase {
         UUID other = UUID.randomUUID();
         admin.update("insert into organization (id, name) values (?, 'Outra')", other);
         long before = admin.queryForObject("select (select count(*) from unit where organization_id = ?) + (select count(*) from account_link where organization_id = ?)", Long.class, other, other);
-        pay(confirmedSignup(null), "k", payBody("CREDIT_CARD", cardOk()));
+        paidByCard(confirmedSignup(null), "k");
         UUID created = admin.queryForObject("select id from organization where id <> ?", UUID.class, other);
         assertThat(admin.queryForObject("select (select count(*) from unit where organization_id = ?) + (select count(*) from account_link where organization_id = ?)", Long.class, other, other))
                 .isEqualTo(before);
