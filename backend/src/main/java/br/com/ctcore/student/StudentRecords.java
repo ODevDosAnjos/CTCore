@@ -152,8 +152,8 @@ public class StudentRecords {
                 .query(String.class).optional().orElse(null);
     }
 
-    /** Eventos internos (rascunho da matrícula): ficam na auditoria e não aparecem no histórico da ficha. */
-    static final List<String> INTERNAL_ACTIONS = List.of("student.enrollment_draft_saved", "student.enrollment_draft_discarded");
+    /** Eventos internos (rascunho da matrícula e limpeza de arquivos pelo sistema): ficam na auditoria e não aparecem no histórico da ficha. */
+    static final List<String> INTERNAL_ACTIONS = List.of("student.enrollment_draft_saved", "student.enrollment_draft_discarded", "student.origin_proof_purged", "student.enrollment_draft_purged");
 
     /** R5: ações auditadas do aluno, da mais recente para a mais antiga, sem os valores antes e depois. */
     public PageResponse<HistoryEntry> history(AccountPrincipal who, UUID id, PageRequest page) {

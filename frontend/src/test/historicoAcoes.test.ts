@@ -23,7 +23,7 @@ describe("histórico do aluno: toda ação gravada tem texto (R9)", () => {
   });
 
   it("a lista de internos é a do servidor e não tem texto na tela", () => {
-    expect(internal).toEqual(["student.enrollment_draft_saved", "student.enrollment_draft_discarded"]);
+    expect(internal).toEqual(["student.enrollment_draft_saved", "student.enrollment_draft_discarded", "student.origin_proof_purged", "student.enrollment_draft_purged"]);
     for (const a of internal) expect(texts[a.replaceAll(".", "_")], `${a} é interna: sem texto`).toBeUndefined();
   });
 
