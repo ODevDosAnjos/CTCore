@@ -1,5 +1,6 @@
 package br.com.ctcore.payment;
 
+import static org.mockito.ArgumentMatchers.eq;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
@@ -44,7 +45,7 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         adminJdbc().update("update payment_attempt set status = 'EXPIRED' where id = ?", resolved.id());
         var other = connected();
         var disconnected = attempt(other, "2026-12-08T10:00:00Z");
-        adminJdbc().update("update unit_settings set payment_account_reference = null where unit_id = ?", other.unitId());
+        br.com.ctcore.db.AccountFixtures.lose(other.unitId(), "DISCONNECTED");
         sim().approve(missed.providerId());
         sim().approve(old.providerId());
 
@@ -54,10 +55,10 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         assertThat(attemptStatus(missed.id())).isEqualTo("APPROVED");
         assertThat(attemptStatus(old.id())).isEqualTo("CREATED");
         assertThat(count("select count(*) from payment")).isEqualTo(1);
-        verify(gateway, times(1)).paymentsOf(missed.id().toString());
-        verify(gateway, never()).paymentsOf(old.id().toString());
-        verify(gateway, never()).paymentsOf(resolved.id().toString());
-        verify(gateway, never()).paymentsOf(disconnected.id().toString());
+        verify(gateway, times(1)).paymentsOf(any(), eq(missed.id().toString()));
+        verify(gateway, never()).paymentsOf(any(), eq(old.id().toString()));
+        verify(gateway, never()).paymentsOf(any(), eq(resolved.id().toString()));
+        verify(gateway, never()).paymentsOf(any(), eq(disconnected.id().toString()));
     }
 
     @Test
@@ -67,7 +68,7 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         doReturn(false).when(gateway).isEnabled();
         reconciliation.runHourly();
         reconciliation.runNightly();
-        verify(gateway, never()).paymentsOf(any());
+        verify(gateway, never()).paymentsOf(any(), any());
     }
 
     @Test
@@ -77,7 +78,7 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
         var broken = attempt(t, "2026-12-07T10:00:00Z");
         var fine = attempt(t, "2026-12-07T11:00:00Z");
         sim().approve(fine.providerId());
-        doThrow(new IllegalStateException("Maria 4111111111111111")).when(gateway).paymentsOf(broken.id().toString());
+        doThrow(new IllegalStateException("Maria 4111111111111111")).when(gateway).paymentsOf(any(), eq(broken.id().toString()));
 
         reconciliation.runHourly();
 
@@ -101,10 +102,10 @@ class PaymentReconciliationIT extends PaymentOnlineBase {
 
         reconciliation.nightly();
 
-        verify(gateway).paymentsOf(lateYesterday.id().toString());
-        verify(gateway).paymentsOf(approvedYesterday.id().toString());
-        verify(gateway, never()).paymentsOf(dayBefore.id().toString());
-        verify(gateway, never()).paymentsOf(today.id().toString());
+        verify(gateway).paymentsOf(any(), eq(lateYesterday.id().toString()));
+        verify(gateway).paymentsOf(any(), eq(approvedYesterday.id().toString()));
+        verify(gateway, never()).paymentsOf(any(), eq(dayBefore.id().toString()));
+        verify(gateway, never()).paymentsOf(any(), eq(today.id().toString()));
         assertThat(count("select count(*) from payment_alert")).isZero();
     }
 

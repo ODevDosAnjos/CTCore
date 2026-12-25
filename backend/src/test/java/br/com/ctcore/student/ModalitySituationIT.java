@@ -117,7 +117,7 @@ class ModalitySituationIT extends SituationBase {
         Setup a = setup(t, s, 0);
         var coord = coordinator(t);
         String path = "/students/" + s + "/enrollment";
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-teste' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-teste");
 
         charge(t, s, a.row(), TODAY.plusDays(3));
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, description, due_on, plan_cents, amount_cents, status) "
@@ -145,9 +145,9 @@ class ModalitySituationIT extends SituationBase {
         assertThat(modality(fetch(coord, path), a.row()).get("blocksOn").isNull()).isTrue();
         adminJdbc().update("update payment_duplicate set status = 'SETTLED'");
 
-        adminJdbc().update("update unit_settings set payment_account_reference = null where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.forget(t.unitId());
         assertThat(modality(fetch(coord, path), a.row()).get("blocksOn").isNull()).isTrue();
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-teste' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-teste");
         status(a.row(), "BLOCKED_OVERDUE");
         assertThat(modality(fetch(coord, path), a.row()).get("blocksOn").isNull()).isTrue();
 

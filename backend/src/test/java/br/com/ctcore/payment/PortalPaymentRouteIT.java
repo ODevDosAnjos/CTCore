@@ -94,7 +94,7 @@ class PortalPaymentRouteIT extends PortalPaymentBase {
     @DisplayName("CA7: com o termo pendente, as quatro rotas recusam com TERM_PENDING e nenhuma tentativa nova é gravada")
     void termPending() throws Exception {
         Tenant t = tenant();
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "acct-test");
         UUID acc = account("adulto@portal.example");
         UUID student = enrolledAdult(t, "Aluno Adulto", acc);
         accepted(t, student, acc);

@@ -98,7 +98,7 @@ export function ManagementShell() {
           switchLink={many}
           notice={<><SubscriptionBanner /><PlatformNoticeBanner /></>}
           // issue 954: o aviso só vale no Início e no Financeiro e só para quem reconecta (escrita em Configurações da unidade, a mesma que o servidor exige).
-          banners={allowed && showsConnectionNotice(route) && permissions.UNIT_SETTINGS === "FULL" ? <PaymentBanners /> : undefined}
+          banners={allowed && showsConnectionNotice(route) && permissions.UNIT_SETTINGS === "FULL" ? <PaymentBanners coordinator={link?.role === "COORDINATOR"} /> : undefined}
           search={<GlobalSearch />}
           bell={<BellButton />}
           userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} switchLink={many} newsLink hasNews={hasUnseen(newsContent, account?.newsSeenUntil)} {...photo} />}

@@ -22,7 +22,7 @@ class BlockWarningIT extends ReminderBase {
 
     /** Mensalidade vencida em 2026-09-10 (bloqueio em 2026-10-10) de unidade com conta conectada. */
     private UUID monthly(Tenant t, UUID student) {
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-sintetica' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
         UUID c = charge(t, student, "2026-09-10", "OPEN");
         adminJdbc().update("update charge set type = 'MONTHLY' where id = ?", c);
         return c;
@@ -72,14 +72,14 @@ class BlockWarningIT extends ReminderBase {
         UUID s = adult(t, "rem-fora@example.com");
         UUID oneOff = charge(t, s, "2026-09-10", "OPEN"), fee = charge(t, s, "2026-09-10", "OPEN");
         adminJdbc().update("update charge set type = 'ENROLLMENT_FEE' where id = ?", fee);
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-sintetica' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
         assertThat(job().runOnce()).isZero();
         assertThat(history(oneOff)).isEmpty();
         assertThat(history(fee)).isEmpty();
 
         UUID disconnected = charge(t, s, "2026-09-10", "OPEN");
         adminJdbc().update("update charge set type = 'MONTHLY' where id = ?", disconnected);
-        adminJdbc().update("update unit_settings set payment_account_reference = null where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.forget(t.unitId());
         assertThat(job().runOnce()).isZero();
         assertThat(history(disconnected)).isEmpty();
         assertThat(sms()).isZero();

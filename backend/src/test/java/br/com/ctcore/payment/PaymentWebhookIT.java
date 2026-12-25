@@ -64,7 +64,7 @@ class PaymentWebhookIT extends PaymentOnlineBase {
         UUID c = charge(t, "Maria Souza", 10000, "OPEN");
         var attempt = start(t, "PIX", c);
         sim().approve(attempt.providerId());
-        doThrow(new IllegalStateException("provider down 4111111111111111")).when(gateway).paymentsOf(attempt.id().toString());
+        doThrow(new IllegalStateException("provider down 4111111111111111")).when(gateway).paymentsOf(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(attempt.id().toString()));
         assertThat(post("{\"id\":\"" + attempt.providerId() + "\"}").getStatus()).isEqualTo(500);
         assertThat(post("{\"id\":\"" + attempt.providerId() + "\"}").getStatus()).isEqualTo(500);
         assertThat(adminJdbc().queryForList("select result from payment_notice where provider_id = ?", String.class, attempt.providerId())).containsExactly("FAILED", "FAILED");

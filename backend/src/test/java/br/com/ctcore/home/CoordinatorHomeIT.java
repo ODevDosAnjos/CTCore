@@ -169,7 +169,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     void attentionCounts() {
         var t = tenant();
         adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta");
         UUID s = student(t, t.unitId(), "Ana");
         enroll(t, s, t.unitId(), "ACTIVE", 0);
         charge(t, t.unitId(), s, "2026-10-15", 100, "OPEN", null);

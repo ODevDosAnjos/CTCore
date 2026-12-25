@@ -72,10 +72,10 @@ class PortalPaymentsIT extends PortalPaymentBase {
     void offline() throws Exception {
         Fx f = family("resp@portal.example");
         String q = ids(f.a());
-        adminJdbc().update("update unit_settings set payment_account_reference = null where unit_id = ?", f.t().unitId());
+        br.com.ctcore.db.AccountFixtures.forget(f.t().unitId());
         assertOffline(f, q, 422, "PAYMENT_ACCOUNT_NOT_CONNECTED");
 
-        adminJdbc().update("update unit_settings set payment_account_reference = 'acct-test' where unit_id = ?", f.t().unitId());
+        br.com.ctcore.db.AccountFixtures.connect(f.t().unitId(), "acct-test");
         Mockito.doReturn(false).when(gateway).isEnabled();
         assertOffline(f, q, 503, "PAYMENT_UNAVAILABLE");
         Mockito.reset(gateway);

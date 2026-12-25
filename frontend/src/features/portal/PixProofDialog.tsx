@@ -101,7 +101,7 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
       {state.status === "notPayable" && <EmptyState title={t("pixProof.notPayableTitle")} text={t("pixProof.notPayableText")} />}
       {data && (
         <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4">
-          {!narrow && <Banner tone="warn">{t("pixProof.offline", { unit: data.unit })}</Banner>}
+          {!narrow && data.onlineUsed !== false && <Banner tone="warn">{t("pixProof.offline", { unit: data.unit })}</Banner>}
           {formError && (
             <p role="alert" className="text-sm text-danger-foreground">
               {formError}

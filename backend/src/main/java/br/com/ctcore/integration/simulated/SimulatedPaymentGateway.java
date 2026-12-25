@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -31,6 +32,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     /** O link da página simulada. */
     private static final class Link {
         String id;
+        UUID accountId;
         String reference;
         long amountCents;
         Set<PaymentMethod> methods;
@@ -51,7 +53,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public synchronized Checkout createCheckout(String reference, long amountCents, Set<PaymentMethod> methods, Instant expiresAt) {
+    public synchronized Checkout createCheckout(Account account, String reference, long amountCents, Set<PaymentMethod> methods, Instant expiresAt) {
         if (reference == null || reference.isBlank()) throw new IllegalArgumentException("reference is required");
         if (amountCents <= 0) throw new IllegalArgumentException("amountCents must be positive");
         if (methods == null || methods.isEmpty()) throw new IllegalArgumentException("methods are required");
@@ -59,12 +61,15 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         if (link == null) {
             link = new Link();
             link.id = UUID.randomUUID().toString();
+            link.accountId = account.id();
             link.reference = reference;
             link.amountCents = amountCents;
             link.methods = Set.copyOf(methods);
             link.expiresAt = expiresAt;
             linkById.put(link.id, link);
             linkByReference.put(reference, link);
+        } else if (!link.accountId.equals(account.id())) {
+            throw new IllegalArgumentException("reference reused in another account");
         } else if (link.amountCents != amountCents) {
             throw new IllegalArgumentException("reference reused with another amount");
         }
@@ -72,16 +77,23 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public synchronized void cancelCheckout(String checkoutId) {
-        link(checkoutId).canceled = true;
+    public synchronized void cancelCheckout(Account account, String checkoutId) {
+        Link link = link(checkoutId);
+        if (!link.accountId.equals(account.id())) throw new NoSuchElementException("checkout not found");
+        link.canceled = true;
     }
 
     /** O link como a página simulada o mostra. */
-    public record CheckoutState(String reference, long amountCents, Set<PaymentMethod> methods, boolean open) {}
+    public record CheckoutState(UUID accountId, String reference, long amountCents, Set<PaymentMethod> methods, boolean open) {}
 
     public synchronized CheckoutState checkout(String checkoutId) {
         Link link = link(checkoutId);
-        return new CheckoutState(link.reference, link.amountCents, link.methods, !link.canceled && (link.expiresAt == null || clock.instant().isBefore(link.expiresAt)));
+        return new CheckoutState(link.accountId, link.reference, link.amountCents, link.methods, !link.canceled && (link.expiresAt == null || clock.instant().isBefore(link.expiresAt)));
+    }
+
+    /** A conta do link em que o pagamento foi feito: o que o provedor real põe no endereço do aviso. Vazio se não há o pagamento. */
+    public synchronized Optional<UUID> accountOf(String paymentId) {
+        return Optional.ofNullable(byId.get(paymentId)).map(c -> linkByReference.get(c.reference()).accountId);
     }
 
     /** Os meios que o link oferece (conferência dos testes e da página do simulador). */
@@ -109,6 +121,12 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     }
 
     @Override
+    public synchronized List<PaymentCharge> paymentsOf(Account account, String reference) {
+        Link link = linkByReference.get(reference);
+        return link != null && link.accountId.equals(account.id()) ? paymentsOf(reference) : List.of();
+    }
+
+    /** Controle do lado do provedor (página simulada e testes), sem conta. */
     public synchronized List<PaymentCharge> paymentsOf(String reference) {
         return paymentIdsByReference.getOrDefault(reference, List.of()).stream().map(byId::get).toList();
     }
@@ -169,13 +187,17 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     public synchronized PaymentCharge resendNotice(String id) { return get(id); }
 
     @Override
-    public String connectAccount(UUID unitId) {
-        if (unitId == null) throw new IllegalArgumentException("unitId is required");
+    public String connectAccount(UUID accountId) {
+        if (accountId == null) throw new IllegalArgumentException("accountId is required");
         return "sim-account-" + UUID.randomUUID();
     }
 
     @Override
-    public synchronized PaymentCharge consult(String id) { return get(id); }
+    public synchronized PaymentCharge consult(Account account, String id) {
+        PaymentCharge c = get(id);
+        if (!linkByReference.get(c.reference()).accountId.equals(account.id())) throw new NoSuchElementException("charge not found");
+        return c;
+    }
 
     private synchronized PaymentCharge move(String id, PaymentStatus from, PaymentStatus to) {
         PaymentCharge c = get(id);

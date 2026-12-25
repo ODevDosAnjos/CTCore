@@ -54,18 +54,19 @@ class UnitSettingsIT extends UnitBase {
         assertThat(unit.path("coverPhoto").isNull()).isTrue();
         var s = unit.path("settings");
         assertThat(fieldNames(s)).containsExactlyInAnyOrder("dueDay", "enrollmentFeeEnabled", "enrollmentFeeCents", "pixKey",
-                "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit", "portalRequests", "paymentAccountAt", "paymentAccountBy", "onlineMethods", "pixKeyFallbackEnabled");
+                "paymentAccount", "reminders", "teacherPermissions", "directoryEnabled", "trialLinkEnabled", "selfRegistrationLinkEnabled", "remindersEnabled", "remindersHour", "trialLimit", "portalRequests", "paymentAccountAt", "paymentAccountBy", "onlineMethods", "pixKeyFallbackEnabled",
+                "paymentChoice", "paymentAccountId", "paymentAccountName");
         assertThat(s.path("portalRequests")).isEqualTo(json.readTree("{\"classChange\":true,\"newModality\":true,\"planChange\":true}"));
         assertThat(s.path("dueDay").asInt()).isEqualTo(10);
         assertThat(s.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
         assertThat(fieldNames(s.path("teacherPermissions"))).containsExactlyInAnyOrder("agendaEdit", "studentContacts", "trialClasses", "studentRecord");
         assertThat(s.path("paymentAccount").asText()).isEqualTo("NOT_CONNECTED");
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-secreta-123' where unit_id = ?", a.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(a.unitId(), "conta-secreta-123");
         var response = call(read(a.unitId()), coordinator(a)).getResponse();
         assertThat(body(response).path("settings").path("paymentAccount").asText()).isEqualTo("CONNECTED");
         assertThat(response.getContentAsString()).doesNotContain("conta-secreta-123");
         assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200);
-        assertThat(adminJdbc().queryForObject("select payment_account_reference from unit_settings where unit_id = ?", String.class, a.unitId()))
+        assertThat(adminJdbc().queryForObject("select reference from payment_account where id = (select payment_account_id from unit_settings where unit_id = ?)", String.class, a.unitId()))
                 .isEqualTo("conta-secreta-123");
     }
 

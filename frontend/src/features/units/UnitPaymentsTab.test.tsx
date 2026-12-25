@@ -2,12 +2,14 @@ import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import type { UnitAccount } from "./UnitPaymentAccountCard";
 import { UnitPaymentsTab } from "./UnitPaymentsTab";
 import type { TabProps } from "./unitDraft";
 import { renderTab, unitFixture } from "./unitTabKit";
 
-const stub = { at: null, by: null, connect: async () => {}, disconnect: async () => {} };
-const tab = (connected: boolean) => (p: TabProps) => <UnitPaymentsTab {...p} connection={{ ...stub, status: connected ? "CONNECTED" : "NOT_CONNECTED" }} />;
+const stub = { choice: "DEFAULT" as const, accountId: null, name: null, at: null, by: null, assign: async () => {} };
+// Como Administrador (só leitura): a escolha da conta tem teste próprio em UnitPaymentAccountCard.
+const tab = (connected: boolean, status: UnitAccount["status"] = connected ? "CONNECTED" : "NOT_CONNECTED") => (p: TabProps) => <UnitPaymentsTab {...p} coordinator={false} account={{ ...stub, status }} />;
 
 describe("UnitPaymentsTab (R4)", () => {
   it("#748 CA2: vencimento e taxa de matrícula ficam no último cartão, depois da chave Pix; o valor só é editável com a taxa ligada", async () => {
@@ -36,22 +38,26 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(taxa).toHaveValue("R$ 1.000.000,00");
   });
 
-  it("CA9: nunca conectado mostra Desconectado, Conectar e as quatro consequências", () => {
+  it("CA9: nunca conectado mostra Desconectado e as quatro consequências", () => {
     renderTab(tab(false));
     expect(screen.getByText("Desconectado")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Conectar" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Desconectar" })).not.toBeInTheDocument();
     const effects = screen.getByRole("heading", { name: "Enquanto Estiver Desconectado" }).closest("section")!;
     expect(effects.querySelectorAll("li")).toHaveLength(4);
     expect(effects).toHaveTextContent("Ninguém desta unidade é bloqueado por atraso.");
   });
 
-  it("CA9: conectado mostra Conectado, Reconectar e Desconectar e nenhum cartão de consequências", () => {
+  it("CA9: conectado mostra Conectado e nenhum cartão de consequências", () => {
     renderTab(tab(true));
     expect(screen.getByText("Conectado")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reconectar" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Desconectar" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Enquanto Estiver Desconectado" })).not.toBeInTheDocument();
+  });
+
+  it("CA3, CA9: sem pagamento online não há meios, chave 17a nem consequências; a chave Pix continua", () => {
+    renderTab(tab(false, "NOT_USED"));
+    expect(screen.getByText("Sem pagamento online")).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: /online|Aceitar Pix na Chave/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Pagamento Online|Enquanto Estiver/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Chave")).toBeInTheDocument();
   });
 
   it("issue 919 CA6: o cartão Pagamento Online só tem Meio e o interruptor, sem taxa, exemplo, linha do portal nem Outros Meios", () => {

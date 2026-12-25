@@ -91,6 +91,18 @@ class PlatformOrganizationDetailIT extends PlatformBase {
     }
 
     @Test
+    @DisplayName("Issue 1006: CA16: unidade sem pagamento online não conta na situação da organização e sai não conectada no detalhe")
+    void unitWithoutOnlinePayment() {
+        UUID o = org("Mista", "2026-12-10T12:00:00Z");
+        unit(o, "Alfa", "Niterói", true, "ref", null, null);
+        UUID b = unit(o, "Beta", "Rio", true, null, null, null);
+        admin.update("update unit_settings set payment_online_disabled = true where unit_id = ?", b);
+
+        assertThat(row("Mista").paymentAccount().state()).isEqualTo("CONNECTED");
+        assertThat(detail(o).units()).extracting(u -> u.paymentAccount().state()).containsExactly("CONNECTED", "NOT_CONNECTED");
+    }
+
+    @Test
     @DisplayName("RF-PNL-03: CA5: pessoas e vagas; pendente com 0, encerrado fora, Coordenador e Administrador uma vez com 0")
     void people() {
         UUID o = org("Pessoas", "2026-12-10T12:00:00Z");
