@@ -95,7 +95,7 @@ O workflow `CI` (`.github/workflows/ci.yml`) roda em todo PR para `dev` e `main`
 | Etapa | Roda quando | O que exige |
 | --- | --- | --- |
 | `backend` | `backend/` muda | `mvnw verify`: build, testes `*Test` e `*IT`, contrato OpenAPI, cobertura de linhas 80% (100% nos pacotes `billing`, `payment`, `subscription`, `deactivation`, `isolation`) |
-| `frontend` | `frontend/` muda | lint, tipos, build, Vitest com axe nos dois temas, cobertura de linhas 80% (100% em `src/features/{billing,charges,payments,subscription,deactivation}`) |
+| `frontend` | `frontend/` muda, ou um arquivo lido por teste do front: `backend/src/main/`, `backend/src/test/resources/permission-table.csv`, `infra/seed/`, `docs/especificacao/02-contas-e-acesso.md`, `docs/design/README.md` | lint, tipos, build, Vitest com axe nos dois temas, cobertura de linhas 80% (100% em `src/features/{billing,charges,payments,subscription,deactivation}`) |
 | `e2e` | `frontend/` muda | Playwright na imagem oficial `mcr.microsoft.com/playwright:v1.64.1-noble` (sem `playwright install`): a suíte completa (`e2e:full`), também nos PRs para a `dev`. Ao atualizar `@playwright/test`, a tag da imagem muda junto no `ci.yml`; um passo reprova se as versões divergirem |
 | `visual` | `frontend/` muda | teste visual (`npm run test:visual`) na mesma imagem do Playwright, em pt-BR, dividido em 2 partes; cada tela é comparada com a referência commitada em `frontend/visual/referencias` |
 | `image-backend` e `image-frontend` | a pasta muda | constroem as imagens (sem enviar), para o Dockerfile não quebrar sem ninguém ver |
