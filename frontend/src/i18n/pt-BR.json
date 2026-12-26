@@ -7389,6 +7389,13 @@
         "2": "Atualize a página e publique de novo."
       }
     },
+    "PLATFORM_TERMS_PENDING": {
+      "message": "Há uma versão nova dos documentos da plataforma. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a página para abrir o aceite dos documentos.",
+        "2": "Leia, aceite e tente de novo."
+      }
+    },
     "TERM_PENDING": {
       "message": "Aceite o termo de matrícula para continuar usando o portal.",
       "steps": {
