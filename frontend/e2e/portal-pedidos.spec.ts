@@ -83,7 +83,7 @@ test.describe("pedido desligado na unidade a 360 px", () => {
     await expect(page).toHaveURL(/\/portal\/termo$/);
     await page.getByLabel("Li e aceito o termo de matrícula").check();
     await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
-    await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
+    await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).press("Enter");
     await open(page, "/portal/pedidos");
     await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
 
@@ -127,7 +127,7 @@ test.describe("pedidos do portal a 360 px", () => {
       await expect(page).toHaveURL(/\/portal\/termo$/);
       await page.getByLabel("Li e aceito o termo de matrícula").check();
       await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
-      await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {}); // janela da modalidade nova (#493) cobre a página
+      await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).press("Enter"); // janela da modalidade nova (#493) cobre a página
       await open(page, "/portal/pedidos"); // sem link no Início (canvas, #493); a entrada na aba Pedidos é de outra issue
       await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
       await expect(page.getByText("Nenhum Pedido Ainda")).toBeVisible();

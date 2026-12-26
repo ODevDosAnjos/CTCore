@@ -99,6 +99,9 @@ export const casos: Caso[] = [
   { nome: "plataforma-catalogo-graduacao", rota: "/plataforma/catalogo", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Editar graduação de Jiu-Jitsu" }] }, // issue 139: graduação padrão
   { nome: "plataforma-equipe", rota: "/plataforma/equipe", perfil: "plataforma@exemplo.com" }, // issue 145 (RF-PNL-11): equipe da plataforma
   { nome: "plataforma-equipe-convidar", rota: "/plataforma/equipe", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Convidar" }] }, // issue 145: janela Convidar para a equipe
+  { nome: "plataforma-modelos", rota: "/plataforma/modelos", perfil: "plataforma@exemplo.com", fullPage: true }, // issue 141 (RF-PNL-07): modelos de termos e e-mails
+  { nome: "plataforma-modelos-editar", rota: "/plataforma/modelos", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Editar Termo de matrícula" }] }, // issue 141: janela de edição
+  { nome: "aceite-documentos", rota: "/aceite-documentos", perfil: ana, falha: { path: "/organization/platform-terms", status: 200, body: { items: [{ kind: "TERMS", version: 2, body: "Texto novo." }, { kind: "DPA", version: 2, body: "Texto novo." }] } } }, // issue 141: novo aceite do Coordenador
   { nome: "gestao-faixa-aviso", rota: "/", perfil: ana, faixaAviso: true }, // issue 142: faixa dos avisos da plataforma na gestão
   // Moldura da gestão (#417): menu, barra de cima, abas e menu de celular por perfil
   { nome: "moldura-coordenacao", rota: "/alunos", perfil: ana },

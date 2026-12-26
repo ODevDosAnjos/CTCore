@@ -5,6 +5,7 @@ import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
+import br.com.ctcore.documents.PlatformDocuments;
 import br.com.ctcore.identity.ScopedAudit;
 import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentGateway;
@@ -41,8 +42,6 @@ import org.springframework.stereotype.Component;
 @Component
 class SignupFirstInvoice implements PaymentOwner {
     private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
-    /** D5: version of the three texts the holder accepts; raise it when a text changes. */
-    static final int DOCUMENT_VERSION = 1;
     static final List<String> DOCUMENTS = List.of("TERMS", "DPA", "PRIVACY");
     private static final Logger LOG = LoggerFactory.getLogger(SignupFirstInvoice.class);
     private static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
@@ -51,7 +50,8 @@ class SignupFirstInvoice implements PaymentOwner {
     record Discount(String kind, long value, Integer cyclesTotal, long cents) {}
     /** {@code result}: o que a volta da página mostra (D5), nulo antes da primeira tentativa; {@code checkoutUrl}: o link que ainda vale. */
     record View(String state, long baseCents, Discount discount, long totalCents, List<Doc> documents, String result, String checkoutUrl, PortalFinance.Boleto boleto) {}
-    record PayRequest(Map<String, Boolean> accepted) {}
+    /** {@code versions}: a versão de cada documento que a tela mostrou (RF-PNL-07). */
+    record PayRequest(Map<String, Boolean> accepted, Map<String, Integer> versions) {}
     record Result(String status, String checkoutUrl) {}
 
     private record Row(boolean confirmed, UUID couponId, boolean activated) {}
@@ -73,9 +73,11 @@ class SignupFirstInvoice implements PaymentOwner {
     private final SignupActivation activation;
     private final ProviderPayments provider;
     private final ScopedAudit audit;
+    private final PlatformDocuments platformDocuments;
 
     SignupFirstInvoice(@org.springframework.context.annotation.Lazy JdbcClient jdbc, Clock clock, SignupRateLimit limit, Prices prices, PaymentGateway gateway,
-            SignupActivation activation, ProviderPayments provider, ScopedAudit audit) {
+            SignupActivation activation, ProviderPayments provider, ScopedAudit audit, PlatformDocuments platformDocuments) {
+        this.platformDocuments = platformDocuments;
         this.jdbc = jdbc;
         this.clock = clock;
         this.limit = limit;
@@ -126,8 +128,12 @@ class SignupFirstInvoice implements PaymentOwner {
                 open ? latest.checkoutUrl() : null, boleto);
     }
 
-    private static List<Doc> documents() {
-        return DOCUMENTS.stream().map(k -> new Doc(k, DOCUMENT_VERSION)).toList();
+    private List<Doc> documents() {
+        return DOCUMENTS.stream().map(k -> new Doc(k, version(k))).toList();
+    }
+
+    private int version(String kind) {
+        return platformDocuments.current(PlatformDocuments.Kind.valueOf(kind)).version();
     }
 
     Result pay(UUID id, PayRequest request, String key, String ip) {
@@ -138,6 +144,7 @@ class SignupFirstInvoice implements PaymentOwner {
         if (key == null || key.isBlank()) errors.add(new ApiError.Field("Idempotency-Key", "obrigatório"));
         for (String kind : DOCUMENTS) {
             if (request == null || request.accepted() == null || !Boolean.TRUE.equals(request.accepted().get(kind))) errors.add(new ApiError.Field("accepted." + kind, "obrigatório"));
+            if (request == null || request.versions() == null || request.versions().get(kind) == null) errors.add(new ApiError.Field("versions." + kind, "obrigatório"));
         }
         if (!errors.isEmpty()) throw new ApiStatusException(ErrorCode.VALIDATION_ERROR, errors);
         String idem = key.strip();
@@ -148,9 +155,13 @@ class SignupFirstInvoice implements PaymentOwner {
 
         Preview p = preview(row);
         if (p.totalCents() > 0 && !gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
+        // Uma versão publicada depois que a tela abriu: o aceite não vale para um texto que a pessoa não viu.
+        for (String kind : DOCUMENTS) {
+            if (request.versions().get(kind) != version(kind)) throw new ApiStatusException(ErrorCode.TERMS_VERSION_CONFLICT);
+        }
         for (String kind : DOCUMENTS) {
             jdbc.sql("insert into signup_acceptance (signup_id, kind, version, accepted_at, ip) values (:id, :k, :v, :now, :ip) on conflict (signup_id, kind, version) do nothing")
-                    .param("id", id).param("k", kind).param("v", DOCUMENT_VERSION).param("now", now()).param("ip", ip).update();
+                    .param("id", id).param("k", kind).param("v", request.versions().get(kind)).param("now", now()).param("ip", ip).update();
         }
         if (p.totalCents() == 0) { // P7: nothing to charge
             activation.activate(id, null, ip);

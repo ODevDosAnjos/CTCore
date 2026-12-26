@@ -11,6 +11,7 @@ import { platformActiveNotices, platformNotices, platformPublishedNotes, platfor
 import { platformCatalog, resetPlatformCatalog } from "./platformCatalog";
 import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
 import { platformPrices, resetPlatformPrices } from "./platformPrices";
+import { platformDocuments, platformTerms, publicDocument, resetPlatformDocuments } from "./platformDocuments";
 import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
@@ -275,6 +276,7 @@ export const resetMockSession = () => {
   resetPlatformNotices();
   resetPlatformCoupons();
   resetPlatformPrices();
+  resetPlatformDocuments();
   resetPlatformTeam();
   resetPlatformCatalog();
   resetSuggestions();
@@ -451,23 +453,29 @@ const auditRole = () => {
   const role = activeRole();
   return role === "COORDINATOR" || role === "ADMINISTRATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
 };
-function auditList(url: string) {
-  const denied = auditRole();
-  if (denied) return denied;
-  const p = new URL(url).searchParams;
+function auditFound(p: URLSearchParams) {
   const day = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-  const found = auditScope().rows.filter(
+  return auditScope().rows.filter(
     (e) =>
       (!p.get("actorId") || e.actorId === p.get("actorId")) &&
       (!p.get("unitId") || e.unit?.id === p.get("unitId")) &&
       (!p.get("area") || e.area === p.get("area")) &&
       (!p.get("from") || day(e.at) >= p.get("from")!) &&
       (!p.get("to") || day(e.at) <= p.get("to")!),
-  );
+  ).map((e) => ({ ...e, actorId: undefined }));
+}
+function auditList(url: string) {
+  const denied = auditRole();
+  if (denied) return denied;
+  const p = new URL(url).searchParams;
+  const found = auditFound(p);
   const page = Number(p.get("page") ?? 1);
   const size = Number(p.get("size") ?? 25);
-  const items = found.slice((page - 1) * size, page * size).map((e) => ({ ...e, actorId: undefined }));
-  return HttpResponse.json({ items, page, size, total: found.length });
+  return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length });
+}
+// RF-AUD-03 (issue 116): o filtro inteiro, sem página.
+function auditExport(url: string) {
+  return auditRole() ?? HttpResponse.json({ items: auditFound(new URL(url).searchParams) });
 }
 // RF-AUD-02: campo a campo dos registros acima; o 1 é uma mudança, o 2 tem motivo, o 3 não guarda valores e o 4 é de aluno anonimizado.
 const AUDIT_DETAILS: Record<number, { changes?: { field: string; before: unknown; after: unknown }[]; reasonCode?: string; reason?: string; anonymized?: boolean; target?: { type: string; id: string } }> = {
@@ -3188,6 +3196,7 @@ export const routes: Route[] = [
   { method: "get", path: "/emails", resolver: ({ request }) => emailHistory(request.url) },
   { method: "get", path: "/audit", resolver: ({ request }) => auditList(request.url) },
   { method: "get", path: "/audit/filters", resolver: () => auditFilters() },
+  { method: "get", path: "/audit/export", resolver: ({ request }) => auditExport(request.url) },
   { method: "get", path: "/audit/{id}", resolver: ({ params }) => auditDetail(String(params.id)) },
   {
     method: "get",
@@ -3407,7 +3416,10 @@ export const routes: Route[] = [
           account: { name: current.account.name, email: current.account.email, phone: current.account.phone ?? null, photo: null },
           links: current.links.map((l) => ({ organization: l.organizationName, role: l.role, status: "ACTIVE", startsOn: l.startsOn, endsOn: null, units: l.unitNames })),
           consents: {
-            termAcceptances: [{ organization, kind: "ENROLLMENT", event: "ACCEPTED", version: 1, at: "2026-01-10T12:00:00Z" }],
+            termAcceptances: [
+              { organization, kind: "ENROLLMENT", event: "ACCEPTED", version: 1, at: "2026-01-10T12:00:00Z" },
+              { organization, kind: "TERMS", event: "ACCEPTED", version: 2, at: "2026-10-05T12:00:00Z" },
+            ],
             modalityConfirmations: [],
             emailPreferences: [],
             teacherDirectory: [],
@@ -3707,6 +3719,40 @@ export const routes: Route[] = [
       const body = method === "get" ? {} : ((await request.json().catch(() => ({}))) as Record<string, unknown>);
       const r = platformTeam(role, method.toUpperCase(), params.id ? String(params.id) : null, body);
       return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
+    },
+  })),
+  // RF-PNL-07: modelos no painel, leitura pública e novo aceite do Coordenador (as regras estão em platformDocuments.ts).
+  ...(
+    [
+      ["get", "/platform/documents"],
+      ["get", "/platform/documents/{kind}"],
+      ["post", "/platform/documents/{kind}/versions"],
+    ] as const
+  ).map(([method, path]) => ({
+    method,
+    path,
+    resolver: async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+      const role = loggedIn ? (current as { platform?: { role: string } | null }).platform?.role : undefined;
+      const body = method === "post" ? ((await request.json().catch(() => ({}))) as Record<string, unknown>) : {};
+      const r = platformDocuments(role, method.toUpperCase(), params.kind ? String(params.kind) : null, body);
+      return HttpResponse.json(r.body as object, { status: r.status });
+    },
+  })),
+  {
+    method: "get",
+    path: "/public/documents/{kind}",
+    resolver: ({ params }: { params: Record<string, unknown> }) => {
+      const r = publicDocument(String(params.kind));
+      return HttpResponse.json(r.body as object, { status: r.status });
+    },
+  },
+  ...(["get", "post"] as const).map((method) => ({
+    method,
+    path: "/organization/platform-terms",
+    resolver: async ({ request }: { request: Request }) => {
+      const body = method === "post" ? ((await request.json().catch(() => ({}))) as Record<string, unknown>) : {};
+      const r = platformTerms(loggedIn ? activeRole() : undefined, current.account.email, method.toUpperCase(), body);
+      return HttpResponse.json(r.body as object, { status: r.status });
     },
   })),
   // RF-PNL-06: preços da assinatura no painel (só o Dono; as regras estão em platformPrices.ts).

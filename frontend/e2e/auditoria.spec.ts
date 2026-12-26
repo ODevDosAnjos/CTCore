@@ -72,3 +72,21 @@ test("Auditoria: o registro abre sobre a lista, fecha mantendo o filtro e abre p
   // A tabela quebra o texto: nem ela nem as células passam da própria largura.
   expect(await drawer.locator("table, th:visible, td").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
 });
+
+test("Auditoria: exporta o CSV com confirmação, na moldura e a 360 px (issue 116)", async ({ page }) => {
+  await login(page, "ana@exemplo.com");
+  await openFromMenu(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole("button", { name: "Exportar CSV" }).click();
+  const dialog = page.getByRole("dialog", { name: "Exportar a Auditoria em CSV?" });
+  await expect(dialog).toContainText("leva dados pessoais");
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Sim, Exportar" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^auditoria-\d{4}-\d{2}-\d{2}\.csv$/);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+  expect(Buffer.concat(chunks).toString("utf8")).toMatch(/^\uFEFFData;Hora;Quem;O que Aconteceu;Onde;Área\r\n/);
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBeLessThanOrEqual(0);
+});

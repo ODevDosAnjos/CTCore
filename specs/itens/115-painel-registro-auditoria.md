@@ -1,7 +1,7 @@
 # 115 — RF-AUD-02 · Painel do registro de auditoria
 
 Origem: issue #115 (RF-AUD-02; `docs/especificacao/03-auditoria-e-lgpd.md`; canvas `AuditoriaPainel.dc.html`, só histórico). Branch: `item/115-painel-registro-auditoria`.
-Tempos: especificar 3 · construir 64 (4 correções) · verificar 85 (regressão 74) (4 rodadas) · entregar 3
+Tempos: especificar 3 · construir 72 (5 correções) · verificar 85 (regressão 74) (4 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -113,6 +113,13 @@ Referências visuais: novas, `configuracoes-auditoria-painel-{1440,390}-{claro,e
 - Rodada além do limite de 3, autorizada pelo dono (comentário na issue, 26/12/2026). Causa: `produto`.
 - CI pegou o que o local não pegou: `src/mocks/msw.test.ts` (handlers x OpenAPI) reprovou no job `frontend` do PR #1156; o teste não entra no `vitest related` dos arquivos do item.
 - `get /audit/:id` sem par no contrato — arquivos: `mocks/handlers.ts` (`path: "/audit/{id}"`) — prova: `npx vitest run src/mocks src/features/data-security src/test/auditoriaCampos.test.ts` → 80 arquivos, 572 de 572; `lint` e `typecheck` → passam. Sem mudança visual.
+
+### Correção da entrega — conflito com a base (causa: ambiente)
+
+- CI do PR (`msw.test.ts`): rota do mock em `/audit/{id}` (commit 4aa90a88).
+- Mesclagem de `origin/dev` (#116 exportar CSV, #141 termos da plataforma): `AuditLog.java`, `AuditLogController.java`, `AuditTab.tsx`, `handlers.ts` e `auditoria.spec.ts` mantêm os dois lados; o detalhe usa o `items`/`count` da `dev`; o CSV usa `auditWhat` (texto, sem o link).
+- `audit.values` ganhou os tipos de texto da plataforma gravados pela #141 (`WELCOME` e `ANNOUNCEMENT_*`), cobrados por `auditoriaCampos.test.ts`.
+- Prova: `lint` e `typecheck` ok; `test:estrutura` 1016 de 1016; `vitest run` de `features/data-security`, `auditoria*`, `historicoAcoes` e `msw.test.ts` ok; `mvnw verify -Dtest=OpenApiContractTest,ContractRoutesTest -Dit.test=AuditLogIT -Djacoco.skip=true` → saída 0; `npm run e2e:full -- auditoria.spec.ts` → 4 de 4.
 
 ## Verificação
 

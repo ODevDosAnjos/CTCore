@@ -5,6 +5,7 @@ import { PortalShell } from "@/features/portal/PortalShell";
 import { RequirePortalTerm } from "@/features/portal/RequirePortalTerm";
 import { TeacherProviders } from "@/features/portal/TeacherProviders";
 import { usesManagementShell } from "@/routes";
+import { RequirePlatformTerms } from "./RequirePlatformTerms";
 import { useSession } from "./SessionProvider";
 
 // RNF-43: a moldura é escolhida pelo perfil do vínculo ativo e montada uma vez; `key` do vínculo a refaz ao trocar de organização ou de perfil (R8).
@@ -16,6 +17,13 @@ export function RoleShell() {
   // RF-PNL-01: a equipe da plataforma não tem vínculo; a moldura dela vem da sessão (platform).
   if (!link && session?.platform) return <PlatformShell />;
   if (!link) return <Outlet />;
+  // RF-PNL-07: versão nova dos Termos ou do contrato pede novo aceite do Coordenador.
+  if (link.role === "COORDINATOR")
+    return (
+      <RequirePlatformTerms key={link.id}>
+        <ManagementShell />
+      </RequirePlatformTerms>
+    );
   if (usesManagementShell(link.role)) return <ManagementShell key={link.id} />;
   if (link.role === "TEACHER")
     return (

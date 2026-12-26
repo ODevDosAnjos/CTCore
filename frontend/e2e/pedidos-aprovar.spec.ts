@@ -71,7 +71,7 @@ async function scenario(page: Page) {
   await expect(page).toHaveURL(/\/portal\/termo$/);
   await page.getByLabel("Li e aceito o termo de matrícula").check();
   await page.getByRole("button", { name: "Aceitar e Continuar" }).click();
-  await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).click({ timeout: 3000 }).catch(() => {});
+  await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).press("Enter");
   await open(page, "/portal/pedidos");
   await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
   await call(page, "POST", `/portal/students/${ALUNO_ADULTO}/requests`, { kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: klass.id });

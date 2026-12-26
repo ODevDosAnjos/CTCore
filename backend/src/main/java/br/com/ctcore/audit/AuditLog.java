@@ -1,5 +1,6 @@
 package br.com.ctcore.audit;
 
+import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -41,9 +42,12 @@ import org.springframework.stereotype.Service;
  * RF-AUD-01 (issue 114): leitura de {@code audit_log}. O Coordenador vê a organização; o Administrador, só registros das unidades dele
  * (RN-AUD-05; registro sem unidade fica de fora). A lista não leva antes/depois, IP nem motivo;
  * o painel (RF-AUD-02) leva antes/depois e motivo, nunca o IP. Os dias do período usam o fuso de São Paulo.
+ * A exportação (RF-AUD-03) devolve o filtro inteiro e é a única que grava: o próprio registro {@code audit.exported}.
  */
 @Service
 public class AuditLog {
+    /** D5: acima disso a exportação é recusada, em vez de cortar o arquivo. */
+    static final int MAX_EXPORT = 50_000;
     private static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
     /** Só estes atores têm pessoa: de Sistema, Site e plataforma não sai nome. */
     private static final String PEOPLE = "a.actor_type in ('ACCOUNT', 'PORTAL')";
@@ -52,6 +56,8 @@ public class AuditLog {
 
     public record Item(UUID id, OffsetDateTime at, String actorType, String actorName, String actorProfile, String action, String subject, Ref unit,
             String area) {}
+
+    public record Export(List<Item> items) {}
 
     public record Options(List<Ref> people, List<Ref> units) {}
 
@@ -79,19 +85,68 @@ public class AuditLog {
     private final ObjectMapper json;
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
+    private final AuditService audit;
 
-    public AuditLog(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions,
+    public AuditLog(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit,
             ObjectMapper json) {
         this.json = json;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
+        this.audit = audit;
     }
 
     public PageResponse<Item> list(AccountPrincipal who, Filter filter) {
         require(who);
         Query query = parse(filter);
         Map<String, Object> params = new HashMap<>();
+        String where = where(who, query, params);
+        return transactions.execute(() -> {
+            long total = count(where, params);
+            params.put("limit", query.page().size());
+            params.put("offset", query.page().offset());
+            return PageResponse.of(items(where, " limit :limit offset :offset", params), query.page(), total);
+        });
+    }
+
+    /** RF-AUD-03: todos os registros do filtro, sem página. O registro da exportação é gravado depois da consulta e não entra no arquivo. */
+    public Export export(AccountPrincipal who, Filter filter, String ip) {
+        require(who);
+        if (permissions.effective(who).get(Permission.EXPORT_LISTS) == Access.NONE) throw new AccessDeniedException("Permission denied");
+        Query query = parse(filter);
+        Map<String, Object> params = new HashMap<>();
+        String where = where(who, query, params);
+        return transactions.execute(() -> {
+            if (count(where, params) > MAX_EXPORT) {
+                throw new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field("from", "período grande demais")));
+            }
+            List<Item> items = items(where, "", params);
+            Map<String, Object> used = new HashMap<>();
+            if (query.from() != null) used.put("from", query.from().toString());
+            if (query.to() != null) used.put("to", query.to().toString());
+            if (query.actor() != null) used.put("actorId", query.actor().toString());
+            if (query.unit() != null) used.put("unitId", query.unit().toString());
+            if (query.area() != null) used.put("area", query.area().name());
+            used.put("rows", items.size());
+            audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "audit.exported", "audit",
+                    who.organizationId().toString(), exportUnit(who, query.unit()), null, used, null, ip));
+            return new Export(items);
+        });
+    }
+
+    /** D6: a unidade filtrada, se estiver no alcance; senão, a única do Administrador; senão, nenhuma. */
+    private UUID exportUnit(AccountPrincipal who, UUID filtered) {
+        if (who.role() == Role.COORDINATOR) {
+            if (filtered == null) return null;
+            return jdbc.sql("select id from unit where id = :unit and organization_id = :org").param("unit", filtered)
+                    .param("org", who.organizationId()).query(UUID.class).optional().orElse(null);
+        }
+        Set<UUID> units = who.units() == null ? Set.of() : who.units();
+        if (filtered != null && units.contains(filtered)) return filtered;
+        return units.size() == 1 ? units.iterator().next() : null;
+    }
+
+    private String where(AccountPrincipal who, Query query, Map<String, Object> params) {
         StringBuilder where = new StringBuilder(scope(who, params));
         if (query.from() != null) {
             where.append(" and a.occurred_at >= :from");
@@ -110,21 +165,19 @@ public class AuditLog {
             params.put("unit", query.unit());
         }
         if (query.area() != null) where.append(area(query.area(), params));
-        return transactions.execute(() -> {
-            long total = jdbc.sql("select count(*) from audit_log a where " + where).params(params).query(Long.class).single();
-            params.put("limit", query.page().size());
-            params.put("offset", query.page().offset());
-            return PageResponse.of(items(where.toString(), params), query.page(), total);
-        });
+        return where.toString();
     }
 
-    /** Os registros do recorte, do mais recente ao mais antigo, até `limit` a partir de `offset` (em `params`). */
-    private List<Item> items(String where, Map<String, Object> params) {
+    private long count(String where, Map<String, Object> params) {
+        return jdbc.sql("select count(*) from audit_log a where " + where).params(params).query(Long.class).single();
+    }
+
+    private List<Item> items(String where, String limit, Map<String, Object> params) {
         // entity_id é texto livre: a conversão para uuid fica dentro do case, só quando tem a forma.
         String id = "(case when p.entity_id ~ '^[0-9a-f-]{36}$' then p.entity_id::uuid end)";
         return jdbc.sql("with p as (select a.id, a.organization_id, a.occurred_at, a.actor_type, a.actor_id, a.actor_profile, a.action, "
                 + "a.entity_type, a.entity_id, a.unit_id from audit_log a where " + where
-                + " order by a.occurred_at desc, a.id desc limit :limit offset :offset) "
+                + " order by a.occurred_at desc, a.id desc" + limit + ") "
                 + "select p.id, p.occurred_at, p.actor_type, "
                 + "case when p.actor_type in ('ACCOUNT', 'PORTAL') then (select coalesce(nullif(btrim(c.name), ''), c.email) from account c where c.id = p.actor_id) end, "
                 + "p.actor_profile, p.action, case p.entity_type "
@@ -153,10 +206,8 @@ public class AuditLog {
         Map<String, Object> params = new HashMap<>();
         String where = scope(who, params) + " and a.id = :id";
         params.put("id", id);
-        params.put("limit", 1);
-        params.put("offset", 0);
         return transactions.execute(() -> {
-            Item item = items(where, params).stream().findFirst().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            Item item = items(where, "", params).stream().findFirst().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             Stored row = jdbc.sql("select a.entity_type, a.entity_id, a.before_data::text, a.after_data::text, a.reason, a.reason_code from audit_log a where " + where)
                     .params(params)
                     .query((rs, n) -> new Stored(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6)))

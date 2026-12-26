@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { FIRST_INVOICE_IDS, firstInvoiceMock, resetFirstInvoiceMock, SIGNUP_ID } from "@/mocks/signup";
 import { server } from "@/mocks/server";
+import { resetPlatformDocuments, setMockDocumentVersion } from "@/mocks/platformDocuments";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -29,7 +30,10 @@ async function accept(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("AcceptPaymentPage (RF-CAD-03)", () => {
-  beforeEach(() => resetFirstInvoiceMock());
+  beforeEach(() => {
+    resetFirstInvoiceMock();
+    resetPlatformDocuments();
+  });
   afterEach(() => vi.useRealTimers());
 
   it("CA1: mostra a etapa 3 de 3, a base, o total e os três aceites sem marcar", async () => {
@@ -56,6 +60,21 @@ describe("AcceptPaymentPage (RF-CAD-03)", () => {
     await user.click(screen.getByRole("checkbox", { name: /tratamento de dados/ }));
     await user.click(screen.getByRole("checkbox", { name: /política de privacidade/ }));
     expect(screen.getByRole("button", { name: /^Pagar R\$/ })).toBeEnabled();
+    expect(firstInvoiceMock.payments).toBe(0);
+  });
+
+  it("RF-PNL-07 CA8: Ler abre o texto atual; versão nova depois de a tela abrir desmarca os aceites e nada é pago", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "Ler os Termos de uso" }));
+    expect(within(await screen.findByRole("dialog")).getByRole("heading", { name: "1. O que é o ctcore" })).toBeInTheDocument();
+    expect(await axeViolations(document.body)).toEqual([]);
+    await user.keyboard("{Escape}");
+    await accept(user);
+    setMockDocumentVersion("TERMS", 2);
+    await user.click(screen.getByRole("button", { name: /^Pagar R\$/ }));
+    expect(await screen.findByText(/ganharam uma versão nova/)).toBeInTheDocument();
+    for (const box of screen.getAllByRole("checkbox", { name: /Li e aceito/ })) expect(box).not.toBeChecked();
     expect(firstInvoiceMock.payments).toBe(0);
   });
 

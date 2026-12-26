@@ -111,7 +111,7 @@ abstract class SignupBase extends PostgresIT {
     }
 
     Map<String, Object> payBody() {
-        return new LinkedHashMap<>(Map.of("accepted", accepted()));
+        return new LinkedHashMap<>(Map.of("accepted", accepted(), "versions", Map.of("TERMS", 1, "DPA", 1, "PRIVACY", 1)));
     }
 
     @Autowired br.com.ctcore.integration.PaymentGateway gateway;

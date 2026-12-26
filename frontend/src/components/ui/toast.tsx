@@ -54,7 +54,8 @@ function ToastRow({ item, onClose, label }: { item: Item; onClose: () => void; l
     // eslint-disable-next-line react-hooks/exhaustive-deps -- um relógio por aviso; onClose é novo a cada render
   }, [item.kind]);
   return (
-    <div data-tone={item.kind} className={cn("pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 text-sm shadow-menu duration-200 animate-in fade-in-0 slide-in-from-bottom-2", TONE_CLASS[item.kind])}>
+    // issue 1062: tocar no aviso não é clique fora; sem o stopPropagation o Radix fecha a janela aberta.
+    <div data-tone={item.kind} onPointerDown={(e) => e.stopPropagation()} className={cn("pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 text-sm shadow-menu duration-200 animate-in fade-in-0 slide-in-from-bottom-2", TONE_CLASS[item.kind])}>
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
       {typeof item.text === "string" ? <p className="min-w-0 flex-1 break-words">{item.text}</p> : <div className="min-w-0 flex-1 break-words">{item.text}</div>}
       <button type="button" onClick={onClose} aria-label={label} className="relative -m-1 rounded-md p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2">

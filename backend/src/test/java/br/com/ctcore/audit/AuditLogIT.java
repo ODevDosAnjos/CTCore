@@ -165,6 +165,73 @@ class AuditLogIT extends PortalRequestBaseAccess {
         }
     }
 
+    long exports() {
+        return adminJdbc().queryForObject("select count(*) from audit_log where action = 'audit.exported'", Long.class);
+    }
+
+    List<UUID> exportUnits(AccountPrincipal who) {
+        return adminJdbc().queryForList("select unit_id from audit_log where action = 'audit.exported' and actor_id = ?", UUID.class, who.accountId());
+    }
+
+    @Test
+    @DisplayName("116 CA1 e CA3: a exportação traz o filtro inteiro, sem página, e grava filtros e quantidade sem entrar no arquivo")
+    void export() throws Exception {
+        for (int i = 10; i < 40; i++) log("2026-03-01T12:" + i + ":00Z", "lesson.created", t.unitId());
+        log("2026-03-02T12:00:00Z", "charge.created", t.unitId());
+
+        JsonNode items = get(coordinator, "/export?area=AGENDA&from=2026-03-01&unitId=" + t.unitId(), 200).path("items");
+
+        assertThat(values(items, "action")).hasSize(30).containsOnly("lesson.created");
+        assertThat(values(items, "at")).isSortedAccordingTo(java.util.Comparator.<String>reverseOrder());
+        assertThat(items.toString()).doesNotContain("motivo-secreto").doesNotContain("203.0.113.9");
+        var row = adminJdbc().queryForMap("select organization_id, unit_id, actor_id, actor_profile, entity_type, ip, after_data ->> 'rows' as n, "
+                + "after_data ->> 'area' as area, after_data ->> 'from' as since, after_data ->> 'unitId' as unit from audit_log where action = 'audit.exported'");
+        assertThat(row).containsEntry("organization_id", t.orgId()).containsEntry("unit_id", t.unitId()).containsEntry("actor_id", coordinator.accountId())
+                .containsEntry("actor_profile", "COORDINATOR").containsEntry("entity_type", "audit").containsEntry("n", "30").containsEntry("area", "AGENDA")
+                .containsEntry("since", "2026-03-01").containsEntry("unit", t.unitId().toString());
+        assertThat(row.get("ip")).isNotNull();
+        assertThat(actions(coordinator, "?area=SETTINGS")).containsExactly("audit.exported");
+    }
+
+    @Test
+    @DisplayName("116 CA2: o Administrador exporta só a unidade dele; outra organização sai vazia")
+    void exportReach() throws Exception {
+        log("2026-03-01T12:00:00Z", "lesson.created", t.unitId());
+        log("2026-03-02T12:00:00Z", "lesson.updated", unitB);
+        log("2026-03-03T12:00:00Z", "organization.update", null);
+        Tenant other = tenant();
+        AccountPrincipal stranger = coordinator(other);
+        log(other, "2026-03-01T12:00:00Z", "ACCOUNT", stranger.accountId(), "organization.update", "organization", other.orgId(), other.unitId());
+
+        assertThat(values(get(administrator, "/export", 200).path("items"), "action")).containsExactly("lesson.created");
+        assertThat(get(administrator, "/export?unitId=" + unitB, 200).path("items")).isEmpty();
+        assertThat(get(coordinator, "/export?actorId=" + stranger.accountId(), 200).path("items")).isEmpty();
+        assertThat(get(coordinator, "/export?unitId=" + other.unitId(), 200).path("items")).isEmpty();
+        // D6: fora do alcance, vale a única unidade do Administrador; a de outra organização nunca é gravada.
+        assertThat(exportUnits(administrator)).containsExactly(t.unitId(), t.unitId());
+        assertThat(exportUnits(coordinator)).containsExactly(null, null);
+    }
+
+    @Test
+    @DisplayName("116 CA2 a CA5: 403, 401 e 422 não gravam; até 50.000 exporta, acima recusa")
+    void exportRefused() throws Exception {
+        for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) get(manager(t, role, t.unitId()), "/export", 403);
+        get(null, "/export", 401);
+        for (String[] c : new String[][] {{"?area=NADA", "area"}, {"?from=ontem", "from"}, {"?from=2026-03-02&to=2026-03-01", "to"}}) {
+            assertThat(values(get(coordinator, "/export" + c[0], 422).path("fields"), "field")).as(c[0]).containsExactly(c[1]);
+        }
+        assertThat(exports()).isZero();
+
+        // audit_log só aceita insert: o filtro por área deixa de fora o próprio registro da exportação.
+        String many = "insert into audit_log (organization_id, actor_type, action, entity_type, entity_id, occurred_at) "
+                + "select ?, 'SYSTEM', 'lesson.generated', 'lesson', 'x', timestamptz '2026-03-01T12:00:00Z' from generate_series(1, ?)";
+        adminJdbc().update(many, t.orgId(), AuditLog.MAX_EXPORT);
+        assertThat(get(coordinator, "/export?area=AGENDA", 200).path("items").size()).isEqualTo(AuditLog.MAX_EXPORT);
+        adminJdbc().update(many, t.orgId(), 1);
+        assertThat(values(get(coordinator, "/export?area=AGENDA", 422).path("fields"), "field")).containsExactly("from");
+        assertThat(exports()).isEqualTo(1);
+    }
+
     @Test
     @DisplayName("CA7: nada de outra organização, nem com actorId ou unitId dela")
     void isolation() throws Exception {

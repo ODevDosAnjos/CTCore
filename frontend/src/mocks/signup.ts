@@ -1,3 +1,4 @@
+import { documentVersion } from "./platformDocuments";
 import { HttpResponse } from "msw";
 import { isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
 import { isStrongPassword } from "@/features/auth/PasswordRules";
@@ -140,16 +141,12 @@ export function resetFirstInvoiceMock() {
 }
 
 const BASE = 15000;
-const DOCUMENTS = [
-  { kind: "TERMS", version: 1 },
-  { kind: "DPA", version: 1 },
-  { kind: "PRIVACY", version: 1 },
-];
+const documents = () => (["TERMS", "DPA", "PRIVACY"] as const).map((kind) => ({ kind, version: documentVersion(kind) }));
 const preview = (id: string) => {
   const discount =
     id === FIRST_INVOICE_IDS.coupon ? { kind: "PERCENT", value: 20, cyclesTotal: 3, cents: 3000 } : id === FIRST_INVOICE_IDS.free ? { kind: "PERCENT", value: 100, cyclesTotal: 1, cents: BASE } : null;
   const total = BASE - (discount?.cents ?? 0);
-  return { baseCents: BASE, discount, totalCents: total, documents: DOCUMENTS };
+  return { baseCents: BASE, discount, totalCents: total, documents: documents() };
 };
 const reachable = (id: string) => {
   if (id === FIRST_INVOICE_IDS.error) return error(500, "INTERNAL_ERROR");
@@ -178,12 +175,13 @@ signupRoutes.push(
       const id = String(params.signupId);
       const blocked = reachable(id);
       if (blocked) return blocked;
-      const b = (await request.json().catch(() => ({}))) as { accepted?: Record<string, boolean> };
+      const b = (await request.json().catch(() => ({}))) as { accepted?: Record<string, boolean>; versions?: Record<string, number> };
       const fields: { field: string; message: string }[] = [];
       if (!request.headers.get("Idempotency-Key")) fields.push({ field: "Idempotency-Key", message: "obrigatório" });
       for (const k of ["TERMS", "DPA", "PRIVACY"]) if (b.accepted?.[k] !== true) fields.push({ field: `accepted.${k}`, message: "obrigatório" });
       if (fields.length) return error(400, "VALIDATION_ERROR", fields);
       if (firstInvoiceMock.activated) return HttpResponse.json({ status: "PAID", checkoutUrl: null });
+      if (documents().some((d) => b.versions?.[d.kind] !== d.version)) return error(409, "TERMS_VERSION_CONFLICT");
       firstInvoiceMock.payments++;
       const total = preview(id).totalCents;
       if (total === 0) {
