@@ -10,7 +10,7 @@ public enum AuditArea {
             "payable", "subscription", "invoice_attempt", "coupon"),
     AGENDA("agenda_event", "no_class_day", "lesson", "class"),
     COMMUNICATION("announcement", "portal_announcement", "notification", "platform_notice", "release_note", "suggestion"),
-    SETTINGS("organization", "unit", "modality", "age_range", "teacher", "terms", "audit", "import_file"),
+    SETTINGS("organization", "unit", "modality", "age_range", "teacher", "terms", "audit", "import_file", "onboarding"),
     ACCESS("account", "link", "invite", "platform_staff");
 
     /** Ações de professor que mexem em acesso: saem de Configurações para Acesso. */

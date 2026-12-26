@@ -1230,6 +1230,38 @@ paths:
         '200': { description: Notas., content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ReleaseNote' } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /organization/onboarding:
+    get:
+      summary: Andamento do assistente de boas-vindas (RF-CAD-04, RN-CAD-05). Só o Coordenador.
+      description: Da organização do vínculo ativo. Organização que não nasceu do cadastro responde `available=false`. Administrador, Professor e portal recebem 403.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Andamento., content: { application/json: { schema: { $ref: '#/components/schemas/Onboarding' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      summary: Avança, pula, adia ou conclui o assistente de boas-vindas (RF-CAD-04). Só o Coordenador.
+      description: |
+        `SAVE`: `step` é a etapa de destino; ao avançar, a etapa anterior sai das puladas. `SKIP`: `step` (1 a 6) é a etapa pulada e o
+        andamento vai para a seguinte. `DEFER`: não abre mais sozinho nesta sessão. `CONCLUDE`: grava a conclusão uma vez.
+        Sem andamento responde 404. Grava auditoria.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [step, action]
+              properties:
+                step: { type: integer, minimum: 1, maximum: 7 }
+                action: { type: string, enum: [SAVE, SKIP, DEFER, CONCLUDE] }
+      responses:
+        '200': { description: Andamento gravado., content: { application/json: { schema: { $ref: '#/components/schemas/Onboarding' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /organization/admin-two-factor:
     get:
       summary: Lê a exigência de duas etapas dos Administradores (RN-ACE-24). Só o Coordenador.
@@ -6447,6 +6479,15 @@ components:
       description: "Ordenação `campo,asc|desc`; só campos que a rota declara."
       schema: { type: string, example: "name,asc" }
   schemas:
+    Onboarding:
+      type: object
+      required: [available, open, currentStep, skipped, concluded]
+      properties:
+        available: { type: boolean }
+        open: { type: boolean }
+        currentStep: { type: integer, minimum: 1, maximum: 7 }
+        skipped: { type: array, items: { type: integer } }
+        concluded: { type: boolean }
     PlatformNoticeInput:
       type: object
       required: [title, text, audience, important, startsOn, endsOn]
