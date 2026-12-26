@@ -105,6 +105,60 @@ class PaymentReceiptIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("Issue 1147 CA3: menor sem pagador gravado: o recibo traz o responsável financeiro, com o CPF dele")
+    void minorWithoutStoredPayer() throws Exception {
+        var t = tenant();
+        UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2018-01-01");
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
+        adminJdbc().update("update guardian set name = 'Ana Souza', cpf = '98765432100' where id = ?", guardian);
+        String code = pay(admin(t), BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), minor, 9000, "OPEN"));
+        assertThat(text(pdf(code))).contains("Pago por: Ana Souza · CPF ***.654.321-**", "Aluno: Pedro Souza");
+    }
+
+    @Test
+    @DisplayName("Issue 1147 CA4: menor que guarda A e tem B como financeiro na baixa: o recibo traz B, mesmo depois de nova troca")
+    void minorPayerFrozenAtPayment() throws Exception {
+        var t = tenant();
+        UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2018-01-01");
+        UUID a = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, false);
+        UUID b = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
+        adminJdbc().update("update guardian set name = 'Ana Souza' where id = ?", a);
+        adminJdbc().update("update guardian set name = 'Bruno Souza' where id = ?", b);
+        UUID charge = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), minor, 9000, "OPEN");
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", a, charge);
+        String code = pay(admin(t), charge);
+        adminJdbc().update("update student_guardian set financial = false where student_id = ?", minor);
+        adminJdbc().update("update student_guardian set financial = true where student_id = ? and guardian_id = ?", minor, a);
+        assertThat(text(pdf(code))).contains("Pago por: Bruno Souza").doesNotContain("Ana Souza");
+    }
+
+    @Test
+    @DisplayName("Issue 1147 CA5: adulto com responsável desligado na cobrança: o recibo traz o aluno")
+    void adultFormerPayer() throws Exception {
+        var t = tenant();
+        UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Maria Souza");
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), student, true);
+        adminJdbc().update("update guardian set name = 'Ana Souza' where id = ?", guardian);
+        UUID charge = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 5000, "OPEN");
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", guardian, charge);
+        adminJdbc().update("delete from student_guardian where student_id = ?", student);
+        assertThat(text(pdf(pay(admin(t), charge)))).contains("Pago por: Maria Souza").doesNotContain("Ana Souza");
+    }
+
+    @Test
+    @DisplayName("Issue 1147 CA8: menor só com responsável provisório: o recibo traz o aluno, mesmo depois de cadastrado o responsável")
+    void minorWithoutFinancialGuardian() throws Exception {
+        var t = tenant();
+        UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2018-01-01");
+        adminJdbc().update("update student set pending_guardian_name = 'Ana Souza', pending_guardian_phone = '11987654321' where id = ?", minor);
+        String code = pay(admin(t), BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), minor, 9000, "OPEN"));
+        assertThat(text(pdf(code))).contains("Pago por: Pedro Souza").doesNotContain("Ana Souza");
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
+        adminJdbc().update("update guardian set name = 'Ana Souza' where id = ?", guardian);
+        assertThat(text(pdf(code))).contains("Pago por: Pedro Souza").doesNotContain("Ana Souza");
+    }
+
+    @Test
     @DisplayName("CA6: logo que sumiu do armazenamento não derruba o PDF")
     void missingLogo() throws Exception {
         var t = tenant();

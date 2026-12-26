@@ -83,12 +83,12 @@ public class Charges {
     }
 
     /**
-     * RN-RSP-02: id do responsável que paga a cobrança. No menor é sempre o financeiro de hoje (nulo sem ele), mesmo que a cobrança guarde outro ou nenhum; no
-     * adulto, o gravado na cobrança.
+     * RN-RSP-02, 05: id do responsável que paga a cobrança, sempre o financeiro de hoje (nulo sem ele). No menor, mesmo que a cobrança guarde outro ou nenhum; no
+     * adulto, só se for o gravado na cobrança (senão nulo: paga o próprio aluno).
      */
     public static String payerGuardian(String charge, String student) {
-        return "(case when " + minor(charge, student) + " then (select fin.guardian_id from student_guardian fin where fin.organization_id = " + charge
-                + ".organization_id and fin.student_id = " + student + ".id and fin.financial limit 1) else " + charge + ".payer_guardian_id end)";
+        return "(select fin.guardian_id from student_guardian fin where fin.organization_id = " + charge + ".organization_id and fin.student_id = " + student
+                + ".id and fin.financial and (fin.guardian_id = " + charge + ".payer_guardian_id or " + minor(charge, student) + ") limit 1)";
     }
 
     /** RN-COB-18: e-mail do pagador; {@code account} é a conta do responsável de {@link #payerGuardian}. O do aluno menor nunca é usado. */
