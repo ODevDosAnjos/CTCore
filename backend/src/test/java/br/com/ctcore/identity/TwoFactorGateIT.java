@@ -35,6 +35,17 @@ class TwoFactorGateIT extends AuthBase {
     }
 
     @Test
+    @DisplayName("RN-ACE-17: CA6 (#1177): a trava lê o caminho real, seja qual for o cabeçalho de proxy")
+    void proxyHeadersDoNotMoveThePath() throws Exception {
+        link(account("c@x.com"), org(), "COORDINATOR", "ACTIVE");
+        var request = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/probe-org")
+                .header("X-Forwarded-Proto", "https").header("X-Forwarded-Prefix", "/api/v1/auth/two-factor");
+        MvcResult r = send(request, null, sessionOf("c@x.com")).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(403);
+        assertThat(body(r).path("code").asText()).isEqualTo("TWO_FACTOR_SETUP_REQUIRED");
+    }
+
+    @Test
     @DisplayName("RN-ACE-17: CA5: a saída segue livre para quem ainda não ativou")
     void logoutStaysOpen() throws Exception {
         link(account("c@x.com"), org(), "COORDINATOR", "ACTIVE");
