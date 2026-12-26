@@ -54,6 +54,21 @@ public class AccountService {
         return find(email).orElseThrow();
     }
 
+    /** Whether the account ever got a password: the one that never accepted an invite has none (RN-ACE-07). */
+    public boolean hasPassword(UUID accountId) {
+        return jdbc.sql("select password_hash is not null from account where id = :a").param("a", accountId).query(Boolean.class).single();
+    }
+
+    /**
+     * RN-CAD-03 (issue 1175): an account that never had a password gets the one of the confirmed and paid sign-up; any other stays untouched. Without a hash
+     * (sign-up older than this rule) it only becomes active, and "forgot my password" works. True when it changed.
+     */
+    public boolean firstPassword(UUID accountId, String email, String passwordHash) {
+        return jdbc.sql("update account set password_hash = :h, password_changed_at = case when cast(:h as text) is null then null else now() end, status = 'ACTIVE' "
+                + "where id = :a and lower(email) = lower(:e) and password_hash is null and status <> 'DEACTIVATED'")
+                .param("h", passwordHash, java.sql.Types.VARCHAR).param("a", accountId).param("e", email.strip()).update() > 0;
+    }
+
     /** Account for the e-mail, case-insensitive. */
     public java.util.Optional<UUID> find(String email) {
         return jdbc.sql("select id from account where lower(email) = lower(:e)").param("e", email.strip()).query(UUID.class).optional();

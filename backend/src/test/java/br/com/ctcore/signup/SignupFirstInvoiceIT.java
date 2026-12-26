@@ -4,6 +4,7 @@ import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -138,6 +139,47 @@ class SignupFirstInvoiceIT extends SignupBase {
         var noCoupon = pay(confirmedSignup(null), "k", payBody());
         assertThat(read(noCoupon).path("status").asText()).isEqualTo("PENDING");
         assertThat(read(noCoupon).path("checkoutUrl").asText()).startsWith("/simulador/pagamento/");
+    }
+
+    /** "Pagar" com a conta do e-mail na situação dada; confere que nada foi criado e devolve o corpo da recusa, sem o identificador do pedido. */
+    private JsonNode refusedFor(String status, String staffRole, String coupon, boolean accountFirst) throws Exception {
+        truncateCascade(admin, "signup", "signup_attempt", "organization", "account");
+        UUID id = accountFirst ? null : confirmedSignup(coupon);
+        UUID account = UUID.randomUUID();
+        admin.update("insert into account (id, email, name, password_hash, status) values (?, 'Maria@Exemplo.test', 'Maria', 'hash-antigo', ?)", account, status);
+        if (staffRole != null) admin.update("insert into platform_staff (account_id, role) values (?, ?)", account, staffRole);
+        if (accountFirst) id = confirmedSignup(coupon);
+        var r = pay(id, "k", payBody());
+        assertThat(r.getResponse().getStatus()).isEqualTo(409);
+        assertThat(count("signup_charge") + count("signup_acceptance") + count("organization") + count("account_link")).isZero();
+        assertThat(admin.queryForMap("select status, password_hash from account")).containsEntry("status", status).containsEntry("password_hash", "hash-antigo");
+        ObjectNode body = (ObjectNode) read(r);
+        assertThat(body.remove("traceId")).isNotNull();
+        return body;
+    }
+
+    @Test
+    @DisplayName("RN-CAD-03, RN-PNL-10 (issues 1175 e 1136): CA6: conta desativada e conta ativa na equipe da plataforma recebem o mesmo 409 ao pagar, sem cobrança, organização nem vínculo")
+    void unavailableAccount() throws Exception {
+        coupon("TUDO", "PERCENT", 100, null, null, true);
+        JsonNode deactivated = refusedFor("DEACTIVATED", null, null, true);
+        assertThat(deactivated.path("code").asText()).isEqualTo("SIGNUP_ACCOUNT_UNAVAILABLE");
+        assertThat(deactivated.toString()).doesNotContainIgnoringCase("equipe", "plataforma", "desativ");
+        assertThat(refusedFor("ACTIVE", "OWNER", null, true)).isEqualTo(deactivated);
+        assertThat(refusedFor("ACTIVE", "SUPPORT", null, true)).isEqualTo(deactivated);
+        // A conta que só apareceu depois do cadastro e a fatura zerada, que não passa pelo provedor.
+        assertThat(refusedFor("DEACTIVATED", null, "TUDO", false)).isEqualTo(deactivated);
+        assertThat(refusedFor("ACTIVE", "SUPPORT", "TUDO", false)).isEqualTo(deactivated);
+    }
+
+    @Test
+    @DisplayName("RN-PNL-10 (issue 1136): quem já saiu da equipe da plataforma abre a academia como qualquer pessoa")
+    void formerStaff() throws Exception {
+        UUID account = UUID.randomUUID();
+        admin.update("insert into account (id, email, name, password_hash, status) values (?, 'maria@exemplo.test', 'Maria', 'hash-antigo', 'ACTIVE')", account);
+        admin.update("insert into platform_staff (account_id, role, active) values (?, 'SUPPORT', false)", account);
+        paidByCard(confirmedSignup(null), "k");
+        assertThat(admin.queryForObject("select count(*) from account_link where account_id = ? and role = 'COORDINATOR' and status = 'ACTIVE'", Long.class, account)).isEqualTo(1);
     }
 
     @Test

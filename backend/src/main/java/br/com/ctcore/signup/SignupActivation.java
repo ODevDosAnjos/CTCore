@@ -1,5 +1,7 @@
 package br.com.ctcore.signup;
 
+import br.com.ctcore.api.error.ApiStatusException;
+import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.identity.AccountService;
@@ -14,6 +16,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -31,8 +34,12 @@ class SignupActivation {
     /** The approved payment of the attempt {@code chargeId}. */
     record Paid(UUID chargeId, String method, String gatewayChargeId, LocalDate priceDay) {}
 
+    /** Por que o cadastro {@code s} não pode virar organização; nulo quando pode. Conta desativada e conta da equipe da plataforma dão a mesma recusa (RN-CAD-03, RN-PNL-10). */
+    static final String REFUSAL = "case when exists (select 1 from account a where (a.id = s.account_id or (s.account_id is null and lower(a.email) = lower(s.email))) "
+            + "and (a.status = 'DEACTIVATED' or exists (select 1 from platform_staff p where p.account_id = a.id and p.active))) then 'SIGNUP_ACCOUNT_UNAVAILABLE' end";
+
     private record Row(String name, String document, String responsible, String email, String phone, String hash, UUID accountId, String city, UUID couponId,
-            boolean activated, UUID organizationId) {}
+            boolean activated, UUID organizationId, boolean emailConfirmed) {}
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
@@ -53,7 +60,13 @@ class SignupActivation {
         this.audit = audit;
     }
 
-    /** {@code paid} nulo: fatura zerada. Devolve o id da organização. */
+    /** O motivo de {@link #REFUSAL} agora; vazio quando o cadastro pode virar organização. */
+    Optional<ErrorCode> refusal(UUID signupId) {
+        return jdbc.sql("select " + REFUSAL + " from signup s where s.id = :id").param("id", signupId)
+                .query((rs, n) -> Optional.ofNullable(rs.getString(1)).map(ErrorCode::valueOf)).single();
+    }
+
+    /** {@code paid} nulo: fatura zerada. Devolve o id da organização. Cadastro que não pode virar organização lança o motivo e nada é gravado. */
     UUID activate(UUID signupId, Paid paid, String ip) {
         Set<String> rejected = new HashSet<>();
         String[] candidate = new String[1];
@@ -70,18 +83,23 @@ class SignupActivation {
 
     private UUID run(UUID signupId, Paid paid, String ip, Set<String> rejected, String[] candidate) {
         Row r = jdbc.sql("select academy_name, holder_document, responsible_name, email, phone, password_hash, account_id, city, coupon_id, activated_at is not null, "
-                + "organization_id from signup where id = :id for update").param("id", signupId)
+                + "organization_id, email_confirmed_at is not null from signup where id = :id for update").param("id", signupId)
                 .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getObject(7, UUID.class),
-                        rs.getString(8), rs.getObject(9, UUID.class), rs.getBoolean(10), rs.getObject(11, UUID.class))).single();
+                        rs.getString(8), rs.getObject(9, UUID.class), rs.getBoolean(10), rs.getObject(11, UUID.class), rs.getBoolean(12))).single();
         if (r.activated()) return r.organizationId();
+        refusal(signupId).ifPresent(code -> {
+            throw new ApiStatusException(code);
+        });
 
-        // RN-CAD-03: the account of the e-mail is reused untouched; a new one keeps the hash chosen at the sign-up (D13).
+        // RN-CAD-03: the account of the e-mail is reused, and only the one that never had a password gets the hash of the sign-up; a new one keeps it (D13).
         UUID accountId = r.accountId() != null ? r.accountId() : accounts.find(r.email()).orElse(null);
         boolean newAccount = accountId == null;
         if (newAccount) {
             if (r.hash() == null) throw new IllegalStateException("sign-up without account and without password");
             accountId = accounts.provisionWithHash(r.email(), r.responsible(), r.phone(), r.hash());
         }
+        // Also for the new one: an invite may have created the account at the same moment. Only a confirmed e-mail proves who chose the password.
+        boolean accountActivated = r.emailConfirmed() && accounts.firstPassword(accountId, r.email(), r.hash());
         UUID org = UUID.randomUUID();
         UUID unit = UUID.randomUUID();
         String shortName = ShortName.generate(r.name(), rejected::contains);
@@ -98,7 +116,7 @@ class SignupActivation {
                 .param("a", accountId).param("o", org).query(UUID.class).single();
         jdbc.sql("insert into account_link_unit (link_id, organization_id, unit_id) values (:l, :o, :u)").param("l", link).param("o", org).param("u", unit).update();
         audit.record(org, new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, accountId, "COORDINATOR"), "organization.created", "organization", org.toString(), null, null,
-                Map.of("name", r.name(), "unitId", unit.toString(), "newAccount", newAccount), null, ip));
+                Map.of("name", r.name(), "unitId", unit.toString(), "newAccount", newAccount, "accountActivated", accountActivated), null, ip));
 
         Discounts.Spec coupon = r.couponId() == null ? null : jdbc.sql("select kind, value, cycles_total from coupon where id = :c").param("c", r.couponId())
                 .query((rs, n) -> new Discounts.Spec(Discounts.Kind.valueOf(rs.getString(1)), rs.getLong(2), (Integer) rs.getObject(3), "COUPON", r.couponId())).single();

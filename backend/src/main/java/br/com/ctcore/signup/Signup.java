@@ -107,15 +107,18 @@ class Signup {
             couponId = verdict.id();
         }
 
-        // RN-CAD-03: the account of the e-mail is reused untouched; the typed password was checked and is dropped.
+        // RN-CAD-03: the account of the e-mail is reused untouched. An account with a password keeps it and the typed one is dropped; without one, the hash waits for the
+        // activation. The hash is always computed, so the time of the answer does not tell the cases apart.
         UUID accountId = accounts.find(email).orElse(null);
+        String hash = encoder.encode(r.password());
+        boolean keepsPassword = accountId != null && accounts.hasPassword(accountId);
         UUID id = UUID.randomUUID();
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         jdbc.sql("insert into signup (id, academy_name, holder_document, responsible_name, email, phone, password_hash, account_id, students_range, "
                 + "modality_ids, city, uf, source, coupon_id, duplicate_confirmed, prior_refund, ip, created_at, expires_at) "
                 + "values (:id, :name, :doc, :resp, :email, :phone, :hash, :account, :range, cast(:mods as uuid[]), :city, :uf, :source, :coupon, :dup, :refund, :ip, :now, :exp)")
                 .param("id", id).param("name", name).param("doc", document).param("resp", responsible).param("email", email).param("phone", phone)
-                .param("hash", accountId == null ? encoder.encode(r.password()) : null).param("account", accountId).param("range", range)
+                .param("hash", keepsPassword ? null : hash).param("account", accountId).param("range", range)
                 .param("mods", pgArray(modalities)).param("city", city).param("uf", r.uf()).param("source", r.source()).param("coupon", couponId)
                 .param("dup", known[0]).param("refund", known[1]).param("ip", ip).param("now", now).param("exp", now.plus(Duration.ofDays(7))).update();
         confirmation.send(id, email, ip);

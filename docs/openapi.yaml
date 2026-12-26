@@ -7446,6 +7446,7 @@ components:
             - PASSWORD_LEAKED
             - SIGNUP_DOCUMENT_EXISTS
             - SIGNUP_EMAIL_PENDING
+            - SIGNUP_ACCOUNT_UNAVAILABLE
             - PAYMENT_PENDING
             - COUPON_INVALID
             - MINOR_HAS_NO_ACCOUNT

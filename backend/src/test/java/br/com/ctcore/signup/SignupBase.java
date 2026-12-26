@@ -69,7 +69,7 @@ abstract class SignupBase extends PostgresIT {
 
     @AfterEach
     void clean() {
-        truncateCascade(admin, "signup", "signup_attempt", "coupon", "organization", "account", "subscription_refund");
+        truncateCascade(admin, "signup", "signup_attempt", "login_attempt", "coupon", "organization", "account", "subscription_refund");
     }
 
     Map<String, Object> body() {
@@ -99,11 +99,24 @@ abstract class SignupBase extends PostgresIT {
 
     /** Cadastro de e-mail confirmado (RF-CAD-02), com o cupom (ou sem). */
     UUID confirmedSignup(String couponCode) throws Exception {
+        return confirmedSignup(DOCUMENT, "maria@exemplo.test", "Academia Fictícia", couponCode);
+    }
+
+    /** O mesmo, com outro documento, outro e-mail e outro nome de academia (issue 1175). */
+    UUID confirmedSignup(String document, String email, String academyName, String couponCode) throws Exception {
         Map<String, Object> b = body();
+        b.put("document", document);
+        b.put("email", email);
+        b.put("academyName", academyName);
         if (couponCode != null) b.put("couponCode", couponCode);
         UUID id = UUID.fromString(read(post("/api/v1/public/signup", b)).path("signupId").asText());
         admin.update("update signup set email_confirmed_at = now() where id = ?", id);
         return id;
+    }
+
+    /** Entra com e-mail e senha; devolve o status da resposta. */
+    int login(String email, String password) throws Exception {
+        return post("/api/v1/auth/login", Map.of("email", email, "password", password, "challengeToken", "t")).getResponse().getStatus();
     }
 
     Map<String, Object> accepted() {

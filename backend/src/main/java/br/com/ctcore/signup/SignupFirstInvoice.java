@@ -149,6 +149,10 @@ class SignupFirstInvoice implements PaymentOwner {
         if (!errors.isEmpty()) throw new ApiStatusException(ErrorCode.VALIDATION_ERROR, errors);
         String idem = key.strip();
         if (settle(id)) return new Result("PAID", null);
+        // RN-CAD-03: conferido antes de devolver o link ou cobrar; o que mudou desde o formulário aparece aqui.
+        activation.refusal(id).ifPresent(code -> {
+            throw new ApiStatusException(code);
+        });
 
         Charge same = jdbc.sql(CHARGE + " where signup_id = :id and idempotency_key = :k").param("id", id).param("k", idem).query(this::charge).optional().orElse(null);
         if (same != null) return "PENDING".equals(same.status()) ? open(same) : new Result("REFUSED", null);
@@ -237,18 +241,37 @@ class SignupFirstInvoice implements PaymentOwner {
         for (PaymentCharge p : gateway.paymentsOf(PaymentGateway.Account.PLATFORM, reference.toString())) {
             if (provider.save(null, null, reference, p)) result = PaymentConfirmations.Result.APPLIED;
             if (p.status() != PaymentStatus.APPROVED) continue;
+            boolean refused = false;
             if (p.amountCents() == c.amountCents() && winner(c.signupId()) == null) {
-                activation.activate(c.signupId(), new SignupActivation.Paid(c.id(), p.method().name(), p.id(), c.priceDay()), null);
-                result = PaymentConfirmations.Result.APPLIED;
+                // O dinheiro já recusado nunca ativa depois, nem que a recusa acabe: a devolução pode estar em curso (issue 1175, D5).
+                refused = provider.duplicate(p.id());
+                if (!refused) {
+                    refused = !activate(c, p);
+                    result = PaymentConfirmations.Result.APPLIED;
+                }
             }
             // RN-PAG-19 (D6): dinheiro aprovado que não é o que ativou o cadastro volta a quem pagou.
             if (!p.id().equals(winner(c.signupId())) && provider.markDuplicate(p.id())) duplicate(c, p);
+            // Depois da marca: se o processo parar entre as duas, a cobrança continua em aberto e a conciliação volta a ela.
+            if (refused) jdbc.sql("update signup_charge set status = 'CANCELED' where id = :c and status = 'PENDING'").param("c", c.id()).update();
         }
         String closing = provider.closing(reference, c.expiresAt());
         if (closing != null && jdbc.sql("update signup_charge set status = :s where id = :c and status = 'PENDING'").param("s", closing).param("c", reference).update() > 0) {
             result = PaymentConfirmations.Result.APPLIED;
         }
         return result;
+    }
+
+    /** Ativa o cadastro com o pagamento; falso quando ele não pode mais virar organização ({@link SignupActivation#REFUSAL}). */
+    private boolean activate(Charge c, PaymentCharge p) {
+        try {
+            activation.activate(c.signupId(), new SignupActivation.Paid(c.id(), p.method().name(), p.id(), c.priceDay()), null);
+            return true;
+        } catch (ApiStatusException e) {
+            if (e.code != ErrorCode.SIGNUP_ACCOUNT_UNAVAILABLE) throw e;
+            LOG.warn("signup payment refused signup={} cause={}", c.signupId(), e.code);
+            return false;
+        }
     }
 
     @Override

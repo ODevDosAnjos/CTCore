@@ -92,6 +92,34 @@ class SignupCheckoutIT extends SignupBase {
     }
 
     @Test
+    @DisplayName("RN-CAD-03, RN-PAG-19 (issue 1175): conta recusada com o link já pago: nada nasce, a cobrança é cancelada e o dinheiro fica a devolver; aviso repetido não ativa, nem quando a recusa acaba")
+    void paidWithAnUnavailableAccount() throws Exception {
+        UUID account = UUID.randomUUID();
+        admin.update("insert into account (id, email, name, password_hash, status) values (?, 'maria@exemplo.test', 'Maria', 'hash-antigo', 'ACTIVE')", account);
+        UUID id = confirmedSignup(null);
+        String payment = onPage(id, "k1", PIX, APPROVED);
+        admin.update("insert into platform_staff (account_id, role) values (?, 'SUPPORT')", account);
+        notices.receive(payment);
+        notices.receive(payment);
+        assertThat(count("organization") + count("account_link")).isZero();
+        assertThat(admin.queryForObject("select status from signup_charge", String.class)).isEqualTo("CANCELED");
+        assertThat(admin.queryForObject("select duplicate and status = 'APPROVED' from provider_payment", Boolean.class)).isTrue();
+        assertThat(alerts()).containsExactly("Academia Fictícia");
+        assertThat(read(pay(id, "k1", payBody())).path("code").asText()).isEqualTo("SIGNUP_ACCOUNT_UNAVAILABLE");
+
+        admin.update("update platform_staff set active = false"); // a recusa acabou, mas a devolução pode estar em curso
+        notices.receive(payment);
+        reconciliation.runHourly();
+        assertThat(read(invoice(id)).path("state").asText()).isEqualTo("AWAITING");
+        assertThat(count("organization")).isZero();
+        sim().refund(payment);
+        notices.receive(payment);
+        assertThat(alerts()).isEmpty();
+        paidByCard(id, "k2");
+        assertThat(count("organization")).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("CA11, CA13: o boleto não paga; a tela mostra o vencimento; o cadastro vencido não é apagado antes dele; confirmado, a organização nasce")
     void boleto() throws Exception {
         UUID id = confirmedSignup(null);
