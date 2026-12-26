@@ -2108,6 +2108,22 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /announcements/{id}:
+    get:
+      summary: Lê um comunicado agendado para editar (RN-COM-06). Coordenador e Administrador das unidades do comunicado.
+      description: |
+        Devolve o agendado como está gravado. Mesmo alcance e mesmos erros do `PUT`: Professor, Aluno, Responsável e Administrador de outra unidade, 403; outra
+        organização ou inexistente, 404; enviado, 409 `ANNOUNCEMENT_ALREADY_SENT`; dia sem aula, 409 `CONFLICT` no campo `noClassDayId`. Só lê.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: O comunicado agendado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementEditable' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     put:
       summary: Edita um comunicado agendado (RF-COM-02, RN-COM-06). Coordenador e Administrador; o Professor não edita (403).
       description: |
@@ -5842,6 +5858,39 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /audit:
+    get:
+      summary: Registro de auditoria da organização (RF-AUD-01). Coordenador e Administrador.
+      description: |
+        Do mais recente para o mais antigo (RN-AUD-05). O Coordenador vê a organização inteira; o Administrador, só os registros das unidades dele (registro sem
+        unidade fica de fora e `unitId` fora do alcance devolve lista vazia). Os dias do período usam o fuso America/Sao_Paulo, com as pontas incluídas. Não leva
+        antes/depois, IP nem motivo; de Sistema, Site e equipe da plataforma não sai nome. Professor e portal: 403. Só lê; não audita.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: from, in: query, required: false, description: Primeiro dia., schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: Último dia., schema: { type: string, format: date } }
+        - { name: actorId, in: query, required: false, description: Conta de quem fez., schema: { type: string, format: uuid } }
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: area, in: query, required: false, schema: { $ref: '#/components/schemas/AuditArea' } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de registros.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AuditList' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /audit/filters:
+    get:
+      summary: Opções dos filtros Pessoa e Unidade da auditoria, só com o que está no alcance (RF-AUD-01).
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Pessoas com registro e unidades do alcance.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AuditOptions' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /emails:
     get:
       summary: Histórico dos e-mails enviados pela organização (RF-COM-04). Coordenador e Administrador com a permissão de comunicados.
@@ -9870,7 +9919,7 @@ components:
       enum: [SCHEDULED, SENT]
     AnnouncementItem:
       type: object
-      required: [id, date, target, title, type, author, status, recipients, reads]
+      required: [id, date, target, title, type, author, status, recipients, reads, editable]
       properties:
         id: { type: string, format: uuid }
         date: { type: string, format: date-time, description: Instante do envio ou do agendamento. }
@@ -9890,6 +9939,22 @@ components:
         reads: { type: integer, format: int64, minimum: 0 }
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Data até a qual o comunicado fica fixado no portal; nulo sem fixação.' }
         estimatedRecipients: { type: integer, minimum: 0, nullable: true, description: 'Só no agendado: pessoas que receberiam se fosse enviado agora; nulo no enviado.' }
+        editable: { type: boolean, description: 'Agendado que quem lista pode editar (RN-COM-06): não é de dia sem aula e o perfil não é Professor.' }
+    AnnouncementEditable:
+      type: object
+      required: [targetKind, unitId, classId, modalityId, studentIds, type, title, body, channels, pinnedUntil, sendAt]
+      properties:
+        targetKind: { type: string, enum: [CLASS, MODALITY, UNIT, ORGANIZATION, STUDENTS] }
+        unitId: { type: string, format: uuid, nullable: true }
+        classId: { type: string, format: uuid, nullable: true }
+        modalityId: { type: string, format: uuid, nullable: true }
+        studentIds: { type: array, items: { type: string, format: uuid }, nullable: true, description: 'Só em `STUDENTS`.' }
+        type: { $ref: '#/components/schemas/AnnouncementType' }
+        title: { type: string }
+        body: { type: string }
+        channels: { type: array, items: { type: string, enum: [PORTAL, EMAIL] } }
+        pinnedUntil: { type: string, format: date, nullable: true }
+        sendAt: { type: string, format: date-time }
     AnnouncementDailyLimit:
       type: object
       required: [unit, organization]
@@ -9980,6 +10045,39 @@ components:
         kind: { type: string, enum: [ANNOUNCEMENT, AUTOMATIC] }
         read: { type: boolean, nullable: true, description: "Lido no portal; nulo no e-mail automático." }
         emailProblem: { type: boolean }
+    AuditArea: { type: string, enum: [STUDENTS, FINANCIAL, AGENDA, COMMUNICATION, SETTINGS, ACCESS] }
+    AuditRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    AuditItem:
+      type: object
+      required: [id, at, actorType, action, area]
+      properties:
+        id: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        actorType: { type: string, enum: [ACCOUNT, SYSTEM, PORTAL, SITE, PLATFORM_SUPPORT, PLATFORM_OWNER] }
+        actorName: { type: string, nullable: true }
+        actorProfile: { type: string, nullable: true }
+        action: { type: string }
+        subject: { type: string, nullable: true, description: 'Nome do aluno, professor, turma, plano ou conta, quando houver.' }
+        unit: { allOf: [{ $ref: '#/components/schemas/AuditRef' }], nullable: true, description: Nula quando o registro é de toda a organização. }
+        area: { $ref: '#/components/schemas/AuditArea' }
+    AuditList:
+      allOf:
+        - { $ref: '#/components/schemas/Page' }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/AuditItem' } }
+    AuditOptions:
+      type: object
+      required: [people, units]
+      properties:
+        people: { type: array, items: { $ref: '#/components/schemas/AuditRef' } }
+        units: { type: array, items: { $ref: '#/components/schemas/AuditRef' } }
     EmailHistoryList:
       allOf:
         - { $ref: '#/components/schemas/Page' }

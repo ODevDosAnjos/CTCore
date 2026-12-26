@@ -223,6 +223,7 @@ export const casos: Caso[] = [
   { nome: "comunicados", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "lista" },
   { nome: "comunicados-novo", rota: "/operacao/comunicados/novo?classId=00000000-0000-0000-0000-000000000c91&type=CANCELED_CLASS&date=2026-10-15&time=19:00", perfil: ana, comunicadosCanvas: "novo" },
   { nome: "comunicados-cancelar", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Ações do comunicado" }, { clicar: "Cancelar", papel: "menuitem" }], aguardar: "[role=dialog]" },
+  { nome: "comunicados-editar", rota: "/operacao/comunicados/00000000-0000-0000-0000-000000000a03/editar", perfil: ana }, // issue 1112: editar o agendado da unidade (MSW)
   { nome: "comunicados-limite", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "limite" },
   { nome: "comunicados-celular", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta" },
   { nome: "comunicados-envios", rota: "/operacao/comunicados?aba=envios", perfil: ana }, // issue 925 (RF-COM-04): aba Envios com os e-mails fictícios do MSW
@@ -252,7 +253,8 @@ export const casos: Caso[] = [
   { nome: "configuracoes-faixas-etarias", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true },
   { nome: "administradores", rota: "/administradores", perfil: ana, usuariosCanvas: true }, // #611: sem canvas (a tela nasceu depois do desenho: o canvas ConfigUsuarios é a tela antiga, com cartões de perfil e sem custo; segue a especificação e os componentes base)
   { nome: "configuracoes-permissoes", rota: `${UNIDADE}/permissoes`, perfil: ana, fullPage: true },
-  { nome: "configuracoes-dados-seguranca", rota: "/configuracoes/dados-e-seguranca", perfil: ana }, // #628: sem canvas (decisão 22); o caso só guarda a referência do teste visual
+  { nome: "configuracoes-dados-seguranca", rota: "/configuracoes/dados-e-seguranca", perfil: ana }, // issue 114: aba Auditoria; sem canvas comparável, o caso só guarda a referência do teste visual
+  { nome: "configuracoes-duas-etapas", rota: "/configuracoes/dados-e-seguranca?aba=duas-etapas", perfil: ana }, // #628
   { nome: "configuracoes-termos", rota: "/configuracoes/organizacao?aba=termos", perfil: ana, termosCanvas: true },
   { nome: "conta", rota: "/conta?aba=seguranca", perfil: ana },
   // Acesso, conta, organização, unidades e usuários (#419). Estados e janelas abrem pelos passos.

@@ -214,6 +214,60 @@ class AnnouncementUpdateIT extends AnnouncementBase {
         assertThat(count("select count(*) from email_message where organization_id = ?", t.orgId())).isZero();
     }
 
+    private MockHttpServletResponse get(UUID id, AccountPrincipal who) throws Exception {
+        return send(HttpMethod.GET, "/announcements/" + id, who);
+    }
+
+    @Test
+    @DisplayName("1112 CA1, CA3: o GET devolve o agendado como está gravado, com studentIds só em STUDENTS, e a lista marca editable")
+    void reads() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR);
+        UUID teacher = teacher(t, null), klass = klass(t, "Turma Leitura", teacher);
+        UUID student = enrolled(t, klass, teacher, "1990-01-01", "read-1@example.test", "ACTIVE");
+        UUID id = announcement(t, coordinator, "CLASS", t.unitId(), klass, "GENERAL", "Da turma", "2099-01-01T12:00:00Z", null);
+        JsonNode body = ok(get(id, coordinator), 200);
+        assertThat(body.get("targetKind").asText()).isEqualTo("CLASS");
+        assertThat(body.get("classId").asText()).isEqualTo(klass.toString());
+        assertThat(body.get("unitId").asText()).isEqualTo(t.unitId().toString());
+        assertThat(body.get("studentIds").isNull()).isTrue();
+        assertThat(body.get("body").asText()).isEqualTo("Corpo fictício");
+        assertThat(OffsetDateTime.parse(body.get("sendAt").asText()).toInstant()).hasToString("2099-01-01T12:00:00Z");
+
+        Map<String, Object> students = with(with(with(draft(t.unitId()), "targetKind", "STUDENTS"), "studentIds", List.of(student)), "pinnedUntil", "2099-03-10");
+        ok(put(id, students, coordinator), 200);
+        body = ok(get(id, coordinator), 200);
+        assertThat(body.get("studentIds").get(0).asText()).isEqualTo(student.toString());
+        assertThat(body.get("pinnedUntil").asText()).isEqualTo("2099-03-10");
+        assertThat(body.get("channels").toString()).isEqualTo("[\"PORTAL\",\"EMAIL\"]");
+
+        UUID all = announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "De todas", "2099-01-01T12:00:00Z", null);
+        assertThat(ok(get(all, coordinator), 200).get("unitId").isNull()).isTrue();
+        sentToUnit(t, coordinator, "Já saiu", "2026-10-01T12:00:00Z");
+        ok(send(HttpMethod.GET, "/announcements", coordinator), 200).get("items")
+                .forEach(i -> assertThat(i.get("editable").asBoolean()).isEqualTo("SCHEDULED".equals(i.get("status").asText())));
+    }
+
+    @Test
+    @DisplayName("1112 CA2: o GET tem o alcance e os erros da edição")
+    void readAccess() throws Exception {
+        Tenant t = tenant(), other = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR);
+        AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
+        UUID mine = scheduledToUnit(t, coordinator, "Da unidade");
+        UUID theirs = announcement(t, coordinator, "UNIT", secondUnit(t), null, "GENERAL", "Da outra", "2099-01-01T12:00:00Z", null);
+        UUID all = announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "De todas", "2099-01-01T12:00:00Z", null);
+        for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) ok(get(mine, account(t, role)), 403);
+        assertThat(get(mine, null).getStatus()).isEqualTo(401);
+        ok(get(mine, admin), 200);
+        ok(get(theirs, admin), 403);
+        ok(get(all, admin), 403);
+        ok(get(mine, account(other, Role.COORDINATOR)), 404);
+        ok(get(UUID.randomUUID(), coordinator), 404);
+        UUID sent = sentToUnit(t, coordinator, "Já saiu", "2026-10-01T12:00:00Z");
+        assertThat(ok(get(sent, coordinator), 409).get("code").asText()).isEqualTo("ANNOUNCEMENT_ALREADY_SENT");
+    }
+
     @Test
     @DisplayName("CA10: o comunicado de dia sem aula (véspera e feriado automático) é 409 CONFLICT em noClassDayId")
     void noClassDay() throws Exception {
@@ -227,6 +281,8 @@ class AnnouncementUpdateIT extends AnnouncementBase {
             adminJdbc().update("update announcement set no_class_day_id = ?, no_class_day_phase = ?, type = 'NO_CLASS_DAY' where id = ?", day, phase, id);
             if ("MAIN".equals(phase)) adminJdbc().update("update announcement set author_account_id = null where id = ?", id);
             String before = row(id);
+            assertThat(ok(get(id, coordinator), 409).get("code").asText()).isEqualTo("CONFLICT");
+            for (JsonNode i : ok(send(HttpMethod.GET, "/announcements", coordinator), 200).get("items")) assertThat(i.get("editable").asBoolean()).isFalse();
             var response = put(id, draft(t.unitId()), coordinator);
             assertThat(field(response, 409)).isEqualTo("noClassDayId");
             assertThat(ok(response, 409).get("code").asText()).isEqualTo("CONFLICT");

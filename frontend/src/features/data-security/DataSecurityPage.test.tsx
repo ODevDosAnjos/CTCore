@@ -17,7 +17,7 @@ const login = (email: string) => send("POST", "/auth/login", { email, password: 
 const err = (status: number) => HttpResponse.json({ code: status === 403 ? "FORBIDDEN" : "INTERNAL_ERROR" }, { status });
 const stored = async () => (await (await fetch(POLICY)).json()).required as boolean;
 
-const open = (url = "/configuracoes/dados-e-seguranca") => {
+const open = (url = "/configuracoes/dados-e-seguranca?aba=duas-etapas") => {
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   return render(
     <ThemeProvider>
@@ -33,17 +33,6 @@ const toggle = () => screen.findByRole("switch", { name: "Exigir Duas Etapas dos
 
 describe("Dados e segurança › Duas etapas (#628)", () => {
   beforeEach(() => login("ana@exemplo.com"));
-
-  it.each(["?aba=auditoria", "?aba=duas-etapas"])("CA4 (RNF-57): uma aba só, Duas etapas, ativa com %s", async (query) => {
-    open(`/configuracoes/dados-e-seguranca${query}`);
-    await toggle();
-    expect(screen.getByRole("heading", { level: 1, name: "Dados e Segurança" })).toBeInTheDocument();
-    const tabs = within(screen.getByRole("tablist", { name: "Seções de Dados e segurança" })).getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Duas Etapas"]);
-    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByText(/Auditoria|Importar e exportar|Acesso do suporte/)).toBeNull();
-    expect(screen.getByRole("switch")).toBeInTheDocument();
-  });
 
   it("CA10: ligar pede confirmação (cancelar não grava) e desligar grava direto, com a última alteração", async () => {
     const user = userEvent.setup();
@@ -120,12 +109,6 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     const { container } = open();
     await toggle();
     expect(await axeViolations(container)).toEqual([]);
-  });
-
-  it("CA12: o Administrador que digita o endereço vê que a área não é do perfil", async () => {
-    await login("admin@exemplo.com");
-    open();
-    expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
   });
 
   it("CA5 e CA7: exigido pela organização, o Administrador é barrado com o texto dela e sem Agora não", async () => {

@@ -42,6 +42,10 @@ public class AnnouncementWrite {
 
     public record Created(UUID id, String status, Integer recipients) {}
 
+    /** O agendado que se pode editar, nos campos do {@link Draft}; `studentIds` só em `STUDENTS`. */
+    public record Editable(String targetKind, UUID unitId, UUID classId, UUID modalityId, List<UUID> studentIds, String type, String title, String body,
+            List<String> channels, LocalDate pinnedUntil, OffsetDateTime sendAt) {}
+
     /** RN-COM-07 (D5). */
     public static final int DAILY_LIMIT = 20;
     private static final java.util.Locale PT_BR = java.util.Locale.forLanguageTag("pt-BR");
@@ -139,6 +143,33 @@ public class AnnouncementWrite {
         });
     }
 
+    /** RN-COM-06 (issue 1112): leitura para editar, com os erros do {@link #update}; só lê. */
+    public Editable find(AccountPrincipal who, UUID id) {
+        targets.requireAnnouncements(who);
+        record Row(boolean sent, boolean noClassDay, Editable value) {}
+        return transactions.execute(() -> {
+            Row row = jdbc.sql("select a.sent_at is not null, a.no_class_day_id is not null, a.target_kind, a.unit_id, a.class_id, a.modality_id, "
+                    + "array(select s.student_id from announcement_student s where s.organization_id = a.organization_id and s.announcement_id = a.id order by s.student_id), "
+                    + "a.type, a.title, a.body, a.channels, a.pinned_until, a.scheduled_for from announcement a where a.organization_id = :org and a.id = :id")
+                    .param("org", who.organizationId()).param("id", id)
+                    .query((rs, n) -> new Row(rs.getBoolean(1), rs.getBoolean(2), new Editable(rs.getString(3), rs.getObject(4, UUID.class), rs.getObject(5, UUID.class),
+                            rs.getObject(6, UUID.class), "STUDENTS".equals(rs.getString(3)) ? List.of((UUID[]) rs.getArray(7).getArray()) : null, rs.getString(8),
+                            rs.getString(9), rs.getString(10), List.of((String[]) rs.getArray(11).getArray()), rs.getObject(12, LocalDate.class),
+                            rs.getObject(13, OffsetDateTime.class))))
+                    .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            targets.requireReach(who, row.value().unitId());
+            requireEditable(row.sent(), row.noClassDay());
+            return row.value();
+        });
+    }
+
+    private static void requireEditable(boolean sent, boolean noClassDay) {
+        if (sent) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_ALREADY_SENT);
+        if (noClassDay) {
+            throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("noClassDayId", "o comunicado de dia sem aula se altera na agenda")));
+        }
+    }
+
     /** O agendado como está gravado, travado para a edição. */
     private record Current(UUID unitId, boolean sent, boolean noClassDay, String title, String type, String target, String channels, OffsetDateTime sendAt,
             String studentIds) {}
@@ -181,10 +212,7 @@ public class AnnouncementWrite {
                             target(rs.getString(6), rs.getObject(7, UUID.class), rs.getObject(8, UUID.class)), rs.getString(9), rs.getObject(10, OffsetDateTime.class), rs.getString(11)))
                     .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             targets.requireReach(who, old.unitId());
-            if (old.sent()) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_ALREADY_SENT);
-            if (old.noClassDay()) {
-                throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("noClassDayId", "o comunicado de dia sem aula se altera na agenda")));
-            }
+            requireEditable(old.sent(), old.noClassDay());
             Destination dest = targets.resolve(who, d.targetKind(), d.classId(), d.modalityId(), d.unitId(), d.studentIds());
             checkPinned(org, dest.unitId(), f.pinnedUntil(), now);
             checkWindow(org, dest.unitId(), f.sendAt(), f.aboutDate(), f.aboutTime(), null);

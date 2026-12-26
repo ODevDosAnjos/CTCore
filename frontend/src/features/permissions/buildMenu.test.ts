@@ -28,7 +28,7 @@ describe("buildMenu", () => {
     expect(buildMenu(mockPermissions(undefined), t, allAvailable)).toEqual([]);
   });
 
-  it("CA12 / CA19 / CA16 (#29), CA21 (#31) e #37, #46, #49 e #53: com o catálogo real, e #746 CA1 / CA2: Configurações na ordem do RF-ORG-09, sem Relatórios nem Assinatura (#787) e #628 CA12: Dados e segurança só para quem tem REQUIRE_ADMIN_TWO_FACTOR (D2), e RF-ORG-10: Visão geral primeiro", () => {
+  it("CA12 / CA19 / CA16 (#29), CA21 (#31) e #37, #46, #49 e #53: com o catálogo real, e #746 CA1 / CA2: Configurações na ordem do RF-ORG-09, sem Relatórios nem Assinatura (#787) e issue 114: Dados e segurança para quem tem AUDIT, e RF-ORG-10: Visão geral primeiro", () => {
     const home = { id: "home", label: "menu.groups.home", items: [{ id: "home", label: "menu.items.home", href: "/" }] };
     const it_ = (id: string, href: string, extra: object = {}) => ({ id, label: `menu.items.${id}`, href, ...extra });
     const grp = (id: string, items: object[]) => ({ id, label: `menu.groups.${id}`, items });
@@ -48,7 +48,7 @@ describe("buildMenu", () => {
     const rest = [home, people, operation, finance];
     const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance];
     expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [org, units, subscription, dataSecurity])]);
-    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [org, units])]);
+    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [org, units, dataSecurity])]);
   });
 
   it("issue 909 (CA10): o menu não tem Feriados e Recessos", () => {
@@ -64,8 +64,8 @@ describe("buildMenu", () => {
     expect(settings.items.map((i) => i.id)).toContain("subscription");
     expect(menu.flatMap((g) => g.items).some((i) => "disabled" in i)).toBe(false);
     expect(menu.map((g) => g.id)).not.toContain("reports");
-    // quem só tem AUDIT (sem tela) não vê Dados e segurança
-    expect(buildMenu({ ...mockPermissions("COORDINATOR"), REQUIRE_ADMIN_TWO_FACTOR: "NONE" as const, AUDIT: "FULL" as const }, t).find((g) => g.id === "settings")!.items.map((i) => i.id)).not.toContain("dataSecurity");
+    // issue 114: quem tem AUDIT vê Dados e segurança, mesmo sem exigir duas etapas
+    expect(buildMenu({ ...mockPermissions("COORDINATOR"), REQUIRE_ADMIN_TWO_FACTOR: "NONE" as const, AUDIT: "FULL" as const }, t).find((g) => g.id === "settings")!.items.map((i) => i.id)).toContain("dataSecurity");
     expect(settings.icon).toBe("Settings");
   });
 

@@ -430,6 +430,54 @@ function emailHistory(url: string, addresses?: string[]) {
   return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length });
 }
 
+// RF-AUD-01 (issue 114): registros fictícios com datas fixas; o Administrador só vê os da unidade dele.
+const AUDIT_UNITS = [{ id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro" }, { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte" }];
+const AUDIT_PEOPLE = [{ id: "00000000-0000-0000-0000-000000000001", name: "Ana" }, { id: "00000000-0000-0000-0000-000000000041", name: "Bruno" }];
+const auditRow = (n: number, at: string, actorType: string, person: number | null, actorProfile: string | null, action: string, subject: string | null, unit: number | null, area: string) => ({
+  id: `00000000-0000-0000-0000-000000000a${String(n).padStart(2, "0")}`, at, actorType, actorName: person === null ? null : AUDIT_PEOPLE[person].name,
+  actorId: person === null ? null : AUDIT_PEOPLE[person].id, actorProfile, action, subject, unit: unit === null ? null : AUDIT_UNITS[unit], area,
+});
+const mockAudit = [
+  auditRow(1, "2026-10-20T13:05:00Z", "ACCOUNT", 0, "COORDINATOR", "student.updated", "Aluno Fictício", 0, "STUDENTS"),
+  auditRow(2, "2026-10-19T21:30:00Z", "ACCOUNT", 1, "ADMINISTRATOR", "charge.canceled", "Aluna Fictícia", 0, "FINANCIAL"),
+  auditRow(3, "2026-10-18T11:00:00Z", "SYSTEM", null, null, "lesson.generated", null, 1, "AGENDA"),
+  auditRow(4, "2026-10-17T15:40:00Z", "ACCOUNT", 0, "COORDINATOR", "organization.update", null, null, "SETTINGS"),
+  auditRow(5, "2026-10-16T09:15:00Z", "PLATFORM_SUPPORT", null, null, "subscription.courtesy_granted", null, null, "FINANCIAL"),
+];
+function auditScope() {
+  const admin = activeRole() === "ADMINISTRATOR";
+  return { rows: admin ? mockAudit.filter((e) => e.unit?.id === ADMIN_UNIT) : mockAudit, units: admin ? AUDIT_UNITS.filter((u) => u.id === ADMIN_UNIT) : AUDIT_UNITS };
+}
+const auditRole = () => {
+  if (!loggedIn) return unauthenticated();
+  const role = activeRole();
+  return role === "COORDINATOR" || role === "ADMINISTRATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
+};
+function auditList(url: string) {
+  const denied = auditRole();
+  if (denied) return denied;
+  const p = new URL(url).searchParams;
+  const day = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const found = auditScope().rows.filter(
+    (e) =>
+      (!p.get("actorId") || e.actorId === p.get("actorId")) &&
+      (!p.get("unitId") || e.unit?.id === p.get("unitId")) &&
+      (!p.get("area") || e.area === p.get("area")) &&
+      (!p.get("from") || day(e.at) >= p.get("from")!) &&
+      (!p.get("to") || day(e.at) <= p.get("to")!),
+  );
+  const page = Number(p.get("page") ?? 1);
+  const size = Number(p.get("size") ?? 25);
+  const items = found.slice((page - 1) * size, page * size).map((e) => ({ ...e, actorId: undefined }));
+  return HttpResponse.json({ items, page, size, total: found.length });
+}
+function auditFilters() {
+  const denied = auditRole();
+  if (denied) return denied;
+  const { rows, units } = auditScope();
+  return HttpResponse.json({ people: AUDIT_PEOPLE.filter((x) => rows.some((e) => e.actorId === x.id)), units });
+}
+
 // Leitura: Coordenador e Administrador; escrita: só o Coordenador. Professor e portal: 403 (FORBIDDEN).
 const organizationAccess = (write: boolean) => {
   if (!loggedIn) return unauthenticated();
@@ -2929,6 +2977,10 @@ export type MockAnnouncement = {
   recipients: number;
   reads: number;
   pinnedUntil?: string | null;
+  body?: string;
+  channels?: string[];
+  studentIds?: string[];
+  noClassDayId?: string;
 };
 // Pessoas que um agendado receberia hoje (o simulado não tem alunos por turma): o mesmo número fixo da prévia de cada tipo de destino.
 const ANNOUNCEMENT_ESTIMATE = { CLASS: 8, MODALITY: 15, UNIT: 25, ORGANIZATION: 40, STUDENTS: 2 } as const;
@@ -2937,7 +2989,7 @@ const ANNOUNCEMENT_TYPES = ["CANCELED_CLASS", "EXTRA_CLASS", "TEACHER_CHANGE", "
 const initialAnnouncements = (): MockAnnouncement[] => [
   { id: "00000000-0000-0000-0000-000000000a01", date: "2026-10-20T13:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "CANCELED_CLASS", title: "Aula de sexta cancelada", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 12, reads: 5 },
   { id: "00000000-0000-0000-0000-000000000a02", date: "2026-10-22T12:00:00Z", kind: "ORGANIZATION", classId: null, unitId: null, type: "GENERAL", title: "Recesso de fim de ano", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 40, reads: 18 },
-  { id: "00000000-0000-0000-0000-000000000a03", date: "2099-01-01T12:00:00Z", kind: "UNIT", classId: null, unitId: ADMIN_UNIT, type: "SCHEDULE_CHANGE", title: "Novo horário a partir de novembro", author: "Ana", authorId: session.account.id, scheduled: true, recipients: 0, reads: 0 },
+  { id: "00000000-0000-0000-0000-000000000a03", date: "2099-01-01T12:00:00Z", kind: "UNIT", classId: null, unitId: ADMIN_UNIT, type: "SCHEDULE_CHANGE", title: "Novo horário a partir de novembro", author: "Ana", authorId: session.account.id, scheduled: true, recipients: 0, reads: 0, body: "O treino da noite passa para as 20h.", channels: ["PORTAL", "EMAIL"] },
   { id: "00000000-0000-0000-0000-000000000a04", date: "2099-02-01T12:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "TEACHER_CHANGE", title: "Professor substituto", author: "Vera", authorId: many.account.id, scheduled: true, recipients: 0, reads: 0 },
 ];
 let mockAnnouncements = initialAnnouncements();
@@ -3106,6 +3158,8 @@ export const routes: Route[] = [
   { method: "post", path: "/client-errors", resolver: () => (loggedIn ? new HttpResponse(null, { status: 204, headers: { "X-Trace-Id": "5f0c2a9e-0000-4000-8000-000000000000" } }) : unauthenticated()) },
   // RF-COM-04 (issue 925): histórico de e-mails, da organização e de um aluno; Coordenador e Administrador.
   { method: "get", path: "/emails", resolver: ({ request }) => emailHistory(request.url) },
+  { method: "get", path: "/audit", resolver: ({ request }) => auditList(request.url) },
+  { method: "get", path: "/audit/filters", resolver: () => auditFilters() },
   {
     method: "get",
     path: "/students/{id}/emails",
@@ -7984,6 +8038,7 @@ export const routes: Route[] = [
       const items = found.slice((page - 1) * size, page * size).map((a) => ({
         id: a.id, date: a.date, target: targetOf(a), title: a.title, type: a.type, author: a.author, status: a.scheduled ? "SCHEDULED" : "SENT",
         recipients: a.scheduled ? null : a.recipients, reads: a.scheduled ? 0 : a.reads, pinnedUntil: a.pinnedUntil ?? null, estimatedRecipients: a.scheduled ? ANNOUNCEMENT_ESTIMATE[a.kind] : null,
+        editable: a.scheduled && !a.noClassDayId && activeRole() !== "TEACHER",
       }));
       return HttpResponse.json({ items, page, size, total: found.length });
     },
@@ -8007,7 +8062,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-COM-06 (issue 375): edita o agendado. O simulado não guarda corpo, canais nem o vínculo com o dia sem aula.
+    // RN-COM-06 (issue 375): edita o agendado.
     method: "put",
     path: "/announcements/{id}",
     resolver: async ({ request, params }) => {
@@ -8030,7 +8085,7 @@ export const routes: Route[] = [
       if (moved && mockAnnouncements.filter((a) => a.unitId === target.unitId && announcementDay(a) === day).length >= ANNOUNCEMENT_LIMIT) {
         return error(409, "ANNOUNCEMENT_DAILY_LIMIT", "Esta unidade já atingiu o limite de 20 comunicados por dia.");
       }
-      const next: MockAnnouncement = { ...found, date, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type!, title, pinnedUntil: body.pinnedUntil || null };
+      const next: MockAnnouncement = { ...found, date, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type!, title, pinnedUntil: body.pinnedUntil || null, body: body.body, channels: announcementChannels(body), studentIds: body.studentIds };
       mockAnnouncements = mockAnnouncements.map((a) => (a.id === found.id ? next : a));
       return HttpResponse.json(announcementPreview(target.recipients, body));
     },
@@ -8094,6 +8149,25 @@ export const routes: Route[] = [
     },
   },
   {
+    // RN-COM-06 (issue 1112): lê o agendado para editar. Depois das rotas fixas de `/announcements/...`, para não capturá-las.
+    method: "get",
+    path: "/announcements/{id}",
+    resolver: ({ params }) => {
+      const denied = announcementAccess();
+      if (denied) return denied;
+      const a = mockAnnouncements.find((x) => x.id === params.id);
+      if (!a) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (!announcementInReach(a)) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (!a.scheduled) return error(409, "ANNOUNCEMENT_ALREADY_SENT", "Este comunicado já foi enviado e não pode ser editado.");
+      if (a.noClassDayId) return error(409, "CONFLICT", "O comunicado de dia sem aula se altera na agenda.", [{ field: "noClassDayId", message: "o comunicado de dia sem aula se altera na agenda" }]);
+      return HttpResponse.json({
+        targetKind: a.kind, unitId: a.unitId, classId: a.classId, modalityId: a.kind === "MODALITY" ? (a.modalityId ?? null) : null,
+        studentIds: a.kind === "STUDENTS" ? (a.studentIds ?? []) : null, type: a.type, title: a.title, body: a.body ?? "Texto fictício do comunicado.",
+        channels: a.channels ?? ["PORTAL"], pinnedUntil: a.pinnedUntil ?? null, sendAt: a.date,
+      });
+    },
+  },
+  {
     // RF-COM-02 (#82): prévia sem gravar. Contagens fixas por tipo de destino (o simulado não tem alunos por turma).
     method: "post",
     path: "/announcements/preview",
@@ -8128,6 +8202,7 @@ export const routes: Route[] = [
       const created: MockAnnouncement = {
         id: crypto.randomUUID(), date: iso, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type!, title,
         author: current.account.name, authorId: current.account.id, scheduled, recipients: target.recipients, reads: 0, pinnedUntil: body.pinnedUntil || null,
+        body: body.body, channels: announcementChannels(body), studentIds: body.studentIds, noClassDayId: body.noClassDayId,
       };
       mockAnnouncements = [...mockAnnouncements, created];
       return HttpResponse.json({ id: created.id, status: scheduled ? "SCHEDULED" : "SENT", recipients: scheduled ? null : target.recipients }, { status: 201 });

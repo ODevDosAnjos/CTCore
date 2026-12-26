@@ -8,6 +8,8 @@ import { useToast } from "@/components/ui/toast";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
 import { useTabParam } from "@/components/ui/useTabParam";
+import { AuditTab } from "@/features/data-security/AuditTab";
+import { usePermissions } from "@/features/permissions/usePermissions";
 import { SwitchRow } from "@/features/units/SwitchRow";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
@@ -84,21 +86,19 @@ function TwoFactorTab() {
   );
 }
 
-// RF-ORG-09: Duas etapas é a única aba com tela; as outras entram com os itens que as criam.
+// RF-ORG-09: Auditoria é a primeira aba; Duas etapas, só de quem exige; as outras entram com os itens que as criam.
 export function DataSecurityPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useTabParam(["duas-etapas"]);
+  const { permissions } = usePermissions();
+  const tabs = [
+    { id: "auditoria", label: t("dataSecurity.tabs.audit"), content: <AuditTab /> },
+    ...(permissions && permissions.REQUIRE_ADMIN_TWO_FACTOR !== "NONE" ? [{ id: "duas-etapas", label: t("dataSecurity.tabs.twoFactor"), content: <TwoFactorTab /> }] : []),
+  ];
+  const [tab, setTab] = useTabParam(tabs.map((x) => x.id));
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("dataSecurity.title")} />
-      <Tabs
-        label={t("dataSecurity.tabsLabel")}
-        value={tab}
-        onValueChange={setTab}
-        tabs={[
-          { id: "duas-etapas", label: t("dataSecurity.tabs.twoFactor"), content: <TwoFactorTab /> },
-        ]}
-      />
+      <Tabs label={t("dataSecurity.tabsLabel")} value={tab} onValueChange={setTab} tabs={tabs} />
     </div>
   );
 }
