@@ -16,6 +16,7 @@ import br.com.ctcore.storage.FileStorage;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -93,12 +94,12 @@ public class StudentAnonymization {
             return null;
         });
         guard.consume(who, CriticalAction.ANONYMIZE_STUDENT, reauthToken);
-        String photo = transactions.execute(() -> write(who, id, ip));
-        if (photo != null) {
+        for (String file : transactions.execute(() -> write(who, id, ip))) {
             try {
-                storage.delete(photo);
+                storage.delete(file);
             } catch (RuntimeException e) {
-                LOG.warn("Could not delete anonymized student photo: {}", e.getClass().getSimpleName());
+                // O comprovante que sobrar sai na rotina da RN-LGP-13.
+                LOG.warn("Could not delete anonymized student file: {}", e.getClass().getSimpleName());
             }
         }
     }
@@ -135,8 +136,8 @@ public class StudentAnonymization {
                 + "where sg.organization_id = :org and sg.student_id = :id").param("org", org).param("id", id).query(UUID.class).list());
     }
 
-    /** Segunda transação: trava o aluno, reconfere e grava tudo ou nada. Devolve o arquivo da foto para apagar depois do commit. */
-    private String write(AccountPrincipal who, UUID id, String ip) {
+    /** Segunda transação: trava o aluno, reconfere e grava tudo ou nada. Devolve os arquivos (foto e comprovantes) para apagar depois do commit. */
+    private List<String> write(AccountPrincipal who, UUID id, String ip) {
         UUID org = who.organizationId();
         Locked row = jdbc.sql("select registered_unit_id, photo from student where organization_id = :org and id = :id for update").param("org", org).param("id", id)
                 .query((rs, n) -> new Locked(rs.getObject(1, UUID.class), rs.getString(2))).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
@@ -160,6 +161,13 @@ public class StudentAnonymization {
                 .query(UUID.class).list()) {
             jdbc.sql("select unlink_student_guardian(:s, :g)").param("s", id).param("g", guardian).query(Integer.class).single();
         }
+        // A graduação fica (RN-ALU-08), sem o comprovante. Arquivo que outro aluno também referencia não é apagado.
+        List<String> files = new ArrayList<>(jdbc.sql("select distinct g.proof_file from student_graduation g where g.organization_id = :org and g.student_id = :id "
+                + "and g.proof_file is not null and not exists (select 1 from student_graduation o where o.organization_id = g.organization_id and o.proof_file = g.proof_file "
+                + "and o.student_id <> g.student_id)").param("org", org).param("id", id).query(String.class).list());
+        jdbc.sql("update student_graduation set proof_file = null, has_proof = false where organization_id = :org and student_id = :id and proof_file is not null")
+                .param("org", org).param("id", id).update();
+        if (row.photo() != null) files.add(row.photo());
         jdbc.sql("update portal_request set note = null, response = null where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
         AuditActor actor = new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name());
         audit.record(new AuditEntry(actor, "student.anonymized", "student", id.toString(), row.unitId(), Map.of("anonymized", false), Map.of("anonymized", true), null, ip));
@@ -172,6 +180,6 @@ public class StudentAnonymization {
                 audit.record(new AuditEntry(actor, "deletion_request.completed", "deletion_request", request.toString(), null, Map.of(), Map.of("status", "DONE"), null, ip));
             }
         }
-        return row.photo();
+        return files;
     }
 }
