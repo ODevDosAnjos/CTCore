@@ -1,4 +1,18 @@
 {
+  "report": {
+    "variation": "{{arrow}} {{percent}}% vs. {{period}}",
+    "noComparison": "sem comparação",
+    "untilDay": "{{month}}, até o dia {{day}}",
+    "range": "{{from}} a {{to}}",
+    "month": "Mês",
+    "total": "Total",
+    "chart": "Gráfico: {{title}}",
+    "table": "Tabela: {{title}}",
+    "inProgress": "* mês em andamento, ainda não fechado",
+    "export": "Exportar CSV",
+    "exportTitle": "Exportar Relatório",
+    "exportConfirm": "Sim, Exportar"
+  },
   "belt": {
     "label": "Faixa {{name}}, {{degree}} grau(s)"
   },
@@ -6020,6 +6034,12 @@
       "d7": "7 Dias",
       "d15": "15 Dias",
       "d30": "30 Dias",
+      "thisMonth": "Este Mês",
+      "lastMonth": "Mês Passado",
+      "m3": "3 Meses",
+      "m6": "6 Meses",
+      "m12": "12 Meses",
+      "year": "Ano Atual",
       "custom": "Escolher Datas"
     },
     "rowActions": "Ações da linha",
@@ -7858,6 +7878,7 @@
       "announcement_image_removed": "Imagem de Comunicado Removida",
       "announcement_update": "Comunicado Alterado",
       "audit_exported": "Auditoria Exportada",
+      "report_exported": "Relatório Exportado",
       "audit_retention_purged": "Registros Antigos de Auditoria Apagados",
       "benefit_ended": "Benefício Encerrado",
       "benefit_granted": "Benefício Concedido",
