@@ -2,7 +2,7 @@
 
 Origem: issue #150 (Sprint 16; RF-CAD-05, RN-CAD-05, RN-ORG-07, RF-ORG-03, RF-INI-01, RF-INI-02, RF-PNL-03). Branch: `item/150-primeiros-passos`.
 
-Tempos: especificar não registrado · construir não registrado · verificar 40 (regressão 36) · entregar 3
+Tempos: especificar não registrado · construir não registrado · verificar 58 (regressão 53, 2 rodadas) · entregar 5 (2 rodadas)
 
 ## 1. Objetivo
 
@@ -102,6 +102,10 @@ Etapas: 1 = T1–T2; 2 = T3–T4; 3 = T5.
 - Referências regeradas: 1440 de `inicio`, `inicio-administrador` e `assinatura-faixa-*`; 1440 e 390 de `plataforma-organizacao` e `-acoes`. As de 390 dos Inícios e todas as de `gestao-faixa-aviso` não mudaram (o cartão fica abaixo da dobra).
 - Regressão completa não rodou na construção (verificação e CI).
 
+### Correção da entrega
+
+Rodada 1 (causa: `produto`; falha do job `frontend` no CI do PR #1160): `features/students/BirthdaysCard.test.tsx` passa a responder `GET /home/getting-started` sem passos, para o único erro na tela ser o do cartão testado. `npx vitest run src/features/students/BirthdaysCard.test.tsx`: 5 passam; `npm run lint` e `npm run typecheck`: passam. Código do produto e telas não mudam; a suíte inteira do front fica para o CI.
+
 ## Verificação
 
 ### Rodada 1 — OK — 7f69cf2b87cdfd50ce7c04b74d08a41a924c9d10
@@ -142,6 +146,30 @@ Sugestões:
 
 Resultado: `OK`.
 
+### Rodada 2 — OK — fce5d481d9908b54ee37e02ff7bebf0e20b07cd7
+
+Confere a correção da entrega (job `frontend` do PR #1160). Desde a rodada 1, fora deste arquivo, muda só uma linha de `features/students/BirthdaysCard.test.tsx` (resposta de `GET /home/getting-started` sem passos); código do produto, contrato e referências são os mesmos.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA9 | PASSOU | mantidos da rodada 1; os testes que os exercitam foram rodados de novo e passam |
+| Falha do CI (`BirthdaysCard.test`, CA7 daquela tela) | corrigida | `vitest run` do arquivo passa junto dos testes do item; a asserção do teste não foi afrouxada |
+
+Comandos (todos saída 0):
+
+- `mvnw test`: 247 testes, 0 falhas.
+- `mvnw verify -Dit.test=GettingStartedIT,PlatformOrganization*IT,PlatformIsolationIT,PlatformActions*IT`: 36 testes, 0 falhas.
+- `lint`, `typecheck`, `build`; `test:estrutura`: 1011 passam.
+- `vitest run` de `BirthdaysCard.test.tsx`, `features/home`, `features/platform` e `getting-started.msw.test.ts`: 171 passam.
+- `e2e:full` de `primeiros-passos`, `inicio-coordenador`, `inicio-administrador`, `plataforma`: 14 passam.
+- `test:visual:docker -g "inicio-administrador|inicio [0-9]|assinatura-faixa|gestao-faixa|plataforma-organizacao" --workers=2`, sem atualizar: 44 passam.
+
+A suíte inteira do front e a cobertura (`test:cov`) ficam para o CI.
+
+Achados obrigatórios: nenhum. Sugestões: nenhuma nova (a 1 da rodada 1 segue; a 2 foi atendida).
+
+Resultado: `OK`.
+
 ## Entrega
 
 O Início do Coordenador e o do Administrador ganham o cartão "Primeiros passos" ("x de y", passos calculados dos dados atuais, atalho em cada pendente; some com tudo feito). A ficha da organização no painel mostra o mesmo progresso, sem atalhos. Rota nova `GET /home/getting-started`; a ficha ganha `gettingStarted`; sem migração.
@@ -155,3 +183,8 @@ Referências visuais regeradas (cartão novo): 1440 de `inicio`, `inicio-adminis
 Limitação: o esqueleto de carregamento do cartão aparece e some nas organizações com tudo feito.
 
 Closes #150
+
+CI do PR #1160 (commit 00c15d10): job `frontend` falhou (1 teste de 4722), causa do próprio item (`produto`). `src/features/students/BirthdaysCard.test.tsx`, "CA7: sem aniversariante não há nada; erro mostra Tentar de novo sem derrubar a tela" (linha 80): `Found multiple elements with the role "button" and name /^Tentar de Novo$/i`. Causa provável: o `setup` desse teste não responde `GET /home/getting-started`, e o cartão "Primeiros passos" mostra um segundo "Tentar de Novo".
+CI pegou o que o local não pegou: teste de `BirthdaysCard` que renderiza o Início (o `vitest related` das páginas não terminou no tempo).
+
+Correção (rodada 1, causa `produto`): o teste passou a responder `GET /home/getting-started` sem passos; a verificação rodada 2 deu `OK`. Código do produto e referências não mudaram.
