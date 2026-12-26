@@ -7764,6 +7764,13 @@
       "PLATFORM_OWNER": "Equipe da Plataforma"
     },
     "allUnits": "Toda a Organização",
+    "export": {
+      "button": "Exportar CSV",
+      "title": "Exportar a Auditoria em CSV?",
+      "text": "O arquivo traz os registros dos filtros atuais e leva dados pessoais, como nomes e e-mails. Guarde em lugar seguro.",
+      "confirm": "Sim, Exportar",
+      "tooMany": "Há registros demais para um arquivo só. Escolha um período menor e tente de novo."
+    },
     "unknown": "Outra Alteração",
     "emptyTitle": "Nenhum Registro Ainda",
     "emptyText": "As alterações feitas no sistema aparecem aqui.",
@@ -7802,6 +7809,7 @@
       "announcement_create": "Comunicado Criado",
       "announcement_image_removed": "Imagem de Comunicado Removida",
       "announcement_update": "Comunicado Alterado",
+      "audit_exported": "Auditoria Exportada",
       "audit_retention_purged": "Registros Antigos de Auditoria Apagados",
       "benefit_ended": "Benefício Encerrado",
       "benefit_granted": "Benefício Concedido",
