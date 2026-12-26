@@ -33,6 +33,54 @@
     "error": "Não foi possível marcar como resolvido. Tente de novo."
   },
   "home": {
+    "gettingStarted": {
+      "title": "Primeiros Passos",
+      "progress": "{{done}} de {{total}}",
+      "done": "Feito",
+      "pending": "Pendente",
+      "steps": {
+        "UNIT_DATA": {
+          "title": "Dados da Unidade",
+          "action": "Completar dados"
+        },
+        "LOGO": {
+          "title": "Logo",
+          "action": "Enviar logo"
+        },
+        "MODALITIES": {
+          "title": "Modalidades",
+          "action": "Ativar modalidades"
+        },
+        "PLANS": {
+          "title": "Planos",
+          "action": "Cadastrar planos"
+        },
+        "TEACHERS": {
+          "title": "Professores",
+          "action": "Cadastrar professores"
+        },
+        "CLASSES": {
+          "title": "Turmas",
+          "action": "Cadastrar turmas"
+        },
+        "STUDENTS": {
+          "title": "Alunos",
+          "action": "Cadastrar alunos"
+        },
+        "PAYMENT_ACCOUNT": {
+          "title": "Conta de Recebimento",
+          "action": "Configurar recebimento"
+        },
+        "PIX_KEY": {
+          "title": "Chave Pix",
+          "action": "Informar chave Pix"
+        },
+        "ADMINISTRATORS": {
+          "title": "Administrador da Unidade",
+          "action": "Convidar Administrador"
+        }
+      }
+    },
     "teacher": {
       "greeting": "Olá, {{name}}",
       "greetingNoName": "Olá",
