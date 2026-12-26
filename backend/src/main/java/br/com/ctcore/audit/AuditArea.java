@@ -8,7 +8,7 @@ public enum AuditArea {
     STUDENTS("student", "guardian", "enrollment", "portal_request", "deletion_request", "term", "term_acceptance", "benefit"),
     FINANCIAL("charge", "payment", "payment_account", "payment_attempt", "payment_case", "payment_duplicate", "payment_proof", "payment_unmatched", "plan",
             "payable", "subscription", "invoice_attempt", "coupon"),
-    AGENDA("agenda_event", "no_class_day", "lesson", "class"),
+    AGENDA("agenda_event", "no_class_day", "lesson", "class", "trial_request"),
     COMMUNICATION("announcement", "portal_announcement", "notification", "platform_notice", "release_note", "suggestion"),
     SETTINGS("organization", "unit", "modality", "age_range", "teacher", "terms", "audit", "import_file", "onboarding"),
     ACCESS("account", "link", "invite", "platform_staff");
