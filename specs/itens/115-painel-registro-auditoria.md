@@ -1,7 +1,7 @@
 # 115 — RF-AUD-02 · Painel do registro de auditoria
 
 Origem: issue #115 (RF-AUD-02; `docs/especificacao/03-auditoria-e-lgpd.md`; canvas `AuditoriaPainel.dc.html`, só histórico). Branch: `item/115-painel-registro-auditoria`.
-Tempos: especificar 3 · construir 72 (5 correções) · verificar 85 (regressão 74) (4 rodadas) · entregar 3
+Tempos: especificar 3 · construir 72 (5 correções) · verificar 116 (regressão 101) (5 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -247,6 +247,37 @@ Comandos (todos com saída 0):
 - segue o padrão de rotas e telas (`test:estrutura` verde e e2e dentro da moldura)
 
 A `origin/dev` avançou um commit (#1112, edição de comunicado agendado): não acrescenta gravação de auditoria e a mesclagem simulada (`git merge-tree`) não tem conflito.
+
+### Rodada 5 — CORRIGIR_CODIGO — cf9e809d7498a08f67187223399f3e55575a8ac1
+
+26/12/2026. Desde a rodada 4: mock em `/audit/{id}` e mesclagem de `origin/dev` (#116, #141, #749, #1062).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `AuditLogIT` 14 de 14 |
+| CA2 | PASSOU | testes do painel e e2e `auditoria.spec.ts` |
+| CA3 | PASSOU | `AuditLogIT` e testes do painel |
+| CA4 | PASSOU | testes do painel, IT e e2e |
+| CA5 | PASSOU | testes do painel e IT |
+| CA6 | NÃO PASSOU | o registro "Auditoria Exportada", que chegou com a #116, mostra "Outro Campo" e "Outro Valor" (achado 1) |
+| CA7 | PASSOU | `AuditLogIT.detailAccess` e testes do painel |
+| CA8 | PASSOU | `AuditLogIT.detailAnonymized` e teste do painel |
+| CA9 | PASSOU | testes do painel, e2e a 360 px, visual 8 de 8 |
+
+A rota do mock corrigida passa em `msw.test.ts`; `/audit/export` e `/audit/filters` vêm antes de `/audit/{id}` nos handlers. A resolução do conflito manteve os dois lados.
+
+Comandos (todos com saída 0):
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` (1016 de 1016)
+- `npx vitest related` dos quatro arquivos de `features/data-security` → 110 arquivos, 1814 testes
+- `npx vitest run src/features/data-security src/mocks src/routes.test.ts src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/test/historicoAcoes.test.ts src/i18n` → 87 arquivos, 662 testes
+- `./mvnw test`; `verify -Dit.test=AuditLogIT -Djacoco.skip=true` → 14 de 14
+- `npm run e2e:full -- auditoria.spec.ts` → 4 de 4
+- `npm run test:visual:docker -- -g "configuracoes-dados-seguranca|configuracoes-auditoria-painel" --workers=2` (sem atualizar) → `configuracoes-dados-seguranca` 1440 e 390, claro e escuro: passou; `configuracoes-auditoria-painel` 1440 e 390, claro e escuro: passou
+
+Achados:
+- 1. obrigatório, código, `backend/src/main/java/br/com/ctcore/audit/AuditLog.java` (`export` grava `audit.exported` com `from`, `to`, `actorId`, `unitId`, `area`, `rows`) com `frontend/src/features/data-security/auditFields.ts` e `i18n/pt-BR.json`. Esperado (CA6, R4): todo campo com rótulo e todo código com texto. Observado: ao abrir o registro "Auditoria Exportada", `actorId` e `rows` saem como "Outro Campo", e `area` = `FINANCIAL`, `AGENDA`, `COMMUNICATION`, `SETTINGS` ou `ACCESS` sai como "Outro Valor" (`STUDENTS` sai "Alunos"). Evidência: `audit.fields.actorId`, `audit.fields.rows` e `audit.values.<essas áreas>` não existem (conferido com `node` sobre o JSON) e `area` está em `CODE_FIELDS`. Corrigir: rótulos para `actorId` (ex.: "Pessoa") e `rows` (ex.: "Registros"); área do registro com os textos de `audit.areas.*`; caso no teste do painel; e `test/auditoriaCampos.test.ts` passar a ler o `AuditLog.java` (o filtro de `sources` descarta toda a pasta `ctcore/audit`, por isso o teste passou), sem tratar os parâmetros de consulta dele como campos.
+
+Sugestões mantidas: `adjustedCharges` vazio, `studentIds` sem espaço e dinheiro à esquerda.
 
 ## Entrega
 
