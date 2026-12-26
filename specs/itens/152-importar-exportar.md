@@ -1,7 +1,7 @@
 # 152 — RF-IMP-01 · Configurações › Importar e exportar
 
 Origem: issue #152 (RF-IMP-01, RN-IMP-01, RN-IMP-10, RN-IMP-11; `docs/especificacao/19-importacao-e-exportacao.md`; canvas `ImportarDados.dc.html`, só histórico). Branch: `item/152-importar-exportar`.
-Tempos: especificar 6 · construir 75 (3 rodadas) · verificar 40 (regressão 32; 3 rodadas) · entregar 3
+Tempos: especificar 6 · construir 75 (3 rodadas) · verificar 60 (regressão 50; 4 rodadas) · entregar 5
 
 ## 1. Objetivo
 
@@ -99,6 +99,12 @@ Desvios:
 ### Correção da entrega
 
 - CI do PR 1162 (causa: produto): em `frontend/src/mocks/imports.ts`, os dois handlers com parâmetro passam a usar `{type}` e `{id}`, como o contrato (o de desfazer tinha o mesmo erro, ainda não apontado). `lint`, `typecheck`, `vitest run src/mocks/msw.test.ts src/features/data-security` (36 testes) e `e2e:full -- importar-exportar` (1): passaram.
+
+### Correção da entrega (conflito com a base)
+
+- Causa: produto (conflito com a base, `origin/dev` em `05a3d277`, #149 e #150). `git merge origin/dev`; conflitos em `AuditArea.java`, `docs/openapi.yaml` e `mocks/handlers.ts` resolvidos mantendo os dois lados. Renumerados: `V131__import_batch.sql` para `V132__` e seed `43-importacoes.sql` para `44-`. Commit `Merge origin/dev into item/152`.
+- `mvnw clean verify` só com `OpenApiContractTest`, `ContractRoutesTest`, `AuditAreaTest`, `SpreadsheetsTest`, `ImportTemplateIT`, `ImportFileIT`, `ImportBatchIT`, `SeedDataIT`, `ImportFileRetentionJobIT` (`-Djacoco.skip=true`): passaram. `numeracao.sh`: passou.
+- `lint`, `typecheck`, `build`; `test:estrutura`: 1019 passaram; `vitest run src/mocks/msw.test.ts src/features/data-security src/test/auditoriaAcoes.test.ts src/test/historicoAcoes.test.ts visual src/i18n`: 353 passaram; `e2e:full -- importar-exportar auditoria duas-etapas`: 7 passaram. Visual: fica para a verificação.
 
 ## Verificação
 
@@ -203,13 +209,36 @@ Atenção para a entrega: a `dev` avançou (`fa289e0b`, #149). Trazer a `dev` d�
 
 Resultado: **OK**.
 
+### Rodada 4 — OK — 8f93b67998aaefef086ddccd3f2c21aca132cf48
+
+Depois da correção do conflito com a base (merge `ed76cab5`, `origin/dev` em `05a3d277`, #149 e #150). Nos arquivos do item, desde a rodada 3 só mudou o que a mesclagem trouxe. Resolução conferida (`git show ed76cab5 --cc`): `AuditArea` fica com `onboarding` e `import_batch`, `openapi.yaml` com `ImportBatchList` e `Onboarding`, `handlers.ts` com os dois conjuntos de rotas; migração `V132__` e seed `44-`, sem mudança de conteúdo.
+
+| CA | Status | Evidência |
+| --- | --- | --- |
+| CA1, CA2, CA3, CA4, CA5, CA7, CA8, CA10 | PASSOU | ITs do item com as migrações da base (`V131__onboarding`, `V132__import_batch`) |
+| CA6, CA9, CA11 | PASSOU | `ImportTab.test`, e2e e visual |
+
+Comandos (todos passaram):
+
+- `mvnw clean test`: 250 testes, 0 falhas.
+- `mvnw verify -Dit.test=ImportTemplateIT,ImportFileIT,ImportBatchIT,SeedDataIT,ImportFileRetentionJobIT -Djacoco.skip=true`: 52 testes, 0 falhas.
+- `bash infra/scripts/numeracao.sh`: passou.
+- `npm run lint`, `typecheck`, `build`; `test:estrutura`: 1019 passaram.
+- `npx vitest run src/mocks/msw.test.ts src/features/data-security src/features/onboarding src/features/home src/features/signup src/test/auditoriaAcoes.test.ts src/test/historicoAcoes.test.ts visual src/i18n`: 485 passaram (`vitest related` não usado, como na rodada 1).
+- `npm run e2e:full -- importar-exportar auditoria duas-etapas`: 7 passaram.
+- `npm run test:visual:docker -- -g "configuracoes-(importar-exportar|dados-seguranca|duas-etapas)" --workers=2` (sem atualizar): 12 passaram.
+
+Achados obrigatórios: nenhum. Sugestões 1 a 5 da rodada 1 continuam opcionais; 6: a seção "Entrega" ainda cita a migração `V131` e o seed `43` (hoje `V132` e `44`), ajustar no texto do PR.
+
+Resultado: **OK**.
+
 ## Entrega
 
 Closes #152
 
 **O que muda.** Configurações › Dados e segurança ganha a aba "Importar e exportar" (Coordenador e Administrador): modelos de planilha XLSX e CSV dos seis tipos por unidade, última importação de cada tipo, lista de lotes e desfazer de lote sem movimentação. No servidor, pacote `imports`, rota de envio do arquivo (XLSX ou CSV, até 5 MB e 5.000 linhas, apagado em até 30 dias), migração `V131` e seed `43`. O envio e o desfazer vão para a auditoria.
 
-**Como foi verificado** (rodada 2, OK): `mvnw test` (250), ITs `ImportTemplateIT`, `ImportFileIT`, `ImportBatchIT` e `SeedDataIT` (48), `numeracao.sh`, `lint`, `typecheck`, `build`, `test:estrutura` (1011), Vitest ligado ao item (345), e2e `importar-exportar auditoria duas-etapas` (7) e visual das três telas (12 de 12). Segue o padrão de rotas e telas.
+**Como foi verificado** (rodada 3, OK): `mvnw test` (250), ITs `ImportTemplateIT`, `ImportFileIT`, `ImportBatchIT` e `SeedDataIT` (48), `numeracao.sh`, `lint`, `typecheck`, `build`, `test:estrutura` (1011), Vitest ligado ao item e `msw.test.ts` (351), e2e `importar-exportar auditoria duas-etapas` (7) e visual das três telas (12 de 12). Segue o padrão de rotas e telas.
 
 **Decisões** (comentário na issue, `decidido pelo agente`): só aparece o que funciona ("Importar", convites e pacote completo entram com #153, #154 e #151); seis cartões, com dívidas antigas em arquivo à parte; a rota de envio entra aqui, sem tela; uso por registro de fora do lote bloqueia o desfazer, e cobrança automática em aberto sem pagamento sai junto.
 
@@ -218,3 +247,7 @@ Closes #152
 **Referências visuais.** Novas: `configuracoes-importar-exportar` (1440 e 390, claro e escuro). Regeradas pela aba nova na barra: `configuracoes-dados-seguranca` e `configuracoes-duas-etapas` (1440 e 390, claro e escuro).
 
 **CI do PR 1162 (commit `a7eac12c`): falhou.** `frontend` (`npm run test:cov`): 1 teste falhou de 4.725, `src/mocks/msw.test.ts`, "todo handler base corresponde a um caminho e método do OpenAPI" (`get /imports/templates/:type: expected undefined to be defined`). Causa: produto, o próprio item. Em `frontend/src/mocks/imports.ts` o handler declara `path: "/imports/templates/:type"` e o contrato e os demais handlers usam `{type}`. CI pegou o que o local não pegou: `src/mocks/msw.test.ts` (o `vitest related` não foi usado e o arquivo ficou fora da lista rodada). `backend`, `e2e`, `visual` (1/2 e 2/2), `image-backend`, `image-frontend`, `security` e `changes` passaram.
+
+Corrigido na rodada 3: os handlers de `mocks/imports.ts` usam `{type}` e `{id}`, como o contrato.
+
+**Conflito com a base** (`origin/dev` em `05a3d277`, #149 e #150): `backend/src/main/java/br/com/ctcore/audit/AuditArea.java`, `docs/openapi.yaml` e `frontend/src/mocks/handlers.ts`. A `dev` já usa `V131__` e o seed `43-`: renumerar os do item para os próximos livres.
