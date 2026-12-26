@@ -1,7 +1,7 @@
 # 163 — Base dos relatórios: período, comparação, gráfico com tabela e CSV
 
 Origem: issue #163 (RN-REL-01 a RN-REL-05 e RN-REL-07, com RN-EXP-01, RN-EXP-02 e RN-EXP-04; `docs/especificacao/21-relatorios.md` e `19-importacao-e-exportacao.md`; canvas `Relatorios.dc.html`, `RelatorioConsolidado.dc.html` e `ExportarRelatorios.dc.html`, só como histórico). Branch: `item/163-base-relatorios`.
-Tempos: especificar 8 · construir 28 (2 rodadas) · verificar 32 (regressão 27; 2 rodadas) · entregar 1
+Tempos: especificar 8 · construir 28 (2 rodadas) · verificar 32 (regressão 27; 2 rodadas) · entregar 3 (2 rodadas)
 
 ## 1. Objetivo
 
@@ -156,9 +156,9 @@ Resultado: **OK**.
 Closes #163
 
 - **O que muda:** base dos relatórios (#164 a #167). No servidor, `ReportPeriod`, `ReportScope` e `ReportExports` (ação de auditoria `report.exported`); no front, atalhos de relatório no `PeriodFilter` (`variant="report"`), variação contra o período anterior, `ReportChart` (barras e tabela) e `ReportExport` (CSV). Sem tela, rota, menu, migração nem mudança de API; a única tela tocada é a vitrine.
-- **Verificação:** rodada 1 OK (`mvnw test`, `ReportBaseIT`, `lint`, `typecheck`, `build`, `test:estrutura`, testes do item, `e2e` de erros do sistema e visual da vitrine). Suíte visual inteira, `mvnw verify` completo, `test:cov` e `e2e` inteiro ficam para o CI.
+- **Verificação:** rodadas 1 e 2 OK (`mvnw test`, `ReportBaseIT`, `lint`, `typecheck`, `build`, `test:estrutura`, testes do item, `e2e` de erros do sistema e visual da vitrine). Suíte visual inteira, `mvnw verify` completo, `test:cov` e `e2e` inteiro ficam para o CI.
 - **Decisões do agente (D1 a D5):** só a base, sem tela; atalhos terminam hoje, padrão de 6 meses, intervalo livre até 60; mês em andamento compara com o mesmo corte; variação sem cor; Administrador vê uma unidade por vez e o consolidado soma só as ativas.
 - **Referências visuais regeradas** (bloco novo na vitrine): `vitrine-1440-claro`, `vitrine-1440-escuro`, `vitrine-390-claro`, `vitrine-390-escuro`.
 - **Limitações:** o rótulo de vários meses com corte sai sem "até o dia N"; a barra não desenha valor negativo (aparece na tabela); CSV com célula começando em "-" sai como texto no Excel (ver no #164); clicar em "Não" com a exportação em andamento ainda baixa o arquivo.
 
-- **Conflito com a base (PR #1163):** a `dev` avançou com `dbe13e2b` (#152) e `backend/src/main/java/br/com/ctcore/audit/AuditArea.java` entrou em conflito. CI do PR verde em `cd5a6352`; merge não feito.
+- **Conflito com a base (PR #1163), resolvido:** a `dev` avançou com `dbe13e2b` (#152); em `AuditArea.java` ficaram os dois prefixos (`import_batch` e `report`). Rodada 2 da verificação OK depois da mesclagem.
