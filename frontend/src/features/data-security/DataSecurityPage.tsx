@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Outlet } from "react-router";
 import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LastChange, type LastChangeValue } from "@/components/LastChange";
@@ -101,6 +102,7 @@ export function DataSecurityPage() {
     <div className="flex flex-col gap-4">
       <PageHeader title={t("dataSecurity.title")} />
       <Tabs label={t("dataSecurity.tabsLabel")} value={tab} onValueChange={setTab} tabs={tabs} />
+      <Outlet />
     </div>
   );
 }

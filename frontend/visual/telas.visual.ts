@@ -868,7 +868,8 @@ for (const caso of casos) {
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });
         // issue 955: o clique do login deixa o mouse sobre a primeira linha de "Sua Semana", que sairia no print com o hover
-        if (caso.nome === "inicio-professor") await page.mouse.move(0, 0);
+        // RF-AUD-02: o mesmo com o cartão da auditoria a 390 px, que agora é link.
+        if (caso.nome === "inicio-professor" || caso.nome === "configuracoes-dados-seguranca") await page.mouse.move(0, 0);
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });
       });
     }

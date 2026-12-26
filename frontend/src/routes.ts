@@ -44,7 +44,7 @@ export interface AppRoute {
   trail?: string;
   /** issue 789: rota da gestão que o Professor também alcança (na moldura do portal); as demais da gestão levam o Professor ao Início. */
   teacher?: true;
-  /** Rota-mãe: a tela dela tem um `<Outlet />` para esta; só consulta de um bloco em gaveta (RNF-59): aula, cobrança e plano. */
+  /** Rota-mãe: a tela dela tem um `<Outlet />` para esta; só consulta de um bloco em gaveta (RNF-59): aula, cobrança, plano e registro de auditoria. */
   parent?: string;
   /** Endereço que mudou: leva ao novo (R6). */
   redirect?: string;
@@ -175,6 +175,8 @@ export const routes: AppRoute[] = [
   m("subscription", "/configuracoes/assinatura", "SUBSCRIPTION", "settings", "CreditCard"),
   // #628: a única aba pronta é Duas etapas, só do Coordenador.
   m("dataSecurity", "/configuracoes/dados-e-seguranca", "AUDIT", "settings", "ScrollText"),
+  // RF-AUD-02: o registro, em gaveta sobre a lista da aba Auditoria.
+  sub("auditRecord", "/configuracoes/dados-e-seguranca/registros/:id", "dataSecurity", "AUDIT", { parent: "dataSecurity" }),
 
   { id: "portalRequests", path: "/portal/pedidos", area: "portal" },
   { id: "portalCard", path: "/portal/carteirinha", area: "portal" },
