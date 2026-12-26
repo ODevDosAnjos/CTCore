@@ -40,7 +40,7 @@ import { DailyReceiptsPage } from "@/features/charges/DailyReceiptsPage";
 import { OverduePage } from "@/features/charges/OverduePage";
 import { PaymentProofsPage } from "@/features/payment-proofs/PaymentProofsPage";
 import { AnnouncementsPage } from "@/features/announcements/AnnouncementsPage";
-import { NewAnnouncementPage } from "@/features/announcements/NewAnnouncementPage";
+import { EditAnnouncementPage, NewAnnouncementPage } from "@/features/announcements/NewAnnouncementPage";
 import { TeachersPage } from "@/features/teachers/TeachersPage";
 import { TeacherPanel } from "@/features/teachers/TeacherPanel";
 import { TeacherEditPage } from "@/features/teachers/TeacherEditPage";
@@ -157,6 +157,7 @@ const screens: Record<string, ReactNode> = {
   graduationBatch: <GraduationBatchPage />,
   announcements: <AnnouncementsPage />,
   newAnnouncement: <NewAnnouncementPage />,
+  editAnnouncement: <EditAnnouncementPage />,
   teacherNotices: <TeacherNoticesPage />,
   news: <NewsPage />,
   settings: <SettingsIndexPage />,

@@ -41,9 +41,9 @@ public class Announcements {
     public record Target(String kind, UUID id, String name) {}
 
     public record Item(UUID id, OffsetDateTime date, Target target, String title, String type, String author, String status, Integer recipients, long reads,
-            LocalDate pinnedUntil, Integer estimatedRecipients) {
+            LocalDate pinnedUntil, Integer estimatedRecipients, boolean editable) {
         Item withEstimate(int n) {
-            return new Item(id, date, target, title, type, author, status, recipients, reads, pinnedUntil, n);
+            return new Item(id, date, target, title, type, author, status, recipients, reads, pinnedUntil, n, editable);
         }
     }
 
@@ -178,11 +178,14 @@ public class Announcements {
             // reads em subconsulta: um join duplicaria linhas na paginação.
             List<Item> items = jdbc.sql("select a.id, coalesce(a.sent_at, a.scheduled_for), a.target_kind, case when a.target_kind in ('CLASSES', 'STUDENTS') then null else coalesce(c.id, m.id, u.id) end, " + NAME + ", a.title, a.type, "
                     + "coalesce(nullif(btrim(au.name), ''), au.email), a.sent_at is null, a.recipient_count, "
-                    + "(select count(*) from announcement_read r where r.announcement_id = a.id and r.organization_id = a.organization_id), a.pinned_until" + from_
+                    + "(select count(*) from announcement_read r where r.announcement_id = a.id and r.organization_id = a.organization_id), a.pinned_until, "
+                    + "a.sent_at is null and a.no_class_day_id is null" + from_
                     + " order by " + order + ", a.id limit :limit offset :offset").params(params)
                     .query((rs, n) -> new Item(rs.getObject(1, UUID.class), rs.getObject(2, OffsetDateTime.class),
                             new Target(rs.getString(3), rs.getObject(4, UUID.class), rs.getString(5)), rs.getString(6), rs.getString(7), rs.getString(8),
-                            rs.getBoolean(9) ? "SCHEDULED" : "SENT", rs.getObject(10) == null ? null : rs.getInt(10), rs.getLong(11), rs.getObject(12, LocalDate.class), null)).list();
+                            rs.getBoolean(9) ? "SCHEDULED" : "SENT", rs.getObject(10) == null ? null : rs.getInt(10), rs.getLong(11), rs.getObject(12, LocalDate.class), null,
+                            // RN-COM-06 (issue 1112): o Professor não edita.
+                            rs.getBoolean(13) && who.role() != Role.TEACHER)).list();
             // Estimativa só das linhas agendadas da página (no máximo size consultas).
             items = items.stream().map(i -> "SCHEDULED".equals(i.status()) ? i.withEstimate(estimate(org, i.id())) : i).toList();
             return new AnnouncementList(items, page.page(), page.size(), total);

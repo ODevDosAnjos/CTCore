@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Select } from "@/components/ui/field";
 import type { PreviewState } from "./AnnouncementPreviewPanel";
-import type { AnnouncementDraft, AnnouncementTargets } from "./types";
+import type { AnnouncementDraft, AnnouncementEditable, AnnouncementTargets } from "./types";
 
 // Valor do destino enviado: CLASS:<turma>, MODALITY:<modalidade>:<unidade>, UNIT:<unidade> ou ORGANIZATION.
 export function draftTarget(value: string): Pick<AnnouncementDraft, "targetKind" | "classId" | "modalityId" | "unitId"> | null {
@@ -52,6 +52,18 @@ export function initialChoice(targets: AnnouncementTargets, p: URLSearchParams):
   if (unitId && targets.units.some((u) => u.id === unitId)) return { unit: unitId, modality: "", klass: "" };
   const only = !targets.organization && targets.units.length === 1 ? targets.units[0].id : "";
   return { unit: only, modality: "", klass: "" };
+}
+
+// Issue 1112 (D2): o destino gravado na cascata; nulo quando já não é oferecido (nunca cai para um mais amplo).
+export function savedChoice(targets: AnnouncementTargets, a: AnnouncementEditable): TargetChoice | null {
+  if (a.targetKind === "ORGANIZATION") return targets.organization ? { unit: ORGANIZATION, modality: "", klass: "" } : null;
+  if (a.targetKind === "CLASS") {
+    const c = targets.classes.find((x) => x.id === a.classId);
+    return c ? { unit: c.unitId, modality: c.modalityId, klass: c.id } : null;
+  }
+  if (!targets.units.some((u) => u.id === a.unitId)) return null;
+  if (a.targetKind === "UNIT") return { unit: a.unitId!, modality: "", klass: "" };
+  return targets.modalities.some((m) => m.id === a.modalityId && m.unitId === a.unitId) ? { unit: a.unitId!, modality: a.modalityId!, klass: "" } : null;
 }
 
 function Pick({ id, label, value, onChange, placeholder, children }: { id: string; label: string; value: string; onChange: (v: string) => void; placeholder: string; children: React.ReactNode }) {

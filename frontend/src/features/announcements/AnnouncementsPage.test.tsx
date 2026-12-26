@@ -32,11 +32,12 @@ const item = (over: Partial<AnnouncementItem> = {}): AnnouncementItem => ({
   reads: 5,
   pinnedUntil: null,
   estimatedRecipients: null,
+  editable: false,
   ...over,
 });
 const two = [
   item(),
-  item({ id: "a2", date: "2026-11-02T12:00:00Z", target: { kind: "ORGANIZATION", id: null, name: null }, title: "Recesso de Fim de Ano", type: "GENERAL", status: "SCHEDULED", recipients: null, reads: 0 }),
+  item({ id: "a2", date: "2026-11-02T12:00:00Z", target: { kind: "ORGANIZATION", id: null, name: null }, title: "Recesso de Fim de Ano", type: "GENERAL", status: "SCHEDULED", recipients: null, reads: 0, editable: true }),
 ];
 
 let calls: URLSearchParams[];
@@ -128,7 +129,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect((await screen.findAllByText(/Sistema/)).length).toBeGreaterThan(0);
   });
 
-  it("Issue 658 CA3: o agendado tem o menu \"⋯\" só com Cancelar; o enviado não tem menu; não há Editar", async () => {
+  it("Issue 658 CA3 e 1112 CA3: o agendado tem o menu \"⋯\" com Editar e Cancelar; o enviado não tem menu", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
@@ -138,8 +139,18 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(within(sent).queryByRole("button", { name: /Cancelar/ })).toBeNull();
     const scheduled = tableRow("Recesso de Fim de Ano");
     await user.click(within(scheduled).getByRole("button", { name: /^Ações do comunicado Recesso de fim de ano$/i }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Editar", "Cancelar"]);
+    await user.click(screen.getByRole("menuitem", { name: "Editar" }));
+    expect(currentLocation().pathname).toBe("/operacao/comunicados/a2/editar");
+  });
+
+  it("1112 CA3: agendado que o servidor não deixa editar (dia sem aula) só tem Cancelar", async () => {
+    const user = userEvent.setup();
+    setup(() => HttpResponse.json({ items: [{ ...two[1], editable: false }], page: 1, size: 25, total: 1 }));
+    await ready();
+    await screen.findAllByText("Recesso de Fim de Ano");
+    await user.click(within(tableRow("Recesso de Fim de Ano")).getByRole("button", { name: /^Ações do comunicado/ }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Cancelar"]);
-    expect(screen.queryByText(/Editar/)).toBeNull();
   });
 
   it("CA1: o menu mostra Comunicados ativo e a barra, a trilha Operação › Comunicados", async () => {

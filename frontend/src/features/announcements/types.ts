@@ -18,6 +18,23 @@ export interface AnnouncementItem {
   pinnedUntil: string | null;
   /** Só no agendado: pessoas que receberiam hoje; nulo no enviado. */
   estimatedRecipients: number | null;
+  /** RN-COM-06: agendado que quem lista pode editar. */
+  editable: boolean;
+}
+
+// Espelha AnnouncementEditable do OpenAPI (issue 1112): o agendado como está gravado.
+export interface AnnouncementEditable {
+  targetKind: "CLASS" | "MODALITY" | "UNIT" | "ORGANIZATION" | "STUDENTS";
+  unitId: string | null;
+  classId: string | null;
+  modalityId: string | null;
+  studentIds: string[] | null;
+  type: AnnouncementType;
+  title: string;
+  body: string;
+  channels: AnnouncementChannel[];
+  pinnedUntil: string | null;
+  sendAt: string;
 }
 
 // Espelha AnnouncementDailyLimit do OpenAPI (RN-COM-07): `organization` só vem para o Coordenador.

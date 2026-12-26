@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
@@ -18,6 +18,7 @@ import { RowCard } from "@/components/query/RowCard";
 import type { Column } from "@/components/query/DataTable";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatDate, formatTime } from "@/lib/format";
+import { hrefOf } from "@/routes";
 import { useAnnouncementSections } from "./AnnouncementFilters";
 import { CancelAnnouncementDialog } from "./CancelAnnouncementDialog";
 import type { AnnouncementItem } from "./types";
@@ -42,15 +43,17 @@ function useCells() {
   };
 }
 
-// RNF-51 (issue 658, D1): as ações do agendado ficam no menu "⋯", hoje só "Cancelar" (vermelho; "Editar" entra com a issue 375); o enviado não tem menu.
+// RNF-51 (issue 658, D1): as ações do agendado ficam no menu "⋯" ("Editar" quando o servidor deixa, issue 1112, e "Cancelar" em vermelho); o enviado não tem menu.
 function RowActions({ row, onCancel }: { row: AnnouncementItem; onCancel: (a: AnnouncementItem) => void }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   if (row.status !== "SCHEDULED") return null;
   return (
     <RowMenu
       label={t("announcements.menuLabel", { title: row.title })}
       always
       actions={[
+        ...(row.editable ? [{ key: "edit", label: t("announcements.edit.action"), onSelect: () => navigate(hrefOf("editAnnouncement", { id: row.id })) }] : []),
         { key: "cancel", label: t("announcements.cancel.action"), danger: true, onSelect: () => onCancel(row) },
       ]}
     />

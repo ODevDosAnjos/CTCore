@@ -75,6 +75,12 @@ class AnnouncementController {
         return write.create(who, body, request.getRemoteAddr());
     }
 
+    /** RN-COM-06 (issue 1112): o agendado como está gravado, para a tela de edição. */
+    @GetMapping("/api/v1/announcements/{id}")
+    AnnouncementWrite.Editable find(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return write.find(who, id);
+    }
+
     @PutMapping("/api/v1/announcements/{id}")
     AnnouncementWrite.Preview update(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody AnnouncementWrite.Draft body, HttpServletRequest request) {
         return write.update(who, id, body, request.getRemoteAddr());

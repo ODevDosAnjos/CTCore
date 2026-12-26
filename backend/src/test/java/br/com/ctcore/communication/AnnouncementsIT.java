@@ -170,6 +170,10 @@ class AnnouncementsIT extends AnnouncementBase {
         sentToUnit(t, coordinator, "Da unidade", "2026-10-05T11:00:00Z");
         assertThat(titles("?sort=date,desc", teacher)).containsExactly("Da minha turma", "Da turma auxiliar", "Enviado por mim");
         assertThat(titles("?classId=" + theirs, teacher)).isEmpty();
+        // 1112 (RN-COM-06): o agendado dele aparece, mas sem edição.
+        scheduledToUnit(t, teacher, "Agendado por mim");
+        assertThat(ok(send(HttpMethod.GET, "/announcements", teacher), 200).get("items")).hasSize(4).noneMatch(i -> i.get("editable").asBoolean());
+        adminJdbc().update("delete from announcement where organization_id = ? and title = 'Agendado por mim'", t.orgId());
         adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", t.unitId());
         assertThat(titles("?sort=date,desc", teacher)).containsExactly("Da minha turma", "Da turma auxiliar", "Enviado por mim");
     }
