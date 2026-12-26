@@ -62,7 +62,7 @@ async function chooseLink(page: Page, name: RegExp) {
 }
 
 // Janela da modalidade nova (#493) cobre a página. O cenário sempre a produz: espera abrir, sem prazo próprio e sem engolir a falha (issue 927).
-// O aviso (#778) cobre o "Depois" a 360 px, e clicar no X dele é clique fora: fecha a janela junto. Pelo teclado, o aviso não atrapalha.
+// O aviso (#778) cobre o "Depois" a 360 px até sumir ou ser fechado. Pelo teclado, o aviso não atrapalha.
 async function dismissNewModality(page: Page) {
   await page.getByRole("dialog", { name: "Nova Modalidade" }).getByRole("button", { name: "Depois" }).press("Enter");
 }
