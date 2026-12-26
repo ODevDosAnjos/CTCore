@@ -7,6 +7,7 @@ import br.com.ctcore.organization.OrganizationBase;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
+import java.util.Arrays;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -56,5 +57,25 @@ class BillingSchemaIT extends OrganizationBase {
         assertThatThrownBy(() -> adminJdbc().update(pay, UUID.randomUUID(), t.orgId(), charge, student, t.unitId(), "BITCOIN")).hasMessageContaining("payment_method_check");
         adminJdbc().update(pay, UUID.randomUUID(), t.orgId(), charge, student, t.unitId(), "CASH");
         assertThatThrownBy(() -> adminJdbc().update(pay, UUID.randomUUID(), t.orgId(), charge, student, t.unitId(), "PIX_KEY")).hasMessageContaining("payment_one_confirmed");
+    }
+
+    @Test
+    @DisplayName("#1174 CA4: o banco recusa benefício sem tipo e valor, tipo ou valor sem benefício e valor fora da faixa do tipo")
+    void benefitTerms() {
+        var t = tenant();
+        UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Maria Souza");
+        UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 10, 20000);
+        UUID benefit = BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student, row, "PERCENT", 10, null, "ACTIVE");
+        String insert = "insert into charge (id, organization_id, unit_id, student_id, type, due_on, amount_cents, benefit_id, benefit_type, benefit_value) "
+                + "values (?, ?, ?, ?, 'MONTHLY', date '" + BillingFixtures.FAR_DUE + "', 1, ?, ?, ?)";
+        Object[][] refused = {{benefit, null, null}, {benefit, "PERCENT", null}, {benefit, null, 10}, {null, "PERCENT", 10}, {null, "PERCENT", null}, {null, null, 10},
+                {benefit, "PERCENT", 0}, {benefit, "PERCENT", 101}, {benefit, "AMOUNT", -1}, {benefit, "OTHER", 10}};
+        for (Object[] r : refused) {
+            assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, r[0], r[1], r[2])).as(Arrays.toString(r))
+                    .hasMessageContaining("charge_benefit_terms_check");
+        }
+        for (Object[] r : new Object[][] {{null, null, null}, {benefit, "PERCENT", 100}, {benefit, "AMOUNT", 5000}}) {
+            assertThat(adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, r[0], r[1], r[2])).as(Arrays.toString(r)).isEqualTo(1);
+        }
     }
 }

@@ -87,11 +87,12 @@ class OneOffChargeIT extends OrganizationBase {
         assertThat(row.get("description").asText()).isEqualTo("Kimono A2");
         assertThat(row.get("referenceMonth").isNull()).isTrue();
         assertThat(row.get("modality").isNull()).isTrue();
-        var stored = adminJdbc().queryForMap("select origin, tolerance_days, payer_guardian_id, plan_id, benefit_id, status from charge where id = ?::uuid", row.get("id").asText());
+        var stored = adminJdbc().queryForMap("select origin, tolerance_days, payer_guardian_id, plan_id, benefit_id, benefit_type, benefit_value, status from charge where id = ?::uuid", row.get("id").asText());
         assertThat(stored.get("origin")).isEqualTo("MANUAL");
         assertThat(stored.get("tolerance_days")).isEqualTo(0);
         assertThat(stored.get("payer_guardian_id")).isNull();
         assertThat(stored.get("plan_id")).isNull();
+        assertThat(stored).containsEntry("benefit_id", null).containsEntry("benefit_type", null).containsEntry("benefit_value", null); // #1174 CA4
         assertThat(stored.get("status")).isEqualTo("OPEN");
 
         var list = call(MockMvcRequestBuilders.get("/api/v1/charges?type=ONE_OFF"), admin).getResponse();

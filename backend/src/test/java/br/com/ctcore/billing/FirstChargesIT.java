@@ -77,12 +77,14 @@ class FirstChargesIT extends OrganizationBase {
         assertThat(charges).extracting(FirstCharges.Charge::type).containsExactly("MONTHLY", "ENROLLMENT_FEE");
         var monthly = adminJdbc().queryForMap("select * from charge where type = 'MONTHLY' and enrollment_modality_id = ?", row);
         assertThat(monthly).containsEntry("plan_cents", 20000L).containsEntry("benefit_cents", 5000L).containsEntry("amount_cents", 15000L)
-                .containsEntry("tolerance_days", 5).containsEntry("origin", "ENROLLMENT").containsEntry("status", "OPEN");
+                .containsEntry("tolerance_days", 5).containsEntry("origin", "ENROLLMENT").containsEntry("status", "OPEN")
+                .containsEntry("benefit_type", "PERCENT").containsEntry("benefit_value", 25L); // #1174 CA4
         assertThat(monthly.get("reference_month").toString()).isEqualTo("2026-10-01");
         assertThat(monthly.get("due_on").toString()).isEqualTo("2026-10-21");
         assertThat(monthly.get("payer_guardian_id")).isNull();
         var fee = adminJdbc().queryForMap("select * from charge where type = 'ENROLLMENT_FEE'");
-        assertThat(fee).containsEntry("amount_cents", 5000L).containsEntry("tolerance_days", 5).containsEntry("enrollment_start_id", start);
+        assertThat(fee).containsEntry("amount_cents", 5000L).containsEntry("tolerance_days", 5).containsEntry("enrollment_start_id", start)
+                .containsEntry("benefit_type", null).containsEntry("benefit_value", null);
         assertThat(fee.get("due_on").toString()).isEqualTo("2026-10-21");
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'charge.created' and organization_id = ? and after_data::text not like '%Aluno%'",
                 Long.class, t.orgId())).isEqualTo(2);

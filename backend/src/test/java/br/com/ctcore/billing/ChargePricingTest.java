@@ -17,13 +17,13 @@ class ChargePricingTest {
     @DisplayName("CA2: plano de R$ 200,00 com 25% vale 15000, com plano e benefício gravados")
     void percent() {
         var c = ChargePricing.compose(PLAN, 20000, new BenefitTerms(BENEFIT, "PERCENT", 25, null, false), TODAY);
-        assertThat(c).isEqualTo(new ChargePricing.Composition(PLAN, 20000, BENEFIT, 5000, 15000));
+        assertThat(c).isEqualTo(new ChargePricing.Composition(PLAN, 20000, BENEFIT, "PERCENT", 25L, 5000, 15000));
     }
 
     @Test
     @DisplayName("CA2: sem benefício, o valor é o do plano; benefício fixo maior que o plano dá zero; bolsa de 100% dá zero")
     void noBenefitAndFloor() {
-        assertThat(ChargePricing.compose(PLAN, 20000, null, TODAY)).isEqualTo(new ChargePricing.Composition(PLAN, 20000, null, 0, 20000));
+        assertThat(ChargePricing.compose(PLAN, 20000, null, TODAY)).isEqualTo(new ChargePricing.Composition(PLAN, 20000, null, null, null, 0, 20000));
         var fixed = ChargePricing.compose(PLAN, 20000, new BenefitTerms(BENEFIT, "AMOUNT", 25000, null, false), TODAY);
         assertThat(fixed.amountCents()).isZero();
         assertThat(fixed.benefitCents()).isEqualTo(20000);
@@ -35,7 +35,7 @@ class ChargePricingTest {
     @DisplayName("CA2: benefício vencido ou encerrado não desconta; válido até hoje ainda desconta")
     void validity() {
         assertThat(ChargePricing.compose(PLAN, 20000, new BenefitTerms(BENEFIT, "PERCENT", 25, TODAY.minusDays(1), false), TODAY).amountCents()).isEqualTo(20000);
-        assertThat(ChargePricing.compose(PLAN, 20000, new BenefitTerms(BENEFIT, "PERCENT", 25, null, true), TODAY)).isEqualTo(new ChargePricing.Composition(PLAN, 20000, null, 0, 20000));
+        assertThat(ChargePricing.compose(PLAN, 20000, new BenefitTerms(BENEFIT, "PERCENT", 25, null, true), TODAY)).isEqualTo(new ChargePricing.Composition(PLAN, 20000, null, null, null, 0, 20000));
         assertThat(ChargePricing.compose(PLAN, 20000, new BenefitTerms(BENEFIT, "PERCENT", 25, TODAY, false), TODAY).amountCents()).isEqualTo(15000);
     }
 }

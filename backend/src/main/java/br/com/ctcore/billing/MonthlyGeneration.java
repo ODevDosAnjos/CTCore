@@ -136,11 +136,13 @@ public class MonthlyGeneration {
             }
             UUID id = UUID.randomUUID();
             int inserted = jdbc.sql("insert into charge (id, organization_id, unit_id, student_id, payer_guardian_id, type, enrollment_modality_id, plan_id, benefit_id, "
-                    + "reference_month, due_on, plan_cents, benefit_cents, amount_cents, origin, created_by_account_id) "
-                    + "values (:id, :org, :unit, :student, :payer, 'MONTHLY', :row, :plan, :benefit, :ref, :due, :planCents, :benefitCents, :amount, :origin, :by) "
+                    + "benefit_type, benefit_value, reference_month, due_on, plan_cents, benefit_cents, amount_cents, origin, created_by_account_id) "
+                    + "values (:id, :org, :unit, :student, :payer, 'MONTHLY', :row, :plan, :benefit, :benefitType, :benefitValue, :ref, :due, :planCents, :benefitCents, "
+                    + ":amount, :origin, :by) "
                     + "on conflict do nothing")
                     .param("id", id).param("org", org).param("unit", unit).param("student", p.row().studentId()).param("payer", p.payer()).param("row", p.row().id())
-                    .param("plan", p.value().planId()).param("benefit", p.value().benefitId()).param("ref", p.ref()).param("due", p.dueOn())
+                    .param("plan", p.value().planId()).param("benefit", p.value().benefitId()).param("benefitType", p.value().benefitType())
+                    .param("benefitValue", p.value().benefitValue()).param("ref", p.ref()).param("due", p.dueOn())
                     .param("planCents", p.value().planCents()).param("benefitCents", p.value().benefitCents()).param("amount", p.value().amountCents())
                     .param("origin", origin).param("by", by).update();
             if (inserted == 0) {

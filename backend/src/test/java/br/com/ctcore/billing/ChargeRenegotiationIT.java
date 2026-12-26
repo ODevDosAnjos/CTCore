@@ -66,6 +66,8 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         UUID original = UUID.randomUUID();
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status) "
                 + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2028-10-01', date '2028-10-10', 10000, 10000, 'OPEN')", original, t.orgId(), t.unitId(), s, row);
+        adminJdbc().update("update charge set benefit_id = ?, benefit_type = 'PERCENT', benefit_value = 10 where id = ?",
+                BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), s, row, "PERCENT", 10, null, "ACTIVE"), original);
 
         JsonNode created = renegotiate(renegotiation(ids(original), null, "2029-01-31", 3, "OTHER|  Desemprego  "), admin, 201);
         assertThat(created).hasSize(3);
@@ -83,6 +85,7 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         assertThat(adminJdbc().queryForObject("select reason from charge where id = ?", String.class, original)).isEqualTo("Desemprego");
         assertThat(adminJdbc().queryForObject("select count(*) from charge where origin_charge_id = ? and reason_code = 'OTHER' and reason = 'Desemprego'", Long.class, original)).isEqualTo(3);
         assertThat(count("select count(*) from charge where origin_charge_id = ? and status = 'OPEN' and enrollment_modality_id = ? and tolerance_days = 0", original, row)).isEqualTo(3);
+        assertThat(count("select count(*) from charge where origin_charge_id = ? and num_nulls(benefit_id, benefit_type, benefit_value) = 3", original)).isEqualTo(3); // #1174 CA4
 
         assertThat(audits(t, "charge.renegotiated")).isEqualTo(1);
         String trail = adminJdbc().queryForObject("select before_data::text || after_data::text || coalesce(reason, '') from audit_log where organization_id = ? and action = 'charge.renegotiated'",

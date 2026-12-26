@@ -351,7 +351,7 @@ Em cada etapa: teste primeiro, ver falhar, corrigir. `IT=` abaixo é o valor de 
 `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=<Classes>" -Djacoco.skip=true`
 
 - [x] T1 (etapa 1): textos da 4.10 na especificação — cobre CA17 — prova: leitura do diff.
-- [ ] T2 (etapa 2, COB-02): migração; `ChargePricing`, `MonthlyGeneration`, `FirstCharges`; `Repricing` lendo e copiando da cobrança; `ChargeActions.read`; ajustar os testes da 4.11 — cobre CA1 a CA5 e CA16 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest=ChargePricingTest`; `IT=RepricingIT,MonthlyGenerationIT,FirstChargesIT,BillingSchemaIT,ChargePanelIT,ChargeBenefitMigrationIT,EnrollmentConclusionIT,SeedDataIT`; `bash infra/scripts/numeracao.sh`.
+- [x] T2 (etapa 2, COB-02): migração; `ChargePricing`, `MonthlyGeneration`, `FirstCharges`; `Repricing` lendo e copiando da cobrança; `ChargeActions.read`; ajustar os testes da 4.11 — cobre CA1 a CA5 e CA16 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest=ChargePricingTest`; `IT=RepricingIT,MonthlyGenerationIT,FirstChargesIT,BillingSchemaIT,ChargePanelIT,ChargeBenefitMigrationIT,EnrollmentConclusionIT,SeedDataIT`; `bash infra/scripts/numeracao.sh`.
   - CA1 em `RepricingIT`, de ponta a ponta: `unit_settings.due_day = 28` (o relógio do teste é 20/10/2026 e a fixture usa dia 10), `transactions.provision(org, () -> generation.runUnit(org, unit))`, `PUT /api/v1/benefits/{id}`, `PUT /plans/{id}`.
   - CA4: ampliar `MonthlyGenerationIT.benefitComposition`, `FirstChargesIT.monthlyFeeAndSecond` e `BillingSchemaIT.checks`.
   - CA16: `billing/ChargeBenefitMigrationIT`, no molde de `payment/CheckoutMigrationIT` (esquema à parte, `target` anterior, dono sem `BYPASSRLS`, `target` novo). Para não montar toda a cadeia de matrícula, inserir com `set session_replication_role = replica` na mesma execução.
@@ -383,3 +383,10 @@ Aprovação do plano (coordenação do épico, 26/12/2026), que vale sobre as al
 ## Construção
 
 - T1: textos da 4.10 em `docs/especificacao/07-planos-e-beneficios.md` (RN-PLA-04, RN-PLA-05) e `docs/especificacao/10-cobrancas.md` (Dados, RN-COB-03, RN-COB-04). Prova: leitura do diff.
+- T2 — arquivos: `V134__charge_benefit_terms.sql`; `billing/ChargePricing`, `MonthlyGeneration`, `FirstCharges`, `Repricing` e `ChargeActions` (Java); os testes abaixo.
+  - Falhou antes, pelo motivo certo: CA1 dava `25000 - 25000 = 0` (esperado `25000 - 2500 = 22500`); CA2 dava 22500 (esperado 20000); CA3 não criava a diferença; CA5 devolvia `AMOUNT` (esperado `PERCENT`); CA4 e CA16 falhavam por falta das colunas, do check e da migração.
+  - Prova: `./backend/mvnw -f backend/pom.xml test -Dtest=ChargePricingTest` → 3/3. `IT=RepricingIT,MonthlyGenerationIT,FirstChargesIT,BillingSchemaIT,ChargePanelIT,ChargeBenefitMigrationIT,OneOffChargeIT,ChargeRenegotiationIT,EnrollmentConclusionIT,SeedDataIT` → 94/94. `bash infra/scripts/numeracao.sh` → sem repetição.
+  - CA1 de ponta a ponta: benefício concedido e editado pela API, mensalidade criada por `MonthlyGeneration.runUnit`, reajuste pela API. O teste não grava `benefit_type` nem `benefit_value`.
+  - CA16 roda com dono sem superusuário e sem `BYPASSRLS`, e confere antes que esse dono vê zero cobranças. Contraprova: sem `no force row level security` nas duas tabelas, ou só sem o de `benefit`, a migração quebra em `charge_benefit_terms_check` e o teste falha.
+  - No CA16, organização, unidade e aluno são linhas de verdade; só o `insert` de `benefit` dispensa as chaves estrangeiras. A mensalidade zerada é atualizada duas vezes na mesma transação, e aí o PostgreSQL confere de novo as chaves dela: com os pais presentes, o teste prova também essa conferência com o dono restrito.
+  - Além da 4.11: `OneOffChargeIT` e `ChargeRenegotiationIT` ganharam a conferência de que avulsa e parcela ficam sem benefício (CA4).

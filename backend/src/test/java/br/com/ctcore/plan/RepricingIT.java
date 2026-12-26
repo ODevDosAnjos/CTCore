@@ -3,7 +3,9 @@ package br.com.ctcore.plan;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.billing.BillingFixtures;
+import br.com.ctcore.billing.MonthlyGeneration;
 import br.com.ctcore.identity.Role;
+import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,6 +46,8 @@ class RepricingIT extends OrganizationBase {
     }
 
     @Autowired ObjectMapper json;
+    @Autowired MonthlyGeneration generation;
+    @Autowired OrganizationTransactions transactions;
 
     /** Plano de R$ 200,00 com três alunos ativos nele. */
     private record Setup(Tenant t, UUID plan, UUID[] rows) {}
@@ -68,8 +72,9 @@ class RepricingIT extends OrganizationBase {
     private UUID charge(Setup s, UUID row, LocalDate due, LocalDate ref, long amount, String status, UUID benefit, long benefitCents) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, benefit_id, reference_month, due_on, "
-                + "plan_cents, benefit_cents, amount_cents, status) values (?, ?, ?, ?, 'MONTHLY', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                id, s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), benefit, ref, due, amount + benefitCents, benefitCents, amount, status);
+                + "plan_cents, benefit_cents, amount_cents, status, benefit_type, benefit_value) values (?, ?, ?, ?, 'MONTHLY', ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                + "(select type from benefit where id = ?), (select value from benefit where id = ?))",
+                id, s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), benefit, ref, due, amount + benefitCents, benefitCents, amount, status, benefit, benefit);
         return id;
     }
 
@@ -78,7 +83,11 @@ class RepricingIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse call(Setup s, String method, String path, Object body) throws Exception {
-        var req = MockMvcRequestBuilders.request(HttpMethod.valueOf(method), "/api/v1/plans" + path);
+        return api(s, method, "/plans" + path, body);
+    }
+
+    private MockHttpServletResponse api(Setup s, String method, String path, Object body) throws Exception {
+        var req = MockMvcRequestBuilders.request(HttpMethod.valueOf(method), "/api/v1" + path);
         if (body != null) req = req.contentType("application/json").content(json.writeValueAsString(body));
         return call(req, coordinator(s)).getResponse();
     }
@@ -100,6 +109,32 @@ class RepricingIT extends OrganizationBase {
         UUID account = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", account, "gen-" + account + "@example.com");
         return new br.com.ctcore.identity.AccountPrincipal(account, UUID.randomUUID(), UUID.randomUUID(), s.t().orgId(), Role.COORDINATOR, java.util.Set.of(s.t().unitId()));
+    }
+
+    /** A mensalidade do mês corrente, criada pela geração mensal; a unidade passa a vencer no dia 28, porque o dia 10 da fixture já passou em 20/10. */
+    private UUID generated(Setup s, UUID row) {
+        adminJdbc().update("update unit_settings set due_day = 28 where unit_id = ?", s.t().unitId());
+        transactions.provision(s.t().orgId(), () -> generation.runUnit(s.t().orgId(), s.t().unitId()));
+        return adminJdbc().queryForObject("select id from charge where enrollment_modality_id = ? and type = 'MONTHLY'", UUID.class, row);
+    }
+
+    private UUID benefit(Setup s, UUID row, String type, long value) {
+        return BillingFixtures.benefit(adminJdbc(), s.t().orgId(), s.t().unitId(), student(row), row, type, value, null, "ACTIVE");
+    }
+
+    private void editBenefit(Setup s, UUID benefit, String type, long value) throws Exception {
+        var r = api(s, "PUT", "/benefits/" + benefit, Map.of("type", type, "value", value, "reason", "PROMOTION"));
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+    }
+
+    private void repriced(Setup s, long value, String unpaid, boolean diff) throws Exception {
+        var r = call(s, "PUT", "/" + s.plan(), reprice(s, value, unpaid, diff));
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+    }
+
+    /** "plano - desconto = valor", como está gravado na cobrança. */
+    private String composition(UUID charge) {
+        return adminJdbc().queryForObject("select plan_cents || ' - ' || benefit_cents || ' = ' || amount_cents from charge where id = ?", String.class, charge);
     }
 
     private long amount(UUID charge) {
@@ -218,5 +253,56 @@ class RepricingIT extends OrganizationBase {
                 String.class, s.t().orgId());
         assertThat(updated).contains("ADJUST", "\"adjustedCharges\": 1", "\"createdCharges\": 3");
         assertThat(audits(s, "plan.repriced")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#1174 CA1: mensalidade de R$ 180,00 criada pela geração com bolsa de 10%; a bolsa vira 100% e o plano vai a R$ 250,00 com ajustar: R$ 225,00, não zero")
+    void adjustUsesTheBenefitOfTheCharge() throws Exception {
+        var s = setup();
+        UUID row = s.rows()[0];
+        var granted = api(s, "POST", "/benefits", Map.of("studentId", student(row), "modalityRowId", row, "type", "PERCENT", "value", 10, "reason", "PROMOTION"));
+        assertThat(granted.getStatus()).as(granted.getContentAsString()).isEqualTo(201);
+        UUID benefit = UUID.fromString(json(granted).get("id").asText());
+        UUID monthly = generated(s, row);
+        assertThat(composition(monthly)).isEqualTo("20000 - 2000 = 18000");
+
+        editBenefit(s, benefit, "PERCENT", 100);
+        assertThat(composition(monthly)).isEqualTo("20000 - 2000 = 18000"); // RN-BEN-04
+        repriced(s, 25000, "ADJUST", false);
+        assertThat(composition(monthly)).isEqualTo("25000 - 2500 = 22500");
+    }
+
+    @Test
+    @DisplayName("#1174 CA2: mensalidade nascida com desconto de R$ 50,00: benefício editado para 10%, encerrado ou vencido depois dá o mesmo ajuste, R$ 200,00")
+    void adjustKeepsTheFixedDiscount() throws Exception {
+        var s = setup();
+        UUID edited = benefit(s, s.rows()[0], "AMOUNT", 5000), ended = benefit(s, s.rows()[1], "AMOUNT", 5000), expired = benefit(s, s.rows()[2], "AMOUNT", 5000);
+        UUID[] monthly = {generated(s, s.rows()[0]), generated(s, s.rows()[1]), generated(s, s.rows()[2])};
+        for (UUID c : monthly) assertThat(composition(c)).isEqualTo("20000 - 5000 = 15000");
+
+        editBenefit(s, edited, "PERCENT", 10);
+        assertThat(api(s, "POST", "/benefits/" + ended + "/end", Map.of("reason", "CONDITION_CHANGED")).getStatus()).isEqualTo(200);
+        adminJdbc().update("update benefit set valid_until = ? where id = ?", TODAY.minusDays(1), expired); // relógio fixo: quem anda é a validade
+        repriced(s, 25000, "ADJUST", false);
+        for (UUID c : monthly) assertThat(composition(c)).isEqualTo("25000 - 5000 = 20000");
+    }
+
+    @Test
+    @DisplayName("#1174 CA3: mensalidade futura paga por R$ 180,00 com bolsa de 10%; a bolsa vira 100% e o plano vai a R$ 250,00: diferença de R$ 45,00, com o benefício da original")
+    void differenceUsesTheBenefitOfTheCharge() throws Exception {
+        var s = setup();
+        UUID row = s.rows()[0], benefit = benefit(s, row, "PERCENT", 10);
+        UUID paid = charge(s, row, TODAY.plusDays(20), ref(2), 18000, "PAID", benefit, 2000);
+        editBenefit(s, benefit, "PERCENT", 100);
+
+        repriced(s, 25000, "KEEP", true);
+        var created = adminJdbc().queryForList("select * from charge where type = 'READJUSTMENT_DIFF'");
+        assertThat(created).hasSize(1);
+        assertThat(created.get(0)).containsEntry("amount_cents", 4500L).containsEntry("origin_charge_id", paid).containsEntry("benefit_id", benefit)
+                .containsEntry("benefit_type", "PERCENT").containsEntry("benefit_value", 10L);
+
+        repriced(s, 26000, "KEEP", true);
+        assertThat(adminJdbc().queryForList("select amount_cents from charge where type = 'READJUSTMENT_DIFF' order by amount_cents", Long.class)).containsExactly(900L, 4500L);
+        assertThat(amount(paid)).isEqualTo(18000);
     }
 }
