@@ -126,6 +126,23 @@ class ReminderJobIT extends ReminderBase {
     }
 
     @Test
+    @DisplayName("Issue 1147 CA1, CA2: adulto com cobrança que guarda responsável que não é mais o financeiro (desligado ou trocado): vai ao aluno")
+    void adultFormerPayer() {
+        var t = tenant();
+        UUID unlinked = adult(t, "rem-desligado@example.com"), swapped = adult(t, "rem-trocado@example.com");
+        UUID gone = BillingFixtures.guardian(adminJdbc(), t.orgId(), unlinked, true);
+        UUID former = BillingFixtures.guardian(adminJdbc(), t.orgId(), swapped, false);
+        BillingFixtures.guardian(adminJdbc(), t.orgId(), swapped, true);
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", gone, charge(t, unlinked, "2026-10-08", "OPEN"));
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", former, charge(t, swapped, "2026-10-08", "OPEN"));
+        adminJdbc().update("delete from student_guardian where student_id = ?", unlinked);
+        assertThat(job().runOnce()).isEqualTo(2);
+        assertThat(mails("rem-desligado%")).hasSize(1);
+        assertThat(mails("rem-trocado%")).hasSize(1);
+        assertThat(mails("gen-%")).isEmpty();
+    }
+
+    @Test
     @DisplayName("CA6: sem endereço registra NO_ADDRESS sem mensagem; com endereço marcado Com problema a mensagem fica SKIPPED e o histórico EMAIL_PROBLEM")
     void noAddressAndProblem() {
         var t = tenant();

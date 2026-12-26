@@ -166,4 +166,19 @@ class ChargePanelIT extends ChargeActionsBase {
         assertThat(payer.get("name").asText()).isEqualTo("Responsável");
         assertThat(payer.get("email").asText()).startsWith("gen-");
     }
+
+    @Test
+    @DisplayName("Issue 1147 CA1: adulto com responsável desligado na cobrança: a gaveta mostra o aluno como pagador")
+    void adultFormerPayerIsStudent() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID s = student(t);
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), s, true);
+        UUID id = open(t, s, 10000);
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", guardian, id);
+        adminJdbc().update("delete from student_guardian where student_id = ?", s);
+        JsonNode payer = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200).get("payer");
+        assertThat(payer.get("kind").asText()).isEqualTo("STUDENT");
+        assertThat(payer.get("id").asText()).isEqualTo(s.toString());
+    }
 }
