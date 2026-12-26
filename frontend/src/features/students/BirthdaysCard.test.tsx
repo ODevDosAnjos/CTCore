@@ -38,6 +38,7 @@ function setup(role: Role, birthdays: () => Response | Promise<Response>) {
     http.get("/api/v1/home/administrator", () => HttpResponse.json({ receivedTodayCents: 0, receivedTodayCount: 0, dueTodayCents: 0, dueTodayCount: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, units: [{ id: "u1", name: "Centro", overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 }], lessonsToday: [] })),
     // Sem caso de pagamento no Início (issue 922): o único erro na tela é o do cartão testado.
     http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })),
+    http.get("/api/v1/home/getting-started", () => HttpResponse.json({ steps: [] })),
     http.get("/api/v1/students/birthdays", birthdays),
   );
   return render(

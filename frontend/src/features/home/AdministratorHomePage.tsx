@@ -12,6 +12,7 @@ import { BirthdaysLine } from "@/features/students/BirthdaysCard";
 import { useResource } from "@/features/students/useStudentRecord";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { AttentionList, attentionGroups } from "@/features/home/AttentionList";
+import { GettingStartedCard } from "@/features/home/GettingStartedCard";
 import { PaymentCases } from "@/features/home/PaymentCases";
 import { DEFAULT_TZ, formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
@@ -89,6 +90,7 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
         <PaymentCases showUnit={showUnit} onResolved={reload}>
           {groups.length > 0 ? <AttentionList groups={groups} units={data.units} byUnit={showUnit} /> : undefined}
         </PaymentCases>
+        <GettingStartedCard />
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat
             label={t("home.administrator.received")}

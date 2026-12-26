@@ -33,6 +33,54 @@
     "error": "Não foi possível marcar como resolvido. Tente de novo."
   },
   "home": {
+    "gettingStarted": {
+      "title": "Primeiros Passos",
+      "progress": "{{done}} de {{total}}",
+      "done": "Feito",
+      "pending": "Pendente",
+      "steps": {
+        "UNIT_DATA": {
+          "title": "Dados da Unidade",
+          "action": "Completar dados"
+        },
+        "LOGO": {
+          "title": "Logo",
+          "action": "Enviar logo"
+        },
+        "MODALITIES": {
+          "title": "Modalidades",
+          "action": "Ativar modalidades"
+        },
+        "PLANS": {
+          "title": "Planos",
+          "action": "Cadastrar planos"
+        },
+        "TEACHERS": {
+          "title": "Professores",
+          "action": "Cadastrar professores"
+        },
+        "CLASSES": {
+          "title": "Turmas",
+          "action": "Cadastrar turmas"
+        },
+        "STUDENTS": {
+          "title": "Alunos",
+          "action": "Cadastrar alunos"
+        },
+        "PAYMENT_ACCOUNT": {
+          "title": "Conta de Recebimento",
+          "action": "Configurar recebimento"
+        },
+        "PIX_KEY": {
+          "title": "Chave Pix",
+          "action": "Informar chave Pix"
+        },
+        "ADMINISTRATORS": {
+          "title": "Administrador da Unidade",
+          "action": "Convidar Administrador"
+        }
+      }
+    },
     "teacher": {
       "greeting": "Olá, {{name}}",
       "greetingNoName": "Olá",
@@ -7928,6 +7976,10 @@
       "notification_read_all": "Notificações Marcadas como Lidas",
       "organization_admin_two_factor_update": "Exigência de Duas Etapas Alterada",
       "organization_coordination_transferred": "Coordenação Transferida",
+      "onboarding_step_saved": "Etapa do Assistente Salva",
+      "onboarding_step_skipped": "Etapa do Assistente Pulada",
+      "onboarding_deferred": "Assistente Deixado para Depois",
+      "onboarding_concluded": "Assistente Concluído",
       "organization_created": "Organização Criada",
       "organization_feature_changed": "Recurso da Organização Alterado",
       "organization_logo_remove": "Logo Removido",
@@ -8030,6 +8082,52 @@
       "unit_photo_remove": "Foto da Unidade Removida",
       "unit_short_name_update": "Dados da Unidade Alterados",
       "unit_update": "Dados da Unidade Alterados"
+    }
+  },
+  "onboarding": {
+    "title": "Configurar {{name}}",
+    "later": "Continuar Depois",
+    "back": "Voltar",
+    "skip": "Pular",
+    "next": "Salvar e Continuar",
+    "conclude": "Concluir e Ir para o Início",
+    "steps": {
+      "organization": "Organização",
+      "modalities": "Modalidades",
+      "ageRanges": "Faixas Etárias",
+      "plans": "Planos",
+      "teachers": "Professores e Turmas",
+      "students": "Alunos",
+      "payment": "Pagamento"
+    },
+    "organization": {
+      "phone": "Telefone da Unidade",
+      "invalidPostalCode": "Informe o CEP com 8 dígitos."
+    },
+    "ageRanges": {
+      "note": "A graduação é ajustada em cada modalidade, na etapa Modalidades."
+    },
+    "plans": {
+      "help": "Planos já criados.",
+      "empty": "Nenhum plano criado ainda.",
+      "new": "Novo Plano"
+    },
+    "teachers": {
+      "help": "Cadastre os professores e monte as turmas. Para voltar ao assistente, vá ao Início."
+    },
+    "students": {
+      "help": "Matricule um aluno ou faça um cadastro rápido. Para voltar ao assistente, vá ao Início."
+    },
+    "shortcuts": {
+      "teacherNew": "Novo Professor",
+      "classNew": "Nova Turma",
+      "enrollment": "Nova Matrícula",
+      "studentQuick": "Cadastro Rápido"
+    },
+    "payment": {
+      "skipped": "Etapas puladas: {{steps}}. Você pode fazê-las depois pelo menu.",
+      "pixTitle": "Chave Pix",
+      "pixKey": "Chave Pix da Unidade"
     }
   }
 }

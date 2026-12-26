@@ -59,7 +59,8 @@ describe("ManagementShell", () => {
     setup("COORDINATOR");
     const nav = await screen.findByRole("navigation", { name: "Menu Principal", hidden: true });
     expect(within(nav).getByRole("link", { name: "Início", hidden: true })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
+    // o conteúdo do Início espera a consulta do assistente (issue 149)
+    expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
   });
 
   it("CA1/CA2/CA6: organização, área, contador de Pedidos e conta no desktop", async () => {
