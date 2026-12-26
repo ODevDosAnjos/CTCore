@@ -2,7 +2,7 @@
 
 Origem: issue #141 (módulos: painel, site, assinatura) e `docs/especificacao/17-painel-da-plataforma.md` (RF-PNL-07), `03-auditoria-e-lgpd.md` (RN-LGP-01), `18-cadastro-da-organizacao.md` (RF-CAD-03), `09-matricula.md` (RN-MAT-14), `13-comunicacao-e-notificacoes.md` (Modelo de texto). Canvas: `PainelModelos.dc.html`, `SiteTermos.dc.html`, `SitePrivacidade.dc.html` (só histórico). Branch: `item/141-painel-modelos-termos`.
 
-Tempos: especificar 3 · construir 73 (1 rodada) · verificar 64 (regressão 55) (2 rodadas) · entregar 2
+Tempos: especificar 3 · construir 87 (2 rodadas) · verificar 97 (regressão 78) (3 rodadas) · entregar 2
 
 ## 1. Objetivo
 
@@ -205,11 +205,44 @@ Achados:
 
 Para a entrega (rodada 2): a `origin/dev` avançou (#114, #1065, #1152) e há conflito em `frontend/src/i18n/pt-BR.json` (`git merge-tree`).
 
+### Rodada 3 — OK — 25/12/2026, estado 439d32f56d73b1b04a52df3f7689b03b1ed1eff7
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `PlatformDocumentsIT` (7); vitest de `features/platform` |
+| CA2 | PASSOU | `PlatformDocumentsIT`; `PlatformDocumentsPage.test.tsx`; visual `plataforma-modelos` |
+| CA3 | PASSOU | `PlatformDocumentsIT` |
+| CA4 | PASSOU | `PlatformDocumentsIT`; caso do 409 na janela |
+| CA5 | PASSOU | `PlatformDocumentsUseIT`; `TermsIT` (11) |
+| CA6 | PASSOU | `PlatformDocumentsIT`; `AnnouncementTemplatesIT`; `EnrollmentConclusionIT` (19) |
+| CA7 | PASSOU | `PlatformDocumentsIT`; vitest `src/site` |
+| CA8 | PASSOU | `SignupFirstInvoiceIT` (7); `AcceptPaymentPage.test.tsx` |
+| CA9 | PASSOU | `PlatformTermsIT` (3); e2e `plataforma-modelos` |
+| CA10 | PASSOU | `PlatformTermsIT` |
+| CA11 | PASSOU | `PlatformTermsIT` |
+| CA12 | PASSOU | vitest, e2e e visual |
+
+Conferido desde a rodada 2: a mesclagem da `dev` (`f39ee0ba`) só teve conflito em `pt-BR.json`, resolvido com as chaves dos dois lados (JSON válido); `audit.actions.platform-document_accepted` é a chave que `AuditTab` procura, então o aceite não aparece como "Outra Alteração".
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`, `test:estrutura`: passaram
+- `vitest run src/test src/i18n src/features/{platform,auth,signup,data-security} src/site src/mocks src/routes.test.ts`: 135 arquivos, 1041 testes, 0 falhas
+- `mvnw test`: 247, 0 falhas
+- ITs (os da rodada 2 e `AuditLogIT`): 142, 0 falhas
+- `e2e:full -- plataforma cadastro site auditoria`: 26, 0 falhas
+- `test:visual:docker -g "plataforma|cadastro-aceite|site-termos|site-privacidade|aceite-documentos"` sem atualizar: 96, 0 falhas
+- `numeracao.sh`: sem repetição
+
+Achados:
+- sugestão, código, `backend/src/main/java/br/com/ctcore/audit/AuditArea.java` — `platform-document.accepted` não tem prefixo em área nenhuma e cai em Configurações pela sobra (lista e filtro concordam); `AuditAreaTest` e `auditoriaAcoes.test.ts` não leem prefixo com hífen.
+- sugestão (mantidas): o texto digitado se perde se a consulta for refeita com a janela aberta após publicação de outra pessoa; coluna de novo aceite na tabela de e-mails; o aceite do cadastro vale para qualquer Coordenador da organização.
+- fora do item: `image-use.*` (já na `dev`) sem texto em `audit.actions`.
+
 ## Entrega
 
 Modelos de termos e políticas da plataforma (RF-PNL-07): tela `/plataforma/modelos` com lista, janela de edição e publicação de nova versão; termos e políticas lidos da versão atual pelo pagamento do cadastro, pelo site público (`/public/documents/`), pelos modelos de comunicado e pela conclusão de matrícula; aceite obrigatório da versão nova pelo Coordenador (`/aceite-documentos`) com guarda no front e no servidor; "Baixar meus dados" inclui os aceites da plataforma.
 
-Verificação: rodada 2 OK (estado 3b5dc6a91dffef035cc48034a320105282e21915). Regressão reduzida da verificação: lint, typecheck, build, `test:estrutura`, vitest (1020 testes), `mvnw test` (245), 135 ITs, e2e `plataforma cadastro site` (24) e visual dos casos do item (96), sem falhas.
+Verificação: rodada 3 OK (estado 439d32f56d73b1b04a52df3f7689b03b1ed1eff7). Regressão reduzida da verificação: lint, typecheck, build, `test:estrutura`, vitest (1041 testes), `mvnw test` (247), 142 ITs, e2e `plataforma cadastro site auditoria` (26) e visual dos casos do item (96), sem falhas.
 
 Decisões que o revisor precisa saber:
 - `platform_document.published_by_account_id` sem chave estrangeira (o `truncate` de `account` levaria a versão 1 semeada); `seed.sh --url` preserva a tabela pelo mesmo motivo.
@@ -218,5 +251,13 @@ Decisões que o revisor precisa saber:
 - `vercel.ts` redireciona `/aceite-documentos` no site; `OrganizationScopeFilter` libera `/public/documents/`.
 
 Limitações:
-- A `origin/dev` avançou (#114, #1065, #1152, #1112); há conflito com a base em `frontend/src/i18n/pt-BR.json`, a ser resolvido pela construção (`construir --corrigir`).
+- Conflito com a `origin/dev` em `frontend/src/i18n/pt-BR.json` resolvido na construção (`f39ee0ba`); a base não avançou desde essa mesclagem.
 - Sugestões não feitas da verificação: coluna de novo aceite na tabela de e-mails; aceite do cadastro valer só para quem aceitou.
+
+### Correção da entrega
+
+- Conflito com a base (causa: ambiente): `git merge origin/dev`, com as chaves dos dois lados mantidas em `pt-BR.json` (`documentText` e `platformTerms` do item, `audit` da #114); commit `Merge origin/dev into item/141`. Numeração sem repetição (`numeracao.sh` passou).
+- Aceite da plataforma sem texto na auditoria da #114 (causa: produto; mostraria "Outra Alteração"): `audit.actions.platform-document_accepted` em `pt-BR.json`, no mesmo commit. O `auditoriaAcoes.test.ts` não lê ação com hífen.
+
+Testes do item: `lint`, `typecheck` e `test:estrutura` passaram; `vitest run src/test src/i18n src/features/{platform,auth,signup,data-security} src/site src/mocks src/routes.test.ts` (135 arquivos, 1041 testes) passou; `AuditAreaTest`, contrato (7) e os ITs `PlatformDocumentsIT`, `PlatformTermsIT`, `PlatformDocumentsUseIT`, `AccountDataExportIT` e `SignupFirstInvoiceIT` (23) passaram.
+Não é do item: `image-use.*` (já na `dev`) também não tem texto em `audit.actions`.
