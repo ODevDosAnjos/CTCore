@@ -79,6 +79,47 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
     }
 
     @Test
+    @DisplayName("Issue 1138 (RN-LGP-06): apaga o comprovante das graduações do aluno, com a correção e mesmo sem o arquivo; o de outro aluno fica")
+    void originProofs() throws Exception {
+        Tenant t = tenant();
+        Staff admin = new Staff(t, Role.ADMINISTRATOR, t.unitId());
+        UUID student = former(t, null), other = former(t, null);
+        String mine = "origin-proof-" + student + "-a.pdf", missing = "origin-proof-" + student + "-gone.pdf";
+        String theirs = "origin-proof-" + other + "-a.pdf", shared = "origin-proof-new-shared.pdf";
+        try (var ignored = OrganizationContext.open(ScopedAudit.system(t.orgId()))) {
+            for (String file : new String[] {mine, theirs, shared}) storage.put(file, new byte[] {1, 2, 3}, "application/pdf");
+        }
+        UUID modality = adminJdbc().queryForObject("select modality_id from enrollment_modality where student_id = ?", UUID.class, student);
+        UUID level = UUID.randomUUID(), author = account("autor@pad.example");
+        adminJdbc().update("insert into graduation_level (id, organization_id, modality_id, position, name, color, max_degree, min_age, max_age, kids) "
+                + "values (?, ?, ?, 0, 'Branca', '#112233', 4, 16, null, false)", level, t.orgId(), modality);
+        UUID origin = graduation(t, student, modality, level, mine, author, null);
+        graduation(t, student, modality, level, mine, author, origin);
+        graduation(t, student, modality, level, missing, author, null);
+        graduation(t, student, modality, level, shared, author, null);
+        graduation(t, other, modality, level, theirs, author, null);
+        graduation(t, other, modality, level, shared, author, null);
+
+        var response = anonymize(admin, student);
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        assertThat(adminJdbc().queryForObject("select count(*) from student_graduation where student_id = ? and proof_file is null and not has_proof", Integer.class, student)).isEqualTo(4);
+        assertThat(adminJdbc().queryForObject("select count(*) from student_graduation where student_id = ? and proof_file is not null and has_proof", Integer.class, other)).isEqualTo(2);
+        try (var ignored = OrganizationContext.open(ScopedAudit.system(t.orgId()))) {
+            assertThatThrownBy(() -> storage.readUrl(mine)).isInstanceOf(FileStorage.NotFound.class);
+            assertThat(storage.readUrl(theirs)).isNotNull();
+            assertThat(storage.readUrl(shared)).isNotNull();
+        }
+    }
+
+    private UUID graduation(Tenant t, UUID student, UUID modality, UUID level, String proof, UUID author, UUID corrects) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, origin, proof_file, has_proof, registered_by_account_id, corrects_id) "
+                + "values (?, ?, ?, ?, ?, 0, true, ?, true, ?, ?)", id, t.orgId(), student, modality, level, proof, author, corrects);
+        return id;
+    }
+
+    @Test
     @DisplayName("CA4, CA5, CA13: modalidade ativa ou cobrança em aberto bloqueiam, sem consumir o token; paga ou cancelada passa; o resumo traz o prazo do pedido")
     void blocked() throws Exception {
         Tenant t = tenant();
