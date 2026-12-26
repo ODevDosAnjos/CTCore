@@ -5812,6 +5812,26 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /audit/export:
+    get:
+      summary: Todos os registros do filtro para o CSV da auditoria (RF-AUD-03). Coordenador e Administrador.
+      description: |
+        Os mesmos filtros, alcance e ordem de `GET /audit`, sem página. Cada resposta 200 grava na auditoria `audit.exported`, com os filtros usados e a
+        quantidade; esse registro não vem na própria resposta. Acima de 50.000 registros: 422 no campo `from`, sem gravar. O navegador monta o arquivo.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: from, in: query, required: false, description: Primeiro dia., schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: Último dia., schema: { type: string, format: date } }
+        - { name: actorId, in: query, required: false, description: Conta de quem fez., schema: { type: string, format: uuid } }
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: area, in: query, required: false, schema: { $ref: '#/components/schemas/AuditArea' } }
+      responses:
+        '200':
+          description: Registros do filtro.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AuditItem' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'Filtro inválido ou registros demais (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /audit/filters:
     get:
       summary: Opções dos filtros Pessoa e Unidade da auditoria, só com o que está no alcance (RF-AUD-01).

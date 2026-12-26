@@ -451,23 +451,29 @@ const auditRole = () => {
   const role = activeRole();
   return role === "COORDINATOR" || role === "ADMINISTRATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
 };
-function auditList(url: string) {
-  const denied = auditRole();
-  if (denied) return denied;
-  const p = new URL(url).searchParams;
+function auditFound(p: URLSearchParams) {
   const day = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-  const found = auditScope().rows.filter(
+  return auditScope().rows.filter(
     (e) =>
       (!p.get("actorId") || e.actorId === p.get("actorId")) &&
       (!p.get("unitId") || e.unit?.id === p.get("unitId")) &&
       (!p.get("area") || e.area === p.get("area")) &&
       (!p.get("from") || day(e.at) >= p.get("from")!) &&
       (!p.get("to") || day(e.at) <= p.get("to")!),
-  );
+  ).map((e) => ({ ...e, actorId: undefined }));
+}
+function auditList(url: string) {
+  const denied = auditRole();
+  if (denied) return denied;
+  const p = new URL(url).searchParams;
+  const found = auditFound(p);
   const page = Number(p.get("page") ?? 1);
   const size = Number(p.get("size") ?? 25);
-  const items = found.slice((page - 1) * size, page * size).map((e) => ({ ...e, actorId: undefined }));
-  return HttpResponse.json({ items, page, size, total: found.length });
+  return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length });
+}
+// RF-AUD-03 (issue 116): o filtro inteiro, sem página.
+function auditExport(url: string) {
+  return auditRole() ?? HttpResponse.json({ items: auditFound(new URL(url).searchParams) });
 }
 function auditFilters() {
   const denied = auditRole();
@@ -3158,6 +3164,7 @@ export const routes: Route[] = [
   { method: "get", path: "/emails", resolver: ({ request }) => emailHistory(request.url) },
   { method: "get", path: "/audit", resolver: ({ request }) => auditList(request.url) },
   { method: "get", path: "/audit/filters", resolver: () => auditFilters() },
+  { method: "get", path: "/audit/export", resolver: ({ request }) => auditExport(request.url) },
   {
     method: "get",
     path: "/students/{id}/emails",
