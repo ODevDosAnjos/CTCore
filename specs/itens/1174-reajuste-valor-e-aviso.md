@@ -106,7 +106,7 @@ Só cobrança com benefício pode zerar: o plano vale no mínimo 1 centavo (`Pla
 ### 4.4 A cobrança que ficaria em R$ 0,00
 
 - Situação `CANCELED`; motivo `OTHER` com o texto fixo; `canceled_by_account_id` é quem reajustou (D2). A composição e o valor de antes ficam como estavam.
-- Auditoria: `charge.canceled` (já traz o valor anterior), mais `canceledCharges` em `plan.repriced` (ids) e em `plan.updated` (quantidade).
+- Auditoria: `charge.canceled` (situação, motivo e quem; o valor anterior fica na própria cobrança, que o guarda), mais `canceledCharges` em `plan.repriced` (ids) e em `plan.updated` (quantidade).
 - Sai sozinha de Em atraso, lembretes, bloqueio e balcão, porque todos pedem `OPEN`.
 - O mês não é gerado de novo: o índice `charge_monthly_once` vale em qualquer situação. Se o plano subir depois, ela não volta (D5).
 - Pagamento online aberto: igual ao cancelamento manual. Se o dinheiro entrar, `PaymentConfirmations.settle` (`:265-268`) abre o caso "sem baixa" (RN-PAG-19) para a gestão resolver.
@@ -355,7 +355,7 @@ Em cada etapa: teste primeiro, ver falhar, corrigir. `IT=` abaixo é o valor de 
   - CA1 em `RepricingIT`, de ponta a ponta: `unit_settings.due_day = 28` (o relógio do teste é 20/10/2026 e a fixture usa dia 10), `transactions.provision(org, () -> generation.runUnit(org, unit))`, `PUT /api/v1/benefits/{id}`, `PUT /plans/{id}`.
   - CA4: ampliar `MonthlyGenerationIT.benefitComposition`, `FirstChargesIT.monthlyFeeAndSecond` e `BillingSchemaIT.checks`.
   - CA16: `billing/ChargeBenefitMigrationIT`, no molde de `payment/CheckoutMigrationIT` (esquema à parte, `target` anterior, dono sem `BYPASSRLS`, `target` novo). Para não montar toda a cadeia de matrícula, inserir com `set session_replication_role = replica` na mesma execução.
-- [ ] T3 (etapa 3, COB-03): cancelamento da zerada e auditoria — cobre CA6 a CA8 — prova: `IT=RepricingIT,ChargeCancelIT,PlanWriteIT`.
+- [x] T3 (etapa 3, COB-03): cancelamento da zerada e auditoria — cobre CA6 a CA8 — prova: `IT=RepricingIT,ChargeCancelIT,PlanWriteIT`.
 - [ ] T4 (etapa 4, COB-09 e COB-10): `nextStudents`, `impact`, `notifyRate` e textos — cobre CA9 a CA15 — prova: `IT=PlanRateNoticeIT,RepricingIT,PlanWriteIT,PlanListIT,PlanSummaryIT,EmailRegistryIT`.
   - Ler o texto do e-mail pelo `Outbox`, como `ChargeNoticeIT.payLink`. O formato de moeda usa espaço não separável depois de "R$": trocar `\u00a0` por espaço antes de comparar.
   - `PlanRateNoticeIT` não tem relógio fixo: nas cobranças, usar o vencimento `BillingFixtures.FAR_DUE` (10/01/2100).
@@ -390,3 +390,8 @@ Aprovação do plano (coordenação do épico, 26/12/2026), que vale sobre as al
   - CA16 roda com dono sem superusuário e sem `BYPASSRLS`, e confere antes que esse dono vê zero cobranças. Contraprova: sem `no force row level security` nas duas tabelas, ou só sem o de `benefit`, a migração quebra em `charge_benefit_terms_check` e o teste falha.
   - No CA16, organização, unidade e aluno são linhas de verdade; só o `insert` de `benefit` dispensa as chaves estrangeiras. A mensalidade zerada é atualizada duas vezes na mesma transação, e aí o PostgreSQL confere de novo as chaves dela: com os pais presentes, o teste prova também essa conferência com o dono restrito.
   - Além da 4.11: `OneOffChargeIT` e `ChargeRenegotiationIT` ganharam a conferência de que avulsa e parcela ficam sem benefício (CA4).
+- T3 — arquivos: `billing/Repricing` (recebe `ChargeActions`; `Change` e `Result.canceled`), `plan/Plans.applyRepricing` (passa `AuditActor` e IP), `plan/PlanWrite.update` (`canceledCharges` em `plan.repriced` e `plan.updated`); teste em `RepricingIT`.
+  - Falhou antes, pelo motivo certo: a mensalidade ficava aberta em zero (`4000 - 4000 = 0`, situação `OPEN`) e `plan.updated` não tinha `canceledCharges`. CA8 já passava (não regressão).
+  - Prova: `IT=RepricingIT,ChargeCancelIT,PlanWriteIT` → 29/29.
+  - `RepricingIT.allOrNothing` (CA27) ganhou uma mensalidade que o reajuste zera: a falha no meio do lote desfaz também o cancelamento e a auditoria dele.
+  - Correção na 4.4: o plano dizia que `charge.canceled` traz o valor anterior. O teste do CA6 mostrou que não: a auditoria só guarda os campos que mudaram (`AuditSanitizer.diff`), então ficam a situação, o motivo e quem cancelou. O valor de antes fica na própria cobrança (`amount_cents`), e a gaveta o mostra. O sanitizador não muda.

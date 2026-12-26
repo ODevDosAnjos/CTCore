@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.api.page.PageResponse;
+import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.benefit.Benefits;
 import br.com.ctcore.billing.Repricing;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -198,8 +199,8 @@ public class Plans {
     }
 
     /** RN-PLA-05: reajuste das cobranças já geradas, na transação do valor novo. */
-    Repricing.Result applyRepricing(AccountPrincipal who, UUID unitId, UUID planId, long newCents, boolean adjustUnpaid, boolean chargePaidDifference) {
-        return repricing.apply(who.organizationId(), unitId, planId, newCents, adjustUnpaid, chargePaidDifference, who.accountId());
+    Repricing.Result applyRepricing(UUID org, UUID unitId, UUID planId, long newCents, boolean adjustUnpaid, boolean chargePaidDifference, AuditActor by, String ip) {
+        return repricing.apply(org, unitId, planId, newCents, adjustUnpaid, chargePaidDifference, by, ip);
     }
 
     private PlanCounts counts(Scope scope) {

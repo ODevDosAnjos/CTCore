@@ -1,6 +1,9 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.benefit.Benefits;
+import br.com.ctcore.reason.Reasons;
+import br.com.ctcore.reason.Reasons.Clean;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -20,18 +23,25 @@ import org.springframework.stereotype.Service;
 public class Repricing {
     private static final String[] MONTHS = {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"};
     private static final int DIFF_DUE_DAYS = 7;
+    /** Motivo fixo da mensalidade que o reajuste deixaria em R$ 0,00 (RN-PLA-05, RN-COB-04). */
+    private static final Clean ZEROED = new Clean(Reasons.OTHER, "Valor zerado pelo reajuste do plano");
 
     public record Counts(int unpaid, int paidFuture) {}
 
-    public record Result(List<UUID> adjusted, List<UUID> created) {}
+    /** Mensalidade em aberto que o reajuste mudou; {@code after} zero é a cancelada, que guarda o valor de antes. */
+    public record Change(UUID charge, UUID student, String studentName, LocalDate reference, LocalDate dueOn, long before, long after) {}
+
+    public record Result(List<Change> adjusted, List<Change> canceled, List<UUID> created) {}
 
     private record Paid(UUID id, UUID student, UUID payer, UUID modality, UUID benefit, LocalDate ref, long paid, long already, String type, Long value) {}
 
     private final JdbcClient jdbc;
+    private final ChargeActions actions;
     private final Clock clock;
 
-    public Repricing(@Lazy JdbcClient jdbc, Clock clock) {
+    public Repricing(@Lazy JdbcClient jdbc, ChargeActions actions, Clock clock) {
         this.jdbc = jdbc;
+        this.actions = actions;
         this.clock = clock;
     }
 
@@ -54,19 +64,27 @@ public class Repricing {
                 .query((rs, n) -> new Counts(rs.getInt(1), rs.getInt(2))).single();
     }
 
-    public Result apply(UUID org, UUID unit, UUID planId, long newCents, boolean adjustUnpaid, boolean chargeDifference, UUID by) {
+    public Result apply(UUID org, UUID unit, UUID planId, long newCents, boolean adjustUnpaid, boolean chargeDifference, AuditActor by, String ip) {
         LocalDate today = today(unit);
-        List<UUID> adjusted = new ArrayList<>();
+        List<Change> adjusted = new ArrayList<>();
+        List<Change> canceled = new ArrayList<>();
         List<UUID> created = new ArrayList<>();
         if (adjustUnpaid) {
-            var open = jdbc.sql("select id, benefit_type, benefit_value from charge where organization_id = :org and plan_id = :plan and type = 'MONTHLY' "
-                    + "and status = 'OPEN' and due_on >= :today order by id for update").param("org", org).param("plan", planId).param("today", today)
-                    .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, Long.class)}).list();
-            for (Object[] c : open) {
-                long amount = value((String) c[1], (Long) c[2], newCents);
+            var open = jdbc.sql("select c.id, c.student_id, s.name, c.reference_month, c.due_on, c.amount_cents, c.benefit_type, c.benefit_value from charge c "
+                    + "join student s on s.organization_id = c.organization_id and s.id = c.student_id where c.organization_id = :org and c.plan_id = :plan "
+                    + "and c.type = 'MONTHLY' and c.status = 'OPEN' and c.due_on >= :today order by c.id for update of c")
+                    .param("org", org).param("plan", planId).param("today", today)
+                    .query((rs, n) -> new Change(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getObject(4, LocalDate.class),
+                            rs.getObject(5, LocalDate.class), rs.getLong(6), value(rs.getString(7), rs.getObject(8, Long.class), newCents))).list();
+            for (Change c : open) {
+                if (c.after() == 0) {
+                    actions.cancelLocked(org, by, c.charge(), ZEROED, ip);
+                    canceled.add(c);
+                    continue;
+                }
                 jdbc.sql("update charge set plan_cents = :plan, benefit_cents = :discount, amount_cents = :amount where organization_id = :org and id = :id")
-                        .param("plan", newCents).param("discount", newCents - amount).param("amount", amount).param("org", org).param("id", c[0]).update();
-                adjusted.add((UUID) c[0]);
+                        .param("plan", newCents).param("discount", newCents - c.after()).param("amount", c.after()).param("org", org).param("id", c.charge()).update();
+                adjusted.add(c);
             }
         }
         if (chargeDifference) {
@@ -89,11 +107,11 @@ public class Repricing {
                         .param("id", id).param("org", org).param("unit", unit).param("student", p.student()).param("payer", p.payer()).param("row", p.modality())
                         .param("plan", planId).param("benefit", p.benefit()).param("benefitType", p.type()).param("benefitValue", p.value()).param("ref", p.ref())
                         .param("description", "Diferença de reajuste, referência " + MONTHS[p.ref().getMonthValue() - 1] + "/" + p.ref().getYear())
-                        .param("due", today.plusDays(DIFF_DUE_DAYS)).param("amount", missing).param("origin", p.id()).param("by", by).update();
+                        .param("due", today.plusDays(DIFF_DUE_DAYS)).param("amount", missing).param("origin", p.id()).param("by", by.accountId()).update();
                 created.add(id);
             }
         }
-        return new Result(adjusted, created);
+        return new Result(adjusted, canceled, created);
     }
 
     /** Valor da mensalidade para o plano novo, com o benefício gravado na cobrança quando ela nasceu, não o de hoje (sem benefício, o plano inteiro). */

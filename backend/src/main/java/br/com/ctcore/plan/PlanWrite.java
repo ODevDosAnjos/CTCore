@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.Repricing;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -173,13 +174,15 @@ public class PlanWrite {
                 history(who, id, before.unit().id(), c.valueCents());
                 affected.addAll(jdbc.sql("select distinct student_id from enrollment_modality where organization_id = :org and plan_id = :id and status = 'ACTIVE'")
                         .param("org", who.organizationId()).param("id", id).query(UUID.class).list());
-                var done = plans.applyRepricing(who, before.unit().id(), id, c.valueCents(), c.unpaidCharges().equals("ADJUST"), c.paidFutureDifference());
+                var done = plans.applyRepricing(who.organizationId(), before.unit().id(), id, c.valueCents(), c.unpaidCharges().equals("ADJUST"), c.paidFutureDifference(),
+                        actor(who), ip);
                 next.put("unpaidCharges", c.unpaidCharges());
                 next.put("paidFutureDifference", c.paidFutureDifference());
                 next.put("adjustedCharges", done.adjusted().size());
+                next.put("canceledCharges", done.canceled().size());
                 next.put("createdCharges", done.created().size());
                 audit.record(new AuditEntry(actor(who), "plan.repriced", "plan", id.toString(), before.unit().id(), Map.of("valueCents", before.valueCents()),
-                        Map.of("valueCents", c.valueCents(), "adjustedCharges", done.adjusted().stream().map(UUID::toString).toList(),
+                        Map.of("valueCents", c.valueCents(), "adjustedCharges", ids(done.adjusted()), "canceledCharges", ids(done.canceled()),
                                 "createdCharges", done.created().stream().map(UUID::toString).toList()), null, ip));
             }
             audit.record(new AuditEntry(actor(who), "plan.updated", "plan", id.toString(), before.unit().id(),
@@ -189,6 +192,10 @@ public class PlanWrite {
         });
         notifyRate(who.organizationId(), row.name(), c.valueCents(), affected);
         return row;
+    }
+
+    private static List<String> ids(List<Repricing.Change> changes) {
+        return changes.stream().map(c -> c.charge().toString()).toList();
     }
 
     /** RN-PLA-02: dias distintos (segunda a sábado) com turma ativa da modalidade na unidade. */
