@@ -3324,7 +3324,10 @@ export const routes: Route[] = [
           account: { name: current.account.name, email: current.account.email, phone: current.account.phone ?? null, photo: null },
           links: current.links.map((l) => ({ organization: l.organizationName, role: l.role, status: "ACTIVE", startsOn: l.startsOn, endsOn: null, units: l.unitNames })),
           consents: {
-            termAcceptances: [{ organization, kind: "ENROLLMENT", event: "ACCEPTED", version: 1, at: "2026-01-10T12:00:00Z" }],
+            termAcceptances: [
+              { organization, kind: "ENROLLMENT", event: "ACCEPTED", version: 1, at: "2026-01-10T12:00:00Z" },
+              { organization, kind: "TERMS", event: "ACCEPTED", version: 2, at: "2026-10-05T12:00:00Z" },
+            ],
             modalityConfirmations: [],
             emailPreferences: [],
             teacherDirectory: [],

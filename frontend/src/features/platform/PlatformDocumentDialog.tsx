@@ -16,14 +16,20 @@ export function PlatformDocumentDialog({ kind, onClose, onSaved }: { kind: Docum
   const { t } = useTranslation();
   const q = usePlatformDocument(kind);
   const title = t("platform.documents.editTitle", { name: t(`platform.documents.names.${kind}`) });
+  // Fechar busca de novo: depois de um 409, reabrir traz o texto publicado por outra pessoa.
+  const close = () => {
+    q.reload();
+    onClose();
+  };
   if (q.status !== "ready" || !q.data) {
     return (
-      <Modal open onOpenChange={(o) => !o && onClose()} title={title} size="lg">
+      <Modal open onOpenChange={(o) => !o && close()} title={title} size="lg">
         {q.status === "loading" ? <LoadingState /> : <ErrorState onRetry={q.reload} />}
       </Modal>
     );
   }
-  return <Form doc={q.data} title={title} onClose={onClose} onSaved={onSaved} />;
+  // A chave recria o formulário quando chega versão nova: o texto nunca fica atrás da baseVersion enviada.
+  return <Form key={q.data.version} doc={q.data} title={title} onClose={close} onSaved={onSaved} />;
 }
 
 function Form({ doc, title, onClose, onSaved }: { doc: PlatformDocument; title: string; onClose: () => void; onSaved: () => void }) {
@@ -88,7 +94,6 @@ function Form({ doc, title, onClose, onSaved }: { doc: PlatformDocument; title: 
     >
       <form id="platform-document-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
         {failure && <Banner tone="danger">{failure}</Banner>}
-        <p className="text-sm text-muted-foreground">{t("platform.documents.versionHint", { version: doc.version + 1 })}</p>
         {email && (
           <Field label={t("platform.documents.subject")} required error={errors.subject}>
             {(c) => <Input {...c} value={subject} maxLength={150} onChange={(ev) => setSubject(ev.target.value)} />}
@@ -97,6 +102,7 @@ function Form({ doc, title, onClose, onSaved }: { doc: PlatformDocument; title: 
         <Field label={t("platform.documents.body")} required={!email || doc.body !== ""} error={errors.body} hint={email ? t("platform.documents.fields", { fields: doc.fields.map((f) => `{${f}}`).join(", ") }) : t("platform.documents.format")}>
           {(c) => <Textarea {...c} rows={email ? 6 : 16} value={body} maxLength={max} onChange={(ev) => setBody(ev.target.value)} />}
         </Field>
+        <p className="text-sm text-muted-foreground">{t("platform.documents.versionHint", { version: doc.version + 1 })}</p>
       </form>
     </Modal>
   );

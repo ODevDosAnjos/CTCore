@@ -2,7 +2,7 @@
 
 Origem: issue #141 (módulos: painel, site, assinatura) e `docs/especificacao/17-painel-da-plataforma.md` (RF-PNL-07), `03-auditoria-e-lgpd.md` (RN-LGP-01), `18-cadastro-da-organizacao.md` (RF-CAD-03), `09-matricula.md` (RN-MAT-14), `13-comunicacao-e-notificacoes.md` (Modelo de texto). Canvas: `PainelModelos.dc.html`, `SiteTermos.dc.html`, `SitePrivacidade.dc.html` (só histórico). Branch: `item/141-painel-modelos-termos`.
 
-Tempos: especificar 3 · construir 59
+Tempos: especificar 3 · construir 73 (1 rodada) · verificar 64 (regressão 55) (2 rodadas) · entregar 2
 
 ## 1. Objetivo
 
@@ -119,3 +119,104 @@ Desvios:
 
 Referências visuais: `plataforma-*` (1440, item novo no menu), `cadastro-aceite`, `site-termos`, `site-privacidade`; novas `plataforma-modelos`, `plataforma-modelos-editar`, `aceite-documentos`.
 Para a verificação olhar: o "Baixar meus dados" (`AccountDataExport`) ainda não lista `platform_document_acceptance`; o plano técnico não pede.
+
+### Correção da rodada 1
+
+- Janela de edição depois do 409 (causa: produto): o formulário é recriado quando a versão muda e fechar a janela busca o texto de novo — arquivos: `PlatformDocumentDialog.tsx`, `PlatformDocumentsPage.test.tsx` — prova: `npx vitest run src/features/platform/PlatformDocumentsPage.test.tsx` passou, com o caso novo do 409.
+- "Baixar meus dados" sem os aceites da plataforma (causa: produto): os aceites da conta entram em `consents.termAcceptances` (`TERMS`, `DPA`), com política de leitura por conta na `V130` — arquivos: `AccountDataExport.java`, `V130__platform_documents.sql`, `openapi.yaml`, `handlers.ts`, `AccountDataExportIT.java` — prova: `AccountDataExportIT` (5), `PlatformTermsIT` (3) e `PlatformDocumentsIT` (7) passaram; contrato passou; `account.msw.test.ts` passou.
+- R5 na janela (causa: produto): "Publicar cria a versão N" passou para depois dos campos — prova: `test:visual:docker -- --update-snapshots -g "plataforma-modelos-editar"` (4 passaram).
+- Sugestão atendida: caso do 409 no pagamento do cadastro — `SignupFirstInvoiceIT` (7) passou.
+- Sugestões não feitas (opcionais): coluna de novo aceite na tabela de e-mails; aceite do cadastro valer só para quem aceitou.
+
+Testes do item: `lint`, `typecheck`, `test:estrutura` e `e2e:full -- plataforma-modelos` (3) passaram.
+Referências visuais: `plataforma-modelos-editar` (1440 e 390, claro e escuro).
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 25/12/2026, estado 54bb60e80e140511fc1d02732295f32df7c10ec6
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `PlatformDocumentsIT.permission`; vitest "o Suporte não vê o item" |
+| CA2 | PASSOU | `PlatformDocumentsIT.list`; `PlatformDocumentsPage.test.tsx`; referência `plataforma-modelos` |
+| CA3 | PASSOU | `PlatformDocumentsIT.publishes` |
+| CA4 | PASSOU | `PlatformDocumentsIT.validates` e `concurrency` |
+| CA5 | PASSOU | `PlatformDocumentsUseIT`; `TermsIT` (11) |
+| CA6 | PASSOU | `PlatformDocumentsIT.emails`; `AnnouncementTemplatesIT`, `EnrollmentConclusionIT` (19) e `WelcomeEmail` lendo `texts.platform` |
+| CA7 | PASSOU | `PlatformDocumentsIT.publicRoute`; `Documento.test.tsx` |
+| CA8 | PASSOU | `AcceptPaymentPage.test.tsx`; no servidor, IT temporário (removido): versão antiga responde 409 `TERMS_VERSION_CONFLICT` e nada é gravado |
+| CA9 | PASSOU | `PlatformTermsIT.reaccept`; e2e `plataforma-modelos` |
+| CA10 | PASSOU | `PlatformTermsIT.reaccept` e `acceptedAtSignup` |
+| CA11 | PASSOU | `PlatformTermsIT.isolation` (RLS pelo papel do servidor) |
+| CA12 | PASSOU | vitest dos estados; e2e a 360 px com axe nos dois temas; visual |
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`, `test:estrutura`: passaram
+- `mvnw test`: 245, 0 falhas
+- ITs: `PlatformDocumentsIT`, `PlatformTermsIT`, `PlatformDocumentsUseIT`, `PlatformCouponsIT`, `SeedDataIT`, `TermsIT` e `Signup*IT`/`CouponCheckIT`: 100, 0 falhas; `EmailHistoryIT`, `AnnouncementTemplatesIT`: passaram; `EnrollmentConclusionIT`: 19 (ver Instáveis)
+- `vitest run src/features/{platform,auth,signup} src/site src/mocks`: 875, 0 falhas; `src/routes.test.ts src/test src/i18n`: 144, 0 falhas. `vitest related` de `RoleShell`, `handlers` e `App` fora (compartilhados)
+- `e2e:full -- plataforma cadastro site`: 24, 0 falhas
+- `test:visual:docker -g "plataforma|cadastro-aceite|site-termos|site-privacidade|aceite-documentos"` sem atualizar: 96, 0 falhas (inclui `aceite-documentos`, `cadastro-aceite*`, `site-termos`, `site-privacidade`, `plataforma-*`)
+- "Segue o padrão de rotas e telas": `test:estrutura` verde e e2e da tela na moldura
+
+Instáveis: `EnrollmentConclusionIT.origin`: 1 erro `CannotGetJdbcConnection` em 4 execuções, só com o visual rodando junto (ambiente); passou nas 3 seguintes.
+
+Achados:
+- obrigatório, código, `frontend/src/features/platform/PlatformDocumentDialog.tsx` (e `usePlatformDocuments.ts`) — esperado: depois do 409, "Feche a janela e abra de novo" traz o texto atual; observado: a janela reaberta mostra o texto antigo do cache, enquanto `baseVersion` já é a nova, e publicar apaga em silêncio a versão da outra pessoa; evidência: teste temporário (publicação externa, 409, reabrir): aviso "cria a versão 3" com o texto da versão 1 no campo; corrigir: recriar o formulário quando a versão muda (`key={q.data.version}`) e recarregar a consulta no 409, com teste.
+- obrigatório, código, `backend/src/main/java/br/com/ctcore/identity/AccountDataExport.java` — esperado: "Baixar meus dados" traz os consentimentos da conta (RF-LGP-01; aceites na RN-LGP-04); observado: `platform_document_acceptance` (versão, data, aceite da conta) fica de fora; evidência: `consents()` lê `term_acceptance` e não a tabela nova; corrigir: incluir os aceites da conta no arquivo, com política de leitura por conta na `V130` (como a `V63`), contrato, MSW e `AccountDataExportIT`.
+- obrigatório, código, `PlatformDocumentDialog.tsx`, `versionHint` — esperado: R5 ("texto auxiliar vem depois do conteúdo, nunca entre o título e o formulário"); observado: "Publicar cria a versão N..." entre o título e o campo; evidência: referência `plataforma-modelos-editar-*`; corrigir: mover para depois dos campos e regerar só as referências `plataforma-modelos-editar`.
+- sugestão, código, `SignupFirstInvoiceIT` — não há teste no servidor para o 409 de versão antiga no pagamento (só no MSW); acrescentar na correção.
+- sugestão, código, `PlatformDocumentsPage.tsx` — R2 pede a regra de novo aceite "por modelo"; a tabela de e-mails não a mostra.
+- sugestão, código, `PlatformTerms.accepted` — o aceite do cadastro vale para qualquer Coordenador da organização, inclusive o que recebeu a coordenação depois.
+
+Para a entrega: a `origin/dev` avançou (#114, #1065) em `handlers.ts`, `pt-BR.json`, `routes.ts` e `casos.ts`; `V130` e seed 42 seguem livres.
+
+### Rodada 2 — OK — 25/12/2026, estado 3b5dc6a91dffef035cc48034a320105282e21915
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `PlatformDocumentsIT`; vitest de `features/platform` |
+| CA2 | PASSOU | `PlatformDocumentsIT`; `PlatformDocumentsPage.test.tsx`; visual `plataforma-modelos` |
+| CA3 | PASSOU | `PlatformDocumentsIT` |
+| CA4 | PASSOU | `PlatformDocumentsIT`; caso novo do 409 na janela |
+| CA5 | PASSOU | `PlatformDocumentsUseIT`; `TermsIT` |
+| CA6 | PASSOU | `PlatformDocumentsIT`; `AnnouncementTemplatesIT`; `EnrollmentConclusionIT` |
+| CA7 | PASSOU | `PlatformDocumentsIT`; vitest `src/site` |
+| CA8 | PASSOU | `SignupFirstInvoiceIT.staleDocumentVersion`; `AcceptPaymentPage.test.tsx` |
+| CA9 | PASSOU | `PlatformTermsIT`; e2e `plataforma-modelos` |
+| CA10 | PASSOU | `PlatformTermsIT` |
+| CA11 | PASSOU | `PlatformTermsIT`; a consulta de pendência filtra `organization_id`, então a política nova de leitura por conta não leva aceite de uma organização a outra |
+| CA12 | PASSOU | vitest, e2e e visual |
+
+Achados da rodada 1: os três obrigatórios corrigidos (janela depois do 409, com teste; aceites da plataforma em "Baixar meus dados", `AccountDataExportIT`; aviso de versão depois dos campos, conferido na referência). Sugestão do 409 no pagamento atendida.
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`, `test:estrutura`: passaram
+- `vitest run src/features/{platform,auth,signup} src/site src/mocks src/routes.test.ts src/test src/i18n`: 132 arquivos, 1020 testes, 0 falhas
+- `mvnw test`: 245, 0 falhas
+- ITs (`AccountDataExportIT`, `Platform{Documents,Terms,DocumentsUse,Coupons}IT`, `SeedDataIT`, `TermsIT`, `Signup*IT`, `CouponCheckIT`, `EmailHistoryIT`, `AnnouncementTemplatesIT`, `EnrollmentConclusionIT`): 135, 0 falhas
+- `e2e:full -- plataforma cadastro site`: 24, 0 falhas
+- `test:visual:docker -g "plataforma|cadastro-aceite|site-termos|site-privacidade|aceite-documentos"` sem atualizar: 96, 0 falhas
+
+Achados:
+- sugestão, código, `PlatformTerms` e a tela de auditoria da #114 (já na `dev`, ainda não na branch): `platform-document.accepted` é gravado na organização e, sem `audit.actions.platform-document_accepted`, aparece como ação desconhecida em Configurações › Auditoria (os testes da #114 não pegam ação com hífen). Acrescentar o texto ao trazer a `dev`. `image-use.*` parece estar no mesmo caso na `dev` (fora deste item; vale comentar ou abrir issue).
+- sugestão, código, `PlatformDocumentDialog.tsx`: se outra pessoa publicar e a consulta for refeita com a janela aberta, o formulário é recriado e o texto digitado se perde sem aviso.
+- sugestão (mantidas da rodada 1): coluna de novo aceite na tabela de e-mails; o aceite do cadastro vale para qualquer Coordenador da organização.
+
+Para a entrega (rodada 2): a `origin/dev` avançou (#114, #1065, #1152) e há conflito em `frontend/src/i18n/pt-BR.json` (`git merge-tree`).
+
+## Entrega
+
+Modelos de termos e políticas da plataforma (RF-PNL-07): tela `/plataforma/modelos` com lista, janela de edição e publicação de nova versão; termos e políticas lidos da versão atual pelo pagamento do cadastro, pelo site público (`/public/documents/`), pelos modelos de comunicado e pela conclusão de matrícula; aceite obrigatório da versão nova pelo Coordenador (`/aceite-documentos`) com guarda no front e no servidor; "Baixar meus dados" inclui os aceites da plataforma.
+
+Verificação: rodada 2 OK (estado 3b5dc6a91dffef035cc48034a320105282e21915). Regressão reduzida da verificação: lint, typecheck, build, `test:estrutura`, vitest (1020 testes), `mvnw test` (245), 135 ITs, e2e `plataforma cadastro site` (24) e visual dos casos do item (96), sem falhas.
+
+Decisões que o revisor precisa saber:
+- `platform_document.published_by_account_id` sem chave estrangeira (o `truncate` de `account` levaria a versão 1 semeada); `seed.sh --url` preserva a tabela pelo mesmo motivo.
+- `SubscriptionGuardFilter` libera `/organization/platform-terms`, para o Coordenador com assinatura Somente leitura ou Suspensa não ficar sem saída.
+- `versions` é obrigatório no pagamento do cadastro (400 sem ele).
+- `vercel.ts` redireciona `/aceite-documentos` no site; `OrganizationScopeFilter` libera `/public/documents/`.
+
+Limitações:
+- A `origin/dev` avançou (#114, #1065, #1152, #1112); há conflito com a base em `frontend/src/i18n/pt-BR.json`, a ser resolvido pela construção (`construir --corrigir`).
+- Sugestões não feitas da verificação: coluna de novo aceite na tabela de e-mails; aceite do cadastro valer só para quem aceitou.

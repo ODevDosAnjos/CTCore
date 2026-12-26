@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -6,7 +6,7 @@ import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { queryClient } from "@/lib/queryClient";
 import { mockPermissions } from "@/mocks/permissions";
-import { documentVersion, platformDocuments, resetPlatformDocuments } from "@/mocks/platformDocuments";
+import { documentVersion, platformDocuments, resetPlatformDocuments, setMockDocumentVersion } from "@/mocks/platformDocuments";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -61,6 +61,24 @@ describe("PlatformDocumentsPage (RF-PNL-07)", () => {
     await user.click(dialog.getByRole("button", { name: "Publicar Nova Versão" }));
     expect(await screen.findByText("Nova versão publicada.")).toBeInTheDocument();
     expect(documentVersion("ENROLLMENT")).toBe(2);
+  });
+
+  it("CA4: depois do 409, reabrir traz o texto publicado por outra pessoa", async () => {
+    const user = userEvent.setup();
+    setup();
+    const open = async () => {
+      await user.click(await screen.findByRole("button", { name: "Editar Termo de matrícula" }));
+      return within(await screen.findByRole("dialog"));
+    };
+    let dialog = await open();
+    const body = await dialog.findByRole("textbox", { name: /^Texto/ });
+    setMockDocumentVersion("ENROLLMENT", 2, "Texto publicado por outra pessoa.");
+    await user.type(body, " Minha cláusula.");
+    await user.click(dialog.getByRole("button", { name: "Publicar Nova Versão" }));
+    expect(await dialog.findByRole("alert")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Cancelar" }));
+    dialog = await open();
+    await waitFor(() => expect(dialog.getByRole("textbox", { name: /^Texto/ })).toHaveValue("Texto publicado por outra pessoa."));
   });
 
   it("CA1: o Suporte não vê o item do menu e a tela fica sem permissão", async () => {

@@ -103,8 +103,11 @@ public class AccountDataExport {
 
     private Consents consents(UUID account) {
         return new Consents(
-                jdbc.sql("select o.name, t.kind, t.event, t.version, t.accepted_at from term_acceptance t "
-                        + "join organization o on o.id = t.organization_id where t.account_id = :a order by t.accepted_at, t.id")
+                // The platform documents (RF-PNL-07) are accepted by the account itself and can never be revoked.
+                jdbc.sql("select o.name, t.kind, t.event, t.version, t.accepted_at, t.id from term_acceptance t "
+                        + "join organization o on o.id = t.organization_id where t.account_id = :a union all "
+                        + "select o.name, p.kind, 'ACCEPTED', p.version, p.accepted_at, p.id from platform_document_acceptance p "
+                        + "join organization o on o.id = p.organization_id where p.account_id = :a order by 5, 6")
                         .param("a", account).query((rs, n) -> new TermAcceptance(rs.getString(1), rs.getString(2),
                                 rs.getString(3), rs.getInt(4), time(rs, 5))).list(),
                 jdbc.sql("select o.name, m.confirmed_at from modality_confirmation m "

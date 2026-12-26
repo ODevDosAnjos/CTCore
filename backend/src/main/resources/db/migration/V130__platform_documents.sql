@@ -31,6 +31,10 @@ create policy organization_scope on platform_document_acceptance
     using (organization_id = nullif(current_setting('app.organization_id', true), '')::uuid)
     with check (organization_id = nullif(current_setting('app.organization_id', true), '')::uuid);
 
+-- RF-LGP-01: "Baixar meus dados" reads the acceptances of the account in every organization (read only, as in V63).
+create policy platform_document_acceptance_of_account on platform_document_acceptance for select
+    using (account_id = nullif(current_setting('app.account_id', true), '')::uuid);
+
 -- Same technique as V38: take UPDATE and DELETE back from every grantee other than the owner.
 do $$
 declare t text; grantee_name text;
