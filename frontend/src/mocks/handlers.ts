@@ -3188,7 +3188,7 @@ export const routes: Route[] = [
   { method: "get", path: "/emails", resolver: ({ request }) => emailHistory(request.url) },
   { method: "get", path: "/audit", resolver: ({ request }) => auditList(request.url) },
   { method: "get", path: "/audit/filters", resolver: () => auditFilters() },
-  { method: "get", path: "/audit/:id", resolver: ({ params }) => auditDetail(String(params.id)) },
+  { method: "get", path: "/audit/{id}", resolver: ({ params }) => auditDetail(String(params.id)) },
   {
     method: "get",
     path: "/students/{id}/emails",

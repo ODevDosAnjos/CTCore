@@ -1,7 +1,7 @@
 # 115 — RF-AUD-02 · Painel do registro de auditoria
 
 Origem: issue #115 (RF-AUD-02; `docs/especificacao/03-auditoria-e-lgpd.md`; canvas `AuditoriaPainel.dc.html`, só histórico). Branch: `item/115-painel-registro-auditoria`.
-Tempos: especificar 3 · construir 60 (3 correções) · verificar 85 (regressão 74) (4 rodadas) · entregar 3
+Tempos: especificar 3 · construir 64 (4 correções) · verificar 85 (regressão 74) (4 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -108,6 +108,11 @@ Referências visuais: novas, `configuracoes-auditoria-painel-{1440,390}-{claro,e
 - Achado 1 (canal do convite em minúsculas) — arquivos: `i18n/pt-BR.json` (`email`, `copy`), `test/auditoriaCampos.test.ts` (lê os literais de `auditResend*` e `put("origin", ...)` e confere a formatação de `channel`) — prova: `npx vitest run src/features/data-security src/routes.test.ts src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/i18n` → 113 de 113
 - Achado 2 (`value` do desconto da assinatura) — arquivos: `AuditRecordPage.tsx` (usa `kind` quando não há `type`), `AuditRecordPage.test.tsx` — prova: a mesma
 - `lint`, `typecheck` e `test:estrutura` (1006 de 1006) → passam; depois de ajustar a expressão do teste de códigos, `auditoriaCampos` e `data-security` de novo → 32 de 32. Sem mudança no Java e sem mudança visual nesta rodada. As sugestões opcionais (`adjustedCharges` vazio, espaço em `studentIds`, dinheiro à direita) ficaram como estão.
+
+### Correção da entrega
+- Rodada além do limite de 3, autorizada pelo dono (comentário na issue, 26/12/2026). Causa: `produto`.
+- CI pegou o que o local não pegou: `src/mocks/msw.test.ts` (handlers x OpenAPI) reprovou no job `frontend` do PR #1156; o teste não entra no `vitest related` dos arquivos do item.
+- `get /audit/:id` sem par no contrato — arquivos: `mocks/handlers.ts` (`path: "/audit/{id}"`) — prova: `npx vitest run src/mocks src/features/data-security src/test/auditoriaCampos.test.ts` → 80 arquivos, 572 de 572; `lint` e `typecheck` → passam. Sem mudança visual.
 
 ## Verificação
 
