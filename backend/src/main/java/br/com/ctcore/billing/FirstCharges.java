@@ -72,7 +72,7 @@ public class FirstCharges {
         }
         for (UnitTerms u : units.values()) {
             if (u.feeCents() > 0) {
-                var fee = new ChargePricing.Composition(null, 0, null, 0, u.feeCents());
+                var fee = new ChargePricing.Composition(null, 0, null, null, null, 0, u.feeCents());
                 out.add(insert(who, studentId, u, payers.get(u.unitId()), "ENROLLMENT_FEE", null, u.startId(), fee, null, "Taxa de matrícula", ip));
             }
         }
@@ -83,11 +83,12 @@ public class FirstCharges {
             LocalDate ref, String description, String ip) {
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into charge (id, organization_id, unit_id, student_id, payer_guardian_id, type, enrollment_modality_id, enrollment_start_id, plan_id, benefit_id, "
-                + "reference_month, description, due_on, tolerance_days, plan_cents, benefit_cents, amount_cents, origin, created_by_account_id) "
-                + "values (:id, :org, :unit, :student, :payer, :type, :row, :start, :plan, :benefit, :ref, :description, :due, :tolerance, :planCents, :benefitCents, "
-                + ":amount, 'ENROLLMENT', :by)")
+                + "benefit_type, benefit_value, reference_month, description, due_on, tolerance_days, plan_cents, benefit_cents, amount_cents, origin, created_by_account_id) "
+                + "values (:id, :org, :unit, :student, :payer, :type, :row, :start, :plan, :benefit, :benefitType, :benefitValue, :ref, :description, :due, :tolerance, "
+                + ":planCents, :benefitCents, :amount, 'ENROLLMENT', :by)")
                 .param("id", id).param("org", who.organizationId()).param("unit", u.unitId()).param("student", studentId).param("payer", payer).param("type", type)
-                .param("row", rowId).param("start", startId).param("plan", v.planId()).param("benefit", v.benefitId()).param("ref", ref)
+                .param("row", rowId).param("start", startId).param("plan", v.planId()).param("benefit", v.benefitId())
+                .param("benefitType", v.benefitType()).param("benefitValue", v.benefitValue()).param("ref", ref)
                 .param("description", description).param("due", u.today()).param("tolerance", u.toleranceDays()).param("planCents", v.planCents())
                 .param("benefitCents", v.benefitCents()).param("amount", v.amountCents()).param("by", who.accountId()).update();
         Map<String, Object> after = new LinkedHashMap<>();

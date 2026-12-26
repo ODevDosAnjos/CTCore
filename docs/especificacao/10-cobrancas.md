@@ -8,7 +8,7 @@ Gerar, acompanhar e receber o que os alunos devem à unidade. Os meios online e 
 
 ## Dados
 
-- **Cobrança:** unidade, aluno, quem paga (aluno adulto ou responsável financeiro), tipo (Mensalidade, Taxa de matrícula, Avulsa, Parcela, Diferença de reajuste), modalidade da matrícula (quando houver), mês de referência, descrição, vencimento, composição (plano, benefício aplicado, valor final), valor em centavos, situação, cobrança de origem (para parcelas), motivo (cancelamento, renegociação).
+- **Cobrança:** unidade, aluno, quem paga (aluno adulto ou responsável financeiro), tipo (Mensalidade, Taxa de matrícula, Avulsa, Parcela, Diferença de reajuste), modalidade da matrícula (quando houver), mês de referência, descrição, vencimento, composição (plano, benefício aplicado com tipo e valor, desconto, valor final), valor em centavos, situação, cobrança de origem (para parcelas), motivo (cancelamento, renegociação).
 - **Pagamento:** cobrança(s), valor, meio (Pix Mercado Pago, cartão de crédito, cartão de débito, boleto, saldo do Mercado Pago, Pix na chave da unidade, dinheiro, cartão na maquininha, transferência), origem (portal, gestão), quem lançou, data e hora, identificador no provedor, comprovante anexado (Pix na chave).
 - **Recibo:** pagamento, número sequencial por unidade, código de conferência, PDF.
 - **Lembrete:** cobrança, regra (3 dias antes, no dia, 3 depois, 10 depois, 5 dias antes do bloqueio, manual), canal, data.
@@ -33,8 +33,8 @@ Gerar, acompanhar e receber o que os alunos devem à unidade. Os meios online e 
 
 - **RN-COB-01.** Uma mensalidade por modalidade ativa da matrícula, recebida pela unidade daquela modalidade, no dia de vencimento da unidade (um dia só por unidade, de 5 a 28, em Configurações › Unidades › [unidade] › Recebimento; padrão 10). (Alterado em 20/11/2026.)
 - **RN-COB-02.** Geração automática mensal: no dia 1º de cada mês, às 02:00 de Brasília, nascem as mensalidades daquele mês, com vencimento no dia da unidade. Se a tarefa não rodou, ela recupera o mês corrente, nunca meses futuros. Não existe geração de meses futuros por ninguém. O que vai nascer no próximo dia 1º aparece na tela "Próximas mensalidades" (RF-COB-03), onde se aplica benefício ou se cancela a mensalidade antes de ela nascer, e numa linha, "Previsto para o dia 1º", no Início (`15`). (Alterado em 20/11/2026, em 09/12/2026 e em 13/12/2026.)
-- **RN-COB-03.** Valor = plano menos o benefício válido na data da geração, nunca abaixo de zero. A composição fica guardada e não muda se o plano ou o benefício mudarem depois.
-- **RN-COB-04.** Não geram mensalidade: modalidade com bolsa de 100%, modalidade bloqueada, encerrada ou com encerramento solicitado. Valor final zero (bolsa de 100% ou desconto fixo igual ou maior que o plano) também não gera mensalidade, e o aluno continua ativo.
+- **RN-COB-03.** Valor = plano menos o benefício válido na data da geração, nunca abaixo de zero. A composição, com o tipo e o valor do benefício, fica guardada e não muda se o plano ou o benefício mudarem depois; só o ajuste escolhido no reajuste (RN-PLA-05) a refaz, com o mesmo benefício.
+- **RN-COB-04.** Não geram mensalidade: modalidade com bolsa de 100%, modalidade bloqueada, encerrada ou com encerramento solicitado. Valor final zero (bolsa de 100% ou desconto fixo igual ou maior que o plano) também não gera mensalidade, e o aluno continua ativo. A mensalidade já gerada que um reajuste deixaria em zero é cancelada (RN-PLA-05).
 - **RN-COB-05.** A geração é idempotente: nunca existem duas mensalidades da mesma modalidade da matrícula para o mesmo mês de referência.
 - **RN-COB-06.** **Retirado** (20/11/2026): não existe pagamento adiantado nem geração de mensalidades de meses futuros (RN-COB-02). A geração continua idempotente (RN-COB-05).
 - **RN-COB-07.** Não existem juros, multa nem pagamento parcial.

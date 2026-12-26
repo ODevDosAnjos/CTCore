@@ -193,11 +193,14 @@ class MonthlyGenerationIT extends OrganizationBase {
         assertThat(charges(ended)).isEmpty();
         assertThat(charges(expired).get(0).get("amount_cents")).isEqualTo(20000L);
         assertThat(charges(over).get(0).get("amount_cents")).isEqualTo(20000L);
+        for (UUID r : List.of(expired, over)) {
+            assertThat(charges(r).get(0)).containsEntry("benefit_id", null).containsEntry("benefit_type", null).containsEntry("benefit_value", null); // #1174 CA4
+        }
         assertThat(pointer(full)).isEqualTo(LocalDate.parse("2026-11-01"));
     }
 
     @Test
-    @DisplayName("CA2, CA12: benefício de 25% válido desconta e grava a composição")
+    @DisplayName("CA2, CA12: benefício de 25% válido desconta e grava a composição; #1174 CA4: com o tipo e o valor do benefício")
     void benefitComposition() {
         var t = tenant();
         UUID row = row(t, 15, 20000);
@@ -208,6 +211,7 @@ class MonthlyGenerationIT extends OrganizationBase {
         assertThat(c.get("benefit_cents")).isEqualTo(5000L);
         assertThat(c.get("amount_cents")).isEqualTo(15000L);
         assertThat(c.get("benefit_id")).isEqualTo(benefit);
+        assertThat(c).containsEntry("benefit_type", "PERCENT").containsEntry("benefit_value", 25L);
     }
 
     @Test
