@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -89,6 +90,124 @@ class SignupCheckoutIT extends SignupBase {
         sim().refund(again);
         notices.receive(again);
         assertThat(alerts()).isEmpty();
+    }
+
+    private UUID secondSignup() throws Exception {
+        return confirmedSignup(DOCUMENT, "joana@exemplo.test", "Segunda Academia", null);
+    }
+
+    private Map<String, Object> confirming(Object value) {
+        Map<String, Object> body = payBody();
+        body.put("confirmDuplicate", value);
+        return body;
+    }
+
+    private String charge(UUID signup) {
+        return admin.queryForObject("select string_agg(status, ',' order by created_at, idempotency_key) from signup_charge where signup_id = ?", String.class, signup);
+    }
+
+    @Test
+    @DisplayName("RN-CAD-02 (issue 1175): CA8: com a primeira academia paga, o segundo cadastro do mesmo documento recebe 409 ao pagar, sem cobrança nova; confirmado, segue")
+    void sameDocumentNeedsConfirmation() throws Exception {
+        UUID first = confirmedSignup(null);
+        UUID second = secondSignup();
+        UUID third = confirmedSignup(DOCUMENT, "clara@exemplo.test", "Terceira Academia", null);
+        assertThat(pay(second, "k1", confirming(true)).getResponse().getStatus()).isEqualTo(200); // sem academia do documento ainda: não há o que confirmar
+        assertThat(admin.queryForObject("select duplicate_confirmed from signup where id = ?", Boolean.class, second)).isFalse();
+        paidByCard(first, "k1");
+
+        for (Object notConfirmed : new Object[] {null, false}) {
+            for (UUID signup : new UUID[] {second, third}) { // o segundo já tem link desta chave, o terceiro não
+                var refused = pay(signup, "k1", confirming(notConfirmed));
+                assertThat(refused.getResponse().getStatus()).isEqualTo(409);
+                assertThat(read(refused).path("code").asText()).isEqualTo("SIGNUP_DOCUMENT_EXISTS");
+            }
+        }
+        assertThat(charge(second)).isEqualTo("PENDING");
+        assertThat(admin.queryForObject("select (select count(*) from signup_charge where signup_id = ?) + (select count(*) from signup_acceptance where signup_id = ?)", Long.class, third, third)).isZero();
+
+        assertThat(read(pay(third, "k1", confirming(true))).path("checkoutUrl").asText()).startsWith("/simulador/pagamento/");
+        assertThat(pay(third, "k1", payBody()).getResponse().getStatus()).isEqualTo(200); // confirmado uma vez, não pergunta de novo
+        paidByCard(third, "k1");
+        assertThat(admin.queryForList("select name from organization where holder_document = ? order by name", String.class, DOCUMENT)).containsExactly("Academia Fictícia", "Terceira Academia");
+    }
+
+    @Test
+    @DisplayName("RN-CAD-02, RN-CAD-03 (issue 1175): confirmar o documento não passa por cima da conta recusada, e a fatura zerada também pede a confirmação")
+    void confirmationOnlyAnswersTheDocument() throws Exception {
+        coupon("TUDO", "PERCENT", 100, null, null, true);
+        paidByCard(confirmedSignup(null), "k1");
+        UUID second = secondSignupAfterFirst("TUDO");
+        assertThat(read(pay(second, "k1", payBody())).path("code").asText()).isEqualTo("SIGNUP_DOCUMENT_EXISTS");
+        admin.update("insert into account (email, name, password_hash, status) values ('joana@exemplo.test', 'Joana', 'hash-antigo', 'DEACTIVATED')");
+        assertThat(read(pay(second, "k1", confirming(true))).path("code").asText()).isEqualTo("SIGNUP_ACCOUNT_UNAVAILABLE");
+        assertThat(admin.queryForObject("select duplicate_confirmed from signup where id = ?", Boolean.class, second)).isFalse();
+        assertThat(count("organization")).isEqualTo(1);
+        admin.update("update account set status = 'ACTIVE' where email = 'joana@exemplo.test'");
+        assertThat(read(pay(second, "k1", confirming(true))).path("status").asText()).isEqualTo("PAID");
+        assertThat(count("organization")).isEqualTo(2);
+    }
+
+    /** Cadastro aberto antes de a primeira academia nascer: o formulário já pediria a confirmação. */
+    private UUID secondSignupAfterFirst(String coupon) throws Exception {
+        admin.update("update organization set holder_document = null");
+        UUID id = confirmedSignup(DOCUMENT, "joana@exemplo.test", "Segunda Academia", coupon);
+        admin.update("update organization set holder_document = ?", DOCUMENT);
+        return id;
+    }
+
+    @Test
+    @DisplayName("RN-CAD-02, RN-PAG-19 (issue 1175): CA10: dois links do mesmo documento pagos: nasce uma organização só e o segundo dinheiro fica a devolver; não ativa com aviso repetido nem depois de confirmar")
+    void secondPaymentOfTheDocument() throws Exception {
+        UUID first = confirmedSignup(null);
+        UUID second = secondSignup();
+        String winner = onPage(first, "k1", PIX, APPROVED);
+        String refused = onPage(second, "k1", PIX, APPROVED);
+        notices.receive(winner);
+        notices.receive(refused);
+        notices.receive(refused);
+        assertThat(admin.queryForList("select name from organization", String.class)).containsExactly("Academia Fictícia");
+        assertThat(count("account")).isEqualTo(1);
+        assertThat(charge(first)).isEqualTo("PAID");
+        assertThat(charge(second)).isEqualTo("CANCELED");
+        assertThat(admin.queryForList("select provider_payment_id from provider_payment where duplicate", String.class)).containsExactly(refused);
+        assertThat(alerts()).containsExactly("Segunda Academia");
+        assertThat(admin.queryForObject("select count(*) from audit_log where action = 'subscription.invoice_duplicate'", Long.class)).isZero(); // nada na auditoria da outra academia
+
+        // O processo que parou entre a marca e o cancelamento: a conciliação volta à cobrança.
+        admin.update("update signup_charge set status = 'PENDING' where signup_id = ?", second);
+        reconciliation.runHourly();
+        assertThat(charge(second)).isEqualTo("CANCELED");
+
+        assertThat(read(pay(second, "k2", confirming(true))).path("status").asText()).isEqualTo("PENDING"); // confirmar abre outra cobrança
+        notices.receive(refused);
+        reconciliation.runHourly();
+        assertThat(count("organization")).isEqualTo(1);
+        assertThat(charge(second)).isEqualTo("CANCELED,PENDING");
+        sim().refund(refused);
+        notices.receive(refused);
+        assertThat(alerts()).isEmpty();
+        paidByCard(second, "k2");
+        assertThat(count("organization")).isEqualTo(2);
+        assertThat(alerts()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RN-CAD-02 (issue 1175): boleto gerado antes e pago depois que a primeira academia nasceu: a segunda não nasce e o dinheiro fica a devolver")
+    void secondBoletoOfTheDocument() throws Exception {
+        UUID first = confirmedSignup(null);
+        UUID second = secondSignup();
+        String boleto = onPage(second, "k1", BOLETO, PENDING);
+        notices.receive(boleto);
+        paidByCard(first, "k1");
+        clock.now = clock.now.plus(Duration.ofMinutes(16));
+        reconciliation.runHourly();
+        assertThat(alerts()).isEmpty();
+        sim().approve(boleto);
+        reconciliation.runHourly(); // sem aviso: a conciliação acha
+        assertThat(count("organization")).isEqualTo(1);
+        assertThat(charge(second)).isEqualTo("CANCELED");
+        assertThat(alerts()).containsExactly("Segunda Academia");
     }
 
     @Test

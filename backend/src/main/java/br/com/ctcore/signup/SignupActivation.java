@@ -34,9 +34,13 @@ class SignupActivation {
     /** The approved payment of the attempt {@code chargeId}. */
     record Paid(UUID chargeId, String method, String gatewayChargeId, LocalDate priceDay) {}
 
-    /** Por que o cadastro {@code s} não pode virar organização; nulo quando pode. Conta desativada e conta da equipe da plataforma dão a mesma recusa (RN-CAD-03, RN-PNL-10). */
+    /**
+     * Por que o cadastro {@code s} não pode virar organização; nulo quando pode. Conta desativada e conta da equipe da plataforma dão a mesma recusa (RN-CAD-03,
+     * RN-PNL-10); documento de academia que nasceu depois do formulário pede a confirmação (RN-CAD-02).
+     */
     static final String REFUSAL = "case when exists (select 1 from account a where (a.id = s.account_id or (s.account_id is null and lower(a.email) = lower(s.email))) "
-            + "and (a.status = 'DEACTIVATED' or exists (select 1 from platform_staff p where p.account_id = a.id and p.active))) then 'SIGNUP_ACCOUNT_UNAVAILABLE' end";
+            + "and (a.status = 'DEACTIVATED' or exists (select 1 from platform_staff p where p.account_id = a.id and p.active))) then 'SIGNUP_ACCOUNT_UNAVAILABLE' "
+            + "when s.activated_at is null and not s.duplicate_confirmed and (select l.organization_exists from signup_lookup(s.holder_document) l) then 'SIGNUP_DOCUMENT_EXISTS' end";
 
     private record Row(String name, String document, String responsible, String email, String phone, String hash, UUID accountId, String city, UUID couponId,
             boolean activated, UUID organizationId, boolean emailConfirmed) {}
@@ -87,6 +91,8 @@ class SignupActivation {
                 .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getObject(7, UUID.class),
                         rs.getString(8), rs.getObject(9, UUID.class), rs.getBoolean(10), rs.getObject(11, UUID.class), rs.getBoolean(12))).single();
         if (r.activated()) return r.organizationId();
+        // RN-CAD-02: uma ativação por documento de cada vez. A conferência é outro comando, depois da trava, para enxergar a organização que acabou de nascer.
+        jdbc.sql("select pg_advisory_xact_lock(hashtext('signup.document:' || :d))").param("d", r.document()).query().singleRow();
         refusal(signupId).ifPresent(code -> {
             throw new ApiStatusException(code);
         });

@@ -50,8 +50,8 @@ class SignupFirstInvoice implements PaymentOwner {
     record Discount(String kind, long value, Integer cyclesTotal, long cents) {}
     /** {@code result}: o que a volta da página mostra (D5), nulo antes da primeira tentativa; {@code checkoutUrl}: o link que ainda vale. */
     record View(String state, long baseCents, Discount discount, long totalCents, List<Doc> documents, String result, String checkoutUrl, PortalFinance.Boleto boleto) {}
-    /** {@code versions}: a versão de cada documento que a tela mostrou (RF-PNL-07). */
-    record PayRequest(Map<String, Boolean> accepted, Map<String, Integer> versions) {}
+    /** {@code versions}: a versão de cada documento que a tela mostrou (RF-PNL-07); {@code confirmDuplicate}: é outra academia com o mesmo CPF ou CNPJ (RN-CAD-02). */
+    record PayRequest(Map<String, Boolean> accepted, Map<String, Integer> versions, Boolean confirmDuplicate) {}
     record Result(String status, String checkoutUrl) {}
 
     private record Row(boolean confirmed, UUID couponId, boolean activated) {}
@@ -149,10 +149,13 @@ class SignupFirstInvoice implements PaymentOwner {
         if (!errors.isEmpty()) throw new ApiStatusException(ErrorCode.VALIDATION_ERROR, errors);
         String idem = key.strip();
         if (settle(id)) return new Result("PAID", null);
-        // RN-CAD-03: conferido antes de devolver o link ou cobrar; o que mudou desde o formulário aparece aqui.
-        activation.refusal(id).ifPresent(code -> {
-            throw new ApiStatusException(code);
-        });
+        // RN-CAD-02, RN-CAD-03: conferido antes de devolver o link ou cobrar; o que mudou desde o formulário aparece aqui.
+        ErrorCode refusal = activation.refusal(id).orElse(null);
+        if (refusal == ErrorCode.SIGNUP_DOCUMENT_EXISTS && Boolean.TRUE.equals(request.confirmDuplicate())) {
+            jdbc.sql("update signup set duplicate_confirmed = true where id = :id").param("id", id).update();
+        } else if (refusal != null) {
+            throw new ApiStatusException(refusal);
+        }
 
         Charge same = jdbc.sql(CHARGE + " where signup_id = :id and idempotency_key = :k").param("id", id).param("k", idem).query(this::charge).optional().orElse(null);
         if (same != null) return "PENDING".equals(same.status()) ? open(same) : new Result("REFUSED", null);
@@ -268,7 +271,7 @@ class SignupFirstInvoice implements PaymentOwner {
             activation.activate(c.signupId(), new SignupActivation.Paid(c.id(), p.method().name(), p.id(), c.priceDay()), null);
             return true;
         } catch (ApiStatusException e) {
-            if (e.code != ErrorCode.SIGNUP_ACCOUNT_UNAVAILABLE) throw e;
+            if (e.code != ErrorCode.SIGNUP_DOCUMENT_EXISTS && e.code != ErrorCode.SIGNUP_ACCOUNT_UNAVAILABLE) throw e;
             LOG.warn("signup payment refused signup={} cause={}", c.signupId(), e.code);
             return false;
         }

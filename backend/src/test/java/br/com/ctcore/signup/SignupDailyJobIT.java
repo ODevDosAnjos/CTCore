@@ -42,6 +42,51 @@ class SignupDailyJobIT extends SignupBase {
         assertThat(unconfirmed).isNotNull();
     }
 
+    private long mailsTo(String email) {
+        return outbox.list().stream().filter(m -> m.recipient().equals(email)).count();
+    }
+
+    @Test
+    @DisplayName("RN-CAD-02, RN-CAD-04 (issue 1175): CA9: quem não pode mais virar academia não recebe lembrete: documento de academia que já nasceu ou conta recusada; confirmado, recebe")
+    void noReminderForWhatIsRefused() throws Exception {
+        UUID first = confirmedSignup(null);
+        UUID second = confirmedSignup(DOCUMENT, "joana@exemplo.test", "Segunda Academia", null);
+        confirmedSignup("52998224725", "clara@exemplo.test", "Academia da Clara", null);
+        confirmedSignup("39053344705", "rita@exemplo.test", "Academia da Rita", null);
+        admin.update("insert into account (email, status) values ('clara@exemplo.test', 'DEACTIVATED')");
+        paidByCard(first, "k");
+        outbox.clear();
+        clock.now = clock.now.plus(Duration.ofHours(25));
+        job.runOnce();
+        assertThat(mailsTo("rita@exemplo.test")).isEqualTo(1);
+        clock.now = clock.now.plus(Duration.ofDays(4));
+        job.runOnce();
+        assertThat(mailsTo("rita@exemplo.test")).isEqualTo(2);
+        assertThat(mailsTo("joana@exemplo.test") + mailsTo("clara@exemplo.test")).isZero();
+        admin.update("update signup set duplicate_confirmed = true where id = ?", second);
+        job.runOnce();
+        assertThat(mailsTo("joana@exemplo.test")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RN-CAD-04 (issue 1175): CA12: cadastro vencido com dinheiro a devolver fica, com o nome no painel; devolvido, é apagado")
+    void keptWhileThereIsMoneyToReturn() throws Exception {
+        UUID first = confirmedSignup(null);
+        UUID second = confirmedSignup(DOCUMENT, "joana@exemplo.test", "Segunda Academia", null);
+        String payment = onPage(second, "k", PaymentMethod.PIX, PaymentStatus.APPROVED); // sem aviso: a tarefa acha
+        paidByCard(first, "k");
+        clock.now = clock.now.plus(Duration.ofDays(8));
+        assertThat(job.runOnce()).isZero();
+        assertThat(job.runOnce()).isZero();
+        String divergences = "select organization_name from platform_alerts(now(), now(), 1000000) where kind = 'DIVERGENCE'";
+        assertThat(admin.queryForList(divergences, String.class)).containsExactly("Segunda Academia");
+        sim().refund(payment);
+        notices.receive(payment);
+        assertThat(admin.queryForList(divergences, String.class)).isEmpty();
+        assertThat(job.runOnce()).isEqualTo(1);
+        assertThat(admin.queryForList("select id from signup", UUID.class)).containsExactly(first);
+    }
+
     @Test
     @DisplayName("RF-CAD-03: CA11: cadastro vencido sem pagamento some com suas linhas; Pix aprovado em cadastro vencido ativa antes de apagar")
     void erases() throws Exception {

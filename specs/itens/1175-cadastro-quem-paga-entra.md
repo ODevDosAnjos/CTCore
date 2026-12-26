@@ -319,8 +319,8 @@ Etapa 1 (PLA-01 e #1136):
 - [x] T3: `ErrorCode`, `AccountService`, `Signup`, `SignupActivation` (parte da conta em `REFUSAL`, senha, auditoria), recusa em `pay` e em `apply`, textos do código novo e do e-mail — cobre CA1 a CA7 — prova: `IT=SignupIT,SignupActivationIT,SignupFirstInvoiceIT,SignupEmailConfirmationIT,AuthRoutesIT,InviteIT,OnboardingIT`.
 
 Etapa 2 (PLA-02):
-- [ ] T4: RN-CAD-02 e RN-CAD-04 — cobre CA19 — prova: leitura do diff.
-- [ ] T5: parte do documento em `REFUSAL`, trava, `confirmDuplicate`, pagamento já marcado em `apply`, `SignupDailyJob` — cobre CA8 a CA12 — prova: `IT=SignupCheckoutIT,SignupActivationIT,SignupDailyJobIT,SignupIT,OnboardingMailJobIT`. No CA11, duas threads com largada junta chamando `activation.activate(id, null, ip)`.
+- [x] T4: RN-CAD-02 e RN-CAD-04 — cobre CA19 — prova: leitura do diff.
+- [x] T5: parte do documento em `REFUSAL`, trava, `confirmDuplicate`, pagamento já marcado em `apply`, `SignupDailyJob` — cobre CA8 a CA12 — prova: `IT=SignupCheckoutIT,SignupActivationIT,SignupDailyJobIT,SignupIT,OnboardingMailJobIT`. No CA11, duas threads com largada junta chamando `activation.activate(id, null, ip)`.
 
 Etapa 3 (PLA-05):
 - [ ] T6: RN-CAD-08 e RF-PNL-12 — cobre CA19 — prova: leitura do diff.
@@ -354,3 +354,11 @@ Comando dos testes de integração, numa chamada só: `./backend/mvnw -f backend
 - T3 — `ErrorCode`, `AccountService` (`hasPassword`, `firstPassword`), `Signup`, `SignupActivation` (`REFUSAL`, `refusal`, senha, auditoria), `SignupFirstInvoice` (`pay` e `apply`), `ProviderPayments.duplicate`, `messages.properties`, enum do contrato e catálogo. Prova: `SignupIT` 10, `SignupActivationIT` 16, `SignupFirstInvoiceIT` 9, `SignupCheckoutIT` 7, `SignupEmailConfirmationIT` 8, `SignupDailyJobIT` 2, `OnboardingIT` 4, `OnboardingMailJobIT` 3, `AuthRoutesIT` 19, `InviteIT` 11, sem falha; `OpenApiContractTest` 4 e `ContractRoutesTest` 3; `catalog.test.ts` e `src/i18n` 14.
 - Antes da correção, os testes novos falharam pelo motivo esperado (16 de 69): conta `INVITED` depois de paga; login 401; convite da outra academia aceito com qualquer senha; hash do cadastro descartado; "Pagar" 200 para conta desativada; organização criada com a conta recusada; migração e função inexistentes.
 - Proteções retiradas uma a uma, para provar que os testes negativos as pegam: sem `password_hash is null` e sem a recusa da desativada falham `accountWithPasswordIsUntouched` e `firstPasswordGuards`; sem a confirmação do e-mail, `unconfirmedEmailWritesNothing`; sem a conferência do pagamento já marcado, `paidWithAnUnavailableAccount`; sem o `no force`, `activatesWhoPaid`.
+
+### Etapa 2 — documento repetido
+
+- T4 — `docs/especificacao/18-cadastro-da-organizacao.md` (RN-CAD-02, RN-CAD-04). Prova: leitura do diff.
+- T5 — `SignupActivation` (documento em `REFUSAL`, trava por documento), `SignupFirstInvoice` (`confirmDuplicate`, recusa por documento em `apply`), `SignupDailyJob` (lembrete e limpeza). Prova: `SignupCheckoutIT` 11, `SignupActivationIT` 18, `SignupDailyJobIT` 4, `SignupFirstInvoiceIT` 9, `SignupIT` 10, `OnboardingIT` 4, `OnboardingMailJobIT` 3, sem falha.
+- Antes da correção, os 8 testes novos falharam pelo motivo esperado: duas academias com o mesmo documento (dois links pagos, boleto, duas ativações juntas), "Pagar" 200 no lugar de 409, lembrete enviado ao segundo cadastro, cadastro com dinheiro a devolver sem divergência no painel.
+- Proteções retiradas uma a uma: sem a trava falha `waitsForTheSameDocument`; sem a conferência do pagamento já marcado, `secondPaymentOfTheDocument` e `paidWithAnUnavailableAccount`; sem a guarda do dinheiro a devolver, `keptWhileThereIsMoneyToReturn`; sem `activated_at is null`, `sameDocumentAtTheSameTime`.
+- A prova da trava (CA11) usa duas sessões do banco: a primeira segura a trava e insere a organização, a ativação espera, e só depois do commit confere o documento. O caso das duas threads existe também, mas nos testes a aplicação tem uma conexão só, então ele não prova a trava.

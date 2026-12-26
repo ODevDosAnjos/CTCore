@@ -11,12 +11,16 @@ import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.integration.Outbox;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import java.sql.Connection;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -246,6 +250,73 @@ class SignupActivationIT extends SignupBase {
         assertThat(count("organization")).isEqualTo(1);
         assertThat(count("subscription_invoice")).isEqualTo(1);
         assertThat(count("account_link")).isEqualTo(1);
+    }
+
+    /** Ativa e devolve o que aconteceu: ACTIVATED ou o motivo da recusa. */
+    private String outcome(UUID signup) {
+        try {
+            activation.activate(signup, null, "127.0.0.1");
+            return "ACTIVATED";
+        } catch (ApiStatusException e) {
+            return e.code.name();
+        }
+    }
+
+    /** Espera a sessão da aplicação parar numa trava do banco. */
+    private void awaitLock(CompletableFuture<?> running, String waiting) throws Exception {
+        for (int i = 0; admin.queryForObject("select count(*) from pg_stat_activity where usename = 'ctcore_app' and wait_event_type = 'Lock' and query like ?", Integer.class, waiting) == 0; i++) {
+            assertThat(running.isDone()).as("a ativação deveria esperar a outra").isFalse();
+            assertThat(i).as("a ativação deveria esperar a outra").isLessThan(400);
+            Thread.sleep(50);
+        }
+    }
+
+    @Test
+    @DisplayName("RN-CAD-02 (issue 1175): CA11: duas ativações do mesmo documento ao mesmo tempo: uma cria a organização e a outra é recusada")
+    void sameDocumentAtTheSameTime() throws Exception {
+        UUID first = confirmedSignup(null);
+        UUID second = confirmedSignup(DOCUMENT, "joana@exemplo.test", "Segunda Academia", null);
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var running = List.of(first, second).stream().map(id -> pool.submit(() -> {
+                start.await();
+                return outcome(id);
+            })).toList();
+            start.countDown();
+            assertThat(List.of(running.get(0).get(), running.get(1).get())).containsExactlyInAnyOrder("ACTIVATED", "SIGNUP_DOCUMENT_EXISTS");
+        } finally {
+            pool.shutdownNow();
+        }
+        // A academia do próprio cadastro não conta: quem clica em "Pagar" no instante em que o aviso ativa não lê que o documento já existe.
+        UUID activated = admin.queryForObject("select id from signup where activated_at is not null", UUID.class);
+        assertThat(activation.refusal(activated)).isEmpty();
+        assertThat(count("organization")).isEqualTo(1);
+        assertThat(count("subscription_invoice")).isEqualTo(1);
+        assertThat(count("account_link")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RN-CAD-02 (issue 1175): CA11: a segunda ativação espera a primeira acabar e só então confere o documento; outro documento não espera")
+    void waitsForTheSameDocument() throws Exception {
+        UUID second = confirmedSignup(null);
+        UUID otherDocument = confirmedSignup("52998224725", "clara@exemplo.test", "Academia da Clara", null);
+        try (Connection first = admin.getDataSource().getConnection()) { // a primeira ativação, ainda sem commit
+            first.setAutoCommit(false);
+            try (var lock = first.prepareStatement("select pg_advisory_xact_lock(hashtext('signup.document:' || ?))");
+                    var born = first.prepareStatement("insert into organization (name, holder_document) values ('Primeira Academia', ?)")) {
+                lock.setString(1, DOCUMENT);
+                lock.execute();
+                born.setString(1, DOCUMENT);
+                born.executeUpdate();
+            }
+            assertThat(outcome(otherDocument)).isEqualTo("ACTIVATED");
+            var running = CompletableFuture.supplyAsync(() -> outcome(second));
+            awaitLock(running, "%pg_advisory_xact_lock%");
+            first.commit();
+            assertThat(running.get()).isEqualTo("SIGNUP_DOCUMENT_EXISTS");
+        }
+        assertThat(admin.queryForList("select name from organization order by name", String.class)).containsExactly("Academia da Clara", "Primeira Academia");
     }
 
     @Test
