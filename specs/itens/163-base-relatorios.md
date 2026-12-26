@@ -1,7 +1,7 @@
 # 163 — Base dos relatórios: período, comparação, gráfico com tabela e CSV
 
 Origem: issue #163 (RN-REL-01 a RN-REL-05 e RN-REL-07, com RN-EXP-01, RN-EXP-02 e RN-EXP-04; `docs/especificacao/21-relatorios.md` e `19-importacao-e-exportacao.md`; canvas `Relatorios.dc.html`, `RelatorioConsolidado.dc.html` e `ExportarRelatorios.dc.html`, só como histórico). Branch: `item/163-base-relatorios`.
-Tempos: especificar 8 · construir 22 · verificar 23 (regressão 20) · entregar 1
+Tempos: especificar 8 · construir 28 (2 rodadas) · verificar 32 (regressão 27; 2 rodadas) · entregar 1
 
 ## 1. Objetivo
 
@@ -84,6 +84,12 @@ Fora do escopo: qualquer tela, rota, menu ou número de relatório (#164 a #167)
 - Arquivos contáveis: 16.
 - Desvios: (1) rótulo do período anterior com vários meses e corte no meio do mês sai sem o "até o dia N" ("nov/2025 a abr/2026"), como no exemplo do CA4; (2) a barra do gráfico só desenha valor positivo, o negativo aparece na tabela (marcado com `ponytail:`); (3) teste a mais, `PeriodFilterReport.test.tsx`.
 
+### Correção da entrega
+
+- Rodada de correção 1. Causa: ambiente (a `dev` avançou com `dbe13e2b`, #152, durante a entrega).
+- `git merge origin/dev` com conflito só em `audit/AuditArea.java`: ficaram os dois prefixos em `SETTINGS`, `import_batch` (#152) e `report` (#163). `pt-BR.json` mesclou sozinho, sem chave repetida. Commit `Merge origin/dev into item/163`.
+- Depois da mesclagem: `verify -Dtest=ReportPeriodTest,AuditAreaTest -Dit.test=ReportBaseIT` → 20 unitários e 4 de 4 IT; `lint`, `typecheck` → passaram; `vitest run src/components/report ListPage.test.tsx auditoriaAcoes historicoAcoes Vitrine.test.tsx` → 34 de 34; `numeracao.sh` → sem repetição.
+
 ## 8. Verificação
 
 ### Rodada 1 — OK — 8adc3aed38ccd478b15720640e0c9ebda8ffc126
@@ -120,6 +126,31 @@ Sugestões (não impedem):
 
 Resultado: **OK**.
 
+### Rodada 2 — OK — c7d7ec8424acd629857ea263a9471301387c0d62
+
+Depois da mesclagem da `dev` (`dbe13e2b`, #152). Fora `specs/`, o diff do item contra a base só difere do da rodada 1 em `audit/AuditArea.java`: a resolução do conflito mantém `import_batch` (#152) e `report` (#163) em `SETTINGS`. A rodada 1 não deixou achado obrigatório.
+
+| Critério | Status | Evidência |
+| --- | --- | --- |
+| CA1, CA2, CA3, CA5 | PASSOU | `ReportPeriodTest` 18 de 18; vitest do item |
+| CA4, CA8, CA9 | PASSOU | vitest do item |
+| CA6 | PASSOU | `ReportChart.test.tsx` e `e2e` da vitrine a 360 px; conferência manual no Chromium mantida da rodada 1 |
+| CA7 | PASSOU | `ReportBaseIT` 4 de 4 |
+| CA10 | PASSOU | `ReportBaseIT`, `AuditAreaTest` 2 de 2, `auditoriaAcoes` e `historicoAcoes` |
+
+Comandos:
+- `mvnw test` → 268 testes, 0 falhas; `verify -Dit.test=ReportBaseIT` → 4 de 4.
+- `lint`, `typecheck`, `build` → passaram; `test:estrutura` → 1019 de 1019.
+- `vitest run src/components/report ListPage.test.tsx auditoriaAcoes historicoAcoes src/dev DailyReceipts src/features/payables` → 109 de 109.
+- `e2e:full -- erros-sistema.spec.ts` → 5 de 5.
+- `test:visual:docker -- -g "vitrine" --workers=2`, sem atualizar → 9 de 9 (`vitrine` e `vitrine-avisos`, 1440 e 390, claro e escuro; `css /dev/vitrine depois /alunos`).
+- `numeracao.sh` → sem repetição.
+- Ficam para o CI: suíte visual inteira, `mvnw verify` completo, `test:cov`, `e2e` inteiro. O CI verde do PR #1163 é de `cd5a6352`, anterior à mesclagem; vale o do próximo push.
+
+Achados obrigatórios: nenhum. As duas sugestões da rodada 1 continuam.
+
+Resultado: **OK**.
+
 ## 9. Entrega
 
 Closes #163
@@ -129,3 +160,5 @@ Closes #163
 - **Decisões do agente (D1 a D5):** só a base, sem tela; atalhos terminam hoje, padrão de 6 meses, intervalo livre até 60; mês em andamento compara com o mesmo corte; variação sem cor; Administrador vê uma unidade por vez e o consolidado soma só as ativas.
 - **Referências visuais regeradas** (bloco novo na vitrine): `vitrine-1440-claro`, `vitrine-1440-escuro`, `vitrine-390-claro`, `vitrine-390-escuro`.
 - **Limitações:** o rótulo de vários meses com corte sai sem "até o dia N"; a barra não desenha valor negativo (aparece na tabela); CSV com célula começando em "-" sai como texto no Excel (ver no #164); clicar em "Não" com a exportação em andamento ainda baixa o arquivo.
+
+- **Conflito com a base (PR #1163):** a `dev` avançou com `dbe13e2b` (#152) e `backend/src/main/java/br/com/ctcore/audit/AuditArea.java` entrou em conflito. CI do PR verde em `cd5a6352`; merge não feito.
