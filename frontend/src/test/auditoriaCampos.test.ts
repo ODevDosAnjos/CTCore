@@ -10,7 +10,9 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSy
 // Quem grava auditoria, mais as regras da organização, que só devolvem o mapa gravado por OrganizationProfile.
 const sources = files(java)
   .map((f) => [f, readFileSync(f, "utf8")] as const)
-  .filter(([f, s]) => (s.includes("AuditEntry") && !f.includes(`${join("ctcore", "audit")}`)) || f.endsWith("OrganizationRules.java"));
+  .filter(([f, s]) => s.includes("AuditEntry") || f.endsWith("OrganizationRules.java"))
+  // A leitura da auditoria tem parâmetros de consulta: dela, só o que a exportação (RF-AUD-03) grava.
+  .map(([f, s]) => [f, f.endsWith("AuditLog.java") ? [...s.matchAll(/used\.put\([^;]*/g)].join(";") : s] as const);
 
 // Chaves de parâmetros de consulta, de e-mail e de mapas internos desses mesmos arquivos: não são campos gravados.
 const NOT_FIELDS = [
@@ -104,6 +106,7 @@ describe("auditoria: todo campo gravado tem rótulo ou é oculto (CA6)", () => {
       ["method", ["FREE"]],
       ["channel", ["email", "copy"]],
       ["reason", ["cycles used", "ended by the platform", "OTHER"]],
+      ["area", ["STUDENTS", "FINANCIAL", "AGENDA", "COMMUNICATION", "SETTINGS", "ACCESS"]],
     ];
     for (const [field, values] of written) {
       for (const value of values) expect([value, i18n.t("audit.values.other")]).not.toContain(formatValue(i18n.t, i18n.exists, field, value));

@@ -1,7 +1,7 @@
 # 115 — RF-AUD-02 · Painel do registro de auditoria
 
 Origem: issue #115 (RF-AUD-02; `docs/especificacao/03-auditoria-e-lgpd.md`; canvas `AuditoriaPainel.dc.html`, só histórico). Branch: `item/115-painel-registro-auditoria`.
-Tempos: especificar 3 · construir 72 (5 correções) · verificar 116 (regressão 101) (5 rodadas) · entregar 3
+Tempos: especificar 3 · construir 79 (6 correções) · verificar 138 (regressão 119) (6 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -120,6 +120,12 @@ Referências visuais: novas, `configuracoes-auditoria-painel-{1440,390}-{claro,e
 - Mesclagem de `origin/dev` (#116 exportar CSV, #141 termos da plataforma): `AuditLog.java`, `AuditLogController.java`, `AuditTab.tsx`, `handlers.ts` e `auditoria.spec.ts` mantêm os dois lados; o detalhe usa o `items`/`count` da `dev`; o CSV usa `auditWhat` (texto, sem o link).
 - `audit.values` ganhou os tipos de texto da plataforma gravados pela #141 (`WELCOME` e `ANNOUNCEMENT_*`), cobrados por `auditoriaCampos.test.ts`.
 - Prova: `lint` e `typecheck` ok; `test:estrutura` 1016 de 1016; `vitest run` de `features/data-security`, `auditoria*`, `historicoAcoes` e `msw.test.ts` ok; `mvnw verify -Dtest=OpenApiContractTest,ContractRoutesTest -Dit.test=AuditLogIT -Djacoco.skip=true` → saída 0; `npm run e2e:full -- auditoria.spec.ts` → 4 de 4.
+
+### Correção da rodada 5
+
+- Causa: `produto` (a gravação de `audit.exported` chegou com a #116 pela mesclagem da `dev`).
+- Achado 1 (registro "Auditoria Exportada" com "Outro Campo" e "Outro Valor") — arquivos: `i18n/pt-BR.json` (`audit.fields.actorId` "Pessoa", `rows` "Registros"), `auditFields.ts` (`area` usa os textos de `audit.areas`), `AuditRecordPage.test.tsx` (caso da exportação), `test/auditoriaCampos.test.ts` (deixa de descartar a pasta `ctcore/audit`; de `AuditLog.java` lê só os `used.put`; confere as seis áreas) — prova: `npx vitest run src/features/data-security src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/i18n src/routes.test.ts src/mocks` → 86 arquivos, 660 de 660.
+- `lint`, `typecheck` e `test:estrutura` (1016 de 1016) → passam. Sem mudança no Java e sem mudança visual. As sugestões opcionais ficaram como estão.
 
 ## Verificação
 
@@ -276,6 +282,37 @@ Comandos (todos com saída 0):
 
 Achados:
 - 1. obrigatório, código, `backend/src/main/java/br/com/ctcore/audit/AuditLog.java` (`export` grava `audit.exported` com `from`, `to`, `actorId`, `unitId`, `area`, `rows`) com `frontend/src/features/data-security/auditFields.ts` e `i18n/pt-BR.json`. Esperado (CA6, R4): todo campo com rótulo e todo código com texto. Observado: ao abrir o registro "Auditoria Exportada", `actorId` e `rows` saem como "Outro Campo", e `area` = `FINANCIAL`, `AGENDA`, `COMMUNICATION`, `SETTINGS` ou `ACCESS` sai como "Outro Valor" (`STUDENTS` sai "Alunos"). Evidência: `audit.fields.actorId`, `audit.fields.rows` e `audit.values.<essas áreas>` não existem (conferido com `node` sobre o JSON) e `area` está em `CODE_FIELDS`. Corrigir: rótulos para `actorId` (ex.: "Pessoa") e `rows` (ex.: "Registros"); área do registro com os textos de `audit.areas.*`; caso no teste do painel; e `test/auditoriaCampos.test.ts` passar a ler o `AuditLog.java` (o filtro de `sources` descarta toda a pasta `ctcore/audit`, por isso o teste passou), sem tratar os parâmetros de consulta dele como campos.
+
+Sugestões mantidas: `adjustedCharges` vazio, `studentIds` sem espaço e dinheiro à esquerda.
+
+### Rodada 6 — CORRIGIR_CODIGO — 14800475a0f0ab96fce2efb22080075b7b8a6a20
+
+26/12/2026. Desde a rodada 5: só a correção do CA6 (textos de `actorId`, `rows` e das áreas; `auditoriaCampos.test.ts` lendo `ctcore/audit`). A `origin/dev` avançou com #149, #150 e #152.
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `AuditLogIT` 14 de 14 |
+| CA2 | PASSOU | testes do painel e e2e `auditoria.spec.ts` |
+| CA3 | PASSOU | `AuditLogIT` e testes do painel |
+| CA4 | PASSOU | testes do painel, IT e e2e |
+| CA5 | PASSOU | testes do painel e IT |
+| CA6 | NÃO PASSOU | na árvore do item passa (achado da rodada 5 corrigido); com a `origin/dev` mesclada, falha (achado 1) |
+| CA7 | PASSOU | `AuditLogIT.detailAccess` e testes do painel |
+| CA8 | PASSOU | `AuditLogIT.detailAnonymized` e teste do painel |
+| CA9 | PASSOU | testes do painel, e2e a 360 px, visual 8 de 8 |
+
+Comandos na árvore do item (todos com saída 0):
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` (1016 de 1016)
+- `npx vitest related` dos quatro arquivos de `features/data-security` → 110 arquivos, 1815 testes
+- `npx vitest run src/features/data-security src/mocks src/routes.test.ts src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/test/historicoAcoes.test.ts src/i18n` → 663 testes
+- `./mvnw test` → 247 testes; `verify -Dit.test=AuditLogIT -Djacoco.skip=true` → 14 de 14
+- `npm run e2e:full -- auditoria.spec.ts` → 4 de 4
+- `npm run test:visual:docker -- -g "configuracoes-dados-seguranca|configuracoes-auditoria-painel" --workers=2` (sem atualizar) → `configuracoes-dados-seguranca` 1440 e 390, claro e escuro: passou; `configuracoes-auditoria-painel` 1440 e 390, claro e escuro: passou
+
+Árvore do item mesclada com `origin/dev` (sem conflito de texto; cópia fora do repositório): `npx vitest run src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/test/historicoAcoes.test.ts src/features/data-security src/mocks/msw.test.ts` → 56 de 57; falhou `auditoriaCampos.test.ts`, "código gravado sem texto reprova".
+
+Achados:
+- 1. obrigatório, código, `frontend/src/i18n/pt-BR.json` (`audit.values`) e `frontend/src/test/auditoriaCampos.test.ts`, depois de trazer a `dev` — esperado (CA6): todo código gravado com texto, e o teste verde no CI do PR (que roda com a base). Observado: a #152 (`imports/Imports.java`) grava `import_file.uploaded` e `import_batch.undone` com `type` = `OLD_DEBTS`, `TEACHERS`, `PLANS`, `GRADUATIONS` (e `STUDENTS`, `CLASSES`, que já têm texto); os quatro primeiros sairiam como "Outro Valor". O teste também acusa `ENROLLMENT_MODALITY`, `CHARGE`, `GRADUATION`, `TRAINING_CLASS`, `PLAN`, que são `import_item.kind` (V132) e não vão para a auditoria. Corrigir: `git merge origin/dev`, dar texto aos quatro tipos (os mesmos da tela de importação), pôr os `kind` de `import_item` em `NOT_AUDITED` e incluir os tipos de importação em "código em campo de texto é traduzido".
 
 Sugestões mantidas: `adjustedCharges` vazio, `studentIds` sem espaço e dinheiro à esquerda.
 

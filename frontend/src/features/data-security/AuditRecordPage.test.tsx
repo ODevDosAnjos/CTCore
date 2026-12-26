@@ -152,6 +152,26 @@ describe("Painel do registro de auditoria (RF-AUD-02)", () => {
     expect(formatValue(i18n.t, i18n.exists, "name", "ACTIVE")).toBe("ACTIVE");
   });
 
+  it("CA6: o registro da exportação tem rótulos e a área em texto", async () => {
+    answer({
+      action: "audit.exported",
+      changes: [
+        { field: "actorId", before: null, after: "Ana" },
+        { field: "area", before: null, after: "FINANCIAL" },
+        { field: "rows", before: null, after: 12 },
+      ],
+    });
+    open(record(1));
+    const d = await drawer();
+    await within(d).findByRole("table");
+    const empty = i18n.t("format.empty");
+    expect(rows(d)).toEqual([
+      ["Área", empty, "Financeiro"],
+      ["Pessoa", empty, "Ana"],
+      ["Registros", empty, "12"],
+    ]);
+  });
+
   it("CA8: aluno anonimizado explica e não mostra valores", async () => {
     open(record(4));
     const d = await drawer();

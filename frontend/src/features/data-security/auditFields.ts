@@ -61,6 +61,8 @@ export function formatValue(t: T, exists: Exists, field: string, value: unknown,
   if (REASON_FIELDS.has(field) && /^[A-Z_]+$/.test(text)) return t(exists(`reasons.${text}`) ? `reasons.${text}` : "audit.values.other");
   if (field === "reason" && SYSTEM_REASONS.includes(text)) return t(`audit.values.${text}`);
   if (field === "channels" || field === "audience") return text.split(",").map((v) => code(t, exists, v)).join(", ");
+  // Área do filtro da exportação: os mesmos textos da lista.
+  if (field === "area" && exists(`audit.areas.${text}`)) return t(`audit.areas.${text}`);
   if (CODE_FIELDS.has(field)) return code(t, exists, text);
   // "1 06:00-12:00": dia da semana e período (turma e unidade).
   if (field === "schedule" || field === "openingHours") {

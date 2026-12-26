@@ -8183,6 +8183,8 @@
       "finance": "Financeiro",
       "reports": "Relatórios",
       "settings": "Configurações",
+      "actorId": "Pessoa",
+      "rows": "Registros",
       "other": "Outro Campo"
     },
     "values": {
