@@ -5,6 +5,8 @@ import { MemoryRouter } from "react-router";
 import { SessionProvider } from "@/features/auth/SessionProvider";
 import { App } from "@/App";
 import { buttonVariants } from "@/components/ui/button";
+import userEvent from "@testing-library/user-event";
+import { Sidebar } from "@/components/layout/Sidebar";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { setDevicePrefersDark } from "./device";
 import { axeViolations } from "./axe";
@@ -45,7 +47,7 @@ describe("casca (CA13)", () => {
     const src = join(process.cwd(), "src");
     for (const f of files(src)) {
       const text = readFileSync(f, "utf8");
-      for (const m of text.matchAll(/\b(?:min-w|w)-\[(\d+)px\]/g)) {
+      for (const m of text.matchAll(/(?<!max-)\b(?:min-w|w)-\[(\d+)px\]/g)) {
         expect(Number(m[1]), `${f}: ${m[0]}`).toBeLessThanOrEqual(360);
       }
     }
@@ -62,30 +64,55 @@ describe("componentes (CA21, CA22)", () => {
     window.innerWidth = 360;
     const { container } = render(
       <ThemeProvider>
-        <Showcase />
+        <MemoryRouter>
+          <Showcase />
+        </MemoryRouter>
       </ThemeProvider>,
     );
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("CA7: menu recolhido com o painel de grupo aberto sem violações no axe no tema %s", async (_n, dark) => {
+    setDevicePrefersDark(dark);
+    const groups = [
+      { id: "home", label: "Início", items: [{ id: "home", label: "Início", href: "/", icon: "House" }] },
+      { id: "ops", label: "Operação", icon: "Dumbbell", items: [{ id: "agenda", label: "Agenda", href: "/agenda" }, { id: "next", label: "Frequência", href: "/f", disabled: true }] },
+    ];
+    render(
+      <ThemeProvider>
+        <MemoryRouter>
+          <Sidebar groups={groups} activeId="home" collapsed onToggle={() => {}} />
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Operação" }));
+    expect(screen.getByRole("dialog", { name: "Operação" })).toBeInTheDocument();
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 
   it.each([["modal"], ["panel"], ["confirm"]])("janela aberta (%s) sem violações no axe", async (which) => {
     setDevicePrefersDark(false);
     render(
       <ThemeProvider>
-        <Showcase modal={which === "modal"} panel={which === "panel"} confirm={which === "confirm"} />
+        <MemoryRouter>
+          <Showcase modal={which === "modal"} panel={which === "panel"} confirm={which === "confirm"} />
+        </MemoryRouter>
       </ThemeProvider>,
     );
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
   it.each([["default"], ["sm"], ["icon"]] as const)("RNF-20: botão de tamanho %s tem alvo de 44 px", (size) => {
-    expect(buttonVariants({ size }).split(" ")).toEqual(expect.arrayContaining([expect.stringMatching(/^(min-)?h-11$/)]));
+    expect(buttonVariants({ size }).split(" ")).toEqual(expect.arrayContaining(["after:min-h-11", "after:min-w-11"])); // D2: alvo por área invisível
   });
 
   it("RNF-20: botão só de ícone é quadrado de 44 px; links do menu e paginação também", () => {
-    expect(buttonVariants({ size: "icon" }).split(" ")).toEqual(expect.arrayContaining(["min-h-11", "min-w-11"]));
+    expect(buttonVariants({ size: "icon" }).split(" ")).toEqual(expect.arrayContaining(["after:min-h-11", "after:min-w-11"]));
     const dir = join(process.cwd(), "src/components");
-    for (const f of ["layout/AppLayout.tsx", "query/Pagination.tsx"]) {
+    for (const f of ["layout/Sidebar.tsx", "query/Pagination.tsx"]) {
       expect(readFileSync(join(dir, f), "utf8"), f).toMatch(/min-h-11/);
     }
   });

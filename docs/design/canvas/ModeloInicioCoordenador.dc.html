@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Início · Coordenador</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+.card{background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.ct{margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;letter-spacing:.02em;text-transform:uppercase}
+.st{background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.sv{font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:34px;line-height:1.1}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t thead th{font-size:12px;font-weight:600;color:#6B675F;padding:8px 12px;border-bottom:1px solid #E3DFD6}
+.t td,.t tbody th{padding:12px;border-bottom:1px solid #EEEAE2;font-size:14px;font-weight:400;color:#1B1B1F;font-variant-numeric:tabular-nums}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t tbody tr:hover td,.t tbody tr:hover th{background:#FAF8F4;cursor:pointer}
+.at{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:0;border-radius:10px;background:transparent;text-align:left;cursor:pointer;color:#1B1B1F}
+.at:hover{background:#FAF8F4}
+.nb{min-width:28px;height:24px;padding:0 8px;box-sizing:border-box;border-radius:999px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1000px;background:#F4F2ED;color:#1B1B1F;font-family:'IBM Plex Sans',sans-serif">
+<div style="width:248px;background:#17171A">
+<dc-import name="ModeloMenu" ativo="Início" unidade="Todas as Unidades" hint-size="248px,1000px"></dc-import>
+</div>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<dc-import name="ModeloBarra" trilha="Início" hint-size="100%,56px"></dc-import>
+<main style="flex:1;padding:28px 32px 32px;display:flex;flex-direction:column;gap:20px">
+<h1 style="margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:38px;letter-spacing:.02em;text-transform:uppercase">Início</h1>
+
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+<div class="st"><span style="font-size:13px;color:#6B675F">Recebido em Dezembro</span><span class="sv">R$ 18.450,00</span><span style="font-size:13px;color:#1D5E34">6% a mais que novembro até o dia 10</span></div>
+<div class="st"><span style="font-size:13px;color:#6B675F">Em Atraso</span><span class="sv" style="color:#9C2516">R$ 1.020,00</span><span style="font-size:13px;color:#6B675F">6 cobranças · 3% do previsto no mês</span></div>
+<div class="st"><span style="font-size:13px;color:#6B675F">Alunos Ativos</span><span class="sv">214</span><span style="font-size:13px;color:#6B675F">9 entradas e 3 saídas em dezembro</span></div>
+<div class="st"><span style="font-size:13px;color:#6B675F">Previsto para 1º de Janeiro</span><span class="sv">R$ 31.200,00</span><span style="font-size:13px;color:#6B675F">196 mensalidades vão nascer nesse dia</span></div>
+</div>
+
+<div style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start">
+<div style="display:flex;flex-direction:column;gap:16px">
+<section class="card">
+<h2 class="ct">Por Unidade</h2>
+<div style="overflow-x:auto">
+<table class="t">
+<thead><tr>
+<th scope="col" style="width:30%;text-align:left">Unidade</th>
+<th scope="col" style="width:16%;text-align:center">Alunos Ativos</th>
+<th scope="col" style="width:20%;text-align:right">Recebido no Mês</th>
+<th scope="col" style="width:18%;text-align:right">Em Atraso</th>
+<th scope="col" style="width:16%;text-align:center">Pendências</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align:left">Maré Alta Tijuca</th><td style="text-align:center">118</td><td style="text-align:right">R$ 10.240,00</td><td style="text-align:right">R$ 520,00</td><td style="text-align:center"><span class="nb" style="background:#FAEBC8;color:#7A4E00">4</span></td></tr>
+<tr><th scope="row" style="text-align:left">Maré Alta Botafogo</th><td style="text-align:center">61</td><td style="text-align:right">R$ 5.130,00</td><td style="text-align:right">R$ 330,00</td><td style="text-align:center"><span class="nb" style="background:#FAEBC8;color:#7A4E00">2</span></td></tr>
+<tr><th scope="row" style="text-align:left">Maré Alta Barra</th><td style="text-align:center">35</td><td style="text-align:right">R$ 3.080,00</td><td style="text-align:right">R$ 170,00</td><td style="text-align:center"><span class="nb" style="background:#FAEBC8;color:#7A4E00">1</span></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="card">
+<div style="display:flex;align-items:center;gap:8px"><h2 class="ct" style="flex:1">Contas a Pagar Nesta Semana</h2><a href="#" style="font-size:13px;color:#B23C24">Ver todas</a></div>
+<div style="overflow-x:auto">
+<table class="t">
+<thead><tr>
+<th scope="col" style="width:38%;text-align:left">Conta</th>
+<th scope="col" style="width:26%;text-align:left">Unidade</th>
+<th scope="col" style="width:14%;text-align:center">Vence</th>
+<th scope="col" style="width:22%;text-align:right">Valor</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align:left">Aluguel</th><td>Maré Alta Tijuca</td><td style="text-align:center">10/12</td><td style="text-align:right">R$ 4.500,00</td></tr>
+<tr><th scope="row" style="text-align:left">Energia</th><td>Maré Alta Barra</td><td style="text-align:center">12/12</td><td style="text-align:right;color:#7A4E00">A confirmar</td></tr>
+<tr><th scope="row" style="text-align:left">Professor · Carlos Lima</th><td>Maré Alta Tijuca</td><td style="text-align:center">15/12</td><td style="text-align:right">R$ 1.800,00</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+
+<section class="card" style="gap: 4px; height: 457px">
+<h2 class="ct" style="margin-bottom:8px">Precisa de Atenção</h2>
+<button class="at"><span style="width:8px;height:8px;border-radius:999px;background:#9C2516;flex:none"></span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">Mercado Pago com acesso expirado</span><span style="font-size:12px;color:#6B675F">Maré Alta Tijuca · pagamento online fora do ar</span></span><span class="nb" style="background:#F8DED8;color:#9C2516">1</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+<button class="at"><span style="width:8px;height:8px;border-radius:999px;background:#7A4E00;flex:none"></span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">Pedidos do portal</span><span style="font-size:12px;color:#6B675F">Tijuca 2 · Barra 1</span></span><span class="nb" style="background:#FAEBC8;color:#7A4E00">3</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+<button class="at"><span style="width:8px;height:8px;border-radius:999px;background:#7A4E00;flex:none"></span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">Comprovantes Pix para conferir</span><span style="font-size:12px;color:#6B675F">Tijuca 1 · Botafogo 1</span></span><span class="nb" style="background:#FAEBC8;color:#7A4E00">2</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+<button class="at"><span style="width:8px;height:8px;border-radius:999px;background:#7A4E00;flex:none"></span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">Turma sem professor titular</span><span style="font-size:12px;color:#6B675F">Botafogo · Muay Thai · Adulto · Seg e Qua 20h</span></span><span class="nb" style="background:#FAEBC8;color:#7A4E00">1</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+</section>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

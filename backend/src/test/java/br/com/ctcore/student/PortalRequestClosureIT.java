@@ -15,7 +15,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,14 +28,6 @@ class PortalRequestClosureIT extends PortalRequestBase {
     @Autowired Permissions permissions;
     @Autowired AuditService audit;
     @Autowired ScopedAudit scopedAudit;
-
-    @AfterEach
-    void cleanCharges() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from benefit");
-        adminJdbc().update("delete from portal_request");
-        adminJdbc().update("delete from account where email like 'act-%@example.com'");
-    }
 
     private UUID charge(Tenant t, UUID student, UUID row, String month, String dueOn) {
         UUID id = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student, row, LocalDate.parse(month), null, 15000, "OPEN");
@@ -89,10 +80,6 @@ class PortalRequestClosureIT extends PortalRequestBase {
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, closing.row())).isZero();
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, other.row())).isEqualTo(1);
 
-        var advance = call(MockMvcRequestBuilders.post("/api/v1/students/" + s + "/modalities/" + closing.row() + "/charges/advance").contentType("application/json")
-                .content("{\"count\":1}"), coordinator).getResponse();
-        assertThat(advance.getStatus()).isEqualTo(422);
-        assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, closing.row())).isZero();
     }
 
     @Test
@@ -118,7 +105,7 @@ class PortalRequestClosureIT extends PortalRequestBase {
         assertThat(ended.getStatus()).as(ended.getContentAsString()).isEqualTo(200);
 
         assertThat(status(later)).isEqualTo("CANCELED");
-        assertThat(adminJdbc().queryForObject("select reason from charge where id = ?", String.class, later)).isEqualTo(Enrollments.AFTER_REQUEST_REASON);
+        assertThat(adminJdbc().queryForObject("select reason from charge where id = ?", String.class, later)).isEqualTo(Enrollments.AFTER_REQUEST_REASON.text());
         assertThat(status(earlier)).isEqualTo("OPEN");
         assertThat(adminJdbc().queryForObject("select status from portal_request where id = ?::uuid", String.class, requestId)).isEqualTo("CLOSED");
         assertThat(adminJdbc().queryForObject("select decided_by_account_id from portal_request where id = ?::uuid", UUID.class, requestId)).isEqualTo(coordinator.accountId());

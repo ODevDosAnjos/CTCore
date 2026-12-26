@@ -1,11 +1,11 @@
 # Publicação das imagens (#11). Constrói a imagem de cada pasta alterada e, havendo chaves, envia ao registro.
 # Sem PUBLISH_REGISTRY, PUBLISH_REGISTRY_USER e PUBLISH_REGISTRY_TOKEN o envio é pulado e o run termina verde.
 # Ligar de verdade (registro, ambientes, aprovação de main) é a #192; ver README, seção Publicação.
+# #960: sem registro, o push para dev e main só construía imagens que não iam a lugar nenhum (o Render constrói a dele).
+# Até a #192 roda só no disparo manual; a #192 devolve o gatilho de push junto com o registro.
 name: Publish
 
 on:
-  push:
-    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
@@ -71,7 +71,7 @@ jobs:
       - name: Construir imagem (sem enviar)
         if: env.PUBLISH_ENABLED != 'true'
         run: |
-          docker build -t "ctcore-$AREA" "$AREA"
+          if [ "$AREA" = backend ]; then docker build -f backend/Dockerfile -t "ctcore-$AREA" .; else docker build -t "ctcore-$AREA" "$AREA"; fi
           echo "### $AREA: publicação pulada: faltam chaves" >> "$GITHUB_STEP_SUMMARY"
           echo "Cadastre a variável PUBLISH_REGISTRY e os segredos PUBLISH_REGISTRY_USER e PUBLISH_REGISTRY_TOKEN (README, seção Publicação). A imagem foi construída, não enviada." >> "$GITHUB_STEP_SUMMARY"
       - name: Login, construir e enviar

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { api, ApiError } from "@/lib/api";
+import { useScopedQuery } from "@/lib/useApiQuery";
 import { useSession, type SessionView } from "@/features/auth/SessionProvider";
 
 // Espelha AccountSession do OpenAPI (docs/openapi.yaml).
@@ -18,32 +19,46 @@ export function useReloadSession() {
   return async () => setSession(await api<SessionView>("/auth/session"));
 }
 
-type Loaded = { tick: number; items?: AccountSessionItem[] };
-
-export function useAccountSessions() {
-  const { refresh } = useSession();
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-
-  useEffect(() => {
-    let alive = true;
-    api<AccountSessionItem[]>("/auth/sessions").then(
-      (items) => alive && setDone({ tick, items }),
-      (e) => {
-        if (!alive) return;
-        if (e instanceof ApiError && e.status === 401) void refresh(); // sessão expirada: volta ao login
-        else setDone({ tick });
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick, refresh]);
-
-  const current = done?.tick === tick ? done : undefined;
+/** Foto da conta para o avatar. A URL assinada vence: se a imagem falhar, a sessão é relida uma vez por montagem, sem laço. */
+export function useAccountPhoto() {
+  const { state } = useSession();
+  const reload = useReloadSession();
+  const retried = useRef(false);
   return {
-    status: !current ? ("loading" as const) : current.items ? ("ready" as const) : ("error" as const),
-    items: current?.items ?? [],
-    reload: () => setTick((n) => n + 1),
+    photoUrl: state.status === "ready" ? state.session.account.photoUrl : undefined,
+    onPhotoError: () => {
+      if (retried.current) return;
+      retried.current = true;
+      reload().catch(() => {}); // sem releitura ficam as iniciais
+    },
+  };
+}
+
+// Espelha AccountActivity do OpenAPI (RN-ACE-25); `ip` já vem mascarado.
+export type AccountActivityResult = "SIGNED_IN" | "WRONG_PASSWORD" | "WRONG_CODE" | "LOCKED" | "SESSION_REPLACED";
+export interface AccountActivityItem {
+  at: string;
+  result: AccountActivityResult;
+  device: string;
+  city: string | null;
+  ip: string | null;
+}
+
+export const useAccountSessions = () => useAccountList<AccountSessionItem>("/auth/sessions");
+export const useAccountActivity = () => useAccountList<AccountActivityItem>("/auth/activity");
+
+function useAccountList<T>(path: string) {
+  const { refresh } = useSession();
+  const q = useScopedQuery<T[]>(["account", path], () => api<T[]>(path));
+  const expired = q.error instanceof ApiError && q.error.status === 401;
+  useEffect(() => {
+    if (expired) void refresh(); // sessão expirada: volta ao login
+  }, [expired, refresh]);
+
+  const { refetch } = q;
+  return {
+    status: q.data ? ("ready" as const) : q.isError && !expired ? ("error" as const) : ("loading" as const),
+    items: q.data ?? [],
+    reload: () => void refetch(),
   };
 }

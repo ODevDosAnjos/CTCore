@@ -1,0 +1,178 @@
+package br.com.ctcore.home;
+
+import br.com.ctcore.api.error.ApiStatusException;
+import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.PageRequest;
+import br.com.ctcore.billing.Charges;
+import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.organization.UnitScope;
+import br.com.ctcore.student.PortalShell;
+import br.com.ctcore.student.Students;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+
+/**
+ * RF-INI-01: resumo do Início do Coordenador (alunos, dinheiro do mês e o que pede ação, por unidade). Só leitura, sem dados próprios (RN-INI-01) e sem
+ * auditoria. As situações das cobranças são as de {@link Charges}, para os números baterem com a tela de Cobranças (D5).
+ */
+@Service
+public class CoordinatorHome {
+    public record UnitView(UUID id, String name, long activeStudents, long receivedCents, long receivedPreviousCents, long overdueCents, long overdueCount,
+            long dueTodayCount, long pendingProofs, long blockingSoonCount, long openRequests, long termPendingCount, long incompleteCount, long emailProblemCount) {}
+
+    public record StudentRef(UUID id, String name) {}
+
+    /** RF-LGP-03: pedido de exclusão aberto da organização, com os alunos ligados à conta (sem expor a conta). */
+    public record DeletionRequest(UUID id, Instant requestedAt, Instant dueAt, List<StudentRef> students) {}
+
+    public record View(long activeStudents, long receivedCents, long receivedPreviousCents, long monthDueCents, long studentsIn, long studentsOut,
+            long overdueCents, long overdueCount, long termPendingCount, long incompleteCount, long emailProblemCount, List<UnitView> units,
+            List<DeletionRequest> deletionRequests) {}
+
+    private record Money(long received, long previous, long monthDue, long overdue, long overdueCount, long dueToday, long blockingSoon) {}
+
+    private record Flow(long in, long out) {}
+
+    private static final String ACTIVE_ROWS = " from enrollment_modality where organization_id = :org and status = 'ACTIVE' and unit_id in (:units)";
+
+    private static final Money NONE = new Money(0, 0, 0, 0, 0, 0, 0);
+
+    private static final String LOCAL_PAID = "(p.paid_at at time zone u.timezone)::date";
+
+    // D4: do dia 1º do mês anterior até a mesma data menos um mês (31/03 corta em 28/02).
+    private static final String PAID_PREVIOUS = "(c.status = 'PAID' and " + LOCAL_PAID + " between (date_trunc('month', " + Charges.today("u")
+            + ") - interval '1 month')::date and (" + Charges.today("u") + " - interval '1 month')::date)";
+
+    private static final String MONTH_DUE = "(c.status not in ('CANCELED', 'RENEGOTIATED', 'REFUNDED') and date_trunc('month', c.due_on) = date_trunc('month', "
+            + Charges.today("u") + "))";
+
+    private static final String MONTH_START = "(date_trunc('month', cast(:now as timestamptz) at time zone u.timezone) at time zone u.timezone)";
+
+    /**
+     * D6: quem estava ativo no início do mês contra quem está agora, por aluno distinto. A modalidade bloqueada hoje fica fora dos dois lados (não há histórico
+     * de quando bloqueou), para "início + entradas - saídas = ativos" fechar.
+     */
+    private static final String FLOW = "select count(*) filter (where is_now and not was), count(*) filter (where was and not is_now) from ("
+            + "select bool_or(em.status = 'ACTIVE') as is_now, bool_or(em.started_at < " + MONTH_START + " and (em.ended_at is null or em.ended_at >= " + MONTH_START
+            + ")) as was from enrollment_modality em join unit u on u.organization_id = em.organization_id and u.id = em.unit_id "
+            + "where em.organization_id = :org and em.unit_id in (:units) and em.status in ('ACTIVE', 'ENDED') group by em.student_id) flow";
+
+    private final JdbcClient jdbc;
+    private final OrganizationTransactions transactions;
+    private final UnitScope scope;
+    private final Students students;
+    private final Clock clock;
+
+    public CoordinatorHome(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, UnitScope scope, Students students, Clock clock) {
+        this.jdbc = jdbc;
+        this.transactions = transactions;
+        this.scope = scope;
+        this.students = students;
+        this.clock = clock;
+    }
+
+    public View read(AccountPrincipal who, UUID unitId) {
+        UnitScope.Result reach = scope.reachable(who);
+        // D1: só quem tem a visão consolidada (Coordenador).
+        if (!reach.allUnits()) throw new AccessDeniedException("Permission denied");
+        List<UnitScope.Reachable> units = unitId == null ? reach.units() : reach.units().stream().filter(u -> u.id().equals(unitId)).toList();
+        if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+        if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), transactions.execute(() -> deletionRequests(who.organizationId())));
+        Map<String, Object> params = params(who, units);
+        PerUnit per = perUnit(who, units);
+        // O aluno com modalidade em duas unidades é um só na lista: o total não é a soma das unidades.
+        long[] sealTotals = seals(who, units.stream().map(UnitScope.Reachable::id).toList());
+        return transactions.execute(() -> {
+            long distinct = jdbc.sql("select count(distinct student_id)" + ACTIVE_ROWS).params(params).query(Long.class).single();
+            Flow flow = jdbc.sql(FLOW).params(params).query((rs, i) -> new Flow(rs.getLong(1), rs.getLong(2))).single();
+            List<UnitView> rows = per.units();
+            return new View(distinct, rows.stream().mapToLong(UnitView::receivedCents).sum(), rows.stream().mapToLong(UnitView::receivedPreviousCents).sum(),
+                    per.monthDueCents(), flow.in(), flow.out(), rows.stream().mapToLong(UnitView::overdueCents).sum(),
+                    rows.stream().mapToLong(UnitView::overdueCount).sum(), sealTotals[0], sealTotals[1], sealTotals[2], rows, deletionRequests(who.organizationId()));
+        });
+    }
+
+    /** Os números de cada unidade, na ordem recebida, e o previsto do mês somado. */
+    record PerUnit(List<UnitView> units, long monthDueCents) {}
+
+    /** Agregados por unidade, também usados pelo Início do Administrador (RF-INI-02). O alcance é conferido por quem chama. */
+    PerUnit perUnit(AccountPrincipal who, List<UnitScope.Reachable> units) {
+        Map<String, Object> params = params(who, units);
+        // ponytail: 3 consultas por unidade (até 10), mais 3 do total, pela própria lista de alunos, para o número ser o da tela; agregar aqui se o RNF-01 reprovar.
+        Map<UUID, long[]> seals = new HashMap<>();
+        for (var u : units) seals.put(u.id(), seals(who, List.of(u.id())));
+        return transactions.execute(() -> {
+            Map<UUID, Long> active = counts("select unit_id, count(distinct student_id)" + ACTIVE_ROWS + " group by unit_id", params);
+            Map<UUID, Long> requests = counts("select unit_id, count(*) from portal_request where organization_id = :org and status = 'OPEN' "
+                    + "and unit_id in (:units) group by unit_id", params);
+            // Um item por aluno e envio, como a tela de conferência (RN-COB-14).
+            Map<UUID, Long> proofs = counts("select unit_id, count(distinct (student_id, sent_at)) from payment_proof where organization_id = :org "
+                    + "and status = 'PENDING' and unit_id in (:units) group by unit_id", params);
+            Map<UUID, Money> money = new HashMap<>();
+            jdbc.sql("select c.unit_id, coalesce(sum(p.amount_cents) filter (where " + Charges.PAID_MONTH + "), 0), "
+                    + "coalesce(sum(p.amount_cents) filter (where " + PAID_PREVIOUS + "), 0), "
+                    + "coalesce(sum(c.amount_cents) filter (where " + MONTH_DUE + "), 0), "
+                    + "coalesce(sum(c.amount_cents) filter (where " + Charges.SITUATION + " = 'OVERDUE'), 0), count(*) filter (where " + Charges.SITUATION + " = 'OVERDUE'), "
+                    + "count(*) filter (where " + Charges.SITUATION + " = 'DUE_TODAY'), count(*) filter (where " + Charges.blockingSoon() + ")" + Charges.FROM
+                    + "left join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
+                    + "left join organization_settings os on os.organization_id = c.organization_id "
+                    + "where c.organization_id = :org and c.unit_id in (:units) group by c.unit_id")
+                    .params(params)
+                    .query((rs, i) -> money.put(rs.getObject(1, UUID.class),
+                            new Money(rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6), rs.getLong(7), rs.getLong(8))))
+                    .list();
+            List<UnitView> rows = units.stream().map(u -> {
+                Money m = money.getOrDefault(u.id(), NONE);
+                long[] seal = seals.get(u.id());
+                return new UnitView(u.id(), u.name(), active.getOrDefault(u.id(), 0L), m.received(), m.previous(), m.overdue(), m.overdueCount(), m.dueToday(),
+                        proofs.getOrDefault(u.id(), 0L), m.blockingSoon(), requests.getOrDefault(u.id(), 0L), seal[0], seal[1], seal[2]);
+            }).toList();
+            return new PerUnit(rows, money.values().stream().mapToLong(Money::monthDue).sum());
+        });
+    }
+
+    private Map<String, Object> params(AccountPrincipal who, List<UnitScope.Reachable> units) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("org", who.organizationId());
+        params.put("units", units.stream().map(UnitScope.Reachable::id).toList());
+        params.put("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
+        return params;
+    }
+
+    /** Os totais da lista de alunos ativos das unidades: termo pendente, cadastro incompleto e e-mail com problema. */
+    long[] seals(AccountPrincipal who, List<UUID> units) {
+        return Stream.of("TERM_PENDING", "INCOMPLETE_REGISTRATION", "EMAIL_PROBLEM").mapToLong(seal -> {
+            var filter = new Students.Filter(null, units, null, seal, null, null, null, "ACTIVE", null, null, null);
+            return students.list(who, filter, new PageRequest(1, 1, null)).total();
+        }).toArray();
+    }
+
+    /** RF-LGP-03: não depende da unidade (o pedido é da organização); roda dentro da transação com RLS. */
+    private List<DeletionRequest> deletionRequests(UUID org) {
+        record Open(UUID id, UUID account, Instant requestedAt, Instant dueAt) {}
+        List<Open> open = jdbc.sql("select id, account_id, requested_at, due_at from account_deletion_request where organization_id = :org and status = 'OPEN' order by due_at, id")
+                .param("org", org)
+                .query((rs, i) -> new Open(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getTimestamp(3).toInstant(), rs.getTimestamp(4).toInstant())).list();
+        return open.stream().map(o -> new DeletionRequest(o.id(), o.requestedAt(), o.dueAt(),
+                jdbc.sql("select s.id, s.name from student s where " + PortalShell.LINKED + " order by s.name, s.id").param("org", org).param("acc", o.account())
+                        .query((rs, i) -> new StudentRef(rs.getObject(1, UUID.class), rs.getString(2))).list())).toList();
+    }
+
+    private Map<UUID, Long> counts(String sql, Map<String, Object> params) {
+        Map<UUID, Long> out = new HashMap<>();
+        jdbc.sql(sql).params(params).query((rs, i) -> out.put(rs.getObject(1, UUID.class), rs.getLong(2))).list();
+        return out;
+    }
+}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { failureOf, NO_FAILURE, type Failure } from "./CancelChargeDialog";
 import type { ReminderResult } from "./types";
@@ -32,20 +33,27 @@ export function SendReminderDialog({ targets, onClose, onDone }: { targets: Remi
     if (results) onDone();
     onClose();
   };
+  const sent = results?.filter((r) => r.result === "SENT").length ?? 0;
   const label = (id: string) => targets.find((x) => x.id === id)?.label ?? id;
 
   return (
     <Modal open onOpenChange={(o) => !o && close()} title={t("charges.reminder.title")}>
       <div className="flex flex-col gap-3">
         {results ? (
-          <ul className="flex flex-col gap-2 text-sm">
-            {results.map((r) => (
-              <li key={r.chargeId} className="flex flex-wrap justify-between gap-2 rounded-md border p-2">
-                <span className="min-w-0 break-words">{label(r.chargeId)}</span>
-                <span className="font-medium">{t(`charges.reminder.result.${r.result}`)}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p role="status" className="flex flex-wrap gap-x-4 font-medium">
+              <span>{t("charges.reminder.sentCount", { count: sent })}</span>
+              <span>{t("charges.reminder.notSentCount", { count: results.length - sent })}</span>
+            </p>
+            <ul className="flex flex-col gap-2 text-sm">
+              {results.map((r) => (
+                <li key={r.chargeId} className="flex flex-wrap justify-between gap-2 rounded-md border p-2">
+                  <span className="min-w-0 break-words">{label(r.chargeId)}</span>
+                  <span className="font-medium">{t(`charges.reminder.result.${r.result}`)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
           <>
             <p>{t("charges.reminder.summary", { count: targets.length })}</p>
@@ -53,16 +61,14 @@ export function SendReminderDialog({ targets, onClose, onDone }: { targets: Remi
           </>
         )}
         {err.form && (
-          <p role="alert" className="text-sm text-destructive">
-            {err.form}
-          </p>
+          <Banner tone="danger">{err.form}</Banner>
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={close} disabled={busy}>
             {results ? t("common.close") : t("common.cancel")}
           </Button>
           {!results && (
-            <Button type="button" className="min-h-11" onClick={submit} disabled={busy}>
+            <Button writes type="button" className="min-h-11" onClick={submit} loading={busy}>
               {t("charges.reminder.submit")}
             </Button>
           )}

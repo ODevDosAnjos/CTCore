@@ -9,7 +9,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,19 +17,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-RSP-03, RN-RSP-04: cartões do portal, com banco real. */
 class PortalStudentsIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private UUID account(String email) {
         UUID id = UUID.randomUUID();

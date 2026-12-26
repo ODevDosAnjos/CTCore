@@ -7,21 +7,30 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 
 /** RF-COB-06, RF-COB-02 (#79): lembrete manual por e-mail e histórico no painel. */
+@Import(ChargePanelIT.FixedClock.class)
 class ChargeReminderSendIT extends ChargeActionsBase {
-    @AfterEach
-    void cleanMails() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from email_message where to_email like 'man-%' or to_email like 'gen-%'");
+    @Override
+    protected LocalDate today() {
+        return LocalDate.ofInstant(ChargePanelIT.NOW, ZoneId.of("America/Sao_Paulo"));
+    }
+
+    private static OffsetDateTime ago(Duration age) {
+        return OffsetDateTime.ofInstant(ChargePanelIT.NOW.minus(age), ZoneOffset.UTC);
     }
 
     private UUID student(Tenant t, String address) {
@@ -83,12 +92,12 @@ class ChargeReminderSendIT extends ChargeActionsBase {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID c = charge(t, student(t, "man-recente"), -2, "OPEN");
-        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, created_at) values (?, ?, ?, 'MANUAL', 'EMAIL', 'SENT', now() - interval '2 hours')",
-                UUID.randomUUID(), t.orgId(), c);
+        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, created_at) values (?, ?, ?, 'MANUAL', 'EMAIL', 'SENT', ?)",
+                UUID.randomUUID(), t.orgId(), c, ago(Duration.ofHours(2)));
         assertThat(ok(send(HttpMethod.POST, "/charges/reminders", body(c), admin), 200).get("results").get(0).get("result").asText()).isEqualTo("RECENT");
         assertThat(templates("man-recente%")).isEmpty();
         assertThat(audits(t, "charge.reminder_sent")).isZero();
-        adminJdbc().update("update charge_reminder set created_at = now() - interval '25 hours' where charge_id = ?", c);
+        adminJdbc().update("update charge_reminder set created_at = ? where charge_id = ?", ago(Duration.ofHours(25)), c);
         assertThat(ok(send(HttpMethod.POST, "/charges/reminders", body(c), admin), 200).get("results").get(0).get("result").asText()).isEqualTo("SENT");
         assertThat(audits(t, "charge.reminder_sent")).isEqualTo(1);
     }
@@ -123,20 +132,20 @@ class ChargeReminderSendIT extends ChargeActionsBase {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID s = student(t, "man-problema");
-        adminJdbc().update("update student set email_problem_at = now() where id = ?", s);
+        adminJdbc().update("update student set email_problem_at = ? where id = ?", ago(Duration.ZERO), s);
         UUID c = charge(t, s, -2, "OPEN");
         assertThat(ok(send(HttpMethod.POST, "/charges/reminders", body(c), admin), 200).get("results").get(0).get("result").asText()).isEqualTo("EMAIL_PROBLEM");
     }
 
     @Test
-    @DisplayName("CA21: o painel traz o automático e o manual, mais recente primeiro, com quem enviou; sendReminder só na aberta")
+    @DisplayName("CA21: o painel traz o automático e o manual, mais recente primeiro, com quem enviou; sem a ação sendReminder (issue 913)")
     void panel() throws Exception {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID s = student(t, "man-painel");
         UUID c = charge(t, s, -2, "OPEN");
-        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, offset_days, channel, status, created_at) values (?, ?, ?, 'SCHEDULED', 3, 'EMAIL', 'SENT', now() - interval '1 day')",
-                UUID.randomUUID(), t.orgId(), c);
+        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, offset_days, channel, status, created_at) values (?, ?, ?, 'SCHEDULED', 3, 'EMAIL', 'SENT', ?)",
+                UUID.randomUUID(), t.orgId(), c, ago(Duration.ofDays(1)));
         ok(send(HttpMethod.POST, "/charges/reminders", body(c), admin), 200);
         JsonNode d = ok(send(HttpMethod.GET, "/charges/" + c, null, admin), 200);
         assertThat(d.get("reminders")).hasSize(2);
@@ -147,10 +156,6 @@ class ChargeReminderSendIT extends ChargeActionsBase {
         assertThat(d.get("reminders").get(0).get("createdAt").asText()).isNotBlank();
         assertThat(d.get("reminders").get(1).get("kind").asText()).isEqualTo("SCHEDULED");
         assertThat(d.get("reminders").get(1).get("sentBy").isNull()).isTrue();
-        assertThat(d.get("actions").get("sendReminder").asBoolean()).isTrue();
-        for (String status : new String[] {"PAID", "CANCELED", "RENEGOTIATED", "IN_REVIEW"}) {
-            UUID other = charge(t, s, -2, status);
-            assertThat(ok(send(HttpMethod.GET, "/charges/" + other, null, admin), 200).get("actions").get("sendReminder").asBoolean()).as(status).isFalse();
-        }
+        assertThat(d.get("actions").has("sendReminder")).isFalse();
     }
 }

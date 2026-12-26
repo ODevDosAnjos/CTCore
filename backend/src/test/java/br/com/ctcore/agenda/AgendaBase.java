@@ -2,26 +2,32 @@ package br.com.ctcore.agenda;
 
 import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.organization.OrganizationBase;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 
 /** Dados sintéticos de turma e aula, com banco real, para os testes de #49. */
+@Import(AgendaBase.FixedClock.class)
 abstract class AgendaBase extends OrganizationBase {
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from lesson");
-        adminJdbc().update("delete from no_class_day");
-        adminJdbc().update("delete from training_class_assistant");
-        adminJdbc().update("delete from training_class_schedule");
-        adminJdbc().update("delete from training_class");
-        adminJdbc().update("delete from teacher_unit");
-        adminJdbc().update("delete from teacher_modality");
-        adminJdbc().update("delete from teacher");
-        adminJdbc().update("delete from unit_modality");
-        adminJdbc().update("delete from organization_modality");
-        adminJdbc().update("delete from account where email like 'agenda-%'");
+    /** Issue 1040: o servidor e o teste leem o mesmo instante (quarta, 12:00 em São Paulo), sem virada de dia no meio da execução. */
+    static final Instant NOW = Instant.parse("2027-06-16T15:00:00Z");
+    static final LocalDate TODAY = LocalDate.ofInstant(NOW, ZoneId.of("America/Sao_Paulo"));
+
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock agendaClock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
     }
 
     protected UUID modality(Tenant t, String name) {

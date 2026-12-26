@@ -1,47 +1,92 @@
-import { useEffect, useState } from "react";
+import type { TFunction } from "i18next";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { addDays, weekDays } from "@/features/agenda/agendaDates";
+import { Link, useSearchParams } from "react-router";
+import { FilterMenu, csv } from "@/components/query/FilterMenu";
+import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { Select } from "@/components/ui/field";
+import { SegmentedChoice } from "@/components/ui/segmented-choice";
+import { sundayOf, todayIso } from "@/features/agenda/agendaDates";
+import { modalityColor } from "@/features/agenda/lessonText";
+import { WeekBoard, type BoardItem } from "@/features/agenda/WeekBoard";
 import { formatDate } from "@/lib/format";
-import { PortalAgendaDayList } from "./PortalAgendaDayList";
-import { PortalAgendaGrid } from "./PortalAgendaGrid";
-import { PortalLayout } from "./PortalLayout";
-import { PortalTag } from "./PortalTag";
-import { usePortalSchedule, type PortalScheduleData, type ScheduleScope } from "./usePortalSchedule";
+import { PortalHeading } from "./PortalHeading";
+import { usePortalSchedule, type PortalScheduleData, type ScheduleLesson, type ScheduleScope } from "./usePortalSchedule";
 
-const WIDE = "(min-width: 768px)";
-
-// D7: grade a partir de md e lista do dia abaixo; uma só visão no DOM, para o axe e o leitor de tela não lerem o conteúdo duas vezes.
-function useWide() {
-  const [wide, setWide] = useState(() => window.matchMedia?.(WIDE).matches ?? false);
-  useEffect(() => {
-    const m = window.matchMedia?.(WIDE);
-    if (!m) return;
-    const on = () => setWide(m.matches);
-    on();
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return wide;
+// RN-AGE-04, RN-AGE-05: a aula com seus avisos, sempre em texto. O motivo e o resumo são texto, nunca HTML.
+function lessonItem(l: ScheduleLesson, showUnit: boolean, t: TFunction): BoardItem {
+  const cancelled = l.status === "CANCELLED";
+  const reason =
+    l.cancelReasonCode === "OTHER" || !l.cancelReasonCode
+      ? (l.cancelReason ?? (l.cancelReasonCode ? t("agenda.cancelReasons.OTHER") : null))
+      : t(`agenda.cancelReasons.${l.cancelReasonCode}`);
+  const parts = [
+    l.originalDate || l.originalStartsAt ? t("portalAgenda.wasOn", { date: formatDate(l.originalDate ?? l.date), time: l.originalStartsAt ?? l.startsAt }) : null,
+    l.substitute ? t("portalAgenda.substituteName", { name: l.teacherName }) : null,
+  ].filter(Boolean);
+  const kind = l.kind === "MAIN" ? { label: t("portalAgenda.mainPill"), tone: "info" as const } : { label: t(`portalAgenda.kind.${l.kind}`), tone: "neutral" as const };
+  return {
+    id: l.id,
+    date: l.date,
+    startsAt: l.startsAt,
+    endsAt: l.endsAt,
+    name: l.title,
+    teacher: l.teacherName,
+    unit: showUnit ? l.unit.name : undefined,
+    color: modalityColor(l.modality.id),
+    cancelled,
+    badges: [kind, ...(l.changed && !cancelled ? [{ label: t("portalAgenda.changed"), tone: "warn" as const }] : [])],
+    lines: [
+      cancelled && reason && t("portalAgenda.reason", { reason }),
+      l.changed && !cancelled && (parts.length ? parts.join(" · ") : t("portalAgenda.changedGeneric")),
+      l.past && t("portalAgenda.past"),
+    ],
+    footer: l.noticeId && (
+      <Link to={`/portal/avisos?aviso=${l.noticeId}`} className="inline-flex min-h-6 items-center text-sm underline" aria-label={t("portalAgenda.viewNoticeOf", { title: l.title })}>
+        {t("portalAgenda.viewNotice")}
+      </Link>
+    ),
+  };
 }
 
-// RF-POR-04: agenda da semana do aluno em `?aluno=`, `?semana=` e `?escopo=` (padrão: primeiro cartão, semana de hoje, todos os horários). Só consulta.
+function toBoard(data: PortalScheduleData, modality: string, t: TFunction) {
+  const chosen = csv(modality);
+  const showUnit = new Set([...data.lessons, ...(data.events ?? [])].map((i) => i.unit.id)).size > 1;
+  const lessons = data.lessons.filter((l) => !chosen.length || chosen.includes(l.modality.id)).map((l) => lessonItem(l, showUnit, t));
+  // Issue 909: Seminário ou Outro da unidade.
+  const events = (data.events ?? []).map((e): BoardItem => ({
+    id: e.id,
+    date: e.date,
+    startsAt: e.startsAt,
+    endsAt: e.endsAt,
+    name: e.title,
+    unit: showUnit ? e.unit.name : undefined,
+    color: "var(--muted-foreground)",
+    badges: [{ label: t(`portalAgenda.event.${e.kind}`), tone: "neutral" }],
+    lines: [e.notes],
+  }));
+  return { items: [...lessons, ...events], noClass: data.noClassDays.map((n) => ({ id: n.unit.id + n.date + n.reason, date: n.date, reason: n.reason })) };
+}
+
+// RF-POR-04: agenda da semana do aluno em `?aluno=`, `?semana=` e `?escopo=` (padrão: primeiro cartão, hoje, todos os horários). Só consulta.
 export function PortalAgendaPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const student = params.get("aluno");
-  const week = params.get("semana");
+  const picked = /^\d{4}-\d{2}-\d{2}$/.test(params.get("semana") ?? "") ? params.get("semana")! : null;
   const scope: ScheduleScope = params.get("escopo") === "MAIN" ? "MAIN" : "ALL";
-  const wide = useWide();
-  const [picked, setPicked] = useState<string>();
-  const { status, data, reload } = usePortalSchedule(student, week, scope);
+  const [modality, setModality] = useState("");
   // Os controles ficam na tela enquanto a semana nova carrega.
   const [last, setLast] = useState<PortalScheduleData>();
+  // A consulta leva o domingo da semana: trocar de dia não recarrega.
+  const week = picked && sundayOf(picked) !== sundayOf(last?.today ?? todayIso()) ? sundayOf(picked) : null;
+  const { status, data, reload } = usePortalSchedule(student, week, scope);
   if (data && data !== last) setLast(data);
   const shown = data ?? last;
+  const today = shown?.today ?? todayIso();
 
   const change = (patch: Record<string, string | null>) => {
+    if ("aluno" in patch) setModality("");
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) {
       if (v === null) next.delete(k);
@@ -50,89 +95,59 @@ export function PortalAgendaPage() {
     setParams(next, { replace: true });
   };
 
-  return (
-    <PortalLayout>
-      <h1 className="mb-4 text-2xl font-semibold">{t("portalAgenda.title")}</h1>
-      {shown && (
-        <div className="mb-4 flex flex-col gap-3">
-          {shown.students.length > 1 && (
-            <label className="flex flex-col gap-1">
-              <span className="text-sm font-medium">{t("portalAgenda.student")}</span>
-              <select className="min-h-11 rounded-md border bg-background px-2" value={student ?? shown.studentId} onChange={(e) => change({ aluno: e.target.value })}>
-                {shown.students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.self ? t("portalAgenda.you") : s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div role="group" aria-label={t("portalAgenda.scopeLabel")} className="flex flex-wrap gap-2">
-            {(["MAIN", "ALL"] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={scope === s}
-                className={`min-h-11 rounded-md border px-3 ${scope === s ? "bg-primary text-primary-foreground" : "bg-background"}`}
-                onClick={() => change({ escopo: s === "MAIN" ? "MAIN" : null })}
-              >
-                {t(s === "MAIN" ? "portalAgenda.scopeMain" : "portalAgenda.scopeAll")}
-              </button>
-            ))}
-          </div>
-          <nav aria-label={t("portalAgenda.weekNav")} className="flex flex-wrap items-center gap-2">
-            <button type="button" className="min-h-11 rounded-md border px-3" onClick={() => change({ semana: addDays(shown.weekStart, -7) })}>
-              {t("portalAgenda.prevWeek")}
-            </button>
-            <button type="button" className="min-h-11 rounded-md border px-3" onClick={() => change({ semana: null })}>
-              {t("portalAgenda.today")}
-            </button>
-            <button type="button" className="min-h-11 rounded-md border px-3" onClick={() => change({ semana: addDays(shown.weekStart, 7) })}>
-              {t("portalAgenda.nextWeek")}
-            </button>
-            <p className="font-medium" aria-live="polite">
-              {t("portalAgenda.weekRange", { start: formatDate(shown.weekStart), end: formatDate(shown.weekEnd) })}
-            </p>
-          </nav>
-          <ul aria-label={t("portalAgenda.legendTitle")} className="flex flex-wrap gap-2">
-            {(["MAIN", "OTHER", "ADHOC"] as const).map((k) => (
-              <li key={k}>
-                <PortalTag>{t(`portalAgenda.kind.${k}`)}</PortalTag>
-              </li>
-            ))}
-            <li>
-              <PortalTag tone="strong">{t("portalAgenda.changed")}</PortalTag>
-            </li>
-            <li>
-              <PortalTag tone="alert">{t("portalAgenda.cancelled")}</PortalTag>
-            </li>
-            <li>
-              <PortalTag>{t("portalAgenda.noClass")}</PortalTag>
-            </li>
-          </ul>
-        </div>
-      )}
-      {status === "loading" || status === "idle" ? (
-        <LoadingState />
-      ) : status === "forbidden" ? (
-        <ForbiddenState />
-      ) : status === "ready" && data ? (
-        data.lessons.length === 0 && data.noClassDays.length === 0 ? (
-          <EmptyState title={t("portalAgenda.emptyTitle")} text={t("portalAgenda.emptyText")} />
-        ) : wide ? (
-          <PortalAgendaGrid data={data} />
-        ) : (
-          <PortalAgendaDayList data={data} day={dayOf(data, picked)} onDay={setPicked} />
-        )
-      ) : (
-        <ErrorState onRetry={reload} />
-      )}
-    </PortalLayout>
-  );
-}
+  const modalities = [...new Map((shown?.lessons ?? []).map((l) => [l.modality.id, l.modality])).values()];
+  const board = status === "ready" && data ? toBoard(data, modality, t) : { items: [], noClass: [] };
 
-// Começa em hoje, ou na segunda se a semana não tem hoje.
-function dayOf(data: PortalScheduleData, picked?: string) {
-  const days = weekDays(data.weekStart);
-  return picked && days.includes(picked) ? picked : days.includes(data.today) ? data.today : data.weekStart;
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <PortalHeading title={t("portalAgenda.title")} />
+        {shown && (
+          <SegmentedChoice
+            label={t("portalAgenda.scopeLabel")}
+            className="gap-0.5 rounded-lg border-0 bg-surface-soft p-[3px] max-sm:w-full max-sm:[&_label]:flex-1 [&_label]:min-h-8 [&_label]:rounded-md [&_label]:px-3 [&_label]:text-[13px]"
+            options={[
+              { value: "MAIN", label: t("portalAgenda.scopeMain") },
+              { value: "ALL", label: t("portalAgenda.scopeAll") },
+            ]}
+            value={scope}
+            onChange={(v) => change({ escopo: v === "MAIN" ? "MAIN" : null })}
+          />
+        )}
+      </div>
+      <WeekBoard
+        today={today}
+        selected={picked ?? today}
+        onSelect={(d) => change({ semana: d === today ? null : d })}
+        items={board.items}
+        noClass={board.noClass}
+        status={status === "ready" && data ? undefined : status === "loading" || status === "idle" ? <LoadingState /> : status === "forbidden" ? <ForbiddenState /> : <ErrorState onRetry={reload} />}
+        toolbar={
+          shown && (
+            <>
+              {shown.students.length > 1 && (
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  {t("portalAgenda.student")}
+                  <Select value={student ?? shown.studentId} onChange={(e) => change({ aluno: e.target.value })}>
+                    {shown.students.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.self ? t("portalAgenda.you") : s.name}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              )}
+              <FilterMenu
+                compact
+                sections={[{ key: "modality", label: t("portalAgenda.modality"), options: modalities }]}
+                get={() => modality}
+                set={(_k, v) => setModality(v)}
+                clear={() => setModality("")}
+              />
+            </>
+          )
+        }
+      />
+    </>
+  );
 }

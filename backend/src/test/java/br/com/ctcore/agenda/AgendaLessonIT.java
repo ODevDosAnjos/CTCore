@@ -27,8 +27,6 @@ class AgendaLessonIT extends AgendaBase {
     @Autowired ObjectMapper json;
     @MockitoSpyBean Clock clock;
 
-    static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
-
     private MockHttpServletResponse get(Object id, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/agenda/lessons/" + id), who).getResponse();
     }
@@ -65,7 +63,12 @@ class AgendaLessonIT extends AgendaBase {
         adminJdbc().update("update lesson set substitute = true where id = ?", covered); // RN-AGE-04: substituto gravado conta como alterada à mão
         var coord = who(t, Role.COORDINATOR);
         assertThat(ok(current, coord).get("followingEdited").asInt()).isEqualTo(3);
+        // RF-AGE-02: a atual + as 4 futuras agendadas (a cancelada, a passada e a de outra turma ficam fora); a data é a da última
+        assertThat(ok(current, coord).get("followingCount").asInt()).isEqualTo(5);
+        assertThat(ok(current, coord).get("followingUntil").asText()).isEqualTo(TODAY.plusDays(42).toString());
         assertThat(ok(lesson(t, c, ana, TODAY.plusDays(40), "19:00", "20:00", false, false), coord).get("followingEdited").asInt()).isEqualTo(1);
+        assertThat(ok(covered, coord).get("followingCount").asInt()).isEqualTo(1);
+        assertThat(ok(covered, coord).get("followingUntil").asText()).isEqualTo(TODAY.plusDays(42).toString());
         assertThat(get(current, who(tenant(), Role.COORDINATOR)).getStatus()).isEqualTo(404);
     }
 
@@ -77,7 +80,6 @@ class AgendaLessonIT extends AgendaBase {
         UUID beto = teacher(t, "Beto", null);
         UUID judo = modality(t, "Judô");
         UUID c = klass(t, "Judô Adulto", judo, ana, "ACTIVE");
-        adminJdbc().update("update training_class set group_link = 'https://chat.whatsapp.com/abc' where id = ?", c);
         UUID future = lesson(t, c, ana, TODAY.plusDays(3), "19:00", "20:00", false, false);
         UUID sub = lesson(t, c, beto, TODAY.plusDays(4), "19:00", "20:00", false, false);
         adminJdbc().update("update lesson set substitute = true where id = ?", sub);
@@ -99,7 +101,6 @@ class AgendaLessonIT extends AgendaBase {
         assertThat(d.get("substitute").asBoolean()).isFalse();
         assertThat(d.get("activeStudents").asInt()).isZero();
         assertThat(d.get("trialClasses").asInt()).isZero();
-        assertThat(d.get("groupLink").asText()).isEqualTo("https://chat.whatsapp.com/abc");
         assertThat(flags(d)).isEqualTo("true/true");
         assertThat(d.get("canViewClass").asBoolean()).isTrue();
         assertThat(d.get("cancelReason").isNull()).isTrue();
@@ -188,7 +189,7 @@ class AgendaLessonIT extends AgendaBase {
         UUID c = klass(t, "Turma", modality(t, "Judô"), head, "ACTIVE");
         var sub = teacherPrincipal(t, acc, second);
         ZoneId zone = ZoneId.of("America/Sao_Paulo");
-        LocalDate today = LocalDate.now(zone);
+        LocalDate today = LocalDate.ofInstant(NOW, zone);
         UUID eve = lesson(t, c, subTeacher, today.plusDays(1), "19:00", "20:00", false, false);
         UUID day = lesson(t, c, subTeacher, today, "00:00", "00:30", false, false);
         UUID after = lesson(t, c, subTeacher, today.minusDays(1), "19:00", "20:00", false, false);
@@ -204,7 +205,7 @@ class AgendaLessonIT extends AgendaBase {
         // Outro fuso: o dia da aula é o da unidade.
         adminJdbc().update("update lesson set substitute = true where id = ?", day);
         timezone(t, "Pacific/Kiritimati");
-        LocalDate there = LocalDate.now(ZoneId.of("Pacific/Kiritimati"));
+        LocalDate there = LocalDate.ofInstant(NOW, ZoneId.of("Pacific/Kiritimati"));
         adminJdbc().update("update lesson set lesson_date = ? where id = ?", there, day);
         assertThat(get(day, sub).getStatus()).isEqualTo(200);
         adminJdbc().update("update lesson set lesson_date = ? where id = ?", there.minusDays(1), day);

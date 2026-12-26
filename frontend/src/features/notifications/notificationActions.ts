@@ -1,19 +1,37 @@
+import { AlertTriangle, Banknote, Cake, FileText, Lock, Mail, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { hrefOf } from "@/routes";
+import type { Tone } from "@/components/ui/status-tone";
 import type { AppNotification, NotificationType } from "./useNotifications";
 
 // D5: a ação de cada notificação é o botão que leva à tela do objeto; sem tela própria do objeto, a lista da área.
-export function notificationTarget(n: Pick<AppNotification, "type" | "refType" | "refId">): string {
-  const student = n.refType === "student" && n.refId ? `/alunos/${n.refId}` : "/alunos";
+export function notificationTarget(n: Pick<AppNotification, "type" | "refType" | "refId"> & { unitId?: string | null }): string {
+  const student = n.refType === "student" && n.refId ? hrefOf("studentRecord", { id: n.refId }) : hrefOf("students");
   const routes: Record<NotificationType, string> = {
-    PAYMENT_RECEIVED: "/cobrancas",
-    HIGH_BENEFIT: "/beneficios",
+    PAYMENT_RECEIVED: hrefOf("collections"),
     STUDENT_MAJORITY: student,
     EMAIL_PROBLEM: student,
-    INVITE_PENDING: "/configuracoes/usuarios",
-    CLOSURE_REQUEST: "/pedidos",
-    PORTAL_REQUEST: "/pedidos",
-    PAYMENT_PROOF: "/cobrancas/conferencia",
-    MP_DISCONNECTED: "/configuracoes/organizacao",
-    SUBSCRIPTION_OVERDUE: "/configuracoes/organizacao",
+    INVITE_PENDING: hrefOf("administrators"),
+    CLOSURE_REQUEST: hrefOf("requests"),
+    PORTAL_REQUEST: hrefOf("requests"),
+    PAYMENT_PROOF: hrefOf("paymentProofs"),
+    PAYMENT_REFUSED: hrefOf("collections"),
+    PAYMENT_DISPUTED: hrefOf("collections"),
+    // RN-PAG-19: o caso está em "Precisa de Atenção", no Início.
+    PAYMENT_DUPLICATE: hrefOf("home"),
+    PAYMENT_UNMATCHED: hrefOf("home"),
+    // RF-LGP-02: o pedido de exclusão de dados aparece no Início (o painel de pedidos de dados é de outra issue).
+    DATA_DELETION_REQUEST: hrefOf("home"),
+    // RF-PAG-01: a conexão é da unidade; o aviso leva à aba Cobrança dela (sem unidade, à lista).
+    MP_DISCONNECTED: n.unitId ? `${hrefOf("unitSettings", { id: n.unitId })}?aba=payments` : hrefOf("units"),
+    SUBSCRIPTION_OVERDUE: hrefOf("subscription"),
+    SUBSCRIPTION_INVOICE_DUE: hrefOf("subscription"),
+    SUBSCRIPTION_STATUS_CHANGE: hrefOf("subscription"),
+    SUBSCRIPTION_COURTESY_ENDING: hrefOf("subscription"),
+    SUBSCRIPTION_PRICE_CHANGE: hrefOf("subscription"),
+    SUBSCRIPTION_PRICE_CANCELED: hrefOf("subscription"),
+    // RF-PNL-08: o aviso importante da plataforma; o texto completo está na faixa do topo do Início.
+    PLATFORM_NOTICE: hrefOf("home"),
+    MODALITY_REACTIVATED: student,
   };
   return routes[n.type];
 }
@@ -26,3 +44,28 @@ export function relativeTime(createdAt: string, now: Date = new Date()): { key: 
   if (minutes < 1440) return { key: "hours", count: Math.floor(minutes / 60) };
   return { key: "days", count: Math.floor(minutes / 1440) };
 }
+
+// Canvas: quadrado de 32 px colorido por tipo (pagamento verde, comprovante azul, pedido amarelo, problema vermelho, demais neutro).
+export const NOTIFICATION_LOOK: Record<NotificationType, { icon: LucideIcon; tone: Tone }> = {
+  PAYMENT_RECEIVED: { icon: Banknote, tone: "ok" },
+  STUDENT_MAJORITY: { icon: Cake, tone: "neutral" },
+  EMAIL_PROBLEM: { icon: Mail, tone: "danger" },
+  INVITE_PENDING: { icon: UserPlus, tone: "neutral" },
+  CLOSURE_REQUEST: { icon: Lock, tone: "warn" },
+  PORTAL_REQUEST: { icon: Users, tone: "warn" },
+  PAYMENT_PROOF: { icon: FileText, tone: "info" },
+  PAYMENT_REFUSED: { icon: AlertTriangle, tone: "warn" },
+  PAYMENT_DISPUTED: { icon: AlertTriangle, tone: "warn" },
+  PAYMENT_DUPLICATE: { icon: AlertTriangle, tone: "warn" },
+  PAYMENT_UNMATCHED: { icon: AlertTriangle, tone: "warn" },
+  DATA_DELETION_REQUEST: { icon: Lock, tone: "warn" },
+  MP_DISCONNECTED: { icon: AlertTriangle, tone: "danger" },
+  SUBSCRIPTION_OVERDUE: { icon: AlertTriangle, tone: "danger" },
+  SUBSCRIPTION_INVOICE_DUE: { icon: FileText, tone: "warn" },
+  SUBSCRIPTION_STATUS_CHANGE: { icon: FileText, tone: "warn" },
+  SUBSCRIPTION_COURTESY_ENDING: { icon: FileText, tone: "warn" },
+  SUBSCRIPTION_PRICE_CHANGE: { icon: FileText, tone: "warn" },
+  SUBSCRIPTION_PRICE_CANCELED: { icon: FileText, tone: "warn" },
+  PLATFORM_NOTICE: { icon: FileText, tone: "warn" },
+  MODALITY_REACTIVATED: { icon: Users, tone: "ok" },
+};

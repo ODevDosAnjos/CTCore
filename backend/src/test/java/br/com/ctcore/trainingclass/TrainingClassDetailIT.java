@@ -32,12 +32,6 @@ class TrainingClassDetailIT extends OrganizationBase {
     @AfterEach
     void clean() {
         reset(classes);
-        adminJdbc().update("delete from training_class_assistant");
-        adminJdbc().update("delete from training_class_schedule");
-        adminJdbc().update("delete from lesson");
-        adminJdbc().update("delete from training_class");
-        adminJdbc().update("delete from teacher_unit");
-        adminJdbc().update("delete from teacher");
     }
 
     private MockHttpServletResponse get(UUID id, AccountPrincipal who) throws Exception {
@@ -69,11 +63,11 @@ class TrainingClassDetailIT extends OrganizationBase {
         return id;
     }
 
-    private UUID klass(Tenant t, UUID unit, String name, UUID head, String link) {
+    private UUID klass(Tenant t, UUID unit, String name, UUID head) {
         UUID id = UUID.randomUUID();
         UUID adult = adminJdbc().queryForObject("select id from age_range where organization_id = ? and name = 'Adulto'", UUID.class, t.orgId());
-        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, capacity, head_teacher_id, group_link) "
-                + "values (?, ?, ?, ?, ?, ?, ?, 30, ?, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality("Judô"), adult, head, link);
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, variation, capacity, head_teacher_id) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'GI', 30, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality("Judô"), adult, head);
         return id;
     }
 
@@ -81,7 +75,7 @@ class TrainingClassDetailIT extends OrganizationBase {
         UUID ana = teacher(t, "Ana", t.unitId());
         UUID beto = teacher(t, "Beto", t.unitId());
         UUID caio = teacher(t, "Caio", t.unitId());
-        UUID id = klass(t, t.unitId(), "Judô Adulto", ana, "https://chat.example.com/grupo");
+        UUID id = klass(t, t.unitId(), "Judô Adulto", ana);
         adminJdbc().update("insert into training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at) values (?, ?, 3, '19:00', '20:00'), (?, ?, 1, '18:00', '19:30')",
                 t.orgId(), id, t.orgId(), id);
         adminJdbc().update("insert into training_class_assistant (organization_id, class_id, teacher_id) values (?, ?, ?), (?, ?, ?)", t.orgId(), id, beto, t.orgId(), id, caio);
@@ -115,6 +109,8 @@ class TrainingClassDetailIT extends OrganizationBase {
         assertThat(next.get("date").asText()).isEqualTo(today.plusDays(5).toString());
         assertThat(next.get("startsAt").asText()).isEqualTo("19:00");
         assertThat(next.get("endsAt").asText()).isEqualTo("20:00");
+        assertThat(next.get("teacher").get("id").asText()).isEqualTo(head.toString());
+        assertThat(next.get("teacher").get("name").asText()).isEqualTo("Ana");
     }
 
     @Test
@@ -136,16 +132,19 @@ class TrainingClassDetailIT extends OrganizationBase {
         assertThat(d.get("head").get("name").asText()).isEqualTo("Ana");
         assertThat(d.get("assistants").findValuesAsText("name")).containsExactly("Beto", "Caio");
         assertThat(d.get("capacity").asInt()).isEqualTo(30);
+        assertThat(d.get("variation").asText()).as("#656").isEqualTo("GI");
         assertThat(d.get("activeStudents").asInt()).isZero();
         assertThat(d.get("overCapacity").asBoolean()).isFalse();
-        assertThat(d.get("groupLink").asText()).isEqualTo("https://chat.example.com/grupo");
+        assertThat(d.has("groupLink")).isFalse();
         assertThat(d.get("nextClass").isNull()).isTrue();
         assertThat(d.get("students")).isEmpty();
         assertThat(d.get("deactivation").get("allowed").asBoolean()).isTrue();
         assertThat(d.get("deactivation").get("blockingStudents").asInt()).isZero();
+        assertThat(d.get("deactivation").get("blockingList")).isEmpty();
+        assertThat(d.get("lastChange").isNull()).isTrue();
         assertThat(r.getContentAsString()).doesNotContainIgnoringCase("presen").doesNotContainIgnoringCase("attend").doesNotContainIgnoringCase("frequen");
-        UUID bare = klass(t, t.unitId(), "Sem grupo", teacher(t, "Dani", t.unitId()), null);
-        assertThat(body(get(bare, who(t, Role.COORDINATOR))).get("groupLink").isNull()).isTrue();
+        UUID bare = klass(t, t.unitId(), "Sem grupo", teacher(t, "Dani", t.unitId()));
+        assertThat(body(get(bare, who(t, Role.COORDINATOR))).has("groupLink")).isFalse();
     }
 
     @Test
@@ -153,8 +152,8 @@ class TrainingClassDetailIT extends OrganizationBase {
     void access() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
-        UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()), null);
-        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second), null);
+        UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()));
+        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second));
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(get(mine, admin).getStatus()).isEqualTo(200);
         assertThat(get(other, admin).getStatus()).isEqualTo(404);
@@ -181,17 +180,24 @@ class TrainingClassDetailIT extends OrganizationBase {
     @DisplayName("RN-TUR-04: CA3: aluno de turma principal tem primary verdadeiro e o de outro horário falso; os dois contam como ativos")
     void primaryMark() throws Exception {
         var t = tenant();
-        UUID id = klass(t, t.unitId(), "Judô", teacher(t, "Ana", t.unitId()), null);
+        UUID id = klass(t, t.unitId(), "Judô", teacher(t, "Ana", t.unitId()));
         UUID other = UUID.randomUUID();
         assertThat(TrainingClasses.isPrimary(id, id)).isTrue();
         assertThat(TrainingClasses.isPrimary(id, other)).isFalse();
-        var students = List.of(new TrainingClasses.Student(UUID.randomUUID(), "Principal", TrainingClasses.isPrimary(id, id)),
-                new TrainingClasses.Student(UUID.randomUUID(), "Outro horário", TrainingClasses.isPrimary(id, other)));
-        doReturn(students).when(classes).students(any());
+        var students = List.of(new TrainingClasses.Student(UUID.randomUUID(), "Principal", TrainingClasses.isPrimary(id, id), "Azul", "#1E40AF", null, 2),
+                new TrainingClasses.Student(UUID.randomUUID(), "Outro horário", TrainingClasses.isPrimary(id, other), null, null, null, 0));
+        doReturn(students).when(classes).students(any(), any());
         doReturn(students.size()).when(classes).activeStudents(any());
         var d = body(get(id, who(t, Role.COORDINATOR)));
         assertThat(d.get("activeStudents").asInt()).isEqualTo(2);
         assertThat(d.get("students").findValues("primary").stream().map(JsonNode::asBoolean)).containsExactly(true, false);
+        var first = d.get("students").get(0);
+        assertThat(first.get("belt").asText()).isEqualTo("Azul");
+        assertThat(first.get("beltColor").asText()).isEqualTo("#1E40AF");
+        assertThat(first.get("degree").asInt()).isEqualTo(2);
+        var second = d.get("students").get(1);
+        assertThat(second.get("belt").isNull()).isTrue();
+        assertThat(second.get("degree").asInt()).isZero();
     }
 
     @Test
@@ -204,6 +210,7 @@ class TrainingClassDetailIT extends OrganizationBase {
         assertThat(r.getStatus()).isEqualTo(200);
         assertThat(body(r).get("status").asText()).isEqualTo("INACTIVE");
         assertThat(body(r).get("deactivation").get("allowed").asBoolean()).isFalse();
+        assertThat(body(get(id, c)).get("lastChange").get("at").isTextual()).isTrue();
         var list = body(call(MockMvcRequestBuilders.get("/api/v1/classes?status=INACTIVE"), c).getResponse());
         assertThat(list.get("items")).hasSize(1);
         assertThat(list.get("items").get(0).get("id").asText()).isEqualTo(id.toString());
@@ -219,17 +226,22 @@ class TrainingClassDetailIT extends OrganizationBase {
     @DisplayName("CA5: com aluno principal (injetado) responde 409 HAS_PRIMARY_STUDENTS, nada muda e o painel não permite")
     void blocked() throws Exception {
         var t = tenant();
-        UUID id = klass(t, t.unitId(), "Judô", teacher(t, "Ana", t.unitId()), null);
+        UUID id = klass(t, t.unitId(), "Judô", teacher(t, "Ana", t.unitId()));
         doReturn(3).when(classes).primaryStudents(any());
+        doReturn(List.of(new TrainingClasses.Blocker(UUID.randomUUID(), "Davi Nogueira", "Jiu-Jitsu"), new TrainingClasses.Blocker(UUID.randomUUID(), "Nicolas Pereira", "Judô")))
+                .when(classes).primaryStudentList(any(), org.mockito.ArgumentMatchers.anyInt());
         var c = who(t, Role.COORDINATOR);
         var r = deactivate(id, c);
         assertThat(r.getStatus()).isEqualTo(409);
-        assertThat(r.getContentAsString()).contains("HAS_PRIMARY_STUDENTS").contains("3");
+        assertThat(r.getContentAsString()).contains("HAS_PRIMARY_STUDENTS").contains("3")
+                .contains("\"field\":\"student\"").contains("Davi Nogueira · Jiu-Jitsu").contains("Nicolas Pereira · Judô");
         assertThat(adminJdbc().queryForObject("select status from training_class where id = ?", String.class, id)).isEqualTo("ACTIVE");
         assertThat(audits(t)).isZero();
         var d = body(get(id, c)).get("deactivation");
         assertThat(d.get("allowed").asBoolean()).isFalse();
         assertThat(d.get("blockingStudents").asInt()).isEqualTo(3);
+        assertThat(d.get("blockingList").findValuesAsText("name")).containsExactly("Davi Nogueira", "Nicolas Pereira");
+        assertThat(d.get("blockingList").get(0).get("modality").asText()).isEqualTo("Jiu-Jitsu");
     }
 
     @Test
@@ -237,8 +249,8 @@ class TrainingClassDetailIT extends OrganizationBase {
     void deactivatePermissions() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
-        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second), null);
-        UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()), null);
+        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second));
+        UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()));
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(deactivate(other, admin).getStatus()).isEqualTo(404);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {

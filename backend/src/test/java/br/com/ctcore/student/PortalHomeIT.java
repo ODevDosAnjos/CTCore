@@ -8,21 +8,15 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 
 /** RF-POR-02, RN-POR-04, RN-POR-05, RN-POR-09, RN-INA-08, RN-POR-01: Início do portal (cobrança, aulas, avisos, faixa, cartões), com banco real. */
+@Import(PortalClock.class)
 class PortalHomeIT extends PortalTermBase {
-    @AfterEach
-    void cleanHome() {
-        for (String table : new String[] {"charge", "lesson", "student_graduation", "graduation_level", "announcement_read", "announcement_class", "announcement"}) {
-            adminJdbc().update("delete from " + table);
-        }
-    }
-
     private LocalDate today() {
-        return adminJdbc().queryForObject("select (now() at time zone 'America/Sao_Paulo')::date", LocalDate.class);
+        return PortalClock.today("America/Sao_Paulo");
     }
 
     private UUID author() {
@@ -174,6 +168,8 @@ class PortalHomeIT extends PortalTermBase {
         JsonNode view = home(a, parent, Role.GUARDIAN, "");
         assertThat(view.get("charges").get("items")).isEmpty();
         assertThat(view.get("familyOpenCents").asLong()).isZero();
+        assertThat(view.get("charges").get("payer").asBoolean()).isFalse();
+        assertThat(own.get("charges").get("payer").asBoolean()).isTrue();
         assertThat(view.get("students").get(0).get("openCents").asLong()).isZero();
 
         adminJdbc().update("delete from term_acceptance where student_id = ?", sx);
@@ -223,7 +219,12 @@ class PortalHomeIT extends PortalTermBase {
         assertThat(list.get(0).get("cancelReason").asText()).isEqualTo("Feriado");
         assertThat(list.get(1).get("changed").asBoolean()).isTrue();
         assertThat(list.get(2).get("changed").asBoolean()).isFalse();
-        assertThat(list.get(0).get("title").asText()).startsWith("T");
+        // issue 907: nome sem dias nem hora, com a variação, e o professor (RN-POR-06a).
+        String name = adminJdbc().queryForObject("select name from modality where id = ?", String.class, modality);
+        adminJdbc().update("update training_class set variation = 'ADVANCED', name = ? where id = ?", name + " · Avançado · Seg 19h", e.klass());
+        assertThat(home(t, acc, Role.STUDENT, "").get("lessons").get(0).get("title").asText()).isEqualTo(name + " · Avançado");
+        assertThat(list.get(0).get("teacherName").asText())
+                .isEqualTo(adminJdbc().queryForObject("select name from teacher where id = ?", String.class, e.teacher()));
         assertThat(list.get(0).get("modality").get("id").asText()).isEqualTo(modality.toString());
 
         adminJdbc().update("delete from lesson");
@@ -238,7 +239,7 @@ class PortalHomeIT extends PortalTermBase {
         adminJdbc().update("delete from lesson");
         adminJdbc().update("update unit set timezone = 'Pacific/Kiritimati' where id = ?", t.unitId());
         adminJdbc().update("insert into lesson (id, organization_id, unit_id, class_id, lesson_date, starts_at, ends_at, teacher_id) "
-                + "values (?, ?, ?, ?, (now() at time zone 'Pacific/Kiritimati')::date, '00:00', '00:01', ?)", UUID.randomUUID(), t.orgId(), t.unitId(), e.klass(), e.teacher());
+                + "values (?, ?, ?, ?, ?, '00:00', '00:01', ?)", UUID.randomUUID(), t.orgId(), t.unitId(), e.klass(), PortalClock.today("Pacific/Kiritimati"), e.teacher());
         assertThat(home(t, acc, Role.STUDENT, "").get("lessons")).isEmpty();
     }
 
@@ -284,7 +285,7 @@ class PortalHomeIT extends PortalTermBase {
 
     private void graduation(Tenant t, UUID student, UUID modality, UUID level, int degree, boolean origin, String createdAgo, String achieved) {
         adminJdbc().update("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, has_proof, registered_by_account_id, created_at) "
-                + "values (?, ?, ?, ?, ?, ?, ?::date, ?, false, ?, now() - ?::interval)", UUID.randomUUID(), t.orgId(), student, modality, level, degree, achieved, origin, author(), createdAgo);
+                + "values (?, ?, ?, ?, ?, ?, ?::date, ?, false, ?, ?::timestamptz - ?::interval)", UUID.randomUUID(), t.orgId(), student, modality, level, degree, achieved, origin, author(), PortalClock.stamp(), createdAgo);
     }
 
     private UUID level(Tenant t, UUID modality, int position, String name) {
@@ -319,8 +320,17 @@ class PortalHomeIT extends PortalTermBase {
         assertThat(judoBelt.get("levelName").asText()).isEqualTo("Amarela");
         assertThat(judoBelt.get("isNew").asBoolean()).isFalse();
 
-        adminJdbc().update("update student_graduation set created_at = now() - interval '20 days' where level_id = ?", blue);
+        // RN-GRA-10 (issue 106): registro sem aviso mostra a faixa, sem "Nova".
+        adminJdbc().update("update student_graduation set notify = false where level_id = ?", blue);
+        assertThat(home(t, acc, Role.STUDENT, "").get("belts").toString()).contains("Azul").doesNotContain("\"isNew\":true");
+        adminJdbc().update("update student_graduation set notify = true where level_id = ?", blue);
+
+        adminJdbc().update("update student_graduation set created_at = ?::timestamptz - interval '20 days' where level_id = ?", PortalClock.stamp(), blue);
         assertThat(home(t, acc, Role.STUDENT, "").get("belts").toString()).contains("\"isNew\":false").doesNotContain("\"isNew\":true");
+
+        // RN-GRA-12 (issue 108): o registro corrigido sai da faixa e do "Nova".
+        adminJdbc().update("update student_graduation set corrected = true where level_id = ?", blue);
+        assertThat(home(t, acc, Role.STUDENT, "").get("belts").toString()).contains("Branca").doesNotContain("Azul");
 
         String all = get(portal(t, acc, Role.STUDENT), "/home").getContentAsString().toLowerCase();
         assertThat(all).doesNotContain("attendance", "frequency", "presen", "progress");

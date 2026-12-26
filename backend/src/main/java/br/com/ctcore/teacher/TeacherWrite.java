@@ -13,8 +13,11 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.organization.LogoImage;
 import br.com.ctcore.organization.NewUnit;
+import br.com.ctcore.payable.TeacherPay;
 import br.com.ctcore.storage.FileStorage;
+import br.com.ctcore.student.PersonalData;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -42,7 +45,8 @@ public class TeacherWrite {
     public record ModalityInput(UUID modalityId, UUID levelId, Integer degree) {}
 
     public record Input(String name, String email, String phone, String bio, Boolean directoryConsent, Boolean consentDeclaredByManagement,
-            List<UUID> unitIds, List<ModalityInput> modalities) {}
+            List<UUID> unitIds, List<ModalityInput> modalities, String cpf, String postalCode, String street, String number, String complement,
+            String district, String city, String state, TeacherPay.Remuneration remuneration) {}
 
     public record Level(UUID id, String name, int maxDegree) {}
 
@@ -51,21 +55,23 @@ public class TeacherWrite {
     public record Options(List<Option> modalities) {}
 
     private record Clean(String name, String email, String phone, String bio, boolean consent, boolean declared, Set<UUID> unitIds,
-            List<ModalityInput> modalities) {}
+            List<ModalityInput> modalities, String cpf, PersonalData.Address address) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final Teachers teachers;
     private final AuditService audit;
     private final FileStorage storage;
+    private final TeacherPay pay;
 
     public TeacherWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, AuditService audit,
-            FileStorage storage) {
+            FileStorage storage, TeacherPay pay) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.teachers = teachers;
         this.audit = audit;
         this.storage = storage;
+        this.pay = pay;
     }
 
     private static AuditActor actor(AccountPrincipal who) {
@@ -101,28 +107,56 @@ public class TeacherWrite {
             if (m == null || m.modalityId() == null) throw new ApiValidationException("modalities", "modalidade obrigatória");
             if (!seen.add(m.modalityId())) throw new ApiValidationException("modalities", "modalidade repetida");
         }
+        String cpf = PersonalData.cpf("cpf", in.cpf());
+        PersonalData.Address address = PersonalData.optionalAddress(in.postalCode(), in.street(), in.number(), in.complement(), in.district(),
+                in.city(), in.state());
         return new Clean(name, NewUnit.email("email", blank(in.email())), NewUnit.phone("phone", in.phone()), bio, consent, declared,
-                units, modalities);
+                units, modalities, cpf, address);
+    }
+
+    /** RN-PRO-10: só o Coordenador envia a remuneração. */
+    private static void requirePayAccess(AccountPrincipal who, Input in) {
+        if (in.remuneration() != null && who.role() != Role.COORDINATOR) throw new AccessDeniedException("Remuneration is for the coordinator");
+    }
+
+    /** Parâmetros de CPF e endereço (nulos quando não informados). */
+    private static Map<String, Object> personal(Clean c) {
+        PersonalData.Address a = c.address();
+        Map<String, Object> m = new HashMap<>();
+        m.put("cpf", c.cpf());
+        m.put("postal", a == null ? null : a.postalCode());
+        m.put("street", a == null ? null : a.street());
+        m.put("number", a == null ? null : a.number());
+        m.put("complement", a == null ? null : a.complement());
+        m.put("district", a == null ? null : a.district());
+        m.put("city", a == null ? null : a.city());
+        m.put("state", a == null ? null : a.state());
+        return m;
     }
 
     public Teachers.Detail create(AccountPrincipal who, Input input, String ip) {
         teachers.requireAccess(who);
         Clean c = clean(input);
+        requirePayAccess(who, input);
         return transactions.execute(() -> {
             checkUnits(who, c.unitIds());
             List<ModalityInput> modalities = checkModalities(who, c.modalities());
             UUID id = UUID.randomUUID();
             jdbc.sql("insert into teacher (id, organization_id, name, name_key, email, phone, bio, directory_consent, "
-                    + "consent_declared_by_management) values (:id, :org, :name, :key, :email, :phone, :bio, :consent, :declared)")
+                    + "consent_declared_by_management, cpf, postal_code, street, number, complement, district, city, state) values (:id, :org, "
+                    + ":name, :key, :email, :phone, :bio, :consent, :declared, :cpf, :postal, :street, :number, :complement, :district, :city, :state)")
                     .param("id", id).param("org", who.organizationId()).param("name", c.name()).param("key", Modalities.normalize(c.name()))
                     .param("email", c.email()).param("phone", c.phone()).param("bio", c.bio()).param("consent", c.consent())
-                    .param("declared", c.declared()).update();
+                    .param("declared", c.declared()).params(personal(c)).update();
             replaceUnits(who, id, c.unitIds());
             replaceModalities(who, id, modalities);
             Map<String, Object> after = fields(c.name(), c.bio(), c.consent(), c.declared(), c.unitIds(), modalities);
             if (c.email() != null) after.put("email", "informado");
             if (c.phone() != null) after.put("phone", "informado");
+            if (c.cpf() != null) after.put("cpf", "informado");
+            if (c.address() != null) after.put("address", "informado");
             audit.record(new AuditEntry(actor(who), "teacher.created", "teacher", id.toString(), null, null, after, null, ip));
+            if (input.remuneration() != null) pay.save(who, id, input.remuneration(), ip);
             return teachers.detail(who, id);
         });
     }
@@ -130,6 +164,7 @@ public class TeacherWrite {
     public Teachers.Detail update(AccountPrincipal who, UUID id, Input input, String ip) {
         teachers.requireAccess(who);
         Clean c = clean(input);
+        requirePayAccess(who, input);
         return transactions.execute(() -> {
             Teachers.Basic old = teachers.find(who, id);
             Set<UUID> current = unitIds(who, id);
@@ -139,16 +174,25 @@ public class TeacherWrite {
             refuseDroppedModalities(id, previous, modalities);
             Map<String, Object> before = fields(old.name(), old.bio(), old.consent(), old.declared(), current, previous);
             jdbc.sql("update teacher set name = :name, name_key = :key, email = :email, phone = :phone, bio = :bio, "
-                    + "directory_consent = :consent, consent_declared_by_management = :declared where organization_id = :org and id = :id")
+                    + "directory_consent = :consent, consent_declared_by_management = :declared, cpf = :cpf, postal_code = :postal, street = :street, "
+                    + "number = :number, complement = :complement, district = :district, city = :city, state = :state "
+                    + "where organization_id = :org and id = :id")
                     .param("name", c.name()).param("key", Modalities.normalize(c.name())).param("email", c.email()).param("phone", c.phone())
                     .param("bio", c.bio()).param("consent", c.consent()).param("declared", c.declared()).param("org", who.organizationId())
-                    .param("id", id).update();
+                    .param("id", id).params(personal(c)).update();
             replaceUnits(who, id, c.unitIds());
             replaceModalities(who, id, modalities);
             Map<String, Object> after = fields(c.name(), c.bio(), c.consent(), c.declared(), unitIds(who, id), modalities);
             if (!Objects.equals(old.email(), c.email())) after.put("email", "alterado");
             if (!Objects.equals(old.phone(), c.phone())) after.put("phone", "alterado");
+            if (!Objects.equals(old.cpf(), c.cpf())) after.put("cpf", "alterado");
+            if (!Objects.equals(old.address(), c.address())) after.put("address", "alterado");
             audit.record(new AuditEntry(actor(who), "teacher.updated", "teacher", id.toString(), null, before, after, null, ip));
+            if (input.remuneration() != null) pay.save(who, id, input.remuneration(), ip);
+            else {
+                UUID paying = pay.payingUnit(who.organizationId(), id);
+                if (paying != null && !unitIds(who, id).contains(paying)) pay.stop(who, id, ip);
+            }
             return teachers.detail(who, id);
         });
     }
@@ -311,7 +355,7 @@ public class TeacherWrite {
                 .query((rs, n) -> new ModalityInput(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getInt(3))).list();
     }
 
-    // Sem e-mail nem telefone: esses dois entram só como "informado" ou "alterado".
+    // Sem e-mail, telefone, CPF nem endereço: esses entram só como "informado" ou "alterado".
     private static Map<String, Object> fields(String name, String bio, boolean consent, boolean declared, Set<UUID> units,
             List<ModalityInput> modalities) {
         Map<String, Object> m = new LinkedHashMap<>();

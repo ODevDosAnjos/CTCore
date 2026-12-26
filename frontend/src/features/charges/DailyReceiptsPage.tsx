@@ -1,146 +1,228 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Button } from "@/components/ui/button";
-import { ManagementLayout } from "@/features/permissions/ManagementLayout";
+import { Select } from "@/components/ui/field";
+import { PageHeader } from "@/components/ui/page-header";
+import { PeriodFilter, todayInUnit } from "@/components/query/PeriodFilter";
+import { TotalsCards } from "@/components/query/TotalsCards";
+import { useBelowSm } from "@/components/query/useBelowSm";
+import { useQueryParams } from "@/components/query/useQueryParams";
+import { SupportLink } from "@/features/auth/SupportContact";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
-import { formatCurrency, formatTime } from "@/lib/format";
-import { todayIso } from "./ChangeDueDialog";
+import { formatCurrency, formatDate } from "@/lib/format";
+import { keyOf, longDate, methodRows, onlyMethod, registrarRows, type MethodRow, type RegistrarRow } from "./receiptRows";
 import type { DailyReceipts } from "./types";
 import { useDailyReceipts } from "./useDailyReceipts";
 
-const field = "min-h-11 rounded-md border bg-background px-2 font-normal";
-const cell = "px-3 py-2 text-left align-top";
+const cell = "px-3 py-3 text-left align-middle";
+const num = `${cell} text-right tabular-nums`;
 
-function Table({ title, head, children }: { title: string; head: string[]; children: ReactNode }) {
+const TOTAL_KEY = "total";
+
+type Col = { label: string; numeric?: boolean };
+
+// Tabela no desktop; no celular, um cartão por linha com as mesmas informações (D10).
+function Block<R>({ title, cols, rows, total, narrow, cells, name }: { title: string; cols: Col[]; rows: R[]; total?: ReactNode[]; narrow: boolean; cells: (r: R) => ReactNode[]; name: (r: R) => string }) {
+  const card = (values: ReactNode[], key: string, strong?: boolean) => (
+    <li key={key} className={strong ? "rounded-md bg-surface-soft p-3 text-sm font-semibold" : "rounded-md border p-3 text-sm"}>
+      <p className="font-medium">{values[0]}</p>
+      <dl className="mt-1 flex flex-col gap-0.5">
+        {cols.slice(1).map((c, i) => (
+          <div key={c.label} className="flex justify-between gap-3">
+            <dt className="font-normal text-muted-foreground">{c.label}</dt>
+            <dd className="tabular-nums">{values[i + 1]}</dd>
+          </div>
+        ))}
+      </dl>
+    </li>
+  );
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="overflow-x-auto rounded-md border">
-        <table className="w-full min-w-[28rem] text-sm">
-          <thead className="bg-muted/50">
+    <section className="flex flex-col gap-3">
+      <h2 className="font-heading text-2xl font-semibold uppercase">{title}</h2>
+      {narrow ? (
+        <ul className="flex flex-col gap-2">
+          {rows.map((r) => card(cells(r), name(r)))}
+          {total && card(total, TOTAL_KEY, true)}
+        </ul>
+      ) : (
+        <table className="w-full overflow-hidden rounded-card border bg-card text-sm">
+          <thead className="bg-surface-soft text-xs text-muted-foreground">
             <tr>
-              {head.map((h) => (
-                <th key={h} scope="col" className={`${cell} font-medium`}>
-                  {h}
+              {cols.map((c) => (
+                <th key={c.label} scope="col" className={`${c.numeric ? "text-right" : "text-left"} px-3 py-3 font-semibold`}>
+                  {c.label}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y">{children}</tbody>
+          <tbody className="divide-y">
+            {rows.map((r) => (
+              <tr key={name(r)}>
+                {cells(r).map((v, i) => (
+                  <td key={cols[i].label} className={cols[i].numeric ? num : cell}>
+                    {v}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          {total && (
+            <tfoot>
+              <tr className="border-t bg-surface-soft font-semibold">
+                {total.map((v, i) => (
+                  <td key={cols[i].label} className={cols[i].numeric ? num : cell}>
+                    {v}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </table>
-      </div>
+      )}
     </section>
   );
 }
 
 function Summary({ data }: { data: DailyReceipts }) {
   const { t } = useTranslation();
-  const method = (m: string) => t(`payments.method.${m}`);
-  const who = (p: { name: string } | null) => (p ? p.name : t("charges.daily.online"));
-  const c = (k: string) => t(`charges.daily.columns.${k}`);
+  const narrow = useBelowSm();
+  const { rows, total } = methodRows(data.byMethod);
   return (
-    <>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-md border p-3">
-          <dt className="text-sm text-muted-foreground">{t("charges.daily.total")}</dt>
-          <dd className="text-xl font-semibold">{formatCurrency(data.totalCents)}</dd>
-        </div>
-        <div className="rounded-md border p-3">
-          <dt className="text-sm text-muted-foreground">{t("charges.daily.count")}</dt>
-          <dd className="text-xl font-semibold">{data.count}</dd>
-        </div>
-      </dl>
-      <Table title={t("charges.daily.byMethod")} head={[c("method"), c("count"), c("total")]}>
-        {data.byMethod.map((m) => (
-          <tr key={m.method}>
-            <td className={cell}>{method(m.method)}</td>
-            <td className={cell}>{m.count}</td>
-            <td className={cell}>{formatCurrency(m.totalCents)}</td>
-          </tr>
-        ))}
-      </Table>
-      <Table title={t("charges.daily.byRegistrar")} head={[c("registrar"), c("count"), c("total")]}>
-        {data.byRegistrar.map((r) => (
-          <tr key={r.registeredBy?.id ?? "online"}>
-            <td className={cell}>{who(r.registeredBy)}</td>
-            <td className={cell}>{r.count}</td>
-            <td className={cell}>{formatCurrency(r.totalCents)}</td>
-          </tr>
-        ))}
-      </Table>
-      <Table title={t("charges.daily.list")} head={[c("time"), c("student"), c("reference"), c("method"), c("registrar"), c("amount"), c("receipt")]}>
-        {data.payments.map((p) => (
-          <tr key={p.id}>
-            <td className={cell}>{formatTime(p.paidAt)}</td>
-            <td className={cell}>{p.student.name}</td>
-            <td className={cell}>{p.reference}</td>
-            <td className={cell}>{method(p.method)}</td>
-            <td className={cell}>{who(p.registeredBy)}</td>
-            <td className={cell}>{formatCurrency(p.amountCents)}</td>
-            <td className={cell}>{p.receiptNumber}</td>
-          </tr>
-        ))}
-      </Table>
-    </>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Block<MethodRow>
+        title={t("charges.daily.byMethod")}
+        cols={[{ label: t("charges.daily.columns.method") }, { label: t("charges.daily.columns.count"), numeric: true }, { label: t("charges.daily.columns.amount"), numeric: true }]}
+        rows={rows}
+        narrow={narrow}
+        name={(r) => r.key}
+        cells={(r) => [t(`charges.daily.method.${r.key}`), r.count, formatCurrency(r.totalCents)]}
+        total={[t("charges.daily.totalRow"), total.count, formatCurrency(total.totalCents)]}
+      />
+      <Block<RegistrarRow>
+        title={t("charges.daily.byRegistrar")}
+        cols={[{ label: t("charges.daily.columns.registrar") }, { label: t("charges.daily.columns.count"), numeric: true }, { label: t("charges.daily.columns.amount"), numeric: true }]}
+        rows={registrarRows(data.byRegistrar)}
+        narrow={narrow}
+        name={(r) => r.id ?? "portal"}
+        cells={(r) => [r.name ?? t("format.system"), r.count, r.count === 0 ? "—" : formatCurrency(r.totalCents)]}
+      />
+    </div>
+  );
+}
+
+type Bounds = { since: string; today: string };
+const MAX_DAYS = 366;
+// Cores da barra de composição por meio; a legenda diz o nome, a cor só separa.
+const TONES = ["info", "ok", "warn", "muted"] as const;
+const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000;
+
+// RNF-27: o que no endereço não é uma data de verdade (AAAA-MM-DD) vale como ausente.
+const dayOrNone = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s) ? s : "");
+
+// R8: período fora do que o servidor aceita não vira pedido; a tela mostra o aviso.
+const outside = (from: string, to: string, b?: Bounds) => !!b && (from > b.today || to > b.today || from < b.since || daysBetween(from, to) >= MAX_DAYS);
+
+function Cards({ data, meio, onPick }: { data: DailyReceipts; meio: string; onPick: (key: string) => void }) {
+  const { t } = useTranslation();
+  const { rows } = methodRows(data.byMethod);
+  const count = (n: number) => t("charges.daily.cards.count", { count: n });
+  return (
+    <TotalsCards
+      cards={[
+        {
+          id: "total",
+          label: t("charges.daily.cards.total"),
+          value: formatCurrency(data.totalCents),
+          hint: count(data.count),
+          composition: rows.map((r, i) => ({ label: t(`charges.daily.method.${r.key}`), valueText: formatCurrency(r.totalCents), cents: r.totalCents, tone: TONES[i % TONES.length] })),
+        },
+        ...rows.map((r) => ({ id: r.key, label: t(`charges.daily.method.${r.key}`), value: formatCurrency(r.totalCents), hint: count(r.count), active: meio === r.key, onClick: () => onPick(r.key) })),
+      ]}
+    />
   );
 }
 
 function Content() {
   const { t } = useTranslation();
   const scope = useUnitScope();
-  const [date, setDate] = useState(todayIso);
+  const { get, set } = useQueryParams();
   const [picked, setPicked] = useState("");
+  const [bounds, setBounds] = useState<Bounds>();
   // Com "todas as unidades" a rota não tem o que consultar; a pessoa escolhe uma da lista ao alcance.
   const all = scope.selected === ALL;
   const unitId = all ? picked || null : scope.selected;
-  const { status, data, reload } = useDailyReceipts(unitId, date || todayIso());
+  // R8: sem datas no endereço vale Hoje; o servidor responde com o hoje da unidade e os limites do calendário.
+  const today = bounds?.today ?? todayInUnit();
+  const asked = { from: dayOrNone(get("from")), to: dayOrNone(get("to")) };
+  const from = asked.from || asked.to || today;
+  const to = asked.to || from;
+  const meio = get("meio");
+  const refused = to < from || outside(from, to, bounds);
+  const { status, data, reload } = useDailyReceipts(unitId, asked.from, asked.to, !refused);
+  // Os limites ficam os da última resposta, para o filtro não perder o calendário enquanto o próximo período carrega.
+  if (data && (data.since !== bounds?.since || data.today !== bounds?.today)) setBounds({ since: data.since, today: data.today });
 
+  const shown = data && meio && data.byMethod.some((m) => keyOf(m.method) === meio) ? onlyMethod(data, meio) : data;
   let body;
-  if (!unitId) body = <EmptyState title={t("charges.daily.pickUnit")} text={t("charges.daily.pickUnitText")} />;
-  else if (status === "loading" || status === "idle") body = <LoadingState />;
-  else if (status === "forbidden") body = <ForbiddenState />;
-  else if (status === "error" || status === "notFound" || !data) body = <ErrorState onRetry={reload} />;
-  else if (data.count === 0) body = <EmptyState title={t("charges.daily.empty")} />;
-  else body = <Summary data={data} />;
+  // Sem as unidades ao alcance não há o que escolher (issue 1096).
+  if (scope.status === "loading") body = <LoadingState variant="card" />;
+  else if (scope.status === "forbidden") body = <ForbiddenState variant="card" />;
+  else if (scope.status === "error") body = <ErrorState variant="card" onRetry={scope.retry} secondary={<SupportLink />} />;
+  else if (!unitId) body = <EmptyState variant="card" title={t("charges.daily.pickUnit")} text={t("charges.daily.pickUnitText")} />;
+  else if (refused) body = null;
+  else if (status === "loading" || status === "idle") body = <LoadingState variant="card" />;
+  else if (status === "forbidden") body = <ForbiddenState variant="card" />;
+  else if (status === "error" || status === "notFound" || !data || !shown) body = <ErrorState variant="card" onRetry={reload} secondary={<SupportLink />} />;
+  else if (data.count === 0) body = <EmptyState variant="card" title={t("charges.daily.empty")} text={t("charges.daily.emptyText")} />;
+  else
+    body = (
+      <>
+        <Cards data={data} meio={meio} onPick={(key) => set({ meio: meio === key ? "" : key })} />
+        <Summary data={shown} />
+      </>
+    );
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("charges.daily.title")}</h1>
-      <p className="text-muted-foreground">{t("charges.daily.intro")}</p>
-      <div className="flex flex-wrap items-end gap-3">
-        {all && (
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            {t("charges.daily.unit")}
-            <select className={field} value={picked} onChange={(e) => setPicked(e.target.value)}>
-              <option value="">{t("charges.daily.chooseUnit")}</option>
-              {scope.units.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+      <PageHeader title={t("charges.daily.title")} subtitle={from === to ? t("charges.daily.subtitle", { date: longDate(from) }) : t("charges.daily.subtitleRange", { from: formatDate(from), to: formatDate(to) })} />
+      {all && (
         <label className="flex flex-col gap-1 text-sm font-medium">
-          {t("charges.daily.date")}
-          <input type="date" className={field} max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
+          {t("charges.daily.unit")}
+          <Select
+            className="w-auto"
+            value={picked}
+            onChange={(e) => {
+              setPicked(e.target.value);
+              setBounds(undefined);
+              set({ from: "", to: "", meio: "" });
+            }}
+          >
+            <option value="">{t("charges.daily.chooseUnit")}</option>
+            {scope.units.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </Select>
         </label>
-        <Button asChild variant="outline" className="min-h-11">
-          <Link to="/cobrancas">{t("charges.daily.back")}</Link>
-        </Button>
-      </div>
+      )}
+      {unitId && (
+        <>
+          <PeriodFilter from={from} to={to} onChange={(f, e) => set({ from: f, to: e, meio: "" })} />
+          {outside(from, to, bounds) && to >= from && (
+            <p role="alert" className="text-sm text-danger-foreground">
+              {t("charges.daily.outOfRange", { since: formatDate(bounds!.since) })}
+            </p>
+          )}
+        </>
+      )}
       {body}
     </div>
   );
 }
 
-// RF-COB-08: recebimentos do dia da unidade, sem caixa (RN-COB-12); a barreira de dados é o servidor.
+// RF-COB-08: recebimentos da unidade no período, sem caixa (RN-COB-12); a barreira de dados é o servidor.
 export function DailyReceiptsPage() {
-  return (
-    <ManagementLayout activeId="collections">
-      <Content />
-    </ManagementLayout>
-  );
+  // Trocar de unidade na barra recomeça do hoje dela, com os limites dela.
+  return <Content key={useUnitScope().selected} />;
 }

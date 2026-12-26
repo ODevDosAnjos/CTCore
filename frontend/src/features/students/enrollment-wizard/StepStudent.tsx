@@ -1,241 +1,415 @@
-import { useState } from "react";
+import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
+import { ArrowRight, Check, Loader2, UserPlus } from "lucide-react";
 import { CpfField, PhoneField } from "@/components/fields/fields";
 import { isValidCpf, isValidPhone, onlyDigits } from "@/components/fields/masks";
-import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { useFormErrors } from "@/components/fields/useFormErrors";
+import { STATES } from "@/components/fields/states";
+import { AddressFields, type AddressLabels } from "@/components/forms/AddressFields";
+import { FormBlock, OptionalBlock } from "@/components/forms/FormPage";
+import { ErrorState, ForbiddenState } from "@/components/states";
+import { Avatar } from "@/components/ui/avatar";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
+import { Field } from "@/components/ui/field";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
-import { PickSelect } from "../ModalityPickers";
 import { useResource } from "../useStudentRecord";
-import type { StudentInput, StudentRef } from "../types";
-import { createStudent, lookupByCpf } from "./api";
-import type { WizardStudent } from "./types";
+import type { StudentRef } from "../types";
+import { getDraft, lookupByCpf, type GuardianFound } from "./api";
+import { ageOf } from "./enrollmentFormat";
+import { FooterBar } from "./FooterBar";
+import { GuardianCard } from "./GuardianCard";
+import { isMinorOn } from "./request";
+import { newGuardian, type EnrollmentDraft, type StudentDraft, type WizardStudent } from "./types";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const STATES = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
 
-const isAdult = (birth: string) => {
-  const limit = new Date(`${birth}T00:00:00`);
-  limit.setFullYear(limit.getFullYear() + 18);
-  return limit.getTime() <= Date.now();
-};
+type CpfState = "idle" | "checking" | "found" | "new";
+type AgeRange = { id: string; name: string; minAge: number; maxAge: number | null };
+/** Quem o CPF achou: um aluno ou uma matrícula em andamento de quem ainda não é aluno. */
+type Card = { kind: "student"; student: WizardStudent } | { kind: "pending"; draft: EnrollmentDraft };
 
-function Avatar({ name, photoUrl }: { name: string; photoUrl: string | null }) {
-  return photoUrl ? (
-    <img src={photoUrl} alt="" className="size-12 shrink-0 rounded-full object-cover" />
-  ) : (
-    <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted font-semibold">
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
+/** Recusa do servidor na conclusão que volta a esta etapa. */
+export interface StudentProblem {
+  fields?: Record<string, string>;
+  possible?: StudentRef;
+  existing?: WizardStudent;
 }
 
-type Phase = { kind: "search" } | { kind: "found"; student: WizardStudent } | { kind: "new" };
-
-// Etapa 1 (RF-MAT-01, RN-ALU-06, RN-MAT-19): busca por CPF; o aluno existente aparece só com nome e foto; o novo é cadastrado pelo POST /students (#54).
-export function StepStudent({ onConfirm }: { onConfirm: (s: WizardStudent) => void }) {
+// Etapa 1 (RF-MAT-01, RN-ALU-06, RN-MAT-19, 24): o CPF é conferido sozinho ao completar 11 dígitos válidos. Aluno que já existe e matrícula em
+// andamento aparecem num cartão, sem o resto da tela; quem é novo preenche blocos que se revelam um a um (R11). Nada é gravado como aluno aqui.
+export function StepStudent({
+  draft,
+  onDraft,
+  found,
+  problem,
+  onCpfChange,
+  onClear,
+  onConfirm,
+  onResume,
+  onRestart,
+  onContinue,
+  onCancel,
+  now = () => new Date(),
+}: {
+  draft: StudentDraft;
+  onDraft: Dispatch<SetStateAction<StudentDraft>>;
+  /** Aluno já confirmado (voltou de Modalidades ou veio da recusa): abre com o cartão dele. */
+  found?: WizardStudent;
+  problem?: StudentProblem;
+  /** O CPF mudou: o assistente esquece o aluno e a permissão de gravar o rascunho. */
+  onCpfChange?: () => void;
+  /** CPF sem aluno nem matrícula em andamento (ou "Começar de novo" feito): o rascunho pode ser gravado. */
+  onClear?: (cpf: string) => void;
+  onConfirm: (s: WizardStudent) => void;
+  /** "Continuar matrícula": de um aluno (`s`) ou de quem ainda não é (`pending`). */
+  onResume: (s: WizardStudent | undefined, pending: EnrollmentDraft | undefined) => void | Promise<void>;
+  onRestart: (s: WizardStudent | undefined, cpf: string) => void | Promise<void>;
+  onContinue: (confirmDuplicate: boolean) => void;
+  onCancel: () => void;
+  now?: () => Date;
+}) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.student.";
-  const [cpf, setCpf] = useState("");
-  const [phase, setPhase] = useState<Phase>({ kind: "search" });
+  const f = `${k}form.`;
+  const ranges = useResource<{ items: AgeRange[] }>("/age-ranges");
+  const [card, setCard] = useState<Card | undefined>(found ? { kind: "student", student: found } : undefined);
+  const [searched, setSearched] = useState(draft.cpf);
+  const [cpfState, setCpfState] = useState<CpfState>(draft.cpf && isValidCpf(draft.cpf) ? "new" : "idle");
+  const latest = useRef(draft.cpf); // só a resposta do CPF atual vale
+  const working = useRef(false); // duplo clique não repete a ação (R12)
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<"error" | "forbidden" | null>(null);
+  const [dismissed, setDismissed] = useState<Record<string, string>>({});
+  const [emailLeft, setEmailLeft] = useState(false);
+  const [known, setKnown] = useState<Record<string, GuardianFound | undefined>>({});
 
-  async function search() {
-    if (busy || !isValidCpf(cpf)) return;
-    setBusy(true);
-    setFailure(null);
-    try {
-      const found = await lookupByCpf(cpf);
-      setPhase({ kind: "found", student: { id: found.id, name: found.name, photoUrl: found.photoUrl, enrollmentStatus: found.enrollmentStatus } });
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) setPhase({ kind: "new" });
-      else setFailure(e instanceof ApiError && e.status === 403 ? "forbidden" : "error");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const set = <K extends keyof StudentDraft>(key: K) => (v: StudentDraft[K]) => {
+    onDraft((p) => ({ ...p, [key]: v }));
+    setDismissed((d) => (problem?.fields?.[key] ? { ...d, [key]: problem.fields[key] } : d));
+  };
+  const future = Boolean(draft.birthDate) && new Date(`${draft.birthDate}T00:00:00`).getTime() > now().getTime();
+  const minor = Boolean(draft.birthDate) && !future && isMinorOn(draft.birthDate, now());
+  const age = draft.birthDate && !future ? ageOf(draft.birthDate, now()) : undefined;
+  const range = age === undefined ? undefined : ranges.data?.items.find((r) => age >= r.minAge && (r.maxAge === null || age <= r.maxAge));
+  const missingGuardian = minor && !draft.guardians.some((g) => g.name.trim());
+  const required = t(`${f}required`);
 
-  if (failure === "forbidden") return <ForbiddenState />;
-  if (failure === "error") return <ErrorState onRetry={() => void search()} />;
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">{t(`${k}intro`)}</p>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-0 flex-1 basis-48">
-          <CpfField
-            label={t(`${k}cpf`)}
-            onChange={(v) => {
-              setCpf(v);
-              setPhase({ kind: "search" });
-            }}
-          />
-        </div>
-        <Button type="button" className="min-h-11" disabled={busy || !isValidCpf(cpf)} onClick={() => void search()}>
-          {t(`${k}search`)}
-        </Button>
-      </div>
-      {busy && <LoadingState />}
-      {phase.kind === "found" && (
-        <section aria-label={t(`${k}foundTitle`)} className="flex flex-col gap-2 rounded-md border p-3">
-          <div className="flex items-center gap-3">
-            <Avatar name={phase.student.name} photoUrl={phase.student.photoUrl} />
-            <div className="min-w-0">
-              <p className="break-words font-medium">{phase.student.name}</p>
-              <p className="text-sm text-muted-foreground">{t(`${k}status.${phase.student.enrollmentStatus}`)}</p>
-            </div>
-          </div>
-          <Button type="button" className="min-h-11 self-start" onClick={() => onConfirm(phase.student)}>
-            {t(`${k}confirm`)}
-          </Button>
-        </section>
-      )}
-      {phase.kind === "new" && (
-        <NewStudentForm
-          cpf={cpf}
-          onCreated={(s) => onConfirm({ id: s.id, name: s.name, photoUrl: s.photoUrl, enrollmentStatus: "NONE" })}
-          onExisting={(ref) => setPhase({ kind: "found", student: { ...ref, enrollmentStatus: "NONE" } })}
-        />
-      )}
-    </div>
-  );
-}
+  const setGuardian = (i: number, patch: Partial<StudentDraft["guardians"][number]>) =>
+    onDraft((p) => ({ ...p, guardians: p.guardians.map((g, j) => (j === i ? { ...g, ...patch } : g)) }));
+  const makeFinancial = (i: number) => onDraft((p) => ({ ...p, guardians: p.guardians.map((g, j) => ({ ...g, financial: j === i })) }));
 
-function NewStudentForm({ cpf, onCreated, onExisting }: { cpf: string; onCreated: (s: { id: string; name: string; photoUrl: string | null }) => void; onExisting: (ref: StudentRef) => void }) {
-  const { t } = useTranslation();
-  const k = "enrollmentWizard.student.form.";
-  const units = useResource<{ units: { id: string; name: string }[] }>("/units/reachable");
-  const [f, setF] = useState({ name: "", birthDate: "", email: "", phone: "", unitId: "", postalCode: "", street: "", number: "", district: "", city: "", state: "" });
-  const [g, setG] = useState({ name: "", cpf: "", email: "", phone: "" });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [possible, setPossible] = useState<StudentRef>();
-  const [busy, setBusy] = useState(false);
-  const [formError, setFormError] = useState<string>();
-  const set = (key: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [key]: v }));
-  const setGuardian = (key: keyof typeof g) => (v: string) => setG((p) => ({ ...p, [key]: v }));
-  const minor = Boolean(f.birthDate) && !isAdult(f.birthDate);
-  const required = t(`${k}required`);
-
-  function validate() {
+  // Regras de cada bloco: o seguinte só aparece quando o anterior passa.
+  function dataErrors() {
     const e: Record<string, string> = {};
-    if (f.name.trim().length < 2) e.name = required;
-    if (!f.birthDate) e.birthDate = required;
-    if (!f.unitId) e.unitId = required;
-    if (f.birthDate && !minor) {
-      if (!f.email.trim() || !EMAIL.test(f.email.trim())) e.email = t(`${k}emailInvalid`);
-      if (!isValidPhone(f.phone)) e.phone = t(`${k}phoneInvalid`);
-    }
-    if (onlyDigits(f.postalCode).length !== 8) e.postalCode = t(`${k}postalCodeInvalid`);
-    for (const key of ["street", "number", "district", "city"] as const) if (!f[key].trim()) e[key] = required;
-    if (!STATES.includes(f.state)) e.state = required;
-    if (minor) {
-      if (g.name.trim().length < 2) e.guardianName = t(`${k}guardianRequired`);
-      if (!isValidCpf(g.cpf)) e.guardianCpf = t(`${k}guardianRequired`);
-      if (!EMAIL.test(g.email.trim())) e.guardianEmail = t(`${k}emailInvalid`);
-      if (!isValidPhone(g.phone)) e.guardianPhone = t(`${k}phoneInvalid`);
+    if (!minor && !draft.cpf) e.cpf = required;
+    if (draft.cpf && !isValidCpf(draft.cpf)) e.cpf = t("fields.cpfInvalid");
+    if (draft.name.trim().length < 2) e.name = required;
+    if (!draft.birthDate) e.birthDate = required;
+    else if (future) e.birthDate = t(`${f}birthFuture`);
+    if (!minor) {
+      if (!EMAIL.test(draft.email.trim())) e.email = t(`${f}emailInvalid`);
+      if (!isValidPhone(draft.phone)) e.phone = t(`${f}phoneInvalid`);
+    } else if (draft.email.trim() && !EMAIL.test(draft.email.trim())) e.email = t(`${f}emailInvalid`);
+    else if (draft.phone && !isValidPhone(draft.phone)) e.phone = t(`${f}phoneInvalid`);
+    return e;
+  }
+  function guardianErrors() {
+    const e: Record<string, string> = {};
+    if (!minor) return e;
+    draft.guardians.forEach((g, i) => {
+      if (g.name.trim().length < 2) e[`guardian${i}Name`] = t(`${f}guardianRequired`);
+      if (!isValidCpf(g.cpf)) e[`guardian${i}Cpf`] = t(`${f}guardianRequired`);
+      if (!EMAIL.test(g.email.trim())) e[`guardian${i}Email`] = t(`${f}emailInvalid`);
+      if (!isValidPhone(g.phone)) e[`guardian${i}Phone`] = t(`${f}phoneInvalid`);
+    });
+    return e;
+  }
+  function addressErrors() {
+    const e: Record<string, string> = {};
+    if (onlyDigits(draft.postalCode).length !== 8) e.postalCode = t(`${f}postalCodeInvalid`);
+    for (const key of ["street", "number", "district", "city"] as const) if (!draft[key].trim()) e[key] = required;
+    if (!(STATES as readonly string[]).includes(draft.state)) e.state = required;
+    const given = [draft.emergencyName.trim(), draft.emergencyRelationship.trim(), draft.emergencyPhone].filter(Boolean).length;
+    if (given > 0 && given < 3) {
+      const all = t("students.edit.emergencyAll");
+      if (!draft.emergencyName.trim()) e.emergencyName = all;
+      else if (!draft.emergencyRelationship.trim()) e.emergencyRelationship = all;
+      else e.emergencyPhone = all;
     }
     return e;
   }
+  const dataOk = Object.keys(dataErrors()).length === 0;
+  const guardianOk = dataOk && Object.keys(guardianErrors()).length === 0;
 
-  async function submit(confirmDuplicate: boolean) {
-    if (busy) return;
-    const found = validate();
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
-    setBusy(true);
-    setFormError(undefined);
-    setPossible(undefined);
-    const body: StudentInput = {
-      registeredUnitId: f.unitId,
-      name: f.name.trim(),
-      birthDate: f.birthDate,
-      postalCode: onlyDigits(f.postalCode),
-      street: f.street.trim(),
-      number: f.number.trim(),
-      district: f.district.trim(),
-      city: f.city.trim(),
-      state: f.state,
-      cpf: minor ? null : cpf,
-      email: f.email.trim() || null,
-      phone: f.phone || null,
-      confirmDuplicate,
-      ...(minor ? { guardians: [{ name: g.name.trim(), cpf: g.cpf, email: g.email.trim(), phone: g.phone, financial: true }] } : {}),
-    };
+  // Erro de campo só depois de tentar avançar, e some assim que o valor fica válido (RNF-50); data no futuro e e-mail inválido acusam na hora.
+  const form = useFormErrors(() => ({ ...dataErrors(), ...guardianErrors(), ...addressErrors() }));
+  const server = Object.fromEntries(Object.entries(problem?.fields ?? {}).filter(([key, v]) => dismissed[key] !== v));
+  const errors: Record<string, string> = {
+    ...server,
+    ...(future ? { birthDate: t(`${f}birthFuture`) } : {}),
+    ...(emailLeft && draft.email.trim() && !EMAIL.test(draft.email.trim()) ? { email: t(`${f}emailInvalid`) } : {}),
+    ...form.visible,
+  };
+
+  // Busca por CPF: primeiro o aluno (RN-ALU-06), depois a matrícula em andamento de quem ainda não é aluno (RN-MAT-24).
+  async function lookup(cpf: string) {
+    setCpfState("checking");
+    const notFound = (e: unknown) => e instanceof ApiError && e.status === 404;
     try {
-      onCreated(await createStudent(body));
+      let next: Card | undefined;
+      try {
+        const s = await lookupByCpf(cpf);
+        next = { kind: "student", student: { id: s.id, name: s.name, photoUrl: s.photoUrl, enrollmentStatus: s.enrollmentStatus, draftStep: s.draftStep ?? null } };
+      } catch (e) {
+        if (!notFound(e)) throw e;
+        try {
+          next = { kind: "pending", draft: await getDraft(cpf) };
+        } catch (inner) {
+          if (!notFound(inner)) throw inner;
+        }
+      }
+      if (latest.current !== cpf) return;
+      setSearched(cpf);
+      setCard(next);
+      setCpfState(next ? "found" : "new");
+      if (!next) onClear?.(cpf);
     } catch (e) {
-      const err = e instanceof ApiError ? e : null;
-      const field = (name: string) => err?.fields.find((x) => x.field === name)?.message ?? "";
-      const ref = (): StudentRef => ({ id: field("id"), name: field("name"), photoUrl: field("photoUrl") || null });
-      if (err?.code === "STUDENT_CPF_EXISTS") onExisting(ref());
-      else if (err?.code === "STUDENT_POSSIBLE_DUPLICATE") setPossible(ref());
-      else if (err && err.fields.length > 0) setErrors(Object.fromEntries(err.fields.map((x) => [x.field.split(".").pop()!, x.message])));
-      else setFormError(t(`${k}error`));
+      if (latest.current !== cpf) return;
+      setCpfState("idle");
+      setFailure(e instanceof ApiError && e.status === 403 ? "forbidden" : "error");
+    }
+  }
+
+  // R1: CPF completo e válido consulta sozinho, uma vez por valor; incompleto ou inválido não consulta.
+  function changeCpf(v: string) {
+    latest.current = v;
+    onDraft((p) => ({ ...p, cpf: v }));
+    setCard(undefined);
+    setSearched("");
+    setCpfState("idle");
+    setFailure(null);
+    onCpfChange?.();
+    if (isValidCpf(v)) void lookup(v);
+  }
+
+  async function once(action: () => void | Promise<void>) {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    try {
+      await action();
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
 
-  if (units.status === "loading" || units.status === "idle") return <LoadingState />;
-  if (units.status === "forbidden") return <ForbiddenState />;
-  if (units.status === "error" || units.status === "notFound") return <ErrorState onRetry={units.reload} />;
+  // Matrícula em andamento de quem ainda não é aluno: depois da escolha, o cartão sai e o formulário aparece (rascunho salvo na própria etapa 1).
+  function showForm() {
+    setCard(undefined);
+    setCpfState("new");
+  }
+
+  function proceed(confirmDuplicate = false) {
+    if (isValidCpf(draft.cpf) && searched !== draft.cpf) return void lookup(draft.cpf);
+    if (form.touchAll()) return;
+    onContinue(confirmDuplicate);
+  }
+
+  const addressLabels = Object.fromEntries(["postalCode", "street", "number", "complement", "district", "city", "state", "stateChoose"].map((key) => [key, t(`${f}${key}`)])) as AddressLabels;
+  const sameAs = draft.guardians.map((g) => ({ g, found: known[g.key] })).find((x) => x.found?.address);
+
+  if (failure === "forbidden") return <ForbiddenState />;
+  if (failure === "error") return <ErrorState onRetry={() => (setFailure(null), void lookup(draft.cpf))} />;
+
+  const name = card?.kind === "student" ? card.student.name : (card?.draft.data.student?.name ?? "");
+  const resumable = card?.kind === "pending" || Boolean(card?.student.draftStep);
   return (
     <form
       noValidate
-      className="flex flex-col gap-3 rounded-md border p-3"
+      aria-busy={busy}
+      className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        void submit(false);
+        if (!card) proceed();
       }}
     >
-      <h2 className="text-lg font-semibold">{t(`${k}title`)}</h2>
-      <p className="text-sm text-muted-foreground">{t(`${k}intro`)}</p>
-      {formError && (
-        <p role="alert" className="text-sm text-destructive">
-          {formError}
-        </p>
-      )}
-      {possible && (
-        <div role="alert" className="flex flex-col gap-2 rounded-md border p-3 text-sm">
-          <p>{t(`${k}possibleDuplicate`, { name: possible.name })}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => onExisting(possible)}>
-              {t(`${k}useExisting`)}
-            </Button>
-            <Button type="button" className="min-h-11" onClick={() => void submit(true)}>
-              {t(`${k}createAnyway`)}
-            </Button>
+      {!card && <p className="text-sm text-muted-foreground">{t(`${k}intro`)}</p>}
+      <div>
+        <CpfField label={minor ? t(`${k}cpfOptional`) : t(`${k}cpf`)} initial={draft.cpf} onChange={changeCpf} end={<CpfIndicator state={cpfState} />} />
+        {errors.cpf && !card && <p className="text-xs text-danger-foreground">{errors.cpf}</p>}
+      </div>
+      {card && (
+        <section aria-label={t(card.kind === "student" ? `${k}foundTitle` : `${k}pendingTitle`)} className="flex flex-col gap-3 rounded-md border p-3">
+          <div className="flex items-center gap-3">
+            {card.kind === "student" && card.student.photoUrl ? (
+              <img src={card.student.photoUrl} alt="" className="size-12 shrink-0 rounded-full object-cover" />
+            ) : (
+              <Avatar name={name || "?"} decorative size="lg" />
+            )}
+            <div className="min-w-0">
+              <p className="break-words font-medium">{name}</p>
+              <p className="text-sm text-muted-foreground">{card.kind === "student" ? t(`${k}status.${card.student.enrollmentStatus}`) : t(`${k}pendingTitle`)}</p>
+            </div>
           </div>
-        </div>
+          {resumable ? (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" className="min-h-11" disabled={busy} onClick={() =>
+                void once(async () => {
+                  await onResume(card.kind === "student" ? card.student : undefined, card.kind === "pending" ? card.draft : undefined);
+                  if (card.kind === "pending") showForm();
+                })
+              }>
+                {t(`${k}resume`)}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                disabled={busy}
+                onClick={() =>
+                  void once(async () => {
+                    await onRestart(card.kind === "student" ? card.student : undefined, draft.cpf);
+                    if (card.kind === "pending") showForm();
+                  })
+                }
+              >
+                {t(`${k}restart`)}
+              </Button>
+            </div>
+          ) : (
+            card.kind === "student" && (
+              <Button type="button" className="min-h-11 self-start" onClick={() => onConfirm(card.student)}>
+                {t(`${k}confirm`)}
+              </Button>
+            )
+          )}
+        </section>
       )}
-      <PickSelect label={t(`${k}unit`)} value={f.unitId} onChange={set("unitId")} options={units.data?.units ?? []} error={errors.unitId} />
-      <Text label={t(`${k}name`)} value={f.name} onChange={set("name")} error={errors.name} autoComplete="off" />
-      <Text label={t(`${k}birthDate`)} type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
-      <Text label={t(`${k}email`)} type="email" value={f.email} onChange={set("email")} error={errors.email} />
-      <PhoneField label={t(`${k}phone`)} onChange={set("phone")} />
-      {errors.phone && <p className="text-sm text-destructive">{errors.phone}</p>}
-      <Text label={t(`${k}postalCode`)} value={f.postalCode} onChange={set("postalCode")} error={errors.postalCode} inputMode="numeric" />
-      <Text label={t(`${k}street`)} value={f.street} onChange={set("street")} error={errors.street} />
-      <Text label={t(`${k}number`)} value={f.number} onChange={set("number")} error={errors.number} />
-      <Text label={t(`${k}district`)} value={f.district} onChange={set("district")} error={errors.district} />
-      <Text label={t(`${k}city`)} value={f.city} onChange={set("city")} error={errors.city} />
-      <PickSelect label={t(`${k}state`)} value={f.state} onChange={set("state")} options={STATES.map((s) => ({ id: s, name: s }))} error={errors.state} />
-      {minor && (
-        <fieldset className="flex flex-col gap-3 rounded-md border p-3">
-          <legend className="px-1 text-sm font-medium">{t(`${k}guardian`)}</legend>
-          <p className="text-sm text-muted-foreground">{t(`${k}guardianHelp`)}</p>
-          <Text label={t(`${k}guardianName`)} value={g.name} onChange={setGuardian("name")} error={errors.guardianName} />
-          <CpfField label={t(`${k}guardianCpf`)} onChange={setGuardian("cpf")} />
-          {errors.guardianCpf && <p className="text-sm text-destructive">{errors.guardianCpf}</p>}
-          <Text label={t(`${k}guardianEmail`)} type="email" value={g.email} onChange={setGuardian("email")} error={errors.guardianEmail} />
-          <PhoneField label={t(`${k}guardianPhone`)} onChange={setGuardian("phone")} />
-          {errors.guardianPhone && <p className="text-sm text-destructive">{errors.guardianPhone}</p>}
-        </fieldset>
+      {!card && (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Text required label={t(`${f}name`)} value={draft.name} onChange={set("name")} error={errors.name} autoComplete="off" />
+            <Field required label={t(`${f}birthDate`)} hint={age === undefined ? undefined : range ? t(`${f}ageRange`, { age, range: range.name }) : t(`${f}age`, { age })} error={errors.birthDate}>
+              {(c) => <DateField {...c} value={draft.birthDate} onChange={(e) => set("birthDate")(e.target.value)} />}
+            </Field>
+            <Text required={!minor} label={t(`${f}email`)} type="email" value={draft.email} onChange={set("email")} onBlur={() => setEmailLeft(true)} error={errors.email} />
+            <div>
+              <PhoneField required={!minor} label={t(`${f}phone`)} initial={draft.phone} onChange={set("phone")} />
+              {errors.phone && <p className="text-xs text-danger-foreground">{errors.phone}</p>}
+            </div>
+          </div>
+          {problem?.possible && (
+            <div role="alert" className="flex flex-col gap-2 rounded-md border p-3 text-sm">
+              <p>{t(`${f}possibleDuplicate`, { name: problem.possible.name })}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => setCard({ kind: "student", student: { ...problem.possible!, enrollmentStatus: "NONE" } })}>
+                  {t(`${f}useExisting`)}
+                </Button>
+                <Button type="button" className="min-h-11" onClick={() => proceed(true)}>
+                  {t(`${f}createAnyway`)}
+                </Button>
+              </div>
+            </div>
+          )}
+          <FormBlock open={dataOk && minor}>
+            {minor && (
+              <fieldset className="flex flex-col gap-3">
+                <legend className="mb-1 text-sm font-semibold">{t(`${f}guardians`)}</legend>
+                <p className="text-sm text-muted-foreground">{t(`${f}guardianHelp`)}</p>
+                {errors.guardians && <p className="text-xs text-danger-foreground">{errors.guardians}</p>}
+                {draft.guardians.map((g, i) => (
+                  <GuardianCard
+                    key={g.key}
+                    index={i}
+                    value={g}
+                    errors={errors}
+                    alone={draft.guardians.length === 1}
+                    onChange={(patch) => setGuardian(i, patch)}
+                    onFinancial={() => makeFinancial(i)}
+                    onFound={(x) => setKnown((p) => ({ ...p, [g.key]: x }))}
+                    onRemove={
+                      i > 0
+                        ? () => onDraft((p) => ({ ...p, guardians: p.guardians.filter((_, j) => j !== i).map((x, j) => (j === 0 ? { ...x, financial: true } : x)) }))
+                        : undefined
+                    }
+                  />
+                ))}
+                {draft.guardians.length < 2 && (
+                  <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => onDraft((p) => ({ ...p, guardians: [...p.guardians, newGuardian(false)] }))}>
+                    {t(`${f}guardianAdd`)}
+                  </Button>
+                )}
+              </fieldset>
+            )}
+          </FormBlock>
+          <FormBlock open={minor ? guardianOk : dataOk}>
+            {minor && sameAs && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 self-start"
+                onClick={() => {
+                  const a = sameAs.found!.address!;
+                  onDraft((p) => ({ ...p, ...a, complement: a.complement ?? "" }));
+                }}
+              >
+                {t(`${f}sameAddress`, { name: sameAs.found!.name.split(" ")[0] })}
+              </Button>
+            )}
+            <AddressFields
+              required
+              labels={addressLabels}
+              errors={errors}
+              value={{ postalCode: draft.postalCode, street: draft.street, number: draft.number, complement: draft.complement, district: draft.district, city: draft.city, state: draft.state }}
+              onChange={(a) => {
+                onDraft((p) => ({ ...p, ...a }));
+                setDismissed((d) => ({ ...d, ...problem?.fields }));
+              }}
+            />
+            <OptionalBlock label={t(`${f}emergencyAdd`)} defaultOpen={Boolean(draft.emergencyName || draft.emergencyRelationship || draft.emergencyPhone)}>
+              <fieldset className="flex flex-col gap-3">
+                <legend className="mb-1 text-sm font-semibold">{t(`${f}emergency`)}</legend>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Text label={t("students.edit.emergencyName")} value={draft.emergencyName} onChange={set("emergencyName")} error={errors.emergencyName} autoComplete="off" />
+                  <Text label={t("students.edit.emergencyRelationship")} value={draft.emergencyRelationship} onChange={set("emergencyRelationship")} error={errors.emergencyRelationship} autoComplete="off" />
+                  <div>
+                    <PhoneField label={t("students.edit.emergencyPhone")} initial={draft.emergencyPhone} onChange={set("emergencyPhone")} autoComplete="off" />
+                    {errors.emergencyPhone && <p className="text-xs text-danger-foreground">{errors.emergencyPhone}</p>}
+                  </div>
+                </div>
+              </fieldset>
+            </OptionalBlock>
+          </FormBlock>
+        </>
       )}
-      <Button type="submit" className="min-h-11 self-start" disabled={busy}>
-        {t(`${k}submit`)}
-      </Button>
+      {!card && (
+        <FooterBar notice={missingGuardian ? <Banner tone="warn">{t(`${f}minorNotice`)}</Banner> : undefined}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onCancel}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" className="min-h-11" disabled={missingGuardian || cpfState === "checking"}>
+            {t("enrollmentWizard.continue")}
+            <ArrowRight aria-hidden="true" />
+          </Button>
+        </FooterBar>
+      )}
     </form>
+  );
+}
+
+// Indicador no fim do campo do CPF (R1): conferindo, encontrado ou novo; o texto vai ao leitor de tela.
+function CpfIndicator({ state }: { state: CpfState }) {
+  const { t } = useTranslation();
+  if (state === "idle") return null;
+  const Icon = state === "checking" ? Loader2 : state === "found" ? Check : UserPlus;
+  return (
+    <span role="status" className="flex items-center" title={t(`enrollmentWizard.student.cpfState.${state}`)}>
+      <Icon aria-hidden="true" className={state === "checking" ? "size-4 animate-spin" : "size-4"} />
+      <span className="sr-only">{t(`enrollmentWizard.student.cpfState.${state}`)}</span>
+    </span>
   );
 }

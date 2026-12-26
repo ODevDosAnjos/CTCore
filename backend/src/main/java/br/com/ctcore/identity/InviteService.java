@@ -1,5 +1,7 @@
 package br.com.ctcore.identity;
 
+import br.com.ctcore.api.error.ApiStatusException;
+import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.identity.IdentityException.Code;
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -33,7 +36,7 @@ public class InviteService {
     private record Target(UUID accountId, String email, Role role, Set<UUID> units) {}
     private record Found(UUID inviteId, UUID accountId, UUID linkId, UUID organizationId, String email, String name, String status,
             String passwordHash, OffsetDateTime expiresAt, OffsetDateTime usedAt, OffsetDateTime canceledAt,
-            String role) {}
+            String role, String organizationName, String invitedByName, List<String> unitNames) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions orgTx;
@@ -100,7 +103,7 @@ public class InviteService {
             UUID linkId = linkFor(organizationId, account.getKey(), role, unitIds);
             return issue(by, organizationId, account.getKey(), linkId, false, "invite.created");
         });
-        mailer.invite(email.strip(), issued.code());
+        mailer.invite(organizationId, email.strip(), issued.code());
         return issued;
     }
 
@@ -140,19 +143,38 @@ public class InviteService {
     }
 
     /** Sends the invite e-mail issued by {@link #inviteGuardian}; call after the transaction commits. */
-    public void sendInvite(String email, String code) {
-        mailer.invite(email.strip(), code);
+    public void sendInvite(UUID organizationId, String email, String code) {
+        mailer.invite(organizationId, email.strip(), code);
     }
 
     /** RN-RSP-05, RN-ACE-13: new invite for a guardian whose access is still pending (previous one canceled); 3 a day; active access is ALREADY_LINKED. */
     public Issued resendGuardian(Inviter by, UUID organizationId, UUID accountId) {
+        return resendPending(by, organizationId, accountId, Role.GUARDIAN, true);
+    }
+
+    /** RN-ACE-26: como {@link #resendGuardian}, sem enviar e-mail; quem chama devolve o link ({@link #inviteLink}) uma única vez. */
+    public Issued copyGuardianLink(Inviter by, UUID organizationId, UUID accountId) {
+        return resendPending(by, organizationId, accountId, Role.GUARDIAN, false);
+    }
+
+    /** RN-ACE-26: o mesmo para o aluno adulto com acesso pendente. */
+    public Issued copyStudentLink(Inviter by, UUID organizationId, UUID accountId) {
+        return resendPending(by, organizationId, accountId, Role.STUDENT, false);
+    }
+
+    /** RN-ACE-26: o endereço do convite, o mesmo do e-mail. */
+    public String inviteLink(String code) {
+        return mailer.inviteLink(code);
+    }
+
+    private Issued resendPending(Inviter by, UUID organizationId, UUID accountId, Role role, boolean send) {
         if (!InviteRules.guardianAccess(by)) {
             throw new AccessDeniedException("Invite not allowed for this role");
         }
         String[] sent = new String[1];
         Issued issued = orgTx.provision(organizationId, () -> {
             var link = jdbc.sql("select l.id, l.status, a.email from account_link l join account a on a.id = l.account_id "
-                    + "where l.account_id = :a and l.organization_id = :o and l.role = 'GUARDIAN'").param("a", accountId).param("o", organizationId)
+                    + "where l.account_id = :a and l.organization_id = :o and l.role = :r").param("a", accountId).param("o", organizationId).param("r", role.name())
                     .query((rs, n) -> new String[]{rs.getString(1), rs.getString(2), rs.getString(3)}).optional()
                     .orElseThrow(() -> new AccessDeniedException("Link not found"));
             if (link[1].equals("ACTIVE")) throw new IdentityException(Code.ALREADY_LINKED, null);
@@ -161,11 +183,15 @@ public class InviteService {
             sent[0] = link[2];
             return issue(by, organizationId, accountId, UUID.fromString(link[0]), true, "invite.resent");
         });
-        mailer.invite(sent[0], issued.code());
+        if (send) mailer.invite(organizationId, sent[0], issued.code());
         return issued;
     }
 
     private UUID linkFor(UUID organizationId, UUID accountId, Role role, Set<UUID> units) {
+        // RN-PNL-10: conta ativa na equipe da plataforma não ganha vínculo; a recusa é a da conta desativada, sem revelar o motivo.
+        if (new PlatformStaff(jdbc).role(accountId).isPresent()) {
+            throw new AccessDeniedException("Account is deactivated");
+        }
         Optional<Map.Entry<UUID, String>> existing = jdbc.sql("select id, status from account_link where account_id = :a and organization_id = :o and role = :r")
                 .param("a", accountId).param("o", organizationId).param("r", role.name())
                 .query((rs, n) -> Map.entry(rs.getObject("id", UUID.class), rs.getString("status"))).optional();
@@ -173,7 +199,7 @@ public class InviteService {
             if (existing.get().getValue().equals("ACTIVE")) {
                 throw new IdentityException(Code.ALREADY_LINKED, null);
             }
-            jdbc.sql("update account_link set status = 'PENDING', ends_on = null where id = :id").param("id", existing.get().getKey()).update();
+            jdbc.sql("update account_link set status = 'PENDING', ends_on = null, retention_ended_at = null where id = :id").param("id", existing.get().getKey()).update();
             jdbc.sql("delete from account_link_unit where link_id = :id").param("id", existing.get().getKey()).update();
             addUnits(organizationId, existing.get().getKey(), units);
             return existing.get().getKey();
@@ -193,15 +219,19 @@ public class InviteService {
 
     /** Cancels the open invites of the link, creates a new one and audits it. Runs inside the organization scope. */
     private Issued issue(Inviter by, UUID organizationId, UUID accountId, UUID linkId, boolean resend, String action) {
+        return issue(by.accountId(), by.actor(), organizationId, accountId, linkId, resend, action);
+    }
+
+    private Issued issue(UUID sentBy, AuditActor actor, UUID organizationId, UUID accountId, UUID linkId, boolean resend, String action) {
         jdbc.sql("update account_invite set canceled_at = :now where link_id = :l and used_at is null and canceled_at is null")
                 .param("now", now()).param("l", linkId).update();
         String code = Codes.random();
         UUID id = jdbc.sql("insert into account_invite (account_id, link_id, organization_id, code_hash, expires_at, created_at, sent_by, resend) "
                 + "values (:a, :l, :o, :h, :exp, :now, :by, :re) returning id")
                 .param("a", accountId).param("l", linkId).param("o", organizationId).param("h", Codes.hash(code))
-                .param("exp", now().plus(VALIDITY)).param("now", now()).param("by", by.accountId()).param("re", resend)
+                .param("exp", now().plus(VALIDITY)).param("now", now()).param("by", sentBy).param("re", resend)
                 .query(UUID.class).single();
-        audit.record(organizationId, new AuditEntry(by.actor(), action, "account_invite", id.toString(), null,
+        audit.record(organizationId, new AuditEntry(actor, action, "account_invite", id.toString(), null,
                 null, Map.of("linkId", linkId.toString(), "accountId", accountId.toString()), null, null));
         return new Issued(id, linkId, accountId, code);
     }
@@ -238,7 +268,26 @@ public class InviteService {
             sent[0] = t.email();
             return issue(by, organizationId, t.accountId(), linkId, true, "invite.resent");
         });
-        mailer.invite((String) sent[0], issued.code());
+        mailer.invite(organizationId, (String) sent[0], issued.code());
+        return issued;
+    }
+
+    /**
+     * RF-PNL-04 (R10): a equipe da plataforma reenvia o convite pendente do Coordenador, só para o e-mail já cadastrado; cancela o anterior, no máximo 3 por dia por pessoa.
+     * 409 se o Coordenador não tem convite pendente.
+     */
+    public Issued resendCoordinator(AuditActor actor, UUID organizationId) {
+        Object[] sent = new Object[1];
+        Issued issued = orgTx.provision(organizationId, () -> {
+            var link = jdbc.sql("select l.id, l.account_id, a.email from account_link l join account a on a.id = l.account_id "
+                    + "where l.organization_id = :o and l.role = 'COORDINATOR' and l.status = 'PENDING' order by l.id limit 1").param("o", organizationId)
+                    .query((rs, n) -> new Object[]{rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)}).optional()
+                    .orElseThrow(() -> new ApiStatusException(ErrorCode.CONFLICT));
+            checkResendLimit((UUID) link[1]);
+            sent[0] = link[2];
+            return issue(actor.accountId(), actor, organizationId, (UUID) link[1], (UUID) link[0], true, "invite.resent");
+        });
+        mailer.invite(organizationId, (String) sent[0], issued.code());
         return issued;
     }
 
@@ -272,24 +321,29 @@ public class InviteService {
     }
 
     /** What the invite screen needs, and nothing about other accounts. */
-    public record Info(String role, boolean existingAccount, UUID organizationId, String email, String name, OffsetDateTime expiresAt) {}
+    public record Info(String role, boolean existingAccount, UUID organizationId, String email, String name, OffsetDateTime expiresAt,
+            String organizationName, String invitedByName, List<String> unitNames) {}
 
     /** State of a usable invite for the screen; any problem is INVITE_INVALID with the reason. */
     public Info describe(String code) {
         Found f = usable(code);
-        return new Info(f.role(), f.passwordHash() != null, f.organizationId(), f.email(), f.name(), f.expiresAt());
+        return new Info(f.role(), f.passwordHash() != null, f.organizationId(), f.email(), f.name(), f.expiresAt(),
+                f.organizationName(), f.invitedByName(), f.unitNames());
     }
 
     private Found usable(String code) {
         Found f = accountTx.forInvite(Codes.hash(code), () -> jdbc.sql("select i.id, i.account_id, i.link_id, i.organization_id, "
-                + "a.email, a.name, a.status, a.password_hash, i.expires_at, i.used_at, i.canceled_at, l.role "
+                + "a.email, a.name, a.status, a.password_hash, i.expires_at, i.used_at, i.canceled_at, l.role, "
+                + "o.name, s.name, array(select u.name from account_link_unit lu join unit u on u.id = lu.unit_id "
+                + "where lu.link_id = l.id order by u.name) "
                 + "from account_invite i join account a on a.id = i.account_id join account_link l on l.id = i.link_id "
+                + "left join organization o on o.id = i.organization_id left join account s on s.id = i.sent_by "
                 + "where i.code_hash = :h")
                 .param("h", Codes.hash(code))
                 .query((rs, n) -> new Found(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
                         rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8),
                         rs.getObject(9, OffsetDateTime.class), rs.getObject(10, OffsetDateTime.class), rs.getObject(11, OffsetDateTime.class),
-                        rs.getString(12)))
+                        rs.getString(12), rs.getString(13), rs.getString(14), List.of((String[]) rs.getArray(15).getArray())))
                 .optional().orElse(null));
         if (f == null) {
             throw new IdentityException(Code.INVITE_INVALID, "UNKNOWN");
@@ -315,7 +369,7 @@ public class InviteService {
                 checkResendLimit(accountId);
                 return issue(Inviter.system(), pending[1], accountId, pending[0], true, "invite.resent");
             });
-            mailer.invite(email, issued.code());
+            mailer.invite(pending[1], email, issued.code());
         } catch (IdentityException e) {
             if (e.code() != Code.TOO_MANY_REQUESTS) {
                 throw e;
@@ -354,7 +408,7 @@ public class InviteService {
             }
             jdbc.sql("update account_link set status = 'ACTIVE', starts_on = :d, ends_on = null where id = :l")
                     .param("d", now().toLocalDate()).param("l", f.linkId()).update();
-            if (hashToSet != null && jdbc.sql("update account set password_hash = :h, status = 'ACTIVE' where id = :a and password_hash is null")
+            if (hashToSet != null && jdbc.sql("update account set password_hash = :h, password_changed_at = now(), status = 'ACTIVE' where id = :a and password_hash is null")
                     .param("h", hashToSet).param("a", f.accountId()).update() == 0) {
                 throw new IdentityException(Code.INVITE_INVALID, "USED");
             }

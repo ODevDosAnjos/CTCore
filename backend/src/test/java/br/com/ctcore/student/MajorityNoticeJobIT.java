@@ -10,7 +10,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,16 +24,6 @@ class MajorityNoticeJobIT extends OrganizationBase {
     @Autowired ScopedAudit audit;
 
     final Clock clock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
-
-    @AfterEach
-    void clean() {
-        cleanLinked("majnot-");
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private UUID student(Tenant t, String name, String birth, String createdAt) {
         UUID id = UUID.randomUUID();
@@ -70,6 +59,7 @@ class MajorityNoticeJobIT extends OrganizationBase {
         assertThat(adminJdbc().queryForList("select id from student where majority_notice_at is not null", UUID.class)).containsExactlyInAnyOrder(due, late);
         assertThat(adminJdbc().queryForList("select to_email from email_message where template = 'STUDENT_MAJORITY' and to_email like '%majority.example'", String.class))
                 .containsExactlyInAnyOrder("g1@majority.example", "g3@majority.example");
+        assertThat(adminJdbc().queryForList("select organization_id from email_message where template = 'STUDENT_MAJORITY' and to_email like '%majority.example'", UUID.class)).containsOnly(t.orgId());
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'student.majority_notice' and actor_type = 'SYSTEM'",
                 Long.class, t.orgId())).isEqualTo(2);
         assertThat(adminJdbc().queryForList("select financial from student_guardian where student_id = ? order by financial desc", Boolean.class, due)).containsExactly(true, false);

@@ -36,7 +36,7 @@ describe("Agenda do portal x OpenAPI (RF-POR-04, #91)", () => {
     await login("familia@exemplo.com");
     const first = await (await send("GET", "/portal/schedule?week=2026-10-14")).json();
     expect(keys(first)).toEqual(required("PortalSchedule"));
-    expect(first).toMatchObject({ studentId: MINOR, scope: "ALL", weekStart: "2026-10-12", weekEnd: "2026-10-18" });
+    expect(first).toMatchObject({ studentId: MINOR, scope: "ALL", weekStart: "2026-10-11", weekEnd: "2026-10-17" });
     expect(first.students.map((s: { id: string }) => s.id)).toEqual([MINOR, CHILD_TWO]);
     expect(first.lessons.map((l: { kind: string }) => l.kind)).toEqual(["MAIN", "OTHER", "ADHOC"]);
     first.lessons.forEach((l: object) => expect(keys(l)).toEqual(lessonKeys));

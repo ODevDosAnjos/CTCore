@@ -115,7 +115,6 @@ class StudentSchemaIT extends PostgresIT {
     // The rows share the container with the other integration tests (SeedDataIT empties account): leave nothing behind.
     @org.junit.jupiter.api.AfterEach
     void cleanUp() {
-        for (String table : new String[]{"student_guardian", "guardian", "student"}) admin.update("delete from " + table);
-        admin.update("delete from account where email like '%@x.example'");
+        truncateAll();
     }
 }

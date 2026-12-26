@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/portal-requests")
 class PortalRequestAdminController {
-    record DecisionBody(String message) {}
+    record RefuseBody(String reason, String reasonText) {}
+
+    record BatchRefuseBody(java.util.List<UUID> requestIds, String reason, String reasonText) {}
 
     private final PortalRequests requests;
 
@@ -27,9 +29,10 @@ class PortalRequestAdminController {
     }
 
     @GetMapping
-    PortalRequests.RequestList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String status, @RequestParam(required = false) String kind,
-            @RequestParam(required = false) UUID unitId, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return requests.list(who, status, kind, unitId, PageRequest.of(page, size, null, Set.of()));
+    PortalRequests.RequestList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String status, @RequestParam(required = false) java.util.List<String> kind,
+            @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) String from, @RequestParam(required = false) String to,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return requests.list(who, status, kind, unitId, from, to, PageRequest.of(page, size, null, Set.of()));
     }
 
     @GetMapping("/{id}")
@@ -37,15 +40,14 @@ class PortalRequestAdminController {
         return requests.get(who, id);
     }
 
-    @PostMapping("/{id}/approve")
-    PortalRequests.Request approve(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody(required = false) DecisionBody body,
-            HttpServletRequest request) {
-        return requests.approve(who, id, body == null ? null : body.message(), request.getRemoteAddr());
+    @PostMapping("/refuse")
+    PortalRequests.BatchRefused refuseBatch(@AuthenticationPrincipal AccountPrincipal who, @RequestBody BatchRefuseBody body, HttpServletRequest request) {
+        return requests.refuseBatch(who, body.requestIds(), body.reason(), body.reasonText(), request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/refuse")
-    PortalRequests.Request refuse(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody(required = false) DecisionBody body,
+    PortalRequests.Request refuse(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody(required = false) RefuseBody body,
             HttpServletRequest request) {
-        return requests.refuse(who, id, body == null ? null : body.message(), request.getRemoteAddr());
+        return requests.refuse(who, id, body == null ? null : body.reason(), body == null ? null : body.reasonText(), request.getRemoteAddr());
     }
 }

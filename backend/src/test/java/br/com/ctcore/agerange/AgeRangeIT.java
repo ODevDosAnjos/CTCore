@@ -129,6 +129,39 @@ class AgeRangeIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("#653 CA9 (RNF-54): renomear a faixa recalcula o nome gerado dos planos que a usam; mudar só as idades não mexe no nome")
+    void renameUpdatesPlans() throws Exception {
+        var t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID id = idOf(t, "Infantil");
+        UUID judo = adminJdbc().queryForObject("select id from modality where name = 'Judô'", UUID.class);
+        UUID plan = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        String insert = "insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, weekly_frequency) "
+                + "values (?, ?, ?, ?, ?, ?, lower(?), 15000, ?)";
+        adminJdbc().update(insert, plan, t.orgId(), t.unitId(), judo, id, "Judô · 2x por semana · Infantil", "Judô · 2x por semana · Infantil", 2);
+        adminJdbc().update(insert, other, t.orgId(), t.unitId(), judo, null, "Judô · 2x por semana", "Judô · 2x por semana", 2);
+        // #656 CA7: a turma com a faixa também é renomeada.
+        UUID teacher = UUID.randomUUID();
+        adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Prof', 'prof')", teacher, t.orgId());
+        klass(t, judo, teacher, id, "Judô · Infantil · Gi · Qua 17h, Sáb 9h", "ACTIVE");
+        UUID cls = adminJdbc().queryForObject("select id from training_class where organization_id = ?", UUID.class, t.orgId());
+        adminJdbc().update("update training_class set variation = 'GI' where id = ?", cls);
+        for (Object[] s : new Object[][] {{3, "17:00", "18:00"}, {6, "09:00", "10:00"}}) {
+            adminJdbc().update("insert into training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at) values (?, ?, ?, ?::time, ?::time)",
+                    t.orgId(), cls, s[0], s[1], s[2]);
+        }
+        assertThat(send(change(id, "{\"name\":\"Kids\",\"minAge\":4,\"maxAge\":12}"), c).getStatus()).isEqualTo(200);
+        assertThat(adminJdbc().queryForObject("select name || '|' || name_key from training_class where id = ?", String.class, cls))
+                .isEqualTo("Judô · Kids · Gi · Qua 17h, Sáb 9h|judo · kids · gi · qua 17h, sab 9h");
+        String row = "select name || '|' || name_key from plan where id = ?";
+        assertThat(adminJdbc().queryForObject(row, String.class, plan)).isEqualTo("Judô · 2x por semana · Kids|judo · 2x por semana · kids");
+        assertThat(adminJdbc().queryForObject(row, String.class, other)).isEqualTo("Judô · 2x por semana|judô · 2x por semana");
+        assertThat(send(change(id, "{\"name\":\"Kids\",\"minAge\":5,\"maxAge\":12}"), c).getStatus()).isEqualTo(200);
+        assertThat(adminJdbc().queryForObject("select name from plan where id = ?", String.class, plan)).isEqualTo("Judô · 2x por semana · Kids");
+    }
+
+    @Test
     @DisplayName("CA5, CA8: apaga com auditoria, some da lista e apagar de novo dá 404")
     void remove() throws Exception {
         var t = tenant();
@@ -139,6 +172,49 @@ class AgeRangeIT extends OrganizationBase {
         assertThat(audits(t, "age_range.deleted")).isEqualTo(1);
         assertThat(send(remove(id), c).getStatus()).isEqualTo(404);
         assertThat(audits(t, "age_range.deleted")).isEqualTo(1);
+    }
+
+    private void klass(Tenant t, UUID modality, UUID teacher, UUID range, String name, String status) {
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, head_teacher_id, status) "
+                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?)", UUID.randomUUID(), t.orgId(), t.unitId(), name, name.toLowerCase(), modality, range, teacher, status);
+    }
+
+    @Test
+    @DisplayName("CA9: usedIn conta turmas (até dois nomes, em ordem, desativadas contam), sem vazar de outra organização; lastChange nulo e depois preenchido")
+    void usedInAndLastChange() throws Exception {
+        var t = tenant();
+        var other = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID modality = adminJdbc().queryForObject("select id from modality limit 1", UUID.class);
+        UUID teacher = UUID.randomUUID();
+        adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Prof', 'prof')", teacher, t.orgId());
+        adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Prof', 'prof')", UUID.randomUUID(), other.orgId());
+        UUID teacherOther = adminJdbc().queryForObject("select id from teacher where organization_id = ?", UUID.class, other.orgId());
+        for (UUID org : new UUID[] {t.orgId(), other.orgId()})
+            adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", org, modality);
+        klass(t, modality, teacher, idOf(t, "Infantil"), "Turma B", "ACTIVE");
+        klass(t, modality, teacher, idOf(t, "Infantil"), "Turma A", "INACTIVE");
+        klass(t, modality, teacher, idOf(t, "Infantil"), "Turma C", "ACTIVE");
+        klass(t, modality, teacher, idOf(t, "Juvenil"), "Turma J", "ACTIVE");
+        klass(other, modality, teacherOther, idOf(other, "Adulto"), "Turma X", "ACTIVE");
+
+        var first = body(send(list(), c));
+        assertThat(first.get("lastChange").isNull()).isTrue();
+        var items = first.get("items");
+        assertThat(items.get(0).get("usedIn").get("count").asInt()).isEqualTo(3);
+        assertThat(items.get(0).get("usedIn").get("names")).hasSize(2);
+        assertThat(items.get(0).get("usedIn").get("names").get(0).asText()).isEqualTo("Turma A");
+        assertThat(items.get(0).get("usedIn").get("names").get(1).asText()).isEqualTo("Turma B");
+        assertThat(items.get(1).get("usedIn").get("count").asInt()).isEqualTo(1);
+        assertThat(items.get(2).get("usedIn").get("count").asInt()).isZero();
+        assertThat(items.get(2).get("usedIn").get("names")).isEmpty();
+
+        assertThat(send(create("{\"name\":\"Master\",\"minAge\":35}"), c).getStatus()).isEqualTo(201);
+        var last = body(send(list(), c)).get("lastChange");
+        assertThat(last.get("at").isNull()).isFalse();
+        assertThat(body(send(list(), who(other, Role.COORDINATOR))).get("lastChange").isNull()).isTrue();
+        var put = body(send(change(idOf(t, "Infantil"), "{\"name\":\"Infantil\",\"minAge\":4,\"maxAge\":11}"), c));
+        assertThat(put.get("usedIn").get("count").asInt()).isEqualTo(3);
     }
 
     @Test

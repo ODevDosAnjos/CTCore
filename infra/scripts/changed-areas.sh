@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 # Decide quais etapas da esteira rodam (RNF-35).
 # Uso: changed-areas.sh <base> <head> <branch-alvo>
-# Saída: backend=true|false e frontend=true|false.
+# Saída: backend=true|false, frontend=true|false e frontend_tests=true|false (só o job do Vitest).
 set -euo pipefail
 base="${1:?base}"; head="${2:?head}"; target="${3:?branch alvo}"
 
 if [ "$target" = "main" ]; then
-  echo "backend=true"; echo "frontend=true"; exit 0
+  echo "backend=true"; echo "frontend=true"; echo "frontend_tests=true"; exit 0
 fi
 
 files="$(git diff --name-only "$base" "$head")"
-has() { printf '%s\n' "$files" | grep -Eq "$1"; }
+has() { grep -Eq "$1" <<<"$files"; }
 shared='^(docs/openapi\.yaml|\.github/|infra/ci/|infra/scripts/changed-areas)'
+# Arquivos de fora de frontend/ lidos por testes do front (#1144); teste novo que leia outro caminho entra aqui.
+front_reads='^(backend/src/main/|backend/src/test/resources/permission-table\.csv$|infra/seed/|docs/especificacao/02-contas-e-acesso\.md$|docs/design/README\.md$)'
 
-be=false; fe=false
-{ has '^backend/' || has "$shared"; } && be=true
+be=false; fe=false; ft=false
+{ has '^(backend/|infra/seed/)' || has "$shared"; } && be=true
 { has '^frontend/' || has "$shared"; } && fe=true
-echo "backend=$be"; echo "frontend=$fe"
+{ $fe || has "$front_reads"; } && ft=true
+echo "backend=$be"; echo "frontend=$fe"; echo "frontend_tests=$ft"

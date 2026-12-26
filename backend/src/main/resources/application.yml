@@ -6,12 +6,6 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:ctcore}
     username: ${DB_RUNTIME_USER:ctcore_app}
     password: ${DB_RUNTIME_PASSWORD:ctcore_app_dev}
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
-    properties:
-      hibernate.jdbc.time_zone: UTC
   flyway:
     url: ${spring.datasource.url}
     user: ${DB_MIGRATION_USER:${POSTGRES_USER:ctcore}}
@@ -39,6 +33,15 @@ server:
         same-site: lax
 
 ctcore:
+  platform:
+    # Issue 797 (D3): endereço da plataforma que recebe as sugestões da gestão; o real vem da hospedagem.
+    suggestions-email: ${PLATFORM_SUGGESTIONS_EMAIL:sugestoes@ctcore.example}
+    # RN-PNL-11 (1012): sem Dono ativo, a conta deste e-mail vira o primeiro Dono na subida. Vazio: não faz nada.
+    owner-email: ${PLATFORM_OWNER_EMAIL:}
+  seed:
+    # #671: CTCORE_SEED=homologacao recria o banco quando infra/seed muda (nunca em produção). Vazio: não faz nada.
+    mode: ${CTCORE_SEED:}
+    dir: ${CTCORE_SEED_DIR:/app/seed}
   app:
     # Base dos links enviados por e-mail (convite, nova senha).
     base-url: ${APP_BASE_URL:http://localhost:5173}
@@ -64,7 +67,7 @@ ctcore:
     access-key: ${STORAGE_ACCESS_KEY:dev}
     secret-key: ${STORAGE_SECRET_KEY:dev-secret}
     url-expiry: ${STORAGE_URL_EXPIRY:5m}
-  # D2: simulated (padrão) ou off por conexão; real só depois das Sprints 22 e 23.
+  # D2: simulated (padrão) ou off por conexão; real só nas issues de conexão real (etiqueta `entrega 2 · conexões`).
   integrations:
     payment:
       mode: simulated
@@ -80,6 +83,9 @@ ctcore:
       mode: simulated
     metrics:
       mode: simulated
+    # Único com adaptador real (CEP): homologação e produção trocam para real por variável de ambiente.
+    postal-code:
+      mode: ${POSTAL_CODE_MODE:simulated}
 
 logging:
   # D1/D2: JSON em console e arquivo, em todos os ambientes; mascaramento em SensitiveDataMasker (D3).

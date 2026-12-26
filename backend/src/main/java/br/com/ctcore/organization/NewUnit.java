@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /** RF-ORG-03: corpo de POST /units. {@link #validated()} normaliza (CEP e telefones só dígitos) ou lança 400 com o campo. */
 public record NewUnit(String name, String postalCode, String address, String city, Double latitude, Double longitude, String phone,
-        String email, String whatsapp, Administrator administrator) {
+        String email, Administrator administrator) {
     public record Administrator(String name, String email) {}
 
     static final int MAX_NAME = 120;
@@ -39,14 +39,14 @@ public record NewUnit(String name, String postalCode, String address, String cit
             }
         }
         return new NewUnit(n, cep, limited("address", address, 200), limited("city", city, 100), latitude, longitude,
-                phone("phone", phone), email("email", blank(email)), phone("whatsapp", whatsapp), admin);
+                phone("phone", phone), email("email", blank(email)), admin);
     }
 
     private static String blank(String s) {
         return s == null || s.isBlank() ? null : s.strip();
     }
 
-    private static String limited(String field, String value, int max) {
+    public static String limited(String field, String value, int max) {
         String v = blank(value);
         if (v != null && v.length() > max) throw new ApiValidationException(field, "no máximo " + max + " caracteres");
         return v;

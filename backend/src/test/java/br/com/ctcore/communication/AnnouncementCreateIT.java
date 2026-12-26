@@ -6,21 +6,16 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.integration.Outbox;
 import com.fasterxml.jackson.databind.JsonNode;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RF-COM-02 (#82, R3, R4, R7 a R10): criar e enviar o comunicado, validações, permissão por destino, limite do dia e imagem. */
+/** RF-COM-02 (#82, R3, R4, R7 a R10): criar e enviar o comunicado, validações, permissão por destino, limite do dia. */
 class AnnouncementCreateIT extends AnnouncementBase {
     @Autowired Outbox outbox;
 
@@ -45,12 +40,6 @@ class AnnouncementCreateIT extends AnnouncementBase {
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", account, email);
         adminJdbc().update("insert into account_link (account_id, organization_id, role, status, announcement_email) values (?, ?, 'STUDENT', 'ACTIVE', false)", account, t.orgId());
         return account;
-    }
-
-    private byte[] png(int width, int height) throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", out);
-        return out.toByteArray();
     }
 
     @Test
@@ -109,6 +98,96 @@ class AnnouncementCreateIT extends AnnouncementBase {
     }
 
     @Test
+    @DisplayName("Issue 658 CA10, CA11: EXTRA_CLASS e OTHER são aceitos (201) e a lista os devolve; OTHER com título ou texto vazio é 400 no campo")
+    void newTypes() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
+        UUID teacher = teacher(t, null), klass = klass(t, "Turma Tipos", teacher);
+        for (String type : new String[] {"EXTRA_CLASS", "OTHER"}) {
+            Map<String, Object> d = draft(klass);
+            d.put("type", type);
+            d.put("title", "Tipo " + type);
+            ok(post("/announcements", d, admin), 201);
+        }
+        java.util.Set<String> types = new java.util.HashSet<>();
+        ok(send(org.springframework.http.HttpMethod.GET, "/announcements", admin), 200).get("items").forEach(i -> types.add(i.get("type").asText()));
+        assertThat(types).containsExactlyInAnyOrder("EXTRA_CLASS", "OTHER");
+        for (String field : new String[] {"title", "body"}) {
+            Map<String, Object> d = draft(klass);
+            d.put("type", "OTHER");
+            d.put(field, "");
+            var r = post("/announcements", d, admin);
+            assertThat(r.getStatus()).as(field).isEqualTo(400);
+            assertThat(r.getContentAsString()).contains(field);
+        }
+        assertThat(count("select count(*) from announcement")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Issue 658 CA12, CA13, CA14: sendAt no passado, depois do início da aula (aboutDate e aboutTime, fuso da unidade) ou no dia sem aula é 400 em sendAt; antes passa; about mal formado é 400 no campo")
+    void scheduleWindow() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR);
+        UUID teacher = teacher(t, null), klass = klass(t, "Turma Janela", teacher);
+        Map<String, Object> d = draft(klass);
+        d.put("type", "CANCELED_CLASS");
+        d.put("sendAt", "2000-01-01T12:00:00-03:00");
+        assertThat(field(post("/announcements", d, coordinator))).isEqualTo("sendAt");
+        d.put("aboutDate", "2099-05-10");
+        d.put("aboutTime", "19:00");
+        d.put("sendAt", "2099-05-10T19:01:00-03:00");
+        assertThat(field(post("/announcements", d, coordinator))).isEqualTo("sendAt");
+        assertThat(count("select count(*) from announcement")).isZero();
+        d.put("sendAt", "2099-05-10T18:59:00-03:00");
+        assertThat(ok(post("/announcements", d, coordinator), 201).get("status").asText()).isEqualTo("SCHEDULED");
+        // Sem hora: o limite é 00:00 do dia, no fuso da unidade.
+        d.remove("aboutTime");
+        d.put("sendAt", "2099-05-10T00:30:00-03:00");
+        assertThat(field(post("/announcements", d, coordinator))).isEqualTo("sendAt");
+        d.put("sendAt", "2099-05-09T23:30:00-03:00");
+        ok(post("/announcements", d, coordinator), 201);
+        for (var bad : List.of(Map.of("aboutDate", "10/05/2099"), Map.of("aboutDate", "2099-05-10", "aboutTime", "7pm"))) {
+            Map<String, Object> b = draft(klass);
+            b.put("sendAt", "2099-05-01T12:00:00-03:00");
+            b.putAll(bad);
+            assertThat(field(post("/announcements", b, coordinator))).as(bad.toString()).isEqualTo(bad.containsKey("aboutTime") ? "aboutTime" : "aboutDate");
+        }
+        Map<String, Object> onlyTime = draft(klass);
+        onlyTime.put("sendAt", "2099-05-01T12:00:00-03:00");
+        onlyTime.put("aboutTime", "19:00");
+        assertThat(field(post("/announcements", onlyTime, coordinator))).isEqualTo("aboutTime");
+
+        UUID day = UUID.randomUUID();
+        adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (?, ?, ?, '2099-06-10', '2099-06-12', 'Feriado')",
+                day, t.orgId(), t.unitId());
+        Map<String, Object> notice = new HashMap<>(Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "NO_CLASS_DAY", "title", "Dia sem aula", "body", "Sem aula.",
+                "noClassDayId", day, "sendAt", "2099-06-10T08:00:00-03:00"));
+        assertThat(field(post("/announcements", notice, coordinator))).isEqualTo("sendAt");
+        notice.put("sendAt", "2099-06-09T20:00:00-03:00");
+        assertThat(ok(post("/announcements", notice, coordinator), 201).get("status").asText()).isEqualTo("SCHEDULED");
+        assertThat(count("select count(*) from announcement")).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("Issue 655 CA16: aviso EXTRA_CLASS da aula avulsa para a unidade, agendado um minuto depois do início, é 400 em sendAt e nada é gravado; um minuto antes, 201 SCHEDULED")
+    void extraClassWindow() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR);
+        Map<String, Object> d = new HashMap<>(Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "EXTRA_CLASS", "title", "Aula avulsa", "body", "Aula extra.",
+                "aboutDate", "2099-05-10", "aboutTime", "10:00", "sendAt", "2099-05-10T10:01:00-03:00"));
+        assertThat(field(post("/announcements", d, coordinator))).isEqualTo("sendAt");
+        assertThat(count("select count(*) from announcement")).isZero();
+        d.put("sendAt", "2099-05-10T09:59:00-03:00");
+        assertThat(ok(post("/announcements", d, coordinator), 201).get("status").asText()).isEqualTo("SCHEDULED");
+        assertThat(count("select count(*) from announcement where type = 'EXTRA_CLASS'")).isEqualTo(1);
+    }
+
+    private String field(org.springframework.mock.web.MockHttpServletResponse r) throws Exception {
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(400);
+        return json.readTree(r.getContentAsString()).get("fields").get(0).get("field").asText();
+    }
+
+    @Test
     @DisplayName("CA10: título, texto, tipo, canal, \"fixar até\", link e imagem inválidos dão 400 com o campo e nada é gravado; \"fixar até\" de hoje vale")
     void validation() throws Exception {
         Tenant t = tenant();
@@ -142,7 +221,7 @@ class AnnouncementCreateIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA11: Professor envia só para turma sua com a permissão ligada; Administrador não envia para ORGANIZATION nem fora do alcance; Coordenador envia para ORGANIZATION (sem unidade)")
+    @DisplayName("CA11/CA1 (issue 904): Professor não envia (403, com a posição 0 ligada ou não) e nada é gravado; Administrador não envia para ORGANIZATION nem fora do alcance; Coordenador envia para ORGANIZATION (sem unidade)")
     void permissions() throws Exception {
         Tenant t = tenant();
         UUID second = secondUnit(t);
@@ -151,17 +230,20 @@ class AnnouncementCreateIT extends AnnouncementBase {
         UUID own = klass(t, "Turma Minha", mine), foreign = klass(t, "Turma Alheia", other);
         UUID modality = modality(t);
 
-        assertThat(post("/announcements", draft(foreign), teacherAccount).getStatus()).isEqualTo(403);
-        for (Map<String, Object> bad : List.of(Map.<String, Object>of("targetKind", "UNIT", "unitId", t.unitId()),
-                Map.<String, Object>of("targetKind", "MODALITY", "unitId", t.unitId(), "modalityId", modality), Map.<String, Object>of("targetKind", "ORGANIZATION"))) {
-            Map<String, Object> d = draft(own);
-            d.remove("classId");
-            d.putAll(bad);
-            assertThat(post("/announcements", d, teacherAccount).getStatus()).as(bad.toString()).isEqualTo(403);
+        long before = adminJdbc().queryForObject("select count(*) from announcement", Long.class);
+        for (String flags : new String[] {"{true,true,true,true,true}", "{false,true,true,true,false}"}) {
+            adminJdbc().update("update unit_settings set teacher_permissions = '" + flags + "' where unit_id = ?", t.unitId());
+            assertThat(post("/announcements", draft(foreign), teacherAccount).getStatus()).isEqualTo(403);
+            assertThat(post("/announcements", draft(own), teacherAccount).getStatus()).isEqualTo(403);
+            for (Map<String, Object> bad : List.of(Map.<String, Object>of("targetKind", "UNIT", "unitId", t.unitId()),
+                    Map.<String, Object>of("targetKind", "MODALITY", "unitId", t.unitId(), "modalityId", modality), Map.<String, Object>of("targetKind", "ORGANIZATION"))) {
+                Map<String, Object> d = draft(own);
+                d.remove("classId");
+                d.putAll(bad);
+                assertThat(post("/announcements", d, teacherAccount).getStatus()).as(bad.toString()).isEqualTo(403);
+            }
         }
-        ok(post("/announcements", draft(own), teacherAccount), 201);
-        adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", t.unitId());
-        assertThat(post("/announcements", draft(own), teacherAccount).getStatus()).isEqualTo(403);
+        assertThat(adminJdbc().queryForObject("select count(*) from announcement", Long.class)).isEqualTo(before);
 
         AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
         assertThat(post("/announcements", Map.of("targetKind", "ORGANIZATION", "type", "GENERAL", "title", "T", "body", "B"), admin).getStatus()).isEqualTo(403);
@@ -203,40 +285,5 @@ class AnnouncementCreateIT extends AnnouncementBase {
         unit.put("unitId", t.unitId());
         unit.put("sendAt", "2099-04-10T15:00:00Z");
         ok(post("/announcements", unit, coordinator), 201);
-    }
-
-    @Test
-    @DisplayName("CA14: PNG válido guarda a imagem (name e url) e o nome vale no comunicado; texto que não é imagem, vazio e acima de 5 MB: 400 no campo file; Professor sem permissão: 403; imagem da outra organização não vale")
-    void image() throws Exception {
-        Tenant a = tenant(), b = tenant();
-        AccountPrincipal coordinator = account(a, Role.COORDINATOR);
-        UUID teacher = teacher(a, null), klass = klass(a, "Turma Imagem", teacher);
-        var upload = MockMvcRequestBuilders.multipart("/api/v1/announcements/image").file(new MockMultipartFile("file", "banner.png", "image/png", png(40, 20)));
-        JsonNode image = ok(call(upload, coordinator).getResponse(), 200);
-        assertThat(image.get("name").asText()).startsWith("announcement-").endsWith(".png");
-        assertThat(image.get("url").asText()).startsWith("http");
-        Map<String, Object> d = draft(klass);
-        d.put("imageName", image.get("name").asText());
-        ok(post("/announcements", d, coordinator), 201);
-        assertThat(adminJdbc().queryForObject("select image_name from announcement", String.class)).isEqualTo(image.get("name").asText());
-        assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'announcement.image.upload'", a.orgId())).isEqualTo(1);
-
-        for (byte[] bad : new byte[][] {"não é imagem".getBytes(), new byte[0], new byte[5 * 1024 * 1024 + 1]}) {
-            var r = call(MockMvcRequestBuilders.multipart("/api/v1/announcements/image").file(new MockMultipartFile("file", "x.png", "image/png", bad)), coordinator).getResponse();
-            assertThat(r.getStatus()).isEqualTo(400);
-            assertThat(r.getContentAsString()).contains("file");
-        }
-        assertThat(call(MockMvcRequestBuilders.multipart("/api/v1/announcements/image"), coordinator).getResponse().getStatus()).isEqualTo(400);
-
-        AccountPrincipal teacherAccount = accountIn(a, Role.TEACHER, a.unitId());
-        adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", a.unitId());
-        assertThat(call(MockMvcRequestBuilders.multipart("/api/v1/announcements/image").file(new MockMultipartFile("file", "banner.png", "image/png", png(40, 20))),
-                teacherAccount).getResponse().getStatus()).isEqualTo(403);
-
-        AccountPrincipal other = account(b, Role.COORDINATOR);
-        Map<String, Object> foreign = new HashMap<>(Map.of("targetKind", "UNIT", "unitId", b.unitId(), "type", "GENERAL", "title", "T", "body", "B", "imageName", image.get("name").asText()));
-        var r = post("/announcements", foreign, other);
-        assertThat(r.getStatus()).isEqualTo(400);
-        assertThat(r.getContentAsString()).contains("imageName");
     }
 }

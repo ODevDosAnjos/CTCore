@@ -7,7 +7,6 @@ import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -25,7 +24,6 @@ class AgendaLessonEditIT extends AgendaBase {
     @Autowired br.com.ctcore.isolation.OrganizationTransactions transactions;
     static final br.com.ctcore.audit.AuditActor SYSTEM = new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.SYSTEM, null, null);
 
-    static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
     static final String NO_AGENDA_EDIT = "update unit_settings set teacher_permissions = '{true,false,true,true,false}' where unit_id = ?";
 
     private static Map<String, Object> body(String scope, LocalDate date, String from, String to, UUID teacher) {
@@ -144,6 +142,7 @@ class AgendaLessonEditIT extends AgendaBase {
         assertThat(d.get("substitute").asBoolean()).isTrue();
         assertThat(d.get("head").get("name").asText()).isEqualTo("Ana");
         assertThat(row(l1)).endsWith("true true");
+        assertThat(adminJdbc().queryForObject("select title from lesson where id = ?", String.class, l1)).as("issue 655 CA12: aula de turma não ganha título").isNull();
         assertThat(row(l2)).isEqualTo(TODAY.plusDays(10) + " 19:00:00 20:00:00 false false");
         assertThat(adminJdbc().queryForObject("select head_teacher_id from training_class where id = ?", UUID.class, c)).isEqualTo(ana);
         String after = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'lesson.updated' and entity_id = ?",
@@ -166,7 +165,7 @@ class AgendaLessonEditIT extends AgendaBase {
         slot(t, c, day.getDayOfWeek().getValue(), "19:00", "20:00");
         UUID l = lesson(t, c, ana, day, "19:00", "20:00", false, false);
         ok(put(l, body("THIS", day.plusDays(1), "19:00", "20:00", ana), who(t, Role.COORDINATOR)));
-        transactions.provision(t.orgId(), () -> generator.forOrganization(t.orgId(), java.time.Instant.now(), SYSTEM, "DAILY_JOB"));
+        transactions.provision(t.orgId(), () -> generator.forOrganization(t.orgId(), NOW, SYSTEM, "DAILY_JOB"));
         assertThat(adminJdbc().queryForObject("select count(*) from lesson where class_id = ? and lesson_date = ?", Integer.class, c, day.plusDays(1))).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select count(*) from lesson where class_id = ? and lesson_date = ?", Integer.class, c, day)).isZero();
     }
@@ -261,10 +260,10 @@ class AgendaLessonEditIT extends AgendaBase {
         var noReason = body("THIS", TODAY.minusDays(5), "19:00", "20:00", beto);
         assertThat(put(recent, noReason, admin).getStatus()).isEqualTo(400);
         assertThat(field(put(recent, body("THIS", TODAY.minusDays(4), "19:00", "20:00", beto), admin))).isEqualTo("date");
-        noReason.put("reason", "Troca registrada");
+        noReason.put("reason", "WRONG_TEACHER_RECORDED");
         assertThat(ok(put(recent, noReason, admin)).get("teacher").get("name").asText()).isEqualTo("Beto");
         var oldBody = body("THIS", TODAY.minusDays(40), "19:00", "20:00", beto);
-        oldBody.put("reason", "x");
+        oldBody.put("reason", "SUBSTITUTE_NOT_RECORDED");
         assertThat(put(old, oldBody, admin).getStatus()).isEqualTo(409);
         adminJdbc().update(NO_AGENDA_EDIT, t.unitId());
         assertThat(put(mine, body("THIS", TODAY.plusDays(3), "18:00", "19:00", ana), me).getStatus()).isEqualTo(403);

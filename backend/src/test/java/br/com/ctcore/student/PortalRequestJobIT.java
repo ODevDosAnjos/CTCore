@@ -6,23 +6,18 @@ import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.identity.Role;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 
 /** RN-MAT-16, RN-MAT-18 (#86): a tarefa diária expira o pedido de 30 dias e encerra a modalidade no 8º dia, pela data local da unidade, como sistema. */
+@Import(PortalClock.class)
 class PortalRequestJobIT extends PortalRequestBase {
     @Autowired PortalRequestJob job;
 
-    @AfterEach
-    void cleanCharges() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from benefit");
-    }
-
     private void age(String id, int days) {
-        adminJdbc().update("update portal_request set created_at = now() - make_interval(days => ?) where id = ?::uuid", days, id);
+        adminJdbc().update("update portal_request set created_at = ?::timestamptz - make_interval(days => ?) where id = ?::uuid", PortalClock.stamp(), days, id);
     }
 
     private String status(String id) {

@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * RF-POR-04, RN-POR-01, RN-POR-02, RN-POR-04, RN-POR-05, RN-POR-06, RN-POR-08, RN-POR-09, RN-AGE-03, RN-AGE-04, RN-AGE-05: aba Agenda do portal. As aulas de uma
- * semana (segunda a domingo) do aluno escolhido, com o alcance do Início, e os dias sem aula que valem para ele. Só leitura; do professor, só o nome; sem presença,
+ * semana (domingo a sábado) do aluno escolhido, com o alcance do Início, e os dias sem aula que valem para ele. Só leitura; do professor, só o nome; sem presença,
  * frequência, progresso, lista de espera nem cobrança.
  */
 @Service
@@ -35,8 +35,11 @@ public class PortalSchedule {
 
     public record NoClassDay(LocalDate date, String reason, PortalHome.Ref unit) {}
 
+    /** Issue 909 (RN-AGE-14): Seminário e Outro da unidade do aluno; a Reunião nunca sai daqui. */
+    public record Event(UUID id, String kind, LocalDate date, String startsAt, String endsAt, String title, String notes, PortalHome.Ref unit) {}
+
     public record View(boolean reduced, List<Link> students, UUID studentId, Scope scope, LocalDate weekStart, LocalDate weekEnd, LocalDate today, String timezone,
-            List<Lesson> lessons, List<NoClassDay> noClassDays) {}
+            List<Lesson> lessons, List<NoClassDay> noClassDays, List<Event> events) {}
 
     private static final String CHANGE_TYPES = "('SCHEDULE_CHANGE', 'TEACHER_CHANGE')";
 
@@ -79,11 +82,11 @@ public class PortalSchedule {
             String zone = jdbc.sql("select u.timezone from student s join unit u on u.organization_id = s.organization_id and u.id = s.registered_unit_id "
                     + "where s.organization_id = :org and s.id = :sid").param("org", org).param("sid", selected).query(String.class).optional().orElse("America/Sao_Paulo");
             LocalDate today = now.atZoneSameInstant(ZoneId.of(zone)).toLocalDate();
-            LocalDate start = (week != null ? week : today).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            LocalDate start = (week != null ? week : today).with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
             LocalDate end = start.plusDays(6);
-            if (shell.reduced(who)) return new View(true, links, selected, chosen, start, end, today, zone, List.of(), List.of());
+            if (shell.reduced(who)) return new View(true, links, selected, chosen, start, end, today, zone, List.of(), List.of(), List.of());
             List<Lesson> lessons = lessons(org, selected, start, end, now).stream().filter(l -> chosen == Scope.ALL || l.kind().equals("MAIN")).toList();
-            return new View(false, links, selected, chosen, start, end, today, zone, lessons, noClassDays(org, selected, start, end));
+            return new View(false, links, selected, chosen, start, end, today, zone, lessons, noClassDays(org, selected, start, end), events(org, selected, start, end));
         });
     }
 
@@ -107,6 +110,15 @@ public class PortalSchedule {
                             rs.getObject(11, LocalDate.class), rs.getString(12), rs.getBoolean(13), rs.getBoolean(14), rs.getObject(15, UUID.class),
                             new PortalHome.Ref(rs.getObject(16, UUID.class), rs.getString(17)), new PortalHome.Ref(rs.getObject(18, UUID.class), rs.getString(19)), rs.getString(20));
                 }).list();
+    }
+
+    private List<Event> events(UUID org, UUID student, LocalDate start, LocalDate end) {
+        return jdbc.sql("select e.id, e.kind, e.event_date, to_char(e.starts_at, 'HH24:MI'), to_char(e.ends_at, 'HH24:MI'), e.title, e.notes, u.id, u.name from agenda_event e "
+                + "join unit u on u.organization_id = e.organization_id and u.id = e.unit_id where e.organization_id = :org and e.kind in ('SEMINAR', 'OTHER') "
+                + "and e.event_date between :start and :end and exists (select 1 from enrollment_modality em where " + PortalHome.ACTIVE_ROW + " and em.unit_id = e.unit_id) "
+                + "order by e.event_date, e.starts_at, e.id").param("org", org).param("sid", student).param("start", start).param("end", end)
+                .query((rs, n) -> new Event(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, LocalDate.class), rs.getString(4), rs.getString(5), rs.getString(6),
+                        rs.getString(7), new PortalHome.Ref(rs.getObject(8, UUID.class), rs.getString(9)))).list();
     }
 
     // RN-AGE-09: dia da unidade de uma modalidade ativa do aluno; com turmas indicadas, só se for uma das dele. Um item por dia da semana coberto.

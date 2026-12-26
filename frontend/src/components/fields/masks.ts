@@ -45,9 +45,19 @@ export function isValidPhone(raw: string): boolean {
 
 const MAX_MONEY_DIGITS = 12;
 
-// Dígitos digitados viram centavos inteiros; vazio vira null.
-export function parseMoney(raw: string): number | null {
-  const d = onlyDigits(raw).slice(0, MAX_MONEY_DIGITS);
+// Dígitos de `raw`, um a um, mantendo só os que não passam de `max`: "31" com max 30 fica "3". Vazio se não há dígito.
+export function clampDigits(raw: string, max: number): string {
+  let acc = "";
+  for (const d of onlyDigits(raw)) {
+    const next = Number(acc + d);
+    if (next <= max) acc = String(next);
+  }
+  return acc;
+}
+
+// Dígitos digitados viram centavos inteiros (até `max`); vazio vira null.
+export function parseMoney(raw: string, max?: number): number | null {
+  const d = clampDigits(raw, Math.min(max ?? Infinity, 10 ** MAX_MONEY_DIGITS - 1));
   return d ? Number(d) : null;
 }
 

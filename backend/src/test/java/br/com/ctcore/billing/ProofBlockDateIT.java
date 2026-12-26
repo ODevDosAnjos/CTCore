@@ -6,7 +6,6 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.integration.SmsSender;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
-import br.com.ctcore.mail.TextModels;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.UUID;
@@ -22,13 +21,12 @@ class ProofBlockDateIT extends ChargeActionsBase {
     @Autowired JdbcClient jdbc;
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
-    @Autowired TextModels texts;
     @Autowired SmsSender sms;
     @Autowired MessageSource messages;
 
     /** Mensalidade (prazo de bloqueio de 30 dias) de unidade com conta conectada, vencida há {@code daysAgo} dias. */
     private UUID monthly(Tenant t, UUID student, int daysAgo, String status, int paused) {
-        adminJdbc().update("update unit_settings set payment_account_reference = 'conta-sintetica' where unit_id = ?", t.unitId());
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
         UUID c = charge(t, t.unitId(), student, today().minusDays(daysAgo), 15000, status);
         adminJdbc().update("update charge set type = 'MONTHLY', notified_at = now(), block_pause_days = ? where id = ?", paused, c);
         return c;
@@ -36,7 +34,7 @@ class ProofBlockDateIT extends ChargeActionsBase {
 
     private int run() {
         Clock clock = Clock.fixed(today().atTime(15, 0).atZone(ZoneId.of("America/Sao_Paulo")).toInstant(), ZoneId.of("UTC"));
-        return new ReminderJob(transactions, jdbc, new ReminderSender(jdbc, email, clock, texts), new BlockWarningSms(jdbc, sms, messages, clock), clock).runOnce();
+        return new ReminderJob(transactions, jdbc, new ReminderSender(jdbc, email, clock, "https://app.test/"), new BlockWarningSms(jdbc, sms, messages, clock), clock).runOnce();
     }
 
     private int history(UUID charge) {
@@ -65,8 +63,8 @@ class ProofBlockDateIT extends ChargeActionsBase {
         assertThat(manual.get("results").get(0).get("result").asText()).isEqualTo("NOT_OPEN");
         assertThat(history(review)).isZero();
 
-        assertThat(send(HttpMethod.POST, "/charges/" + review + "/cancel", "{\"reason\":\"Engano\"}", admin).getStatus()).isEqualTo(409);
-        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(review), null, today().plusDays(10).toString(), 1, "Acordo"), admin).getStatus()).isEqualTo(409);
+        assertThat(send(HttpMethod.POST, "/charges/" + review + "/cancel", "{\"reason\":\"DUPLICATE\"}", admin).getStatus()).isEqualTo(409);
+        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(review), null, today().plusDays(10).toString(), 1, "INSTALLMENT_AGREEMENT"), admin).getStatus()).isEqualTo(409);
         assertThat(send(HttpMethod.POST, "/charges/" + review + "/payments", "{\"method\":\"CASH\"}", admin).getStatus()).isEqualTo(409);
         assertThat(status(review)).isEqualTo("IN_REVIEW");
     }

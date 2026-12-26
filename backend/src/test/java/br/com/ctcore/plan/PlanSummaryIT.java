@@ -14,7 +14,6 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,11 +23,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-PLA-01: resumo de planos e benefícios, regras do esquema, perfis, alcance e isolamento (API e RLS), com banco real. */
 class PlanSummaryIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from plan");
-    }
 
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/plans/summary" + query), who).getResponse();
@@ -48,11 +42,18 @@ class PlanSummaryIT extends OrganizationBase {
         return id;
     }
 
+    /** Cada plano ganha uma faixa etária própria: a unidade tem um só ativo por modalidade, frequência e faixa (RN-PLA-07, #653). */
     private UUID plan(Tenant t, UUID unit, String name, long cents, String status) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, ?)",
-                id, t.orgId(), unit, modality("Judô"), name, Modalities.normalize(name), cents, status);
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, t.orgId(), unit, modality("Judô"), br.com.ctcore.student.EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), id), name,
+                Modalities.normalize(name), cents, status);
         return id;
+    }
+
+    private void bare(Tenant t, long cents, String status) {
+        adminJdbc().update("insert into plan (id, organization_id, unit_id, modality_id, name, name_key, value_cents, status) values (?, ?, ?, ?, 'Judô · Livre', 'judo · livre', ?, ?)",
+                UUID.randomUUID(), t.orgId(), t.unitId(), modality("Judô"), cents, status);
     }
 
     @Test
@@ -72,7 +73,7 @@ class PlanSummaryIT extends OrganizationBase {
         assertThat(plans.get("maxValueCents").asLong()).isEqualTo(30000);
         assertThat(plans.get("studentsUsing").asInt()).isZero();
         assertThat(body(r).get("benefits").get("active").asInt()).isZero();
-        assertThat(body(r).get("benefits").get("high").asInt()).isZero();
+        assertThat(body(r).get("benefits").has("high")).isFalse();
 
         var empty = body(get("", who(tenant(), Role.COORDINATOR))).get("plans");
         assertThat(empty.get("active").asInt()).isZero();
@@ -107,7 +108,7 @@ class PlanSummaryIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA9: benefícios do resumo contam só ativos não vencidos e, entre eles, os altos; Administrador conta só a unidade dele")
+    @DisplayName("CA9: benefícios do resumo contam só ativos não vencidos (sem benefício alto, #654); Administrador conta só a unidade dele")
     void benefitCounts() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -128,22 +129,16 @@ class PlanSummaryIT extends OrganizationBase {
             adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) "
                     + "values (?, ?, ?, 'Aluno', 'aluno', date '1990-01-01', '01001000', 'Rua', '1', 'Centro', 'Cidade', 'SP')", student, t.orgId(), unit);
             adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
-            adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, status, started_at) "
-                    + "values (?, ?, ?, ?, ?, ?, ?, ?, 5, 'ACTIVE', now())", row, t.orgId(), enrollment, student, unit, modality, klass, plan);
-            adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, valid_until, status, ended_at) "
-                    + "values (gen_random_uuid(), ?, ?, ?, ?, ?, ?, 'Motivo', 'Mestre', ?, " + s[2] + ", ?, case when ? = 'ENDED' then now() end)",
+            adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at) "
+                    + "values (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', now())", row, t.orgId(), enrollment, student, unit, modality, klass, plan);
+            adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at) "
+                    + "values (gen_random_uuid(), ?, ?, ?, ?, ?, ?, 'Motivo', ?, " + s[2] + ", ?, case when ? = 'ENDED' then now() end)",
                     t.orgId(), row, student, unit, s[0], Long.parseLong(s[1]), account, s[3], s[3]);
         }
         var coord = body(get("", who(t, Role.COORDINATOR))).get("benefits");
         assertThat(coord.get("active").asInt()).isEqualTo(4);
-        assertThat(coord.get("high").asInt()).isEqualTo(3);
         var admin = body(get("", who(t, Role.ADMINISTRATOR))).get("benefits");
         assertThat(admin.get("active").asInt()).isEqualTo(3);
-        assertThat(admin.get("high").asInt()).isEqualTo(2);
-        adminJdbc().update("delete from benefit");
-        for (String table : new String[] {"enrollment_modality", "enrollment", "student", "training_class", "teacher", "unit_modality", "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
     }
 
     @Test
@@ -181,9 +176,9 @@ class PlanSummaryIT extends OrganizationBase {
     void schema() {
         var t = tenant();
         assertThatThrownBy(() -> plan(t, t.unitId(), "Zero", 0, "ACTIVE")).hasMessageContaining("value_cents");
-        plan(t, t.unitId(), "Mensal", 10000, "ACTIVE");
-        assertThatThrownBy(() -> plan(t, t.unitId(), "Mensal", 12000, "ACTIVE")).hasMessageContaining("plan_unit_modality_name");
-        plan(t, t.unitId(), "Mensal", 9000, "INACTIVE");
+        bare(t, 10000, "ACTIVE");
+        assertThatThrownBy(() -> bare(t, 12000, "ACTIVE")).hasMessageContaining("plan_unit_offer");
+        bare(t, 9000, "INACTIVE");
         assertThat(adminJdbc().queryForObject("select count(*) from information_schema.columns where table_name = 'plan' "
                 + "and (column_name ilike '%attend%' or column_name ilike '%presen%' or column_name ilike '%lesson%' or column_name ilike '%done%')",
                 Integer.class)).isZero();

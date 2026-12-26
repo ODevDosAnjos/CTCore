@@ -12,7 +12,7 @@ export interface HomeStudent {
   self: boolean;
   openCents: number;
 }
-export type HomeSituation = "OVERDUE" | "DUE_TODAY" | "DUE_SOON" | "IN_REVIEW";
+export type HomeSituation = "OVERDUE" | "DUE_TODAY" | "DUE_SOON" | "PENDING" | "IN_REVIEW";
 export interface HomeCharge {
   id: string;
   studentId: string;
@@ -37,6 +37,7 @@ export interface HomeLesson {
   adhoc: boolean;
   modality: HomeRef;
   unit: HomeRef;
+  teacherName: string;
 }
 export interface HomeNotice {
   id: string;
@@ -60,7 +61,7 @@ export interface PortalHomeData {
   students: HomeStudent[];
   familyOpenCents: number;
   selectedStudentId: string | null;
-  charges: { items: HomeCharge[]; nextDueOn: string | null };
+  charges: { items: HomeCharge[]; nextDueOn: string | null; payer: boolean };
   lessons: HomeLesson[];
   announcements: { unreadCount: number; items: HomeNotice[] };
   belts: HomeBelt[];

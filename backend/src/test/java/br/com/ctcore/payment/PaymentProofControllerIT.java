@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,12 +20,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-COB-05: rotas do portal (instruções e envio) e da gestão (lista, leitura, Confirmar e Recusar), perfis, alcance e isolamento, com banco real. */
 class PaymentProofControllerIT extends PortalRequestBaseAccess {
     @Autowired ObjectMapper mapper;
-
-    @AfterEach
-    void cleanProofs() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from notification");
-    }
 
     private static byte[] png(int size) {
         byte[] b = new byte[size];
@@ -106,12 +99,13 @@ class PaymentProofControllerIT extends PortalRequestBaseAccess {
         assertThat(list.get("total").asInt()).isEqualTo(1);
         assertThat(list.get("items").get(0).get("id").asText()).isEqualTo(id);
         assertThat(list.get("items").get(0).get("imageUrl").asText()).isNotBlank();
+        assertThat(list.get("items").get(0).get("unitPixKey").asText()).isEqualTo("+5511987654321");
         assertThat(list.get("items").get(0).get("studentName").asText()).isEqualTo("Aluno Um");
         assertThat(proofs("GET", "/" + id, admin, null).getStatus()).isEqualTo(200);
 
         assertThat(proofs("POST", "/" + id + "/refuse", admin, null).getStatus()).isEqualTo(400);
-        assertThat(proofs("POST", "/" + id + "/refuse", admin, "{\"reason\":\"ab\"}").getStatus()).isEqualTo(400);
-        var refused = proofs("POST", "/" + id + "/refuse", admin, "{\"reason\":\"Valor diferente\"}");
+        assertThat(proofs("POST", "/" + id + "/refuse", admin, "{\"reason\":\"OTHER\",\"reasonText\":\"ab\"}").getStatus()).isEqualTo(400);
+        var refused = proofs("POST", "/" + id + "/refuse", admin, "{\"reason\":\"WRONG_VALUE\"}");
         assertThat(refused.getStatus()).isEqualTo(200);
         assertThat(json(refused).get("status").asText()).isEqualTo("REFUSED");
         assertThat(proofs("POST", "/" + id + "/confirm", admin, null).getStatus()).isEqualTo(409);
@@ -176,7 +170,7 @@ class PaymentProofControllerIT extends PortalRequestBaseAccess {
             assertThat(proofs("GET", "", denied, null).getStatus()).isEqualTo(403);
             assertThat(proofs("GET", "/" + id, denied, null).getStatus()).isEqualTo(403);
             assertThat(proofs("POST", "/" + id + "/confirm", denied, null).getStatus()).isEqualTo(403);
-            assertThat(proofs("POST", "/" + id + "/refuse", denied, "{\"reason\":\"motivo\"}").getStatus()).isEqualTo(403);
+            assertThat(proofs("POST", "/" + id + "/refuse", denied, "{\"reason\":\"WRONG_VALUE\"}").getStatus()).isEqualTo(403);
         }
         assertThat(proofs("GET", "", null, null).getStatus()).isEqualTo(401);
 
@@ -185,7 +179,7 @@ class PaymentProofControllerIT extends PortalRequestBaseAccess {
         assertThat(json(proofs("GET", "?unitId=" + t.unitId(), outsider, null)).get("items")).isEmpty();
         assertThat(proofs("GET", "/" + id, outsider, null).getStatus()).isEqualTo(404);
         assertThat(proofs("POST", "/" + id + "/confirm", outsider, null).getStatus()).isEqualTo(404);
-        assertThat(proofs("POST", "/" + id + "/refuse", outsider, "{\"reason\":\"motivo\"}").getStatus()).isEqualTo(404);
+        assertThat(proofs("POST", "/" + id + "/refuse", outsider, "{\"reason\":\"WRONG_VALUE\"}").getStatus()).isEqualTo(404);
         Tenant other = tenant();
         var foreign = who(other, Role.COORDINATOR);
         assertThat(json(proofs("GET", "", foreign, null)).get("items")).isEmpty();

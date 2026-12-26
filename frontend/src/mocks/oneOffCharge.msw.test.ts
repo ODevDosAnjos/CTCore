@@ -12,7 +12,10 @@ const CENTRO = "00000000-0000-0000-0000-000000000021";
 const day = (plus: number) => new Date(Date.now() + plus * 86_400_000).toISOString().slice(0, 10);
 const enroll = async (student: string) => {
   const done = await send("POST", `/students/${student}/enrollment/conclude`, {
-    modalities: [{ unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],
+    // RN-MAT-23 (#659): o adulto vai para Jiu-Jitsu Adulto; o menor, para Judô Infantil (4 a 12 anos).
+    modalities: [student === MINOR
+      ? { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000104", primaryClassId: "00000000-0000-0000-0000-000000000602", planId: "00000000-0000-0000-0000-000000000601" }
+      : { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],
     units: [{ unitId: CENTRO }],
   });
   expect(done.status).toBe(201);
@@ -81,7 +84,13 @@ describe("cobrança avulsa x OpenAPI (RN-COB-11, #76)", () => {
     expect((await post("00000000-0000-0000-0000-00000000dead", body())).status).toBe(404);
     expect((await post(ADULT, body({ unitId: "00000000-0000-0000-0000-00000000dead" }))).status).toBe(404);
     expect((await post(ADULT, body())).status).toBe(422);
-    await enroll(MINOR);
-    expect((await post(MINOR, body())).status).toBe(201);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-04T15:00:00Z")); // o menor (2014) tem 12 anos: cabe na turma infantil
+    try {
+      await enroll(MINOR);
+      expect((await post(MINOR, body())).status).toBe(201);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

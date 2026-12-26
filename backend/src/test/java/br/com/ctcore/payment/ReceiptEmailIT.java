@@ -28,14 +28,11 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class ReceiptEmailIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @MockitoSpyBean EmailService email;
+    @Autowired br.com.ctcore.integration.Outbox outbox;
 
     @AfterEach
     void clean() {
         reset(email);
-        BillingFixtures.clean(adminJdbc());
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from account where email like 'pay-%@example.com'");
-        adminJdbc().update("delete from email_message where template = 'PAYMENT_CONFIRMED'");
     }
 
     private AccountPrincipal admin(Tenant t) {
@@ -65,14 +62,19 @@ class ReceiptEmailIT extends OrganizationBase {
         var admin = admin(t);
         UUID adult = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Maria Souza");
         adminJdbc().update("update student set email = ? where id = ?", "pay-aluno@example.com", adult);
-        var paid = pay(admin, chargeOf(t, adult), "{\"method\":\"CASH\",\"sendReceipt\":true}");
+        var paid = pay(admin, chargeOf(t, adult), "{\"method\":\"CASH\",\"sendReceipt\":true,\"paidAt\":\"2026-01-05T13:30:00Z\"}");
         assertThat(paid.get("receiptEmail").asText()).isEqualTo("SENT");
         var row = adminJdbc().queryForMap("select to_email, subject from email_message where template = 'PAYMENT_CONFIRMED'");
         assertThat(row.get("to_email")).isEqualTo("pay-aluno@example.com");
         assertThat(row.get("subject")).isEqualTo("Pagamento confirmado");
+        // Issue 102 (CA5, D3): o modelo do balcão é o mesmo do online, com valor, meio, data e hora no fuso da unidade, referência e número, sem taxa.
+        String link = "/api/v1/public/receipts/" + paid.get("receipt").get("code").asText() + "/pdf";
+        assertThat(outbox.list().stream().filter(m -> m.content().contains(link)).findFirst().orElseThrow().content())
+                .contains("R$ 150,00", "Dinheiro", "05/01/2026 às 10:30", "Kimono", "nº " + paid.get("receipt").get("number").asInt())
+                .doesNotContain("Taxa", "WhatsApp");
         org.mockito.Mockito.verify(email).send(eq(t.orgId()), eq("pay-aluno@example.com"), eq(EmailTemplate.PAYMENT_CONFIRMED),
                 org.mockito.ArgumentMatchers.<Object>argThat(a -> String.valueOf(a).endsWith("/api/v1/public/receipts/" + paid.get("receipt").get("code").asText() + "/pdf")),
-                any(), any());
+                any(), any(), any(), any(), any());
 
         UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2018-01-01");
         UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
@@ -110,7 +112,7 @@ class ReceiptEmailIT extends OrganizationBase {
         var admin = admin(t);
         UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Maria Souza");
         adminJdbc().update("update student set email = 'pay-aluno@example.com' where id = ?", student);
-        doThrow(new IllegalStateException("fora do ar")).when(email).send(any(UUID.class), anyString(), eq(EmailTemplate.PAYMENT_CONFIRMED), any(), any(), any());
+        doThrow(new IllegalStateException("fora do ar")).when(email).send(any(UUID.class), anyString(), eq(EmailTemplate.PAYMENT_CONFIRMED), any(), any(), any(), any(), any(), any());
         UUID first = chargeOf(t, student);
         assertThat(pay(admin, first, "{\"method\":\"CASH\",\"sendReceipt\":true}").get("receiptEmail").asText()).isEqualTo("FAILED");
         assertThat(adminJdbc().queryForObject("select status from charge where id = ?", String.class, first)).isEqualTo("PAID");
@@ -119,7 +121,7 @@ class ReceiptEmailIT extends OrganizationBase {
             UUID id = UUID.randomUUID();
             adminJdbc().update("insert into email_message (id, to_email, template, subject, body, status, next_attempt_at) values (?, 'pay-aluno@example.com', 'PAYMENT_CONFIRMED', 's', 'b', 'PENDING', now())", id);
             return id;
-        }).when(email).send(any(UUID.class), anyString(), eq(EmailTemplate.PAYMENT_CONFIRMED), any(), any(), any());
+        }).when(email).send(any(UUID.class), anyString(), eq(EmailTemplate.PAYMENT_CONFIRMED), any(), any(), any(), any(), any(), any());
         UUID second = chargeOf(t, student);
         assertThat(pay(admin, second, "{\"method\":\"CASH\",\"sendReceipt\":true}").get("receiptEmail").asText()).isEqualTo("FAILED");
         assertThat(adminJdbc().queryForObject("select status from charge where id = ?", String.class, second)).isEqualTo("PAID");
@@ -137,5 +139,22 @@ class ReceiptEmailIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select status from charge where id = ?", String.class, charge)).isEqualTo("PAID");
         assertThat(adminJdbc().queryForList("select status || ':' || last_error from email_message where template = 'PAYMENT_CONFIRMED'", String.class))
                 .containsExactly("SKIPPED:EMAIL_PROBLEM");
+    }
+
+    @Test
+    @DisplayName("Issue 1057 CA3, CA4: menor sem pagador gravado, ou com outro responsável gravado, manda o recibo ao financeiro de hoje, nunca ao aluno")
+    void minorReceiptGoesToCurrentGuardian() throws Exception {
+        var t = tenant();
+        var admin = admin(t);
+        UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2018-01-01");
+        adminJdbc().update("update student set email = 'pay-menor@example.com' where id = ?", minor);
+        UUID old = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, false);
+        UUID current = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
+        String to = adminJdbc().queryForObject("select a.email from guardian g join account a on a.id = g.account_id where g.id = ?", String.class, current);
+        pay(admin, chargeOf(t, minor), "{\"method\":\"CASH\",\"sendReceipt\":true}");
+        UUID stored = chargeOf(t, minor);
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", old, stored);
+        pay(admin, stored, "{\"method\":\"CASH\",\"sendReceipt\":true}");
+        assertThat(adminJdbc().queryForList("select to_email from email_message where template = 'PAYMENT_CONFIRMED'", String.class)).containsExactly(to, to);
     }
 }

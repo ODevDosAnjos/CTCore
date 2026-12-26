@@ -12,7 +12,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -22,18 +21,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** RN-COM-11 (D3, D4): "Cobrança gerada" e "Diferença de reajuste" saem uma vez, ao pagador, quando faltam até 10 dias para o vencimento. */
 class ChargeNoticeIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.integration.Outbox outbox;
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
 
-    @AfterEach
-    void clean() {
-        BillingFixtures.clean(adminJdbc());
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from email_message where to_email like 'notice-%'");
-    }
-
     private ChargeNoticeJob job() {
-        return new ChargeNoticeJob(transactions, jdbc, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC));
+        return new ChargeNoticeJob(transactions, jdbc, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/");
     }
 
     private UUID charge(Tenant t, UUID student, String due, String status) {
@@ -64,7 +57,7 @@ class ChargeNoticeIT extends OrganizationBase {
         root.addAppender(logs);
         try {
             job().runOnce();
-            job().runOnce();
+            job().run(); // entrada agendada: também não repete
         } finally {
             root.detachAppender(logs);
         }
@@ -74,6 +67,29 @@ class ChargeNoticeIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select notified_at is not null from charge where id = ?", Boolean.class, c)).isTrue();
         assertThat(adminJdbc().queryForObject("select count(*) from email_message where to_email = 'notice-adulto@example.com' and status <> 'SKIPPED'", Integer.class)).isEqualTo(1);
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("notice-adulto"));
+    }
+
+    private java.util.List<java.util.Map<String, Object>> notices(UUID charge) {
+        return adminJdbc().queryForList("select kind, channel, status, reason, sent_by_account_id from charge_reminder where charge_id = ?", charge);
+    }
+
+    @Test
+    @DisplayName("913 CA4, CA5: o aviso fica registrado uma vez na cobrança; sem e-mail ou com e-mail com problema fica SKIPPED com o motivo; a limpeza da mensagem não é barrada")
+    void recorded() {
+        var t = tenant();
+        UUID ok = charge(t, adult(t, "notice-reg@example.com"), "2100-01-10", "OPEN");
+        UUID none = charge(t, BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Sem Email"), "2100-01-10", "OPEN");
+        UUID s = adult(t, "notice-ruim@example.com");
+        adminJdbc().update("update student set email_problem_at = now() where id = ?", s);
+        UUID problem = charge(t, s, "2100-01-10", "OPEN");
+        job().runOnce();
+        job().runOnce();
+        assertThat(notices(ok)).singleElement().satisfies(n -> assertThat(n).containsEntry("kind", "CHARGE_CREATED").containsEntry("channel", "EMAIL")
+                .containsEntry("status", "SENT").containsEntry("reason", null).containsEntry("sent_by_account_id", null));
+        assertThat(notices(none)).singleElement().satisfies(n -> assertThat(n).containsEntry("status", "SKIPPED").containsEntry("reason", "NO_ADDRESS"));
+        assertThat(notices(problem)).singleElement().satisfies(n -> assertThat(n).containsEntry("status", "SKIPPED").containsEntry("reason", "EMAIL_PROBLEM"));
+        adminJdbc().update("delete from email_message where to_email = 'notice-reg@example.com'");
+        assertThat(notices(ok)).hasSize(1);
     }
 
     @Test
@@ -147,20 +163,36 @@ class ChargeNoticeIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RN-COB-21 (issue 98, CA8): cobrança gerada e diferença de reajuste trazem o botão \"Pagar agora\" com o link da cobrança no portal, sem taxa nem WhatsApp")
+    void payLink() {
+        var t = tenant();
+        outbox.clear();
+        UUID created = charge(t, adult(t, "notice-link@example.com"), "2100-01-10", "OPEN");
+        UUID diff = charge(t, adult(t, "notice-link-diff@example.com"), "2100-01-12", "OPEN");
+        adminJdbc().update("update charge set type = 'READJUSTMENT_DIFF', description = 'Diferença de reajuste' where id = ?", diff);
+        job().runOnce();
+        for (var c : new Object[][] {{"notice-link@example.com", created, "Kimono"}, {"notice-link-diff@example.com", diff, "Diferença de reajuste"}}) {
+            var m = outbox.list().stream().filter(o -> o.type() == br.com.ctcore.integration.Outbox.Type.EMAIL && o.recipient().equals(c[0])).findFirst().orElseThrow();
+            assertThat(m.content()).contains("Pagar agora", "https://app.test/portal/financeiro?cobranca=" + c[1], (String) c[2], "150,00", "/01/2100")
+                    .doesNotContain("Abrir o Link").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp").doesNotContain("{");
+        }
+    }
+
+    @Test
     @DisplayName("Erro em uma cobrança vai ao log sem endereço, desfaz o notified_at dela e não impede as outras")
     void errorIsolated() {
         var t = tenant();
         UUID bad = charge(t, adult(t, "notice-erro@example.com"), "2100-01-09", "OPEN");
         UUID good = charge(t, adult(t, "notice-boa@example.com"), "2100-01-10", "OPEN");
-        EmailService failing = org.mockito.Mockito.mock(EmailService.class);
-        org.mockito.Mockito.when(failing.send(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq("notice-erro@example.com"),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenThrow(new IllegalStateException("fora do ar notice-erro@example.com"));
+        EmailService failing = org.mockito.Mockito.mock(EmailService.class, org.mockito.AdditionalAnswers.delegatesTo(email));
+        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar notice-erro@example.com")).when(failing).send(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq("notice-erro@example.com"),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
         root.addAppender(logs);
         try {
-            new ChargeNoticeJob(transactions, jdbc, failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC)).runOnce();
+            new ChargeNoticeJob(transactions, jdbc, failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/").runOnce();
         } finally {
             root.detachAppender(logs);
         }

@@ -18,13 +18,14 @@ export interface StudentDetail {
   name: string;
   birthDate: string;
   minor: boolean;
-  postalCode: string;
-  street: string;
-  number: string;
+  // Sem endereço (nulo) no aluno do cadastro rápido (RF-MAT-06).
+  postalCode: string | null;
+  street: string | null;
+  number: string | null;
   complement: string | null;
-  district: string;
-  city: string;
-  state: string;
+  district: string | null;
+  city: string | null;
+  state: string | null;
   cpf: string | null;
   email: string | null;
   phone: string | null;
@@ -55,6 +56,7 @@ export interface StudentGuardianInput {
   phone: string;
   financial?: boolean;
   reason?: string;
+  reasonText?: string;
 }
 
 export interface StudentInput {
@@ -82,14 +84,15 @@ export interface StudentInput {
 
 // Espelha StudentRow e StudentList do OpenAPI (RF-ALU-01). CPF, e-mail, telefone, endereço e emergência nunca vêm na lista.
 export type StudentSeal = "INCOMPLETE_REGISTRATION" | "EMAIL_PROBLEM" | "BIRTHDAY_TODAY" | "NEW" | "SCHOLARSHIP" | "TERM_PENDING";
-export type EnrollmentStatus = "NONE" | "ACTIVE" | "FORMER";
-// Modalidade ativa na linha da lista (StudentRowModality); o nível é nulo até a graduação do aluno (D13).
+export type EnrollmentStatus = "NONE" | "ACTIVE" | "INACTIVE" | "FORMER";
+// Modalidade não encerrada na linha da lista (StudentRowModality); level é a faixa atual (issue 899), nula sem graduação ou com a graduação desligada.
 export interface StudentRowModality {
   id: string;
   unit: { id: string; name: string };
   modality: { id: string; name: string };
   primaryClass: { id: string; name: string };
-  level: { id: string; name: string } | null;
+  blocked: boolean;
+  level: { id: string; name: string; color: string; secondaryColor: string | null; degree: number } | null;
 }
 // Lista simples de turma ou aula (StudentSimple): sem CPF, contato, valores nem selos.
 export interface StudentSimple {
@@ -97,6 +100,9 @@ export interface StudentSimple {
   name: string;
   photoUrl: string | null;
   belt: string | null;
+  beltColor: string | null;
+  beltSecondaryColor: string | null;
+  degree: number;
   blocked: boolean;
 }
 export interface StudentRow {
@@ -119,7 +125,7 @@ export interface StudentList {
   page: number;
   size: number;
   total: number;
-  counts: { active: number; former: number; overdue: number };
+  counts: { active: number; former: number; overdue: number; blocked: number };
 }
 
 // Espelha StudentRecord e StudentHistoryEntry do OpenAPI (RF-ALU-03). Na ficha reduzida do Professor faltam birthDate, seals, cpf, address e, nos responsáveis, financial e access.
@@ -144,9 +150,22 @@ export interface StudentRecord {
   seals?: StudentSeal[];
   contact?: { phone: string | null; email: string | null; emailProblem: boolean };
   cpf?: string | null;
-  address?: { postalCode: string; street: string; number: string; complement: string | null; district: string; city: string; state: string };
+  address?: { postalCode: string | null; street: string | null; number: string | null; complement: string | null; district: string | null; city: string | null; state: string | null };
+  /** RF-MAT-06: responsável informado no cadastro rápido, ainda sem conta; só para a gestão. */
+  pendingGuardian?: { name: string; phone: string } | null;
   emergency?: { name: string | null; relationship: string | null; phone: string | null };
   guardians: StudentRecordGuardian[];
+  /** RF-ORG-08: só na ficha da gestão; ausente sem registro de auditoria. */
+  lastChange?: { at: string; by: string | null };
+  /** Quando o aluno foi anonimizado (RF-LGP-04); some quando não foi. */
+  anonymizedAt?: string;
+  /** RN-ACE-26: acesso próprio do aluno adulto com conta de portal; só na ficha da gestão. */
+  portalAccess?: "PENDING" | "ACTIVE";
+}
+/** RN-ACE-26: o link do convite novo, mostrado uma única vez. */
+export interface InviteLink {
+  link: string;
+  expiresAt: string;
 }
 export interface StudentHistoryEntry {
   action: string;
@@ -154,12 +173,13 @@ export interface StudentHistoryEntry {
   actor: string | null;
   actorProfile: string | null;
   reason: string | null;
+  reasonText: string | null;
 }
 
 // Corpo de PUT /students/{id} (RF-ALU-04): os dados pessoais de StudentInput, sem unidade de cadastro nem responsáveis.
 export type StudentUpdate = Omit<StudentInput, "registeredUnitId" | "guardians">;
 
-// RF-ALU-06 (docs/openapi.yaml: StudentBirthday): aniversariante de hoje; o contato é o do WhatsApp (nulo sem telefone ou sem permissão).
+// RF-ALU-06 (docs/openapi.yaml: StudentBirthday): aniversariante de hoje.
 export interface StudentBirthday {
   id: string;
   name: string;
@@ -167,9 +187,6 @@ export interface StudentBirthday {
   age: number;
   ageRange: { id: string; name: string } | null;
   registeredUnit: { id: string; name: string };
-  contactName: string | null;
-  contactPhone: string | null;
-  contactIsGuardian: boolean;
 }
 
 // Espelha Enrollment e EnrollmentModality do OpenAPI (RN-MAT-01, 02): a matrícula do aluno; `canEdit` vale por unidade (RN-ALU-07).
@@ -186,7 +203,12 @@ export interface EnrollmentModality {
   plan: EnrollmentNamed;
   nextPlan: EnrollmentNamed | null;
   dueDay: number;
-  status: "ACTIVE" | "ENDED";
+  status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED";
+  /** RN-INA-01: dia em que o atraso bloqueia a modalidade ativa; nulo sem atraso. */
+  blocksOn: string | null;
+  blockedAt: string | null;
+  /** Só na bloqueada pela gestão: primeiro dia em que a reativação manual vale (RN-INA-07). */
+  reactivableOn: string | null;
   startedAt: string;
   endedAt: string | null;
   canEdit: boolean;
@@ -216,7 +238,39 @@ export interface ChargeDecision {
   chargeId: string;
   action: "KEEP" | "CANCEL";
   reason?: string;
+  reasonText?: string;
 }
 export interface EndPreview {
   openCharges: OpenCharge[];
 }
+
+// Espelha StudentGraduationTimeline do OpenAPI (RF-GRA-04): por modalidade, da data mais recente para a mais antiga.
+export interface GraduationTimelineItem {
+  id: string;
+  level: { id: string; name: string; color: string; secondaryColor?: string | null };
+  degree: number;
+  achievedOn: string | null;
+  origin: boolean;
+  hasProof: boolean;
+  correction: boolean;
+  corrected: boolean;
+  reason: { code: string; text: string | null } | null;
+  teacher: { id: string; name: string } | null;
+  registeredBy: { id: string; name: string };
+  note: string | null;
+  createdAt: string;
+}
+export interface GraduationTimeline {
+  canCorrect: boolean;
+  modalities: { modality: { id: string; name: string }; items: GraduationTimelineItem[] }[];
+}
+
+// RF-MAT-06: cadastro rápido em grade (corpo e respostas de POST /students/quick-registration).
+export type QuickRegistrationRow = {
+  name?: string; birthDate?: string; phone?: string; email?: string; guardianName?: string; guardianPhone?: string;
+  modalityId?: string; classId?: string; planId?: string; confirmDuplicate?: boolean;
+};
+export type QuickRegistrationInput = { unitId: string; dryRun?: boolean; rows: QuickRegistrationRow[] };
+export type QuickRowCheck = { index: number; errors: { field: string; message: string }[]; duplicate?: { id: string; name: string; photoUrl: string | null }; duplicateOfRow?: number };
+export type QuickRegistrationCheck = { rows: QuickRowCheck[] };
+export type QuickRegistrationCreated = { created: number; students: { id: string; name: string }[] };

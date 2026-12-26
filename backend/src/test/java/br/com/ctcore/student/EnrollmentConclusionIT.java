@@ -38,18 +38,6 @@ class EnrollmentConclusionIT extends OrganizationBase {
     @AfterEach
     void clean() {
         Mockito.reset(mailer);
-        for (String table : new String[] {"receipt", "payment", "receipt_counter", "charge", "student_graduation", "enrollment_start", "benefit", "enrollment_modality_class", "enrollment_modality", "enrollment",
-                "student_guardian", "guardian", "student", "plan", "graduation_level", "training_class_schedule", "training_class", "teacher_unit",
-                "teacher_modality", "teacher", "unit_modality", "organization_modality", "text_model"}) {
-            adminJdbc().update("delete from " + table);
-        }
-        adminJdbc().update("delete from email_message where to_email like '%.example' or to_email like 'gen-%'");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
     }
 
     private AccountPrincipal as(Tenant t, Role role, UUID... units) {
@@ -68,12 +56,12 @@ class EnrollmentConclusionIT extends OrganizationBase {
         return id;
     }
 
-    /** Modalidade `index` oferecida na unidade, com turma e plano (R$ 200,00) ativos; unidade com vencimentos 5 e 10. */
+    /** Modalidade `index` oferecida na unidade, com turma e plano (R$ 200,00) ativos; unidade com vencimento no dia 5. */
     private Offer offer(Tenant t, UUID unit, int index) {
         UUID m = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(index);
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", t.orgId(), m);
         adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true) on conflict do nothing", t.orgId(), unit, m);
-        adminJdbc().update("update unit_settings set due_days = '{5,10}' where unit_id = ?", unit);
+        adminJdbc().update("update unit_settings set due_day = 5 where unit_id = ?", unit);
         UUID klass = UUID.randomUUID(), plan = UUID.randomUUID();
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
                 klass, t.orgId(), unit, "T" + klass, "t" + klass, m, teacher(t));
@@ -85,7 +73,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
     private UUID otherUnit(Tenant t) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 
@@ -178,7 +166,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var o = offer(t, t.unitId(), 0);
         var s = adult(t);
         var b = body(modality(o, 10));
-        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "Bolsa").put("decidedBy", "Mestre");
+        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "FAMILY");
         var r = ok(post(s, "preview", b, coordinator(t)), 200);
         assertThat(r.at("/modalities/0/planCents").asLong()).isEqualTo(20000);
         assertThat(r.at("/modalities/0/monthlyCents").asLong()).isEqualTo(18000);
@@ -203,11 +191,12 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var exempt = body(modality(o, 10));
         unitAsk(exempt, t.unitId()).put("feeExempt", true);
         rejected(post(s, "preview", exempt, c), 422, "feeExemptReason");
-        ((ObjectNode) exempt.get("units").get(0)).put("feeExemptReason", "bolsa da turma");
+        ((ObjectNode) exempt.get("units").get(0)).put("feeExemptReason", "OTHER").put("feeExemptReasonText", "bolsa da turma");
         var r = ok(post(s, "conclude", exempt, c), 201);
         assertThat(r.at("/summary/units/0/feeCents").asLong()).isZero();
-        assertThat(r.at("/summary/units/0/feeExemptReason").asText()).isEqualTo("bolsa da turma");
-        assertThat(count("select count(*) from enrollment_start where fee_cents = 0 and fee_exempt_reason = 'bolsa da turma'")).isEqualTo(1);
+        assertThat(r.at("/summary/units/0/feeExemptReason").asText()).isEqualTo("OTHER");
+        assertThat(r.at("/summary/units/0/feeExemptReasonText").asText()).isEqualTo("bolsa da turma");
+        assertThat(count("select count(*) from enrollment_start where fee_cents = 0 and fee_exempt_reason_code = 'OTHER' and fee_exempt_reason = 'bolsa da turma'")).isEqualTo(1);
         assertThat(audits(t, "enrollment.fee_exempted")).isEqualTo(1);
         // ex-aluno: a taxa volta (RN-MAT-19); aluno ativo com modalidade nova na mesma unidade não paga de novo
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now()");
@@ -222,25 +211,23 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA4: segunda cobrança sugerida e limites de 15 a 60 dias")
+    @DisplayName("#651 CA12 (RN-MAT-22): o dia e a segunda cobrança vêm da unidade; dueDay e secondDueOn enviados não mudam o resultado")
     void secondDue() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
         var c = coordinator(t);
         var s = adult(t);
-        LocalDate today = today(t.unitId());
-        var r = ok(post(s, "preview", body(modality(o, 10)), c), 200);
-        LocalDate suggested = LocalDate.parse(r.at("/units/0/suggestedSecondDueOn").asText());
-        assertThat(suggested.getDayOfMonth()).isEqualTo(10);
-        assertThat(suggested).isAfterOrEqualTo(today.plusDays(15)).isBefore(today.plusDays(46));
-        for (int days : new int[] {14, 61}) {
-            var b = body(modality(o, 10));
-            unitAsk(b, t.unitId()).put("secondDueOn", today.plusDays(days).toString());
-            rejected(post(s, "preview", b, c), 422, "secondDueOn");
-        }
-        var b = body(modality(o, 10));
-        unitAsk(b, t.unitId()).put("secondDueOn", today.plusDays(30).toString());
-        assertThat(ok(post(s, "preview", b, c), 200).at("/units/0/secondDueOn").asText()).isEqualTo(today.plusDays(30).toString());
+        var r = ok(post(s, "preview", body(modality(o, null)), c), 200);
+        assertThat(r.at("/units/0/dueDay").asInt()).isEqualTo(5);
+        assertThat(r.at("/units/0").has("suggestedSecondDueOn")).isFalse();
+        LocalDate second = LocalDate.parse(r.at("/units/0/secondDueOn").asText());
+        assertThat(second.getDayOfMonth()).isEqualTo(5);
+        assertThat(second).isEqualTo(EnrollmentConclusion.suggestSecond(LocalDate.parse(r.at("/units/0/firstDueOn").asText()), 5));
+        var b = body(modality(o, 12));
+        unitAsk(b, t.unitId()).put("secondDueOn", second.plusDays(9).toString());
+        var asked = ok(post(s, "preview", b, c), 200);
+        assertThat(asked.at("/units/0/dueDay").asInt()).isEqualTo(5);
+        assertThat(asked.at("/units/0/secondDueOn").asText()).isEqualTo(second.toString());
     }
 
     @Test
@@ -281,7 +268,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var c = coordinator(t);
         var s = adult(t);
         var b = body(modality(o, 10));
-        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "Bolsa").put("decidedBy", "Mestre");
+        ((ObjectNode) b.get("modalities").get(0)).putObject("benefit").put("type", "PERCENT").put("value", 10).put("reason", "FAMILY");
         var r = ok(post(s, "conclude", b, c), 201);
         assertThat(r.at("/enrollment/status").asText()).isEqualTo("ACTIVE");
         assertThat(r.get("termPending").asBoolean()).isTrue();
@@ -316,7 +303,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA8: 9 ativas + 2 novas dá 422 modalities; dia de vencimento fora dos permitidos ou diferente do atual dá 422")
+    @DisplayName("CA8: 9 ativas + 2 novas dá 422 modalities; o dia de vencimento enviado é ignorado (#651)")
     void limits() throws Exception {
         var t = tenant();
         var c = coordinator(t);
@@ -325,12 +312,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var a = offer(t, t.unitId(), 9);
         var b = offer(t, t.unitId(), 10);
         rejected(post(s, "conclude", body(modality(a, 5), modality(b, 5)), c), 422, "modalities");
-        int rows = count("select count(*) from enrollment_modality");
-        rejected(post(s, "conclude", body(modality(a, 10)), c), 422, "dueDay"); // as ativas pagam no dia 5
-        var fresh = adult(t);
-        rejected(post(fresh, "conclude", body(modality(a, 7)), c), 422, "dueDay");
-        assertThat(count("select count(*) from enrollment_modality")).isEqualTo(rows);
-        ok(post(s, "conclude", body(modality(a, null)), c), 201); // herda o dia 5
+        ok(post(s, "conclude", body(modality(a, 7)), c), 201); // o dia 7 enviado não vale: a unidade vence no dia 5
         assertThat(post(s, "conclude", body(modality(a, null)), c).getStatus()).isEqualTo(409);
     }
 
@@ -419,7 +401,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         assertThat(count("select count(*) from email_message where template = 'INVITE' and to_email = ?", email)).isEqualTo(1);
 
         // falha no envio
-        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any());
+        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any());
         var failing = adult(t);
         var f = ok(post(failing, "conclude", body(modality(o, 10)), c), 201);
         assertThat(f.get("inviteStatus").asText()).isEqualTo("FAILED");
@@ -447,20 +429,20 @@ class EnrollmentConclusionIT extends OrganizationBase {
         ok(post(adult, "conclude", body(modality(o, 10)), c), 201);
         var mails = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email = ?", email);
         assertThat(mails).hasSize(1);
-        assertThat(mails.get(0).get("subject")).isEqualTo("Bem-vindo(a) à " + unit);
+        assertThat(mails.get(0).get("subject")).isEqualTo("Boas-vindas à " + unit);
 
-        // texto próprio da organização
+        // texto próprio salvo antes não vale mais (issue 920, D1)
         adminJdbc().update("insert into text_model (id, organization_id, key, subject, body, updated_by_account_id) values (?, ?, 'WELCOME', 'Oi {nome}', 'Corpo {unidade}', ?)",
                 UUID.randomUUID(), t.orgId(), c.accountId());
         var minor = student(t, null, LocalDate.now().minusYears(10));
         br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
         br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, false);
         ok(post(minor, "conclude", body(modality(o, 10)), c), 201);
-        var own = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email like 'gen-%'");
-        assertThat(own).hasSize(2).allSatisfy(m -> assertThat(m.get("subject")).isEqualTo("Oi Responsável"));
+        var guardians = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email like 'gen-%'");
+        assertThat(guardians).hasSize(2).allSatisfy(m -> assertThat(m.get("subject")).isEqualTo("Boas-vindas à " + unit));
 
         // falha no envio do convite: nenhuma boas-vindas e a matrícula fica
-        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any());
+        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any());
         var failing = adult(t);
         ok(post(failing, "conclude", body(modality(o, 10)), c), 201);
         assertThat(count("select count(*) from email_message where template = 'WELCOME'")).isEqualTo(3);
@@ -492,17 +474,20 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-MAT-02 CA6: a conclusão aceita turma fora da faixa etária e acima da capacidade")
+    @DisplayName("RF-MAT-02 CA6 e RN-MAT-23 (#659): a conclusão aceita turma acima da capacidade, mas recusa a turma fora da faixa etária")
     void warningsDoNotBlock() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
         UUID range = UUID.randomUUID();
-        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Faixa Infantil T2', 'faixa infantil t2', 4, 12)", range, t.orgId());
+        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Faixa Adulta T2', 'faixa adulta t2', 18, null)", range, t.orgId());
         adminJdbc().update("update training_class set age_range_id = ?, capacity = 1 where id = ?", range, o.klass());
         try {
             var first = adult(t);
             ok(post(first, "conclude", body(modality(o, 10)), coordinator(t)), 201);
-            ok(post(adult(t), "conclude", body(modality(o, 10)), coordinator(t)), 201); // adulto na turma infantil, já cheia
+            ok(post(adult(t), "conclude", body(modality(o, 10)), coordinator(t)), 201); // adulto na turma adulta, já cheia
+            assertThat(count("select count(*) from enrollment_modality where primary_class_id = ?", o.klass())).isEqualTo(2);
+            UUID child = student(t, null, LocalDate.of(2021, 1, 1)); // menor de 18 até 2039
+            ok(post(child, "conclude", body(modality(o, 10)), coordinator(t)), 422);
             assertThat(count("select count(*) from enrollment_modality where primary_class_id = ?", o.klass())).isEqualTo(2);
         } finally {
             adminJdbc().update("update training_class set age_range_id = null where id = ?", o.klass());
@@ -511,8 +496,18 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     private ObjectNode benefit(ObjectNode modality, String type, int value) {
-        modality.putObject("benefit").put("type", type).put("value", value).put("reason", "Bolsa").put("decidedBy", "Mestre");
+        modality.putObject("benefit").put("type", type).put("value", value).put("reason", "FAMILY");
         return modality;
+    }
+
+    @Test
+    @DisplayName("Issue 647: desconto em reais acima do valor do plano é recusado na conclusão; o valor do plano inteiro vale")
+    void amountBenefitUpToPlan() throws Exception {
+        var t = tenant();
+        var o = offer(t, t.unitId(), 0);
+        var c = coordinator(t);
+        rejected(post(adult(t), "conclude", body(benefit(modality(o, 10), "AMOUNT", 20001)), c), 400, "value");
+        ok(post(adult(t), "conclude", body(benefit(modality(o, 10), "AMOUNT", 20000)), c), 201);
     }
 
     @Test
@@ -543,7 +538,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
 
         // isenção: nenhuma taxa; bolsa de 100%: nenhuma mensalidade
         var exempt = body(benefit(modality(o, 10), "PERCENT", 100));
-        unitAsk(exempt, t.unitId()).put("feeExempt", true).put("feeExemptReason", "bolsa da turma");
+        unitAsk(exempt, t.unitId()).put("feeExempt", true).put("feeExemptReason", "OTHER").put("feeExemptReasonText", "bolsa da turma");
         var s2 = adult(t);
         var r2 = ok(post(s2, "conclude", exempt, c), 201);
         assertThat(r2.get("charges")).isEmpty();

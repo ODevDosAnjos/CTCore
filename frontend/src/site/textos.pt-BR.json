@@ -1,0 +1,140 @@
+{
+  "marca": {
+    "nome": "ctcore",
+    "sigla": "ct",
+    "descricao": "Gestão para academias de artes marciais · Rio de Janeiro",
+    "suporte": "Suporte: suporte@ctcore.com.br",
+    "emailSuporte": "suporte@ctcore.com.br",
+    "emailPrivacidade": "privacidade@ctcore.com.br"
+  },
+  "geral": {
+    "versaoDocumento": "Versão {v} · em vigor desde {d}",
+    "irParaConteudo": "Ir para o conteúdo",
+    "principal": "Principal",
+    "paginaInicial": "ctcore, página inicial",
+    "menuRodape": "Rodapé"
+  },
+  "nav": {
+    "funcionalidades": "Funcionalidades",
+    "precos": "Preços",
+    "entrar": "Entrar",
+    "criar": "Criar minha academia",
+    "recibo": "Conferir recibo",
+    "contato": "Contato",
+    "termos": "Termos de uso",
+    "privacidade": "Política de privacidade",
+    "produto": "Produto",
+    "paraAlunos": "Para alunos",
+    "empresa": "Empresa"
+  },
+  "inicio": {
+    "titulo": "ctcore · Gestão para academias de artes marciais",
+    "descricao": "Matrícula, agenda, graduações e cobrança com Pix, cartão e boleto para academias de Jiu-Jitsu, Muay Thai e outras lutas.",
+    "etiqueta": "Para academias de Jiu-Jitsu, Muay Thai e outras lutas",
+    "titulo1": "Sua academia em dia.",
+    "titulo2": "Sem planilha.",
+    "texto": "Matrícula, agenda, graduações e cobrança com Pix, cartão e boleto. O aluno paga pelo portal e a mensalidade dá baixa sozinha.",
+    "recursosTitulo": "Tudo o que a academia precisa",
+    "recursos": [
+      { "titulo": "Cobrança que dá baixa sozinha", "texto": "Pix, cartão e boleto pela conta de pagamento da sua unidade. O aluno vê um total só, igual em todos os meios." },
+      { "titulo": "Matrícula em minutos", "texto": "Uma ficha por aluno, várias modalidades e unidades. Responsáveis, termo de matrícula e portal do aluno." },
+      { "titulo": "Agenda e turmas", "texto": "Grade da semana, substituições, feriados e aula avulsa. O aluno vê tudo no portal." },
+      { "titulo": "Graduações", "texto": "Linha do tempo por modalidade, com o sistema de faixas que você ajusta. Quem decide é o mestre." },
+      { "titulo": "Avisos sem grupo bagunçado", "texto": "Comunicados por turma ou unidade, com prévia de quem recebe." },
+      { "titulo": "Números que importam", "texto": "Recebido, atraso, evasão e conversão de aula experimental, por unidade ou somados." }
+    ],
+    "precoTitulo": "Um preço simples, sem surpresa",
+    "precoTexto": "Uma base por organização, com todas as unidades, e uma vaga por Administrador. Alunos, responsáveis e professores não pagam.",
+    "precoLink": "Ver preços"
+  },
+  "funcionalidades": {
+    "titulo": "Funcionalidades · ctcore",
+    "descricao": "Conheça o que o ctcore faz: alunos e matrícula, cobranças e pagamentos, agenda e turmas, portal do aluno e várias unidades.",
+    "h1": "Funcionalidades",
+    "texto": "Uma visão de cada área da gestão da academia.",
+    "areas": [
+      { "titulo": "Alunos e matrícula", "texto": "Ficha única na organização, matrícula em etapas, responsáveis, termo assinado no portal e selos que mostram o que falta.", "tags": ["Nova matrícula", "Responsáveis", "Autocadastro"] },
+      { "titulo": "Cobranças e pagamentos", "texto": "Mensalidade por modalidade, geração automática, lembretes cordiais, renegociação em até 6 parcelas e recibo com código de conferência.", "tags": ["Pix", "Cartão", "Boleto", "Recibo"] },
+      { "titulo": "Agenda, turmas e aula experimental", "texto": "Grade da semana, substituições, dias sem aula e um link público para pedidos de aula experimental.", "tags": ["Agenda", "Turmas", "Aula experimental", "QR code"] },
+      { "titulo": "Portal do aluno", "texto": "O aluno paga, vê a agenda, os avisos e a carteirinha. Instalável no celular, sem loja de apps.", "tags": ["Carteirinha", "Toda a família", "App instalável"] },
+      { "titulo": "Várias unidades", "texto": "Cada unidade recebe na própria conta de pagamento. O Coordenador vê tudo somado.", "tags": ["Todas as unidades", "Relatório consolidado"] }
+    ]
+  },
+  "precos": {
+    "titulo": "Preços · ctcore",
+    "descricao": "Base de R$ 150,00 por mês com todas as unidades e o Coordenador, mais R$ 50,00 por vaga de Administrador. Alunos não pagam.",
+    "h1": "Preços",
+    "texto": "Uma base por organização e uma vaga por Administrador. Unidades e alunos não mudam o valor.",
+    "baseNome": "Base da organização",
+    "baseValor": "R$ 150,00",
+    "baseUnidade": "por mês",
+    "baseTexto": "Inclui a organização, todas as unidades e o Coordenador.",
+    "vagaNome": "Vaga de Administrador",
+    "vagaValor": "R$ 50,00",
+    "vagaUnidade": "por vaga, por mês",
+    "vagaTexto": "Cada Administrador da equipe ocupa uma vaga.",
+    "incluidoTitulo": "Tudo incluído",
+    "incluido": [
+      "Gestão e portal do aluno",
+      "Todas as unidades e o Coordenador na base",
+      "Alunos, responsáveis e professores sem custo, em qualquer quantidade",
+      "Cobrança online com Pix, cartão e boleto pela conta de cada unidade",
+      "Aula experimental e autocadastro com link e QR code",
+      "Suporte por e-mail em até 1 dia útil"
+    ],
+    "nota": "Sem plano anual e sem cupons. A assinatura é cobrada todo mês.",
+    "cta": "Criar minha academia"
+  },
+  "contato": {
+    "titulo": "Contato · ctcore",
+    "descricao": "Fale com o ctcore por e-mail: suporte, dúvidas comerciais e pedidos sobre dados pessoais (privacidade).",
+    "h1": "Contato",
+    "texto": "Dúvidas sobre o ctcore, parcerias ou imprensa. Respondemos em até 1 dia útil.",
+    "suporteTitulo": "Suporte e dúvidas",
+    "suporteTexto": "Escreva para o suporte:",
+    "privacidadeTitulo": "Privacidade e dados pessoais",
+    "privacidadeTexto": "Para pedidos sobre seus dados:",
+    "privacidadeAluno": "Se você é aluno, os pedidos de cópia ou exclusão também ficam em Minhas informações, no portal."
+  },
+  "termos": {
+    "titulo": "Termos de uso · ctcore",
+    "descricao": "Termos de uso da plataforma ctcore: o que é o serviço, assinatura, reembolso e cancelamento.",
+    "h1": "Termos de uso",
+    "versao": "Versão 1 · em vigor desde 01/09/2026",
+    "secoes": [
+      { "titulo": "1. O que é o ctcore", "texto": "Uma plataforma de gestão para academias de artes marciais, com portal para alunos e responsáveis." },
+      { "titulo": "2. Assinatura", "texto": "Cobrada todo mês: a base da organização mais uma vaga por Administrador, conforme a página de preços." },
+      { "titulo": "3. Reembolso", "texto": "Reembolso integral se pedido em até 7 dias do primeiro pagamento, uma vez por CNPJ ou CPF." },
+      { "titulo": "4. Cancelamento", "texto": "Vale até o fim do ciclo pago. Depois, a exportação fica disponível por 30 dias." }
+    ]
+  },
+  "privacidade": {
+    "titulo": "Política de privacidade · ctcore",
+    "descricao": "Política de privacidade do ctcore: quem trata os dados, o que não guardamos e como pedir cópia ou exclusão.",
+    "h1": "Política de privacidade",
+    "versao": "Versão 1 · em vigor desde 01/09/2026",
+    "secoes": [
+      { "titulo": "Quem trata os dados", "texto": "Cada academia é a controladora dos dados dos seus alunos. O ctcore trata os dados em nome dela, conforme contrato." },
+      { "titulo": "O que não guardamos", "texto": "Dados de saúde. Existe só o contato de emergência." },
+      { "titulo": "Seus direitos", "texto": "Pedir cópia e exclusão dos dados pelo portal ou por privacidade@ctcore.com.br." }
+    ]
+  },
+  "recibo": {
+    "titulo": "Conferir recibo · ctcore",
+    "descricao": "Digite o código impresso no recibo para conferir se ele foi emitido pela academia pelo ctcore.",
+    "h1": "Conferir recibo",
+    "texto": "Digite o código impresso no recibo para conferir se ele foi emitido pela academia.",
+    "campo": "Código do recibo",
+    "ajuda": "Exemplo: 7KQ2-M9XD",
+    "enviar": "Conferir",
+    "erro": "Informe o código do recibo",
+    "erroFormato": "Código fora do formato. Confira o que está impresso no recibo."
+  },
+  "naoEncontrada": {
+    "titulo": "Página não encontrada · ctcore",
+    "descricao": "A página que você procura não existe ou mudou de endereço. Volte ao início do site do ctcore para continuar.",
+    "h1": "Página não encontrada",
+    "texto": "O endereço que você abriu não existe ou mudou.",
+    "link": "Voltar ao início"
+  }
+}

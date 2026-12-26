@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lista · Cobranças com Filtros aberto</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+.b{height:40px;padding:0 14px;border-radius:8px;border:1px solid #D9D4C9;background:#FFFFFF;color:#1B1B1F;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;cursor:pointer;transition:background .15s,border-color .15s}
+.b:hover{background:#FAF8F4;border-color:#B8B2A5}
+.bp{background:#1B1B1F;color:#FFFFFF;border-color:#1B1B1F}
+.bp:hover{background:#34343A;border-color:#34343A}
+.ic{width:32px;height:32px;padding:0;justify-content:center}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t thead th{font-size:12px;font-weight:600;color:#6B675F;padding:10px 16px;background:#FAF8F4;border-bottom:1px solid #E3DFD6}
+.t td,.t tbody th{padding:12px 16px;border-bottom:1px solid #EEEAE2;font-size:14px;vertical-align:middle;color:#1B1B1F;font-weight:400}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t tbody tr:hover td,.t tbody tr:hover th{background:#FAF8F4;cursor:pointer}
+.sec{width:100%;display:flex;align-items:center;gap:8px;padding:12px 0;border:0;border-top:1px solid #EEEAE2;background:transparent;cursor:pointer;font-size:14px;font-weight:600;color:#1B1B1F;text-align:left}
+.op{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px;cursor:pointer}
+</style>
+</helmet>
+<div style="display:flex;flex-wrap:wrap;min-height:1000px;background:#F4F2ED;color:#1B1B1F;font-family:'IBM Plex Sans',sans-serif">
+<div style="width:248px;background:#17171A">
+<dc-import name="ModeloMenu" ativo="Cobranças" hint-size="248px,1000px"></dc-import>
+</div>
+<div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+<dc-import name="ModeloBarra" trilha="Financeiro › Cobranças" hint-size="100%,56px"></dc-import>
+<main style="flex:1;padding:28px 32px 0;display:flex;flex-direction:column;gap:16px">
+<h1 style="margin:0;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:38px;letter-spacing:.02em;text-transform:uppercase">Cobranças</h1>
+
+<div style="position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+<label style="flex:1 1 280px;max-width:420px;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #D9D4C9;border-radius:8px;background:#FFFFFF;color:#6B675F">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+<input aria-label="Buscar cobranças" placeholder="Buscar por aluno ou CPF" style="border:0;outline:0;flex:1;min-width:0;font-size:14px;background:transparent;color:#1B1B1F">
+</label>
+<div style="flex:1"></div>
+<button class="b"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg>Colunas</button>
+<button class="b" aria-expanded="true" style="background:#ECE9E2;border-color:#B8B2A5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>Filtros<span style="min-width:20px;height:20px;border-radius:999px;background:#1B1B1F;color:#FFFFFF;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center">2</span></button>
+<button class="b bp"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Nova Cobrança</button>
+
+<div role="dialog" aria-label="Filtros" style="position:absolute;top:48px;right:160px;z-index:5;width:380px;max-height:560px;box-sizing:border-box;display:flex;flex-direction:column;background:#FFFFFF;border:1px solid #E3DFD6;border-radius:14px;box-shadow:0 12px 32px rgba(27,27,31,.16)">
+<div style="display:flex;align-items:center;padding:16px 20px 8px">
+<h2 style="margin:0;flex:1;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:20px;letter-spacing:.02em;text-transform:uppercase">Filtros</h2>
+<button style="border:0;background:transparent;color:#B23C24;font-size:13px;font-weight:500;text-decoration:underline;cursor:pointer">Limpar</button>
+</div>
+<div style="flex:1;overflow-y:auto;padding:0 20px">
+<button class="sec" aria-expanded="true" style="border-top:0"><span style="flex:1">Situação</span><span style="font-size:13px;font-weight:400;color:#6B675F">2 escolhidas</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+<div style="display:flex;flex-direction:column;padding-bottom:8px">
+<label class="op"><input type="checkbox" style="width:18px;height:18px;accent-color:#1B1B1F"><span style="flex:1">Em Aberto</span><span style="color:#6B675F;font-size:13px">31</span></label>
+<label class="op"><input type="checkbox" checked style="width:18px;height:18px;accent-color:#1B1B1F"><span style="flex:1">Em Atraso</span><span style="color:#6B675F;font-size:13px">4</span></label>
+<label class="op"><input type="checkbox" checked style="width:18px;height:18px;accent-color:#1B1B1F"><span style="flex:1">Vence Hoje</span><span style="color:#6B675F;font-size:13px">4</span></label>
+<label class="op"><input type="checkbox" style="width:18px;height:18px;accent-color:#1B1B1F"><span style="flex:1">Em Conferência</span><span style="color:#6B675F;font-size:13px">2</span></label>
+<label class="op"><input type="checkbox" style="width:18px;height:18px;accent-color:#1B1B1F"><span style="flex:1">Paga</span><span style="color:#6B675F;font-size:13px">14</span></label>
+<label class="op"><input type="checkbox" style="width:18px;height:18px;accent-color:#1B1B1F"><span style="flex:1">Cancelada</span><span style="color:#6B675F;font-size:13px">3</span></label>
+</div>
+<button class="sec" aria-expanded="false"><span style="flex:1">Vencimento</span><span style="font-size:13px;font-weight:400;color:#6B675F">Qualquer data</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<button class="sec" aria-expanded="false"><span style="flex:1">Tipo</span><span style="font-size:13px;font-weight:400;color:#6B675F">Todos</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+<button class="sec" aria-expanded="false"><span style="flex:1">Modalidade</span><span style="font-size:13px;font-weight:400;color:#6B675F">Todas</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+</div>
+<div style="padding:12px 20px 16px;border-top:1px solid #EEEAE2">
+<button class="b bp" style="width:100%;justify-content:center">Ver 8 Cobranças</button>
+</div>
+</div>
+</div>
+
+<div style="display:flex;align-items:center;gap:8px;font-size:13px;color:#6B675F;flex-wrap:wrap">
+<span>Filtrando por</span>
+<span style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 12px;border-radius:999px;background:#FFFFFF;border:1px solid #D9D4C9;color:#1B1B1F">Em Atraso<button aria-label="Tirar o filtro Em Atraso" style="width:20px;height:20px;border:0;border-radius:999px;background:#ECE9E2;color:#4A4740;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span>
+<span style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 12px;border-radius:999px;background:#FFFFFF;border:1px solid #D9D4C9;color:#1B1B1F">Vence Hoje<button aria-label="Tirar o filtro Vence Hoje" style="width:20px;height:20px;border:0;border-radius:999px;background:#ECE9E2;color:#4A4740;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+<div style="background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:#6B675F">Total em aberto no filtro</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:30px">R$ 1.330,00</span><span style="font-size:13px;color:#6B675F">8 cobranças</span></div>
+<div style="background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:#6B675F">Em atraso</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:30px;color:#9C2516">R$ 680,00</span><span style="font-size:13px;color:#6B675F">4 cobranças · a mais antiga venceu há 15 dias</span></div>
+<div style="background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;color:#6B675F">Vence hoje</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:30px;color:#7A4E00">R$ 650,00</span><span style="font-size:13px;color:#6B675F">4 cobranças</span></div>
+</div>
+
+<div style="background:#FFFFFF;border:1px solid #E3DFD6;border-radius:12px;overflow-x:auto">
+<table class="t">
+<thead><tr>
+<th scope="col" style="width:24%;text-align:left">Aluno</th>
+<th scope="col" style="width:12%;text-align:left">Tipo</th>
+<th scope="col" style="width:12%;text-align:left">Modalidade</th>
+<th scope="col" style="width:9%;text-align:center">Mês</th>
+<th scope="col" style="width:12%;text-align:center">Vencimento</th>
+<th scope="col" style="width:13%;text-align:left">Situação</th>
+<th scope="col" style="width:12%;text-align:right">Valor</th>
+<th scope="col" style="width:6%;text-align:right"><span style="position:absolute;left:-9999px">Ações</span></th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align:left">Gustavo Barros</th><td>Mensalidade</td><td>Judô</td><td style="text-align:center">11/2026</td><td style="text-align:center">25/11/2026</td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#F8DED8;color:#9C2516;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Atraso</span></td><td style="text-align:right;font-variant-numeric:tabular-nums">R$ 170,00</td><td style="text-align:right"><button class="b ic" aria-label="Mais ações da cobrança de Gustavo Barros"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>
+<tr><th scope="row" style="text-align:left">Elaine Magalhães</th><td>Mensalidade</td><td>Judô</td><td style="text-align:center">11/2026</td><td style="text-align:center">25/11/2026</td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#F8DED8;color:#9C2516;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Atraso</span></td><td style="text-align:right;font-variant-numeric:tabular-nums">R$ 170,00</td><td style="text-align:right"><button class="b ic" aria-label="Mais ações da cobrança de Elaine Magalhães"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>
+<tr><th scope="row" style="text-align:left">Yasmin Pacheco</th><td>Mensalidade</td><td>Jiu-Jitsu</td><td style="text-align:center">11/2026</td><td style="text-align:center">27/11/2026</td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#F8DED8;color:#9C2516;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Atraso</span></td><td style="text-align:right;font-variant-numeric:tabular-nums">R$ 150,00</td><td style="text-align:right"><button class="b ic" aria-label="Mais ações da cobrança de Yasmin Pacheco"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>
+<tr><th scope="row" style="text-align:left">Lucas Tavares</th><td>Avulsa</td><td style="color:#6B675F">Não se aplica</td><td style="text-align:center;color:#6B675F">—</td><td style="text-align:center">03/12/2026</td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#F8DED8;color:#9C2516;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Em Atraso</span></td><td style="text-align:right;font-variant-numeric:tabular-nums">R$ 190,00</td><td style="text-align:right"><button class="b ic" aria-label="Mais ações da cobrança de Lucas Tavares"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>
+<tr><th scope="row" style="text-align:left">Amanda Vasconcelos</th><td>Mensalidade</td><td>Muay Thai</td><td style="text-align:center">12/2026</td><td style="text-align:center">10/12/2026</td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#FAEBC8;color:#7A4E00;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Vence Hoje</span></td><td style="text-align:right;font-variant-numeric:tabular-nums">R$ 170,00</td><td style="text-align:right"><button class="b ic" aria-label="Mais ações da cobrança de Amanda Vasconcelos"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>
+<tr><th scope="row" style="text-align:left">Juliana Moreira Pires</th><td>Mensalidade</td><td>Jiu-Jitsu</td><td style="text-align:center">12/2026</td><td style="text-align:center">10/12/2026</td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#FAEBC8;color:#7A4E00;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Vence Hoje</span></td><td style="text-align:right;font-variant-numeric:tabular-nums">R$ 200,00</td><td style="text-align:right"><button class="b ic" aria-label="Mais ações da cobrança de Juliana Moreira Pires"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>
+<tr><th scope="row" style="text-align:left">Thiago Nogueira</th><td>Mensalidade</td><td>Jiu-Jitsu</td><td style="text-align:center">12/2026</td><td style="text-align:center">10/12/2026</td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#FAEBC8;color:#7A4E00;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Vence Hoje</span></td><td style="text-align:right;font-variant-numeric:tabular-nums">R$ 150,00</td><td style="text-align:right"><button class="b ic" aria-label="Mais ações da cobrança de Thiago Nogueira"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>
+<tr><th scope="row" style="text-align:left">Manuela Bastos</th><td>Mensalidade</td><td>Judô</td><td style="text-align:center">12/2026</td><td style="text-align:center">10/12/2026</td><td><span style="height:22px;padding:0 9px;border-radius:999px;background:#FAEBC8;color:#7A4E00;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Vence Hoje</span></td><td style="text-align:right;font-variant-numeric:tabular-nums">R$ 130,00</td><td style="text-align:right"><button class="b ic" aria-label="Mais ações da cobrança de Manuela Bastos"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button></td></tr>
+</tbody>
+</table>
+</div>
+<div style="flex:1"></div>
+<footer style="margin:0 -32px;padding:12px 32px;border-top:1px solid #E3DFD6;background:#F4F2ED;display:flex;align-items:center;gap:12px;font-size:13px;color:#6B675F">
+<span>1–8 de 8 cobranças</span>
+<div style="flex:1"></div>
+<label style="display:flex;align-items:center;gap:8px">Por Página<select style="height:32px;border:1px solid #D9D4C9;border-radius:8px;background:#FFFFFF;padding:0 8px;font:inherit;color:#1B1B1F"><option>25</option><option>50</option></select></label>
+<button class="b ic" aria-label="Página anterior" disabled style="opacity:.5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+<button class="b ic" aria-label="Próxima página" disabled style="opacity:.5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+</footer>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

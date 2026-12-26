@@ -16,12 +16,15 @@ import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 
+@org.springframework.test.annotation.DirtiesContext // #590: fecha o contexto, senão as tarefas seguem rodando nos ITs seguintes
+@SpringBootTest(properties = "ctcore.scheduler.enabled=true")
 @Import(SchedulerLockIT.Tasks.class)
 class SchedulerLockIT extends PostgresIT {
 

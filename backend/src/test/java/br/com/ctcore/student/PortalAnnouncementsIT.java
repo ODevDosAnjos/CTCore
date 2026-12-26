@@ -4,28 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
-import br.com.ctcore.isolation.OrganizationContext;
-import br.com.ctcore.storage.FileStorage;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-POR-06, RN-POR-01, RN-POR-02, RN-POR-06, RN-POR-08, RN-COM-08, RN-INA-08: aba Avisos do portal (lista, abrir, marcar todos), com banco real. */
+@Import(PortalClock.class)
 class PortalAnnouncementsIT extends PortalTermBase {
-    @Autowired FileStorage storage;
-
-    @AfterEach
-    void cleanAnnouncements() {
-        for (String table : new String[] {"announcement_dismissal", "announcement_read", "announcement_class", "announcement"}) adminJdbc().update("delete from " + table);
-    }
 
     private UUID author() {
         return adminJdbc().queryForList("select id from account where email = 'autor@portal.example'", UUID.class).stream().findFirst()
@@ -47,16 +40,16 @@ class PortalAnnouncementsIT extends PortalTermBase {
         return adminJdbc().queryForObject("select modality_id from enrollment_modality where id = ?", UUID.class, row);
     }
 
-    private UUID notice(Tenant t, String kind, UUID unit, UUID klass, UUID modality, String sentAt, LocalDate pinnedUntil, String image) {
+    private UUID notice(Tenant t, String kind, UUID unit, UUID klass, UUID modality, String sentAt, LocalDate pinnedUntil) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into announcement (id, organization_id, unit_id, target_kind, class_id, modality_id, type, title, body, scheduled_for, sent_at, recipient_count, "
-                + "author_account_id, pinned_until, image_name) values (?, ?, ?, ?, ?, ?, 'GENERAL', ?, 'Corpo <b>fictício</b>', ?::timestamptz, ?::timestamptz, ?, ?, ?, ?)",
-                id, t.orgId(), unit, kind, klass, modality, "Aviso " + id, sentAt == null ? "2099-01-01T12:00:00Z" : null, sentAt, sentAt == null ? null : 3, author(), pinnedUntil, image);
+                + "author_account_id, pinned_until) values (?, ?, ?, ?, ?, ?, 'GENERAL', ?, 'Corpo <b>fictício</b>', ?::timestamptz, ?::timestamptz, ?, ?, ?)",
+                id, t.orgId(), unit, kind, klass, modality, "Aviso " + id, sentAt == null ? "2099-01-01T12:00:00Z" : null, sentAt, sentAt == null ? null : 3, author(), pinnedUntil);
         return id;
     }
 
     private UUID notice(Tenant t, String kind, UUID unit, UUID klass, UUID modality, String sentAt) {
-        return notice(t, kind, unit, klass, modality, sentAt, null, null);
+        return notice(t, kind, unit, klass, modality, sentAt, null);
     }
 
     private JsonNode list(Tenant t, UUID account, Role role, String query) throws Exception {
@@ -134,21 +127,56 @@ class PortalAnnouncementsIT extends PortalTermBase {
     }
 
     @Test
+    @DisplayName("Issue 799 CA4: o aviso aos alunos selecionados aparece só para quem foi marcado")
+    void selectedStudents() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("marcado@portal.example"), otherAcc = account("fora@portal.example");
+        UUID marked = student(t, "Aluno Marcado", "1990-01-01", acc), outside = student(t, "Aluno Fora", "1990-01-01", otherAcc);
+        enroll(t, marked, "ACTIVE", 0);
+        enroll(t, outside, "ACTIVE", 1);
+        UUID id = notice(t, "STUDENTS", t.unitId(), null, null, "2026-01-05T12:00:00Z");
+        adminJdbc().update("insert into announcement_student (organization_id, announcement_id, student_id) values (?, ?, ?)", t.orgId(), id, marked);
+        assertThat(ids(list(t, acc, Role.STUDENT, ""))).containsExactly(id.toString());
+        assertThat(ids(list(t, otherAcc, Role.STUDENT, ""))).isEmpty();
+        assertThat(bell(t, acc, Role.STUDENT)).isEqualTo(1);
+        assertThat(bell(t, otherAcc, Role.STUDENT)).isZero();
+    }
+
+    @Test
+    @DisplayName("Issue 657 CA15: o aviso automático do feriado (sem autor) chega ao aluno da turma, com autor nulo na lista e ao abrir")
+    void systemAuthor() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        UUID s = student(t, "Aluno Um", "1990-01-01", acc);
+        var e = enroll(t, s, "ACTIVE", 0);
+        UUID many = notice(t, "CLASSES", t.unitId(), null, null, "2026-01-01T12:00:00Z");
+        adminJdbc().update("insert into announcement_class (organization_id, announcement_id, class_id) values (?, ?, ?)", t.orgId(), many, e.klass());
+        adminJdbc().update("update announcement set author_account_id = null where id = ?", many);
+
+        JsonNode view = list(t, acc, Role.STUDENT, "");
+        assertThat(ids(view)).containsExactly(many.toString());
+        assertThat(view.get("items").get(0).get("author").isNull()).isTrue();
+        JsonNode opened = open(t, acc, Role.STUDENT, many, null);
+        assertThat(opened.get("author").isNull()).isTrue();
+        assertThat(opened.get("authorRole").isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("CA2: fixado no topo, fixado vencido (fuso da unidade) volta à ordem por data; size limita a 50 e pagina com o total")
     void orderAndPaging() throws Exception {
         Tenant t = tenant();
         UUID acc = account("aluno@portal.example");
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         enroll(t, s, "ACTIVE", 0);
-        LocalDate today = adminJdbc().queryForObject("select (now() at time zone 'America/Sao_Paulo')::date", LocalDate.class);
-        UUID oldPinned = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z", today, null);
+        LocalDate today = PortalClock.today("America/Sao_Paulo");
+        UUID oldPinned = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z", today);
         UUID newer = notice(t, "ORGANIZATION", null, null, null, "2026-02-01T12:00:00Z");
         UUID newest = notice(t, "ORGANIZATION", null, null, null, "2026-03-01T12:00:00Z");
         assertThat(ids(list(t, acc, Role.STUDENT, ""))).containsExactly(oldPinned.toString(), newest.toString(), newer.toString());
         assertThat(list(t, acc, Role.STUDENT, "").get("items").get(0).get("pinned").asBoolean()).isTrue();
 
         adminJdbc().update("update unit set timezone = 'Pacific/Kiritimati' where id = ?", t.unitId());
-        LocalDate kiritimati = adminJdbc().queryForObject("select (now() at time zone 'Pacific/Kiritimati')::date", LocalDate.class);
+        LocalDate kiritimati = PortalClock.today("Pacific/Kiritimati");
         adminJdbc().update("update announcement set pinned_until = ? where id = ?", kiritimati.minusDays(1), oldPinned);
         JsonNode expired = list(t, acc, Role.STUDENT, "");
         assertThat(ids(expired)).containsExactly(newest.toString(), newer.toString(), oldPinned.toString());
@@ -193,7 +221,7 @@ class PortalAnnouncementsIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("CA4, CA5, CA10: abrir traz o texto e a imagem, grava uma leitura do aluno; repetir não duplica nem audita; dois responsáveis contam uma; sem título no registro")
+    @DisplayName("CA4, CA5, CA10: abrir traz o texto (sem imagem), grava uma leitura do aluno; repetir não duplica nem audita; dois responsáveis contam uma; sem título no registro")
     void open() throws Exception {
         Tenant t = tenant();
         UUID a1 = account("mae@portal.example"), a2 = account("pai@portal.example");
@@ -203,15 +231,11 @@ class PortalAnnouncementsIT extends PortalTermBase {
         guardian(t, a2, "11144477735", false, minor);
         enroll(t, minor, "ACTIVE", 0);
         enroll(t, other, "ACTIVE", 0);
-        String image = "aviso-" + UUID.randomUUID() + ".png";
-        try (var ignored = OrganizationContext.open(portal(t, a1, Role.GUARDIAN))) {
-            storage.put(image, new byte[] {1, 2, 3}, "image/png");
-        }
-        UUID id = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z", null, image);
+        UUID id = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z");
 
         JsonNode detail = open(t, a1, Role.GUARDIAN, id, null);
         assertThat(detail.get("body").asText()).isEqualTo("Corpo <b>fictício</b>");
-        assertThat(detail.get("imageUrl").asText()).contains(image);
+        assertThat(detail.has("imageUrl")).isFalse();
         assertThat(detail.get("unread").asBoolean()).isFalse();
         var opened = adminJdbc().queryForMap("select student_id, account_id, opened_at from announcement_read where announcement_id = ?", id);
         assertThat(opened.get("student_id")).isEqualTo(minor);
@@ -227,10 +251,66 @@ class PortalAnnouncementsIT extends PortalTermBase {
 
         open(t, oa, Role.STUDENT, id, null);
         assertThat(count("announcement_read")).isEqualTo(2);
+    }
 
-        // Arquivo ausente: o aviso abre sem imagem.
-        UUID noFile = notice(t, "ORGANIZATION", null, null, null, "2026-01-02T12:00:00Z", null, "ausente.png");
-        assertThat(open(t, a1, Role.GUARDIAN, noFile, null).get("imageUrl").isNull()).isTrue();
+    @Test
+    @DisplayName("CA8, CA6 (servidor): lista traz fixado até, resumo, modalidade, unidade e contagens sem groupLink; abrir traz authorRole (o mais alto) e sem groupLink")
+    void canvasFields() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        UUID s = student(t, "Aluno Um", "1990-01-01", acc);
+        var jiu = enroll(t, s, "ACTIVE", 0);
+        UUID jm = modalityOf(jiu.row());
+        UUID dm = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 1);
+        var other = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, t.unitId(), "ACTIVE", 1, null);
+        UUID judoModality = modalityOf(other.row());
+        assertThat(judoModality).isNotEqualTo(jm);
+        assertThat(dm).isNotNull();
+        for (Role role : new Role[] {Role.TEACHER, Role.COORDINATOR}) {
+            adminJdbc().update("insert into account_link (account_id, organization_id, role, status) values (?, ?, ?, 'ACTIVE')", author(), t.orgId(), role.name());
+        }
+        LocalDate until = LocalDate.of(2099, 10, 17);
+
+        UUID klass = notice(t, "CLASS", t.unitId(), jiu.klass(), null, "2026-01-03T12:00:00Z", until);
+        UUID mod = notice(t, "MODALITY", null, null, jm, "2026-01-02T12:00:00Z");
+        UUID org = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z");
+        adminJdbc().update("update announcement set body = ? where id = ?", "  Linha um\n\n   linha dois " + "x".repeat(200), klass);
+
+        JsonNode view = list(t, acc, Role.STUDENT, "");
+        assertThat(view.get("allCount").asInt()).isEqualTo(3);
+        assertThat(view.get("unreadCount").asInt()).isEqualTo(3);
+        JsonNode first = view.get("items").get(0);
+        assertThat(first.get("pinnedUntil").asText()).isEqualTo("2099-10-17");
+        assertThat(first.get("summary").asText()).hasSize(100).startsWith("Linha um linha dois x");
+        assertThat(first.get("modality").asText()).isNotBlank();
+        assertThat(first.get("unit").asText()).isEqualTo("Unit");
+        JsonNode orgItem = view.get("items").get(2);
+        assertThat(orgItem.get("pinnedUntil").isNull()).isTrue();
+        assertThat(orgItem.get("modality").isNull()).isTrue();
+        assertThat(orgItem.get("unit").isNull()).isTrue();
+        assertThat(view.get("modalities")).hasSize(2);
+        for (JsonNode m : view.get("modalities")) {
+            // Aviso da organização alcança as duas; o de modalidade e o de turma, só a do Jiu-Jitsu.
+            assertThat(m.get("count").asInt()).isEqualTo(m.get("id").asText().equals(jm.toString()) ? 3 : 1);
+        }
+        // Contagens e total não dependem do filtro.
+        JsonNode filtered = list(t, acc, Role.STUDENT, "?filter=MODALITY&modalityId=" + judoModality);
+        assertThat(filtered.get("allCount").asInt()).isEqualTo(3);
+        assertThat(filtered.get("total").asInt()).isEqualTo(1);
+        assertThat(view.toString()).doesNotContain("groupLink");
+
+        JsonNode detail = open(t, acc, Role.STUDENT, klass, null);
+        assertThat(detail.get("authorRole").asText()).isEqualTo("COORDINATOR");
+        assertThat(detail.has("groupLink")).isFalse();
+        assertThat(detail.get("timeZone").asText()).isNotBlank();
+        // R5: fuso da matrícula do aluno quando o aviso não tem unidade.
+        adminJdbc().update("update unit set timezone = 'Pacific/Kiritimati' where id = ?", t.unitId());
+        assertThat(open(t, acc, Role.STUDENT, org, null).get("timeZone").asText()).isEqualTo("Pacific/Kiritimati");
+
+        adminJdbc().update("delete from account_link where account_id = ?", author());
+        assertThat(open(t, acc, Role.STUDENT, klass, null).get("authorRole").isNull()).isTrue();
+        UUID many = notice(t, "CLASSES", t.unitId(), null, null, "2026-01-04T12:00:00Z");
+        adminJdbc().update("insert into announcement_class (organization_id, announcement_id, class_id) values (?, ?, ?)", t.orgId(), many, jiu.klass());
     }
 
     @Test

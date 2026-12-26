@@ -29,14 +29,19 @@ public class AnnouncementSender {
 
     private record Row(Destination destination, String title, String body, boolean byEmail) {}
 
-    /** Número de destinatários, ou -1 se outra execução já enviou. */
+    /** Número de destinatários, ou -1 se não há o que enviar em {@code now}: já saiu, foi cancelado ou a edição o adiou. */
     public int dispatch(UUID org, UUID id, OffsetDateTime now) {
+        // Trava antes, em instrução própria: se uma edição (issue 375) estiver no meio, a leitura abaixo já vê o conteúdo e o horário novos.
+        if (jdbc.sql("select 1 from announcement where organization_id = :org and id = :id and sent_at is null and scheduled_for <= :now for update")
+                .param("org", org).param("id", id).param("now", now).query(Integer.class).optional().isEmpty()) return -1;
         Row row = jdbc.sql("select target_kind, class_id, modality_id, unit_id, title, body, 'EMAIL' = any(channels), "
-                + "array(select class_id from announcement_class c where c.organization_id = a.organization_id and c.announcement_id = a.id) "
+                + "array(select class_id from announcement_class c where c.organization_id = a.organization_id and c.announcement_id = a.id), "
+                + "array(select student_id from announcement_student s where s.organization_id = a.organization_id and s.announcement_id = a.id) "
                 + "from announcement a where a.organization_id = :org and a.id = :id and a.sent_at is null").param("org", org).param("id", id)
                 .query((rs, n) -> {
                     List<UUID> classes = List.of((UUID[]) rs.getArray(8).getArray());
-                    return new Row(new Destination(rs.getString(1), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), classes),
+                    return new Row(new Destination(rs.getString(1), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), classes,
+                            List.of((UUID[]) rs.getArray(9).getArray())),
                             rs.getString(5), rs.getString(6), rs.getBoolean(7));
                 }).optional().orElse(null);
         if (row == null) return -1;
@@ -49,7 +54,11 @@ public class AnnouncementSender {
                 + "(select no_class_day_id from announcement where organization_id = :org and id = :id)").param("org", org).param("id", id).update();
         if (row.byEmail()) {
             String text = row.title() + "\n\n" + AnnouncementText.plain(row.body());
-            for (String to : found.addresses()) email.send(org, to, EmailTemplate.ANNOUNCEMENT, text);
+            for (String to : found.addresses()) {
+                // RF-COM-04: liga a linha ao comunicado, para o histórico saber quem leu no portal.
+                jdbc.sql("update email_message set announcement_id = :a where id = :id").param("a", id)
+                        .param("id", email.send(org, to, EmailTemplate.ANNOUNCEMENT, text)).update();
+            }
         }
         return found.recipients();
     }

@@ -15,7 +15,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,17 +27,6 @@ class StudentBirthdaysIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @MockitoSpyBean Clock clock;
     private static final LocalDate TODAY = LocalDate.of(2025, 3, 15);
-
-    @AfterEach
-    void clean() {
-        EnrollmentFixtures.clean(adminJdbc());
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private void today(LocalDate d) {
         doReturn(d.atTime(12, 0).toInstant(ZoneOffset.UTC)).when(clock).instant();
@@ -159,9 +147,6 @@ class StudentBirthdaysIT extends OrganizationBase {
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where student_id = ?", former);
         assertThat(mine).isNotNull();
         assertThat(names(ok(teacher))).containsExactly("Da Turma");
-        assertThat(ok(teacher).get(0).get("contactPhone").asText()).isEqualTo("11987654321");
-        adminJdbc().update("update unit_settings set teacher_permissions = '{true,true,false,true,true}' where unit_id = ?", t.unitId());
-        assertThat(ok(teacher).get(0).get("contactPhone").isNull()).isTrue();
         // Turma inativa tira o aluno do alcance dele.
         adminJdbc().update("update training_class set status = 'INACTIVE' where head_teacher_id = ?", me);
         assertThat(names(ok(teacher))).isEmpty();
@@ -181,7 +166,7 @@ class StudentBirthdaysIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA5, CA6: contato do aluno, do responsável financeiro, de outro responsável ou nulo; sem dado pessoal")
+    @DisplayName("CA8 (#898): sem contato nem dado pessoal")
     void contact() throws Exception {
         Tenant t = tenant();
         var admin = who(t, Role.ADMINISTRATOR);
@@ -195,14 +180,9 @@ class StudentBirthdaysIT extends OrganizationBase {
         student(t, t.unitId(), "D Sem Nada", LocalDate.of(2015, 3, 15), null);
         var r = get(admin);
         JsonNode b = json.readTree(r.getContentAsString());
-        assertThat(b.get(0).get("contactPhone").asText()).isEqualTo("11987654321");
-        assertThat(b.get(0).get("contactIsGuardian").asBoolean()).isFalse();
-        assertThat(b.get(1).get("contactPhone").asText()).isEqualTo("11900000001");
-        assertThat(b.get(1).get("contactName").asText()).isEqualTo("Mae Financeira");
-        assertThat(b.get(1).get("contactIsGuardian").asBoolean()).isTrue();
-        assertThat(b.get(2).get("contactPhone").asText()).isEqualTo("11900000003");
-        assertThat(b.get(3).get("contactPhone").isNull()).isTrue();
-        assertThat(b.get(3).get("contactIsGuardian").asBoolean()).isFalse();
+        for (JsonNode item : b) {
+            assertThat(item.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "age", "ageRange", "registeredUnit");
+        }
         assertThat(r.getContentAsString()).doesNotContain("cpf").doesNotContain("email").doesNotContain("birthDate").doesNotContain("Rua Secreta")
                 .doesNotContain("segredo@");
     }

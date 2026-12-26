@@ -5,6 +5,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.trainingclass.TrainingClasses;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -33,10 +34,11 @@ public class PortalHome {
     public record Charge(UUID id, UUID studentId, String description, LocalDate referenceMonth, LocalDate dueOn, long amountCents, String situation, boolean canPay,
             Ref modality, Ref unit) {}
 
-    public record ChargeSection(List<Charge> items, LocalDate nextDueOn) {}
+    /** {@code payer}: a conta paga as cobranças deste aluno; sem isso a tela não mostra pagamento nem "em dia". */
+    public record ChargeSection(List<Charge> items, LocalDate nextDueOn, boolean payer) {}
 
     public record Lesson(UUID id, LocalDate date, String startsAt, String endsAt, String title, String status, String cancelReason, boolean changed, boolean adhoc,
-            Ref modality, Ref unit) {}
+            Ref modality, Ref unit, String teacherName) {}
 
     public record Notice(UUID id, String title, OffsetDateTime sentAt, boolean pinned, boolean unread, String authorName) {}
 
@@ -82,7 +84,7 @@ public class PortalHome {
         return transactions.execute(() -> {
             UUID org = who.organizationId();
             List<PortalStudents.Card> cards = portal.cards(who);
-            if (cards.isEmpty() && studentId == null) return new View(false, List.of(), 0, null, new ChargeSection(List.of(), null), List.of(), new Notices(0, List.of()), List.of());
+            if (cards.isEmpty() && studentId == null) return new View(false, List.of(), 0, null, new ChargeSection(List.of(), null, false), List.of(), new Notices(0, List.of()), List.of());
             UUID selected = studentId != null ? studentId : cards.get(0).id();
             if (cards.stream().noneMatch(c -> c.id().equals(selected))) throw new ApiStatusException(ErrorCode.NOT_FOUND);
 
@@ -93,7 +95,7 @@ public class PortalHome {
             long family = open.values().stream().mapToLong(Long::longValue).sum();
 
             OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
-            ChargeSection charges = payable.contains(selected) ? charges(org, selected, now) : new ChargeSection(List.of(), null);
+            ChargeSection charges = payable.contains(selected) ? charges(org, selected, now) : new ChargeSection(List.of(), null, false);
             boolean reduced = shell.reduced(who);
             if (reduced) return new View(true, students, family, selected, charges, List.of(), new Notices(0, List.of()), List.of());
             return new View(false, students, family, selected, charges, lessons(org, selected, now), notices(org, who.accountId(), selected, now), belts(org, selected, now));
@@ -120,24 +122,26 @@ public class PortalHome {
         LocalDate next = all.stream().filter(c -> c.situation().equals("PENDING")).map(Charge::dueOn).min(Comparator.naturalOrder()).orElse(null);
         List<Charge> items = all.stream().filter(c -> !c.situation().equals("PENDING"))
                 .sorted(Comparator.comparing((Charge c) -> !c.situation().equals("OVERDUE")).thenComparing(Charge::dueOn).thenComparing(Charge::id)).toList();
-        return new ChargeSection(items, next);
+        return new ChargeSection(items, next, true);
     }
 
     // D3: turma principal, outros horários e avulsas visíveis (unidade toda ou turma do aluno); o relógio é o do fuso da unidade da aula.
     private List<Lesson> lessons(UUID org, UUID student, OffsetDateTime now) {
-        return jdbc.sql("select l.id, l.lesson_date, to_char(l.starts_at, 'HH24:MI'), to_char(l.ends_at, 'HH24:MI'), coalesce(tc.name, l.title), l.cancelled, l.cancel_reason, "
-                + "(l.substitute or l.manually_edited), l.class_id is null, md.id, md.name, u.id, u.name "
+        return jdbc.sql("select l.id, l.lesson_date, to_char(l.starts_at, 'HH24:MI'), to_char(l.ends_at, 'HH24:MI'), l.title, l.cancelled, l.cancel_reason, "
+                + "(l.substitute or l.manually_edited), l.class_id is null, md.id, md.name, u.id, u.name, t.name, r.name, tc.variation "
                 + "from lesson l join unit u on u.organization_id = l.organization_id and u.id = l.unit_id "
                 + "left join training_class tc on tc.organization_id = l.organization_id and tc.id = l.class_id "
                 + "join modality md on md.id = coalesce(tc.modality_id, l.modality_id) "
+                + "join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id left join age_range r on r.id = tc.age_range_id "
                 + "where l.organization_id = :org and (l.lesson_date + l.ends_at) > (cast(:now as timestamptz) at time zone u.timezone) and exists ("
                 + "select 1 from enrollment_modality em where " + ACTIVE_ROW + " and em.unit_id = l.unit_id and ("
                 + "(l.class_id is not null and " + ROW_CLASS.formatted("l.class_id") + ") or (l.class_id is null and (l.visibility_class_id is null or "
                 + ROW_CLASS.formatted("l.visibility_class_id") + ")))) order by l.lesson_date, l.starts_at, l.id limit " + LESSONS)
                 .param("org", org).param("sid", student).param("now", now)
-                .query((rs, n) -> new Lesson(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getString(3), rs.getString(4), rs.getString(5),
+                .query((rs, n) -> new Lesson(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getString(3), rs.getString(4),
+                        rs.getBoolean(9) ? rs.getString(5) : TrainingClasses.className(rs.getString(11), rs.getString(15), rs.getString(16), List.of()),
                         rs.getBoolean(6) ? "CANCELLED" : "SCHEDULED", rs.getBoolean(6) ? rs.getString(7) : null, rs.getBoolean(8), rs.getBoolean(9),
-                        ref(rs.getObject(10, UUID.class), rs.getString(11)), ref(rs.getObject(12, UUID.class), rs.getString(13)))).list();
+                        ref(rs.getObject(10, UUID.class), rs.getString(11)), ref(rs.getObject(12, UUID.class), rs.getString(13)), rs.getString(14))).list();
     }
 
     // D4: o fixado vale até o fim de pinned_until, no fuso da unidade do aviso (sem unidade, a da matrícula do aluno).
@@ -158,13 +162,13 @@ public class PortalHome {
         return new Notices(unread, items);
     }
 
-    // D5: o registro mais recente de cada modalidade ativa; "Nova" só para registro que não é de origem, dos últimos 14 dias.
+    // D5: o registro mais recente de cada modalidade ativa; "Nova" só para registro com aviso, que não é de origem, dos últimos 14 dias.
     List<Belt> belts(UUID org, UUID student, OffsetDateTime now) {
         return jdbc.sql("select * from (select distinct on (g.modality_id) md.id, md.name, gl.name as level_name, gl.color, gl.secondary_color, g.degree, g.achieved_on, "
-                + "(not g.origin and g.created_at >= cast(:now as timestamptz) - interval '14 days') as is_new "
+                + "(not g.origin and g.notify and g.created_at >= cast(:now as timestamptz) - interval '14 days') as is_new "
                 + "from student_graduation g join graduation_level gl on gl.id = g.level_id join modality md on md.id = g.modality_id "
-                + "where g.organization_id = :org and g.student_id = :sid and exists (select 1 from enrollment_modality em where " + ACTIVE_ROW + " and em.modality_id = g.modality_id) "
-                + "order by g.modality_id, g.achieved_on desc nulls last, g.created_at desc) b order by b.name")
+                + "where g.organization_id = :org and g.student_id = :sid and not g.corrected and exists (select 1 from enrollment_modality em where " + ACTIVE_ROW + " and em.modality_id = g.modality_id) "
+                + "order by g.modality_id, g.achieved_on desc nulls last, g.origin, g.created_at desc) b order by b.name")
                 .param("org", org).param("sid", student).param("now", now)
                 .query((rs, n) -> new Belt(ref(rs.getObject(1, UUID.class), rs.getString(2)), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6),
                         rs.getObject(7, LocalDate.class), rs.getBoolean(8))).list();

@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
-import { ErrorState, ForbiddenState } from "@/components/states";
+import { ForbiddenState } from "@/components/states";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
 import { ApiError, api } from "@/lib/api";
 import { CodeField } from "./CodeField";
 import { useSession } from "./SessionProvider";
+import { ActionError } from "@/components/errors/ActionError";
 
 export type CriticalAction =
   | "TRANSFER_COORDINATION"
@@ -37,7 +40,8 @@ export function ReauthDialog({
   const [code, setCode] = useState("");
   const [errors, setErrors] = useState<{ password?: string; code?: string; form?: string }>({});
   const [sending, setSending] = useState(false);
-  const [phase, setPhase] = useState<"form" | "failed" | "forbidden">("form");
+  const [phase, setPhase] = useState<"form" | "forbidden">("form");
+  const [failure, setFailure] = useState<unknown>(null);
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -48,6 +52,7 @@ export function ReauthDialog({
     }
     setErrors({});
     setPhase("form");
+    setFailure(null);
     setSending(true);
     try {
       const res = await api<{ reauthToken: string }>("/auth/reauth", {
@@ -62,7 +67,7 @@ export function ReauthDialog({
       else if (apiCode === "INVALID_TWO_FACTOR_CODE") setErrors({ code: t("reauth.invalidCode") });
       else if (status === 429) setErrors({ form: t("twoFactor.errors.tooMany") });
       else if (status === 403) setPhase("forbidden");
-      else setPhase("failed");
+      else setFailure(err);
     } finally {
       setSending(false);
     }
@@ -73,6 +78,7 @@ export function ReauthDialog({
     setCode("");
     setErrors({});
     setPhase("form");
+    setFailure(null);
     onClose();
   }
 
@@ -80,39 +86,19 @@ export function ReauthDialog({
     <Modal open={open} onOpenChange={(o) => !o && !sending && close()} title={t("reauth.title")}>
       {phase === "forbidden" ? (
         <ForbiddenState />
-      ) : phase === "failed" ? (
-        <ErrorState onRetry={() => void submit()} />
       ) : (
         <form noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
           <p className="text-sm">{t(withCode ? "reauth.introCode" : "reauth.introPassword")}</p>
+          {failure != null && <ActionError error={failure} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
           {errors.form && (
-            <p role="alert" className="text-sm text-destructive">
-              {errors.form}
-            </p>
+            <Banner tone="danger">{errors.form}</Banner>
           )}
-          <div>
-            <label htmlFor="reauth-password" className="block text-sm font-medium">
-              {t("reauth.password")}
-            </label>
-            <input
-              id="reauth-password"
-              type="password"
-              autoComplete="current-password"
-              className="min-h-11 w-full rounded-md border bg-background px-2"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={!!errors.password || undefined}
-              aria-describedby={errors.password ? "reauth-password-erro" : undefined}
-            />
-            {errors.password && (
-              <p id="reauth-password-erro" role="alert" className="text-sm text-destructive">
-                {errors.password}
-              </p>
-            )}
-          </div>
+          <Field label={t("reauth.password")} error={errors.password} alertError>
+            {(c) => <Input {...c} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+          </Field>
           {withCode && <CodeField id="reauth-code" kind="any" label={t("reauth.code")} value={code} onChange={setCode} error={errors.code} />}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={sending}>
+            <Button type="submit" writes={false} loading={sending}>
               {sending ? t("reauth.sending") : t("reauth.submit")}
             </Button>
             <Button type="button" variant="ghost" onClick={close}>

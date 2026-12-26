@@ -1,12 +1,15 @@
 package br.com.ctcore.config;
 
 import br.com.ctcore.api.error.SecurityErrorHandlers;
+import br.com.ctcore.documents.PlatformTerms;
+import br.com.ctcore.documents.PlatformTermsFilter;
 import br.com.ctcore.identity.SessionAuthenticationFilter;
 import br.com.ctcore.identity.SessionService;
 import br.com.ctcore.identity.TwoFactorGateFilter;
 import br.com.ctcore.identity.TwoFactorService;
 import br.com.ctcore.isolation.OrganizationScopeFilter;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.subscription.SubscriptionGuardFilter;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -29,22 +32,31 @@ public class SecurityConfig {
     /** Tudo protegido por padrão; rotas públicas são liberadas uma a uma pelos itens que as criam; as de /api/v1/auth são da #18. */
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, SecurityErrorHandlers errors,
-            @Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, @Lazy SessionService sessions, @Lazy TwoFactorService twoFactor,
+            @Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, @Lazy SessionService sessions, @Lazy TwoFactorService twoFactor, @Lazy PlatformTerms platformTerms,
             @Value("${ctcore.security.require-https:true}") boolean requireHttps) throws Exception {
         http.addFilterBefore(new SessionAuthenticationFilter(sessions), AnonymousAuthenticationFilter.class)
                 .addFilterAfter(new TwoFactorGateFilter(twoFactor, errors), SessionAuthenticationFilter.class)
                 .addFilterAfter(new OrganizationScopeFilter(errors, transactions, jdbc), AnonymousAuthenticationFilter.class)
+                .addFilterAfter(new SubscriptionGuardFilter(transactions, jdbc, errors), OrganizationScopeFilter.class)
+                .addFilterAfter(new PlatformTermsFilter(platformTerms, errors), SubscriptionGuardFilter.class)
                 // Sessão no servidor (account_session), nunca no contêiner.
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/actuator/**").permitAll()
+                        // RN-PAG-10: aviso do provedor, sem sessão; qualquer método chega ao controller, que só aceita POST (405 nos outros).
+                        .requestMatchers("/api/v1/webhooks/payments").permitAll()
+                        // Issue 1005: página de teste do provedor, sem sessão; fora do modo simulado o controller responde 404.
+                        .requestMatchers("/api/v1/simulator/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/login/two-factor", "/api/v1/auth/password-reset",
-                                "/api/v1/auth/password-reset/*", "/api/v1/auth/invitations/*/accept").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/invitations/*", "/api/v1/public/receipts/*", "/api/v1/public/receipts/*/pdf").permitAll()
+                                "/api/v1/auth/password-reset/*", "/api/v1/auth/invitations/*/accept",
+                                "/api/v1/public/signup", "/api/v1/public/signup/coupon-check", "/api/v1/public/signup/email/confirm",
+                                "/api/v1/public/signup/*/email/resend", "/api/v1/public/signup/*/payment").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/invitations/*", "/api/v1/public/receipts/*", "/api/v1/public/receipts/*/pdf",
+                                "/api/v1/public/signup/options", "/api/v1/public/documents/*", "/api/v1/public/signup/*/email-status", "/api/v1/public/signup/*/first-invoice").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 // D7: toda resposta garante o cookie XSRF-TOKEN; o SPA o lê e devolve em X-XSRF-TOKEN.
-                .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()).ignoringRequestMatchers("/api/v1/webhooks/payments", "/api/v1/simulator/**")
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
                 .headers(h -> h.httpStrictTransportSecurity(s -> s.maxAgeInSeconds(31536000).includeSubDomains(true)));
         if (requireHttps) {

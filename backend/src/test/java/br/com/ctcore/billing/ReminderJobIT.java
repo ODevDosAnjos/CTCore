@@ -11,6 +11,8 @@ import org.mockito.Mockito;
 
 /** RN-COB-17 a RN-COB-19 (#79): lembretes automáticos, pelo relógio fixo de 2026-10-05 (9h na unidade, que é a hora padrão). */
 class ReminderJobIT extends ReminderBase {
+    @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.integration.Outbox outbox;
+
     @Test
     @DisplayName("CA1, CA24: vence em 3 dias: REMINDER_BEFORE ao aluno e uma linha SCHEDULED; rodar de novo não repete; log sem endereço")
     void before() {
@@ -20,6 +22,7 @@ class ReminderJobIT extends ReminderBase {
         try {
             assertThat(job().runOnce()).isEqualTo(1);
             assertThat(job().runOnce()).isZero();
+            job().run(); // entrada agendada: também não repete
         } finally {
             release(logs);
         }
@@ -35,25 +38,48 @@ class ReminderJobIT extends ReminderBase {
         var t = tenant();
         UUID s = adult(t, "rem-dias@example.com");
         UUID due = charge(t, s, "2026-10-05", "OPEN"), three = charge(t, s, "2026-10-02", "OPEN"), ten = charge(t, s, "2026-09-25", "OPEN"), none = charge(t, s, "2026-10-07", "OPEN");
+        outbox.clear();
         assertThat(job().runOnce()).isEqualTo(3);
         assertThat(mails("rem-dias%")).extracting(m -> m.get("template")).containsExactlyInAnyOrder("REMINDER_DUE", "REMINDER_OVERDUE", "REMINDER_OVERDUE");
         assertThat(history(due)).hasSize(1);
         assertThat(history(three)).singleElement().satisfies(h -> assertThat(h).containsEntry("offset_days", 3));
         assertThat(history(ten)).singleElement().satisfies(h -> assertThat(h).containsEntry("offset_days", 10));
         assertThat(history(none)).isEmpty();
+        // RN-COB-21 (issue 98, CA8): no dia e depois do vencimento, o botão "Pagar agora" leva à cobrança no portal.
+        var contents = outbox.list().stream().filter(m -> m.recipient().equals("rem-dias@example.com")).map(m -> m.content()).toList();
+        for (UUID c : new UUID[] {due, three, ten}) {
+            assertThat(contents).filteredOn(x -> x.contains("https://app.test/portal/financeiro?cobranca=" + c)).singleElement()
+                    .satisfies(x -> assertThat(x).contains("Pagar agora").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
+        }
     }
 
     @Test
-    @DisplayName("CA3: reminder_days {-1, 5} no lugar dos padrões")
+    @DisplayName("#638 CA2: desligado não sai e o dia fica guardado; religado, sai no dia configurado")
+    void switchedOff() {
+        var t = tenant();
+        UUID five = charge(t, adult(t, "rem-chave@example.com"), "2026-09-30", "OPEN");
+        adminJdbc().update("update unit_settings set reminder_after_first_days = 5, reminder_after_first_enabled = false where unit_id = ?", t.unitId());
+        assertThat(job().runOnce()).isZero();
+        assertThat(history(five)).isEmpty();
+        assertThat(adminJdbc().queryForObject("select reminder_after_first_days from unit_settings where unit_id = ?", Integer.class, t.unitId())).isEqualTo(5);
+        adminJdbc().update("update unit_settings set reminder_after_first_enabled = true where unit_id = ?", t.unitId());
+        assertThat(job().runOnce()).isEqualTo(1);
+        assertThat(history(five)).singleElement().satisfies(h -> assertThat(h).containsEntry("kind", "SCHEDULED").containsEntry("offset_days", 5));
+    }
+
+    @Test
+    @DisplayName("#638 CA3: dias ajustados valem no lugar dos padrões; com o do dia desligado, nada sai no vencimento")
     void customDays() {
         var t = tenant();
         UUID s = adult(t, "rem-custom@example.com");
-        adminJdbc().update("update unit_settings set reminder_days = '{-1,5}' where unit_id = ?", t.unitId());
-        UUID minusOne = charge(t, s, "2026-10-06", "OPEN"), five = charge(t, s, "2026-09-30", "OPEN"), standard = charge(t, s, "2026-10-08", "OPEN");
-        job().runOnce();
+        adminJdbc().update("update unit_settings set reminder_before_days = 1, reminder_after_first_days = 5, reminder_due_enabled = false where unit_id = ?",
+                t.unitId());
+        UUID minusOne = charge(t, s, "2026-10-06", "OPEN"), five = charge(t, s, "2026-09-30", "OPEN"), due = charge(t, s, "2026-10-05", "OPEN");
+        UUID standardBefore = charge(t, s, "2026-10-08", "OPEN"), standardAfter = charge(t, s, "2026-10-02", "OPEN");
+        assertThat(job().runOnce()).isEqualTo(2);
         assertThat(history(minusOne)).hasSize(1);
         assertThat(history(five)).hasSize(1);
-        assertThat(history(standard)).isEmpty();
+        for (UUID none : new UUID[] {due, standardBefore, standardAfter}) assertThat(history(none)).isEmpty();
     }
 
     @Test
@@ -100,6 +126,23 @@ class ReminderJobIT extends ReminderBase {
     }
 
     @Test
+    @DisplayName("Issue 1147 CA1, CA2: adulto com cobrança que guarda responsável que não é mais o financeiro (desligado ou trocado): vai ao aluno")
+    void adultFormerPayer() {
+        var t = tenant();
+        UUID unlinked = adult(t, "rem-desligado@example.com"), swapped = adult(t, "rem-trocado@example.com");
+        UUID gone = BillingFixtures.guardian(adminJdbc(), t.orgId(), unlinked, true);
+        UUID former = BillingFixtures.guardian(adminJdbc(), t.orgId(), swapped, false);
+        BillingFixtures.guardian(adminJdbc(), t.orgId(), swapped, true);
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", gone, charge(t, unlinked, "2026-10-08", "OPEN"));
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", former, charge(t, swapped, "2026-10-08", "OPEN"));
+        adminJdbc().update("delete from student_guardian where student_id = ?", unlinked);
+        assertThat(job().runOnce()).isEqualTo(2);
+        assertThat(mails("rem-desligado%")).hasSize(1);
+        assertThat(mails("rem-trocado%")).hasSize(1);
+        assertThat(mails("gen-%")).isEmpty();
+    }
+
+    @Test
     @DisplayName("CA6: sem endereço registra NO_ADDRESS sem mensagem; com endereço marcado Com problema a mensagem fica SKIPPED e o histórico EMAIL_PROBLEM")
     void noAddressAndProblem() {
         var t = tenant();
@@ -131,7 +174,7 @@ class ReminderJobIT extends ReminderBase {
         UUID bad = charge(t, adult(t, "rem-erro@example.com"), "2026-10-08", "OPEN");
         UUID good = charge(t, adult(t, "rem-boa@example.com"), "2026-10-08", "OPEN");
         var clock = java.time.Clock.fixed(java.time.Instant.parse(NOON), java.time.ZoneOffset.UTC);
-        var real = new ReminderSender(jdbc, email, clock, texts);
+        var real = new ReminderSender(jdbc, email, clock, "https://app.test/");
         var failing = Mockito.spy(real);
         Mockito.doThrow(new IllegalStateException("rem-erro@example.com")).when(failing).send(ArgumentMatchers.any(), ArgumentMatchers.eq(bad),
                 ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(EmailTemplate.class), ArgumentMatchers.any(), ArgumentMatchers.any());

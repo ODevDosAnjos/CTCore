@@ -5,7 +5,9 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
+import { portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -20,19 +22,23 @@ const session = (role: Role): SessionView => ({
 });
 const adult: StudentBirthday = {
   id: "s1", name: "Ana Souza", photoUrl: null, age: 35, ageRange: { id: "r1", name: "Adulto" }, registeredUnit: { id: "u1", name: "Centro" },
-  contactName: "Ana Souza", contactPhone: "21912345678", contactIsGuardian: false,
 };
 const minor: StudentBirthday = {
   id: "s2", name: "Pedro Lima", photoUrl: null, age: 10, ageRange: { id: "r2", name: "Infantil" }, registeredUnit: { id: "u1", name: "Centro" },
-  contactName: "Marta Lima", contactPhone: "21987654321", contactIsGuardian: true,
 };
-const noPhone: StudentBirthday = { ...adult, id: "s3", name: "Zeca Sem Fone", contactName: null, contactPhone: null };
 
 function setup(role: Role, birthdays: () => Response | Promise<Response>) {
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
+    // Professor usa a moldura do portal (issue 789).
+    portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as "COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [{ id: "u1", name: "Centro", shortName: "centro" }] })),
+    http.get("/api/v1/home/administrator", () => HttpResponse.json({ receivedTodayCents: 0, receivedTodayCount: 0, dueTodayCents: 0, dueTodayCount: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, units: [{ id: "u1", name: "Centro", overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 }], lessonsToday: [] })),
+    // Sem caso de pagamento no Início (issue 922): o único erro na tela é o do cartão testado.
+    http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })),
+    http.get("/api/v1/home/getting-started", () => HttpResponse.json({ steps: [] })),
     http.get("/api/v1/students/birthdays", birthdays),
   );
   return render(
@@ -46,49 +52,34 @@ function setup(role: Role, birthdays: () => Response | Promise<Response>) {
   );
 }
 
-describe("cartão Aniversariantes de hoje (RF-ALU-06)", () => {
+describe("linha de aniversariantes (RF-ALU-06)", () => {
   beforeEach(() => localStorage.clear());
 
-  it("CA7: nome, idade, faixa e WhatsApp com a mensagem do aluno ou do responsável; sem telefone não há botão", async () => {
-    setup("ADMINISTRATOR", () => HttpResponse.json([adult, minor, noPhone]));
-    expect(await screen.findByText("Ana Souza")).toBeInTheDocument();
-    expect(screen.getAllByText("35 anos · Adulto")).toHaveLength(2);
-    expect(screen.getAllByText("AS")).toHaveLength(1);
-    const links = screen.getAllByRole("link", { name: /WhatsApp/ });
-    expect(links).toHaveLength(2);
-    expect(links[0].getAttribute("href")).toBe(
-      `https://wa.me/5521912345678?text=${encodeURIComponent("Parabéns, Ana Souza! A equipe da unidade Centro deseja a você um feliz aniversário!")}`,
-    );
-    expect(links[1].getAttribute("href")).toBe(
-      `https://wa.me/5521987654321?text=${encodeURIComponent("Olá, Marta Lima! Hoje é aniversário de Pedro Lima. A equipe da unidade Centro deseja a ele(a) um feliz aniversário!")}`,
-    );
+  it("CA7: nomes e idades numa linha; sem botão de conversa (RNF-42)", async () => {
+    setup("ADMINISTRATOR", () => HttpResponse.json([adult, minor]));
+    expect(await screen.findByText("Aniversariantes de hoje: Ana Souza (35 anos), Pedro Lima (10 anos)")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
   });
 
-  it("CA8: Professor vê o cartão; Coordenador não", async () => {
-    const { unmount } = setup("TEACHER", () => HttpResponse.json([]));
-    expect(await screen.findByRole("heading", { name: "Aniversariantes de hoje" })).toBeInTheDocument();
+  it("CA8: Professor vê a linha (issue 955); Coordenador não vê", async () => {
+    const { unmount } = setup("TEACHER", () => HttpResponse.json([minor]));
+    expect(await screen.findByText("Aniversariantes de hoje: Pedro Lima (10 anos)")).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", () => HttpResponse.json([]));
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("heading", { name: "Aniversariantes de hoje" })).toBeNull();
+    expect(screen.queryByText(/Aniversariantes de hoje/)).toBeNull();
   });
 
-  it("CA9: erro com Tentar de novo, vazio e sem permissão", async () => {
+  it("CA7: sem aniversariante não há nada; erro mostra Tentar de novo sem derrubar a tela", async () => {
     const user = userEvent.setup();
     let fail = true;
-    const { unmount } = setup("ADMINISTRATOR", () => (fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json([])));
-    expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    setup("ADMINISTRATOR", () => (fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json([])));
+    const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
+    expect(screen.getByText("Recebido Hoje")).toBeInTheDocument();
     fail = false;
-    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByText("Ninguém faz aniversário hoje")).toBeInTheDocument();
-    unmount();
-    setup("ADMINISTRATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
-  });
-
-  it("CA9: mostra o carregamento enquanto espera", async () => {
-    setup("ADMINISTRATOR", () => new Promise<Response>(() => undefined));
-    await waitFor(() => expect(screen.getAllByText("Carregando...").length).toBeGreaterThan(0));
+    await user.click(retry);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Tentar de Novo$/i })).toBeNull());
+    expect(screen.queryByText(/Aniversariantes de hoje/)).toBeNull();
   });
 
   it.each([
@@ -98,7 +89,7 @@ describe("cartão Aniversariantes de hoje (RF-ALU-06)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     setup("ADMINISTRATOR", () => HttpResponse.json([adult, minor]));
-    await screen.findByText("Pedro Lima");
+    await screen.findByText(/Pedro Lima/);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });

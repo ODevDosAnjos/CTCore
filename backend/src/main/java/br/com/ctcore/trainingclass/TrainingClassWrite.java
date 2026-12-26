@@ -1,5 +1,6 @@
 package br.com.ctcore.trainingclass;
 
+import br.com.ctcore.agenda.Holidays;
 import br.com.ctcore.agenda.LessonGenerator;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
@@ -12,9 +13,10 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
-import java.net.URI;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -22,7 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -43,18 +44,21 @@ public class TrainingClassWrite {
 
     public record SlotInput(Integer weekday, String startsAt, String endsAt) {}
 
-    public record Input(UUID unitId, String name, UUID modalityId, UUID ageRangeId, List<SlotInput> schedule, Integer capacity,
-            UUID headTeacherId, List<UUID> assistantIds, String groupLink, Boolean notifyClass) {}
+    public record Input(UUID unitId, String variation, UUID modalityId, UUID ageRangeId, List<SlotInput> schedule, Integer capacity,
+            UUID headTeacherId, List<UUID> assistantIds, Boolean notifyClass) {}
 
     /** RN-TUR-05: cada professor traz as modalidades que ensina, para a janela só oferecer quem ensina a da turma. */
     public record TeacherOption(UUID id, String name, List<UUID> modalityIds) {}
 
-    public record UnitOption(UUID id, String name, List<TrainingClasses.Ref> modalities, List<TeacherOption> teachers) {}
+    /** RF-TUR-03 (D5): feriados nacionais de hoje, no fuso da unidade, até 56 dias depois. */
+    public record HolidayRef(String code, String date) {}
+
+    public record UnitOption(UUID id, String name, List<TrainingClasses.Ref> modalities, List<TeacherOption> teachers, List<HolidayRef> holidays) {}
 
     public record Options(List<UnitOption> units, List<TrainingClasses.AgeRangeRef> ageRanges) {}
 
-    private record Clean(UUID unitId, String name, UUID modalityId, UUID ageRangeId, List<TrainingClasses.Slot> schedule, Integer capacity,
-            UUID headId, Set<UUID> assistants, String groupLink, Boolean notifyClass) {}
+    private record Clean(UUID unitId, String variation, UUID modalityId, UUID ageRangeId, List<TrainingClasses.Slot> schedule, Integer capacity,
+            UUID headId, Set<UUID> assistants, Boolean notifyClass) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -80,12 +84,10 @@ public class TrainingClassWrite {
     }
 
     private static Clean clean(Input in) {
-        if (in == null) throw new ApiValidationException("name", "obrigatório");
-        String name = in.name() == null ? "" : in.name().strip();
-        if (name.length() < 2 || name.length() > 80) throw new ApiValidationException("name", "de 2 a 80 caracteres");
-        if (in.modalityId() == null) throw new ApiValidationException("modalityId", "obrigatório");
+        if (in == null || in.modalityId() == null) throw new ApiValidationException("modalityId", "obrigatório");
         if (in.headTeacherId() == null) throw new ApiValidationException("headTeacherId", "obrigatório");
-        if (in.capacity() != null && (in.capacity() < 1 || in.capacity() > 200)) throw new ApiValidationException("capacity", "de 1 a 200");
+        if (in.variation() != null && !TrainingClasses.VARIATIONS.containsKey(in.variation())) throw new ApiValidationException("variation", "valor inválido");
+        if (in.capacity() == null || in.capacity() < 1 || in.capacity() > 30) throw new ApiValidationException("capacity", "de 1 a 30");
         List<TrainingClasses.Slot> schedule = slots(in.schedule());
         Set<UUID> assistants = new LinkedHashSet<>();
         for (UUID a : in.assistantIds() == null ? List.<UUID>of() : in.assistantIds()) {
@@ -93,8 +95,8 @@ public class TrainingClassWrite {
                 throw new ApiValidationException("assistantIds", "auxiliar repetido ou igual ao titular");
             }
         }
-        return new Clean(in.unitId(), name, in.modalityId(), in.ageRangeId(), schedule, in.capacity(), in.headTeacherId(), assistants,
-                link(in.groupLink()), in.notifyClass());
+        return new Clean(in.unitId(), in.variation(), in.modalityId(), in.ageRangeId(), schedule, in.capacity(), in.headTeacherId(), assistants,
+                in.notifyClass());
     }
 
     private static List<TrainingClasses.Slot> slots(List<SlotInput> asked) {
@@ -111,24 +113,11 @@ public class TrainingClassWrite {
             }
             out.add(new TrainingClasses.Slot(s.weekday(), s.startsAt(), s.endsAt()));
         }
+        if (out.stream().map(s -> s.startsAt() + s.endsAt()).distinct().count() > 1) { // RN-TUR-01 (#910)
+            throw new ApiValidationException("schedule", "o mesmo horário em todos os dias");
+        }
         out.sort(Comparator.comparingInt(TrainingClasses.Slot::weekday));
         return out;
-    }
-
-    /** RF-TUR-03 (D7): vazio vira nulo; só http ou https, até 300, sem espaços. */
-    private static String link(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        String bad = "http ou https, até 300 caracteres";
-        if (raw.length() > 300 || !raw.equals(raw.strip())) throw new ApiValidationException("groupLink", bad);
-        try {
-            URI uri = new URI(raw);
-            if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null) {
-                throw new ApiValidationException("groupLink", bad);
-            }
-        } catch (java.net.URISyntaxException e) {
-            throw new ApiValidationException("groupLink", bad);
-        }
-        return raw;
     }
 
     public TrainingClasses.Detail create(AccountPrincipal who, Input input, String ip) {
@@ -143,21 +132,22 @@ public class TrainingClassWrite {
                     .param("org", who.organizationId()).param("id", c.unitId()).query(Integer.class).single();
             if (unit == 0) throw new ApiValidationException("unitId", "escolha uma unidade ativa da organização");
             checkReferences(who, c, c.unitId());
-            refuseTakenName(who, c.unitId(), c.name(), null);
+            String name = generatedName(who, c);
+            refuseTakenName(who, c.unitId(), name, null);
             UUID id = UUID.randomUUID();
             try {
-                jdbc.sql("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, capacity, "
-                        + "head_teacher_id, group_link) values (:id, :org, :unit, :name, :key, :modality, :age, :capacity, :head, :link)")
-                        .param("id", id).param("org", who.organizationId()).param("unit", c.unitId()).param("name", c.name())
-                        .param("key", Modalities.normalize(c.name())).param("modality", c.modalityId()).param("age", c.ageRangeId())
-                        .param("capacity", c.capacity()).param("head", c.headId()).param("link", c.groupLink()).update();
+                jdbc.sql("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, variation, capacity, "
+                        + "head_teacher_id) values (:id, :org, :unit, :name, :key, :modality, :age, :variation, :capacity, :head)")
+                        .param("id", id).param("org", who.organizationId()).param("unit", c.unitId()).param("name", name)
+                        .param("key", Modalities.normalize(name)).param("variation", c.variation()).param("modality", c.modalityId()).param("age", c.ageRangeId())
+                        .param("capacity", c.capacity()).param("head", c.headId()).update();
             } catch (DuplicateKeyException e) {
                 throw nameTaken();
             }
             replaceChildren(who, id, c);
             lessons.forClass(who.organizationId(), id, clock.instant(), actor(who), "CLASS_CREATED", ip); // RN-AGE-01 (D3)
             audit.record(new AuditEntry(actor(who), "class.created", "training_class", id.toString(), c.unitId(), null,
-                    snapshot(c.name(), c.modalityId(), c.ageRangeId(), c.schedule(), c.capacity(), c.headId(), c.assistants(), c.groupLink(), null),
+                    snapshot(name, c.variation(), c.modalityId(), c.ageRangeId(), c.schedule(), c.capacity(), c.headId(), c.assistants()),
                     null, ip));
             return classes.get(who, id);
         });
@@ -173,12 +163,13 @@ public class TrainingClassWrite {
                     .param("id", id).param("org", who.organizationId()).query(UUID.class).single();
             if (before.status().equals("INACTIVE")) throw new ApiStatusException(ErrorCode.CONFLICT);
             checkReferences(who, c, unit);
-            refuseTakenName(who, unit, c.name(), id);
+            String name = generatedName(who, c);
+            refuseTakenName(who, unit, name, id);
             try {
-                jdbc.sql("update training_class set name = :name, name_key = :key, modality_id = :modality, age_range_id = :age, capacity = :capacity, "
-                        + "head_teacher_id = :head, group_link = :link where id = :id and organization_id = :org")
-                        .param("name", c.name()).param("key", Modalities.normalize(c.name())).param("modality", c.modalityId())
-                        .param("age", c.ageRangeId()).param("capacity", c.capacity()).param("head", c.headId()).param("link", c.groupLink())
+                jdbc.sql("update training_class set name = :name, name_key = :key, modality_id = :modality, age_range_id = :age, variation = :variation, capacity = :capacity, "
+                        + "head_teacher_id = :head where id = :id and organization_id = :org")
+                        .param("name", name).param("key", Modalities.normalize(name)).param("variation", c.variation()).param("modality", c.modalityId())
+                        .param("age", c.ageRangeId()).param("capacity", c.capacity()).param("head", c.headId())
                         .param("id", id).param("org", who.organizationId()).update();
             } catch (DuplicateKeyException e) {
                 throw nameTaken();
@@ -188,14 +179,33 @@ public class TrainingClassWrite {
             boolean notify = changed && !Boolean.FALSE.equals(c.notifyClass());
             if (changed) scheduleChange.changed(id, before.schedule(), c.schedule(), actor(who), ip);
             Set<UUID> oldAssistants = new LinkedHashSet<>(before.assistants().stream().map(TrainingClasses.Ref::id).toList());
-            Map<String, Object> old = snapshot(before.name(), before.modality().id(), before.ageRange() == null ? null : before.ageRange().id(),
-                    before.schedule(), before.capacity(), before.head().id(), oldAssistants, before.groupLink(), before.groupLink());
-            Map<String, Object> next = snapshot(c.name(), c.modalityId(), c.ageRangeId(), c.schedule(), c.capacity(), c.headId(), c.assistants(),
-                    c.groupLink(), before.groupLink());
+            Map<String, Object> old = snapshot(before.name(), before.variation(), before.modality().id(), before.ageRange() == null ? null : before.ageRange().id(),
+                    before.schedule(), before.capacity(), before.head().id(), oldAssistants);
+            Map<String, Object> next = snapshot(name, c.variation(), c.modalityId(), c.ageRangeId(), c.schedule(), c.capacity(), c.headId(), c.assistants());
             if (changed) next.put("notifyClass", notify);
             audit.record(new AuditEntry(actor(who), "class.updated", "training_class", id.toString(), unit, old, next, null, ip));
             return classes.get(who, id).withScheduleChanged(changed);
         });
+    }
+
+    /**
+     * RN-PRO-05: troca só o titular de uma turma ativa, dentro da transação de quem chama (inativação de professor). Valida o novo titular
+     * como na edição (ativo, da unidade, ensina a modalidade) e audita {@code class.updated}.
+     */
+    public void replaceHead(AccountPrincipal who, UUID classId, UUID newHeadId, String ip) {
+        record Row(UUID unit, UUID modality, UUID head) {}
+        Row row = jdbc.sql("select unit_id, modality_id, head_teacher_id from training_class where id = :id and organization_id = :org and status = 'ACTIVE' for update")
+                .param("id", classId).param("org", who.organizationId())
+                .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class))).single();
+        if (!activeTeachers(who, row.unit(), row.modality(), Set.of(newHeadId))) {
+            throw new ApiValidationException("replacements", "escolha um professor ativo da unidade que ensine a modalidade");
+        }
+        jdbc.sql("update training_class set head_teacher_id = :head where id = :id and organization_id = :org")
+                .param("head", newHeadId).param("id", classId).param("org", who.organizationId()).update();
+        jdbc.sql("delete from training_class_assistant where organization_id = :org and class_id = :id and teacher_id = :t")
+                .param("org", who.organizationId()).param("id", classId).param("t", newHeadId).update();
+        audit.record(new AuditEntry(actor(who), "class.updated", "training_class", classId.toString(), row.unit(),
+                Map.of("headTeacherId", row.head().toString()), Map.of("headTeacherId", newHeadId.toString()), null, ip));
     }
 
     /** D8: unidades ativas do alcance, com modalidades oferecidas e professores ativos de cada uma, e as faixas da organização. */
@@ -205,10 +215,10 @@ public class TrainingClassWrite {
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         if (admin && reach.isEmpty()) return new Options(List.of(), List.of());
         return transactions.execute(() -> {
-            var units = jdbc.sql("select id, name from unit where organization_id = :org and active" + (admin ? " and id in (:reach)" : "")
+            var units = jdbc.sql("select id, name, timezone from unit where organization_id = :org and active" + (admin ? " and id in (:reach)" : "")
                     + " order by name, id").param("org", who.organizationId());
             if (admin) units = units.param("reach", reach);
-            List<UnitOption> out = units.query((rs, n) -> new UnitOption(rs.getObject(1, UUID.class), rs.getString(2), null, null)).list().stream()
+            List<UnitOption> out = units.query((rs, n) -> new UnitOption(rs.getObject(1, UUID.class), rs.getString(2), null, null, holidays(rs.getString(3)))).list().stream()
                     .map(u -> new UnitOption(u.id(), u.name(),
                             jdbc.sql("select m.id, m.name from modality m join organization_modality o on o.modality_id = m.id and o.organization_id = :org and o.active "
                                     + "join unit_modality um on um.modality_id = m.id and um.unit_id = :unit and um.offered order by m.name, m.id")
@@ -220,7 +230,7 @@ public class TrainingClassWrite {
                                     + "where t.organization_id = :org and t.status = 'ACTIVE' group by t.id, t.name, t.name_key order by t.name_key, t.id")
                                     .param("org", who.organizationId()).param("unit", u.id())
                                     .query((rs, n) -> new TeacherOption(rs.getObject(1, UUID.class), rs.getString(2),
-                                            List.of((UUID[]) rs.getArray(3).getArray()))).list()))
+                                            List.of((UUID[]) rs.getArray(3).getArray()))).list(), u.holidays()))
                     .toList();
             List<TrainingClasses.AgeRangeRef> ages = jdbc.sql("select id, name, min_age, max_age from age_range where organization_id = :org order by min_age, name, id")
                     .param("org", who.organizationId())
@@ -266,8 +276,22 @@ public class TrainingClassWrite {
         if (taken > 0) throw nameTaken();
     }
 
+    /** RN-TUR-01: nome gerado dos nomes da modalidade e da faixa (já conferidas em {@link #checkReferences}). */
+    private String generatedName(AccountPrincipal who, Clean c) {
+        String modality = jdbc.sql("select name from modality where id = :id").param("id", c.modalityId()).query(String.class).single();
+        String ageRange = c.ageRangeId() == null ? null : jdbc.sql("select name from age_range where organization_id = :org and id = :id")
+                .param("org", who.organizationId()).param("id", c.ageRangeId()).query(String.class).single();
+        return TrainingClasses.className(modality, ageRange, c.variation(), c.schedule());
+    }
+
+    /** RF-TUR-03 (D5): feriados nacionais de hoje, no fuso da unidade, até 56 dias depois (8 semanas). */
+    private List<HolidayRef> holidays(String timezone) {
+        LocalDate today = LocalDate.now(clock.withZone(ZoneId.of(timezone)));
+        return Holidays.between(today, today.plusDays(56)).stream().map(h -> new HolidayRef(h.code(), h.date().toString())).toList();
+    }
+
     private static ApiStatusException nameTaken() {
-        return new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("name", "já existe uma turma ativa com este nome na unidade")));
+        return new ApiStatusException(ErrorCode.CONFLICT); // D3: sem campo, a colisão vem da combinação
     }
 
     private void replaceChildren(AccountPrincipal who, UUID id, Clean c) {
@@ -284,18 +308,17 @@ public class TrainingClassWrite {
         }
     }
 
-    // O link nunca vai à auditoria: só "informado" (ou "alterado" quando o valor mudou).
-    private static Map<String, Object> snapshot(String name, UUID modality, UUID age, List<TrainingClasses.Slot> schedule, Integer capacity,
-            UUID head, Set<UUID> assistants, String link, String previousLink) {
+    private static Map<String, Object> snapshot(String name, String variation, UUID modality, UUID age, List<TrainingClasses.Slot> schedule, Integer capacity,
+            UUID head, Set<UUID> assistants) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", name);
+        m.put("variation", variation);
         m.put("modalityId", modality == null ? null : modality.toString());
         m.put("ageRangeId", age == null ? null : age.toString());
         m.put("schedule", schedule.stream().map(s -> s.weekday() + " " + s.startsAt() + "-" + s.endsAt()).toList());
         m.put("capacity", capacity);
         m.put("headTeacherId", head.toString());
         m.put("assistantIds", new TreeSet<>(assistants).stream().map(UUID::toString).toList());
-        m.put("groupLink", link == null ? null : Objects.equals(link, previousLink) ? "informado" : previousLink == null ? "informado" : "alterado");
         return m;
     }
 }

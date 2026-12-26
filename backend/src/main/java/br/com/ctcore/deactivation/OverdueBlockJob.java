@@ -1,0 +1,95 @@
+package br.com.ctcore.deactivation;
+
+import br.com.ctcore.audit.AuditActor;
+import br.com.ctcore.audit.AuditEntry;
+import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.Charges;
+import br.com.ctcore.identity.ScopedAudit;
+import br.com.ctcore.isolation.OrganizationContext;
+import br.com.ctcore.isolation.OrganizationTransactions;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * RF-INA-03, RN-INA-01, 02: bloqueia a modalidade cuja cobrança chegou à data de bloqueio. Roda de hora em hora e, em cada unidade, só a partir das 6h
+ * do fuso dela (issue 111, D2).
+ */
+@Component
+public class OverdueBlockJob {
+    private static final Logger LOG = LoggerFactory.getLogger(OverdueBlockJob.class);
+    private static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
+
+    /** A modalidade de alias {@code m} tem cobrança que já chegou à data de bloqueio e a unidade dela já passou das 6h. */
+    private static final String DUE = "exists (select 1 from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
+            + "join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
+            + "join organization_settings os on os.organization_id = c.organization_id "
+            + "where c.organization_id = m.organization_id and c.enrollment_modality_id = m.id and " + Charges.blocking()
+            + " and " + Charges.today("u") + " >= " + Charges.BLOCK_DATE + " and extract(hour from cast(:now as timestamptz) at time zone u.timezone) >= 6)";
+
+    private record Blocked(UUID row, UUID unit) {}
+
+    private final OrganizationTransactions transactions;
+    private final JdbcClient jdbc;
+    private final AuditService audit;
+    private final SituationNotice notice;
+    private final Clock clock;
+
+    public OverdueBlockJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, AuditService audit, SituationNotice notice, Clock clock) {
+        this.transactions = transactions;
+        this.jdbc = jdbc;
+        this.audit = audit;
+        this.notice = notice;
+        this.clock = clock;
+    }
+
+    @Scheduled(cron = "0 5 * * * *", zone = "UTC")
+    @SchedulerLock(name = "overdue-block", lockAtMostFor = "PT30M")
+    public void run() {
+        runOnce();
+    }
+
+    /** Devolve quantas modalidades foram bloqueadas; uma organização com falha não impede as demais. */
+    public int runOnce() {
+        int total = 0;
+        for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
+            try (var ignored = OrganizationContext.open(ScopedAudit.system(org))) {
+                OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+                List<UUID> students = transactions.execute(() -> jdbc.sql("select distinct m.student_id from enrollment_modality m where m.organization_id = :org "
+                        + "and m.status = 'ACTIVE' and " + DUE).param("org", org).param("now", now).query(UUID.class).list());
+                for (UUID student : students) {
+                    List<Blocked> blocked = transactions.execute(() -> block(org, student, now));
+                    total += blocked.size();
+                    blocked.forEach(b -> notice.send(org, student, b.row(), SituationNotice.Change.BLOCKED));
+                }
+            } catch (RuntimeException e) {
+                LOG.error("overdue block job failed org={}", org, e);
+            }
+        }
+        return total;
+    }
+
+    /** Uma transação por aluno; a trava é a mesma da reativação, para pagamento e bloqueio simultâneos não deixarem pago e bloqueado. */
+    private List<Blocked> block(UUID org, UUID student, OffsetDateTime now) {
+        jdbc.sql("select 1 from student where organization_id = :org and id = :s for no key update").param("org", org).param("s", student)
+                .query(Integer.class).single();
+        List<Blocked> blocked = jdbc.sql("update enrollment_modality m set status = 'BLOCKED_OVERDUE', blocked_at = :now where m.organization_id = :org and m.student_id = :s "
+                + "and m.status = 'ACTIVE' and " + DUE + " returning m.id, m.unit_id").param("org", org).param("s", student).param("now", now)
+                .query((rs, n) -> new Blocked(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).list();
+        for (Blocked b : blocked) {
+            audit.record(new AuditEntry(SYSTEM, "student.modality_blocked", "student", student.toString(), b.unit(), Map.of("status", "ACTIVE"),
+                    Map.of("status", "BLOCKED_OVERDUE", "modalityRowId", b.row().toString()), null, null));
+        }
+        return blocked;
+    }
+}

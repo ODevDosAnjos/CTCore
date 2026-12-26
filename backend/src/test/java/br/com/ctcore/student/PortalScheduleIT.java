@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.Role;
@@ -10,20 +11,14 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 
 /** RF-POR-04, RN-POR-01, RN-POR-02, RN-POR-05, RN-POR-06, RN-POR-08, RN-AGE-03, RN-AGE-05: agenda do portal (tipos, escopo, avisos, dias sem aula, semana, fuso), com banco real. */
+@Import(PortalClock.class)
 class PortalScheduleIT extends PortalTermBase {
     private static final String WEEK = "2026-11-02"; // segunda-feira
-
-    @AfterEach
-    void cleanSchedule() {
-        for (String table : new String[] {"lesson", "no_class_day_class", "announcement_class", "announcement", "no_class_day"}) {
-            adminJdbc().update("delete from " + table);
-        }
-    }
 
     private UUID author() {
         return adminJdbc().queryForList("select id from account where email = 'autor@portal.example'", UUID.class).stream().findFirst().orElseGet(() -> account("autor@portal.example"));
@@ -73,6 +68,28 @@ class PortalScheduleIT extends PortalTermBase {
         List<String> out = new ArrayList<>();
         lessons.forEach(n -> out.add(n.get("id").asText()));
         return out;
+    }
+
+    @Test
+    @DisplayName("Issue 909 CA4, CA5: Seminário e Outro da unidade chegam ao portal; Reunião e evento de outra unidade nunca")
+    void events() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        UUID s = student(t, "Aluno Um", "1990-01-01", acc);
+        enroll(t, s, "ACTIVE", 0);
+        String insert = "insert into agenda_event (id, organization_id, unit_id, kind, title, event_date, starts_at, ends_at) values (?, ?, ?, ?, ?, ?::date, '10:00', '11:00')";
+        UUID seminar = UUID.randomUUID(), meeting = UUID.randomUUID(), other = UUID.randomUUID(), elsewhere = UUID.randomUUID();
+        adminJdbc().update(insert, seminar, t.orgId(), t.unitId(), "SEMINAR", "Seminário aberto", "2026-11-04");
+        adminJdbc().update(insert, other, t.orgId(), t.unitId(), "OTHER", "Churrasco", "2026-11-05");
+        adminJdbc().update(insert, meeting, t.orgId(), t.unitId(), "MEETING", "Reunião da equipe", "2026-11-04");
+        adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "SEMINAR", "Outra semana", "2026-11-12");
+        Tenant second = tenant();
+        adminJdbc().update(insert, elsewhere, second.orgId(), second.unitId(), "SEMINAR", "De outra organização", "2026-11-04");
+
+        JsonNode events = schedule(t, acc, Role.STUDENT, "?week=" + WEEK).get("events");
+        assertThat(ids(events)).containsExactly(seminar.toString(), other.toString());
+        assertThat(events.get(0).get("title").asText()).isEqualTo("Seminário aberto");
+        assertThat(events.get(0).get("kind").asText()).isEqualTo("SEMINAR");
     }
 
     @Test
@@ -181,7 +198,8 @@ class PortalScheduleIT extends PortalTermBase {
         JsonNode b = byId(list, subLesson);
         assertThat(b.get("teacherName").asText()).isEqualTo("Mestre Substituto Teste");
         assertThat(b.get("substitute").asBoolean()).isTrue();
-        assertThat(list.toString()).doesNotContain(e.teacher().toString(), sub.toString(), "foto", "prof.example", "1199999", "bio-secreta", "photo", "email", "phone", "graduation");
+        assertThat(list.toString()).doesNotContain(e.teacher().toString(), sub.toString());
+        assertThat(withoutRandom(list.toString())).doesNotContain("foto", "prof.example", "1199999", "bio-secreta", "photo", "email", "phone", "graduation");
         assertThat(list.toString()).doesNotContain(notMine.toString());
     }
 
@@ -231,30 +249,30 @@ class PortalScheduleIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("CA7, CA10: week vira a segunda; domingo e segunda caem em semanas diferentes; hoje e past valem pelo fuso da unidade; week inválida é 400")
+    @DisplayName("CA7, CA10, issue 655 CA3: week vira o domingo; sábado e domingo caem em semanas diferentes; hoje e past valem pelo fuso da unidade; week inválida é 400")
     void weekAndZone() throws Exception {
         Tenant t = tenant();
         UUID acc = account("aluno@portal.example");
         var e = enroll(t, student(t, "Aluno Um", "1990-01-01", acc), "ACTIVE", 0);
+        UUID saturday = lesson(t, e.klass(), e.teacher(), "2026-11-07", "19:00", "20:00");
         UUID sunday = lesson(t, e.klass(), e.teacher(), "2026-11-08", "19:00", "20:00");
-        UUID monday = lesson(t, e.klass(), e.teacher(), "2026-11-09", "19:00", "20:00");
 
         JsonNode wed = schedule(t, acc, Role.STUDENT, "?week=2026-11-04");
-        assertThat(wed.get("weekStart").asText()).isEqualTo("2026-11-02");
-        assertThat(wed.get("weekEnd").asText()).isEqualTo("2026-11-08");
-        assertThat(ids(wed.get("lessons"))).containsExactly(sunday.toString());
-        assertThat(ids(schedule(t, acc, Role.STUDENT, "?week=2026-11-09").get("lessons"))).containsExactly(monday.toString());
+        assertThat(wed.get("weekStart").asText()).isEqualTo("2026-11-01");
+        assertThat(wed.get("weekEnd").asText()).isEqualTo("2026-11-07");
+        assertThat(ids(wed.get("lessons"))).containsExactly(saturday.toString());
+        assertThat(ids(schedule(t, acc, Role.STUDENT, "?week=2026-11-08").get("lessons"))).containsExactly(sunday.toString());
         assertThat(get(portal(t, acc, Role.STUDENT), "/schedule?week=ontem").getStatus()).isEqualTo(400);
 
         adminJdbc().update("delete from lesson");
         adminJdbc().update("update unit set timezone = 'Pacific/Kiritimati' where id = ?", t.unitId());
-        LocalDate zoneToday = adminJdbc().queryForObject("select (now() at time zone 'Pacific/Kiritimati')::date", LocalDate.class);
+        LocalDate zoneToday = PortalClock.today("Pacific/Kiritimati");
         UUID done = lesson(t, e.klass(), e.teacher(), zoneToday.toString(), "00:00", "00:01");
         UUID ahead = lesson(t, e.klass(), e.teacher(), zoneToday.toString(), "23:58", "23:59");
         JsonNode now = schedule(t, acc, Role.STUDENT, "");
         assertThat(now.get("timezone").asText()).isEqualTo("Pacific/Kiritimati");
         assertThat(now.get("today").asText()).isEqualTo(zoneToday.toString());
-        assertThat(now.get("weekStart").asText()).isEqualTo(zoneToday.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString());
+        assertThat(now.get("weekStart").asText()).isEqualTo(zoneToday.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY)).toString());
         assertThat(byId(now.get("lessons"), done).get("past").asBoolean()).isTrue();
         assertThat(byId(now.get("lessons"), ahead).get("past").asBoolean()).isFalse();
     }

@@ -19,7 +19,7 @@
     <shedlock.version>6.10.0</shedlock.version>
     <!-- Correções de segurança acima do BOM do Boot (OSV, RNF-35): remover quando o Boot trouxer estas versões. -->
     <jackson-bom.version>2.21.7</jackson-bom.version>
-    <tomcat.version>10.1.61</tomcat.version>
+    <tomcat.version>10.1.63</tomcat.version>
     <postgresql.version>42.7.12</postgresql.version>
   </properties>
 
@@ -34,7 +34,7 @@
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-validation</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
-    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-actuator</artifactId></dependency>
     <dependency><groupId>io.micrometer</groupId><artifactId>micrometer-registry-prometheus</artifactId></dependency>
     <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-core</artifactId></dependency>
@@ -98,6 +98,7 @@
                     <include>br.com.ctcore.subscription*</include>
                     <include>br.com.ctcore.deactivation*</include>
                     <include>br.com.ctcore.isolation*</include>
+                    <include>br.com.ctcore.payable*</include>
                   </includes>
                   <limits><limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>1.00</minimum></limit></limits>
                 </rule>

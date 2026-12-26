@@ -1,11 +1,12 @@
-import type { Enrollment, EnrollmentStatus } from "../types";
+import type { ReasonValue } from "@/features/reasons/reasons";
+import type { Enrollment, EnrollmentStatus, StudentInput } from "../types";
 
 // Espelha EnrollmentConclusionRequest, EnrollmentPreview, EnrollmentConcluded e OriginProofStored do OpenAPI (RF-MAT-01, #67). Valores em centavos.
 export interface BenefitInput {
   type: "PERCENT" | "AMOUNT";
   value: number;
   reason: string;
-  decidedBy: string;
+  reasonText?: string;
   validUntil?: string | null;
 }
 export interface OriginInput {
@@ -20,7 +21,6 @@ export interface ConclusionModality {
   primaryClassId: string;
   otherClassIds: string[];
   planId: string;
-  dueDay?: number | null;
   benefit?: BenefitInput | null;
   origin?: OriginInput | null;
 }
@@ -28,11 +28,12 @@ export interface ConclusionUnit {
   unitId: string;
   feeExempt?: boolean;
   feeExemptReason?: string | null;
-  secondDueOn?: string | null;
+  feeExemptReasonText?: string | null;
 }
 export interface ConclusionRequest {
   modalities: ConclusionModality[];
   units: ConclusionUnit[];
+  portalRequestId?: string;
 }
 export interface PreviewModality {
   unitId: string;
@@ -52,9 +53,9 @@ export interface PreviewUnit {
   feeCents: number;
   feeExempt: boolean;
   feeExemptReason: string | null;
+  feeExemptReasonText: string | null;
   firstChargeCents: number;
   secondDueOn: string;
-  suggestedSecondDueOn: string;
 }
 export interface OpenDebt {
   count: number;
@@ -76,6 +77,7 @@ export interface EnrollmentCharge {
 }
 export type InviteStatus = "SENT" | "FAILED" | "MINOR" | "EXISTING_ACCOUNT" | "NO_EMAIL";
 export interface EnrollmentConcluded {
+  studentId: string;
   enrollment: Enrollment;
   summary: EnrollmentPreview;
   termPending: boolean;
@@ -83,14 +85,14 @@ export interface EnrollmentConcluded {
   charges: EnrollmentCharge[];
 }
 
-// Rascunho do assistente: fica no componente (nada em armazenamento do navegador).
+// Rascunho do assistente: fica no componente e é guardado no servidor pelo CPF (RN-MAT-24, `useEnrollmentDraft`); nada em armazenamento do
+// navegador e nenhum aluno existe antes de concluir.
 export interface BenefitDraft {
   on: boolean;
   type: "PERCENT" | "AMOUNT";
   percent: string;
   amount: number | null;
-  reason: string;
-  decidedBy: string;
+  reason: ReasonValue;
   validUntil: string;
 }
 export interface OriginDraft {
@@ -113,16 +115,28 @@ export interface ModalityDraft {
   origin: OriginDraft;
 }
 export interface UnitDraft {
-  dueDay: string;
   feeExempt: boolean;
-  feeExemptReason: string;
-  secondDueOn: string;
+  feeExemptReason: ReasonValue;
 }
+export type DraftStep = "STUDENT" | "MODALITIES" | "SUMMARY";
 export interface WizardStudent {
   id: string;
   name: string;
   photoUrl: string | null;
   enrollmentStatus: EnrollmentStatus;
+  /** Etapa do rascunho guardado (RN-MAT-24); nulo sem rascunho. */
+  draftStep?: DraftStep | null;
+}
+// Espelha EnrollmentDraft do OpenAPI: `data` é opaco para o servidor. `student` só existe para quem ainda não é aluno.
+export interface SavedDraft {
+  student?: StudentDraft;
+  modalities: ModalityDraft[];
+  units: Drafts;
+}
+export interface EnrollmentDraft {
+  step: DraftStep;
+  data: Partial<SavedDraft>;
+  updatedAt: string;
 }
 export type Drafts = Record<string, UnitDraft>;
 
@@ -135,3 +149,65 @@ export interface ClassWarnings {
   activeStudents: number;
   overCapacity: boolean;
 }
+
+// Rascunho da etapa 1 (fica no Wizard para não se perder ao voltar). CPF e celular são só dígitos.
+export interface GuardianDraft {
+  key: string;
+  name: string;
+  cpf: string;
+  email: string;
+  phone: string;
+  financial: boolean;
+}
+export interface StudentDraft {
+  cpf: string;
+  name: string;
+  birthDate: string;
+  email: string;
+  phone: string;
+  postalCode: string;
+  street: string;
+  number: string;
+  complement: string;
+  district: string;
+  city: string;
+  state: string;
+  emergencyName: string;
+  emergencyRelationship: string;
+  emergencyPhone: string;
+  guardians: GuardianDraft[];
+}
+export const newGuardian = (financial: boolean): GuardianDraft => ({ key: crypto.randomUUID(), name: "", cpf: "", email: "", phone: "", financial });
+export const emptyStudentDraft = (): StudentDraft => ({
+  cpf: "", name: "", birthDate: "", email: "", phone: "", postalCode: "", street: "", number: "", complement: "", district: "", city: "", state: "",
+  emergencyName: "", emergencyRelationship: "", emergencyPhone: "", guardians: [newGuardian(true)],
+});
+
+// Espelha GuardianLookup do OpenAPI: contato e endereço só com aluno dele no alcance.
+export interface GuardianFound {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: { postalCode: string; street: string; number: string; complement: string | null; district: string; city: string; state: string } | null;
+}
+
+/** O que o Resumo e a Conclusão mostram do aluno: a ficha (quem já é aluno) ou o que foi digitado (aluno novo). */
+export interface PersonInfo {
+  birthDate: string;
+  cpf: string | null;
+  email: string | null;
+  phone: string | null;
+  street: string | null;
+  number: string | null;
+  complement?: string | null;
+  district: string | null;
+  city: string | null;
+  state: string | null;
+  emergencyName?: string | null;
+  emergencyRelationship?: string | null;
+  emergencyPhone?: string | null;
+  guardians: { name: string; email?: string; phone: string; financial: boolean }[];
+}
+
+/** Espelha NewStudentInput do OpenAPI. */
+export type NewStudentInput = Omit<StudentInput, "registeredUnitId" | "referral">;

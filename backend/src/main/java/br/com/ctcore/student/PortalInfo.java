@@ -34,7 +34,7 @@ public class PortalInfo {
     public record Personal(String name, LocalDate birthDate, String maskedCpf, String photoUrl, String phone, String email, Address address, Emergency emergency,
             boolean canEdit, List<String> editableFields) {}
 
-    public record UnitContact(UUID id, String name, String phone, String whatsapp, String email) {}
+    public record UnitContact(UUID id, String name, String phone, String email) {}
 
     public record Slot(int weekday, String startsAt, String endsAt) {}
 
@@ -123,26 +123,26 @@ public class PortalInfo {
 
     /** Unidade de cadastro e, no portal completo, as das modalidades ativas (RN-POR-06); nunca o contato do professor. */
     private List<UnitContact> contacts(UUID org, UUID sid, boolean reduced) {
-        return jdbc.sql("select u.id, u.name, u.phone, u.whatsapp, u.email from unit u where u.organization_id = :org and (u.id = (select registered_unit_id from student "
+        return jdbc.sql("select u.id, u.name, u.phone, u.email from unit u where u.organization_id = :org and (u.id = (select registered_unit_id from student "
                 + "where organization_id = :org and id = :sid) or (not :reduced and exists (select 1 from enrollment_modality em where " + PortalHome.ACTIVE_ROW
                 + " and em.unit_id = u.id))) order by u.name, u.id").param("org", org).param("sid", sid).param("reduced", reduced)
-                .query((rs, n) -> new UnitContact(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5))).list();
+                .query((rs, n) -> new UnitContact(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4))).list();
     }
 
     private List<Row> rows(UUID org, UUID sid) {
-        return jdbc.sql("select em.id, md.id, md.name, un.id, un.name, un.phone, un.whatsapp, un.email, un.timezone, em.primary_class_id, em.due_day, p.id, p.name, p.value_cents, "
+        return jdbc.sql("select em.id, md.id, md.name, un.id, un.name, un.phone, un.email, un.timezone, em.primary_class_id, us.due_day, p.id, p.name, p.value_cents, "
                 + "np.id, np.name, np.value_cents, b.id, b.type, b.value, b.valid_until from enrollment_modality em join modality md on md.id = em.modality_id "
-                + "join unit un on un.organization_id = em.organization_id and un.id = em.unit_id "
+                + "join unit un on un.organization_id = em.organization_id and un.id = em.unit_id join unit_settings us on us.unit_id = em.unit_id "
                 + "join plan p on p.organization_id = em.organization_id and p.id = em.plan_id "
                 + "left join plan np on np.organization_id = em.organization_id and np.id = em.next_plan_id "
                 + "left join benefit b on b.organization_id = em.organization_id and b.enrollment_modality_id = em.id and b.status = 'ACTIVE' "
                 + "where " + PortalHome.ACTIVE_ROW + " order by md.name, un.name, em.id").param("org", org).param("sid", sid)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), new PortalHome.Ref(rs.getObject(2, UUID.class), rs.getString(3)),
-                        new UnitContact(rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8)), rs.getString(9),
-                        rs.getObject(10, UUID.class), rs.getInt(11), new PortalHome.Ref(rs.getObject(12, UUID.class), rs.getString(13)), rs.getLong(14),
-                        rs.getObject(15, UUID.class) == null ? null : new NextPlan(rs.getObject(15, UUID.class), rs.getString(16), rs.getLong(17)),
-                        rs.getObject(18, UUID.class) == null ? null : new ChargePricing.BenefitTerms(rs.getObject(18, UUID.class), rs.getString(19), rs.getLong(20),
-                                rs.getObject(21, LocalDate.class), false))).list();
+                        new UnitContact(rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6), rs.getString(7)), rs.getString(8),
+                        rs.getObject(9, UUID.class), rs.getInt(10), new PortalHome.Ref(rs.getObject(11, UUID.class), rs.getString(12)), rs.getLong(13),
+                        rs.getObject(14, UUID.class) == null ? null : new NextPlan(rs.getObject(14, UUID.class), rs.getString(15), rs.getLong(16)),
+                        rs.getObject(17, UUID.class) == null ? null : new ChargePricing.BenefitTerms(rs.getObject(17, UUID.class), rs.getString(18), rs.getLong(19),
+                                rs.getObject(20, LocalDate.class), false))).list();
     }
 
     private List<Training> trainings(UUID org, List<Row> rows) {
@@ -182,7 +182,7 @@ public class PortalInfo {
     private List<Graduation> graduation(UUID org, UUID sid, List<Row> rows) {
         Map<UUID, List<Level>> byModality = new HashMap<>();
         jdbc.sql("select g.modality_id, g.id, gl.name, gl.color, gl.secondary_color, g.degree, g.achieved_on, g.origin from student_graduation g "
-                + "join graduation_level gl on gl.id = g.level_id where g.organization_id = :org and g.student_id = :sid and exists (select 1 from enrollment_modality em where "
+                + "join graduation_level gl on gl.id = g.level_id where g.organization_id = :org and g.student_id = :sid and not g.corrected and exists (select 1 from enrollment_modality em where "
                 + PortalHome.ACTIVE_ROW + " and em.modality_id = g.modality_id) order by g.achieved_on desc nulls last, g.created_at desc, g.id")
                 .param("org", org).param("sid", sid)
                 .query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), new Level(rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6),

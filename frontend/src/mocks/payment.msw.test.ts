@@ -5,7 +5,7 @@ import { parse } from "yaml";
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-const MINOR = "00000000-0000-0000-0000-000000000702";
+const ADULT = "00000000-0000-0000-0000-000000000701"; // RN-MAT-23 (#659): o adulto cabe na turma Jiu-Jitsu Adulto
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const bjj = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 };
 
@@ -19,7 +19,7 @@ describe("pagamento no balcão x OpenAPI (RF-COB-04, #75, CA17)", () => {
 
   it("201 com receiptEmail, 400, 422, 409 e o PDF pelo código", async () => {
     await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-    const done = await send("POST", `/students/${MINOR}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     const [charge] = (await done.json()).charges as { id: string; amountCents: number }[];
     const pay = (body: object) => send("POST", `/charges/${charge.id}/payments`, body);
     expect((await send("GET", `/charges/${charge.id}`).then((r) => r.json())).actions.registerPayment).toBe(true);

@@ -1,17 +1,22 @@
 import { useTranslation } from "react-i18next";
-import { Filter } from "@/features/classes/ClassFilters";
-import { usePlanFilterOptions } from "./usePlans";
+import type { FilterSection } from "@/components/query/FilterMenu";
+import { usePlanModalities } from "./usePlans";
 
-// Filtros de Financeiro › Planos (RF-PLA-02): modalidade, unidade e situação; o nome é a busca da própria tela.
-export function PlanFilters({ get, set }: { get: (k: string) => string; set: (k: string, v: string) => void }) {
+// Filtros de Financeiro › Planos (RF-PLA-02, RNF-51): modalidade, com vários valores, e "Outras unidades" (Sim ou Não) só quando a
+// organização usa "Depende do plano" (D5 do item 653); a unidade vem da barra.
+export function usePlanSections(crossUnit: boolean): FilterSection[] {
   const { t } = useTranslation();
-  const { modalities, units } = usePlanFilterOptions();
-  const statuses = ["ACTIVE", "INACTIVE"].map((s) => ({ id: s, name: t(`plans.table.statuses.${s}`) }));
-  return (
-    <>
-      <Filter label={t("plans.table.filters.modality")} value={get("modalityId")} onChange={(v) => set("modalityId", v)} all={t("plans.table.filters.allModalities")} options={modalities} />
-      <Filter label={t("plans.table.filters.unit")} value={get("unitId")} onChange={(v) => set("unitId", v)} all={t("plans.table.filters.allUnits")} options={units} />
-      <Filter label={t("plans.table.filters.status")} value={get("status")} onChange={(v) => set("status", v)} all={t("plans.table.filters.allStatuses")} options={statuses} />
-    </>
-  );
+  const modalities = usePlanModalities();
+  const sections: FilterSection[] = [{ key: "modalityId", label: t("plans.table.filters.modality"), options: modalities }];
+  if (crossUnit)
+    sections.push({
+      key: "validOtherUnits",
+      label: t("plans.table.filters.otherUnits"),
+      single: true,
+      options: [
+        { id: "true", name: t("plans.table.otherYes") },
+        { id: "false", name: t("plans.table.otherNo") },
+      ],
+    });
+  return sections;
 }

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class NoVendorNamesTest {
 
     private static final List<String> VENDORS =
-            List.of("mercadopago", "turnstile", "cloudflare", "plausible", "umami", "twilio", "sendgrid");
+            List.of("mercadopago", "turnstile", "cloudflare", "plausible", "umami", "twilio", "sendgrid", "viacep");
 
     @Test
     void noVendorNameOutsideRealPackage() throws Exception {

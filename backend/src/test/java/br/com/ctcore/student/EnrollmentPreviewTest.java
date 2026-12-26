@@ -26,6 +26,14 @@ class EnrollmentPreviewTest {
     }
 
     @Test
+    @DisplayName("#651 CA12 (RN-MAT-22): unidade com dia 10; matrícula em 20/01/2027 -> 10/02; em 26/01 (15 dias exatos) -> 10/02; em 27/01 -> 10/03")
+    void secondChargeMonth() {
+        assertThat(EnrollmentConclusion.suggestSecond(LocalDate.of(2027, 1, 20), 10)).isEqualTo(LocalDate.of(2027, 2, 10));
+        assertThat(EnrollmentConclusion.suggestSecond(LocalDate.of(2027, 1, 26), 10)).isEqualTo(LocalDate.of(2027, 2, 10));
+        assertThat(EnrollmentConclusion.suggestSecond(LocalDate.of(2027, 1, 27), 10)).isEqualTo(LocalDate.of(2027, 3, 10));
+    }
+
+    @Test
     @DisplayName("CA2: a taxa entra se a unidade cobra e o aluno nunca teve modalidade ali, ou no retorno de ex-aluno")
     void fee() {
         assertThat(EnrollmentConclusion.fee(true, 5000, false, false)).isEqualTo(5000);

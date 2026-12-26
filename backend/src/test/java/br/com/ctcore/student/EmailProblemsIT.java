@@ -7,7 +7,6 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,20 +18,6 @@ class EmailProblemsIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @Autowired EmailProblems problems;
 
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
-
     private JsonNode send(HttpMethod m, String path, JsonNode body, AccountPrincipal who) throws Exception {
         var r = call(MockMvcRequestBuilders.request(m, "/api/v1/students" + path).contentType("application/json").content(body.toString()), who).getResponse();
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(m == HttpMethod.POST && path.isEmpty() ? 201 : 200);
@@ -41,7 +26,7 @@ class EmailProblemsIT extends OrganizationBase {
 
     private JsonNode guardian() {
         return json.createObjectNode().put("name", "Resp Um").put("cpf", "52998224725").put("email", "resp@ficticia.example")
-                .put("phone", "11987654321").put("reason", "Ligar");
+                .put("phone", "11987654321").put("reason", "GUARDIAN_ADDED");
     }
 
     @Test
@@ -64,7 +49,7 @@ class EmailProblemsIT extends OrganizationBase {
         JsonNode detail = send(HttpMethod.GET, "/" + id, json.createObjectNode(), who);
         assertThat(detail.get("emailProblem").asBoolean()).isTrue();
         assertThat(detail.get("guardians").get(0).get("emailProblem").asBoolean()).isTrue();
-        send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", json.createObjectNode().put("reason", "Motivo"), who);
+        send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", json.createObjectNode().put("reason", "GUARDIAN_REMOVED"), who);
         assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'GUARDIAN_UNLINKED'", Long.class)).isZero();
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'student.email_problem_marked'", Long.class, t.orgId()))
                 .isEqualTo(2);
@@ -75,7 +60,7 @@ class EmailProblemsIT extends OrganizationBase {
                 .isEqualTo(2);
         assertThat(send(HttpMethod.GET, "/" + id, json.createObjectNode(), who).get("emailProblem").asBoolean()).isFalse();
         send(HttpMethod.POST, "/" + id + "/guardians", guardian(), who);
-        send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", json.createObjectNode().put("reason", "Outra vez"), who);
+        send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", json.createObjectNode().put("reason", "GUARDIAN_REMOVED"), who);
         assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'GUARDIAN_UNLINKED'", Long.class)).isEqualTo(1);
     }
 }

@@ -38,7 +38,8 @@ public class ScopedAudit {
         });
     }
 
-    private static OrganizationPrincipal system(UUID organizationId) {
+    /** Escopo interno de uma organização, sem unidade, para as rotinas do sistema. */
+    public static OrganizationPrincipal system(UUID organizationId) {
         return new OrganizationPrincipal() {
             @Override public UUID organizationId() { return organizationId; }
             @Override public UUID unitId() { return null; }

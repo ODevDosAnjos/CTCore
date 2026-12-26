@@ -3,6 +3,7 @@ package br.com.ctcore.billing;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -16,7 +17,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,56 +37,117 @@ public class Charges {
 
     public record Named(UUID id, String name) {}
 
-    public record PaymentRef(String method, OffsetDateTime paidAt) {}
+    public record PaymentRef(String method, OffsetDateTime paidAt, long amountCents) {}
 
+    /** {@code daysLate}: dias entre o vencimento e hoje (data do fuso da unidade); nulo fora de OVERDUE. */
     public record Row(UUID id, StudentRef student, Named unit, String type, Named modality, LocalDate referenceMonth, String description, long amountCents,
-            LocalDate dueOn, String status, PaymentRef payment) {}
+            LocalDate dueOn, String status, PaymentRef payment, Integer daysLate, Named createdBy) {}
 
-    public record Counts(long overdue, long dueToday, long inReview, long paidMonth) {}
+    public record Counts(long overdue, long dueToday, long inReview, long paidMonth, long all) {}
 
-    public record Totals(long count, long amountCents) {}
+    /** {@code paidCents}: só PAID e PAID_LATE; {@code openCents}: PENDING, DUE_TODAY, OVERDUE e IN_REVIEW (cancelada, renegociada e estornada não somam). */
+    public record Totals(long count, long amountCents, long paidCents, long openCents, long overdueCents) {}
 
     public record ChargeList(List<Row> items, int page, int size, long total, Counts counts, Totals totals) {}
 
     /** R5: filtros; {@code from} e {@code to} chegam como texto para a data inválida virar 400 com o nome do campo. */
-    public record Filter(String q, UUID unitId, String quick, String from, String to, String status, String type, UUID modalityId, UUID classId, UUID studentId) {
+    public record Filter(String q, List<UUID> unitId, String quick, String from, String to, List<String> status, List<String> type, List<UUID> modalityId,
+            List<UUID> classId, UUID studentId) {
+        /** Um valor por filtro (uso interno e testes). */
         public Filter(String q, UUID unitId, String quick, String from, String to, String status, String type, UUID modalityId, UUID classId) {
-            this(q, unitId, quick, from, to, status, type, modalityId, classId, null);
+            this(q, one(unitId), quick, from, to, one(status), one(type), one(modalityId), one(classId), null);
+        }
+
+        private static <T> List<T> one(T v) {
+            return v == null ? null : List.of(v);
         }
     }
 
     private static final Set<String> QUICK = Set.of("OVERDUE", "DUE_TODAY", "IN_REVIEW", "PAID_MONTH");
     private static final Set<String> STATUSES = Set.of("PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW", "PAID", "PAID_LATE", "CANCELED", "RENEGOTIATED", "REFUNDED");
     private static final Set<String> TYPES = Set.of("MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT", "READJUSTMENT_DIFF");
-    private static final Map<String, String> SORTS = Map.of("dueOn", "c.due_on", "amount", "c.amount_cents", "student", "s.name_key");
+    private static final Map<String, String> SORTS = Map.of("dueOn", "c.due_on", "amount", "c.amount_cents", "student", "s.name_key", "createdAt", "c.created_at");
     public static final Set<String> SORT_FIELDS = SORTS.keySet();
 
-    /** RN-INA-02, D5: data de bloqueio = vencimento + prazo da organização (alias {@code os}) + dias que a cobrança passou em conferência. Aliases {@code c} e {@code os}. */
-    public static final String BLOCK_DATE = "(c.due_on + os.deactivation_days + c.block_pause_days)";
+    /** RN-INA-02, D5 e RN-INA-06 (o prazo recomeça em {@code block_from} na reativação manual): data de bloqueio = vencimento + prazo da organização (alias {@code os}) + dias que a cobrança passou em conferência. Aliases {@code c} e {@code os}. */
+    public static final String BLOCK_DATE = "(greatest(c.due_on, c.block_from) + os.deactivation_days + c.block_pause_days)";
 
     /** A data de hoje no fuso da unidade de alias {@code unit}; o parâmetro {@code :now} é o instante atual. */
     public static String today(String unit) {
         return "(cast(:now as timestamptz) at time zone " + unit + ".timezone)::date";
     }
 
-    /** RN-COB-07: aberta e passada do vencimento mais a tolerância (sem juros nem multa). Aliases da cobrança e da unidade dela. */
+    /** RN-COB-18: o aluno de alias {@code student} tem menos de 18 anos em {@code :now}, no fuso da unidade da cobrança de alias {@code charge}. */
+    public static String minor(String charge, String student) {
+        return "(" + student + ".birth_date + interval '18 years' > (select " + today("mu") + " from unit mu where mu.id = " + charge + ".unit_id))";
+    }
+
+    /**
+     * RN-RSP-02, 05: id do responsável que paga a cobrança, sempre o financeiro de hoje (nulo sem ele). No menor, mesmo que a cobrança guarde outro ou nenhum; no
+     * adulto, só se for o gravado na cobrança (senão nulo: paga o próprio aluno).
+     */
+    public static String payerGuardian(String charge, String student) {
+        return "(select fin.guardian_id from student_guardian fin where fin.organization_id = " + charge + ".organization_id and fin.student_id = " + student
+                + ".id and fin.financial and (fin.guardian_id = " + charge + ".payer_guardian_id or " + minor(charge, student) + ") limit 1)";
+    }
+
+    /** RN-COB-18: e-mail do pagador; {@code account} é a conta do responsável de {@link #payerGuardian}. O do aluno menor nunca é usado. */
+    public static String payerEmail(String charge, String student, String account) {
+        return "(case when " + minor(charge, student) + " then " + account + ".email else coalesce(" + account + ".email, " + student + ".email) end)";
+    }
+
+    /** O telefone, pela mesma regra de {@link #payerEmail}; {@code guardian} é o de {@link #payerGuardian}. */
+    public static String payerPhone(String charge, String student, String guardian) {
+        return "(case when " + minor(charge, student) + " or " + guardian + ".id is not null then " + guardian + ".phone else " + student + ".phone end)";
+    }
+
+    /** RN-PAG-19 (issue 922): há pagamento aprovado sem baixa, ainda em aberto, para a cobrança de alias {@code charge}. */
+    public static String heldByPayment(String charge) {
+        return "exists (select 1 from payment_duplicate held where held.charge_id = " + charge + ".id and held.kind = 'UNMATCHED' and held.status = 'OPEN')";
+    }
+
+    /** RN-COB-07: aberta e passada do vencimento mais a tolerância (sem juros nem multa), sem pagamento recebido por resolver. Aliases da cobrança e da unidade dela. */
     public static String overdue(String charge, String unit) {
-        return "(" + charge + ".status = 'OPEN' and " + charge + ".due_on + " + charge + ".tolerance_days < " + today(unit) + ")";
+        return "(" + charge + ".status = 'OPEN' and " + charge + ".due_on + " + charge + ".tolerance_days < " + today(unit)
+                + " and not " + heldByPayment(charge) + ")";
+    }
+
+    /**
+     * RN-INA-02, RN-PAG-18: a unidade deixa bloquear por atraso se a conta dela está conectada ou se não usa pagamento online. Alias de unit_settings.
+     */
+    public static String canBlock(String settings) {
+        return "exists (select 1 from unit_payment_account upa where upa.unit_id = " + settings + ".unit_id and upa.state in ('CONNECTED', 'NOT_USED'))";
+    }
+
+    /**
+     * RN-INA-01, 02: a cobrança conta para o bloqueio (mensalidade, parcela ou diferença de reajuste em atraso, com meio de pagamento na unidade). Aliases
+     * {@code c}, {@code u} e {@code us} (unit_settings).
+     */
+    public static String blocking() {
+        return "(" + overdue("c", "u") + " and c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and " + canBlock("us") + ")";
+    }
+
+    /**
+     * RF-INI-01 (issue 923): em atraso e com bloqueio entre hoje e hoje + 5, pelas mesmas regras de {@code daysToBlock} dos Atrasos. Aliases {@code c},
+     * {@code u}, {@code us} (unit_settings) e {@code os} (organization_settings).
+     */
+    public static String blockingSoon() {
+        return "(" + blocking() + " and " + BLOCK_DATE + " between " + today("u") + " and " + today("u") + " + 5)";
     }
 
     /** Situação calculada (R2). Aliases {@code c} (cobrança), {@code u} (unidade dela) e {@code p} (pagamento confirmado). */
-    static final String SITUATION = "(case when c.status = 'OPEN' then case when " + overdue("c", "u") + " then 'OVERDUE' when c.due_on = " + today("u")
+    public static final String SITUATION = "(case when c.status = 'OPEN' then case when " + overdue("c", "u") + " then 'OVERDUE' when c.due_on = " + today("u")
             + " then 'DUE_TODAY' else 'PENDING' end when c.status = 'PAID' then case when (p.paid_at at time zone u.timezone)::date > c.due_on + c.tolerance_days "
             + "then 'PAID_LATE' else 'PAID' end else c.status end)";
 
     /** D3: paga e com o pagamento no mês corrente do fuso da unidade. */
-    private static final String PAID_MONTH = "(c.status = 'PAID' and to_char(p.paid_at at time zone u.timezone, 'YYYYMM') = to_char(" + today("u") + ", 'YYYYMM'))";
+    public static final String PAID_MONTH = "(c.status = 'PAID' and to_char(p.paid_at at time zone u.timezone, 'YYYYMM') = to_char(" + today("u") + ", 'YYYYMM'))";
 
-    static final String FROM = " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
+    public static final String FROM = " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
             + "join student s on s.organization_id = c.organization_id and s.id = c.student_id "
             + "left join payment p on p.organization_id = c.organization_id and p.charge_id = c.id and p.status = 'CONFIRMED' "
             + "left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "
-            + "left join modality md on md.id = em.modality_id ";
+            + "left join modality md on md.id = em.modality_id left join account cb on cb.id = c.created_by_account_id ";
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -105,23 +166,25 @@ public class Charges {
     public ChargeList list(AccountPrincipal who, Filter f, PageRequest page) {
         if (who == null || who.role() == null || permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
         if (f.quick() != null && !QUICK.contains(f.quick())) throw new ApiValidationException("quick", "inválido");
-        if (f.status() != null && !STATUSES.contains(f.status())) throw new ApiValidationException("status", "inválido");
-        if (f.type() != null && !TYPES.contains(f.type())) throw new ApiValidationException("type", "inválido");
-        LocalDate from = date("from", f.from()), to = date("to", f.to());
-        if (from != null && to != null && from.isAfter(to)) throw new ApiValidationException("from", "depois de to");
+        List<String> statuses = MultiFilter.of("status", f.status()), types = MultiFilter.of("type", f.type());
+        List<UUID> unitIds = MultiFilter.of("unitId", f.unitId()), modalityIds = MultiFilter.of("modalityId", f.modalityId()), classIds = MultiFilter.of("classId", f.classId());
+        if (statuses != null && !STATUSES.containsAll(statuses)) throw new ApiValidationException("status", "inválido");
+        if (types != null && !TYPES.containsAll(types)) throw new ApiValidationException("type", "inválido");
+        LocalDate[] period = MultiFilter.period(f.from(), f.to());
+        LocalDate from = period[0], to = period[1];
         return transactions.execute(() -> {
             UUID org = who.organizationId();
-            if (f.unitId() != null) exists("unit", org, f.unitId());
-            if (f.modalityId() != null) {
-                jdbc.sql("select 1 from organization_modality where organization_id = :org and modality_id = :id").param("org", org).param("id", f.modalityId())
-                        .query(Integer.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            if (unitIds != null) unitIds.forEach(id -> exists("unit", org, id));
+            if (modalityIds != null) {
+                modalityIds.forEach(id -> jdbc.sql("select 1 from organization_modality where organization_id = :org and modality_id = :id").param("org", org).param("id", id)
+                        .query(Integer.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND)));
             }
-            if (f.classId() != null) exists("training_class", org, f.classId());
+            if (classIds != null) classIds.forEach(id -> exists("training_class", org, id));
             if (f.studentId() != null) exists("student", org, f.studentId());
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            if (admin && (reach.isEmpty() || f.unitId() != null && !reach.contains(f.unitId()))) {
-                return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0), new Totals(0, 0));
+            if (admin && (reach.isEmpty() || unitIds != null && !reach.containsAll(unitIds))) {
+                return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0), new Totals(0, 0, 0, 0, 0));
             }
             Map<String, Object> params = new HashMap<>();
             params.put("org", org);
@@ -131,14 +194,14 @@ public class Charges {
                 scope.append(" and c.unit_id in (:reach)");
                 params.put("reach", reach);
             }
-            if (f.unitId() != null) {
-                scope.append(" and c.unit_id = :unit");
-                params.put("unit", f.unitId());
+            if (unitIds != null) {
+                scope.append(" and c.unit_id in (:unit)");
+                params.put("unit", unitIds);
             }
             // D4: as contagens dos atalhos valem só para o alcance e a unidade.
             Counts counts = jdbc.sql("select count(*) filter (where " + SITUATION + " = 'OVERDUE'), count(*) filter (where " + SITUATION + " = 'DUE_TODAY'), "
-                    + "count(*) filter (where c.status = 'IN_REVIEW'), count(*) filter (where " + PAID_MONTH + ")" + FROM + "where " + scope).params(params)
-                    .query((rs, n) -> new Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).single();
+                    + "count(*) filter (where c.status = 'IN_REVIEW'), count(*) filter (where " + PAID_MONTH + "), count(*)" + FROM + "where " + scope).params(params)
+                    .query((rs, n) -> new Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5))).single();
 
             StringBuilder where = new StringBuilder(scope);
             if (f.q() != null && !f.q().isBlank()) {
@@ -154,31 +217,34 @@ public class Charges {
                 where.append(" and c.due_on <= :to");
                 params.put("to", to);
             }
-            if (f.status() != null) {
-                where.append(" and ").append(SITUATION).append(" = :status");
-                params.put("status", f.status());
+            if (statuses != null) {
+                where.append(" and ").append(SITUATION).append(" in (:status)");
+                params.put("status", statuses);
             }
-            if (f.type() != null) {
-                where.append(" and c.type = :type");
-                params.put("type", f.type());
+            if (types != null) {
+                where.append(" and c.type in (:type)");
+                params.put("type", types);
             }
-            if (f.modalityId() != null) {
-                where.append(" and em.modality_id = :modality");
-                params.put("modality", f.modalityId());
+            if (modalityIds != null) {
+                where.append(" and em.modality_id in (:modality)");
+                params.put("modality", modalityIds);
             }
             if (f.studentId() != null) {
                 where.append(" and c.student_id = :student");
                 params.put("student", f.studentId());
             }
-            if (f.classId() != null) {
-                where.append(" and (em.primary_class_id = :class or exists (select 1 from enrollment_modality_class o where o.organization_id = em.organization_id "
-                        + "and o.modality_row_id = em.id and o.class_id = :class))");
-                params.put("class", f.classId());
+            if (classIds != null) {
+                where.append(" and (em.primary_class_id in (:class) or exists (select 1 from enrollment_modality_class o where o.organization_id = em.organization_id "
+                        + "and o.modality_row_id = em.id and o.class_id in (:class)))");
+                params.put("class", classIds);
             }
 
-            Totals totals = jdbc.sql("select count(*), coalesce(sum(c.amount_cents), 0)" + FROM + "where " + where).params(params)
-                    .query((rs, n) -> new Totals(rs.getLong(1), rs.getLong(2))).single();
-            var sort = page.sort() == null ? new PageRequest.Sort("dueOn", true) : page.sort();
+            Totals totals = jdbc.sql("select count(*), coalesce(sum(c.amount_cents), 0), "
+                    + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " in ('PAID', 'PAID_LATE')), 0), "
+                    + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " in ('PENDING', 'DUE_TODAY', 'OVERDUE', 'IN_REVIEW')), 0), "
+                    + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " = 'OVERDUE'), 0)" + FROM + "where " + where)
+                    .params(params).query((rs, n) -> new Totals(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5))).single();
+            var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
             params.put("limit", page.size());
             params.put("offset", page.offset());
             List<Row> rows = jdbc.sql("select " + COLUMNS + FROM + "where " + where + " order by " + SORTS.get(sort.field()) + (sort.desc() ? " desc" : " asc")
@@ -188,7 +254,7 @@ public class Charges {
     }
 
     static final String COLUMNS = "c.id, s.id, s.name, s.photo, u.id, u.name, c.type, md.id, md.name, c.reference_month, c.description, c.amount_cents, c.due_on, "
-            + SITUATION + ", p.method, p.paid_at";
+            + SITUATION + ", p.method, p.paid_at, p.amount_cents, (case when " + SITUATION + " = 'OVERDUE' then " + today("u") + " - c.due_on end), cb.id, cb.name";
 
     private Row map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         UUID modality = rs.getObject(8, UUID.class);
@@ -196,7 +262,8 @@ public class Charges {
         return new Row(rs.getObject(1, UUID.class), new StudentRef(rs.getObject(2, UUID.class), rs.getString(3), students.photoUrl(rs.getString(4))),
                 new Named(rs.getObject(5, UUID.class), rs.getString(6)), rs.getString(7), modality == null ? null : new Named(modality, rs.getString(9)),
                 rs.getObject(10, LocalDate.class), rs.getString(11), rs.getLong(12), rs.getObject(13, LocalDate.class), rs.getString(14),
-                method == null ? null : new PaymentRef(method, rs.getObject(16, OffsetDateTime.class)));
+                method == null ? null : new PaymentRef(method, rs.getObject(16, OffsetDateTime.class), rs.getLong(17)), rs.getObject(18, Integer.class),
+                rs.getObject(19, UUID.class) == null ? null : new Named(rs.getObject(19, UUID.class), rs.getString(20)));
     }
 
     /** A linha da lista de uma cobrança (situação calculada hoje); chamar dentro da transação da organização. */
@@ -230,15 +297,6 @@ public class Charges {
             case "IN_REVIEW" -> "c.status = 'IN_REVIEW'";
             default -> PAID_MONTH;
         };
-    }
-
-    private static LocalDate date(String field, String value) {
-        if (value == null) return null;
-        try {
-            return LocalDate.parse(value);
-        } catch (DateTimeParseException e) {
-            throw new ApiValidationException(field, "data inválida");
-        }
     }
 
     private void exists(String table, UUID org, UUID id) {

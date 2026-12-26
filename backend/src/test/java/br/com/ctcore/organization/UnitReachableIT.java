@@ -4,14 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
+import br.com.ctcore.isolation.Scopes;
+import br.com.ctcore.storage.S3FileStorage;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-ORG-05: GET /units/reachable por perfil e por organização, com o banco real. */
 class UnitReachableIT extends UnitBase {
+    @Autowired S3FileStorage storage;
+
     private AccountPrincipal as(Tenant t, Role role, UUID... units) {
         return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));
     }
@@ -63,5 +68,32 @@ class UnitReachableIT extends UnitBase {
         for (AccountPrincipal who : new AccountPrincipal[] {who(a, Role.STUDENT), who(a, Role.GUARDIAN), noLink}) {
             assertThat(call(get, who).getResponse().getStatus()).isEqualTo(403);
         }
+    }
+
+    @Test
+    @DisplayName("#891 CA6: coverUrl assinada com capa; nula sem capa e com o arquivo ausente (200); nunca traz o nome do arquivo; só a própria organização")
+    void coverUrl() throws Exception {
+        var a = tenant();
+        var b = tenant();
+        addUnit(a, "Sem capa", "sem-capa-" + a.orgId(), null);
+        UUID lost = addUnit(a, "Sem arquivo", "sem-arquivo-" + a.orgId(), null);
+        String file = "cover-" + UUID.randomUUID() + ".png";
+        try (var ignored = Scopes.open(a.orgId(), null)) {
+            storage.put(file, new byte[] {1, 2, 3}, "image/png");
+        }
+        adminJdbc().update("update unit set cover_photo = ? where id = ?", file, a.unitId());
+        adminJdbc().update("update unit set cover_photo = ? where id = ?", "cover-ausente.png", lost);
+
+        var units = reach(as(a, Role.COORDINATOR)).path("units");
+        assertThat(units).hasSize(3);
+        for (var u : units) {
+            String id = u.path("id").asText();
+            if (id.equals(a.unitId().toString())) {
+                assertThat(u.path("coverUrl").asText()).startsWith("http").contains(file);
+            } else {
+                assertThat(u.path("coverUrl").isNull()).as(id).isTrue();
+            }
+        }
+        assertThat(reach(as(b, Role.COORDINATOR)).toString()).doesNotContain(file);
     }
 }

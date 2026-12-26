@@ -24,15 +24,15 @@ class ChargeActionsIsolationIT extends ChargeActionsBase {
     private UUID secondUnit(Tenant t) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 
     private int[] attempt(UUID charge, AccountPrincipal who) throws Exception {
         String first = LocalDate.now().plusDays(5).toString();
         return new int[] {send(HttpMethod.GET, "/charges/" + charge, null, who).getStatus(),
-                send(HttpMethod.POST, "/charges/" + charge + "/cancel", "{\"reason\":\"x\"}", who).getStatus(),
-                send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(charge), null, first, 2, "x"), who).getStatus()};
+                send(HttpMethod.POST, "/charges/" + charge + "/cancel", "{\"reason\":\"DUPLICATE\"}", who).getStatus(),
+                send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(charge), null, first, 2, "DUE_DATE_CHANGE"), who).getStatus()};
     }
 
     @Test
@@ -54,12 +54,12 @@ class ChargeActionsIsolationIT extends ChargeActionsBase {
 
         var coordinator = account(t, Role.COORDINATOR);
         assertThat(send(HttpMethod.GET, "/charges/" + inB, null, coordinator).getStatus()).isEqualTo(200);
-        assertThat(send(HttpMethod.POST, "/charges/" + inB + "/cancel", "{\"reason\":\"x\"}", coordinator).getStatus()).isEqualTo(200);
-        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(inA), null, LocalDate.now().plusDays(5).toString(), 1, "x"), coordinator).getStatus())
+        assertThat(send(HttpMethod.POST, "/charges/" + inB + "/cancel", "{\"reason\":\"DUPLICATE\"}", coordinator).getStatus()).isEqualTo(200);
+        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(inA), null, LocalDate.now().plusDays(5).toString(), 1, "DUE_DATE_CHANGE"), coordinator).getStatus())
                 .isEqualTo(201);
         // Renegociar misturando uma cobrança fora do alcance do Administrador: 404, sem efeito nas outras.
         UUID again = open(t, s, 500), outside = charge(t, b, s, LocalDate.now().plusDays(5), 500, "OPEN");
-        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(again, outside), null, LocalDate.now().plusDays(5).toString(), 1, "x"), adminA).getStatus())
+        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(again, outside), null, LocalDate.now().plusDays(5).toString(), 1, "DUE_DATE_CHANGE"), adminA).getStatus())
                 .isEqualTo(404);
         assertThat(status(again)).isEqualTo("OPEN");
     }
@@ -71,8 +71,9 @@ class ChargeActionsIsolationIT extends ChargeActionsBase {
         UUID inB = open(b, student(b), 1000);
         var coordinatorA = account(a, Role.COORDINATOR);
         UUID inA = open(a, student(a), 1000);
+        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, created_at) values (?, ?, ?, 'CHARGE_CREATED', 'EMAIL', 'SENT', now())", UUID.randomUUID(), b.orgId(), inB);
         assertThat(attempt(inB, coordinatorA)).containsExactly(404, 404, 404);
-        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(inA, inB), null, LocalDate.now().plusDays(5).toString(), 1, "x"), coordinatorA).getStatus())
+        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(inA, inB), null, LocalDate.now().plusDays(5).toString(), 1, "DUE_DATE_CHANGE"), coordinatorA).getStatus())
                 .isEqualTo(404);
         assertThat(status(inB)).isEqualTo("OPEN");
         assertThat(status(inA)).isEqualTo("OPEN");
@@ -82,6 +83,8 @@ class ChargeActionsIsolationIT extends ChargeActionsBase {
         try (var ignored = OrganizationContext.open(coordinatorA)) {
             long rows = transactions.execute(() -> jdbc.sql("select count(*) from charge where id = :id").param("id", inB).query(Long.class).single());
             assertThat(rows).isZero();
+            long notices = transactions.execute(() -> jdbc.sql("select count(*) from charge_reminder where charge_id = :id").param("id", inB).query(Long.class).single());
+            assertThat(notices).isZero();
             assertThat(transactions.execute(() -> jdbc.sql("update charge set status = 'CANCELED' where id = :id").param("id", inB).update())).isZero();
         }
         var principal = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, Set.of(a.unitId()));

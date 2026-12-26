@@ -79,6 +79,14 @@ public class EmailService {
     }
 
     /**
+     * RF-COM-04 (issue 925): an organization e-mail that keeps the organization in the registry without the skip rules of
+     * {@link #send(UUID, String, EmailTemplate, Object...)}, so who receives it does not change (invite and team or account notices).
+     */
+    public UUID sendUnfiltered(UUID organizationId, String to, EmailTemplate template, Object... args) {
+        return store(organizationId, null, to, template, args);
+    }
+
+    /**
      * RN-COM-12: an organization e-mail whose subject and text come ready (the organization's own text of a model). Same opt-out and problem rules as
      * {@link #send(UUID, String, EmailTemplate, Object...)}; the text is escaped here, so a field value never becomes markup.
      */
@@ -105,7 +113,7 @@ public class EmailService {
         String subject = messages.getMessage(template.key + ".subject", null, PT_BR);
         Object[] safe = Arrays.stream(args).map(a -> HtmlUtils.htmlEscape(String.valueOf(a), "UTF-8")).toArray();
         String body = EmailLayout.html(messages.getMessage(template.key + ".body", safe, PT_BR),
-                template.link ? (String) safe[0] : null, messages.getMessage("mail.button", null, PT_BR));
+                template.link ? (String) safe[0] : null, messages.getMessage(template.key + ".button", null, messages.getMessage("mail.button", null, PT_BR), PT_BR));
         return insert(organizationId, skip, to, template, subject, body);
     }
 

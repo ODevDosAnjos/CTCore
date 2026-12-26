@@ -5,7 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import i18next from "eslint-plugin-i18next";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "public"] },
+  { ignores: ["dist", "dist-site", "coverage", "public", "public-site"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended, reactHooks.configs.flat.recommended],
@@ -14,7 +14,7 @@ export default tseslint.config(
   {
     // R5/CA8: nenhum texto de tela no código; só nas traduções.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/**/*.test.{ts,tsx}", "src/test/**"],
+    ignores: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/dev/**"],
     plugins: { i18next },
     rules: {
       "i18next/no-literal-string": [

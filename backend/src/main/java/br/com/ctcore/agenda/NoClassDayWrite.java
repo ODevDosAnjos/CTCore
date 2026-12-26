@@ -53,15 +53,12 @@ public class NoClassDayWrite {
         return new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name());
     }
 
-    private static String noticeStatus(String mode) {
-        return "SCHEDULED".equals(mode) ? "Agendado" : "Ainda não avisado";
-    }
-
     private void requireFree(UUID org, UUID unit, LocalDate start, LocalDate end, UUID self) {
+        // R7 (issue 657): o feriado não impede o recesso; só outro recesso conflita.
         int clash = jdbc.sql("select count(*) from no_class_day where organization_id = :org and unit_id = :unit and starts_on <= :e and ends_on >= :s "
-                + "and (cast(:self as uuid) is null or id <> :self)").param("org", org).param("unit", unit).param("s", start).param("e", end)
+                + "and origin <> 'HOLIDAY' and (cast(:self as uuid) is null or id <> :self)").param("org", org).param("unit", unit).param("s", start).param("e", end)
                 .param("self", self).query(Integer.class).single();
-        if (clash > 0) throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("startsOn", "já existe dia sem aula neste período")));
+        if (clash > 0) throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("startsOn", "já existe recesso neste período")));
     }
 
     private void saveClasses(UUID org, UUID day, List<UUID> classIds) {
@@ -89,51 +86,55 @@ public class NoClassDayWrite {
             Plan p = days.plan(who, in, true, null);
             UUID org = who.organizationId();
             for (UnitCtx u : p.units()) requireFree(org, u.id(), p.start(), p.end(), null);
-            String origin = p.holiday() ? "HOLIDAY" : who.role() == Role.COORDINATOR ? "COORDINATOR" : "UNIT";
+            String origin = who.role() == Role.COORDINATOR ? "COORDINATOR" : "UNIT"; // R9: feriado só o sistema cria (HolidayDays)
             List<Item> out = new ArrayList<>();
+            UUID batch = UUID.randomUUID();
+            Map<UUID, UnitCtx> created = new LinkedHashMap<>();
             for (UnitCtx u : p.units()) {
                 UUID id = UUID.randomUUID();
-                jdbc.sql("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason, origin, notice_status, notice_mode, notice_at, created_by) "
-                        + "values (:id, :org, :unit, :s, :e, :reason, :origin, :status, :mode, :at, :by)").param("id", id).param("org", org)
-                        .param("unit", u.id()).param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("origin", origin)
-                        .param("status", noticeStatus(p.mode())).param("mode", p.mode()).param("at", at(p.sendAt())).param("by", who.accountId()).update();
+                jdbc.sql("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason, reason_code, origin, notice_status, notice_mode, notice_at, created_by, batch_id) "
+                        + "values (:id, :org, :unit, :s, :e, :reason, :code, :origin, :status, :mode, :at, :by, :batch)").param("id", id).param("org", org)
+                        .param("unit", u.id()).param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("code", p.why().code()).param("origin", origin)
+                        .param("status", "Ainda não avisado").param("mode", "NOW").param("at", null, java.sql.Types.TIMESTAMP_WITH_TIMEZONE).param("by", who.accountId()).param("batch", batch).update();
                 saveClasses(org, id, p.classIds());
                 int cancelled = cancel(org, id, origin, p.reason(), days.affected(org, u, p.start(), p.end(), p.classIds()));
-                announcements.noClassDayNotice(org, who.accountId(), new DayNotice(id, u.id(), p.start(), p.end(), p.reason(), p.classIds(), p.mode(), p.sendAt()));
+                // RN-AGE-10: o aviso da hora sai agora; o da véspera, 24 horas antes do início (se ainda couber)
+                announcements.noClassDayNotice(org, who.accountId(), new DayNotice(id, u.id(), p.start(), p.end(), p.reason(), p.classIds(), "NOW", null));
+                announcements.noClassDayEve(org, who.accountId(), new DayNotice(id, u.id(), p.start(), p.end(), p.reason(), p.classIds(), "SCHEDULED", days.eveAt(u, p.start())));
                 Map<String, Object> next = new LinkedHashMap<>();
                 next.put("startsOn", p.start().toString());
                 next.put("endsOn", p.end().toString());
-                next.put("reason", p.reason());
+                next.put("reasonCode", p.why().code());
                 next.put("origin", origin);
                 next.put("classIds", p.classIds().stream().map(UUID::toString).toList());
-                next.put("noticeMode", p.mode());
-                next.put("noticeAt", p.sendAt() == null ? null : p.sendAt().toString());
                 next.put("cancelledLessons", cancelled);
-                audit.record(new AuditEntry(actor(who), "no_class_day.created", "no_class_day", id.toString(), u.id(), null, next, null, ip));
-                out.add(days.items(who, u, "and d.id = :id", Map.of("id", id), days.today(u)).get(0));
+                audit.record(AuditEntry.coded(actor(who), "no_class_day.created", "no_class_day", id.toString(), u.id(), null, next, p.why(), ip));
+                created.put(id, u);
             }
+            // depois do laço: unitsInBatch conta os dias do lançamento, que só existem todos ao fim
+            created.forEach((id, u) -> out.add(days.items(who, u, "and d.id = :id", Map.of("id", id), days.today(u)).get(0)));
             return out;
         });
     }
 
-    private static OffsetDateTime at(Instant i) {
-        return i == null ? null : i.atOffset(java.time.ZoneOffset.UTC);
-    }
-
     private record Stored(UUID unitId, LocalDate startsOn, String status, String mode, Instant noticeAt, String origin) {}
 
-    /** Dentro da transação: 404 fora da organização ou do alcance, 409 se o dia já começou (D5). */
+    /** Dentro da transação: 404 fora da organização ou do alcance, 409 se o dia já começou (D5) ou é feriado (issue 657, R7). */
     private Stored editable(AccountPrincipal who, UUID id) {
         days.requireManage(who);
-        Stored s = jdbc.sql("select unit_id, starts_on, notice_status, notice_mode, notice_at, origin from no_class_day where id = :id and organization_id = :org")
+        Stored s = stored(who, id);
+        UnitCtx u = days.unit(who, s.unitId());
+        if ("HOLIDAY".equals(s.origin()) || !s.startsOn().isAfter(days.today(u))) throw new ApiStatusException(ErrorCode.CONFLICT);
+        return s;
+    }
+
+    private Stored stored(AccountPrincipal who, UUID id) {
+        return jdbc.sql("select unit_id, starts_on, notice_status, notice_mode, notice_at, origin from no_class_day where id = :id and organization_id = :org")
                 .param("id", id).param("org", who.organizationId()).query((rs, n) -> {
                     OffsetDateTime at = rs.getObject(5, OffsetDateTime.class);
                     return new Stored(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getString(3), rs.getString(4),
                             at == null ? null : at.toInstant(), rs.getString(6));
                 }).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-        UnitCtx u = days.unit(who, s.unitId());
-        if (!s.startsOn().isAfter(days.today(u))) throw new ApiStatusException(ErrorCode.CONFLICT);
-        return s;
     }
 
     /** R10: período, motivo, turmas e aviso; as aulas que saíram voltam e as recém afetadas são canceladas. */
@@ -141,39 +142,26 @@ public class NoClassDayWrite {
         return transactions.execute(() -> {
             UUID org = who.organizationId();
             Stored s = editable(who, id);
-            if ("Enviado".equals(s.status()) && in != null && in.notice() != null && !sameNotice(s, in.notice())) {
-                throw new ApiValidationException("notice", "dia já avisado: o aviso não muda");
-            }
             Plan p = days.plan(who, in, true, List.of(s.unitId()));
             UnitCtx u = p.units().get(0);
             requireFree(org, u.id(), p.start(), p.end(), id);
             Item before = days.items(who, u, "and d.id = :id", Map.of("id", id), days.today(u)).get(0);
-            boolean sent = "Enviado".equals(s.status());
-            String mode = sent ? s.mode() : p.mode();
-            Instant sendAt = sent ? s.noticeAt() : p.sendAt();
             int released = release(org, id);
-            jdbc.sql("update no_class_day set starts_on = :s, ends_on = :e, reason = :reason, notice_mode = :mode, notice_at = :at, notice_status = :status "
-                    + "where id = :id and organization_id = :org").param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("mode", mode)
-                    .param("at", at(sendAt)).param("status", sent ? s.status() : noticeStatus(mode)).param("id", id).param("org", org).update();
+            jdbc.sql("update no_class_day set starts_on = :s, ends_on = :e, reason = :reason, reason_code = :code "
+                    + "where id = :id and organization_id = :org").param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("code", p.why().code())
+                    .param("id", id).param("org", org).update();
             jdbc.sql("delete from no_class_day_class where no_class_day_id = :id and organization_id = :org").param("id", id).param("org", org).update();
             saveClasses(org, id, p.classIds());
             int cancelled = cancel(org, id, s.origin(), p.reason(), days.affected(org, u, p.start(), p.end(), p.classIds()));
-            if (!sent) announcements.noClassDayNotice(org, who.accountId(), new DayNotice(id, u.id(), p.start(), p.end(), p.reason(), p.classIds(), mode, sendAt));
+            // R8: o aviso da hora já saiu e não muda; o da véspera é refeito com o período novo
+            announcements.noClassDayEve(org, who.accountId(), new DayNotice(id, u.id(), p.start(), p.end(), p.reason(), p.classIds(), "SCHEDULED", days.eveAt(u, p.start())));
             Item after = days.items(who, u, "and d.id = :id", Map.of("id", id), days.today(u)).get(0);
             Map<String, Object> next = days.snapshot(after);
             next.put("releasedLessons", released);
             next.put("cancelledLessons", cancelled);
-            audit.record(new AuditEntry(actor(who), "no_class_day.updated", "no_class_day", id.toString(), u.id(), days.snapshot(before), next, null, ip));
+            audit.record(AuditEntry.coded(actor(who), "no_class_day.updated", "no_class_day", id.toString(), u.id(), days.snapshot(before), next, p.why(), ip));
             return after;
         });
-    }
-
-    private static boolean sameNotice(Stored s, NoClassDays.NoticeInput in) {
-        try {
-            return s.mode().equals(in.mode()) && (in.sendAt() == null ? s.noticeAt() == null : Instant.parse(in.sendAt()).equals(s.noticeAt()));
-        } catch (DateTimeParseException e) {
-            return false;
-        }
     }
 
     /** R11: apaga o dia e devolve as aulas que ele cancelou; {@code notify} avisa que as aulas voltaram se o dia já foi avisado (D7). */

@@ -3,9 +3,47 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     public fields: { field: string; message: string }[] = [],
+    public traceId?: string,
   ) {
     super(code);
   }
+}
+
+let onSessionReplaced: (() => void) | undefined;
+/** RN-ACE-23: o SessionProvider é avisado quando qualquer resposta traz SESSION_REPLACED. */
+export function setSessionReplacedHandler(fn: (() => void) | undefined) {
+  onSessionReplaced = fn;
+}
+
+let onReadOnly: (() => void) | undefined;
+/** RF-ASS-05: a moldura é avisada quando o servidor recusa uma escrita com SUBSCRIPTION_READ_ONLY (a situação mudou com a tela aberta). */
+export function setReadOnlyHandler(fn: (() => void) | undefined) {
+  onReadOnly = fn;
+}
+
+let onWriteDone:(() => void) | undefined;
+/** Escrita (método diferente de GET) concluída com sucesso: o cache de consultas é invalidado. */
+export function setWriteDoneHandler(fn: (() => void) | undefined) {
+  onWriteDone = fn;
+}
+
+/** RNF-61: só leitura é tentada de novo, e desiste depois de `timeoutMs`. O teste zera as esperas (`test/setup.ts`). */
+export const retryPolicy = { timeoutMs: 20_000, delaysMs: [1000, 3000] };
+export const PASSING = ["NETWORK", "TIMEOUT", "SERVER_DOWN"];
+
+/** Como está o servidor para as leituras; a tela cheia de sistema (`SystemGate`) acompanha. */
+export type Connection = "ok" | "offline" | "down";
+let connection: Connection = "ok";
+const listeners = new Set<() => void>();
+export const getConnection = () => connection;
+export function setConnection(next: Connection) {
+  if (next === connection) return;
+  connection = next;
+  listeners.forEach((l) => l());
+}
+export function subscribeConnection(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 const cookie = (name: string) =>
@@ -14,32 +52,96 @@ const cookie = (name: string) =>
     .find((c) => c.startsWith(`${name}=`))
     ?.slice(name.length + 1);
 
-/** Chama `/api/v1`; devolve o JSON ou lança ApiError (status 0 com a rede fora). POST/PUT/PATCH/DELETE levam o token CSRF. FormData segue como está (multipart). */
+async function failure(res: Response): Promise<ApiError> {
+  const err = (await res.json().catch(() => null)) ?? {};
+  if (err.code === "SESSION_REPLACED") onSessionReplaced?.();
+  if (err.code === "SUBSCRIPTION_READ_ONLY") onReadOnly?.();
+  // 502, 503 ou 504 sem o corpo da API: quem respondeu foi a hospedagem, o servidor está fora.
+  const code = err.code ?? ([502, 503, 504].includes(res.status) ? "SERVER_DOWN" : "INTERNAL_ERROR");
+  return new ApiError(res.status, code, err.fields ?? [], err.traceId ?? res.headers.get("X-Trace-Id") ?? undefined);
+}
+
+/** `fetch` em `/api/v1` que lança ApiError; qualquer resposta da API mostra que o servidor voltou. */
+async function request(path: string, init: RequestInit): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, { ...init, credentials: "same-origin" });
+  } catch {
+    throw new ApiError(0, "NETWORK");
+  }
+  const error = res.ok ? undefined : await failure(res);
+  if (error?.code !== "SERVER_DOWN") setConnection("ok");
+  if (error) throw error;
+  return res;
+}
+
+/** Leitura com tempo máximo e nova tentativa na falha passageira; ao desistir, avisa o estado de conexão. */
+async function read<T>(path: string, init: RequestInit, parse: (res: Response) => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), retryPolicy.timeoutMs);
+    try {
+      return await parse(await request(path, { ...init, signal: abort.signal }));
+    } catch (e) {
+      // O tempo esgotado aborta o pedido ou a leitura do corpo; TypeError é a conexão caindo no meio do corpo.
+      const error = abort.signal.aborted ? new ApiError(0, "TIMEOUT") : e instanceof TypeError ? new ApiError(0, "NETWORK") : e;
+      if (!(error instanceof ApiError) || !PASSING.includes(error.code)) throw error;
+      if (attempt >= retryPolicy.delaysMs.length) {
+        setConnection(navigator.onLine === false ? "offline" : "down");
+        throw error;
+      }
+      await new Promise((done) => setTimeout(done, retryPolicy.delaysMs[attempt]));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/** GET de arquivo (ex.: PDF do recibo) com a sessão; devolve o Blob ou lança ApiError como `api`. */
+export async function apiBlob(path: string): Promise<Blob> {
+  return read(path, {}, (res) => res.blob());
+}
+
+async function body<T>(res: Response): Promise<T> {
+  if (res.status === 204) return undefined as T;
+  const text = await res.text(); // 202 sem corpo (ex.: pedido de troca de e-mail) também é sucesso
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+function csrf(headers: Record<string, string>) {
+  const xsrf = cookie("XSRF-TOKEN");
+  if (xsrf) headers["X-XSRF-TOKEN"] = decodeURIComponent(xsrf);
+  return headers;
+}
+
+/** Chama `/api/v1`; devolve o JSON ou lança ApiError (status 0 com a rede fora). POST/PUT/PATCH/DELETE levam o token CSRF e nunca são repetidos. FormData segue como está (multipart). */
 export async function api<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = { ...init.headers };
   const form = init.body instanceof FormData;
   if (init.body !== undefined && !form) headers["Content-Type"] = "application/json";
-  if (method !== "GET") {
-    const xsrf = cookie("XSRF-TOKEN");
-    if (xsrf) headers["X-XSRF-TOKEN"] = decodeURIComponent(xsrf);
-  }
-  let res: Response;
+  if (method !== "GET") csrf(headers);
+  const options: RequestInit = {
+    method,
+    headers,
+    body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
+  };
+  if (method === "GET") return read(path, options, (res) => body<T>(res));
+  const res = await request(path, options);
+  onWriteDone?.();
+  return body<T>(res);
+}
+
+/** RNF-61: registra a tela que quebrou e devolve o `traceId` do registro. Fora de `api()` para não invalidar o cache. */
+export async function reportClientError(screen: string, error: string): Promise<string | undefined> {
   try {
-    res = await fetch(`/api/v1${path}`, {
-      method,
-      headers,
-      credentials: "same-origin",
-      body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
+    const res = await request("/client-errors", {
+      method: "POST",
+      headers: csrf({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ screen, error }),
     });
+    return res.headers.get("X-Trace-Id") ?? undefined;
   } catch {
-    throw new ApiError(0, "NETWORK");
+    return undefined; // sem registro, a tela fica sem código
   }
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, err.code ?? "INTERNAL_ERROR", err.fields ?? []);
-  }
-  if (res.status === 204) return undefined as T;
-  const text = await res.text(); // 202 sem corpo (ex.: pedido de troca de e-mail) também é sucesso
-  return (text ? JSON.parse(text) : undefined) as T;
 }

@@ -28,7 +28,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA2, CA8, CA15: feriado confirmado cancela aulas não terminadas com HOLIDAY e audita; cancelada à mão e concluída não entram")
+    @DisplayName("CA2, CA8, CA15: recesso cancela aulas não terminadas com OTHER e audita; cancelada à mão e concluída não entram; holiday no corpo não é lido (issue 657)")
     void holiday() throws Exception {
         var s = setup();
         var t = s.t();
@@ -43,18 +43,19 @@ class NoClassDayWriteIT extends NoClassDayBase {
 
         JsonNode r = body(post(b, who(t, Role.COORDINATOR)), 201);
         assertThat(r).hasSize(1);
-        assertThat(r.get(0).get("origin").asText()).isEqualTo("HOLIDAY");
-        assertThat(r.get(0).get("notice").get("status").asText()).isEqualTo("NOT_NOTIFIED");
+        assertThat(r.get(0).get("origin").asText()).isEqualTo("COORDINATOR");
+        assertThat(r.get(0).get("notice").get("status").asText()).isEqualTo("SENT"); // issue 909: o aviso da hora sai na criação
         assertThat(r.get(0).get("cancelledLessons").asInt()).isEqualTo(2);
         assertThat(status(l1)).isEqualTo("CANCELLED");
         assertThat(status(l2)).isEqualTo("CANCELLED");
-        assertThat(adminJdbc().queryForObject("select cancel_reason_code || cancel_reason from lesson where id = ?", String.class, l1)).isEqualTo("HOLIDAYFeriado de teste");
+        assertThat(adminJdbc().queryForObject("select cancel_reason_code || cancel_reason from lesson where id = ?", String.class, l1)).isEqualTo("OTHERFeriado de teste");
         assertThat(adminJdbc().queryForObject("select cancel_reason_code from lesson where id = ?", String.class, manual)).isEqualTo("ACADEMY_EVENT");
         assertThat(adminJdbc().queryForObject("select no_class_day_id is null from lesson where id = ?", Boolean.class, manual)).isTrue();
         assertThat(status(done)).isEqualTo("SCHEDULED");
         String after = adminJdbc().queryForObject("select after_data::text from audit_log where action = 'no_class_day.created' and organization_id = ?", String.class, t.orgId());
-        assertThat(after).contains("\"cancelledLessons\": 2", "Feriado de teste", "HOLIDAY");
-        assertThat(adminJdbc().queryForObject("select notice_status from no_class_day where organization_id = ?", String.class, t.orgId())).isEqualTo("Ainda não avisado");
+        assertThat(after).contains("\"cancelledLessons\": 2", "OTHER", "COORDINATOR");
+        assertThat(adminJdbc().queryForObject("select reason from audit_log where action = 'no_class_day.created' and organization_id = ?", String.class, t.orgId())).isEqualTo("Feriado de teste");
+        assertThat(adminJdbc().queryForObject("select notice_status from no_class_day where organization_id = ?", String.class, t.orgId())).isEqualTo("Enviado");
     }
 
     @Test
@@ -62,9 +63,14 @@ class NoClassDayWriteIT extends NoClassDayBase {
     void origin() throws Exception {
         var s = setup();
         var t = s.t();
-        assertThat(body(post(body(TODAY.plusDays(2).toString(), TODAY.plusDays(2).toString(), "X", t.unitId()), who(t, Role.COORDINATOR)), 201).get(0)
-                .get("origin").asText()).isEqualTo("COORDINATOR");
-        assertThat(body(post(body(TODAY.plusDays(5).toString(), TODAY.plusDays(5).toString(), "X", t.unitId()), admin(t, t.unitId())), 201).get(0)
+        var coord = who(t, Role.COORDINATOR);
+        var first = body(post(body(TODAY.plusDays(2).toString(), TODAY.plusDays(2).toString(), "VACATION", t.unitId()), coord), 201).get(0);
+        assertThat(first.get("origin").asText()).isEqualTo("COORDINATOR");
+        // RNF-46: quem lançou é a conta da sessão, a mesma da auditoria.
+        assertThat(first.get("createdBy").get("id").asText()).isEqualTo(coord.accountId().toString());
+        assertThat(adminJdbc().queryForObject("select actor_id from audit_log where action = 'no_class_day.created' and entity_id = ?", UUID.class, first.get("id").asText()))
+                .isEqualTo(coord.accountId());
+        assertThat(body(post(body(TODAY.plusDays(5).toString(), TODAY.plusDays(5).toString(), "VACATION", t.unitId()), admin(t, t.unitId())), 201).get(0)
                 .get("origin").asText()).isEqualTo("UNIT");
     }
 
@@ -86,7 +92,11 @@ class NoClassDayWriteIT extends NoClassDayBase {
 
         assertThat(post(body(d, d, "Recesso", t.unitId(), other.unitId()), coord).getStatus()).isEqualTo(404);
         assertThat(days(t)).isZero();
-        assertThat(body(post(body(d, d, "Recesso", t.unitId(), u2.unitId()), coord), 201)).hasSize(2);
+        var created = body(post(body(d, d, "Recesso", t.unitId(), u2.unitId()), coord), 201);
+        assertThat(created).hasSize(2);
+        assertThat(created.findValuesAsText("unitsInBatch")).containsExactly("2", "2");
+        assertThat(adminJdbc().queryForObject("select count(distinct batch_id) from no_class_day where organization_id = ? and batch_id is not null", Integer.class,
+                t.orgId())).isEqualTo(1);
         assertThat(days(t)).isEqualTo(2);
         assertThat(status(l1)).isEqualTo("CANCELLED");
         assertThat(status(l2)).isEqualTo("CANCELLED");
@@ -115,16 +125,16 @@ class NoClassDayWriteIT extends NoClassDayBase {
         String d = TODAY.plusDays(6).toString();
 
         for (UUID bad : new UUID[] {foreign, off}) {
-            Map<String, Object> b = body(d, d, "X", t.unitId());
+            Map<String, Object> b = body(d, d, "VACATION", t.unitId());
             b.put("classIds", java.util.List.of(bad.toString()));
             var r = post(b, coord);
             assertThat(r.getStatus()).isEqualTo(422);
             assertThat(field(r)).isEqualTo("classIds");
         }
-        Map<String, Object> two = body(d, d, "X", t.unitId(), u2.unitId());
+        Map<String, Object> two = body(d, d, "VACATION", t.unitId(), u2.unitId());
         two.put("classIds", java.util.List.of(s.a().toString()));
         assertThat(post(two, coord).getStatus()).isEqualTo(422);
-        Map<String, Object> o = body(d, d, "X", t.unitId());
+        Map<String, Object> o = body(d, d, "VACATION", t.unitId());
         o.put("classIds", java.util.List.of(otherClass.toString()));
         assertThat(post(o, coord).getStatus()).isEqualTo(404);
         assertThat(days(t)).isZero();
@@ -140,7 +150,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA5, CA7: validações respondem 400 com o campo e nada é gravado; aviso agendado")
+    @DisplayName("CA5: validações respondem 400 com o campo e nada é gravado")
     void validation() throws Exception {
         var s = setup();
         var t = s.t();
@@ -149,16 +159,14 @@ class NoClassDayWriteIT extends NoClassDayBase {
         record Case(String name, String key, Object value, String field) {}
         Case[] cases = {
                 new Case("motivo vazio", "reason", "  ", "reason"),
-                new Case("motivo longo", "reason", "x".repeat(121), "reason"),
+                new Case("motivo fora da lista", "reason", "Qualquer", "reason"),
+                new Case("Outro sem texto", "reasonText", "  ", "reasonText"),
+                new Case("Outro com texto longo", "reasonText", "x".repeat(201), "reasonText"),
                 new Case("data malformada", "startsOn", "2026-13-40", "startsOn"),
                 new Case("sem data", "startsOn", null, "startsOn"),
                 new Case("fim antes do início", "endsOn", TODAY.plusDays(2).toString(), "endsOn"),
                 new Case("início no passado", "startsOn", TODAY.minusDays(1).toString(), "startsOn"),
                 new Case("sem unidade", "unitIds", java.util.List.of(), "unitIds"),
-                new Case("aviso agendado sem data", "notice", Map.of("mode", "SCHEDULED"), "notice"),
-                new Case("aviso agendado no passado", "notice", Map.of("mode", "SCHEDULED", "sendAt", Instant.now().minusSeconds(60).toString()), "notice"),
-                new Case("aviso agendado depois do início", "notice", Map.of("mode", "SCHEDULED", "sendAt", Instant.now().plusSeconds(86400L * 10).toString()), "notice"),
-                new Case("aviso com modo inválido", "notice", Map.of("mode", "ALWAYS"), "notice"),
         };
         for (Case c : cases) {
             Map<String, Object> b = body(d, d, "Motivo", t.unitId());
@@ -172,17 +180,6 @@ class NoClassDayWriteIT extends NoClassDayBase {
         assertThat(field(r)).isEqualTo("endsOn");
         assertThat(days(t)).isZero();
 
-        Map<String, Object> sched = body(d, d, "Agendado", t.unitId());
-        sched.put("notice", Map.of("mode", "SCHEDULED", "sendAt", Instant.now().plusSeconds(3600).toString()));
-        JsonNode created = body(post(sched, coord), 201);
-        assertThat(created.get(0).get("notice").get("status").asText()).isEqualTo("SCHEDULED");
-        assertThat(created.get(0).get("notice").get("sendAt").asText()).isNotBlank();
-        Map<String, Object> now = body(TODAY.plusDays(10).toString(), TODAY.plusDays(10).toString(), "Agora", t.unitId());
-        now.put("notice", Map.of("mode", "NOW"));
-        assertThat(body(post(now, coord), 201).get(0).get("notice").get("status").asText()).isEqualTo("SENT");
-        Map<String, Object> bare = body(TODAY.plusDays(20).toString(), TODAY.plusDays(20).toString(), "Sem aviso", t.unitId());
-        bare.remove("notice");
-        assertThat(body(post(bare, coord), 201).get(0).get("notice").get("mode").asText()).isEqualTo("NONE");
         assertThat(post(null, coord).getStatus()).isEqualTo(400);
     }
 
@@ -194,13 +191,13 @@ class NoClassDayWriteIT extends NoClassDayBase {
         var u2 = secondUnit(t);
         String d = TODAY.plusDays(3).toString();
         for (Role r : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            assertThat(post(body(d, d, "X", t.unitId()), who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
+            assertThat(post(body(d, d, "VACATION", t.unitId()), who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
         }
-        assertThat(post(body(d, d, "X", t.unitId()), null).getStatus()).isEqualTo(401);
+        assertThat(post(body(d, d, "VACATION", t.unitId()), null).getStatus()).isEqualTo(401);
         var admin = admin(t, t.unitId());
-        assertThat(post(body(d, d, "X", u2.unitId()), admin).getStatus()).isEqualTo(404);
-        assertThat(post(body(d, d, "X", t.unitId(), u2.unitId()), admin).getStatus()).isEqualTo(400);
-        assertThat(post(body(d, d, "X", t.unitId(), u2.unitId()), admin(t, t.unitId(), u2.unitId())).getStatus()).isEqualTo(400);
+        assertThat(post(body(d, d, "VACATION", u2.unitId()), admin).getStatus()).isEqualTo(404);
+        assertThat(post(body(d, d, "VACATION", t.unitId(), u2.unitId()), admin).getStatus()).isEqualTo(400);
+        assertThat(post(body(d, d, "VACATION", t.unitId(), u2.unitId()), admin(t, t.unitId(), u2.unitId())).getStatus()).isEqualTo(400);
         assertThat(days(t)).isZero();
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
@@ -236,7 +233,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
         adminJdbc().execute("create trigger ncd_fail before insert on audit_log for each row when (new.action = 'no_class_day.created') execute function ncd_fail()");
         try {
             String d = TODAY.plusDays(3).toString();
-            assertThat(post(body(d, d, "X", t.unitId()), who(t, Role.COORDINATOR)).getStatus()).isGreaterThanOrEqualTo(500);
+            assertThat(post(body(d, d, "VACATION", t.unitId()), who(t, Role.COORDINATOR)).getStatus()).isGreaterThanOrEqualTo(500);
             assertThat(days(t)).isZero();
             assertThat(status(l)).isEqualTo("SCHEDULED");
             assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'no_class_day.created'", Integer.class)).isZero();

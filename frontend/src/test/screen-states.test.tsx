@@ -16,29 +16,29 @@ describe("quatro estados de tela (CA11)", () => {
       }),
     );
     render(<ExampleScreen profile={allowed} />);
-    expect(screen.getByText("Carregando...")).toBeInTheDocument();
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
     expect(await screen.findByText("Item A")).toBeInTheDocument();
   });
 
   it("vazio", async () => {
     server.use(http.get(url, () => HttpResponse.json([])));
     render(<ExampleScreen profile={allowed} />);
-    expect(await screen.findByText("Nada por aqui ainda")).toBeInTheDocument();
+    expect(await screen.findByText("Nada por Aqui Ainda")).toBeInTheDocument();
   });
 
   it("erro 500 com ação de tentar de novo", async () => {
     server.use(http.get(url, () => new HttpResponse(null, { status: 500 })));
     render(<ExampleScreen profile={allowed} />);
-    expect(await screen.findByText("Não foi possível carregar")).toBeInTheDocument();
+    expect(await screen.findByText("Não Foi Possível Carregar")).toBeInTheDocument();
     server.use(http.get(url, () => HttpResponse.json(["Item B"])));
-    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de Novo" }));
     expect(await screen.findByText("Item B")).toBeInTheDocument();
   });
 
   it("sem permissão (403)", async () => {
     server.use(http.get(url, () => new HttpResponse(null, { status: 403 })));
     render(<ExampleScreen profile={allowed} />);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 });
 
@@ -50,7 +50,7 @@ describe("perfis (CA12)", () => {
     unmount();
 
     render(<ExampleScreen profile={{ canView: false }} />);
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     expect(screen.queryByText("Segredo")).not.toBeInTheDocument();
   });
 });

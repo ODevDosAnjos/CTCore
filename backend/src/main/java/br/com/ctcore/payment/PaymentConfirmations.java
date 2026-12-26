@@ -1,0 +1,370 @@
+package br.com.ctcore.payment;
+
+import br.com.ctcore.audit.AuditActor;
+import br.com.ctcore.audit.AuditEntry;
+import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.Charges;
+import br.com.ctcore.integration.PaymentCharge;
+import br.com.ctcore.integration.PaymentGateway;
+import br.com.ctcore.integration.PaymentStatus;
+import br.com.ctcore.isolation.OrganizationContext;
+import br.com.ctcore.isolation.OrganizationPrincipal;
+import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.notification.NotificationType;
+import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.student.PortalFinance;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+/**
+ * RN-PAG-10, RN-PAG-11, RN-COB-15: aplica ao nosso registro os pagamentos que o provedor tem para a referência de uma tentativa. O aviso e a conciliação só
+ * apontam a tentativa; o estado vem da consulta ao provedor. Cada pagamento é uma linha de {@code provider_payment}, e a transição dele acontece uma vez, sob a
+ * trava da linha da tentativa (D7). Recusa não encerra a tentativa: ela só fecha quando o link vence (R6).
+ * RN-PAG-19 (issue 922): dinheiro aprovado que não virou baixa abre um caso em {@code payment_duplicate}, um por pagamento do provedor e cobrança.
+ * ponytail: a consulta ao provedor fica dentro da transação (trava a tentativa); rever no adaptador real, que pode demorar.
+ */
+@Service
+public class PaymentConfirmations {
+    public enum Result { APPLIED, DUPLICATE, IGNORED }
+
+    private static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
+    /** Estados de partida permitidos para cada estado novo de um pagamento já conhecido. */
+    private static final Map<String, Set<String>> FROM = Map.of(
+            "APPROVED", Set.of("PENDING", "DISPUTED"), "REFUSED", Set.of("PENDING"), "EXPIRED", Set.of("PENDING"),
+            "REFUNDED", Set.of("APPROVED"), "DISPUTED", Set.of("APPROVED"), "CHARGED_BACK", Set.of("DISPUTED"));
+
+    private record Attempt(UUID id, UUID unitId, String status, long amountCents, OffsetDateTime expiresAt) {}
+
+    private static final Logger LOG = LoggerFactory.getLogger(PaymentConfirmations.class);
+
+    private final JdbcClient jdbc;
+    private final OrganizationTransactions transactions;
+    private final PaymentGateway gateway;
+    private final Payments payments;
+    private final AuditService audit;
+    private final Notifications notifications;
+    private final Clock clock;
+    private final ReceiptMailer mailer;
+    private final Refunds refunds;
+    private final ProviderPayments provider;
+
+    public PaymentConfirmations(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PaymentGateway gateway, Payments payments, AuditService audit,
+            Notifications notifications, Clock clock, ReceiptMailer mailer, Refunds refunds, ProviderPayments provider) {
+        this.provider = provider;
+        this.refunds = refunds;
+        this.jdbc = jdbc;
+        this.transactions = transactions;
+        this.gateway = gateway;
+        this.payments = payments;
+        this.audit = audit;
+        this.notifications = notifications;
+        this.clock = clock;
+        this.mailer = mailer;
+    }
+
+    /** Roda no escopo da organização (sem sessão: aviso e agendador), com o contexto aberto para a auditoria. */
+    <T> T inOrganization(UUID org, Supplier<T> work) {
+        if (OrganizationContext.permits(org)) return transactions.execute(work);
+        try (var ignored = OrganizationContext.open(new OrganizationPrincipal() {
+            @Override public UUID organizationId() { return org; }
+            @Override public UUID unitId() { return null; }
+            @Override public Set<UUID> authorizedUnitIds() { return Set.of(); }
+        })) {
+            return transactions.execute(work);
+        }
+    }
+
+    /** Consulta o provedor e aplica à tentativa {@code reference} da organização. Falha da consulta propaga e nada é gravado. */
+    public Result apply(UUID org, UUID reference) {
+        List<Runnable> after = new ArrayList<>();
+        List<PaymentCharge> seen = new ArrayList<>();
+        Result result;
+        try {
+            result = inOrganization(org, () -> within(org, reference, seen, after));
+        } catch (RuntimeException e) {
+            // RN-PAG-19: o provedor aprovou e a gravação falhou; o caso entra em transação nova e o erro segue como antes.
+            if (seen.stream().anyMatch(p -> p.status() == PaymentStatus.APPROVED)) openAfterFailure(org, reference, seen);
+            throw e;
+        }
+        // RN-NOT-04: depois do commit; a notificação nunca desfaz o pagamento (falha engolida em publish).
+        after.forEach(Runnable::run);
+        return result;
+    }
+
+    /** Issue 1006 (R7): a conta em que a tentativa foi criada, que não muda quando a unidade troca de conta. Dentro da transação. */
+    PaymentGateway.Account accountOfAttempt(UUID org, UUID attempt) {
+        return jdbc.sql("select a.payment_account_id, p.reference from payment_attempt a left join payment_account p on p.id = a.payment_account_id "
+                + "where a.id = :id and a.organization_id = :org").param("id", attempt).param("org", org)
+                .query((rs, n) -> new PaymentGateway.Account(rs.getObject(1, UUID.class), rs.getString(2))).single();
+    }
+
+    private Attempt locked(UUID org, UUID reference) {
+        return jdbc.sql("select id, unit_id, status, amount_cents, expires_at from payment_attempt where id = :id and organization_id = :org for update")
+                .param("id", reference).param("org", org)
+                .query((rs, n) -> new Attempt(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getObject(5, OffsetDateTime.class)))
+                .single();
+    }
+
+    private Result within(UUID org, UUID reference, List<PaymentCharge> seen, List<Runnable> after) {
+        Attempt a = locked(org, reference);
+        seen.addAll(gateway.paymentsOf(accountOfAttempt(org, reference), reference.toString()));
+        Result result = Result.IGNORED;
+        for (PaymentCharge p : seen) {
+            Result one = one(org, locked(org, reference), p, after);
+            if (one == Result.APPLIED || result == Result.IGNORED) result = one;
+        }
+        return close(org, locked(org, reference), after) ? Result.APPLIED : result;
+    }
+
+    /** Um pagamento do provedor: grava a transição e faz o que ela pede. */
+    private Result one(UUID org, Attempt a, PaymentCharge p, List<Runnable> after) {
+        // RN-PAG-19: o provedor devolveu o dinheiro; não há mais o que a gestão resolver.
+        if (p.status() == PaymentStatus.REFUNDED || p.status() == PaymentStatus.CHARGED_BACK) closeRefunded(a, p.id());
+        if (p.amountCents() != a.amountCents()) {
+            alert(org, a.id(), a.unitId(), "DIVERGENCE", "valor do provedor diferente do da tentativa");
+            if (p.status() == PaymentStatus.APPROVED) openUnsettled(org, a, p, after);
+            return Result.IGNORED;
+        }
+        String target = p.status().name();
+        var before = jdbc.sql("select status, refunded_cents from provider_payment where provider_payment_id = :p").param("p", p.id())
+                .query((rs, n) -> Map.entry(rs.getString(1), rs.getLong(2))).optional().orElse(null);
+        String known = before == null ? null : before.getKey();
+        // RN-PAG-14: o que o provedor devolveu desde a última consulta.
+        long refunded = p.refundedCents() - (before == null ? 0 : before.getValue());
+        if (target.equals(known)) {
+            if ("APPROVED".equals(target) && refunded > 0) {
+                provider.save(org, a.unitId(), a.id(), p);
+                refunds.reflect(org, a.id(), p.id(), refunded);
+                return Result.APPLIED;
+            }
+            return "PENDING".equals(target) ? Result.IGNORED : Result.DUPLICATE;
+        }
+        if (known != null && !FROM.getOrDefault(target, Set.of()).contains(known)) {
+            alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor diz " + target + ", mas o pagamento está " + known);
+            if ("APPROVED".equals(target) && ("REFUSED".equals(known) || "EXPIRED".equals(known))) openUnsettled(org, a, p, after);
+            return Result.IGNORED;
+        }
+        provider.save(org, a.unitId(), a.id(), p);
+        switch (target) {
+            case "APPROVED" -> {
+                // RN-PAG-16 (issue 104, D8): o banco deu razão à academia; a contestação acaba e nada mais muda.
+                if ("DISPUTED".equals(known)) {
+                    move(a, "APPROVED", p);
+                    resolveDispute(a.id());
+                } else {
+                    // Dinheiro que chega num link já aprovado não muda a tentativa: vira duplicidade na baixa.
+                    if (!"APPROVED".equals(a.status())) move(a, "APPROVED", p);
+                    settle(org, a, p, after);
+                    if (refunded > 0) refunds.reflect(org, a.id(), p.id(), refunded);
+                }
+            }
+            // RN-PAG-14: estorno total feito no provedor: a cobrança fica Estornada, sem alerta de divergência.
+            case "REFUNDED" -> {
+                if (known == null) return Result.APPLIED;
+                refunds.reflect(org, a.id(), p.id(), refunded);
+                // A tentativa só muda se o devolvido é o pagamento que a aprovou (um segundo pagamento devolvido não a desfaz).
+                if (jdbc.sql("select count(*) > 0 from payment_attempt where id = :a and provider_response ->> 'id' = :p").param("a", a.id()).param("p", p.id())
+                        .query(Boolean.class).single()) {
+                    move(a, "REFUNDED", p);
+                }
+            }
+            // RN-PAG-16 (D8): contestação aberta: alerta e aviso no sino; a cobrança continua paga até o banco decidir.
+            case "DISPUTED" -> {
+                move(a, "DISPUTED", p);
+                alert(org, a.id(), a.unitId(), "DISPUTE", "contestação aberta no cartão; a cobrança continua paga até o banco decidir");
+                String student = studentOf(a.id());
+                after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_DISPUTED, "payment_attempt", a.id(),
+                        Map.of("studentName", student, "amountCents", a.amountCents())));
+            }
+            // RN-PAG-16 (D8): o banco deu razão a quem pagou: estorno de sistema e a cobrança volta a ficar em aberto.
+            case "CHARGED_BACK" -> {
+                move(a, "CHARGED_BACK", p);
+                refunds.chargeBack(org, a.id(), p.id());
+                resolveDispute(a.id());
+            }
+            // A recusa não encerra a tentativa (R6); fica só na auditoria.
+            case "REFUSED" -> audit.record(new AuditEntry(SYSTEM, "payment_attempt.payment_refused", "payment_attempt", a.id().toString(), a.unitId(), Map.of(),
+                    Map.of("amountCents", p.amountCents(), "method", p.method().name()), null, null));
+            default -> { }
+        }
+        return "PENDING".equals(target) && known == null ? Result.IGNORED : Result.APPLIED;
+    }
+
+    /** A situação da tentativa acompanha o dinheiro que entrou por ela; o meio é o do pagamento que a mudou. */
+    private void move(Attempt a, String target, PaymentCharge p) {
+        jdbc.sql("update payment_attempt set status = :s, method = :m, resolved_at = :now, provider_response = jsonb_build_object('id', cast(:id as text), "
+                + "'status', cast(:s as text), 'amountCents', cast(:amount as bigint)) where id = :attempt")
+                .param("s", target).param("m", p.method().name()).param("now", OffsetDateTime.now(clock)).param("id", p.id()).param("amount", p.amountCents())
+                .param("attempt", a.id()).update();
+        audit.record(new AuditEntry(SYSTEM, "payment_attempt." + target.toLowerCase(Locale.ROOT), "payment_attempt", a.id().toString(), a.unitId(),
+                Map.of("status", a.status()), Map.of("status", target, "amountCents", a.amountCents(), "method", p.method().name()), null, null));
+    }
+
+    /**
+     * R6, R9: link vencido sem aprovação e sem boleto a vencer fecha a tentativa. Com recusa fica REFUSED, com um aviso e um e-mail; sem ela, EXPIRED e nada se
+     * avisa.
+     */
+    private boolean close(UUID org, Attempt a, List<Runnable> after) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        if (!"CREATED".equals(a.status()) || a.expiresAt() == null || a.expiresAt().isAfter(now)) return false;
+        boolean waiting = jdbc.sql("select count(*) > 0 from provider_payment p join unit u on u.id = p.unit_id where p.reference = :a and p.status = 'PENDING' "
+                + "and p.boleto_due_on >= (cast(:now as timestamptz) at time zone u.timezone)::date").param("a", a.id()).param("now", now).query(Boolean.class).single();
+        if (waiting) return false;
+        String refused = jdbc.sql("select method from provider_payment where reference = :a and status = 'REFUSED' order by updated_at desc limit 1")
+                .param("a", a.id()).query(String.class).optional().orElse(null);
+        String target = refused == null ? "EXPIRED" : "REFUSED";
+        jdbc.sql("update payment_attempt set status = :s, method = :m, resolved_at = :now where id = :attempt").param("s", target)
+                .param("m", refused, java.sql.Types.VARCHAR).param("now", now).param("attempt", a.id()).update();
+        audit.record(new AuditEntry(SYSTEM, "payment_attempt." + target.toLowerCase(Locale.ROOT), "payment_attempt", a.id().toString(), a.unitId(),
+                Map.of("status", a.status()), Map.of("status", target, "amountCents", a.amountCents()), null, null));
+        if (refused != null) refuse(org, a, refused, after);
+        return true;
+    }
+
+    private void settle(UUID org, Attempt a, PaymentCharge p, List<Runnable> after) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        String method = recordedMethod(p.method().name());
+        // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta usa o pagador da cobrança, como no balcão.
+        String payer = jdbc.sql("select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id where pa.id = :a")
+                .param("a", a.id()).query(String.class).optional().orElse(null);
+        for (var link : jdbc.sql("select charge_id, amount_cents from payment_attempt_charge where attempt_id = :a order by charge_id")
+                .param("a", a.id()).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2))).list()) {
+            UUID chargeId = link.getKey();
+            var charge = jdbc.sql("select student_id, amount_cents, status from charge where id = :id and organization_id = :org for update")
+                    .param("id", chargeId).param("org", org)
+                    .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3)}).single();
+            String status = (String) charge[2];
+            if ("OPEN".equals(status) && !link.getValue().equals(charge[1])) {
+                // A cobrança mudou de valor depois da tentativa (reajuste): o recebido não é o devido, então uma pessoa decide.
+                alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor aprovou, mas o valor da cobrança mudou depois da tentativa");
+                openCase(org, a, p, chargeId, link.getValue(), "UNMATCHED", after);
+            } else if ("OPEN".equals(status)) {
+                var done = payments.recordConfirmed(org, chargeId, a.unitId(), (UUID) charge[0], link.getValue(), method, "PORTAL", now, null, null,
+                        p.id() + ":" + chargeId, SYSTEM, true, null);
+                closeCases(a, chargeId, "SETTLED");
+                after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", chargeId,
+                        Map.of("studentName", done.studentName(), "amountCents", done.registered().amountCents())));
+                after.add(() -> payments.notifyReactivated(org, done));
+                // RF-PAG-06 (issue 102, D2): um e-mail por recibo, depois do commit; falha vira FAILED no ReceiptMailer e nunca desfaz o pagamento.
+                String to = payer != null ? payer : done.email();
+                after.add(() -> mailer.send(org, to, done.registered().receipt().code()));
+            } else if ("PAID".equals(status)) {
+                openCase(org, a, p, chargeId, link.getValue(), "DUPLICATE", after);
+            } else {
+                alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor aprovou, mas a cobrança está " + status + " e não pode receber a baixa");
+                openCase(org, a, p, chargeId, link.getValue(), "UNMATCHED", after);
+            }
+        }
+    }
+
+    /** O meio gravado na baixa: o Pix pela página é o do provedor, não o da chave. */
+    private static String recordedMethod(String method) {
+        return "PIX".equals(method) ? "PIX_MP" : method;
+    }
+
+    /** Abre um caso para cada cobrança da tentativa que não recebeu baixa deste pagamento: duplicidade se já está paga, sem baixa nos demais. */
+    private void openUnsettled(UUID org, Attempt a, PaymentCharge p, List<Runnable> after) {
+        for (var link : jdbc.sql("select pc.charge_id, pc.amount_cents, c.status from payment_attempt_charge pc join charge c on c.id = pc.charge_id "
+                + "where pc.attempt_id = :a and not exists (select 1 from payment p where p.charge_id = pc.charge_id and p.external_id = :p || ':' || pc.charge_id) "
+                + "order by pc.charge_id").param("a", a.id()).param("p", p.id())
+                .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3)}).list()) {
+            openCase(org, a, p, (UUID) link[0], (Long) link[1], "PAID".equals(link[2]) ? "DUPLICATE" : "UNMATCHED", after);
+        }
+    }
+
+    private void openAfterFailure(UUID org, UUID reference, List<PaymentCharge> seen) {
+        try {
+            List<Runnable> after = new ArrayList<>();
+            inOrganization(org, () -> {
+                Attempt a = locked(org, reference);
+                for (PaymentCharge p : seen) if (p.status() == PaymentStatus.APPROVED) openUnsettled(org, a, p, after);
+                return null;
+            });
+            after.forEach(Runnable::run);
+        } catch (RuntimeException e) {
+            LOG.error("payment case not recorded attempt={} error={}", reference, e.getClass().getSimpleName());
+        }
+    }
+
+    /** RN-PAG-19: um caso por pagamento do provedor e cobrança, que não reabre; só o que entrou audita e avisa a gestão (uma notificação por pagamento). */
+    private void openCase(UUID org, Attempt a, PaymentCharge p, UUID chargeId, long cents, String kind, List<Runnable> after) {
+        if (cents <= 0) return;
+        int inserted = jdbc.sql("insert into payment_duplicate (id, organization_id, charge_id, attempt_id, unit_id, amount_cents, method, provider_id, detected_at, kind) "
+                + "values (:id, :org, :charge, :attempt, :unit, :amount, :method, :provider, :now, :kind) on conflict (provider_id, charge_id) do nothing")
+                .param("id", UUID.randomUUID()).param("org", org).param("charge", chargeId).param("attempt", a.id()).param("unit", a.unitId())
+                .param("amount", cents).param("method", p.method().name()).param("provider", p.id()).param("now", OffsetDateTime.now(clock)).param("kind", kind).update();
+        if (inserted == 0) return;
+        boolean duplicate = "DUPLICATE".equals(kind);
+        audit.record(new AuditEntry(SYSTEM, duplicate ? "payment_duplicate.detected" : "payment_unmatched.detected", "charge", chargeId.toString(), a.unitId(), Map.of(),
+                Map.of("attemptId", a.id().toString(), "amountCents", cents, "method", p.method().name()), null, null));
+        String student = jdbc.sql("select s.name from charge c join student s on s.id = c.student_id where c.id = :c").param("c", chargeId).query(String.class).single();
+        after.add(() -> notifications.publish(org, a.unitId(), duplicate ? NotificationType.PAYMENT_DUPLICATE : NotificationType.PAYMENT_UNMATCHED,
+                "payment_attempt", a.id(), Map.of("studentName", student, "amountCents", cents)));
+    }
+
+    /** Fecha sozinho o caso "sem baixa" da cobrança que acabou de receber a baixa. */
+    private void closeCases(Attempt a, UUID charge, String status) {
+        resolved(a, status, jdbc.sql("update payment_duplicate set status = :s, resolved_at = :now where attempt_id = :a and status = 'OPEN' "
+                + "and charge_id = :charge and kind = 'UNMATCHED' returning id")
+                .param("s", status).param("now", OffsetDateTime.now(clock)).param("a", a.id()).param("charge", charge).query(UUID.class).list());
+    }
+
+    /** Devolução no provedor: fecha os casos abertos daquele pagamento. */
+    private void closeRefunded(Attempt a, String providerPaymentId) {
+        resolved(a, "REFUNDED", jdbc.sql("update payment_duplicate set status = 'REFUNDED', resolved_at = :now where provider_id = :p and status = 'OPEN' returning id")
+                .param("now", OffsetDateTime.now(clock)).param("p", providerPaymentId).query(UUID.class).list());
+    }
+
+    private void resolved(Attempt a, String status, List<UUID> cases) {
+        for (UUID closed : cases) {
+            audit.record(new AuditEntry(SYSTEM, "payment_case.resolved", "payment_duplicate", closed.toString(), a.unitId(), Map.of("status", "OPEN"),
+                    Map.of("status", status), null, null));
+        }
+    }
+
+    private void refuse(UUID org, Attempt a, String refusedMethod, List<Runnable> after) {
+        String student = studentOf(a.id());
+        after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_REFUSED, "payment_attempt", a.id(),
+                Map.of("studentName", student, "amountCents", a.amountCents())));
+        // RN-COM-11 (issue 885, D1 a D3): um e-mail por tentativa à conta que iniciou (senão, ao pagador da primeira cobrança), depois do commit.
+        String to = jdbc.sql("select coalesce((select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id where pa.id = :a), "
+                + "(select " + Charges.payerEmail("c", "s", "ga") + " from charge c join student s on s.id = c.student_id left join guardian g on g.id = " + Charges.payerGuardian("c", "s") + " "
+                + "left join account ga on ga.id = g.account_id where c.id = (select charge_id from payment_attempt_charge where attempt_id = :a order by charge_id limit 1)))")
+                .param("now", OffsetDateTime.now(clock)).param("a", a.id()).query(String.class).optional().orElse(null);
+        String references = jdbc.sql("select string_agg(" + PortalFinance.REFERENCE + ", ', ' order by c.reference_month nulls last, c.id) "
+                + "from payment_attempt_charge pc join charge c on c.id = pc.charge_id" + PortalFinance.JOIN + "where pc.attempt_id = :a")
+                .param("a", a.id()).query(String.class).single();
+        String method = recordedMethod(refusedMethod);
+        after.add(() -> mailer.refused(org, to, a.amountCents(), method, references));
+    }
+
+    private String studentOf(UUID attempt) {
+        return jdbc.sql("select min(s.name) from payment_attempt_charge pc join charge c on c.id = pc.charge_id join student s on s.id = c.student_id "
+                + "where pc.attempt_id = :a").param("a", attempt).query(String.class).single();
+    }
+
+    private void resolveDispute(UUID attempt) {
+        jdbc.sql("update payment_alert set resolved_at = :now where attempt_id = :a and kind = 'DISPUTE' and resolved_at is null")
+                .param("now", OffsetDateTime.now(clock)).param("a", attempt).update();
+    }
+
+    /** RN-PAG-12 (D13): um alerta em aberto não se repete para a mesma tentativa e tipo. */
+    void alert(UUID org, UUID attempt, UUID unit, String kind, String detail) {
+        jdbc.sql("insert into payment_alert (id, organization_id, unit_id, attempt_id, kind, detail, created_at) values (:id, :org, :unit, :attempt, :kind, :detail, :now) "
+                + "on conflict (attempt_id, kind) where resolved_at is null do nothing")
+                .param("id", UUID.randomUUID()).param("org", org).param("unit", unit).param("attempt", attempt).param("kind", kind).param("detail", detail)
+                .param("now", OffsetDateTime.now(clock)).update();
+    }
+}

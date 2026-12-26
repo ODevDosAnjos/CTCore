@@ -10,10 +10,10 @@ Vender a plataforma, deixar o dono de academia experimentar sem cadastro e ajuda
 
 - **RN-SIT-01.** Só existe o site da plataforma. Nenhuma organização tem site próprio.
 - **RN-SIT-02.** Páginas: Início, Funcionalidades, Preços, Academias (diretório), Demonstração, Cadastro, Contato (com o canal de privacidade), Termos de uso, Política de privacidade, Conferir recibo.
-- **RN-SIT-03.** Preços abertos: faixas, valores, o que está incluído e o botão "Ver a demonstração". O reembolso de 7 dias não aparece como argumento de venda.
+- **RN-SIT-03.** Preços abertos: a base mensal (com a organização, todas as unidades e o Coordenador), o valor mensal de cada vaga de Administrador, o que está incluído (alunos, responsáveis e professores não pagam, em qualquer quantidade) e o botão "Ver a demonstração". Os valores são os da tabela de preços (RN-ASS-20). O reembolso de 7 dias não aparece como argumento de venda. (Alterado em 21/12/2026: antes "faixas", do modelo antigo por quantidade de alunos.)
 - **RN-SIT-04.** Conteúdo fixo, mantido pela equipe no repositório, com textos separados do layout.
 - **RN-SIT-05.** Páginas pré-renderizadas, com título, descrição e imagem para buscadores e prévia no WhatsApp. O site não carrega código da gestão nem do portal e mostra a primeira parte em até 2,5 segundos no celular.
-- **RN-SIT-06.** Login, gestão e portal (`app.`) não são indexados.
+- **RN-SIT-06.** Login, gestão e portal (`app.`) não são indexados. Fora de produção, nem o site é indexado.
 - **RN-SIT-07.** Métricas de uso anônimas, sem cookies (Plausible ou Umami), no site e na gestão; sem banner de cookies. O portal do aluno não tem rastreamento.
 - **RN-SIT-08.** O domínio é registrado em nome da empresa da plataforma.
 
@@ -22,7 +22,7 @@ Vender a plataforma, deixar o dono de academia experimentar sem cadastro e ajuda
 - **RN-DIR-01.** "Encontre uma academia parceira perto de você", em `ctcore.com.br/academias`.
 - **RN-DIR-02.** Aparece só a unidade que ligou "Aparecer no diretório" (desligado por padrão) e cuja organização está com assinatura Ativa ou Cortesia, e não foi ocultada pela plataforma.
 - **RN-DIR-03.** Busca por CEP, cidade ou localização do aparelho (com permissão), com filtro de modalidade e faixa etária. Resultado em lista com mapa, ordenado por distância.
-- **RN-DIR-04.** Cada resultado: logo, nome da organização e da unidade, bairro, distância, modalidades, horários das turmas ativas (grade normal da semana) e, com consentimento, professores com foto, faixa e apresentação. Sem preços, sem alunos, sem telefone ou e-mail de professor.
+- **RN-DIR-04.** Cada resultado: foto de capa da unidade (sem foto, o logo), logo, nome da organização e da unidade, bairro, distância, apresentação da unidade, horário de funcionamento, Instagram da unidade (ou o da organização), modalidades, horários das turmas ativas (grade normal da semana) e, com consentimento, professores com foto, faixa e apresentação. Sem preços, sem alunos, sem telefone ou e-mail de professor.
 - **RN-DIR-05.** Botões "Agendar aula experimental" (abre o formulário da unidade) e "Quero me matricular" (abre o autocadastro da unidade), registrando a origem "Diretório".
 - **RN-DIR-06.** Link discreto "Denunciar" em cada resultado (`17`).
 - **RN-DIR-07.** O diretório usa uma consulta pública que devolve só os campos mostrados.
@@ -34,7 +34,7 @@ Vender a plataforma, deixar o dono de academia experimentar sem cadastro e ajuda
 - **RN-DEM-03.** Quatro entradas: "Ver como Coordenador", "Ver como Administrador", "Ver como Professor" e "Ver como Aluno".
 - **RN-DEM-04.** O que o visitante altera vale só naquela aba e some ao recarregar.
 - **RN-DEM-05.** Faixa fixa "Demonstração com dados fictícios" e o botão "Criar minha academia".
-- **RN-DEM-06.** Pagamento, e-mail e WhatsApp são simulados. Nada é enviado.
+- **RN-DEM-06.** Pagamento e e-mail são simulados. Nada é enviado. (Alterado em 21/12/2026: o WhatsApp saiu da 1.0, RNF-42.)
 - **RN-DEM-07.** Os mocks são carregados só nessa rota.
 - **RN-DEM-08.** A plataforma conta as aberturas da demonstração e os cliques em "Criar minha academia".
 

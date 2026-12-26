@@ -30,9 +30,13 @@ public class PortalFinance {
     public enum Scope { STUDENT, FAMILY }
 
     public record Open(UUID id, UUID studentId, String studentName, String type, String description, String referenceLabel, LocalDate referenceMonth, LocalDate dueOn,
-            String situation, long amountCents, long planCents, long benefitCents, boolean canPay, PortalHome.Ref modality, PortalHome.Ref unit) {}
+            String situation, long amountCents, long planCents, long benefitCents, boolean canPay, PortalHome.Ref modality, PortalHome.Ref unit, Boleto boleto) {}
 
-    public record Receipt(int number, String code) {}
+    /** RN-PAG-07 (issue 1005): boleto gerado e ainda não vencido; a cobrança segue em aberto. */
+    public record Boleto(LocalDate dueOn, String url) {}
+
+    /** O recibo vigente do pagamento (issue 104): {@code suffix} vazio no original, A, B, ... depois de cada estorno parcial. */
+    public record Receipt(int number, String code, String suffix) {}
 
     public record History(UUID id, String referenceLabel, LocalDate dueOn, long amountCents, String status, OffsetDateTime paidAt, String method, Receipt receipt) {}
 
@@ -47,10 +51,15 @@ public class PortalFinance {
     private static final String FINAL = "c.status in ('PAID', 'REFUNDED', 'CANCELED', 'RENEGOTIATED')";
 
     /** Igual à referência do recibo (receipt_pdf_data): mensalidade "Modalidade · mês/ano"; senão a descrição. Alias {@code c} e {@code md}. */
-    private static final String REFERENCE = "(case when c.type = 'MONTHLY' and c.reference_month is not null then md.name || ' · ' || (array['jan','fev','mar','abr','mai','jun',"
+    public static final String REFERENCE = "(case when c.type = 'MONTHLY' and c.reference_month is not null then md.name || ' · ' || (array['jan','fev','mar','abr','mai','jun',"
             + "'jul','ago','set','out','nov','dez'])[extract(month from c.reference_month)::int] || '/' || extract(year from c.reference_month)::int "
             + "else coalesce(c.description, '') end)";
-    private static final String JOIN = " left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "
+    /** O boleto a vencer da cobrança {@code c}, na unidade {@code u}, como {@code b(due_on, url)}; parâmetro {@code :now}. */
+    public static final String BOLETO_JOIN = " left join lateral (select pp.boleto_due_on as due_on, pp.boleto_url as url from payment_attempt_charge pc "
+            + "join provider_payment pp on pp.organization_id = pc.organization_id and pp.reference = pc.attempt_id where pc.organization_id = c.organization_id "
+            + "and pc.charge_id = c.id and pp.status = 'PENDING' and pp.boleto_due_on >= (cast(:now as timestamptz) at time zone u.timezone)::date "
+            + "order by pp.boleto_due_on desc, pp.provider_payment_id limit 1) b on true ";
+    public static final String JOIN = " left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id "
             + "left join modality md on md.id = em.modality_id ";
 
     private final JdbcClient jdbc;
@@ -107,27 +116,28 @@ public class PortalFinance {
     // R1: vencidas primeiro, depois por vencimento; a composição é a guardada na cobrança.
     private List<Open> open(UUID org, List<UUID> students, OffsetDateTime now) {
         return jdbc.sql("select c.id, c.student_id, s.name, c.type, c.description, " + REFERENCE + ", c.reference_month, c.due_on, " + PortalHome.SITUATION
-                + ", c.amount_cents, c.plan_cents, c.benefit_cents, md.id, md.name, u.id, u.name "
+                + ", c.amount_cents, c.plan_cents, c.benefit_cents, md.id, md.name, u.id, u.name, b.due_on, b.url "
                 + "from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
-                + "join student s on s.organization_id = c.organization_id and s.id = c.student_id" + JOIN
+                + "join student s on s.organization_id = c.organization_id and s.id = c.student_id" + JOIN + BOLETO_JOIN
                 + "where c.organization_id = :org and c.student_id in (:ids) and c.status in ('OPEN', 'IN_REVIEW')")
                 .param("org", org).param("ids", students).param("now", now)
                 .query((rs, n) -> new Open(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                         rs.getObject(7, LocalDate.class), rs.getObject(8, LocalDate.class), rs.getString(9), rs.getLong(10), rs.getLong(11), rs.getLong(12),
-                        !"IN_REVIEW".equals(rs.getString(9)), ref(rs.getObject(13, UUID.class), rs.getString(14)), ref(rs.getObject(15, UUID.class), rs.getString(16))))
+                        !"IN_REVIEW".equals(rs.getString(9)), ref(rs.getObject(13, UUID.class), rs.getString(14)), ref(rs.getObject(15, UUID.class), rs.getString(16)),
+                        rs.getObject(17) == null ? null : new Boleto(rs.getObject(17, LocalDate.class), rs.getString(18))))
                 .list().stream().sorted(Comparator.comparing((Open c) -> !c.situation().equals("OVERDUE")).thenComparing(Open::dueOn).thenComparing(Open::id)).toList();
     }
 
     // D1: só situações finais, para a cobrança nunca aparecer nas duas listas. Meio e data vêm do pagamento (o confirmado primeiro); recibo só da paga.
     private List<History> history(UUID org, UUID student, int year) {
-        return jdbc.sql("select c.id, " + REFERENCE + ", c.due_on, c.amount_cents, c.status, p.paid_at, p.method, r.number, r.code from charge c" + JOIN
+        return jdbc.sql("select c.id, " + REFERENCE + ", c.due_on, c.amount_cents, c.status, p.paid_at, p.method, r.number, r.code, r.suffix from charge c" + JOIN
                 + "left join lateral (select x.id, x.paid_at, x.method from payment x where x.organization_id = c.organization_id and x.charge_id = c.id "
                 + "order by (x.status = 'CONFIRMED') desc, x.paid_at desc limit 1) p on c.status in ('PAID', 'REFUNDED') "
-                + "left join receipt r on r.organization_id = c.organization_id and r.payment_id = p.id and c.status = 'PAID' "
+                + "left join payment_latest_receipt r on r.organization_id = c.organization_id and r.payment_id = p.id and c.status = 'PAID' "
                 + "where c.organization_id = :org and c.student_id = :sid and " + FINAL + " and extract(year from c.due_on) = :year order by c.due_on desc, c.id")
                 .param("org", org).param("sid", student).param("year", year)
                 .query((rs, n) -> new History(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, LocalDate.class), rs.getLong(4), rs.getString(5),
-                        rs.getObject(6, OffsetDateTime.class), rs.getString(7), rs.getString(9) == null ? null : new Receipt(rs.getInt(8), rs.getString(9)))).list();
+                        rs.getObject(6, OffsetDateTime.class), rs.getString(7), rs.getString(9) == null ? null : new Receipt(rs.getInt(8), rs.getString(9), rs.getString(10)))).list();
     }
 
     private List<Integer> years(UUID org, UUID student) {

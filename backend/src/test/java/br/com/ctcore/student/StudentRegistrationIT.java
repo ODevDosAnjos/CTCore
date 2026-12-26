@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -12,7 +13,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,19 +25,6 @@ class StudentRegistrationIT extends OrganizationBase {
     static final String CPF = "52998224725";
     static final String OTHER_CPF = "11144477735";
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private ObjectNode adult(Tenant t, String name, String cpf) {
         return json.createObjectNode().put("registeredUnitId", t.unitId().toString()).put("name", name).put("birthDate", "1990-05-20")
@@ -165,8 +152,9 @@ class StudentRegistrationIT extends OrganizationBase {
         JsonNode found = ok(send(HttpMethod.GET, "/lookup?cpf=" + CPF, null, admin(t, other)), 200);
         assertThat(found.get("id").asText()).isEqualTo(id);
         assertThat(found.get("name").asText()).isEqualTo("Aluno Busca");
-        assertThat(found.size()).isEqualTo(4); // id, nome, foto e situação da matrícula (R8)
+        assertThat(found.size()).isEqualTo(5); // id, nome, foto, situação da matrícula (R8) e etapa do rascunho (RN-MAT-24)
         assertThat(found.get("enrollmentStatus").asText()).isEqualTo("NONE");
+        assertThat(found.get("draftStep").isNull()).isTrue();
         assertThat(send(HttpMethod.GET, "/lookup?cpf=" + OTHER_CPF, null, coordinator(t)).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.GET, "/lookup?cpf=" + CPF, null, coordinator(tenant())).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.GET, "/lookup?cpf=123", null, coordinator(t)).getStatus()).isEqualTo(400);
@@ -223,7 +211,8 @@ class StudentRegistrationIT extends OrganizationBase {
         var rows = adminJdbc().queryForList("select entity_id || coalesce(after_data::text, '') from audit_log where organization_id = ? and action = 'student.created'",
                 String.class, t.orgId());
         assertThat(rows).hasSize(1);
-        assertThat(rows.get(0)).contains(id).contains("informado").doesNotContain(CPF).doesNotContain("ficticia.example").doesNotContain("91234")
+        assertThat(rows.get(0)).contains(id);
+        assertThat(withoutRandom(rows.get(0))).contains("informado").doesNotContain(CPF).doesNotContain("ficticia.example").doesNotContain("91234")
                 .doesNotContain("Rua Fictícia").doesNotContain("01001");
     }
 }

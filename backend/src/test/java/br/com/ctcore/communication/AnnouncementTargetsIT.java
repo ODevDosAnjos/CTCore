@@ -22,7 +22,7 @@ class AnnouncementTargetsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA1: Coordenador vê tudo e organization; Administrador só a unidade dele; Professor só as duas turmas (titular e auxiliar), sem unidades nem modalidades")
+    @DisplayName("CA1: Coordenador vê tudo e organization; Administrador só a unidade dele; Professor não acessa (403, issue 904)")
     void byProfile() throws Exception {
         Tenant t = tenant();
         UUID second = secondUnit(t);
@@ -41,7 +41,7 @@ class AnnouncementTargetsIT extends AnnouncementBase {
         assertThat(names(coordinator.get("units"))).containsExactly("Segunda", "Unit");
         assertThat(names(coordinator.get("classes"))).containsExactly("A Titular", "B Auxiliar", "C De outro", "E Outra unidade");
         assertThat(coordinator.get("modalities")).hasSize(2);
-        assertThat(coordinator.get("classes").get(0).has("groupLink")).isTrue();
+        assertThat(coordinator.get("classes").get(0).has("groupLink")).isFalse();
 
         JsonNode admin = ok(send(HttpMethod.GET, "/announcements/targets", accountIn(t, Role.ADMINISTRATOR, t.unitId())), 200);
         assertThat(admin.get("organization").asBoolean()).isFalse();
@@ -49,15 +49,11 @@ class AnnouncementTargetsIT extends AnnouncementBase {
         assertThat(names(admin.get("classes"))).containsExactly("A Titular", "B Auxiliar", "C De outro");
         assertThat(admin.get("modalities")).hasSize(1);
 
-        JsonNode professor = ok(send(HttpMethod.GET, "/announcements/targets", teacherAccount), 200);
-        assertThat(professor.get("organization").asBoolean()).isFalse();
-        assertThat(professor.get("units")).isEmpty();
-        assertThat(professor.get("modalities")).isEmpty();
-        assertThat(names(professor.get("classes"))).containsExactly("A Titular", "B Auxiliar");
+        assertThat(send(HttpMethod.GET, "/announcements/targets", teacherAccount).getStatus()).isEqualTo(403);
     }
 
     @Test
-    @DisplayName("CA1: Professor sem a permissão na unidade não vê a turma dela; sem a permissão em nenhuma unidade, 403; Aluno, Responsável e anônimo: 403 e 401")
+    @DisplayName("CA1 (issue 904): Professor recebe 403 com a posição 0 ligada ou não, com uma ou duas unidades; Aluno, Responsável e anônimo: 403 e 401")
     void permissions() throws Exception {
         Tenant t = tenant();
         AccountPrincipal teacherAccount = accountIn(t, Role.TEACHER, t.unitId());
@@ -69,7 +65,7 @@ class AnnouncementTargetsIT extends AnnouncementBase {
         adminJdbc().update("update unit_settings set teacher_permissions = '{true,true,true,true,false}' where unit_id = ?", second);
         AccountPrincipal both = new AccountPrincipal(teacherAccount.accountId(), teacherAccount.sessionId(), teacherAccount.activeLinkId(), t.orgId(), Role.TEACHER,
                 java.util.Set.of(t.unitId(), second));
-        assertThat(ok(send(HttpMethod.GET, "/announcements/targets", both), 200).get("classes")).isEmpty();
+        assertThat(send(HttpMethod.GET, "/announcements/targets", both).getStatus()).isEqualTo(403);
         for (Role role : new Role[] {Role.STUDENT, Role.GUARDIAN}) {
             assertThat(send(HttpMethod.GET, "/announcements/targets", account(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }

@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/public/receipts")
 class PublicReceiptController {
-    record PublicReceipt(String unit, int number, String reference, long amountCents, OffsetDateTime paidAt, String payerInitials) {}
+    /** Issue 104 (D6): {@code suffix} do recibo emitido por estorno parcial, com o valor líquido e a {@code note}; {@code canceled} e {@code canceledAt} quando um estorno o cancelou. */
+    record PublicReceipt(String unit, int number, String suffix, String reference, long amountCents, OffsetDateTime paidAt, String payerInitials, String note,
+            boolean canceled, OffsetDateTime canceledAt) {}
 
     private final JdbcClient jdbc;
     private final ReceiptFiles files;
@@ -30,8 +32,9 @@ class PublicReceiptController {
 
     @GetMapping("/{code}")
     PublicReceipt get(@PathVariable String code) {
-        return jdbc.sql("select unit_name, number, reference, amount_cents, paid_at, payer_initials from public_receipt(:code)").param("code", code)
-                .query((rs, n) -> new PublicReceipt(rs.getString(1), rs.getInt(2), rs.getString(3), rs.getLong(4), rs.getObject(5, OffsetDateTime.class), rs.getString(6)))
+        return jdbc.sql("select unit_name, number, suffix, reference, amount_cents, paid_at, payer_initials, note, canceled_at from public_receipt(:code)").param("code", code)
+                .query((rs, n) -> new PublicReceipt(rs.getString(1), rs.getInt(2), rs.getString(3), rs.getString(4), rs.getLong(5), rs.getObject(6, OffsetDateTime.class),
+                        rs.getString(7), rs.getString(8), rs.getObject(9) != null, rs.getObject(9, OffsetDateTime.class)))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
