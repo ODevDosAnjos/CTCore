@@ -1,7 +1,7 @@
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
 import type { Page, Query } from "@/components/query/QueryPage";
-import type { AnnouncementCreated, AnnouncementDailyLimit, AnnouncementDraft, AnnouncementItem, AnnouncementList, AnnouncementPreview, AnnouncementTargets, AnnouncementTemplates } from "./types";
+import type { AnnouncementCreated, AnnouncementDailyLimit, AnnouncementDraft, AnnouncementEditable, AnnouncementItem, AnnouncementList, AnnouncementPreview, AnnouncementTargets, AnnouncementTemplates } from "./types";
 
 // Ordem da tela ("campo" ou "-campo") -> sort da rota; sem escolha vale o padrão do servidor (mais recente primeiro).
 const sortOf = (ordem: string) => (ordem ? `${ordem.replace(/^-/, "")},${ordem.startsWith("-") ? "desc" : "asc"}` : "date,desc");
@@ -20,6 +20,10 @@ export async function fetchAnnouncements(q: Query): Promise<Page<AnnouncementIte
 
 // RN-COM-06: só o agendado se cancela; o enviado volta 409.
 export const cancelAnnouncement = (id: string) => api<void>(`/announcements/${id}`, { method: "DELETE" });
+
+// Issue 1112 (RN-COM-06): o agendado para editar e a gravação que o substitui inteiro.
+export const fetchAnnouncement = (id: string) => api<AnnouncementEditable>(`/announcements/${id}`);
+export const updateAnnouncement = (id: string, draft: AnnouncementDraft) => api<AnnouncementPreview>(`/announcements/${id}`, { method: "PUT", body: draft });
 
 // RF-COM-02: destinos que o perfil pode escolher, prévia (não grava), criação e imagem (enviada antes, o comunicado guarda só o nome).
 export const fetchTargets = () => api<AnnouncementTargets>("/announcements/targets");

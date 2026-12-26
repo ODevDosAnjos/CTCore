@@ -220,6 +220,7 @@ export const casos: Caso[] = [
   { nome: "comunicados", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "lista" },
   { nome: "comunicados-novo", rota: "/operacao/comunicados/novo?classId=00000000-0000-0000-0000-000000000c91&type=CANCELED_CLASS&date=2026-10-15&time=19:00", perfil: ana, comunicadosCanvas: "novo" },
   { nome: "comunicados-cancelar", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Ações do comunicado" }, { clicar: "Cancelar", papel: "menuitem" }], aguardar: "[role=dialog]" },
+  { nome: "comunicados-editar", rota: "/operacao/comunicados/00000000-0000-0000-0000-000000000a03/editar", perfil: ana }, // issue 1112: editar o agendado da unidade (MSW)
   { nome: "comunicados-limite", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "limite" },
   { nome: "comunicados-celular", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta" },
   { nome: "comunicados-envios", rota: "/operacao/comunicados?aba=envios", perfil: ana }, // issue 925 (RF-COM-04): aba Envios com os e-mails fictícios do MSW

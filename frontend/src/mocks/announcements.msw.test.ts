@@ -21,6 +21,22 @@ const CLASS = "00000000-0000-0000-0000-000000000601";
 const titles = async (query = "") => ((await (await send("GET", `/announcements${query}`)).json()).items as { title: string }[]).map((i) => i.title);
 
 describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
+  it("1112 CA1, CA2: o GET do agendado tem os campos do contrato e os erros da edição; a lista marca editable", async () => {
+    const path = `/announcements/${SCHEDULED_UNIT}`;
+    expect((await send("GET", path)).status).toBe(401);
+    await login("varios@exemplo.com", TEACHER_LINK);
+    expect((await send("GET", path)).status).toBe(403);
+    await login("ana@exemplo.com");
+    const body = await (await send("GET", path)).json();
+    expect(Object.keys(body).sort()).toEqual([...openapi.components.schemas.AnnouncementEditable.required].sort());
+    expect(body).toMatchObject({ targetKind: "UNIT", studentIds: null, sendAt: "2099-01-01T12:00:00Z" });
+    expect((await send("GET", `/announcements/${MISSING}`)).status).toBe(404);
+    expect((await (await send("GET", `/announcements/${SENT_CLASS}`)).json()).code).toBe("ANNOUNCEMENT_ALREADY_SENT");
+    expect((await send("GET", "/announcements/targets")).status).toBe(200);
+    const items = (await (await send("GET", "/announcements")).json()).items as { status: string; editable: boolean }[];
+    expect(items.map((i) => i.editable)).toEqual(items.map((i) => i.status === "SCHEDULED"));
+  });
+
   it("o contrato declara as duas rotas, os esquemas e o código de erro", () => {
     expect(Object.keys(openapi.paths["/announcements"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
     expect(Object.keys(openapi.paths["/announcements/{id}"].delete.responses)).toEqual(expect.arrayContaining(["204", "401", "403", "404", "409"]));

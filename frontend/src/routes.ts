@@ -115,6 +115,8 @@ export const routes: AppRoute[] = [
   sub("requestsOld", "/pedidos", "requests", "STUDENT_MANAGE", { redirect: "/operacao/pedidos" }),
   m("announcements", "/operacao/comunicados", "ANNOUNCEMENTS", "operation", "Megaphone"),
   sub("newAnnouncement", "/operacao/comunicados/novo", "announcements", "ANNOUNCEMENTS"),
+  // Issue 1112 (RN-COM-06): edição do agendado, tela irmã da lista, com trilha.
+  sub("editAnnouncement", "/operacao/comunicados/:id/editar", "announcements", "ANNOUNCEMENTS", { trail: "announcements.edit.title" }),
   sub("announcementsOld", "/comunicados", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados" }),
   sub("newAnnouncementOld", "/comunicados/novo", "announcements", "ANNOUNCEMENTS", { redirect: "/operacao/comunicados/novo" }),
   // Issue 909: Feriados e Recessos saiu do menu; o Recesso é um tipo de Evento da Agenda e os endereços antigos levam a ela.
