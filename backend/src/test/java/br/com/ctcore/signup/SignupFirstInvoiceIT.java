@@ -72,6 +72,21 @@ class SignupFirstInvoiceIT extends SignupBase {
     }
 
     @Test
+    @DisplayName("RF-PNL-07: CA8: versão nova publicada depois de a tela abrir responde 409 e nada é gravado")
+    void staleDocumentVersion() throws Exception {
+        UUID id = confirmedSignup(null);
+        admin.update("insert into platform_document (kind, version, body) values ('TERMS', 2, 'Texto novo dos termos de uso.')");
+        try {
+            var r = pay(id, "k1", payBody());
+            assertThat(r.getResponse().getStatus()).isEqualTo(409);
+            assertThat(read(r).path("code").asText()).isEqualTo("TERMS_VERSION_CONFLICT");
+            assertThat(count("signup_charge") + count("signup_acceptance") + count("organization")).isZero();
+        } finally {
+            admin.update("delete from platform_document where version > 1"); // a versão 1 semeada fica
+        }
+    }
+
+    @Test
     @DisplayName("RF-CAD-03: CA8 (issue 1005): aprovado na página, o aviso cria a organização e a fatura paga; repetir o 'Pagar' não cria de novo")
     void cardApproved() throws Exception {
         UUID id = confirmedSignup(null);

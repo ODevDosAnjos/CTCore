@@ -78,6 +78,8 @@ export const routes: AppRoute[] = [
   { id: "platformCoupons", path: "/plataforma/cupons", area: "platform" },
   { id: "platformPrices", path: "/plataforma/precos", area: "platform" },
   { id: "platformCatalog", path: "/plataforma/catalogo", area: "platform" },
+  // RF-PNL-07: modelos de termos e políticas; só o Dono (o servidor é a barreira).
+  { id: "platformDocuments", path: "/plataforma/modelos", area: "platform" },
   // RF-PNL-13: sugestões das gestões; Dono e Suporte (o servidor é a barreira).
   { id: "platformSuggestions", path: "/plataforma/sugestoes", area: "platform" },
   // RF-PNL-11: equipe da plataforma (só o Dono).

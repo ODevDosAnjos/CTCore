@@ -8,6 +8,7 @@
     "emailPrivacidade": "privacidade@ctcore.com.br"
   },
   "geral": {
+    "versaoDocumento": "Versão {v} · em vigor desde {d}",
     "irParaConteudo": "Ir para o conteúdo",
     "principal": "Principal",
     "paginaInicial": "ctcore, página inicial",
@@ -99,7 +100,7 @@
     "titulo": "Termos de uso · ctcore",
     "descricao": "Termos de uso da plataforma ctcore: o que é o serviço, assinatura, reembolso e cancelamento.",
     "h1": "Termos de uso",
-    "versao": "Versão 1.2 · em vigor desde 01/09/2026",
+    "versao": "Versão 1 · em vigor desde 01/09/2026",
     "secoes": [
       { "titulo": "1. O que é o ctcore", "texto": "Uma plataforma de gestão para academias de artes marciais, com portal para alunos e responsáveis." },
       { "titulo": "2. Assinatura", "texto": "Cobrada todo mês: a base da organização mais uma vaga por Administrador, conforme a página de preços." },
@@ -111,7 +112,7 @@
     "titulo": "Política de privacidade · ctcore",
     "descricao": "Política de privacidade do ctcore: quem trata os dados, o que não guardamos e como pedir cópia ou exclusão.",
     "h1": "Política de privacidade",
-    "versao": "Versão 1.2 · em vigor desde 01/09/2026",
+    "versao": "Versão 1 · em vigor desde 01/09/2026",
     "secoes": [
       { "titulo": "Quem trata os dados", "texto": "Cada academia é a controladora dos dados dos seus alunos. O ctcore trata os dados em nome dela, conforme contrato." },
       { "titulo": "O que não guardamos", "texto": "Dados de saúde. Existe só o contato de emergência." },

@@ -86,6 +86,9 @@ class AccountDataExportIT extends AuthBase {
         admin.update("insert into teacher (id, organization_id, name, name_key, account_id, directory_consent, consent_declared_by_management) "
                 + "values (?, ?, 'Professor Ficha', ?, ?, true, true)", UUID.randomUUID(), ended, tag, id);
 
+        admin.update("insert into platform_document_acceptance (organization_id, account_id, kind, version, accepted_at, ip) "
+                + "values (?, ?, 'TERMS', 2, '2025-05-06T10:00:00Z', ?)", active, id, ipPrefix + ".203");
+
         attempt(email, ipPrefix + ".77", "2026-07-01T10:00:00Z", "WRONG_PASSWORD");
         attempt(email, "2001:db8:abcd:12::" + ipPrefix.substring(ipPrefix.lastIndexOf('.') + 1), "2026-07-02T10:00:00Z", "SUCCESS");
         admin.update("insert into account_session (account_id, token_hash, device, ip, created_at, last_used_at, expires_at, ended_at, ended_reason) "
@@ -159,8 +162,9 @@ class AccountDataExportIT extends AuthBase {
                             tuple("Academia Encerrada", "GUARDIAN", "ENDED", "2025-02-01", "2025-12-01", "[\"Unidade Antiga\"]"));
 
             JsonNode consents = f.path("consents");
-            assertThat(list(consents.path("termAcceptances"))).hasSize(1).first().satisfies(t -> assertThat(t.toString()).isEqualTo(
-                    "{\"organization\":\"Academia Encerrada\",\"kind\":\"IMAGE_USE\",\"event\":\"REVOKED\",\"version\":3,\"at\":\"2025-03-04T10:00:00Z\"}"));
+            assertThat(list(consents.path("termAcceptances"))).extracting(JsonNode::toString).containsExactly(
+                    "{\"organization\":\"Academia Encerrada\",\"kind\":\"IMAGE_USE\",\"event\":\"REVOKED\",\"version\":3,\"at\":\"2025-03-04T10:00:00Z\"}",
+                    "{\"organization\":\"Academia Ativa\",\"kind\":\"TERMS\",\"event\":\"ACCEPTED\",\"version\":2,\"at\":\"2025-05-06T10:00:00Z\"}");
             assertThat(list(consents.path("modalityConfirmations"))).hasSize(1).first().satisfies(m -> assertThat(m.toString())
                     .isEqualTo("{\"organization\":\"Academia Encerrada\",\"at\":\"2025-04-05T10:00:00Z\"}"));
             assertThat(consents.path("emailPreferences").toString())

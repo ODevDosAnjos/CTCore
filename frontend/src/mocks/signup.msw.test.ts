@@ -87,6 +87,7 @@ describe("Confirmação do e-mail x OpenAPI (RF-CAD-02)", () => {
 describe("Primeira fatura e pagamento x OpenAPI (RF-CAD-03)", () => {
   const id = "00000000-0000-0000-0000-0000000005b1";
   const accepted = { TERMS: true, DPA: true, PRIVACY: true };
+  const versions = { TERMS: 1, DPA: 1, PRIVACY: 1 };
   const pay = (body: unknown, key: string | null = "k1", signup = id) =>
     fetch(`/api/v1/public/signup/${signup}/payment`, { method: "POST", headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(body) });
   beforeEach(() => resetFirstInvoiceMock());
@@ -111,18 +112,18 @@ describe("Primeira fatura e pagamento x OpenAPI (RF-CAD-03)", () => {
     expect(bad.status).toBe(400);
     const fields = (await bad.json()).fields.map((f: { field: string }) => f.field);
     expect(fields).toEqual(expect.arrayContaining(["Idempotency-Key", "accepted.DPA", "accepted.PRIVACY"]));
-    const started = await (await pay({ accepted })).json();
+    const started = await (await pay({ accepted, versions })).json();
     expect(started).toEqual({ status: "PENDING", checkoutUrl: "/simulador/pagamento/demo" });
     for (const k of openapi.components.schemas.SignupPaymentResult.required) expect(started).toHaveProperty(k);
     const act = (action: string) => fetch("/api/v1/simulator/checkouts/demo/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
     const read = async () => (await (await send("GET", `/public/signup/${id}/first-invoice`)).json()) as { state: string; result: string | null; boleto: unknown };
     await act("REFUSE");
     expect(await read()).toMatchObject({ state: "AWAITING", result: "NOT_COMPLETED" });
-    await pay({ accepted });
+    await pay({ accepted, versions });
     await act("BOLETO");
     expect((await read()).boleto).toMatchObject({ dueOn: "2026-12-11" });
     await act("APPROVE");
     expect(await read()).toMatchObject({ state: "ACTIVE", result: "PAID" });
-    expect(await (await pay({ accepted })).json()).toMatchObject({ status: "PAID" });
+    expect(await (await pay({ accepted, versions })).json()).toMatchObject({ status: "PAID" });
   });
 });

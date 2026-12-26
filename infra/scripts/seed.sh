@@ -45,7 +45,7 @@ create temp table _forced on commit drop as
   select relname::text as t from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relforcerowsecurity;
 do $$ declare r record; begin
   for r in select t from _forced loop execute format('alter table public.%I no force row level security', r.t); end loop;
-  for r in select tablename from pg_tables where schemaname = 'public' and tablename not in ('flyway_schema_history', 'ctcore_seed_state') loop
+  for r in select tablename from pg_tables where schemaname = 'public' and tablename not in ('flyway_schema_history', 'ctcore_seed_state', 'platform_document') loop
     execute format('truncate table public.%I restart identity cascade', r.tablename);
   end loop;
 end $$;

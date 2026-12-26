@@ -972,6 +972,75 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /platform/documents:
+    get:
+      summary: Modelos de termos, políticas e e-mails, com a versão atual (RF-PNL-07).
+      description: "Só o Dono. `publishedAt` nulo é o texto inicial da plataforma."
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Modelos., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/PlatformDocumentSummary' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /platform/documents/{kind}:
+    get:
+      summary: Texto atual de um modelo (RF-PNL-07).
+      description: "Só o Dono. `fields` são os campos `{…}` aceitos; vazio nos documentos."
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Modelo., content: { application/json: { schema: { $ref: '#/components/schemas/PlatformDocument' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /platform/documents/{kind}/versions:
+    post:
+      summary: Publica uma versão nova de um modelo (RF-PNL-07).
+      description: "Só o Dono. Versão imutável. Texto igual ao atual, fora dos limites (documentos 20 a 50.000; matrícula e imagem 20 a 20.000, sem chaves; e-mails com assunto de 1 a 150 e corpo até 2.000, só com os campos do modelo): 400 no campo. `baseVersion` diferente da atual ou publicação simultânea: 409 `TERMS_VERSION_CONFLICT`. Grava `platform-document.published`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [body, baseVersion], properties: { subject: { type: string }, body: { type: string }, baseVersion: { type: integer } } } } }
+      responses:
+        '201': { description: Publicada., content: { application/json: { schema: { $ref: '#/components/schemas/PlatformDocument' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /public/documents/{kind}:
+    get:
+      summary: Texto atual dos Termos, do contrato ou da política de privacidade (RF-PNL-07). Rota pública, com CORS liberado.
+      security: []
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [TERMS, DPA, PRIVACY] } }
+      responses:
+        '200': { description: Documento., content: { application/json: { schema: { type: object, properties: { kind: { type: string }, version: { type: integer }, publishedAt: { type: string, format: date-time, nullable: true }, body: { type: string } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /organization/platform-terms:
+    get:
+      summary: Documentos da plataforma que o Coordenador ainda precisa aceitar (RF-PNL-07).
+      description: "Só o Coordenador. Com pendência, as demais rotas da organização respondem 403 `PLATFORM_TERMS_PENDING` a ele."
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Pendências (vazia quando não há)., content: { application/json: { schema: { $ref: '#/components/schemas/PlatformTerms' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Aceita a versão atual dos documentos pendentes (RF-PNL-07).
+      description: "Só o Coordenador. Todos os pendentes precisam vir (400). Versão que não é a atual: 409 `TERMS_VERSION_CONFLICT`, sem gravar nada. Grava conta, versão, data e IP e `platform-document.accepted`."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [accepted], properties: { accepted: { type: object, additionalProperties: { type: integer } } } } } }
+      responses:
+        '200': { description: O que continua pendente., content: { application/json: { schema: { $ref: '#/components/schemas/PlatformTerms' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /platform/prices:
     get:
       summary: Preço da assinatura em vigor e o programado (RF-PNL-06).
@@ -2652,7 +2721,7 @@ paths:
     post:
       summary: Aceita os documentos e paga a primeira fatura do cadastro (RF-CAD-03). Rota pública, sem sessão, com CSRF.
       description: |
-        Exige `Idempotency-Key` (400 sem ela) e os três aceites (`accepted.TERMS`, `accepted.DPA`, `accepted.PRIVACY` verdadeiros); cada aceite grava documento, versão, data, hora e IP.
+        Exige `Idempotency-Key` (400 sem ela) e os três aceites (`accepted.TERMS`, `accepted.DPA`, `accepted.PRIVACY` verdadeiros) com a versão que a tela mostrou de cada um (`versions`); cada aceite grava documento, versão, data, hora e IP.
         O valor é sempre o do servidor e o meio é escolhido na página do provedor (RN-PAG-08). `PENDING`: nada foi criado; o `checkoutUrl` leva à página. Um link válido de 15 minutos
         com o mesmo valor é reaproveitado; se o valor mudou, o antigo é cancelado (RN-PAG-06). `PAID`: a organização, a unidade, o vínculo de Coordenador e a assinatura Ativa
         com a primeira fatura quitada nasceram (RN-CAD-04), o que acontece na hora quando o total é zero. `REFUSED`: a chave é de uma tentativa encerrada; use outra.
@@ -2670,7 +2739,7 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/SignupPaymentResult' } } }
         '400': { description: "Aceite ou chave faltando (VALIDATION_ERROR, `fields` traz o campo). Nada é cobrado nem criado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: "E-mail não confirmado (SIGNUP_EMAIL_PENDING).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "E-mail não confirmado (SIGNUP_EMAIL_PENDING) ou versão de documento que já mudou (TERMS_VERSION_CONFLICT, nada é gravado).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Limite por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '503': { description: "Porta de pagamento desligada (PAYMENT_UNAVAILABLE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /public/signup/email/confirm:
@@ -6992,7 +7061,7 @@ components:
                 required: [organization, kind, event, version, at]
                 properties:
                   organization: { type: string }
-                  kind: { type: string, enum: [ENROLLMENT, IMAGE_USE] }
+                  kind: { type: string, enum: [ENROLLMENT, IMAGE_USE, TERMS, DPA] }
                   event: { type: string, enum: [ACCEPTED, REVOKED] }
                   version: { type: integer }
                   at: { type: string, format: date-time }
@@ -7135,6 +7204,7 @@ components:
             - AGE_RANGE_NAME_TAKEN
             - TERMS_VERSION_CONFLICT
             - TERM_PENDING
+            - PLATFORM_TERMS_PENDING
             - CHARGE_NOT_PAYABLE
             - PROOF_NOT_PENDING
             - PIX_KEY_MISSING
@@ -8017,10 +8087,38 @@ components:
             properties:
               kind: { type: string, enum: [TERMS, DPA, PRIVACY] }
               version: { type: integer }
+    PlatformDocumentSummary:
+      type: object
+      required: [kind, version, publishedAt]
+      properties:
+        kind: { type: string }
+        version: { type: integer }
+        publishedAt: { type: string, format: date-time, nullable: true }
+    PlatformDocument:
+      type: object
+      required: [kind, version, publishedAt, subject, body, fields]
+      properties:
+        kind: { type: string }
+        version: { type: integer }
+        publishedAt: { type: string, format: date-time, nullable: true }
+        subject: { type: string, nullable: true }
+        body: { type: string }
+        fields: { type: array, items: { type: string } }
+    PlatformTerms:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { type: object, required: [kind, version, body], properties: { kind: { type: string, enum: [TERMS, DPA] }, version: { type: integer }, body: { type: string } } }
     SignupPaymentRequest:
       type: object
-      required: [accepted]
+      required: [accepted, versions]
       properties:
+        versions:
+          type: object
+          required: [TERMS, DPA, PRIVACY]
+          properties: { TERMS: { type: integer }, DPA: { type: integer }, PRIVACY: { type: integer } }
         accepted:
           type: object
           required: [TERMS, DPA, PRIVACY]

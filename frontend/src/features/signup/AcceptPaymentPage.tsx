@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { DocumentTextDialog } from "@/components/DocumentTextDialog";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { ErrorState, LinkExpiredState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
@@ -12,6 +13,7 @@ import { Line } from "@/features/subscription/SummaryTab";
 import { ApiError } from "@/lib/api";
 import { goToCheckout } from "@/lib/checkout";
 import { formatCurrency } from "@/lib/format";
+import { useApiQuery } from "@/lib/useApiQuery";
 import { payFirstInvoice, useFirstInvoice, type FirstInvoice } from "./useSignup";
 import { ActionError } from "@/components/errors/ActionError";
 
@@ -106,6 +108,7 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReactNode>();
   const value = formatCurrency(data.totalCents);
+  const [reading, setReading] = useState<Kind | null>(null);
 
   async function pay(e: FormEvent) {
     e.preventDefault();
@@ -113,7 +116,8 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
     setBusy(true);
     setError(undefined);
     try {
-      const res = await payFirstInvoice(signupId, { accepted }, key);
+      const versions = Object.fromEntries(data.documents.map((d) => [d.kind, d.version])) as Record<Kind, number>;
+      const res = await payFirstInvoice(signupId, { accepted, versions }, key);
       if (res.status === "PAID") onPaid();
       else if (res.status === "PENDING" && res.checkoutUrl) goToCheckout(res.checkoutUrl, navigate);
       else {
@@ -124,6 +128,13 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
       }
     } catch (err) {
       setKey(crypto.randomUUID());
+      // RF-PNL-07: saiu versão nova depois de a tela abrir; recarrega os documentos e pede o aceite de novo.
+      if (err instanceof ApiError && err.code === "TERMS_VERSION_CONFLICT") {
+        setError(t("signup.payment.documentsChanged"));
+        setAccepted({ TERMS: false, DPA: false, PRIVACY: false });
+        await onRefresh();
+        return;
+      }
       setError(err instanceof ApiError && err.code === "PAYMENT_UNAVAILABLE" ? t("signup.payment.unavailable") : <ActionError plain error={err} />);
     } finally {
       setBusy(false);
@@ -151,7 +162,12 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 text-sm font-medium">{t("signup.payment.accept")}</legend>
           {KINDS.map((k) => (
-            <Checkbox key={k} label={t(`signup.payment.documents.${k}`)} checked={accepted[k]} onChange={(e) => setAccepted((a) => ({ ...a, [k]: e.target.checked }))} />
+            <div key={k} className="flex items-center justify-between gap-2">
+              <Checkbox label={t(`signup.payment.documents.${k}`)} checked={accepted[k]} onChange={(e) => setAccepted((a) => ({ ...a, [k]: e.target.checked }))} />
+              <Button type="button" variant="ghost" size="sm" aria-label={t(`documentText.readName.${k}`)} onClick={() => setReading(k)}>
+                {t("documentText.read")}
+              </Button>
+            </div>
           ))}
         </fieldset>
         {error && <Banner tone="danger">{error}</Banner>}
@@ -163,6 +179,14 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
           {free ? t("signup.payment.activate") : t("signup.payment.pay", { value })}
         </Button>
       </div>
+      {reading && <PublicDocumentDialog kind={reading} version={data.documents.find((d) => d.kind === reading)!.version} onClose={() => setReading(null)} />}
     </AuthShell>
   );
+}
+
+// A versão entra na chave da consulta: depois de um 409 o texto novo é buscado de novo.
+function PublicDocumentDialog({ kind, version, onClose }: { kind: Kind; version: number; onClose: () => void }) {
+  const { t } = useTranslation();
+  const q = useApiQuery<{ body: string }>(`/public/documents/${kind}?version=${version}`);
+  return <DocumentTextDialog title={t(`documentText.names.${kind}`)} body={q.data?.body} failed={q.status === "error" || q.status === "notFound"} onRetry={q.reload} onClose={onClose} />;
 }
