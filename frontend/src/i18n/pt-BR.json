@@ -211,6 +211,7 @@
         "PRIVACY": "Li e aceito a política de privacidade"
       },
       "acceptMissing": "Marque os três aceites para continuar.",
+      "documentsChanged": "Os documentos ganharam uma versão nova. Leia e marque os aceites de novo.",
       "activate": "Ativar Minha Academia",
       "freeText": "Sua primeira fatura está zerada pelo cupom. Aceite os documentos para ativar a academia, sem pagamento.",
       "unavailable": "O pagamento está indisponível agora. Nada foi cobrado. Tente de novo em alguns minutos.",
@@ -3565,7 +3566,58 @@
       "coupons": "Cupons",
       "prices": "Preços",
       "catalog": "Catálogo",
+      "documents": "Modelos",
       "team": "Equipe"
+    },
+    "documents": {
+      "title": "Plataforma › Modelos",
+      "emails": "Textos padrão dos e-mails",
+      "columns": {
+        "name": "Documento",
+        "version": "Versão",
+        "published": "Publicada",
+        "reaccept": "Novo Aceite"
+      },
+      "names": {
+        "TERMS": "Termos de uso",
+        "DPA": "Contrato de tratamento de dados",
+        "PRIVACY": "Política de privacidade",
+        "ENROLLMENT": "Termo de matrícula",
+        "IMAGE_USE": "Termo de uso de imagem",
+        "WELCOME": "Boas-vindas",
+        "ANNOUNCEMENT_CANCELED_CLASS": "Aula cancelada",
+        "ANNOUNCEMENT_TEACHER_CHANGE": "Troca de professor",
+        "ANNOUNCEMENT_SCHEDULE_CHANGE": "Mudança de horário",
+        "ANNOUNCEMENT_NO_CLASS_DAY": "Recesso",
+        "ANNOUNCEMENT_GENERAL": "Aviso geral"
+      },
+      "initial": "Texto inicial",
+      "reaccept": {
+        "coordinators": "Coordenadores no próximo login",
+        "none": "Não pede",
+        "organization": "Cada organização decide"
+      },
+      "edit": "Editar",
+      "editName": "Editar {{name}}",
+      "editTitle": "Editar {{name}}",
+      "versionHint": "Publicar cria a versão {{version}}. A versão anterior fica guardada.",
+      "subject": "Assunto",
+      "body": "Texto",
+      "fields": "Campos automáticos: {{fields}}",
+      "format": "Separe os blocos com uma linha em branco. Um bloco que começa com “## ” vira título de seção.",
+      "cancel": "Cancelar",
+      "publish": "Publicar Nova Versão",
+      "published": "Nova versão publicada.",
+      "errors": {
+        "generic": "Não foi possível publicar. Nada foi salvo.",
+        "forbidden": "Só o Dono publica modelos.",
+        "notFound": "Este modelo não existe.",
+        "conflict": "Outra pessoa publicou uma versão deste modelo agora há pouco. Feche a janela e abra de novo. Nada foi salvo.",
+        "subject": "Informe um assunto de até 150 caracteres, só com os campos automáticos deste modelo.",
+        "body": "Confira o texto: respeite o tamanho e use só os campos permitidos (matrícula e imagem não aceitam chaves).",
+        "same": "O texto é igual ao atual.",
+        "baseVersion": "Feche a janela e abra de novo."
+      }
     },
     "catalog": {
       "title": "Plataforma › Catálogo de Modalidades",
@@ -7337,6 +7389,13 @@
         "2": "Atualize a página e publique de novo."
       }
     },
+    "PLATFORM_TERMS_PENDING": {
+      "message": "Há uma versão nova dos documentos da plataforma. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a página para abrir o aceite dos documentos.",
+        "2": "Leia, aceite e tente de novo."
+      }
+    },
     "TERM_PENDING": {
       "message": "Aceite o termo de matrícula para continuar usando o portal.",
       "steps": {
@@ -7650,6 +7709,31 @@
       }
     }
   },
+  "documentText": {
+    "read": "Ler",
+    "loadError": "Não foi possível carregar o documento.",
+    "names": {
+      "TERMS": "Termos de uso",
+      "DPA": "Contrato de tratamento de dados",
+      "PRIVACY": "Política de privacidade"
+    },
+    "readName": {
+      "TERMS": "Ler os Termos de uso",
+      "DPA": "Ler o contrato de tratamento de dados",
+      "PRIVACY": "Ler a política de privacidade"
+    }
+  },
+  "platformTerms": {
+    "title": "Novo Aceite",
+    "intro": "Os documentos da plataforma mudaram. Leia e aceite para continuar usando o sistema.",
+    "accept": {
+      "TERMS": "Li e aceito os Termos de uso (versão {{version}})",
+      "DPA": "Li e aceito o contrato de tratamento de dados (versão {{version}})"
+    },
+    "conflict": "Saiu uma versão nova agora há pouco. Leia e marque de novo.",
+    "leave": "Sair",
+    "submit": "Aceitar e Continuar"
+  },
   "audit": {
     "columns": {
       "date": "Data",
@@ -7819,6 +7903,7 @@
       "plan_deactivated": "Plano Desativado",
       "plan_repriced": "Preço do Plano Alterado",
       "plan_updated": "Plano Alterado",
+      "platform-document_accepted": "Documento da Plataforma Aceito",
       "platform_notice_created": "Aviso da Plataforma Criado",
       "platform_notice_ended": "Aviso da Plataforma Encerrado",
       "platform_notice_updated": "Aviso da Plataforma Alterado",

@@ -38,7 +38,7 @@ public class OrganizationScopeFilter extends OncePerRequestFilter {
         // O aviso do provedor de pagamento é sem sessão (RN-PAG-10): quem chega com uma sessão é tratado como sem ela.
         // /client-errors (RNF-61) vale para qualquer conta, com ou sem vínculo, e não toca dado de organização.
         // /portal/account-deletion (#118) também é da conta: ela abre o escopo de cada organização ligada, na mesma transação.
-        if (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/portal/account-deletion") || path.equals("/api/v1/permissions") || path.equals("/api/v1/client-errors") || path.startsWith("/api/v1/platform/") || path.equals("/api/v1/webhooks/payments") || path.startsWith("/api/v1/simulator/")) {
+        if (path.startsWith("/api/v1/auth/") || path.equals("/api/v1/portal/account-deletion") || path.equals("/api/v1/permissions") || path.equals("/api/v1/client-errors") || path.startsWith("/api/v1/public/documents/") || path.startsWith("/api/v1/platform/") || path.equals("/api/v1/webhooks/payments") || path.startsWith("/api/v1/simulator/")) {
             chain.doFilter(request, response);
             return;
         }

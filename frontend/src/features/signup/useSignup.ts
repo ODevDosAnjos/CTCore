@@ -121,7 +121,7 @@ export interface PaymentResult {
   checkoutUrl: string | null;
 }
 
-export type PaymentBody = { accepted: Record<"TERMS" | "DPA" | "PRIVACY", boolean> };
+export type PaymentBody = { accepted: Record<"TERMS" | "DPA" | "PRIVACY", boolean>; versions: Record<"TERMS" | "DPA" | "PRIVACY", number> };
 
 export const payFirstInvoice = (signupId: string, body: PaymentBody, key: string) =>
   api<PaymentResult>(`/public/signup/${signupId}/payment`, { method: "POST", body, headers: { "Idempotency-Key": key } });

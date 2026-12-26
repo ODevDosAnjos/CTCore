@@ -83,6 +83,9 @@ import { PlatformHomePage } from "@/features/platform/PlatformHomePage";
 import { PlatformOrganizationsPage } from "@/features/platform/PlatformOrganizationsPage";
 import { PlatformNoticesPage } from "@/features/platform/PlatformNoticesPage";
 import { PlatformCatalogPage } from "@/features/platform/PlatformCatalogPage";
+import { PlatformDocumentsPage } from "@/features/platform/PlatformDocumentsPage";
+import { PlatformTermsPage } from "@/features/auth/PlatformTermsPage";
+import { PLATFORM_TERMS_PATH } from "@/features/auth/RequirePlatformTerms";
 import { PlatformCouponsPage } from "@/features/platform/PlatformCouponsPage";
 import { PlatformPricesPage } from "@/features/platform/PlatformPricesPage";
 import { PlatformOrganizationPage } from "@/features/platform/PlatformOrganizationPage";
@@ -237,6 +240,7 @@ export function App() {
           <Route element={<ToastLayout />}>
           <Route path={TWO_FACTOR_REQUIRED_PATH} element={<TwoFactorRequiredPage />} />
           <Route path="/portal/termo" element={<PortalTermPage />} />
+          <Route path={PLATFORM_TERMS_PATH} element={<PlatformTermsPage />} />
           <Route element={<RoleShell />}>
             <Route path={P("confirmEmail")} element={<ConfirmEmailPage />} />
             <Route path={P("noAccess")} element={<AreaUnavailablePage />} />
@@ -249,6 +253,7 @@ export function App() {
             <Route path={P("platformCoupons")} element={<PlatformRoute><PlatformCouponsPage /></PlatformRoute>} />
             <Route path={P("platformPrices")} element={<PlatformRoute><PlatformPricesPage /></PlatformRoute>} />
             <Route path={P("platformCatalog")} element={<PlatformRoute><PlatformCatalogPage /></PlatformRoute>} />
+            <Route path={P("platformDocuments")} element={<PlatformRoute><PlatformDocumentsPage /></PlatformRoute>} />
             <Route path={P("platformSuggestions")} element={<PlatformRoute><PlatformSuggestionsPage /></PlatformRoute>} />
             <Route path={P("platformTeam")} element={<PlatformRoute><PlatformTeamPage /></PlatformRoute>} />
             <Route path={P("account")} element={<AccountPage />} />
