@@ -189,9 +189,9 @@ public class Plans {
         });
     }
 
-    /** RN-PLA-04: alunos com modalidade ativa no plano. */
-    int studentsAffected(UUID planId) {
-        return repricing.students(planId);
+    /** RN-PLA-04: alunos que o valor novo atinge, os que estarão no plano na próxima mensalidade. */
+    List<UUID> nextStudents(UUID org, UUID planId) {
+        return repricing.nextStudents(org, planId);
     }
 
     Repricing.Counts chargeCounts(UUID unitId, UUID planId) {

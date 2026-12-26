@@ -383,4 +383,21 @@ class RepricingIT extends OrganizationBase {
         });
         assertThat(adminJdbc().queryForObject("select count(*) from charge where type = 'READJUSTMENT_DIFF'", Integer.class)).isZero();
     }
+
+    @Test
+    @DisplayName("#1174 CA9: 3 alunos no plano, um deles de saída, e 2 de outro plano com troca pendente para ele: 4 afetados; quem usa o plano continua 3 e o resumo soma os 5")
+    void affectedAreTheNextStudents() throws Exception {
+        var s = setup();
+        UUID leaving = BillingFixtures.otherPlan(adminJdbc(), s.t().orgId(), s.t().unitId(), s.rows()[0], 30000);
+        adminJdbc().update("update enrollment_modality set next_plan_id = ? where id = ?", leaving, s.rows()[0]);
+        for (int i = 0; i < 2; i++) {
+            UUID entering = BillingFixtures.modality(adminJdbc(), s.t().orgId(), s.t().unitId(), BillingFixtures.student(adminJdbc(), s.t().orgId(), s.t().unitId(), "Entra", "1990-01-01"), 10, 9000);
+            adminJdbc().update("update enrollment_modality set next_plan_id = ? where id = ?", s.plan(), entering);
+        }
+
+        assertThat(json(call(s, "GET", "/" + s.plan() + "/value-impact?valueCents=25000", null)).get("studentsAffected").asInt()).isEqualTo(4);
+        assertThat(json(call(s, "GET", "", null)).get("items")).filteredOn(p -> p.get("id").asText().equals(s.plan().toString())).singleElement()
+                .satisfies(p -> assertThat(p.get("studentsUsing").asInt()).isEqualTo(3));
+        assertThat(json(call(s, "GET", "/summary", null)).get("plans").get("studentsUsing").asInt()).isEqualTo(5);
+    }
 }

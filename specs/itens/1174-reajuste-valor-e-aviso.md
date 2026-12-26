@@ -356,7 +356,7 @@ Em cada etapa: teste primeiro, ver falhar, corrigir. `IT=` abaixo é o valor de 
   - CA4: ampliar `MonthlyGenerationIT.benefitComposition`, `FirstChargesIT.monthlyFeeAndSecond` e `BillingSchemaIT.checks`.
   - CA16: `billing/ChargeBenefitMigrationIT`, no molde de `payment/CheckoutMigrationIT` (esquema à parte, `target` anterior, dono sem `BYPASSRLS`, `target` novo). Para não montar toda a cadeia de matrícula, inserir com `set session_replication_role = replica` na mesma execução.
 - [x] T3 (etapa 3, COB-03): cancelamento da zerada e auditoria — cobre CA6 a CA8 — prova: `IT=RepricingIT,ChargeCancelIT,PlanWriteIT`.
-- [ ] T4 (etapa 4, COB-09 e COB-10): `nextStudents`, `impact`, `notifyRate` e textos — cobre CA9 a CA15 — prova: `IT=PlanRateNoticeIT,RepricingIT,PlanWriteIT,PlanListIT,PlanSummaryIT,EmailRegistryIT`.
+- [x] T4 (etapa 4, COB-09 e COB-10): `nextStudents`, `impact`, `notifyRate` e textos — cobre CA9 a CA15 — prova: `IT=PlanRateNoticeIT,RepricingIT,PlanWriteIT,PlanListIT,PlanSummaryIT,EmailRegistryIT`.
   - Ler o texto do e-mail pelo `Outbox`, como `ChargeNoticeIT.payLink`. O formato de moeda usa espaço não separável depois de "R$": trocar `\u00a0` por espaço antes de comparar.
   - `PlanRateNoticeIT` não tem relógio fixo: nas cobranças, usar o vencimento `BillingFixtures.FAR_DUE` (10/01/2100).
 - [ ] T5 (etapa 5): textos do OpenAPI (4.9) — cobre CA17 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`.
@@ -395,3 +395,10 @@ Aprovação do plano (coordenação do épico, 26/12/2026), que vale sobre as al
   - Prova: `IT=RepricingIT,ChargeCancelIT,PlanWriteIT` → 29/29.
   - `RepricingIT.allOrNothing` (CA27) ganhou uma mensalidade que o reajuste zera: a falha no meio do lote desfaz também o cancelamento e a auditoria dele.
   - Correção na 4.4: o plano dizia que `charge.canceled` traz o valor anterior. O teste do CA6 mostrou que não: a auditoria só guarda os campos que mudaram (`AuditSanitizer.diff`), então ficam a situação, o motivo e quem cancelou. O valor de antes fica na própria cobrança (`amount_cents`), e a gaveta o mostra. O sanitizador não muda.
+- T4 — arquivos: `billing/Repricing.nextStudents`, `plan/Plans.nextStudents` (no lugar de `studentsAffected`), `plan/PlanWrite` (`update`, `impact`, `notifyRate`, `rateText`), `messages.properties`; testes em `RepricingIT` e `PlanRateNoticeIT`.
+  - Falhou antes, pelo motivo certo: o impacto dava 3 (esperado 4); quem entrava no plano não era avisado e quem saía era; quem paga por dois menores recebia dois e-mails iguais, e mais um no mesmo endereço em maiúsculas; nenhum e-mail falava da mensalidade ajustada ou cancelada. No CA15, a falha simulada em `sendText` não acontecia, porque o envio era por `send`.
+  - Prova: `IT=PlanRateNoticeIT,RepricingIT,PlanWriteIT,PlanListIT,PlanSummaryIT,EmailRegistryIT` → 48/48.
+  - CA9: `studentsUsing` do plano continua 3. O do resumo soma todos os planos da organização e dá 5 no cenário (os 3 do plano e os 2 que ainda estão nos outros); o cálculo dele não mudou.
+  - As linhas do e-mail saem em ordem de vencimento e, no mesmo dia, de nome do aluno (o plano não dizia a ordem).
+  - `failureLogsOnlyClass`: a falha simulada passou para `sendText`, como previsto na 4.11, e só no endereço de um aluno. Assim o teste prova também que o reajuste fica e que os outros avisos saem.
+  - Além dos critérios, `unchangedAmountHasNoLine` prova a linha dos 99% da 4.3: a composição muda, o valor não, e o e-mail não fala dela.

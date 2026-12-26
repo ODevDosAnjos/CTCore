@@ -56,6 +56,12 @@ public class Repricing {
                 .query(Integer.class).single();
     }
 
+    /** RN-PLA-04: alunos com modalidade ativa que estarão neste plano na próxima mensalidade; a troca pendente (RN-MAT-15) vale no lugar do plano de hoje. */
+    public List<UUID> nextStudents(UUID org, UUID planId) {
+        return jdbc.sql("select distinct student_id from enrollment_modality where organization_id = :org and coalesce(next_plan_id, plan_id) = :plan and status = 'ACTIVE'")
+                .param("org", org).param("plan", planId).query(UUID.class).list();
+    }
+
     public Counts counts(UUID unit, UUID planId) {
         LocalDate today = today(unit);
         return jdbc.sql("select count(*) filter (where status = 'OPEN' and due_on >= :today), "

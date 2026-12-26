@@ -15,14 +15,23 @@ import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.student.PayerEmail;
 import br.com.ctcore.modality.Modalities;
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Stream;
+import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -37,6 +46,9 @@ import org.springframework.stereotype.Service;
 public class PlanWrite {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PlanWrite.class);
     private static final long MAX_CENTS = 99_999_999L;
+    private static final Locale PT_BR = Locale.of("pt", "BR");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
 
     public record Input(UUID unitId, UUID modalityId, UUID ageRangeId, BigDecimal valueCents, Integer weeklyFrequency, Boolean validOtherUnits,
             String unpaidCharges, Boolean paidFutureDifference) {}
@@ -61,11 +73,13 @@ public class PlanWrite {
     private final Clock clock;
     private final PayerEmail payers;
     private final EmailService email;
+    private final MessageSource messages;
 
     public PlanWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Plans plans, AuditService audit, Clock clock,
-            PayerEmail payers, EmailService email) {
+            PayerEmail payers, EmailService email, MessageSource messages) {
         this.payers = payers;
         this.email = email;
+        this.messages = messages;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.plans = plans;
@@ -146,7 +160,8 @@ public class PlanWrite {
     public Plans.Row update(AccountPrincipal who, UUID id, Input input, String ip) {
         plans.requireAccess(who);
         Clean c = clean(input);
-        List<UUID> affected = new java.util.ArrayList<>();
+        Set<UUID> affected = new LinkedHashSet<>();
+        List<Repricing.Change> changed = new ArrayList<>();
         Plans.Row row = transactions.execute(() -> {
             Plans.Row before = plans.get(who, id); // permissão, alcance e 404
             lock(who, id);
@@ -172,10 +187,10 @@ public class PlanWrite {
             Map<String, Object> next = snapshot(before.modality().id().toString(), c.ageRangeId(), name, c.valueCents(), c.weeklyFrequency(), other, "ACTIVE");
             if (c.valueCents() != before.valueCents()) {
                 history(who, id, before.unit().id(), c.valueCents());
-                affected.addAll(jdbc.sql("select distinct student_id from enrollment_modality where organization_id = :org and plan_id = :id and status = 'ACTIVE'")
-                        .param("org", who.organizationId()).param("id", id).query(UUID.class).list());
+                affected.addAll(plans.nextStudents(who.organizationId(), id));
                 var done = plans.applyRepricing(who.organizationId(), before.unit().id(), id, c.valueCents(), c.unpaidCharges().equals("ADJUST"), c.paidFutureDifference(),
                         actor(who), ip);
+                Stream.of(done.adjusted(), done.canceled()).flatMap(List::stream).filter(change -> change.before() != change.after()).forEach(changed::add);
                 next.put("unpaidCharges", c.unpaidCharges());
                 next.put("paidFutureDifference", c.paidFutureDifference());
                 next.put("adjustedCharges", done.adjusted().size());
@@ -190,7 +205,7 @@ public class PlanWrite {
                             before.status()), next, null, ip));
             return plans.get(who, id);
         });
-        notifyRate(who.organizationId(), row.name(), c.valueCents(), affected);
+        notifyRate(who.organizationId(), row.name(), c.valueCents(), affected, changed);
         return row;
     }
 
@@ -212,16 +227,51 @@ public class PlanWrite {
         }
     }
 
-    /** RN-PLA-04: depois do commit, avisa o pagador de cada aluno ativo no plano; falha de envio nunca desfaz a alteração. */
-    private void notifyRate(UUID org, String plan, long cents, List<UUID> students) {
-        String value = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.of("pt", "BR")).format(cents / 100.0);
+    /**
+     * RN-PLA-04: depois do commit, um e-mail por endereço de quem paga, com o que mudou para os alunos dele. {@code affected} são os que estarão no
+     * plano na próxima mensalidade; {@code changed}, as mensalidades em aberto que mudaram, também as de quem está de saída.
+     */
+    private void notifyRate(UUID org, String plan, long cents, Set<UUID> affected, List<Repricing.Change> changed) {
+        Set<UUID> students = new LinkedHashSet<>(affected);
+        changed.forEach(c -> students.add(c.student()));
+        Map<String, List<UUID>> byPayer = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (UUID student : students) {
-            try {
-                payers.forStudent(org, student).ifPresent(to -> email.send(org, to, EmailTemplate.PLAN_RATE_ADJUSTED, plan, value));
-            } catch (RuntimeException e) {
-                LOG.error("plan rate notice failed org={} cause={}", org, e.getClass().getSimpleName());
-            }
+            quietly(org, () -> payers.forStudent(org, student).ifPresent(to -> byPayer.computeIfAbsent(to.strip(), k -> new ArrayList<>()).add(student)));
         }
+        byPayer.forEach((to, own) -> quietly(org,
+                () -> email.sendText(org, to, EmailTemplate.PLAN_RATE_ADJUSTED, text("subject"), rateText(plan, cents, own, affected, changed))));
+    }
+
+    /** Falha de um aviso vai ao log só com a classe do erro: não desfaz a alteração nem cala os outros. */
+    private static void quietly(UUID org, Runnable step) {
+        try {
+            step.run();
+        } catch (RuntimeException e) {
+            LOG.error("plan rate notice failed org={} cause={}", org, e.getClass().getSimpleName());
+        }
+    }
+
+    /** O valor novo, cada mensalidade em aberto que mudou e, para quem continua no plano, desde quando ele vale. */
+    private String rateText(String plan, long cents, List<UUID> own, Set<UUID> affected, List<Repricing.Change> changed) {
+        var mine = changed.stream().filter(c -> own.contains(c.student()))
+                .sorted(Comparator.comparing(Repricing.Change::dueOn).thenComparing(Repricing.Change::studentName)).toList();
+        List<String> parts = new ArrayList<>(List.of(text("body", plan, money(cents))));
+        for (var c : mine) {
+            String month = MONTH.format(c.reference()), due = DATE.format(c.dueOn());
+            parts.add(c.after() == 0 ? text("canceled", month, c.studentName(), due)
+                    : text("adjusted", month, c.studentName(), due, money(c.before()), money(c.after())));
+        }
+        if (mine.isEmpty()) parts.add(text("next"));
+        else if (own.stream().anyMatch(affected::contains)) parts.add(text("upcoming"));
+        return String.join("\n\n", parts);
+    }
+
+    private String text(String part, Object... args) {
+        return messages.getMessage("mail.plan-rate-adjusted." + part, args, PT_BR);
+    }
+
+    private static String money(long cents) {
+        return NumberFormat.getCurrencyInstance(PT_BR).format(cents / 100.0);
     }
 
     /** RN-PLA-06: repetir a chamada responde igual, sem mudar nem auditar. */
@@ -279,7 +329,7 @@ public class PlanWrite {
         return transactions.execute(() -> {
             var plan = plans.get(who, id);
             var counts = plans.chargeCounts(plan.unit().id(), id);
-            return new ValueImpact(plans.studentsAffected(id), "NEXT_CHARGE", counts.unpaid(), counts.paidFuture());
+            return new ValueImpact(plans.nextStudents(who.organizationId(), id).size(), "NEXT_CHARGE", counts.unpaid(), counts.paidFuture());
         });
     }
 

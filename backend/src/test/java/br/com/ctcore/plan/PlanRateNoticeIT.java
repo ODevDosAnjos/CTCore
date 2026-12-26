@@ -2,7 +2,10 @@ package br.com.ctcore.plan;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ctcore.benefit.Benefits;
 import br.com.ctcore.billing.BillingFixtures;
+import br.com.ctcore.identity.Role;
+import br.com.ctcore.integration.Outbox;
 import br.com.ctcore.organization.OrganizationBase;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -18,12 +21,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RN-PLA-04 (R3): mudar o valor do plano avisa o pagador de cada aluno ativo nele; nome sozinho ou transação desfeita não envia nada. */
+/** RN-PLA-04 (R3): mudar o valor do plano avisa quem paga por cada aluno afetado, uma vez, com o que mudou; nome sozinho ou transação desfeita não envia nada. */
 class PlanRateNoticeIT extends OrganizationBase {
+    private static final String NEXT = "O novo valor vale a partir da próxima cobrança gerada.";
+    private static final String UPCOMING = "O novo valor vale também para as próximas mensalidades.";
+
     @Autowired ObjectMapper json;
+    @Autowired Outbox outbox;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean br.com.ctcore.mail.EmailService emailSpy;
 
-    private record Setup(Tenant t, UUID plan, UUID guardian) {}
+    /** {@code rows}: dois adultos e um menor, que paga pelo responsável. */
+    private record Setup(Tenant t, UUID plan, UUID guardian, UUID[] rows) {}
 
     private Setup setup() {
         var t = tenant();
@@ -38,21 +46,72 @@ class PlanRateNoticeIT extends OrganizationBase {
         br.com.ctcore.student.EnrollmentFixtures.classesEverySixDays(adminJdbc(), t.orgId(), adminJdbc().queryForObject("select modality_id from plan where id = ?", UUID.class, plan));
         adminJdbc().update("update enrollment_modality set plan_id = ? where id in (?, ?)", plan, rows[1], rows[2]);
         UUID minor = adminJdbc().queryForObject("select student_id from enrollment_modality where id = ?", UUID.class, rows[2]);
-        return new Setup(t, plan, BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true));
+        return new Setup(t, plan, BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true), rows);
+    }
+
+    private UUID student(UUID row) {
+        return adminJdbc().queryForObject("select student_id from enrollment_modality where id = ?", UUID.class, row);
+    }
+
+    private String address(UUID row) {
+        return adminJdbc().queryForObject("select email from student where id = ?", String.class, student(row));
+    }
+
+    private String guardianAddress(Setup s) {
+        return adminJdbc().queryForObject("select a.email from guardian g join account a on a.id = g.account_id where g.id = ?", String.class, s.guardian());
+    }
+
+    /** Aluno em outro plano da mesma modalidade. */
+    private UUID elsewhere(Setup s, String name, String birth) {
+        UUID student = BillingFixtures.student(adminJdbc(), s.t().orgId(), s.t().unitId(), name, birth);
+        adminJdbc().update("update student set email = ? where id = ?", "rate-" + student + "@example.com", student);
+        return BillingFixtures.modality(adminJdbc(), s.t().orgId(), s.t().unitId(), student, 10, 15000);
+    }
+
+    /** RN-MAT-15: a troca de plano pendente. */
+    private void changesTo(UUID row, UUID plan) {
+        adminJdbc().update("update enrollment_modality set next_plan_id = ? where id = ?", plan, row);
+    }
+
+    private void leaves(Setup s, UUID row) {
+        changesTo(row, BillingFixtures.otherPlan(adminJdbc(), s.t().orgId(), s.t().unitId(), row, 9000));
+    }
+
+    /** Mensalidade a vencer do plano: R$ 150,00 menos o benefício ativo da modalidade. */
+    private void charge(Setup s, UUID row) {
+        var b = adminJdbc().queryForList("select id, type, value from benefit where enrollment_modality_id = ?", row).stream().findFirst().orElse(Map.of());
+        long amount = b.isEmpty() ? 15000 : Benefits.monthlyValueCents((String) b.get("type"), (Long) b.get("value"), 15000);
+        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, reference_month, due_on, plan_cents, benefit_id, "
+                + "benefit_type, benefit_value, benefit_cents, amount_cents) values (gen_random_uuid(), ?, ?, ?, 'MONTHLY', ?, ?, date '2100-01-01', date '" + BillingFixtures.FAR_DUE
+                + "', 15000, ?, ?, ?, ?, ?)", s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), b.get("id"), b.get("type"), b.get("value"), 15000 - amount, amount);
+    }
+
+    /** O único aviso que chegou ao endereço, com espaço comum no lugar do não separável de "R$". */
+    private String mail(String to) {
+        var all = outbox.list().stream().filter(m -> m.type() == Outbox.Type.EMAIL && m.recipient().equalsIgnoreCase(to)).toList();
+        assertThat(all).as(to).hasSize(1);
+        assertThat(all.get(0).subject()).isEqualTo("O valor do seu plano mudou");
+        return all.get(0).content().replace('\u00a0', ' ');
     }
 
     /** RN-PLA-07 (#653): o nome é gerado; a colisão é da modalidade, frequência e faixa etária. */
     private int put(Setup s, int frequency, long value) throws Exception {
+        return put(s, frequency, value, "KEEP");
+    }
+
+    private int put(Setup s, int frequency, long value, String unpaid) throws Exception {
         Map<String, Object> b = new LinkedHashMap<>();
         b.put("unitId", s.t().unitId());
         b.put("modalityId", adminJdbc().queryForObject("select modality_id from plan where id = ?", UUID.class, s.plan()));
         b.put("valueCents", value);
         b.put("weeklyFrequency", frequency);
         b.put("validOtherUnits", false);
-        b.put("unpaidCharges", "KEEP");
+        b.put("unpaidCharges", unpaid);
         b.put("paidFutureDifference", false);
-        return call(MockMvcRequestBuilders.put("/api/v1/plans/" + s.plan()).contentType("application/json").content(json.writeValueAsString(b)),
-                who(s.t(), br.com.ctcore.identity.Role.COORDINATOR)).getResponse().getStatus();
+        var coordinator = who(s.t(), Role.COORDINATOR); // conta de verdade: quem reajusta assina o cancelamento da mensalidade zerada
+        adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", coordinator.accountId(), "coord-" + coordinator.accountId() + "@example.com");
+        return call(MockMvcRequestBuilders.put("/api/v1/plans/" + s.plan()).contentType("application/json").content(json.writeValueAsString(b)), coordinator)
+                .getResponse().getStatus();
     }
 
     private List<String> sent(Setup s) {
@@ -60,12 +119,12 @@ class PlanRateNoticeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("R2: falha no envio do aviso de reajuste vai ao log só com a classe da exceção, sem o endereço")
+    @DisplayName("R2: falha no envio do aviso de reajuste vai ao log só com a classe da exceção, sem o endereço; #1174 CA15: não desfaz o reajuste nem cala os outros avisos")
     void failureLogsOnlyClass() throws Exception {
         var s = setup();
         org.mockito.Mockito.doThrow(new IllegalStateException("falha rate-0@example.com")).when(emailSpy)
-                .send(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any(),
-                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+                .sendText(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.startsWith("rate-0-"), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
         Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
@@ -78,6 +137,8 @@ class PlanRateNoticeIT extends OrganizationBase {
         }
         assertThat(logs.list).anySatisfy(e -> assertThat(e.getFormattedMessage()).contains("plan rate notice failed").contains("cause=IllegalStateException"));
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("@example.com") || e.getThrowableProxy() != null);
+        assertThat(adminJdbc().queryForObject("select value_cents from plan where id = ?", Long.class, s.plan())).isEqualTo(17000);
+        assertThat(sent(s)).containsExactlyInAnyOrder(address(s.rows()[1]), guardianAddress(s));
     }
 
     @Test
@@ -102,5 +163,83 @@ class PlanRateNoticeIT extends OrganizationBase {
         assertThat(to.stream().filter(a -> a.startsWith("rate-2-"))).isEmpty();
         assertThat(adminJdbc().queryForList("select subject from email_message where template = 'PLAN_RATE_ADJUSTED' and organization_id = ?", String.class, s.t().orgId()))
                 .allMatch("O valor do seu plano mudou"::equals);
+    }
+
+    @Test
+    @DisplayName("#1174 CA10, CA15: com manter, quem entra no plano na próxima mensalidade é avisado e quem sai não; o texto é o de sempre, mesmo com mensalidade em aberto")
+    void keepWarnsTheNextStudents() throws Exception {
+        var s = setup();
+        UUID first = elsewhere(s, "Entra Um", "1990-01-01"), second = elsewhere(s, "Entra Dois", "1990-01-01");
+        changesTo(first, s.plan());
+        changesTo(second, s.plan());
+        leaves(s, s.rows()[0]);
+        charge(s, s.rows()[1]);
+        outbox.clear();
+
+        assertThat(put(s, 2, 17000, "KEEP")).isEqualTo(200);
+        assertThat(sent(s)).containsExactlyInAnyOrder(address(first), address(second), address(s.rows()[1]), guardianAddress(s));
+        for (String to : sent(s)) assertThat(mail(to)).containsSubsequence("O valor do plano ", " passou a ser R$ 170,00.", NEXT).doesNotContain("A mensalidade", UPCOMING);
+    }
+
+    @Test
+    @DisplayName("#1174 CA11, CA12: quem paga por dois menores e também treina recebe um e-mail só, com a mensalidade de cada um, de quanto para quanto; sem mensalidade em aberto, o texto é o de sempre")
+    void oneNoticePerPayer() throws Exception {
+        var s = setup();
+        UUID sibling = elsewhere(s, "Bia", "2019-01-01");
+        adminJdbc().update("update enrollment_modality set plan_id = ? where id = ?", s.plan(), sibling);
+        adminJdbc().update("insert into student_guardian (organization_id, student_id, guardian_id, financial) values (?, ?, ?, true)", s.t().orgId(), student(sibling), s.guardian());
+        adminJdbc().update("update student set email = upper(?) where id = ?", guardianAddress(s), student(s.rows()[1])); // o mesmo endereço, com outra caixa
+        charge(s, sibling);
+        charge(s, s.rows()[2]);
+        outbox.clear();
+
+        assertThat(put(s, 2, 17000, "ADJUST")).isEqualTo(200);
+        assertThat(sent(s)).hasSize(2);
+        assertThat(mail(guardianAddress(s))).containsSubsequence("O valor do plano ", " passou a ser R$ 170,00.",
+                "A mensalidade 01/2100 de Aluno, com vencimento em 10/01/2100, ainda não foi paga e também mudou: de R$ 150,00 para R$ 170,00.",
+                "A mensalidade 01/2100 de Bia, com vencimento em 10/01/2100, ainda não foi paga e também mudou: de R$ 150,00 para R$ 170,00.", UPCOMING).doesNotContain(NEXT);
+        assertThat(mail(address(s.rows()[0]))).contains(NEXT).doesNotContain("A mensalidade", UPCOMING);
+    }
+
+    @Test
+    @DisplayName("#1174 CA13: mensalidade que o reajuste zera: o e-mail diz que ela foi cancelada e que não há nada a pagar")
+    void canceledCharge() throws Exception {
+        var s = setup();
+        BillingFixtures.benefit(adminJdbc(), s.t().orgId(), s.t().unitId(), student(s.rows()[0]), s.rows()[0], "AMOUNT", 5000, null, "ACTIVE");
+        charge(s, s.rows()[0]);
+        outbox.clear();
+
+        assertThat(put(s, 2, 4000, "ADJUST")).isEqualTo(200);
+        assertThat(mail(address(s.rows()[0]))).containsSubsequence("O valor do plano ", " passou a ser R$ 40,00.",
+                "A mensalidade 01/2100 de Aluno, com vencimento em 10/01/2100, foi cancelada: com o novo valor e o desconto do aluno, não há nada a pagar.", UPCOMING)
+                .doesNotContain(NEXT, "ainda não foi paga");
+    }
+
+    @Test
+    @DisplayName("#1174 CA14: aluno de saída do plano com mensalidade ajustada: o e-mail diz o que mudou nela e não fala das próximas")
+    void leavingStudentWithAdjustedCharge() throws Exception {
+        var s = setup();
+        leaves(s, s.rows()[0]);
+        charge(s, s.rows()[0]);
+        outbox.clear();
+
+        assertThat(put(s, 2, 17000, "ADJUST")).isEqualTo(200);
+        assertThat(mail(address(s.rows()[0]))).containsSubsequence(" passou a ser R$ 170,00.", "de R$ 150,00 para R$ 170,00.").doesNotContain(NEXT, UPCOMING);
+    }
+
+    @Test
+    @DisplayName("#1174 (4.3): bolsa de 99%: o reajuste de 10 centavos não muda o R$ 1,50 da mensalidade, e o e-mail não fala dela")
+    void unchangedAmountHasNoLine() throws Exception {
+        var s = setup();
+        BillingFixtures.benefit(adminJdbc(), s.t().orgId(), s.t().unitId(), student(s.rows()[0]), s.rows()[0], "PERCENT", 99, null, "ACTIVE");
+        charge(s, s.rows()[0]);
+        charge(s, s.rows()[1]);
+        outbox.clear();
+
+        assertThat(put(s, 2, 15010, "ADJUST")).isEqualTo(200);
+        assertThat(adminJdbc().queryForMap("select plan_cents, amount_cents from charge where enrollment_modality_id = ?", s.rows()[0]))
+                .containsEntry("plan_cents", 15010L).containsEntry("amount_cents", 150L);
+        assertThat(mail(address(s.rows()[0]))).contains(NEXT).doesNotContain("A mensalidade", UPCOMING);
+        assertThat(mail(address(s.rows()[1]))).contains("de R$ 150,00 para R$ 150,10.", UPCOMING).doesNotContain(NEXT);
     }
 }
