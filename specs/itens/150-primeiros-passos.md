@@ -99,3 +99,43 @@ Etapas: 1 = T1–T2; 2 = T3–T4; 3 = T5.
 - T5: `e2e/primeiros-passos.spec.ts` (fluxo crítico, moldura, 360 px, axe nos dois temas). `npm run e2e:full -- e2e/primeiros-passos.spec.ts e2e/inicio-coordenador.spec.ts e2e/inicio-administrador.spec.ts`: 13 passam. `test:visual:docker -- --update-snapshots -g "inicio-administrador|inicio [0-9]|assinatura-faixa|gestao-faixa|plataforma-organizacao" --workers=2`: 44 passam (o filtro também pegou `site-inicio`, sem mudança).
 - Referências regeradas: 1440 de `inicio`, `inicio-administrador` e `assinatura-faixa-*`; 1440 e 390 de `plataforma-organizacao` e `-acoes`. As de 390 dos Inícios e todas as de `gestao-faixa-aviso` não mudaram (o cartão fica abaixo da dobra).
 - Regressão completa não rodou na construção (verificação e CI).
+
+## Verificação
+
+### Rodada 1 — OK — 7f69cf2b87cdfd50ce7c04b74d08a41a924c9d10
+
+Base: `136109668c87` (sem commit novo em `origin/dev`).
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `GettingStartedIT.fresh`: dez passos em ordem, pendentes, com `unitId`; conferido no diff que o cadastro (`SignupActivation`) não grava endereço, telefone, logo, conta nem chave Pix |
+| CA2 | PASSOU | `GettingStartedIT.progress` (inativos, desconectada, expirada, sem pagamento online, convite pendente); conta conectada em `PlatformOrganizationDetailIT.gettingStarted` |
+| CA3 | PASSOU | `GettingStartedIT.units` |
+| CA4 | PASSOU | `GettingStartedIT.administratorView` |
+| CA5 | PASSOU | `GettingStartedIT.access` (403, 401, 404, sem auditoria) |
+| CA6 | PASSOU | `GettingStartedCard.test`, testes das duas telas de Início (ordem, links, sem cartão com tudo feito) |
+| CA7 | PASSOU | `AdministratorHomePage.test` (erro e nova tentativa); e2e a 360 px e axe claro e escuro |
+| CA8 | PASSOU | `PlatformOrganizationDetailIT.gettingStarted`, `PlatformOrganizationPage.test`, `PlatformIsolationIT` (ficha por HTTP e perfis) |
+| CA9 | PASSOU | e2e "@critical Organização nova do cadastro até cobrar o primeiro aluno" |
+
+Comandos (todos saída 0, salvo o indicado):
+
+- `mvnw test`: passa.
+- `mvnw verify -Dit.test=GettingStartedIT,PlatformOrganization*IT`: 25 testes, 0 falhas.
+- `mvnw verify -Dit.test=PlatformIsolationIT,PlatformActions*IT`: 11 testes, 0 falhas.
+- `lint`, `typecheck`, `build`: passam. `test:estrutura`: 1011 passam.
+- `vitest run src/features/home src/features/platform src/mocks/getting-started.msw.test.ts`: 166 passam.
+- `e2e:full` de `primeiros-passos`, `inicio-coordenador`, `inicio-administrador`, `plataforma`: 14 passam.
+- `test:visual:docker -g "inicio-administrador|inicio [0-9]|assinatura-faixa|gestao-faixa|plataforma-organizacao" --workers=2`, sem atualizar: 44 passam.
+- `vitest related` com as páginas e os mocks, e depois os 96 testes que renderizam `<App>`: puxam quase a suíte inteira e não terminaram no tempo (interrompidos, sem resultado). Ficam para o CI, como manda o AGENTS.md para arquivo compartilhado.
+
+Segue o padrão de rotas e telas: `test:estrutura` verde; Início na moldura em `primeiros-passos.spec.ts`, ficha em `plataforma.spec.ts`. R1 a R15: sem violação. Referências conferidas por imagem (Início do Coordenador e do Administrador, ficha 1440 e 390, janela da ficha 390): a mudança é o cartão novo. Arquivos contáveis: 22.
+
+Achados obrigatórios: nenhum.
+
+Sugestões:
+
+1. `GettingStartedCard.tsx`: o esqueleto de carregamento aparece e some nas organizações com tudo feito; dá para devolver `null` enquanto carrega.
+2. Falta a linha "Tempos:" abaixo de "Origem" (AGENTS.md); preencher na entrega. Verificar: ~40 min (regressão ~36 min).
+
+Resultado: `OK`.
