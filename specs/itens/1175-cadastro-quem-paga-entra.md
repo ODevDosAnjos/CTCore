@@ -1,7 +1,7 @@
 # 1175 — Cadastro da academia: quem paga entra, e o mesmo CNPJ não vira duas academias
 
 Origem: issue #1175 (épico #1170, achados PLA-01, PLA-02 e PLA-05); fecha também a #1136. Branch: `item/1175-cadastro-quem-paga-entra`.
-Tempos: especificar <min> · construir 45 · verificar <min> · entregar <min>
+Tempos: especificar não registrado · construir 45 · verificar 20 (regressão 4) · entregar 3
 
 ## 1. Objetivo
 
@@ -387,3 +387,27 @@ Comando dos testes de integração, numa chamada só: `./backend/mvnw -f backend
 `PlatformCouponsIT.deactivate` falha quando `SeedDataIT` roda logo antes: ele deixa no banco os três cupons de `infra/seed/35-cadastro.sql`, e a base dos testes do painel (`AuthBase.baseClean`) só limpa depois de cada teste, não antes do primeiro. Medido: falha igual na `dev` sem este item (`c4eb79c8`), na mesma ordem, e passa (9 de 9) com este item quando roda antes do `SeedDataIT`. Não foi corrigido aqui; pode aparecer no CI, porque a ordem das classes é a do sistema de arquivos. Os testes do cadastro limpam antes e depois de cada caso e passam logo depois do seed.
 
 Testes do item, na versão final: 159 de integração em 15 classes, só com a falha de ordem acima; 7 rápidos de contrato; 83 do front.
+
+## Verificação
+
+### Rodada 1 — OK
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA5 | PASSOU | `SignupActivationIT`: `passwordlessAccountEnters` (convite pendente, vencido, cancelado e sem convite), `invitedBetweenSignupAndPayment`, `otherInviteIsAcceptedWithTheSignupPassword`, `accountWithPasswordIsUntouched` e `unconfirmedEmailWritesNothing` |
+| CA6 | PASSOU | `SignupFirstInvoiceIT.unavailableAccount` (corpo idêntico nos dois casos) e `formerStaff`; `SignupCheckoutIT.paidWithAnUnavailableAccount` |
+| CA7 | PASSOU | `SignupPaymentChecksMigrationIT`, com dono sem superusuário e sem `BYPASSRLS`; `AuthRoutesIT` para o link de nova senha |
+| CA8 e CA10 | PASSOU | `SignupCheckoutIT`: `sameDocumentNeedsConfirmation`, `secondPaymentOfTheDocument` e `secondBoletoOfTheDocument` |
+| CA9 e CA12 | PASSOU | `SignupDailyJobIT`: `noReminderForWhatIsRefused` e `keptWhileThereIsMoneyToReturn` |
+| CA11 | PASSOU | `SignupActivationIT`: `sameDocumentAtTheSameTime` e `waitsForTheSameDocument` (duas sessões do banco) |
+| CA13, CA14, CA16 a CA18 | PASSOU | `SignupFirstInvoiceIT`, casos "CA13" a "CA18"; a fatura zerada em `SignupActivationIT.freeInvoiceWaitsForTheCoupon` |
+| CA15 | PASSOU | `SignupCheckoutIT.openLinkKeepsTheDiscount` e `fullPriceLinkStaysFullPrice` |
+| CA19 | PASSOU | leitura do diff das oito regras; `OpenApiContractTest`, `ContractRoutesTest` e `catalog.test.ts` |
+
+Comandos, com a `dev` (`98543c74`) já trazida: `./backend/mvnw -f backend/pom.xml verify "-Dit.test=<15 classes do item e vizinhas>" -Djacoco.skip=true` → 268 testes rápidos e 159 de integração, 0 falhas. Em `frontend/`: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:estrutura` (1.020) e `npx vitest run` dos textos, do catálogo de erros, do cadastro e do contrato (83), 0 falhas. `bash infra/scripts/numeracao.sh` → sem repetição. Nenhuma tela muda, então não há visual nem e2e do item.
+
+Leitura do diff: a senha só entra em conta que nunca teve uma, do mesmo e-mail confirmado e na transação em que a academia nasce; a recusa marca o pagamento antes de cancelar a cobrança, e o aviso repetido não ativa; a função nova do banco devolve só o motivo, nunca dado de outra organização.
+
+Mudou na verificação: a recusa da conta dizia "Nada foi cobrado.", o que seria falso para quem pagou por um link aberto antes. A frase saiu, e um dos passos avisa que o valor já pago será devolvido.
+
+`PlatformCouponsIT.deactivate` passou porque rodou antes do `SeedDataIT`. A dependência de ordem continua registrada na issue técnica de testes (#1193).
