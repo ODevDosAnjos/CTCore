@@ -1,7 +1,7 @@
 # 1174 — Reajuste de plano: valor certo na cobrança já gerada e aviso a todos os afetados
 
 Origem: issue #1174 (épico #1170, achados COB-02, COB-03, COB-09 e COB-10). Branch: `item/1174-reajuste-valor-e-aviso`.
-Tempos: especificar não registrado · construir <min> · verificar <min> · entregar <min>
+Tempos: especificar não registrado · construir 39 (duas sessões) · verificar <min> · entregar <min>
 
 Tamanho: cabe num PR revisável. São 5 etapas, um commit cada (seção 5). Só back-end, uma migração, especificação, texto do contrato e testes. O front não muda.
 As linhas citadas são da `dev` em `e269cdf0`. Caminhos curtos (`billing/…`, `plan/…`) ficam em `backend/src/main/java/br/com/ctcore/`.
@@ -359,7 +359,7 @@ Em cada etapa: teste primeiro, ver falhar, corrigir. `IT=` abaixo é o valor de 
 - [x] T4 (etapa 4, COB-09 e COB-10): `nextStudents`, `impact`, `notifyRate` e textos — cobre CA9 a CA15 — prova: `IT=PlanRateNoticeIT,RepricingIT,PlanWriteIT,PlanListIT,PlanSummaryIT,EmailRegistryIT`.
   - Ler o texto do e-mail pelo `Outbox`, como `ChargeNoticeIT.payLink`. O formato de moeda usa espaço não separável depois de "R$": trocar `\u00a0` por espaço antes de comparar.
   - `PlanRateNoticeIT` não tem relógio fixo: nas cobranças, usar o vencimento `BillingFixtures.FAR_DUE` (10/01/2100).
-- [ ] T5 (etapa 5): textos do OpenAPI (4.9) — cobre CA17 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`.
+- [x] T5 (etapa 5): textos do OpenAPI (4.9) — cobre CA17 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`.
 
 Front: nenhum arquivo muda, então `lint`, `typecheck` e `vitest` não se aplicam.
 
@@ -402,3 +402,9 @@ Aprovação do plano (coordenação do épico, 26/12/2026), que vale sobre as al
   - As linhas do e-mail saem em ordem de vencimento e, no mesmo dia, de nome do aluno (o plano não dizia a ordem).
   - `failureLogsOnlyClass`: a falha simulada passou para `sendText`, como previsto na 4.11, e só no endereço de um aluno. Assim o teste prova também que o reajuste fica e que os outros avisos saem.
   - Além dos critérios, `unchangedAmountHasNoLine` prova a linha dos 99% da 4.3: a composição muda, o valor não, e o e-mail não fala dela.
+- T5 — `docs/openapi.yaml`, só texto: `PUT /plans/{id}`, `GET /plans/{id}/value-impact` e `composition.benefitType`. Nenhum arquivo do front repete essas descrições. Prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'` → 7/7.
+- Cobertura de `billing` (a regra é 100% das linhas): 919 de 919. Em `Repricing`, 54 de 54 linhas e todos os desvios. Medida com todos os testes de `billing` e de `plan` (185 de integração e 5 unitários), somados às classes que usam o que mudou (4.11): `IT=EnrollmentEndChargesIT,EnrollmentEndIT,PortalFinanceIT,PortalFinanceYearIT,StudentDataExportIT,StudentDataExportAccessIT,StudentsFinancialIT,ImportBatchIT` → 38/38. Só com os testes do pacote faltavam 4 linhas de `Charges.openOfModality`, que este item não muda e que `EnrollmentEndChargesIT` cobre.
+- Além do plano, por lerem migração, seed, texto ou ação de auditoria: `TextModelsTest,AuditAreaTest` → 4/4; `IT=MigrationIT,HomologationSeedIT,SeedDataIT` → 51/51.
+- Arquivos contáveis: 19 (9 de código, migração e texto; 10 de teste), fora especificação, contrato e este arquivo.
+- Para a entrega: `canceledCharges` é campo novo na auditoria do plano. O PR #1156 (item #115, aberto em 26/12/2026) traz `auditoriaCampos.test.ts`, que exige rótulo em `audit.fields` (`pt-BR.json`) para todo campo gravado, e a lista de lá não tem esse. Quem entrar por último na `dev` acrescenta o rótulo (sugestão: "Cobranças Canceladas"), senão esse teste do front falha.
+- Não conferido na construção: `mvnw verify` completo (CI), testes do front (nenhum arquivo mudou) e os testes com a `dev` atual mesclada, que a coordenação traz antes do push.

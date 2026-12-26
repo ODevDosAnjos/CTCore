@@ -4195,8 +4195,9 @@ paths:
         Altera `ageRangeId`, `valueCents`, `weeklyFrequency` e `validOtherUnits` e gera o nome de novo (RN-PLA-07; `name` enviado é ignorado); `unitId`
         e `modalityId`, se enviados, têm de ser os atuais (senão 400). `weeklyFrequency` acima de `classDays` dá 400 só quando a frequência muda (plano antigo vale até mudar). Plano desativado: 409. Outro plano ativo na unidade com a mesma modalidade,
         frequência e faixa etária: 409 `CONFLICT` sem campo, nada muda. Id de outra organização ou fora do alcance: 404. Com valor diferente, grava nova linha de histórico e aceita
-        `unpaidCharges` (`KEEP` padrão, `ADJUST`) e `paidFutureDifference` (`false` padrão); as escolhas vão para a auditoria `plan.updated`
-        e, até haver cobrança, nenhuma cobrança é alterada. Sem mudança de valor as escolhas são ignoradas. Não há rota de exclusão.
+        `unpaidCharges` (`KEEP` padrão, `ADJUST`) e `paidFutureDifference` (`false` padrão); as escolhas vão para a auditoria `plan.updated`.
+        `ADJUST` recalcula as mensalidades em aberto com vencimento de hoje em diante, com o benefício que cada uma guardou ao nascer; a que ficaria em
+        R$ 0,00 é cancelada (RN-PLA-05). Sem mudança de valor as escolhas são ignoradas. Não há rota de exclusão.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4216,7 +4217,8 @@ paths:
     get:
       summary: Impacto de mudar o valor do plano (RN-PLA-04). Coordenador e Administrador.
       description: |
-        `studentsAffected` vale 0 até a Sprint 07; `effectiveFrom` é `NEXT_CHARGE` (a próxima cobrança gerada; cobrança paga não muda).
+        `studentsAffected` são os alunos com modalidade ativa que estarão neste plano na próxima mensalidade: conta a troca pendente para ele, não conta
+        quem tem troca pendente para outro (RN-PLA-04). `effectiveFrom` é `NEXT_CHARGE` (a próxima cobrança gerada; cobrança paga não muda).
         `valueCents` ausente ou fora de 1 a 99999999: 400. Só leitura: não grava auditoria.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -10401,7 +10403,7 @@ components:
           properties:
             plan: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
             planCents: { type: integer, format: int64 }
-            benefitType: { type: string, nullable: true }
+            benefitType: { type: string, nullable: true, description: "Tipo do benefício quando a cobrança foi gerada (`PERCENT` ou `AMOUNT`); nulo sem benefício." }
             benefitCents: { type: integer, format: int64 }
             amountCents: { type: integer, format: int64 }
         payer:
