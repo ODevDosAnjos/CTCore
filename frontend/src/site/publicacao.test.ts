@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PLATFORM_TERMS_PATH } from "../features/auth/RequirePlatformTerms";
 import { TWO_FACTOR_REQUIRED_PATH } from "../features/auth/RequireTwoFactor";
+import { ASSISTANT_PATH } from "../features/onboarding/useOnboarding";
 import { routes } from "../routes";
 import { paginaNaoEncontrada, paginas, renderPagina } from "./prerender";
 
@@ -88,7 +89,7 @@ describe("publicação (issue 1007)", () => {
     const doApp = [...app.matchAll(/path="(\/[^"]*)"/g)].map((m) => m[1]);
     expect(doApp).toContain("/entrar");
     // path={...}: P("id") e r.path vêm de routes.ts; constante nova precisa entrar aqui, senão reprova.
-    const constantes: Record<string, string> = { PLATFORM_TERMS_PATH, TWO_FACTOR_REQUIRED_PATH };
+    const constantes: Record<string, string> = { ASSISTANT_PATH, PLATFORM_TERMS_PATH, TWO_FACTOR_REQUIRED_PATH };
     for (const [, expressao] of app.matchAll(/path=\{([^}]+)\}/g)) {
       if (/^(P\("\w+"\)|r\.path)$/.test(expressao)) continue;
       expect(constantes[expressao], `path={${expressao}}`).toBeDefined();

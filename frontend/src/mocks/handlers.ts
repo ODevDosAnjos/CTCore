@@ -18,6 +18,7 @@ import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
 import { platformSuggestionRoutes, resetSuggestions, suggestionRoutes } from "./suggestions";
 import { signupRoutes } from "./signup";
+import { ONBOARDING_EMAIL, newOnboardingSession, onboardingRoutes, resetOnboarding } from "./onboarding";
 import { openSimulatedCheckout, simulatorRoutes } from "./simulator";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
@@ -76,6 +77,8 @@ const accounts: Record<string, ReturnType<typeof withTwoFactor>> = {
   "duas@exemplo.com": withTwoFactor("duas@exemplo.com", true, true),
   "vencida@exemplo.com": withTwoFactor("vencida@exemplo.com", true, true),
   "coord@exemplo.com": withTwoFactor("coord@exemplo.com", false, true),
+  // RF-CAD-04: Coordenador de organização recém-nascida do cadastro, com o assistente em aberto.
+  [ONBOARDING_EMAIL]: withTwoFactor(ONBOARDING_EMAIL, false, false),
   // Aluno adulto com matrícula e termo pendente (#85): o portal leva ao aceite antes de qualquer tela.
   "termo@exemplo.com": {
     ...withTwoFactor("termo@exemplo.com", false, false),
@@ -280,6 +283,7 @@ export const resetMockSession = () => {
   resetPlatformTeam();
   resetPlatformCatalog();
   resetSuggestions();
+  resetOnboarding();
   subscriptionBilling = { ...initialSubscriptionBilling };
   invoiceAttempts.clear();
   unitDetails = {};
@@ -3267,6 +3271,7 @@ export const routes: Route[] = [
         return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8 });
       }
       loggedIn = true;
+      newOnboardingSession();
       current = account ?? (email === many.account.email ? { ...many } : session);
       if (email !== many.account.email) rememberLogin(email);
       return HttpResponse.json(sessionView(current));
@@ -8216,6 +8221,7 @@ export const routes: Route[] = [
     },
   },
   ...signupRoutes,
+  ...onboardingRoutes({ access: () => organizationAccess(true), email: () => current.account.email }),
   ...simulatorRoutes,
   ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
   ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),

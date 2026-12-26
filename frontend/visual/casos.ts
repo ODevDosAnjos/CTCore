@@ -68,7 +68,13 @@ const modalidade: Passo[] = [{ escolher: ["Unidade", "Centro"] }, { escolher: ["
 // #746: a unidade "Tijuca" do `unidadeCanvas` é a Unidade Sul do MSW, de id fixo.
 const UNIDADE = "/configuracoes/unidades/00000000-0000-0000-0000-000000000023";
 
+// RF-CAD-04 (issue 149): "novo@exemplo.com" é o Coordenador de organização recém-nascida, com o assistente em aberto.
+const novo = "novo@exemplo.com";
+const pular: Passo = { clicar: "Pular" };
+
 export const casos: Caso[] = [
+  { nome: "assistente", rota: "/assistente", perfil: novo, fullPage: true },
+  { nome: "assistente-pagamento", rota: "/assistente", perfil: novo, fullPage: true, passos: [pular, pular, pular, pular, pular, pular], aguardar: "#onboarding-form" },
   { nome: "vitrine", rota: "/dev/vitrine", fullPage: true },
   { nome: "vitrine-avisos", rota: "/dev/vitrine", passos: [{ clicar: "Mostrar avisos" }] }, // #774: Toast aberto; sem tela no canvas, o caso só guarda a referência
   { nome: "entrar", rota: "/entrar" },

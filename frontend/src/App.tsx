@@ -26,6 +26,10 @@ import { UnitsPage } from "@/features/units/UnitsPage";
 import { AdministratorHomePage } from "@/features/home/AdministratorHomePage";
 import { TeacherHomePage } from "@/features/home/TeacherHomePage";
 import { CoordinatorHomePage } from "@/features/home/CoordinatorHomePage";
+import { OnboardingPage } from "@/features/onboarding/OnboardingPage";
+import { ASSISTANT_PATH, ONBOARDING_PATH, type OnboardingView } from "@/features/onboarding/useOnboarding";
+import { LoadingState } from "@/components/states";
+import { useApiQuery } from "@/lib/useApiQuery";
 import { QuickRegistrationPage } from "@/features/students/quick/QuickRegistrationPage";
 import { EnrollmentWizardPage } from "@/features/students/enrollment-wizard/EnrollmentWizardPage";
 import { PortalRequestsPage } from "@/features/portal-requests/PortalRequestsPage";
@@ -94,13 +98,21 @@ import { PlatformTeamPage } from "@/features/platform/PlatformTeamPage";
 import { useSession } from "@/features/auth/SessionProvider";
 import { routeById, routes, type AppRoute } from "@/routes";
 
+// RF-CAD-04 (D3): com o assistente em aberto o Coordenador vai a ele; falha na consulta mostra o Início.
+function CoordinatorHome() {
+  const onboarding = useApiQuery<OnboardingView>(ONBOARDING_PATH);
+  if (onboarding.status === "loading") return <LoadingState />;
+  if (onboarding.data?.open) return <Navigate to={ASSISTANT_PATH} replace />;
+  return <CoordinatorHomePage />;
+}
+
 // "/" serve os dois mundos: a moldura vem da rota-pai (RoleShell); aqui só muda o conteúdo pelo perfil.
 function Home() {
   const { state } = useSession();
   const session = state.status === "ready" ? state.session : undefined;
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
   if (session?.platform && !session.links.length) return <Navigate to={routeById("platformHome").path} replace />;
-  if (role === "COORDINATOR") return <CoordinatorHomePage />;
+  if (role === "COORDINATOR") return <CoordinatorHome />;
   if (role === "ADMINISTRATOR") return <AdministratorHomePage />;
   if (role === "TEACHER") return <TeacherHomePage />;
   return (
@@ -240,6 +252,7 @@ export function App() {
           <Route element={<ToastLayout />}>
           <Route path={TWO_FACTOR_REQUIRED_PATH} element={<TwoFactorRequiredPage />} />
           <Route path="/portal/termo" element={<PortalTermPage />} />
+          <Route path={ASSISTANT_PATH} element={<OnboardingPage />} />
           <Route path={PLATFORM_TERMS_PATH} element={<PlatformTermsPage />} />
           <Route element={<RoleShell />}>
             <Route path={P("confirmEmail")} element={<ConfirmEmailPage />} />

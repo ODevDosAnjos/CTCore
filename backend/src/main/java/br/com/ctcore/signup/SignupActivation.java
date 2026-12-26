@@ -87,6 +87,9 @@ class SignupActivation {
         String shortName = ShortName.generate(r.name(), rejected::contains);
         candidate[0] = shortName;
         organizations.initialize(new Organizations.InitialOrganization(org, r.name(), unit, r.name(), shortName), Organizations.Defaults.standard());
+        // RF-CAD-04 (issue 149, D1): only the organization born from a sign-up has the welcome assistant.
+        jdbc.sql("insert into onboarding (organization_id, created_at) values (:o, :now)").param("o", org)
+                .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).update();
         jdbc.sql("update organization set holder_document = :d, holder_name = :n, billing_email = :e where id = :o").param("d", r.document()).param("n", r.responsible())
                 .param("e", r.email()).param("o", org).update();
         jdbc.sql("update unit set city = :c where id = :u and organization_id = :o").param("c", r.city()).param("u", unit).param("o", org).update();

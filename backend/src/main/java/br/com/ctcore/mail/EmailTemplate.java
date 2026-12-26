@@ -16,6 +16,10 @@ public enum EmailTemplate {
     SIGNUP_CONFIRM("mail.signup-confirm", true, true, Kind.ALWAYS),
     /** RN-CAD-04 (issue 148): lembrete de pagar a primeira fatura (link, dias que faltam). */
     SIGNUP_REMINDER("mail.signup-reminder", true, true, Kind.ALWAYS),
+    /** RN-CAD-07 (issue 149): boas-vindas ao Coordenador, dias 0, 2 e 5 (link do assistente). */
+    ONBOARDING_WELCOME("mail.onboarding-welcome", false, true, Kind.ALWAYS),
+    ONBOARDING_CLASSES("mail.onboarding-classes", false, true, Kind.ALWAYS),
+    ONBOARDING_PAYMENT("mail.onboarding-payment", false, true, Kind.ALWAYS),
     EMAIL_CHANGED("mail.email-changed", false, false, Kind.ALWAYS),
     PASSWORD_CHANGED("mail.password-changed", false, false, Kind.ALWAYS),
     NEW_ACCESS("mail.new-access", false, false, Kind.ALWAYS),
