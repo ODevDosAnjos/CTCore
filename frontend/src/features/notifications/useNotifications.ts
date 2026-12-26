@@ -24,7 +24,8 @@ export type NotificationType =
   | "SUBSCRIPTION_PRICE_CHANGE"
   | "SUBSCRIPTION_PRICE_CANCELED"
   | "PLATFORM_NOTICE"
-  | "MODALITY_REACTIVATED";
+  | "MODALITY_REACTIVATED"
+  | "TRIAL_REQUEST";
 export interface AppNotification {
   id: string;
   type: NotificationType;

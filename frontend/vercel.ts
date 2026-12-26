@@ -29,6 +29,7 @@ function site() {
     redirects: [
       ...caminhosDoApp.flatMap((c) => [para(`/${c}`), para(`/${c}/:path+`)]),
       para("/recibo/:codigo+"), // /recibo sozinho é a página "Conferir recibo" do site
+      para("/aula/:unidade+"),
     ],
     headers: process.env.CTCORE_SITE_INDEXAVEL === "true" ? [] : noindex,
   };

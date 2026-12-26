@@ -10,6 +10,7 @@ import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
 import { InvitePage } from "@/features/auth/InvitePage";
 import { PublicReceiptPage } from "@/features/payments/PublicReceiptPage";
+import { TrialPage } from "@/features/trial/TrialPage";
 import { SimulatedCheckoutPage } from "@/features/simulator/SimulatedCheckoutPage";
 import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { RequireSession } from "@/features/auth/RequireSession";
@@ -245,6 +246,7 @@ export function App() {
       <Route path="/redefinir-senha/:code" element={<ResetPasswordPage />} />
       <Route path="/convite/:code" element={<InvitePage />} />
       <Route path="/recibo/:codigo" element={<PublicReceiptPage />} />
+      <Route path="/aula/:unidade" element={<TrialPage />} />
       {/* Issue 1005: página de teste do provedor; a API só responde no modo simulado. */}
       <Route path="/simulador/pagamento/:checkoutId" element={<SimulatedCheckoutPage />} />
       <Route element={<RequireSession />}>

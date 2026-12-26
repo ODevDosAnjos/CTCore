@@ -11,6 +11,10 @@ const SOURCE = /\.(ts|tsx|java|sql|yaml|yml|json|properties)$/;
 // Arquivos que podem citar o assunto, com o motivo. A lista só diminui.
 const EXCEPTIONS: Record<string, string> = {
   "frontend/src/test/semWhatsapp.test.ts": "este teste nomeia o que procura",
+  // issue 155 (D1): o WhatsApp voltou só na aula experimental, como link wa.me, por um componente único (RNF-42).
+  "frontend/src/components/WhatsAppButton.tsx": "o componente único do link",
+  "frontend/src/features/trial/TrialPage.tsx": "usa o componente",
+  "frontend/src/i18n/pt-BR.json": "textos da aula experimental; o teste abaixo limita as chaves",
 };
 
 const walk = (dir: string): string[] =>
@@ -36,8 +40,8 @@ describe("sem WhatsApp no código (RNF-42)", () => {
     expect(offenders(scanned, (f) => readFileSync(join(root, f), "utf8"))).toEqual([]);
   });
 
-  it("nenhum texto de tela cita o WhatsApp", () => {
-    const hits = Object.entries(flatten(ptBR as Tree)).filter(([, v]) => /whatsapp/i.test(v)).map(([k]) => k);
+  it("nenhum texto de tela cita o WhatsApp fora da aula experimental", () => {
+    const hits = Object.entries(flatten(ptBR as Tree)).filter(([k, v]) => /whatsapp/i.test(v) && !/^(trial\.|notifications\.types\.TRIAL_REQUEST\.)/.test(k)).map(([k]) => k);
     expect(hits).toEqual([]);
   });
 

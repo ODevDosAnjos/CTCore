@@ -9,7 +9,7 @@ import { findRoute, portalTabs, routeById } from "@/routes";
 
 // RNF-56 (#677): toda tela com moldura tem rota no mapa (`routes.ts`); o App, o menu, as abas e as notificações só apontam para ele.
 // Fora do mapa ficam só as telas de acesso e públicas, sem moldura nem menu (D3).
-const FIXAS = ["/entrar", "/cadastro", "/cadastro/confirmar-email/:code", "/cadastro/aceite/:signupId", "/esqueci-senha", "/redefinir-senha/:code", "/convite/:code", "/recibo/:codigo", "/simulador/pagamento/:checkoutId", "/portal/termo", "/dev/vitrine", "*"];
+const FIXAS = ["/entrar", "/cadastro", "/cadastro/confirmar-email/:code", "/cadastro/aceite/:signupId", "/esqueci-senha", "/redefinir-senha/:code", "/convite/:code", "/recibo/:codigo", "/aula/:unidade", "/simulador/pagamento/:checkoutId", "/portal/termo", "/dev/vitrine", "*"];
 
 /** Endereços literais de `<Route path="...">`; `P("id")` e `{constante}` passam. */
 const literais = (fonte: string) => [...fonte.matchAll(/<Route\s[^>]*?path="([^"]*)"/g)].map((m) => m[1]).filter((p) => !FIXAS.includes(p));

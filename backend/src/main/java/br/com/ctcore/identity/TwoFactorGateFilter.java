@@ -37,7 +37,7 @@ public class TwoFactorGateFilter extends OncePerRequestFilter {
 
     private static boolean allowed(String path) {
         // O aviso do provedor de pagamento não usa a sessão (RN-PAG-10).
-        return path.equals("/api/v1/webhooks/payments") || path.startsWith("/api/v1/simulator/") || path.equals(BASE + "/session") || path.equals(BASE + "/logout")
+        return path.equals("/api/v1/webhooks/payments") || path.startsWith("/api/v1/public/trial/") || path.startsWith("/api/v1/simulator/") || path.equals(BASE + "/session") || path.equals(BASE + "/logout")
                 || path.equals(BASE + "/two-factor") || path.startsWith(BASE + "/two-factor/");
     }
 }

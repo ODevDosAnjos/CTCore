@@ -12,6 +12,7 @@ export const textosExcecoes: Record<string, string> = {
   "chooseLink.title": PERGUNTA,
   "password.rules.classicTitle": "abre a lista de regras, termina em dois-pontos",
   "states.errorTitle": ERRO,
+  "trial.closedTitle": VAZIO,
   "administrators.noMatchTitle": VAZIO,
   "administrators.emptyTitle": VAZIO,
   "teachers.panel.management.enable.title": FRASE,
