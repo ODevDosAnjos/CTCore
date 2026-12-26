@@ -103,6 +103,19 @@ describe("Painel do registro de auditoria (RF-AUD-02)", () => {
     expect(openButton(d)).toBeNull();
   });
 
+  it("CA6: desconto da assinatura usa o `kind` do registro para formatar o valor", async () => {
+    answer({
+      changes: [
+        { field: "kind", before: null, after: "FIXED" },
+        { field: "value", before: null, after: 5000 },
+      ],
+    });
+    open(record(1));
+    const d = await drawer();
+    await within(d).findByRole("table");
+    expect(rows(d)).toContainEqual(["Valor", i18n.t("format.empty"), "R$ 50,00"]);
+  });
+
   it("CA6: código desconhecido, percentual, booleano e horários viram texto", async () => {
     answer({
       changes: [
@@ -112,6 +125,11 @@ describe("Painel do registro de auditoria (RF-AUD-02)", () => {
         { field: "campoNovo", before: false, after: true },
         { field: "schedule", before: null, after: ["1 19:00-20:00"] },
         { field: "modalityRowId", before: "x", after: "y" },
+        { field: "target", before: "UNIT:Unidade Centro", after: "CLASS" },
+        { field: "cycles", before: 3, after: "none" },
+        { field: "method", before: "PIX_KEY", after: "image/png" },
+        { field: "unpaidCharges", before: null, after: "ADJUST" },
+        { field: "rules", before: null, after: { crossUnitTraining: "plan" } },
       ],
     });
     open(record(1));
@@ -122,7 +140,12 @@ describe("Painel do registro de auditoria (RF-AUD-02)", () => {
       ["Tipo", "Percentual", "Valor Fixo"],
       ["Situação", "Outro Valor", "Ativo"],
       ["Valor", "10%", "R$ 5,00"],
+      ["Forma de Pagamento", "Pix na Chave", "Imagem PNG"],
       ["Horários", empty, "Seg 19h00-20h00"],
+      ["Destinatários", "Unidade: Unidade Centro", "Turma"],
+      ["Ciclos", "3", "Sem Prazo"],
+      ["Cobranças em Aberto", empty, "Ajustar para o Valor Novo"],
+      ["Regras", empty, "Treino entre Unidades: Depende do Plano"],
       ["Outro Campo", "Não", "Sim"],
     ]);
     // Nome igual a um código não é traduzido.

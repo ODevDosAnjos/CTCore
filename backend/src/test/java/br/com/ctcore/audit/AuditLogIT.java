@@ -200,7 +200,7 @@ class AuditLogIT extends PortalRequestBaseAccess {
         UUID student = student(t, "Aluna Sintética", "1990-01-01", null);
         UUID unknown = UUID.randomUUID();
         UUID id = change(t, "student.updated", "student", student, t.unitId(), "{\"name\":\"Antiga\",\"unitIds\":[\"" + unitB + "\",\"" + unknown + "\"]}",
-                "{\"name\":\"Nova\",\"unitIds\":[\"" + t.unitId() + "\"],\"modalities\":[\"" + unknown + ":" + unknown + ":3\"]}", "Texto do motivo", "OTHER");
+                "{\"name\":\"Nova\",\"unitIds\":[\"" + t.unitId() + "\"],\"modalities\":[\"" + unknown + ":" + unknown + ":3\"],\"target\":\"UNIT:" + t.unitId() + "\"}", "Texto do motivo", "OTHER");
 
         JsonNode detail = get(coordinator, "/" + id, 200);
 
@@ -212,6 +212,7 @@ class AuditLogIT extends PortalRequestBaseAccess {
         assertThat(field(detail, "unitIds").path("before").get(1).isNull()).isTrue();
         assertThat(field(detail, "modalities").path("before").isNull()).isTrue();
         assertThat(field(detail, "modalities").path("after").get(0).asText()).isEqualTo("3");
+        assertThat(field(detail, "target").path("after").asText()).startsWith("UNIT:").doesNotContain(t.unitId().toString());
         assertThat(detail.path("reason").asText()).isEqualTo("Texto do motivo");
         assertThat(detail.path("reasonCode").asText()).isEqualTo("OTHER");
         assertThat(detail.path("anonymized").asBoolean()).isFalse();

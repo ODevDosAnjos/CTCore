@@ -1,7 +1,7 @@
 # 115 — RF-AUD-02 · Painel do registro de auditoria
 
 Origem: issue #115 (RF-AUD-02; `docs/especificacao/03-auditoria-e-lgpd.md`; canvas `AuditoriaPainel.dc.html`, só histórico). Branch: `item/115-painel-registro-auditoria`.
-Tempos: especificar 3 · construir 36
+Tempos: especificar 3 · construir 60 (3 correções) · verificar 85 (regressão 74) (4 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -89,3 +89,157 @@ Testes do item: `npm run lint`, `npm run typecheck`, os testes de unidade, IT, c
 Falha anterior, não é do item: `src/test/auditoriaAcoes.test.ts` reprova `subscription.price_canceled` (gravada por `Prices.java`, #140, sem texto em `pt-BR.json` também na `origin/dev`); vai reprovar o `test:cov` do CI (AGENTS.md, Autonomia, regra 6). Não corrigida aqui.
 `npx vitest related` dos arquivos da auditoria não foi concluído: `App.tsx` puxa quase a suíte inteira (arquivo compartilhado, fica para o CI).
 Referências visuais: novas, `configuracoes-auditoria-painel-{1440,390}-{claro,escuro}.png`.
+
+### Correção da rodada 1
+- Achado 1 (códigos sem texto) — arquivos: `i18n/pt-BR.json` (`audit.values`), `test/auditoriaCampos.test.ts` (teste novo: todo valor de `check` das migrações, conjunto fixo e enum do servidor tem texto, ou está em `NOT_AUDITED`) — prova: `npx vitest run src/features/data-security src/routes.test.ts src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/i18n` → 111 de 111
+- Achado 2 (destino do comunicado) — arquivos: `audit/AuditLog.java` (o código antes dos dois-pontos continua como `CLASS:<nome>`), `AuditLogIT.java`, `AuditRecordPage.test.tsx` — prova: `verify -Dit.test=AuditLogIT` → 11 de 11
+- Achado 3 (tipo do arquivo e `cycles` "none") — arquivos: `auditFields.ts`, `pt-BR.json`, `AuditRecordPage.test.tsx` — prova: a mesma dos testes de `data-security`
+- Também: `state` saiu de `CODE_FIELDS` (a UF do endereço sairia como "Outro Valor"; nenhum código usa esse campo). `AUTO_DEBIT` fica sem texto (fora da 1.0, `funcoesFora1.test.ts`).
+- `lint`, `typecheck`, `test:estrutura` (1004 de 1005: a falha era o texto de `AUTO_DEBIT`, retirado; `src/i18n` rodado de novo e verde) e testes de contrato → passam. Sem mudança visual.
+
+### Correção da rodada 2
+- Achado 1 (`unpaidCharges` cru) — arquivos: `auditFields.ts` (`CODE_FIELDS`), `pt-BR.json` (`KEEP`, `ADJUST`) — prova: `npx vitest run src/features/data-security src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/i18n src/routes.test.ts` → 112 de 112
+- Achado 2 (`rules.crossUnitTraining` cru) — arquivos: `auditFields.ts`, `pt-BR.json` (`allowed`, `denied`, `plan`, textos da tela de regras), `AuditRecordPage.test.tsx` — prova: a mesma
+- Achado 3 (`method` `FREE`) — arquivos: `pt-BR.json` — prova: a mesma
+- Também, achados na releitura dos `put`/`Map.of`: `reason` passou a traduzir o código do motivo (`student.modality_ended`) e as duas frases em inglês do desconto de assinatura ("cycles used", "ended by the platform"); motivo escrito continua como está. `auditoriaCampos.test.ts` passou a ler `cross_unit_training`, o literal passado a `invoicePaid` e o de `unpaid.equals`, e confere a formatação desses campos.
+- `lint`, `typecheck` e `test:estrutura` (1006 de 1006) → passam. Sem mudança no Java e sem mudança visual. As sugestões opcionais (espaço em `studentIds`, dinheiro à direita) ficaram como estão.
+
+### Correção da rodada 3
+- Achado 1 (canal do convite em minúsculas) — arquivos: `i18n/pt-BR.json` (`email`, `copy`), `test/auditoriaCampos.test.ts` (lê os literais de `auditResend*` e `put("origin", ...)` e confere a formatação de `channel`) — prova: `npx vitest run src/features/data-security src/routes.test.ts src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/i18n` → 113 de 113
+- Achado 2 (`value` do desconto da assinatura) — arquivos: `AuditRecordPage.tsx` (usa `kind` quando não há `type`), `AuditRecordPage.test.tsx` — prova: a mesma
+- `lint`, `typecheck` e `test:estrutura` (1006 de 1006) → passam; depois de ajustar a expressão do teste de códigos, `auditoriaCampos` e `data-security` de novo → 32 de 32. Sem mudança no Java e sem mudança visual nesta rodada. As sugestões opcionais (`adjustedCharges` vazio, espaço em `studentIds`, dinheiro à direita) ficaram como estão.
+
+## Verificação
+
+### Rodada 1 — CORRIGIR_CODIGO — 25/12/2026, estado 856d00131b1fe3c2ca245bc7aa19c55300e26fd9
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `AuditLogIT` 11 de 11 (`detail`: antes e depois, motivo, atalho, sem IP) |
+| CA2 | PASSOU | `AuditRecordPage.test.tsx` e e2e `auditoria.spec.ts:47` (linha, cartão, endereço direto, fechar mantém o filtro) |
+| CA3 | PASSOU | `AuditLogIT.detailWithoutSides` e teste "CA3, CA5" do painel |
+| CA4 | PASSOU | testes do painel (motivo escrito; sem motivo não há bloco), IT e e2e |
+| CA5 | PASSOU | testes "CA4, CA5, CA6", "CA3, CA5" e "CA5" (sem permissão) do painel; IT (item excluído sem `target`) |
+| CA6 | NÃO PASSOU | códigos gravados pelo back-end saem como "Outro Valor" (achados 1 a 3) |
+| CA7 | PASSOU | `AuditLogIT.detailAccess` (404, 403, 401) e testes "CA7" e "CA9" do painel |
+| CA8 | PASSOU | `AuditLogIT.detailAnonymized` e teste "CA8" do painel |
+| CA9 | PASSOU | testes "CA9" (erro, sem permissão, axe nos dois temas, 360 px), e2e a 360 px, visual 8 de 8 |
+
+Comandos (todos com saída 0):
+- `npm run lint`, `typecheck`, `build`, `test:estrutura`
+- `npx vitest related` dos arquivos do item (sem `App.tsx`, `routes.ts`, i18n e handlers) → 110 arquivos, 2223 testes
+- `npx vitest run src/features/data-security src/routes.test.ts src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/i18n` → 10 arquivos, 110 testes (a falha anterior de `auditoriaAcoes` sumiu com a #1152)
+- `./mvnw test` (inclui contrato); `./mvnw verify -Dit.test=AuditLogIT -Djacoco.skip=true` → 11 de 11
+- `npm run e2e:full -- auditoria` → 3 de 3
+- `npm run test:visual:docker -- -g "configuracoes-dados-seguranca|configuracoes-auditoria-painel" --workers=2` (sem atualizar) → `configuracoes-dados-seguranca` 1440 e 390, claro e escuro: passou; `configuracoes-auditoria-painel` 1440 e 390, claro e escuro: passou
+- segue o padrão de rotas e telas (`test:estrutura` verde e e2e dentro da moldura)
+
+Achados:
+- 1. obrigatório, código, `frontend/src/i18n/pt-BR.json` (`audit.values`) e `features/data-security/auditFields.ts` (`code`) — esperado (CA6): código gravado com texto traduzido; observado: "Outro Valor" para valores que o back-end grava em campo de `CODE_FIELDS`: tipo de comunicado `CANCELED_CLASS`, `EXTRA_CLASS`, `TEACHER_CHANGE`, `SCHEDULE_CHANGE`, `NO_CLASS_DAY` (`Announcements.TYPES`, gravado em `AnnouncementWrite` como `type`); variação da turma `BEGINNER`, `INTERMEDIATE`, `ADVANCED`, `COMPETITION`, `WOMEN` (`TrainingClassWrite.snapshot`, `V73`); forma de pagamento `PIX_KEY` (`Payments.METHODS`, `payment.registered` e estorno); `type` de `notification.read` (tipos de notificação, ex. `PAYMENT_RECEIVED`, `INVITE_PENDING`, `PAYMENT_PROOF`); evidência: nenhum deles é chave de `audit.values` (conferido com `node` sobre o JSON), e `code()` devolve `audit.values.other`; corrigir: acrescentar os textos (reaproveitando os que as telas já usam), levantar os demais enums e constraints que chegam a esses campos e cobrir em `auditoriaCampos.test.ts` com teste que reprove valor sem texto.
+- 2. obrigatório, código, `AuditLog.named` com `AnnouncementWrite.target()` — esperado: destino legível (ex.: "Turma: <nome>"); observado: o destino gravado `CLASS:<uuid>` (ou `MODALITY:<uuid>`) sai do servidor como `CLASS · <nome>`, e o front procura `audit.values."CLASS · <nome>"` e mostra "Outro Valor" (perde o código e o nome); evidência: leitura de `named()` (divide em ":" e junta com " · ") e de `code()` (divide só em ":"); nenhum teste exercita `target`; corrigir: manter o prefixo de código no formato que o front espera (ou tratar " · " no front), com teste no IT e no painel.
+- 3. obrigatório, código, `auditFields.ts` — esperado: texto em português (CA6, R4); observado: `type` de `payment_proof.sent` e de `student.origin_proof_uploaded` guarda o tipo do arquivo (`image/png`, `application/pdf`) e sai "Outro Valor"; `cycles` de `subscription_discount` sem prazo sai o texto cru "none" (`Discounts.java:75`); evidência: leitura de `formatValue` (`CODE_FIELDS` contém `type`; `cycles` não tem tratamento); corrigir: traduzir ou formatar os dois.
+- sugestão, código, `AuditRecordPage.tsx` — R8 pede dinheiro à direita; nas colunas Antes e Depois, que misturam texto e dinheiro, ficou à esquerda.
+
+### Rodada 2 — CORRIGIR_CODIGO — 25/12/2026, estado 5d76bbd1e6bd0dd3dfebfe0359a8bd0c77868fae
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `AuditLogIT` 11 de 11 |
+| CA2 | PASSOU | testes do painel e e2e `auditoria.spec.ts:47` |
+| CA3 | PASSOU | `AuditLogIT` e testes do painel |
+| CA4 | PASSOU | testes do painel, IT e e2e |
+| CA5 | PASSOU | testes do painel e IT |
+| CA6 | NÃO PASSOU | ainda há código gravado que aparece cru ou como "Outro Valor" (achados 1 a 3) |
+| CA7 | PASSOU | `AuditLogIT.detailAccess` e testes do painel |
+| CA8 | PASSOU | `AuditLogIT.detailAnonymized` e teste do painel |
+| CA9 | PASSOU | testes do painel, e2e a 360 px, visual 8 de 8 |
+
+Achados da rodada 1: os três foram corrigidos nos casos que citavam (códigos de comunicado, turma, forma de pagamento e notificação com texto; destino do comunicado como "Turma: nome", coberto no IT e no painel; tipo do arquivo e "none" traduzidos).
+
+Comandos (todos com saída 0):
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` (1005 de 1005)
+- `npx vitest related` dos quatro arquivos de `features/data-security` → 108 arquivos, 1781 testes
+- `npx vitest run src/features/data-security src/routes.test.ts src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/i18n` → 10 arquivos, 111 testes
+- `./mvnw test` → 247 testes (inclui contrato); `verify -Dit.test=AuditLogIT -Djacoco.skip=true` → 11 de 11
+- `npm run e2e:full -- auditoria` → 3 de 3
+- `npm run test:visual:docker -- -g "configuracoes-dados-seguranca|configuracoes-auditoria-painel" --workers=2` (sem atualizar) → `configuracoes-dados-seguranca` 1440 e 390, claro e escuro: passou; `configuracoes-auditoria-painel` 1440 e 390, claro e escuro: passou
+- segue o padrão de rotas e telas (`test:estrutura` verde e e2e dentro da moldura)
+
+A `origin/dev` avançou um commit (#1112, comunicados); o diff dele no Java não acrescenta gravação de auditoria.
+
+Achados (os valores abaixo vêm da leitura do código que grava e de `formatValue`; nenhuma das chaves existe em `audit.values`, conferido com `node` sobre o JSON):
+- 1. obrigatório, código, `auditFields.ts` (`CODE_FIELDS`) e `pt-BR.json` — `plan.updated` grava `unpaidCharges` = `KEEP` ou `ADJUST` (`PlanWrite.java:177`, no reajuste). Esperado (CA6, R4): texto em português; observado: o campo tem rótulo ("Cobranças em Aberto") mas não está em `CODE_FIELDS`, então o código sai cru. Corrigir: tratar como código e dar texto aos dois valores.
+- 2. obrigatório, código, mesmos arquivos — `organization.update` grava `rules.crossUnitTraining` = `plan`, `allowed` ou `denied` (`OrganizationRules.auditValues`). Observado: "Treino em Outra Unidade: plan" (cru, dentro do objeto `rules`). Corrigir: idem, com os textos que a tela de regras já usa, e caso no teste do painel.
+- 3. obrigatório, código, `pt-BR.json` (`audit.values`) — `subscription.invoice_paid` grava `method` = `FREE` na fatura de total zero (`SubscriptionDailyJob.java:113`, `Subscriptions.java:129`). Observado: "Forma de Pagamento: Outro Valor". Corrigir: acrescentar o texto.
+- Para os três: `auditoriaCampos.test.ts` não os pega, porque só lê `check` de colunas listadas, conjuntos fixos e enums. Ao corrigir, cobrir também código em minúsculas (`CROSS_UNIT`), literal passado direto (`"FREE"`) e campo de código fora de `CODE_FIELDS`, e reler os demais `put`/`Map.of` com valor vindo de variável.
+- sugestão, código, `AuditLog.named` — `studentIds` do comunicado é gravado como texto "id,id" e sai "Ana,Bia", sem espaço.
+- sugestão, código, `AuditRecordPage.tsx` — dinheiro à esquerda nas colunas Antes e Depois (mantida da rodada 1).
+
+### Rodada 3 — CORRIGIR_CODIGO — 25/12/2026, estado b9d764c65644907a973bb96dd720a8b3d4de9c7e
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `AuditLogIT` 11 de 11 |
+| CA2 | PASSOU | testes do painel e e2e `auditoria.spec.ts:47` |
+| CA3 | PASSOU | `AuditLogIT` e testes do painel |
+| CA4 | PASSOU | testes do painel, IT e e2e |
+| CA5 | PASSOU | testes do painel e IT |
+| CA6 | NÃO PASSOU | reenvio de convite mostra "Outro Valor" e o desconto da assinatura mostra o valor cru (achados 1 e 2) |
+| CA7 | PASSOU | `AuditLogIT.detailAccess` e testes do painel |
+| CA8 | PASSOU | `AuditLogIT.detailAnonymized` e teste do painel |
+| CA9 | PASSOU | testes do painel, e2e a 360 px, visual 8 de 8 |
+
+Achados da rodada 2: os três corrigidos (`unpaidCharges`, `rules.crossUnitTraining` e `method` `FREE` com texto, cobertos em `auditoriaCampos.test.ts`).
+
+Comandos (todos com saída 0):
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` (1006 de 1006)
+- `npx vitest related` dos quatro arquivos de `features/data-security` → 108 arquivos, 1782 testes
+- `npx vitest run src/features/data-security src/routes.test.ts src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/i18n` → 10 arquivos, 112 testes
+- `./mvnw test` → 247 testes (inclui contrato); `verify -Dit.test=AuditLogIT -Djacoco.skip=true` → 11 de 11
+- `npm run e2e:full -- auditoria` → 3 de 3
+- `npm run test:visual:docker -- -g "configuracoes-dados-seguranca|configuracoes-auditoria-painel" --workers=2` (sem atualizar) → `configuracoes-dados-seguranca` 1440 e 390, claro e escuro: passou; `configuracoes-auditoria-painel` 1440 e 390, claro e escuro: passou
+- segue o padrão de rotas e telas (`test:estrutura` verde e e2e dentro da moldura)
+
+Achados (leitura do código que grava e de `formatValue`; chaves conferidas com `node` sobre o JSON):
+- 1. obrigatório, código, `frontend/src/i18n/pt-BR.json` (`audit.values`) — `StudentGuardians` grava `channel` = `"email"` (linha 288) e `"copy"` (linha 331), em minúsculas, nas ações `student.invite_resent` e `student.guardian_invite_resent`. Esperado (CA6): texto em português; observado: "Canal: Outro Valor" em todo reenvio e cópia de convite, porque `audit.values.email` e `audit.values.copy` não existem. Corrigir: dar texto aos dois (ex.: "E-mail", "Link Copiado") e cobri-los em "código em campo de texto é traduzido".
+- 2. obrigatório, código, `auditFields.ts` (`formatValue`) com `AuditRecordPage.tsx` — `Discounts.insert` grava `{kind: "FIXED"|"PERCENT", value, cycles, source}` em `subscription.discount_granted` e `discount_replaced`; `value` de `FIXED` está em centavos. O front decide o formato de `value` só pelo campo `type` (benefício), que esses registros não têm. Esperado (CA6): dinheiro em R$ (e percentual com %); observado: desconto de R$ 50,00 aparece como "Valor: 5000" e de 10% como "Valor: 10". Corrigir: considerar também o campo `kind` do registro ao formatar `value`, com caso no teste do painel.
+- sugestão, código, `AuditLog.named` — `plan.repriced` grava `adjustedCharges` como lista de ids de cobrança, que não têm nome: o campo aparece vazio mesmo com cobranças ajustadas. Mostrar a quantidade ou o nome do aluno.
+- sugestão, código, `AuditLog.named` — `studentIds` do comunicado sai "Ana,Bia", sem espaço (mantida da rodada 2).
+- sugestão, código, `AuditRecordPage.tsx` — dinheiro à esquerda nas colunas Antes e Depois (mantida da rodada 1).
+
+Para a correção (é a 3ª e última do limite): o teste de códigos não vê literal em minúsculas passado como argumento nem `value` sem `type`. Os demais `put`/`Map.of` dos arquivos com `AuditEntry` foram relidos nesta rodada e não apareceu outro caso.
+
+### Rodada 4 — OK — 25/12/2026, estado 3f364ad921d2737e6cee158cf4a03aba09f8b4e5
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 | PASSOU | `AuditLogIT` 11 de 11 |
+| CA2 | PASSOU | testes do painel e e2e `auditoria.spec.ts:47` |
+| CA3 | PASSOU | `AuditLogIT` e testes do painel |
+| CA4 | PASSOU | testes do painel, IT e e2e |
+| CA5 | PASSOU | testes do painel e IT |
+| CA6 | PASSOU | canal `email`/`copy` com texto (coberto em `auditoriaCampos.test.ts`); desconto da assinatura formatado pelo `kind` (teste do painel "R$ 50,00"); `source` `PANEL`/`COUPON` com texto |
+| CA7 | PASSOU | `AuditLogIT.detailAccess` e testes do painel |
+| CA8 | PASSOU | `AuditLogIT.detailAnonymized` e teste do painel |
+| CA9 | PASSOU | testes do painel, e2e a 360 px, visual 8 de 8 |
+
+Achados da rodada 3: os dois corrigidos. Mantêm-se como sugestões, sem impedir a entrega: `adjustedCharges` aparece vazio, `studentIds` sem espaço ("Ana,Bia") e dinheiro à esquerda nas colunas Antes e Depois.
+
+Comandos (todos com saída 0):
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` (1006 de 1006)
+- `npx vitest related` dos quatro arquivos de `features/data-security` → 108 arquivos, 1783 testes
+- `npx vitest run src/features/data-security src/routes.test.ts src/test/auditoriaCampos.test.ts src/test/auditoriaAcoes.test.ts src/i18n` → 10 arquivos, 113 testes
+- `./mvnw test` → 247 testes (inclui contrato); `verify -Dit.test=AuditLogIT -Djacoco.skip=true` → 11 de 11
+- `npm run e2e:full -- auditoria` → 3 de 3
+- `npm run test:visual:docker -- -g "configuracoes-dados-seguranca|configuracoes-auditoria-painel" --workers=2` (sem atualizar) → `configuracoes-dados-seguranca` 1440 e 390, claro e escuro: passou; `configuracoes-auditoria-painel` 1440 e 390, claro e escuro: passou
+- segue o padrão de rotas e telas (`test:estrutura` verde e e2e dentro da moldura)
+
+A `origin/dev` avançou um commit (#1112, edição de comunicado agendado): não acrescenta gravação de auditoria e a mesclagem simulada (`git merge-tree`) não tem conflito.
+
+## Entrega
+
+O que muda: painel de registro da auditoria (RF-AUD-02). Na aba Auditoria, abrir um registro mostra, campo a campo, o valor antes e depois, o motivo e um atalho para o item alterado. O servidor troca identificadores por nomes (`AuditLog.named`); o front dá rótulo e formato aos campos (`auditFields.ts`, `AuditRecordPage.tsx`). Registro anonimizado não mostra valores nem motivo (D4).
+
+Verificação: rodada 4 `OK` (estado 3f364ad9). Desde então só este arquivo mudou; a base avançou com #1112 (comunicados), que não grava auditoria. A regressão local é a da verificação; o CI do PR é a prova do conjunto com a base atual.
+
+Decisões: D1 a D5 e a suposição acima. Limites conhecidos (sugestões da verificação, sem impedir a entrega): `adjustedCharges` do reajuste aparece vazio, pois guarda só ids de cobrança; `studentIds` do comunicado sai "Ana,Bia" sem espaço; valores em dinheiro à esquerda nas colunas Antes e Depois.

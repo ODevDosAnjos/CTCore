@@ -255,10 +255,14 @@ public class AuditLog {
         }
         if (!value.isTextual() || !UUIDS.matcher(value.asText()).find()) return value;
         // Texto composto ("modalidade:nível:grau"): cada parte vira o nome e as não achadas saem.
-        String text = Stream.of(value.asText().split(":"))
+        String[] parts = value.asText().split(":");
+        // "CLASS:<id>" (destino do comunicado): o código continua antes dos dois-pontos, para o front traduzir.
+        String code = parts[0].matches("[A-Z_]+") ? parts[0] : "";
+        String found = Stream.of(parts).skip(code.isEmpty() ? 0 : 1)
                 .map(part -> UUIDS.matcher(part).replaceAll(m -> Matcher.quoteReplacement(names.getOrDefault(m.group(), ""))).trim())
                 .filter(part -> !part.isEmpty())
                 .collect(Collectors.joining(" · "));
+        String text = code.isEmpty() || found.isEmpty() ? code + found : code + ":" + found;
         return text.isEmpty() ? json.nullNode() : json.getNodeFactory().textNode(text);
     }
 

@@ -86,7 +86,8 @@ export function AuditRecordPage() {
 function Body({ record }: { record: AuditDetail }) {
   const { t, i18n } = useTranslation();
   const changes = visibleChanges(record.changes);
-  const type = record.changes.find((c) => c.field === "type");
+  // O que diz se `value` é percentual ou dinheiro: `type` no benefício, `kind` no desconto da assinatura.
+  const type = record.changes.find((c) => c.field === "type") ?? record.changes.find((c) => c.field === "kind");
   const reason = record.reason || record.reasonCode ? reasonLabel(t, record.reasonCode && !i18n.exists(`reasons.${record.reasonCode}`) ? "OTHER" : record.reasonCode, record.reason) : null;
   if (record.anonymized) return <p className="text-sm">{t("audit.record.anonymized")}</p>;
   return (

@@ -17,9 +17,11 @@ export const HIDDEN_FIELDS = [
 /** Só nestes campos o texto é um código: nome ou título nunca é confundido com um. */
 const CODE_FIELDS = new Set([
   "status", "chargeStatus", "type", "kind", "method", "channel", "channels", "role", "origin", "source", "gender", "referral", "category", "trialDecision",
-  "scope", "result", "action", "paymentAccount", "choice", "variation", "audience", "noticeMode", "target", "area", "state", "step",
+  "scope", "result", "action", "paymentAccount", "choice", "variation", "audience", "noticeMode", "target", "area", "step", "cycles", "unpaidCharges", "crossUnitTraining",
 ]);
-const REASON_FIELDS = new Set(["reasonCode", "endReason", "cancelReason"]);
+const REASON_FIELDS = new Set(["reason", "reasonCode", "endReason", "cancelReason"]);
+/** Motivos gravados pelo servidor em inglês (desconto de assinatura encerrado). */
+const SYSTEM_REASONS = ["cycles used", "ended by the platform"];
 const ORDER = Object.keys(ptBR.audit.fields);
 
 export const fieldLabel = (t: T, exists: Exists, field: string) => t(exists(`audit.fields.${field}`) ? `audit.fields.${field}` : "audit.fields.other");
@@ -57,6 +59,7 @@ export function formatValue(t: T, exists: Exists, field: string, value: unknown,
   }
   const text = String(value);
   if (REASON_FIELDS.has(field) && /^[A-Z_]+$/.test(text)) return t(exists(`reasons.${text}`) ? `reasons.${text}` : "audit.values.other");
+  if (field === "reason" && SYSTEM_REASONS.includes(text)) return t(`audit.values.${text}`);
   if (field === "channels" || field === "audience") return text.split(",").map((v) => code(t, exists, v)).join(", ");
   if (CODE_FIELDS.has(field)) return code(t, exists, text);
   // "1 06:00-12:00": dia da semana e período (turma e unidade).
