@@ -607,6 +607,25 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /home/getting-started:
+    get:
+      summary: Primeiros passos (RF-CAD-05). Só o Coordenador e o Administrador.
+      description: |
+        Só leitura, sem auditoria. Calculado dos dados atuais, sobre as unidades ativas ao alcance do vínculo (só a de `unitId`, quando dado).
+        O Coordenador recebe, nesta ordem, `UNIT_DATA`, `LOGO`, `MODALITIES`, `PLANS`, `TEACHERS`, `CLASSES`, `STUDENTS`, `PAYMENT_ACCOUNT`,
+        `PIX_KEY` e `ADMINISTRATORS`; o Administrador, `UNIT_DATA`, `PLANS`, `TEACHERS`, `CLASSES`, `STUDENTS` e `PIX_KEY`. `LOGO` e `MODALITIES`
+        são sempre da organização. `unitId` é a primeira unidade pendente do passo de unidade; vazio nos passos da organização e nos feitos.
+        Professor e portal recebem 403; `unitId` que não é unidade ativa ao alcance, 404.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Os passos do perfil, feitos e pendentes.
+          content: { application/json: { schema: { $ref: '#/components/schemas/GettingStarted' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /home/teacher:
     get:
       summary: Início do Professor (RF-INI-03). Só o Professor.
@@ -678,7 +697,7 @@ paths:
         CNPJ inteiro; CPF mascarado no servidor (`***.***.***-12`). `people`: Coordenador e Administradores com vínculo ativo ou pendente; `seats` é a vaga
         que cada um ocupa (um Administrador ocupa uma por unidade; o Coordenador, nenhuma; a soma é `seatsNow`). `subscription` vazia sem assinatura.
         `activeDiscount`: só o que vale hoje; `coupon`: o cupom usado no cadastro, mesmo com o desconto dele já esgotado. `invoices`: as 12 mais recentes por
-        ciclo. `features`: só as chaves ligadas (RN-PNL-07). Organização inexistente é 404; id que não é UUID, 400. Coordenador, Administrador, Professor, Aluno,
+        ciclo. `features`: só as chaves ligadas (RN-PNL-07). `gettingStarted`: os primeiros passos (RF-CAD-05) com a visão do Coordenador, sem unidade. Organização inexistente é 404; id que não é UUID, 400. Coordenador, Administrador, Professor, Aluno,
         Responsável e equipe desativada recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -7371,6 +7390,22 @@ components:
         termPendingCount: { type: integer, minimum: 0 }
         incompleteCount: { type: integer, minimum: 0 }
         emailProblemCount: { type: integer, minimum: 0 }
+    GettingStartedStepId:
+      type: string
+      enum: [UNIT_DATA, LOGO, MODALITIES, PLANS, TEACHERS, CLASSES, STUDENTS, PAYMENT_ACCOUNT, PIX_KEY, ADMINISTRATORS]
+    GettingStarted:
+      type: object
+      required: [steps]
+      properties:
+        steps:
+          type: array
+          items:
+            type: object
+            required: [id, done, unitId]
+            properties:
+              id: { $ref: '#/components/schemas/GettingStartedStepId' }
+              done: { type: boolean }
+              unitId: { type: string, format: uuid, nullable: true }
     AdministratorHome:
       type: object
       required: [receivedTodayCents, receivedTodayCount, dueTodayCents, dueTodayCount, termPendingCount, incompleteCount, emailProblemCount, units, lessonsToday]
@@ -7485,7 +7520,7 @@ components:
         reason: { type: string, minLength: 5, maxLength: 500 }
     PlatformOrganizationDetail:
       type: object
-      required: [organization, document, units, people, subscription, activeDiscount, coupon, invoices, features, featureCatalog]
+      required: [organization, document, units, people, subscription, activeDiscount, coupon, invoices, features, featureCatalog, gettingStarted]
       properties:
         organization: { $ref: '#/components/schemas/PlatformOrganizationRow' }
         document:
@@ -7577,6 +7612,15 @@ components:
               paymentMethod: { type: string, nullable: true, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE] }
         features: { type: array, items: { type: string }, description: "Chaves dos recursos ligados, em ordem alfabética." }
         featureCatalog: { type: array, items: { type: string }, description: "Chaves que podem ser ligadas (catálogo da plataforma), em ordem alfabética (RF-PNL-04)." }
+        gettingStarted:
+          type: array
+          description: Primeiros passos (RF-CAD-05).
+          items:
+            type: object
+            required: [id, done]
+            properties:
+              id: { $ref: '#/components/schemas/GettingStartedStepId' }
+              done: { type: boolean }
     PlatformOverview:
       type: object
       required: [revenue, funnel, usage, health, alerts]

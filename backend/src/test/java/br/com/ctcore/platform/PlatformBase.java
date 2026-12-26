@@ -23,6 +23,7 @@ abstract class PlatformBase extends PostgresIT {
     @Autowired JdbcClient jdbc;
     @Autowired PlatformStaff staff;
     @Autowired OperationalMetrics metrics;
+    @Autowired br.com.ctcore.home.GettingStarted gettingStarted;
     final JdbcTemplate admin = adminJdbc();
     UUID owner;
 
@@ -86,7 +87,7 @@ abstract class PlatformBase extends PostgresIT {
     }
 
     PlatformOrganizations.OrganizationList list(String instant, String q, String filter, String sort, Integer page, Integer size) {
-        return new PlatformOrganizations(jdbc, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), staff).list(principal(owner), q, filter, sort, page, size);
+        return new PlatformOrganizations(jdbc, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), staff, gettingStarted).list(principal(owner), q, filter, sort, page, size);
     }
 
     PlatformOrganizations.OrganizationList list(String filter) {
@@ -94,7 +95,7 @@ abstract class PlatformBase extends PostgresIT {
     }
 
     PlatformOrganizations.Detail detail(String instant, UUID id) {
-        return new PlatformOrganizations(jdbc, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), staff).detail(principal(owner), id);
+        return new PlatformOrganizations(jdbc, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC), staff, gettingStarted).detail(principal(owner), id);
     }
 
     PlatformOrganizations.Detail detail(UUID id) {
