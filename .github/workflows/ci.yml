@@ -20,6 +20,7 @@ jobs:
     outputs:
       backend: ${{ steps.areas.outputs.backend }}
       frontend: ${{ steps.areas.outputs.frontend }}
+      frontend_tests: ${{ steps.areas.outputs.frontend_tests }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -70,7 +71,7 @@ jobs:
 
   frontend:
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    if: needs.changes.outputs.frontend_tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:

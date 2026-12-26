@@ -6,7 +6,9 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 git init -q . && git config user.email t@t && git config user.name t
 mkdir -p backend frontend docs .github docs
-mkdir -p infra/seed; for f in backend/a frontend/a infra/seed/x.sql docs/openapi.yaml docs/x.md .github/w; do echo 0 > "$f"; done
+mkdir -p infra/seed; for f in backend/a frontend/a infra/seed/x.sql docs/openapi.yaml docs/x.md .github/w \
+  backend/src/main/A.java backend/src/test/A.java backend/src/test/resources/permission-table.csv \
+  docs/especificacao/02-contas-e-acesso.md docs/design/README.md; do mkdir -p "$(dirname "$f")"; echo 0 > "$f"; done
 git add . && git commit -qm base
 
 check() { # nome, arquivo alterado, alvo, esperado
@@ -17,17 +19,23 @@ check() { # nome, arquivo alterado, alvo, esperado
   [ "$got" = "$4 " ] || { echo "FALHOU $1: obtido '$got', esperado '$4'"; exit 1; }
   echo "ok  $1"
 }
-check "só frontend"       frontend/a        dev  "backend=false frontend=true"
-check "só backend"        backend/a         dev  "backend=true frontend=false"
-check "só docs"           docs/x.md         dev  "backend=false frontend=false"
-check "seed de homologação" infra/seed/x.sql dev "backend=true frontend=false"
-check "openapi"           docs/openapi.yaml dev  "backend=true frontend=true"
-check "workflow"          .github/w         dev  "backend=true frontend=true"
-check "main sem diferença" docs/x.md        main "backend=true frontend=true"
+check "só frontend"       frontend/a        dev  "backend=false frontend=true frontend_tests=true"
+check "só backend"        backend/a         dev  "backend=true frontend=false frontend_tests=false"
+check "só docs"           docs/x.md         dev  "backend=false frontend=false frontend_tests=false"
+check "seed de homologação" infra/seed/x.sql dev "backend=true frontend=false frontend_tests=true"
+check "openapi"           docs/openapi.yaml dev  "backend=true frontend=true frontend_tests=true"
+check "workflow"          .github/w         dev  "backend=true frontend=true frontend_tests=true"
+check "main sem diferença" docs/x.md        main "backend=true frontend=true frontend_tests=true"
+# Arquivos lidos por testes do front (#1144)
+check "código do back-end" backend/src/main/A.java dev "backend=true frontend=false frontend_tests=true"
+check "outro teste do back-end" backend/src/test/A.java dev "backend=true frontend=false frontend_tests=false"
+check "tabela de permissões" backend/src/test/resources/permission-table.csv dev "backend=true frontend=false frontend_tests=true"
+check "especificação 02"  docs/especificacao/02-contas-e-acesso.md dev "backend=false frontend=false frontend_tests=true"
+check "README do design"  docs/design/README.md dev "backend=false frontend=false frontend_tests=true"
 
 # Lista maior que o buffer do pipe (64 KiB): os acertos vêm primeiro e o resto não pode apagá-los.
 mkdir zz; for i in {1..1000}; do printf -v n '%0150d' "$i"; : > "zz/$n"; done
 echo 1 >> backend/a; echo 1 >> frontend/a; git add . && git commit -qm grande
 got="$(bash "$script" HEAD~1 HEAD dev | tr '\n' ' ')"
-[ "$got" = "backend=true frontend=true " ] || { echo "FALHOU lista grande: obtido '$got', esperado 'backend=true frontend=true'"; exit 1; }
+[ "$got" = "backend=true frontend=true frontend_tests=true " ] || { echo "FALHOU lista grande: obtido '$got', esperado 'backend=true frontend=true frontend_tests=true'"; exit 1; }
 echo "ok  lista grande"
