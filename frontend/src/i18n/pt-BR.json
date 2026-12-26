@@ -7748,10 +7748,11 @@
       }
     },
     "SIGNUP_ACCOUNT_UNAVAILABLE": {
-      "message": "Não é possível abrir uma academia com este e-mail. Nada foi cobrado.",
+      "message": "Não é possível abrir uma academia com este e-mail.",
       "steps": {
         "1": "Faça o cadastro de novo com outro e-mail.",
-        "2": "Se achar que é um engano, fale com o suporte."
+        "2": "Se você já pagou este cadastro, o valor será devolvido.",
+        "3": "Se achar que é um engano, fale com o suporte."
       }
     },
     "PAYMENT_PENDING": {

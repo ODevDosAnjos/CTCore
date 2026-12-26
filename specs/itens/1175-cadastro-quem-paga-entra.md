@@ -252,7 +252,7 @@ alter table account_link force row level security;
 
 | Chave em `apiErrors` | Mensagem | Passos |
 | --- | --- | --- |
-| `SIGNUP_ACCOUNT_UNAVAILABLE` (nova; também `error.…` em `messages.properties`) | Não é possível abrir uma academia com este e-mail. Nada foi cobrado. | 1. Faça o cadastro de novo com outro e-mail. 2. Se achar que é um engano, fale com o suporte. |
+| `SIGNUP_ACCOUNT_UNAVAILABLE` (nova; também `error.…` em `messages.properties`) | Não é possível abrir uma academia com este e-mail. | 1. Faça o cadastro de novo com outro e-mail. 2. Se você já pagou este cadastro, o valor será devolvido. 3. Se achar que é um engano, fale com o suporte. |
 | `SIGNUP_DOCUMENT_EXISTS` | (não muda) | 1. Se a academia já está ativa, entre com o seu e-mail e senha. 2. Se for outra academia com o mesmo documento, faça o cadastro de novo e confirme. 3. Se você já pagou este cadastro, o valor será devolvido. |
 | `COUPON_INVALID` | O cupom não pode mais ser usado: atingiu o limite de usos ou já foi usado com este CPF ou CNPJ. Nada foi cobrado. | 1. Atualize a página para ver o valor sem o desconto. 2. Se concordar com o valor, aceite os documentos e pague. |
 
@@ -381,7 +381,6 @@ Comando dos testes de integração, numa chamada só: `./backend/mvnw -f backend
 ### Riscos aceitos
 
 - Recusa, `confirmDuplicate: true` e um segundo aviso do mesmo pagamento no mesmo instante: entre a recusa e a marca, o aviso ainda poderia ativar. O dinheiro não se perde: ou ativa, ou fica a devolver.
-- "Nada foi cobrado." (`SIGNUP_ACCOUNT_UNAVAILABLE`) também aparece a quem pagou por um link aberto antes de a conta ser recusada e volta a clicar em "Pagar". O valor fica a devolver no painel.
 
 ### Achado fora do item
 
