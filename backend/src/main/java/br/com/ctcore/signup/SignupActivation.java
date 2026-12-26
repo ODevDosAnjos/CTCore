@@ -1,5 +1,6 @@
 package br.com.ctcore.signup;
 
+import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -31,8 +33,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 class SignupActivation {
-    /** The approved payment of the attempt {@code chargeId}. */
-    record Paid(UUID chargeId, String method, String gatewayChargeId, LocalDate priceDay) {}
+    /** The approved payment of the attempt {@code chargeId}; {@code discounted}: it was paid with the discount of the coupon, so the subscription is born with it. */
+    record Paid(UUID chargeId, String method, String gatewayChargeId, LocalDate priceDay, boolean discounted) {}
 
     /**
      * Por que o cadastro {@code s} não pode virar organização; nulo quando pode. Conta desativada e conta da equipe da plataforma dão a mesma recusa (RN-CAD-03,
@@ -68,6 +70,11 @@ class SignupActivation {
     Optional<ErrorCode> refusal(UUID signupId) {
         return jdbc.sql("select " + REFUSAL + " from signup s where s.id = :id").param("id", signupId)
                 .query((rs, n) -> Optional.ofNullable(rs.getString(1)).map(ErrorCode::valueOf)).single();
+    }
+
+    /** O cupom que não vale mais, com o motivo no campo, como no envio do cadastro. */
+    static ApiStatusException couponRefused(String reason) {
+        return new ApiStatusException(ErrorCode.COUPON_INVALID, List.of(new ApiError.Field("couponCode", reason)));
     }
 
     /** {@code paid} nulo: fatura zerada. Devolve o id da organização. Cadastro que não pode virar organização lança o motivo e nada é gravado. */
@@ -124,8 +131,15 @@ class SignupActivation {
         audit.record(org, new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, accountId, "COORDINATOR"), "organization.created", "organization", org.toString(), null, null,
                 Map.of("name", r.name(), "unitId", unit.toString(), "newAccount", newAccount, "accountActivated", accountActivated), null, ip));
 
-        Discounts.Spec coupon = r.couponId() == null ? null : jdbc.sql("select kind, value, cycles_total from coupon where id = :c").param("c", r.couponId())
-                .query((rs, n) -> new Discounts.Spec(Discounts.Kind.valueOf(rs.getString(1)), rs.getLong(2), (Integer) rs.getObject(3), "COUPON", r.couponId())).single();
+        // RN-CAD-08: a assinatura nasce como a fatura foi paga. O cupom fica travado até o fim, para duas ativações não contarem o mesmo uso.
+        Discounts.Spec coupon = r.couponId() == null || paid != null && !paid.discounted() ? null
+                : jdbc.sql("select kind, value, cycles_total from coupon where id = :c for no key update").param("c", r.couponId())
+                        .query((rs, n) -> new Discounts.Spec(Discounts.Kind.valueOf(rs.getString(1)), rs.getLong(2), (Integer) rs.getObject(3), "COUPON", r.couponId())).single();
+        if (coupon != null && paid == null) { // fatura zerada: não há dinheiro a honrar, então o limite vale até aqui, lido depois da trava
+            String reason = jdbc.sql("select coupon_use_refusal(:c, :d)").param("c", r.couponId()).param("d", r.document())
+                    .query((rs, n) -> Optional.ofNullable(rs.getString(1))).single().orElse(null);
+            if (reason != null) throw couponRefused(reason);
+        }
         UUID invoice = subscriptions.open(org, coupon, paid == null ? null : paid.priceDay());
         if (paid != null) {
             subscriptions.payFirstInvoice(org, invoice, paid.method(), paid.gatewayChargeId());

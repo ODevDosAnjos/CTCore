@@ -210,6 +210,64 @@ class SignupCheckoutIT extends SignupBase {
         assertThat(alerts()).containsExactly("Segunda Academia");
     }
 
+    private String discounts() {
+        return admin.queryForObject("select string_agg(o.name || ':' || i.discount_cents || ':' || i.total_cents, ',' order by o.name) from subscription_invoice i "
+                + "join organization o on o.id = i.organization_id", String.class);
+    }
+
+    @Test
+    @DisplayName("RN-CAD-08 (issue 1175): CA15: link aberto ou boleto a vencer já com desconto quando o limite acaba: vale o desconto; vencido o link sem pagar, não segura mais")
+    void openLinkKeepsTheDiscount() throws Exception {
+        coupon("UMAVEZ", "PERCENT", 20, null, 1, true);
+        UUID first = confirmedSignup("UMAVEZ");
+        UUID link = confirmedSignup("52998224725", "joana@exemplo.test", "Academia do Link", "UMAVEZ");
+        UUID slip = confirmedSignup("39053344705", "clara@exemplo.test", "Academia do Boleto", "UMAVEZ");
+        UUID idle = confirmedSignup("11444777000161", "rita@exemplo.test", "Academia Parada", "UMAVEZ");
+        String url = read(pay(link, "k1", payBody())).path("checkoutUrl").asText();
+        String boleto = onPage(slip, "k1", BOLETO, PENDING);
+        notices.receive(boleto);
+        pay(idle, "k1", payBody());
+        paidByCard(first, "k1");
+
+        for (UUID signup : new UUID[] {link, slip}) {
+            JsonNode view = read(invoice(signup));
+            assertThat(view.path("totalCents").asLong()).isEqualTo(12000);
+            assertThat(view.path("couponReason").isNull()).isTrue();
+        }
+        assertThat(read(pay(link, "k2", payBody())).path("checkoutUrl").asText()).isEqualTo(url);
+        notices.receive(sim().pay(url.substring(url.lastIndexOf('/') + 1), PIX, APPROVED).id());
+        clock.now = clock.now.plus(Duration.ofMinutes(16)); // o link do boleto venceu, o boleto ainda não
+        assertThat(read(invoice(slip)).path("totalCents").asLong()).isEqualTo(12000);
+        sim().approve(boleto);
+        notices.receive(boleto);
+        assertThat(discounts()).isEqualTo("Academia Fictícia:3000:12000,Academia do Boleto:3000:12000,Academia do Link:3000:12000");
+        assertThat(uses("UMAVEZ")).isEqualTo(3); // quem já estava pagando passa do limite (D6)
+        assertThat(alerts()).isEmpty();
+
+        assertThat(pay(idle, "k2", payBody()).getResponse().getStatus()).isEqualTo(422);
+        assertThat(read(invoice(idle)).path("totalCents").asLong()).isEqualTo(15000);
+    }
+
+    @Test
+    @DisplayName("RN-CAD-08 (issue 1175): quem pagou o valor cheio fica sem o desconto, mesmo que o limite aumente com o link aberto: a fatura é o que foi pago")
+    void fullPriceLinkStaysFullPrice() throws Exception {
+        coupon("UMAVEZ", "PERCENT", 20, null, 1, true);
+        UUID first = confirmedSignup("UMAVEZ");
+        UUID second = confirmedSignup("52998224725", "joana@exemplo.test", "Segunda Academia", "UMAVEZ");
+        paidByCard(first, "k1");
+        invoice(second);
+        String url = read(pay(second, "k1", payBody())).path("checkoutUrl").asText();
+        JsonNode open = read(invoice(second)); // o link aberto é o de valor cheio: ele não traz o desconto de volta
+        assertThat(open.path("state").asText() + "|" + open.path("totalCents").asLong() + "|" + open.path("couponReason").asText()).isEqualTo("PENDING|15000|EXHAUSTED");
+        assertThat(read(pay(second, "k2", payBody())).path("checkoutUrl").asText()).isEqualTo(url);
+        String payment = onPage(second, "k1", PIX, APPROVED);
+        admin.update("update coupon set max_uses = 5");
+        notices.receive(payment);
+        assertThat(discounts()).isEqualTo("Academia Fictícia:3000:12000,Segunda Academia:0:15000");
+        assertThat(uses("UMAVEZ")).isEqualTo(1);
+        assertThat(alerts()).isEmpty();
+    }
+
     @Test
     @DisplayName("RN-CAD-03, RN-PAG-19 (issue 1175): conta recusada com o link já pago: nada nasce, a cobrança é cancelada e o dinheiro fica a devolver; aviso repetido não ativa, nem quando a recusa acaba")
     void paidWithAnUnavailableAccount() throws Exception {

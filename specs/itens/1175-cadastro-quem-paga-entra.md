@@ -1,7 +1,7 @@
 # 1175 — Cadastro da academia: quem paga entra, e o mesmo CNPJ não vira duas academias
 
 Origem: issue #1175 (épico #1170, achados PLA-01, PLA-02 e PLA-05); fecha também a #1136. Branch: `item/1175-cadastro-quem-paga-entra`.
-Tempos: especificar <min> · construir <min> · verificar <min> · entregar <min>
+Tempos: especificar <min> · construir 45 · verificar <min> · entregar <min>
 
 ## 1. Objetivo
 
@@ -323,9 +323,9 @@ Etapa 2 (PLA-02):
 - [x] T5: parte do documento em `REFUSAL`, trava, `confirmDuplicate`, pagamento já marcado em `apply`, `SignupDailyJob` — cobre CA8 a CA12 — prova: `IT=SignupCheckoutIT,SignupActivationIT,SignupDailyJobIT,SignupIT,OnboardingMailJobIT`. No CA11, duas threads com largada junta chamando `activation.activate(id, null, ip)`.
 
 Etapa 3 (PLA-05):
-- [ ] T6: RN-CAD-08 e RF-PNL-12 — cobre CA19 — prova: leitura do diff.
-- [ ] T7: `couponRefusal`, `preview`, `view`, `pay`, `Paid.discounted`, cupom em `run` — cobre CA13 a CA18 — prova: `IT=SignupFirstInvoiceIT,SignupCheckoutIT,SignupActivationIT,CouponCheckIT,PlatformCouponsIT`.
-- [ ] T8: contrato e catálogo completos — cobre CA19 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`; em `frontend/`: `npm run lint`, `npm run typecheck`, `npx vitest run src/components/errors/catalog.test.ts src/i18n src/features/signup src/mocks/signup.msw.test.ts`.
+- [x] T6: RN-CAD-08 e RF-PNL-12 — cobre CA19 — prova: leitura do diff.
+- [x] T7: `couponRefusal`, `preview`, `view`, `pay`, `Paid.discounted`, cupom em `run` — cobre CA13 a CA18 — prova: `IT=SignupFirstInvoiceIT,SignupCheckoutIT,SignupActivationIT,CouponCheckIT,PlatformCouponsIT`.
+- [x] T8: contrato e catálogo completos — cobre CA19 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`; em `frontend/`: `npm run lint`, `npm run typecheck`, `npx vitest run src/components/errors/catalog.test.ts src/i18n src/features/signup src/mocks/signup.msw.test.ts`.
 
 O código novo entra no enum do contrato e no catálogo já na T3, para cada etapa terminar verde.
 
@@ -362,3 +362,29 @@ Comando dos testes de integração, numa chamada só: `./backend/mvnw -f backend
 - Antes da correção, os 8 testes novos falharam pelo motivo esperado: duas academias com o mesmo documento (dois links pagos, boleto, duas ativações juntas), "Pagar" 200 no lugar de 409, lembrete enviado ao segundo cadastro, cadastro com dinheiro a devolver sem divergência no painel.
 - Proteções retiradas uma a uma: sem a trava falha `waitsForTheSameDocument`; sem a conferência do pagamento já marcado, `secondPaymentOfTheDocument` e `paidWithAnUnavailableAccount`; sem a guarda do dinheiro a devolver, `keptWhileThereIsMoneyToReturn`; sem `activated_at is null`, `sameDocumentAtTheSameTime`.
 - A prova da trava (CA11) usa duas sessões do banco: a primeira segura a trava e insere a organização, a ativação espera, e só depois do commit confere o documento. O caso das duas threads existe também, mas nos testes a aplicação tem uma conexão só, então ele não prova a trava.
+
+### Etapa 3 — limite do cupom
+
+- T6 — `docs/especificacao/18-cadastro-da-organizacao.md` (RN-CAD-08) e `17-painel-da-plataforma.md` (RF-PNL-12). Prova: leitura do diff.
+- T7 — `SignupFirstInvoice` (`couponRefusal`, `preview`, `view` com `couponReason`, `pay`) e `SignupActivation` (`Paid.discounted`, cupom travado e conferido na fatura zerada). Prova: `SignupFirstInvoiceIT` 15, `SignupCheckoutIT` 13, `SignupActivationIT` 19, `CouponCheckIT` 4, `PlatformCouponsIT` 9, sem falha (sobre a ordem desta última, ver "Achado fora do item").
+- T8 — `docs/openapi.yaml` (descrições, `couponReason`, `confirmDuplicate`, 409 e 422 de `payment`) e `pt-BR.json` (`SIGNUP_DOCUMENT_EXISTS`, `COUPON_INVALID`). Prova: `OpenApiContractTest` 4 e `ContractRoutesTest` 3; `npm run lint` e `npm run typecheck` sem erro; Vitest 83 em 13 arquivos (`catalog.test.ts`, `src/i18n`, `src/features/signup`, `signup.msw.test.ts` e, por lerem o contrato, `msw.test.ts` e `semWhatsapp.test.ts`).
+- Antes da correção, 9 de 47 falharam: "Pagar" 200 no lugar de 422 (cupom de 20% e de 100%, e o mesmo documento de novo), campo `couponReason` inexistente, fatura zerada que não esperava o cupom, desconto dado a quem pagou o valor cheio. CA14, CA15, CA16 e CA18 pararam nesse campo (CA15 e CA16 são de não regressão).
+- Proteções retiradas uma a uma: sem a trava do cupom ou sem a conferência na fatura zerada falha `freeInvoiceWaitsForTheCoupon`; dando o desconto a todo pagamento, `fullPriceOnlyAfterTheScreenShowsIt`, `couponOncePerDocument` e `fullPriceLinkStaysFullPrice`; sem honrar o link aberto, `openLinkKeepsTheDiscount`; cobrando o valor cheio sem avisar, `couponLimitIsCheckedAgain` e mais três; com o link de valor cheio devolvendo o desconto, `fullPriceLinkStaysFullPrice`.
+
+### Desvios do plano
+
+- `ProviderPayments.duplicate` é novo: `apply` pergunta se o pagamento já foi marcado antes de tentar ativar. O plano punha isso na T5; entrou na T3, porque a conta recusada precisa da mesma proteção.
+- Em `apply`, o pagamento é marcado como duplicado antes de a cobrança ser cancelada; o plano fazia o contrário. Se o processo parar entre as duas, a cobrança continua em aberto e a conciliação volta a ela; na outra ordem, o dinheiro aprovado ficaria sem registro.
+- `REFUSAL` só olha o documento enquanto o cadastro não foi ativado: a organização do próprio cadastro não é "outra", e quem clicasse em "Pagar" no instante da ativação leria que o documento já existe.
+- `SignupBase` limpa também `login_attempt`, porque os testes novos fazem login.
+
+### Riscos aceitos
+
+- Recusa, `confirmDuplicate: true` e um segundo aviso do mesmo pagamento no mesmo instante: entre a recusa e a marca, o aviso ainda poderia ativar. O dinheiro não se perde: ou ativa, ou fica a devolver.
+- "Nada foi cobrado." (`SIGNUP_ACCOUNT_UNAVAILABLE`) também aparece a quem pagou por um link aberto antes de a conta ser recusada e volta a clicar em "Pagar". O valor fica a devolver no painel.
+
+### Achado fora do item
+
+`PlatformCouponsIT.deactivate` falha quando `SeedDataIT` roda logo antes: ele deixa no banco os três cupons de `infra/seed/35-cadastro.sql`, e a base dos testes do painel (`AuthBase.baseClean`) só limpa depois de cada teste, não antes do primeiro. Medido: falha igual na `dev` sem este item (`c4eb79c8`), na mesma ordem, e passa (9 de 9) com este item quando roda antes do `SeedDataIT`. Não foi corrigido aqui; pode aparecer no CI, porque a ordem das classes é a do sistema de arquivos. Os testes do cadastro limpam antes e depois de cada caso e passam logo depois do seed.
+
+Testes do item, na versão final: 159 de integração em 15 classes, só com a falha de ordem acima; 7 rápidos de contrato; 83 do front.

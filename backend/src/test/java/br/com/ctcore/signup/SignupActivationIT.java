@@ -28,7 +28,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
 /** RF-CAD-03 (issue 148): a ativação cria a organização uma vez só, com conta, vínculo, assinatura e cupom; isolamento entre organizações. */
 class SignupActivationIT extends SignupBase {
@@ -150,7 +152,7 @@ class SignupActivationIT extends SignupBase {
         invited("maria@exemplo.test");
         var before = account();
         UUID id = confirmedSignup(null);
-        var unknownMethod = new SignupActivation.Paid(UUID.randomUUID(), "NENHUM", "pagamento-ficticio", LocalDate.of(2026, 12, 16));
+        var unknownMethod = new SignupActivation.Paid(UUID.randomUUID(), "NENHUM", "pagamento-ficticio", LocalDate.of(2026, 12, 16), false);
         assertThatThrownBy(() -> activation.activate(id, unknownMethod, null)).isInstanceOf(DataIntegrityViolationException.class);
         assertThat(admin.queryForList("select name from organization", String.class)).containsExactly("Outra Academia");
         assertThat(account()).isEqualTo(before);
@@ -317,6 +319,27 @@ class SignupActivationIT extends SignupBase {
             assertThat(running.get()).isEqualTo("SIGNUP_DOCUMENT_EXISTS");
         }
         assertThat(admin.queryForList("select name from organization order by name", String.class)).containsExactly("Academia da Clara", "Primeira Academia");
+    }
+
+    @Test
+    @DisplayName("RN-CAD-08 (issue 1175): CA13: a fatura zerada espera quem está usando o cupom e só então confere o limite: o último uso não sai duas vezes")
+    void freeInvoiceWaitsForTheCoupon() throws Exception {
+        coupon("TUDO", "PERCENT", 100, null, 1, true);
+        UUID second = confirmedSignup("TUDO");
+        try (Connection connection = admin.getDataSource().getConnection()) { // a primeira ativação, ainda sem commit
+            connection.setAutoCommit(false);
+            JdbcTemplate first = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
+            first.queryForList("select id from coupon for no key update");
+            usage(first, "TUDO", "52998224725", true);
+            var running = CompletableFuture.supplyAsync(() -> outcome(second));
+            awaitLock(running, "%coupon%for no key update%");
+            connection.commit();
+            assertThat(running.get()).isEqualTo("COUPON_INVALID");
+        }
+        assertThat(uses("TUDO")).isEqualTo(1);
+        assertThat(count("organization")).isEqualTo(1);
+        assertThat(count("account")).isZero();
+        assertThat(admin.queryForObject("select activated_at is null from signup", Boolean.class)).isTrue();
     }
 
     @Test

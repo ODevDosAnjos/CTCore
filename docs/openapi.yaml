@@ -2743,7 +2743,8 @@ paths:
       description: |
         Etapa 1 do cadastro: guarda um cadastro pendente (não cria organização nem vínculo; isso é do pagamento). Ordem: limite por IP (5 por hora, a tentativa é gravada), desafio
         invisível, validação, documento, cupom, gravação. CPF ou CNPJ já cadastrado em organização: 409 `SIGNUP_DOCUMENT_EXISTS` até vir `confirmDuplicate: true`. Documento com
-        reembolso anterior é aceito, só marcado no cadastro (sem aviso). E-mail que já tem conta reutiliza a conta sem alterá-la; a resposta é igual à de e-mail novo.
+        reembolso anterior é aceito, só marcado no cadastro (sem aviso). E-mail que já tem conta reutiliza a conta: a que tem senha continua com ela; a que nunca teve recebe a
+        digitada aqui quando a organização nasce (RN-CAD-03). A resposta é igual à de e-mail novo.
         A senha só é guardada como hash. O cadastro vence em 7 dias.
       security: []
       requestBody:
@@ -2790,6 +2791,8 @@ paths:
         Total zero (cupom de 100%): o aceite basta para ativar (P7). Com um link em aberto ou boleto a vencer (`state: PENDING`), esta consulta pergunta à porta de pagamento e,
         se o pagamento foi aprovado, ativa a organização e devolve `ACTIVE`. Por isso o GET tem efeito. `result` é o que a volta da página mostra: `PAID`, `WAITING`
         (em confirmação ou boleto a vencer) ou `NOT_COMPLETED` (recusa, link cancelado ou vencido); nulo antes da primeira tentativa.
+        O limite de usos do cupom e o uso anterior pelo mesmo documento são conferidos aqui de novo (RN-CAD-08): se ele não vale mais, `couponReason` traz o motivo, `discount` vem
+        nulo e o total é o cheio. Link aberto ou boleto a vencer já com desconto o mantém.
         Cadastro inexistente ou vencido, 404 igual; e-mail ainda não confirmado, 409 `SIGNUP_EMAIL_PENDING`. Nenhum documento, telefone nem e-mail na resposta.
       security: []
       parameters:
@@ -2808,6 +2811,8 @@ paths:
         O valor é sempre o do servidor e o meio é escolhido na página do provedor (RN-PAG-08). `PENDING`: nada foi criado; o `checkoutUrl` leva à página. Um link válido de 15 minutos
         com o mesmo valor é reaproveitado; se o valor mudou, o antigo é cancelado (RN-PAG-06). `PAID`: a organização, a unidade, o vínculo de Coordenador e a assinatura Ativa
         com a primeira fatura quitada nasceram (RN-CAD-04), o que acontece na hora quando o total é zero. `REFUSED`: a chave é de uma tentativa encerrada; use outra.
+        O que mudou desde o formulário é conferido antes de cobrar: outra organização com o mesmo CPF ou CNPJ dá 409 até vir `confirmDuplicate: true` (RN-CAD-02); conta que não pode
+        abrir academia dá 409, sem dizer o motivo (RN-CAD-03); cupom que não vale mais dá 422 até a consulta da primeira fatura mostrar o valor sem o desconto (RN-CAD-08).
         Limite por IP na última hora.
       security: []
       parameters:
@@ -2822,7 +2827,8 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/SignupPaymentResult' } } }
         '400': { description: "Aceite ou chave faltando (VALIDATION_ERROR, `fields` traz o campo). Nada é cobrado nem criado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: "E-mail não confirmado (SIGNUP_EMAIL_PENDING) ou versão de documento que já mudou (TERMS_VERSION_CONFLICT, nada é gravado).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "E-mail não confirmado (SIGNUP_EMAIL_PENDING), versão de documento que já mudou (TERMS_VERSION_CONFLICT, nada é gravado), outra organização com o mesmo CPF ou CNPJ (SIGNUP_DOCUMENT_EXISTS, até `confirmDuplicate: true`) ou conta que não pode abrir academia (SIGNUP_ACCOUNT_UNAVAILABLE). Nada é cobrado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: "O cupom do cadastro não vale mais (COUPON_INVALID, `fields` traz `couponCode` com `EXHAUSTED` ou `ALREADY_USED`). Nada é cobrado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Limite por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '503': { description: "Porta de pagamento desligada (PAYMENT_UNAVAILABLE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /public/signup/email/confirm:
@@ -8324,6 +8330,7 @@ components:
             cyclesTotal: { type: integer, nullable: true, description: "Nulo: sem prazo." }
             cents: { type: integer, format: int64, description: "O abatimento na primeira fatura, nunca acima da base." }
         totalCents: { type: integer, format: int64 }
+        couponReason: { type: string, nullable: true, enum: [EXHAUSTED, ALREADY_USED], description: "Por que o cupom do cadastro não vale mais (RN-CAD-08); nulo quando vale ou não há cupom." }
         result: { type: string, nullable: true, enum: [PAID, WAITING, NOT_COMPLETED] }
         checkoutUrl: { type: string, nullable: true, description: 'O link que ainda vale.' }
         boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
@@ -8363,6 +8370,7 @@ components:
       type: object
       required: [accepted, versions]
       properties:
+        confirmDuplicate: { type: boolean, description: "É outra academia com o mesmo CPF ou CNPJ (RN-CAD-02)." }
         versions:
           type: object
           required: [TERMS, DPA, PRIVACY]

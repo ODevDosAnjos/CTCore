@@ -1,8 +1,8 @@
--- Issue 1175 (RN-CAD-03, RN-CAD-08): what the payment of a sign-up checks again, and the accounts that paid and could not enter.
+-- Issue 1175 (RN-CAD-02, RN-CAD-03, RN-CAD-08): what the payment of a sign-up checks again, and the accounts that paid and could not enter.
 -- Revert (manual): drop function coupon_use_refusal(uuid, text); alter table signup drop column coupon_refused;
 -- revoke update (duplicate_confirmed) on signup from the runtime role. The accounts stay active.
 
--- RN-CAD-08: why the coupon stopped being worth, as the screen already showed it; null while the screen has the discount.
+-- RN-CAD-08: why the coupon is no longer valid, once the screen has shown it; null while the screen still shows the discount.
 alter table signup add column coupon_refused text check (coupon_refused in ('EXHAUSTED', 'ALREADY_USED'));
 
 -- Only the limit and the earlier use: coupon_check answers INACTIVE and EXPIRED first, and those keep the discount (RF-PNL-12).
