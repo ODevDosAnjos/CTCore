@@ -8168,7 +8168,7 @@ components:
         chargeId: { type: string, format: uuid }
         reference: { type: string }
         unit: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
-        amountCents: { type: integer, format: int64 }
+        amountCents: { type: integer, format: int64, description: "O que falta resolver, em centavos: o recebido menos o que o provedor já devolveu (RN-PAG-19)." }
         method: { type: string }
         detectedAt: { type: string, format: date-time }
         providerId: { type: string, description: "Id do pagamento no provedor, para achá-lo no painel dele." }

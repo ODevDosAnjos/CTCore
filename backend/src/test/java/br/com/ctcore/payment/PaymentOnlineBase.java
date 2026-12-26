@@ -69,10 +69,22 @@ abstract class PaymentOnlineBase extends OrganizationBase {
 
     /** O provedor passa a responder isto pelo pagamento de {@code a}. */
     void says(Paying a, long amountCents, br.com.ctcore.integration.PaymentStatus status) {
+        says(a, amountCents, status, 0);
+    }
+
+    /** O mesmo, com {@code refundedCents} já devolvidos, somadas todas as devoluções. */
+    void says(Paying a, long amountCents, br.com.ctcore.integration.PaymentStatus status, long refundedCents) {
         var real = sim().consult(account(a.providerId()), a.providerId());
-        var fake = new br.com.ctcore.integration.PaymentCharge(real.id(), amountCents, status, real.reference(), real.method(), 0, real.boletoDueOn(), real.boletoUrl());
+        var fake = new br.com.ctcore.integration.PaymentCharge(real.id(), amountCents, status, real.reference(), real.method(), refundedCents, real.boletoDueOn(), real.boletoUrl());
         org.mockito.Mockito.doReturn(fake).when(gateway).consult(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(a.providerId()));
         org.mockito.Mockito.doReturn(List.of(fake)).when(gateway).paymentsOf(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(a.id().toString()));
+    }
+
+    /** A cobrança é paga em dinheiro na gestão, direto no banco e sem recibo. */
+    void payAtCounter(UUID charge) {
+        adminJdbc().update("update charge set status = 'PAID' where id = ?", charge);
+        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
+                + "select gen_random_uuid(), organization_id, id, student_id, unit_id, amount_cents, 'CASH', 'MANAGEMENT', now() from charge where id = ?", charge);
     }
 
     /** Passa o tempo do link: a tentativa sem aprovação pode ser fechada. */
