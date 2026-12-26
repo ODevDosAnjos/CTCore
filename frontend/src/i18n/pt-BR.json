@@ -565,7 +565,7 @@
       "organizationSettings": "organização, academia, modalidades, faixas etárias, termos, textos",
       "units": "unidade, unidades, filial, endereço, horário de funcionamento",
       "subscription": "assinatura, plano do sistema, fatura do ctcore, pagamento do sistema",
-      "dataSecurity": "dados, segurança, duas etapas, senha, lgpd, privacidade"
+      "dataSecurity": "dados, segurança, duas etapas, senha, lgpd, privacidade, importar, planilha, modelo"
     },
     "actions": {
       "enrollment": {
@@ -3528,6 +3528,69 @@
     "text": "Gestão, portal do aluno e cobrança no mesmo lugar.",
     "help": "Precisa de ajuda para entrar?",
     "icon": "ct"
+  },
+  "imports": {
+    "types": {
+      "STUDENTS": "Alunos e Responsáveis",
+      "OLD_DEBTS": "Dívidas Antigas",
+      "TEACHERS": "Professores",
+      "CLASSES": "Turmas",
+      "PLANS": "Planos",
+      "GRADUATIONS": "Histórico de Graduações"
+    },
+    "fileNames": {
+      "STUDENTS": "modelo-alunos-e-responsaveis",
+      "OLD_DEBTS": "modelo-dividas-antigas",
+      "TEACHERS": "modelo-professores",
+      "CLASSES": "modelo-turmas",
+      "PLANS": "modelo-planos",
+      "GRADUATIONS": "modelo-historico-de-graduacoes"
+    },
+    "template": "Baixar Modelo",
+    "templateOf": "Baixar modelo de {{type}}",
+    "formats": {
+      "xlsx": "Planilha XLSX",
+      "csv": "Arquivo CSV"
+    },
+    "never": "Nenhuma importação",
+    "last_one": "Última importação em {{date}} · {{count}} registro",
+    "last_other": "Última importação em {{date}} · {{count}} registros",
+    "batches": "Importações Feitas",
+    "columns": {
+      "type": "Tipo",
+      "date": "Data",
+      "time": "Hora",
+      "author": "Autor",
+      "total": "Linhas",
+      "imported": "Importadas",
+      "errors": "Com Erro",
+      "status": "Situação"
+    },
+    "counts": "{{total}} linhas, {{imported}} importadas, {{errors}} com erro",
+    "emptyTitle": "Nenhuma Importação Feita",
+    "emptyText": "As importações desta unidade aparecem aqui.",
+    "undone": "Desfeita em {{date}} por {{name}}",
+    "blocked": {
+      "PAYMENT": "Não dá para desfazer: já há pagamento",
+      "EDITED": "Não dá para desfazer: um registro foi alterado",
+      "GRADUATION": "Não dá para desfazer: já há graduação",
+      "ACCEPTANCE": "Não dá para desfazer: já há aceite",
+      "IN_USE": "Não dá para desfazer: os registros já são usados"
+    },
+    "undo": {
+      "button": "Desfazer",
+      "label": "Desfazer importação de {{type}} de {{date}}",
+      "title": "Desfazer Importação?",
+      "text_one": "A importação de {{type}} de {{date}} será desfeita e {{count}} registro importado será apagado.",
+      "text_other": "A importação de {{type}} de {{date}} será desfeita e os {{count}} registros importados serão apagados.",
+      "confirm": "Sim, Desfazer",
+      "done": "Importação desfeita.",
+      "conflict": "Este lote já foi desfeito ou teve movimentação. Nada foi apagado."
+    },
+    "pickUnit": {
+      "title": "Escolha uma Unidade",
+      "text": "A importação é de uma unidade por vez. Escolha a unidade no topo."
+    }
   },
   "dataSecurity": {
     "title": "Dados e Segurança",
@@ -7878,6 +7941,8 @@
       "enrollment_fee_exempted": "Taxa de Matrícula Isenta",
       "guardian_updated": "Responsável Alterado",
       "import_file_retention_purged": "Arquivos de Importação Antigos Apagados",
+      "import_file_uploaded": "Arquivo de Importação Enviado",
+      "import_batch_undone": "Importação Desfeita",
       "invite_accepted": "Convite Aceito",
       "invite_canceled": "Convite Cancelado",
       "invite_created": "Convite Enviado",

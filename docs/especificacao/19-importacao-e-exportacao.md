@@ -13,7 +13,7 @@ Trazer uma academia que já existe em planilha ou outro sistema em uma tarde, e 
 | Tipo | Campos do modelo |
 | --- | --- |
 | Alunos e responsáveis | Nome, CPF, e-mail, telefone, nascimento, endereço, sexo/gênero, responsável (nome, CPF, e-mail, telefone), modalidade, turma, nível e grau, plano, dia de vencimento |
-| Dívidas antigas (aba opcional) | CPF do aluno, modalidade, referência, valor, vencimento original |
+| Dívidas antigas (arquivo à parte, opcional) | CPF do aluno, modalidade, referência, valor, vencimento original |
 | Professores | Nome, e-mail, telefone, modalidades, nível e grau |
 | Turmas | Nome, modalidade, faixa etária, dias e horários, professor, capacidade |
 | Planos | Modalidade, nome, valor, frequência |
@@ -30,7 +30,7 @@ Trazer uma academia que já existe em planilha ou outro sistema em uma tarde, e 
 - **RN-IMP-07.** Dívidas antigas entram como cobranças normais com o vencimento original; o prazo de inativação delas conta a partir da data da importação.
 - **RN-IMP-08.** Nenhum convite do portal sai sozinho. Depois da importação, o Administrador dispara os convites (todos ou selecionados).
 - **RN-IMP-09.** A lista de níveis da modalidade precisa estar confirmada antes de importar graduações. Graduações importadas não avisam o aluno e só mudam a faixa atual se forem mais recentes.
-- **RN-IMP-10.** Cada importação é um lote com data, autor e quantidades. O lote pode ser desfeito enquanto nenhum registro dele tiver movimentação (pagamento, edição, graduação, aceite).
+- **RN-IMP-10.** Cada importação é um lote com data, autor e quantidades. O lote pode ser desfeito enquanto nenhum registro dele tiver movimentação (pagamento, inclusive tentativa ou comprovante; edição; graduação; aceite; uso por registro de fora do lote). A cobrança automática em aberto, sem pagamento, de matrícula do lote não é movimentação e é apagada junto.
 - **RN-IMP-11.** O arquivo enviado é apagado em até 30 dias.
 - **RN-IMP-12.** Importação vai para a auditoria. Só Coordenador e Administrador importam.
 
