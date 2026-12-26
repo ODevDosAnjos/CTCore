@@ -1,7 +1,7 @@
 # 1174 — Reajuste de plano: valor certo na cobrança já gerada e aviso a todos os afetados
 
 Origem: issue #1174 (épico #1170, achados COB-02, COB-03, COB-09 e COB-10). Branch: `item/1174-reajuste-valor-e-aviso`.
-Tempos: especificar não registrado · construir 39 (duas sessões) · verificar <min> · entregar <min>
+Tempos: especificar não registrado · construir 39 (duas sessões) · verificar 20 · entregar 2
 
 Tamanho: cabe num PR revisável. São 5 etapas, um commit cada (seção 5). Só back-end, uma migração, especificação, texto do contrato e testes. O front não muda.
 As linhas citadas são da `dev` em `e269cdf0`. Caminhos curtos (`billing/…`, `plan/…`) ficam em `backend/src/main/java/br/com/ctcore/`.
@@ -408,3 +408,23 @@ Aprovação do plano (coordenação do épico, 26/12/2026), que vale sobre as al
 - Arquivos contáveis: 19 (9 de código, migração e texto; 10 de teste), fora especificação, contrato e este arquivo.
 - Para a entrega: `canceledCharges` é campo novo na auditoria do plano. O PR #1156 (item #115, aberto em 26/12/2026) traz `auditoriaCampos.test.ts`, que exige rótulo em `audit.fields` (`pt-BR.json`) para todo campo gravado, e a lista de lá não tem esse. Quem entrar por último na `dev` acrescenta o rótulo (sugestão: "Cobranças Canceladas"), senão esse teste do front falha.
 - Não conferido na construção: `mvnw verify` completo (CI), testes do front (nenhum arquivo mudou) e os testes com a `dev` atual mesclada, que a coordenação traz antes do push.
+
+## Verificação
+
+### Rodada 1 — OK — 8d9dcb2a8ee97faf1a68adbe03e0be8ac8c7b354
+
+| Critério | Status | Evidência |
+|---|---|---|
+| CA1 a CA3 | PASSOU | `RepricingIT`, casos "#1174 CA1", "CA2" e "CA3": a cobrança nasce pela geração mensal e o benefício é editado pela API |
+| CA4 | PASSOU | `MonthlyGenerationIT`, `FirstChargesIT`, `OneOffChargeIT`, `ChargeRenegotiationIT` e o check em `BillingSchemaIT` |
+| CA5 | PASSOU | `ChargePanelIT`, "#1174 CA5" |
+| CA6 a CA9 | PASSOU | `RepricingIT`, "#1174 CA6" a "CA9"; `allOrNothing` desfaz também o cancelamento |
+| CA10 a CA15 | PASSOU | `PlanRateNoticeIT`, "#1174 CA10" a "CA15" |
+| CA16 | PASSOU | `ChargeBenefitMigrationIT`, com dono sem superusuário e sem `BYPASSRLS` |
+| CA17 | PASSOU | leitura do diff das quatro regras e do contrato; `OpenApiContractTest` e `ContractRoutesTest` |
+
+Comando: `./backend/mvnw -f backend/pom.xml verify "-Dit.test=<17 classes do item e vizinhas>" -Djacoco.skip=true` → 268 testes rápidos e 148 de integração, 0 falhas. `bash infra/scripts/numeracao.sh` → sem repetição. A `dev` (`c4eb79c8`) foi trazida antes e não mudou nenhum arquivo do item. Sem mudança no front, então não há visual nem e2e.
+
+Leitura do diff: o cálculo da V134 é o de `Benefits.monthlyValueCents`; os três pontos que gravam cobrança com benefício preenchem as colunas novas; toda consulta nova filtra a organização; o cancelamento usa o mesmo caminho do encerramento de modalidade (trava, motivo e auditoria).
+
+Fora do item: na mesma rodada entrou `PlatformCouponsIT`, e `deactivate` falhou porque o `SeedDataIT` tinha deixado os cupons do seed no banco. A mesma combinação falha igual na `dev` sem este item, e a classe sozinha passa com ele (9 de 9). É teste que depende da ordem; fica registrado na issue técnica de testes.
