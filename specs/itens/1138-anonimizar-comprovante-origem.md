@@ -1,7 +1,7 @@
 # 1138 — Técnica: anonimização não apaga o comprovante da graduação de origem
 
 Origem: issue #1138 (achado da especificação da #335). Branch: `item/1138-anonimizar-comprovante-origem`.
-Tempos: especificar 4 · construir 3 · verificar 4 (regressão 2)
+Tempos: especificar 4 · construir 3 · verificar 4 (regressão 2) · entregar 2
 
 ## 1. Objetivo
 
@@ -75,3 +75,10 @@ Sugestões:
 
 1. R1 e a suposição da seção 6 não citam a exceção do arquivo compartilhado entre alunos (registrada como desvio em "Construção"). Alinhar o texto se o arquivo do item for reaberto.
 2. R3 com `storage.delete` lançando exceção só está coberto por leitura do código (`try/catch` depois do commit); o CA3 usa arquivo ausente.
+
+## Entrega
+
+- Muda: anonimizar um aluno apaga do armazenamento os comprovantes das graduações dele e zera `proof_file`/`has_proof`; RN-LGP-06 atualizada. Sem mudança de tela, rota, contrato ou migração.
+- Verificado: `StudentAnonymizationIT` (7 testes) e `mvnw test` (268 testes), 0 falhas.
+- Decisões: D1 (graduação fica sem comprovante), D2 (sem carga retroativa); arquivo também citado por graduação de outro aluno não é apagado.
+- Limitação: falha na exclusão do arquivo fica para a rotina da RN-LGP-13 (só arquivos `origin-proof-`, após 24 h) e não tem teste próprio.
