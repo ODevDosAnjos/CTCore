@@ -2,6 +2,8 @@
 
 Origem: issue #150 (Sprint 16; RF-CAD-05, RN-CAD-05, RN-ORG-07, RF-ORG-03, RF-INI-01, RF-INI-02, RF-PNL-03). Branch: `item/150-primeiros-passos`.
 
+Tempos: especificar não registrado · construir não registrado · verificar 40 (regressão 36) · entregar 3
+
 ## 1. Objetivo
 
 Quem acabou de criar a organização (ou uma unidade) vê no Início o que ainda falta configurar para cobrar o primeiro aluno, com um clique até a tela que resolve. A lista some quando tudo está feito. A equipe da plataforma vê o mesmo progresso na ficha da organização.
@@ -139,3 +141,17 @@ Sugestões:
 2. Falta a linha "Tempos:" abaixo de "Origem" (AGENTS.md); preencher na entrega. Verificar: ~40 min (regressão ~36 min).
 
 Resultado: `OK`.
+
+## Entrega
+
+O Início do Coordenador e o do Administrador ganham o cartão "Primeiros passos" ("x de y", passos calculados dos dados atuais, atalho em cada pendente; some com tudo feito). A ficha da organização no painel mostra o mesmo progresso, sem atalhos. Rota nova `GET /home/getting-started`; a ficha ganha `gettingStarted`; sem migração.
+
+Verificação: rodada 1 `OK` (CA1 a CA9). `mvnw test`, os `*IT` do item, `lint`, `typecheck`, `build`, `test:estrutura`, o e2e das telas e 44 casos visuais passaram local. O `vitest related` das páginas e mocks não terminou no tempo (puxa quase a suíte inteira) e fica para o CI.
+
+Decisões do agente (comentário na issue, etiqueta `decidido pelo agente`): progresso calculado, sem dispensar; passos do assistente mais "sem Administrador"; o Administrador vê só o que resolve; cartão logo depois de "Precisa de atenção"; bloco na ficha do painel; não depende da #149.
+
+Referências visuais regeradas (cartão novo): 1440 de `inicio`, `inicio-administrador` e `assinatura-faixa-*`; 1440 e 390 de `plataforma-organizacao` e `plataforma-organizacao-acoes`.
+
+Limitação: o esqueleto de carregamento do cartão aparece e some nas organizações com tudo feito.
+
+Closes #150
