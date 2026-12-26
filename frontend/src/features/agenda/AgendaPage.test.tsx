@@ -287,7 +287,9 @@ describe("AgendaPage", () => {
       return fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(data({ lessons: [], noClassDays: [] }));
     };
     setup({ body: view });
-    expect(await screen.findByText("Carregando…")).toBeInTheDocument();
+    // O primeiro "Carregando…" é o da sessão: esperar o pedido e olhar só o da tela, no <main>.
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(within(screen.getByRole("main")).getByText("Carregando…")).toBeInTheDocument();
     release();
     const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     fail = false;
