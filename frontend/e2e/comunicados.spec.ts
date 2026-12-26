@@ -81,3 +81,31 @@ test("Comunicados: aba Envios dentro da moldura mostra a situação e a leitura 
   await expect(page.getByRole("row").filter({ hasText: "carla.dias@ctcore.test" })).toContainText("Não entregue");
   await expect(page.getByRole("row").filter({ hasText: "Lido no portal" })).toContainText("ana.souza@ctcore.test");
 });
+
+// Issue 1112: lista › "⋯" › Editar › Salvar, dentro da moldura; a tela também a 360 px, sem rolagem lateral.
+test("Comunicados: editar o agendado pela lista, dentro da moldura e a 360 px", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-11-24T12:00:00") });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+
+  await open(page, "/operacao/comunicados");
+  await page.getByRole("button", { name: "Ações do comunicado Novo horário a partir de novembro" }).click();
+  await page.getByRole("menuitem", { name: "Editar" }).click();
+  await expect(page).toHaveURL(/\/operacao\/comunicados\/[^/]+\/editar$/);
+  await expect(page.getByRole("heading", { name: "Editar Comunicado", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(page.getByLabel("Título")).toHaveValue("Novo horário a partir de novembro");
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.getByLabel("Data e Hora do Envio")).toHaveValue(/^2099-01-01T/);
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  await page.getByLabel("Título").fill("Novo horário da noite");
+  await page.getByRole("button", { name: "Salvar" }).click();
+
+  await expect(page.getByRole("heading", { name: "Comunicados", level: 1 })).toBeVisible();
+  await expect(page.getByText("Comunicado alterado.")).toBeVisible();
+  await expect(page.getByText("Novo horário da noite").first()).toBeVisible();
+});

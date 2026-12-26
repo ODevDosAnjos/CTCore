@@ -2039,6 +2039,22 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
   /announcements/{id}:
+    get:
+      summary: Lê um comunicado agendado para editar (RN-COM-06). Coordenador e Administrador das unidades do comunicado.
+      description: |
+        Devolve o agendado como está gravado. Mesmo alcance e mesmos erros do `PUT`: Professor, Aluno, Responsável e Administrador de outra unidade, 403; outra
+        organização ou inexistente, 404; enviado, 409 `ANNOUNCEMENT_ALREADY_SENT`; dia sem aula, 409 `CONFLICT` no campo `noClassDayId`. Só lê.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: O comunicado agendado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementEditable' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     put:
       summary: Edita um comunicado agendado (RF-COM-02, RN-COM-06). Coordenador e Administrador; o Professor não edita (403).
       description: |
@@ -9822,7 +9838,7 @@ components:
       enum: [SCHEDULED, SENT]
     AnnouncementItem:
       type: object
-      required: [id, date, target, title, type, author, status, recipients, reads]
+      required: [id, date, target, title, type, author, status, recipients, reads, editable]
       properties:
         id: { type: string, format: uuid }
         date: { type: string, format: date-time, description: Instante do envio ou do agendamento. }
@@ -9842,6 +9858,22 @@ components:
         reads: { type: integer, format: int64, minimum: 0 }
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Data até a qual o comunicado fica fixado no portal; nulo sem fixação.' }
         estimatedRecipients: { type: integer, minimum: 0, nullable: true, description: 'Só no agendado: pessoas que receberiam se fosse enviado agora; nulo no enviado.' }
+        editable: { type: boolean, description: 'Agendado que quem lista pode editar (RN-COM-06): não é de dia sem aula e o perfil não é Professor.' }
+    AnnouncementEditable:
+      type: object
+      required: [targetKind, unitId, classId, modalityId, studentIds, type, title, body, channels, pinnedUntil, sendAt]
+      properties:
+        targetKind: { type: string, enum: [CLASS, MODALITY, UNIT, ORGANIZATION, STUDENTS] }
+        unitId: { type: string, format: uuid, nullable: true }
+        classId: { type: string, format: uuid, nullable: true }
+        modalityId: { type: string, format: uuid, nullable: true }
+        studentIds: { type: array, items: { type: string, format: uuid }, nullable: true, description: 'Só em `STUDENTS`.' }
+        type: { $ref: '#/components/schemas/AnnouncementType' }
+        title: { type: string }
+        body: { type: string }
+        channels: { type: array, items: { type: string, enum: [PORTAL, EMAIL] } }
+        pinnedUntil: { type: string, format: date, nullable: true }
+        sendAt: { type: string, format: date-time }
     AnnouncementDailyLimit:
       type: object
       required: [unit, organization]

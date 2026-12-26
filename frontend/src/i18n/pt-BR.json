@@ -5310,6 +5310,19 @@
     "limitReason": "A unidade chegou ao limite de {{limit}} comunicados hoje. Cancele um agendado de hoje ou volte amanhã.",
     "newAction": "Novo",
     "newActionLabel": "Novo comunicado",
+    "edit": {
+      "action": "Editar",
+      "title": "Editar Comunicado",
+      "save": "Salvar",
+      "saved": "Comunicado alterado.",
+      "targetUnavailable": "O destino deste comunicado não está mais disponível. Escolha outro para salvar.",
+      "errorSent": "Este comunicado já foi enviado e não pode ser editado.",
+      "sentTitle": "Comunicado Já Enviado",
+      "noClassDayTitle": "Aviso de Dia sem Aula",
+      "noClassDayText": "Este aviso se altera pela Agenda.",
+      "missingTitle": "Comunicado Não Encontrado",
+      "missingText": "Ele pode ter sido cancelado."
+    },
     "sentNotice": "Comunicado enviado.",
     "scheduledNotice": "Comunicado agendado.",
     "new": {

@@ -8,9 +8,8 @@ import { toIso } from "@/features/agenda/agendaDates";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Agora no formato do campo de data e hora ("AAAA-MM-DDTHH:MM", hora do navegador). */
-export function nowInput() {
-  const d = new Date();
+/** O instante (agora, sem argumento) no formato do campo de data e hora ("AAAA-MM-DDTHH:MM", hora do navegador). */
+export function nowInput(d = new Date()) {
   return `${toIso(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
