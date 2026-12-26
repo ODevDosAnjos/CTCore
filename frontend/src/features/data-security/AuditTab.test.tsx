@@ -38,7 +38,7 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
   it("CA10: o Coordenador vê Auditoria (padrão) e Duas etapas", async () => {
     open();
     expect((await screen.findAllByText("Dados Pessoais Alterados · Aluno Fictício")).length).toBeGreaterThan(0);
-    expect(tabNames()).toEqual(["Auditoria", "Duas Etapas"]);
+    expect(tabNames()).toEqual(["Auditoria", "Importar e Exportar", "Duas Etapas"]);
     // R1 das regras de tela: data e hora em colunas separadas.
     const headers = within(panel()).getAllByRole("columnheader").map((x) => x.textContent);
     expect(headers.slice(0, 2)).toEqual(["Data", "Hora"]);
@@ -109,11 +109,11 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("CA10: o Administrador vê o item no menu e só a aba Auditoria, com os registros da unidade", async () => {
+  it("CA10: o Administrador vê o item no menu e sem a aba Duas etapas, com os registros da unidade", async () => {
     await login("admin@exemplo.com");
     open("?aba=duas-etapas");
     await screen.findAllByText("Cobrança Cancelada · Aluna Fictícia");
-    expect(tabNames()).toEqual(["Auditoria"]);
+    expect(tabNames()).toEqual(["Auditoria", "Importar e Exportar"]);
     expect(screen.queryByText("Aulas Geradas")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Dados e Segurança" }).length).toBeGreaterThan(0);
   });

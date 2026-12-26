@@ -17,6 +17,7 @@ import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
+import { importRoutes, resetImports } from "./imports";
 import { platformSuggestionRoutes, resetSuggestions, suggestionRoutes } from "./suggestions";
 import { signupRoutes } from "./signup";
 import { ONBOARDING_EMAIL, newOnboardingSession, onboardingRoutes, resetOnboarding } from "./onboarding";
@@ -284,6 +285,7 @@ export const resetMockSession = () => {
   resetPlatformTeam();
   resetPlatformCatalog();
   resetSuggestions();
+  resetImports();
   resetOnboarding();
   subscriptionBilling = { ...initialSubscriptionBilling };
   invoiceAttempts.clear();
@@ -8240,6 +8242,7 @@ export const routes: Route[] = [
   ...onboardingRoutes({ access: () => organizationAccess(true), email: () => current.account.email }),
   ...simulatorRoutes,
   ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
+  ...importRoutes({ access: auditRole, role: activeRole, centro: ADMIN_UNIT, actor: session.account.name }),
   ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),
   ...platformSuggestionRoutes({ staff: () => loggedIn && !!(current as { platform?: unknown }).platform, ownerId: session.account.email }),
 ];
