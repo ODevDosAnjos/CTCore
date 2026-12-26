@@ -1,7 +1,7 @@
 # 152 — RF-IMP-01 · Configurações › Importar e exportar
 
 Origem: issue #152 (RF-IMP-01, RN-IMP-01, RN-IMP-10, RN-IMP-11; `docs/especificacao/19-importacao-e-exportacao.md`; canvas `ImportarDados.dc.html`, só histórico). Branch: `item/152-importar-exportar`.
-Tempos: especificar 6 · construir 75 (3 rodadas) · verificar 60 (regressão 50; 4 rodadas) · entregar 5
+Tempos: especificar 6 · construir 75 (3 rodadas) · verificar 60 (regressão 50; 4 rodadas) · entregar 7
 
 ## 1. Objetivo
 
@@ -236,9 +236,9 @@ Resultado: **OK**.
 
 Closes #152
 
-**O que muda.** Configurações › Dados e segurança ganha a aba "Importar e exportar" (Coordenador e Administrador): modelos de planilha XLSX e CSV dos seis tipos por unidade, última importação de cada tipo, lista de lotes e desfazer de lote sem movimentação. No servidor, pacote `imports`, rota de envio do arquivo (XLSX ou CSV, até 5 MB e 5.000 linhas, apagado em até 30 dias), migração `V131` e seed `43`. O envio e o desfazer vão para a auditoria.
+**O que muda.** Configurações › Dados e segurança ganha a aba "Importar e exportar" (Coordenador e Administrador): modelos de planilha XLSX e CSV dos seis tipos por unidade, última importação de cada tipo, lista de lotes e desfazer de lote sem movimentação. No servidor, pacote `imports`, rota de envio do arquivo (XLSX ou CSV, até 5 MB e 5.000 linhas, apagado em até 30 dias), migração `V132` e seed `44`. O envio e o desfazer vão para a auditoria.
 
-**Como foi verificado** (rodada 3, OK): `mvnw test` (250), ITs `ImportTemplateIT`, `ImportFileIT`, `ImportBatchIT` e `SeedDataIT` (48), `numeracao.sh`, `lint`, `typecheck`, `build`, `test:estrutura` (1011), Vitest ligado ao item e `msw.test.ts` (351), e2e `importar-exportar auditoria duas-etapas` (7) e visual das três telas (12 de 12). Segue o padrão de rotas e telas.
+**Como foi verificado** (rodada 4, OK, já com a `dev` de `05a3d277`): `mvnw clean test` (250), ITs `ImportTemplateIT`, `ImportFileIT`, `ImportBatchIT`, `SeedDataIT` e `ImportFileRetentionJobIT` (52), `numeracao.sh`, `lint`, `typecheck`, `build`, `test:estrutura` (1019), Vitest ligado ao item e às telas trazidas da base, com `msw.test.ts` (485), e2e `importar-exportar auditoria duas-etapas` (7) e visual das três telas (12 de 12). Segue o padrão de rotas e telas.
 
 **Decisões** (comentário na issue, `decidido pelo agente`): só aparece o que funciona ("Importar", convites e pacote completo entram com #153, #154 e #151); seis cartões, com dívidas antigas em arquivo à parte; a rota de envio entra aqui, sem tela; uso por registro de fora do lote bloqueia o desfazer, e cobrança automática em aberto sem pagamento sai junto.
 
@@ -250,4 +250,4 @@ Closes #152
 
 Corrigido na rodada 3: os handlers de `mocks/imports.ts` usam `{type}` e `{id}`, como o contrato.
 
-**Conflito com a base** (`origin/dev` em `05a3d277`, #149 e #150): `backend/src/main/java/br/com/ctcore/audit/AuditArea.java`, `docs/openapi.yaml` e `frontend/src/mocks/handlers.ts`. A `dev` já usa `V131__` e o seed `43-`: renumerar os do item para os próximos livres.
+**Conflito com a base** (`origin/dev` em `05a3d277`, #149 e #150), resolvido no merge `ed76cab5`: `AuditArea.java`, `docs/openapi.yaml` e `mocks/handlers.ts` ficam com os dois lados; a migração e o seed do item passaram a `V132` e `44`.
