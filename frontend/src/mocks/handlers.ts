@@ -3,6 +3,7 @@ import { isStrongPassword } from "@/features/auth/PasswordRules";
 import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
 import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
+import { gettingStartedSteps } from "./gettingStarted";
 import { className } from "@/features/classes/classText";
 import { platformAction, platformOrganizationDetail, platformOrganizationList, platformOverview } from "./platform";
 import { isCalendarDate } from "@/lib/format";
@@ -4462,6 +4463,21 @@ export const routes: Route[] = [
         units: rows,
         deletionRequests: [{ id: "00000000-0000-0000-0000-0000000000d1", requestedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), dueAt: new Date(Date.now() + 10 * 86_400_000).toISOString(), students: [{ id: "00000000-0000-0000-0000-0000000000e1", name: "Bruno Lima" }] }],
       });
+    },
+  },
+  {
+    // RF-CAD-05: Primeiros passos; só Coordenador e Administrador.
+    method: "get",
+    path: "/home/getting-started",
+    resolver: ({ request }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const unitId = new URL(request.url).searchParams.get("unitId");
+      const reach = units.filter((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
+      const chosen = unitId ? reach.filter((u) => u.id === unitId) : reach;
+      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
+      return HttpResponse.json({ steps: chosen.length ? gettingStartedSteps(role, chosen[0].id) : [] });
     },
   },
   {

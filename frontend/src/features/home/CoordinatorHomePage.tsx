@@ -10,6 +10,7 @@ import type { GenerationPreview } from "@/features/charges/types";
 import { useResource } from "@/features/students/useStudentRecord";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { AttentionList, attentionGroups, GROUPS } from "@/features/home/AttentionList";
+import { GettingStartedCard } from "@/features/home/GettingStartedCard";
 import { PaymentCases } from "@/features/home/PaymentCases";
 import { DEFAULT_TZ, formatCurrency, formatDate, relativeDay } from "@/lib/format";
 import { hrefOf } from "@/routes";
@@ -146,6 +147,7 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
         <PaymentCases showUnit onResolved={home.reload}>
           {groups.length > 0 ? <AttentionList groups={groups} units={data.units} byUnit={byUnit} /> : undefined}
         </PaymentCases>
+        <GettingStartedCard />
         {data.deletionRequests.length > 0 && (
           <Section title={t("home.coordinator.deletion.title")} heading="h2">
             <ul className="flex flex-col gap-3">

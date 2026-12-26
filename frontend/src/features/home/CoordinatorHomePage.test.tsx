@@ -71,6 +71,7 @@ function setup(role = "COORDINATOR", home: (url: URL) => Response | Promise<Resp
       return preview();
     }),
     http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })),
+    http.get("/api/v1/home/getting-started", () => HttpResponse.json({ steps: [{ id: "LOGO", done: false, unitId: null }] })),
     http.get("/api/v1/home/coordinator", ({ request }) => {
       const url = new URL(request.url);
       calls.push(url.search);
@@ -122,6 +123,12 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     expect(table.getByRole("cell", { name: /^R\$\s16\.000,00$/ })).toBeInTheDocument();
     expect(table.getByRole("button", { name: "Pendências da Barra: 22" })).toBeInTheDocument();
     expect(screen.queryByText("A Receber")).not.toBeInTheDocument();
+    // RF-CAD-05: os primeiros passos ficam entre a atenção e os números.
+    expect(await screen.findByRole("link", { name: "Enviar logo" })).toHaveAttribute("href", "/configuracoes/organizacao?aba=geral");
+    const text = screen.getByRole("main").textContent ?? "";
+    const at = ["Precisa de Atenção", "Primeiros Passos", "Alunos Ativos"].map((s) => text.indexOf(s));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(at).not.toContain(-1);
   });
 
   it.each([

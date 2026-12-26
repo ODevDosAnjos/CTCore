@@ -72,6 +72,8 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
 
     expect(block("Dados da Organização").getByText("CNPJ 12.345.678/0001-99")).toBeInTheDocument();
     expect(block("Dados da Organização").getByText("Marcos Rocha")).toBeInTheDocument();
+    expect(block("Primeiros Passos").getByText("5 de 10")).toBeInTheDocument();
+    expect(block("Primeiros Passos").queryByRole("link")).not.toBeInTheDocument();
     expect(block("Unidades").getAllByRole("row")).toHaveLength(4);
     const people = block("Equipe e Vagas");
     expect(people.getByText("Vagas de Administrador: 4 hoje · pico 6")).toBeInTheDocument();

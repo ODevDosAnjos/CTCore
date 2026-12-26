@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import { useParams } from "react-router";
 import { Section } from "@/components/Card";
 import { useSession } from "@/features/auth/SessionProvider";
+import { GettingStartedList } from "@/features/home/GettingStartedCard";
 import { PlatformOrganizationActions } from "./PlatformOrganizationActions";
 import { PlatformOrganizationFeatures } from "./PlatformOrganizationFeatures";
 import { useScreenTrail } from "@/components/layout/screenTrail";
@@ -99,6 +100,7 @@ function Detail({ id, d, role, reload }: { id: string; d: PlatformOrganizationDe
           <Field label={t("platform.organization.data.risk")}>{o.risk.atRisk ? o.risk.reasons.map((r) => t(`platform.organizations.risk.reasons.${r}`)).join(" · ") : t("platform.organization.data.healthy")}</Field>
         </Fields>
       </Section>
+      <GettingStartedList title={t("home.gettingStarted.title")} steps={d.gettingStarted} />
       <Section title={t("platform.organization.units.title")} heading="h2">
         <Table columns={unitColumns(t)} rows={d.units} rowKey={(u) => u.name} empty={t("platform.organization.units.empty")} />
       </Section>
