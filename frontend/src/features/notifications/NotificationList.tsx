@@ -1,3 +1,4 @@
+import { formatPhone } from "@/components/fields/masks";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { TONE_CLASS } from "@/components/ui/status-tone";
@@ -15,6 +16,8 @@ function Row({ n, onOpen, showUnit }: { n: AppNotification; onOpen: (n: AppNotif
   const text = t(`notifications.types.${n.type}.text`, {
     studentName: String(p.studentName ?? ""),
     personName: String(p.personName ?? ""),
+    name: String(p.name ?? ""),
+    phone: formatPhone(String(p.phone ?? "")),
     unitName: String(p.unitName ?? n.unitName ?? ""),
     amount: typeof p.amountCents === "number" ? formatCurrency(p.amountCents) : "",
   });

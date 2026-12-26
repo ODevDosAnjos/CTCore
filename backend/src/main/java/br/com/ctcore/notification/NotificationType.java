@@ -39,7 +39,9 @@ public enum NotificationType {
     /** Issue 142 (RN-PNL-09, D5): aviso importante da plataforma; vai aos Coordenadores de cada organização ativa, e-mail na hora com título e texto (params.emailArgs). */
     PLATFORM_NOTICE(Audience.COORDINATORS, true),
     /** RN-INA-05 (issue 111, D7): modalidade reativada pelo pagamento; Administradores da unidade, sem e-mail. O texto de tela é do front. */
-    MODALITY_REACTIVATED(Audience.UNIT_ADMINS, false);
+    MODALITY_REACTIVATED(Audience.UNIT_ADMINS, false),
+    /** RN-NOT-04 (issue 155, D6): pedido de aula experimental pelo link; sem e-mail na hora. O texto de tela é do front. */
+    TRIAL_REQUEST(Audience.UNIT_ADMINS, false);
 
     public enum Audience { UNIT_ADMINS, COORDINATORS, UNIT_MANAGERS }
 

@@ -2661,6 +2661,38 @@ paths:
           description: O recibo.
           content: { application/json: { schema: { $ref: '#/components/schemas/PublicReceipt' } } }
         '404': { $ref: '#/components/responses/NotFound' }
+  /public/trial/{shortName}:
+    get:
+      summary: Página pública da aula experimental da unidade (RF-AEX-01). Rota pública, sem sessão.
+      description: |
+        `shortName` é o nome curto da unidade; um nome antigo vale e a resposta traz o atual (RN-ORG-15). Com o link desligado, a unidade desativada ou a
+        assinatura Suspensa, Cancelada ou Encerrada, `accepting` é falso e não há modalidades. A resposta é a mesma com ou sem sessão.
+      security: []
+      parameters:
+        - { name: shortName, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Dados públicos da unidade.
+          content: { application/json: { schema: { $ref: '#/components/schemas/TrialUnit' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /public/trial/{shortName}/requests:
+    post:
+      summary: Pede uma aula experimental grátis (RF-AEX-01, RN-AEX-01 a RN-AEX-05 e RN-AEX-10). Rota pública, sem sessão.
+      description: |
+        Ordem: limite por IP (5 por hora, a tentativa é gravada), desafio invisível, validação, gravação. Só cria o pedido: nada de aluno, conta,
+        matrícula ou cobrança. Acima do limite da unidade o pedido entra assim mesmo, marcado como limite atingido (RN-AEX-02).
+      security: []
+      parameters:
+        - { name: shortName, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TrialRequest' } } }
+      responses:
+        '201': { description: "Pedido recebido, sem corpo." }
+        '400': { description: "Campo inválido (VALIDATION_ERROR, com `fields`) ou desafio recusado (CHALLENGE_FAILED).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "A unidade não está recebendo pedidos (CONFLICT).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "Limite de envios por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /public/signup/options:
     get:
       summary: Opções do cadastro da organização (RF-CAD-01). Rota pública, sem sessão.
@@ -7987,7 +8019,7 @@ components:
         canResolve: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
@@ -8193,6 +8225,39 @@ components:
       properties:
         status: { type: string, enum: [PAID, PENDING, REFUSED] }
         checkoutUrl: { type: string, nullable: true }
+    TrialUnit:
+      type: object
+      required: [shortName, organizationName, unitName, accepting, modalities]
+      properties:
+        shortName: { type: string }
+        organizationName: { type: string }
+        logoUrl: { type: string, nullable: true }
+        unitName: { type: string }
+        address: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        accepting: { type: boolean }
+        modalities:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+    TrialRequest:
+      type: object
+      required: [contactName, phone, forChild, acceptPrivacy]
+      properties:
+        contactName: { type: string, maxLength: 120 }
+        phone: { type: string, description: "Celular com DDD." }
+        forChild: { type: boolean }
+        childName: { type: string, nullable: true, maxLength: 120 }
+        childAge: { type: integer, nullable: true, minimum: 1, maximum: 17 }
+        modalityId: { type: string, nullable: true, format: uuid, description: "Nulo: \"Ainda não sei\"." }
+        periods: { type: array, items: { type: string, enum: [MORNING, AFTERNOON, EVENING] } }
+        message: { type: string, nullable: true, maxLength: 500 }
+        acceptPrivacy: { type: boolean }
+        challengeToken: { type: string, nullable: true }
     PublicReceipt:
       type: object
       required: [unit, number, suffix, reference, amountCents, paidAt, payerInitials, note, canceled, canceledAt]

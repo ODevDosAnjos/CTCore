@@ -5618,6 +5618,53 @@
     "notFoundTitle": "Link de Pagamento Não Encontrado",
     "notFoundText": "Volte ao ctcore e toque em Pagar de novo."
   },
+  "trial": {
+    "documentTitle": "Aula Experimental · {{organization}} · {{unit}}",
+    "title": "Aula Experimental Grátis",
+    "free": "A aula é gratuita, sem compromisso.",
+    "step1": "Você envia o pedido.",
+    "step2": "A unidade chama no WhatsApp.",
+    "step3": "É só chegar.",
+    "forWhom": "Para quem é a aula",
+    "forMe": "Para mim",
+    "forChild": "Para meu filho ou filha",
+    "contactName": "Seu nome",
+    "phone": "WhatsApp",
+    "childName": "Nome da criança",
+    "childAge": "Idade",
+    "modality": "Modalidade",
+    "modalityUnknown": "Ainda não sei",
+    "periods": "Períodos preferidos",
+    "period": {
+      "MORNING": "Manhã",
+      "AFTERNOON": "Tarde",
+      "EVENING": "Noite"
+    },
+    "message": "Mensagem (opcional)",
+    "privacyAccept": "Li e aceito a política de privacidade",
+    "privacyRead": "Política de privacidade",
+    "submit": "Pedir Aula Experimental",
+    "required": "Campo obrigatório.",
+    "phoneInvalid": "Informe um celular com DDD.",
+    "childAgeInvalid": "De 1 a 17 anos.",
+    "privacyRequired": "Aceite a política de privacidade para enviar.",
+    "modalityInvalid": "Esta modalidade não é oferecida pela unidade.",
+    "messageInvalid": "Use até 500 caracteres.",
+    "failed": "Não foi possível enviar. O que você preencheu está mantido; tente de novo ou fale pelo WhatsApp.",
+    "tooMany": "Muitos envios seguidos. Tente de novo em uma hora.",
+    "challenge": "Não foi possível confirmar que é você. Tente enviar de novo.",
+    "whatsapp": "Prefiro falar no WhatsApp",
+    "whatsappText": "Olá! Quero fazer uma aula experimental na {{unit}}.",
+    "sentTitle": "Pedido Enviado",
+    "sentText": "A unidade vai chamar você no WhatsApp {{phone}}.",
+    "sentChild": "A unidade vai chamar você no WhatsApp {{phone}} sobre a aula de {{child}}.",
+    "again": "Enviar outro pedido",
+    "closedTitle": "Esta unidade não está recebendo pedidos por aqui",
+    "closedText": "Fale com a unidade: {{phone}}.",
+    "closedTextNoPhone": "Procure a unidade para saber como fazer uma aula.",
+    "notFoundText": "Confira o endereço da unidade e tente de novo.",
+    "madeWith": "feito com ctcore"
+  },
   "publicReceipt": {
     "title": "Recibo Número {{number}}",
     "unit": "Unidade",
@@ -6352,6 +6399,10 @@
       "PAYMENT_UNMATCHED": {
         "title": "Pagamento sem Baixa",
         "text": "O pagamento de {{amount}} de {{studentName}} foi recebido, mas não deu baixa na cobrança."
+      },
+      "TRIAL_REQUEST": {
+        "title": "Pedido de Aula Experimental",
+        "text": "{{name}} pediu uma aula experimental. WhatsApp: {{phone}}."
       },
       "MODALITY_REACTIVATED": {
         "title": "Modalidade Reativada",
@@ -7823,6 +7874,7 @@
       "class_created": "Turma Criada",
       "class_deactivated": "Turma Desativada",
       "class_updated": "Turma Alterada",
+      "trial_request_created": "Pedido de Aula Experimental Recebido",
       "coupon_created": "Cupom Criado",
       "coupon_deactivated": "Cupom Desativado",
       "coupon_updated": "Cupom Alterado",

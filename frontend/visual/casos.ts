@@ -78,6 +78,10 @@ export const casos: Caso[] = [
   { nome: "vitrine", rota: "/dev/vitrine", fullPage: true },
   { nome: "vitrine-avisos", rota: "/dev/vitrine", passos: [{ clicar: "Mostrar avisos" }] }, // #774: Toast aberto; sem tela no canvas, o caso só guarda a referência
   { nome: "entrar", rota: "/entrar" },
+  // issue 155 (RF-AEX-01): página pública da aula experimental: formulário, enviado e link desligado
+  { nome: "aula-experimental", rota: "/aula/unidade-centro", fullPage: true },
+  { nome: "aula-experimental-enviado", rota: "/aula/unidade-centro", passos: [{ preencher: ["Seu nome *", "Visitante Sintético"] }, { preencher: ["WhatsApp *", "21900000155"] }, { clicar: "Li e aceito a política de privacidade", papel: "checkbox" }, { clicar: "Pedir Aula Experimental" }] },
+  { nome: "aula-experimental-fechada", rota: "/aula/unidade-fechada" },
   { nome: "cadastro", rota: "/cadastro" }, // issue 146 (RF-CAD-01): etapa "Seus dados", pública
   { nome: "cadastro-cupom", rota: "/cadastro", passos: [{ preencher: ["Cupom (opcional)", "bemvindo10"] }, { clicar: "Enviar Cadastro" }] }, // cupom válido e erros de campo no mesmo print
   // issue 147 (RF-CAD-02): etapa "E-mail" (reenvio liberado, para o print não depender do relógio) e o link inválido

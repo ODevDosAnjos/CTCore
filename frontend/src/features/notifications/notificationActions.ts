@@ -32,6 +32,8 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
     // RF-PNL-08: o aviso importante da plataforma; o texto completo está na faixa do topo do Início.
     PLATFORM_NOTICE: hrefOf("home"),
     MODALITY_REACTIVATED: student,
+    // ponytail: a lista de aulas experimentais chega na issue 156, que troca este destino (D6).
+    TRIAL_REQUEST: hrefOf("home"),
   };
   return routes[n.type];
 }
@@ -68,4 +70,5 @@ export const NOTIFICATION_LOOK: Record<NotificationType, { icon: LucideIcon; ton
   SUBSCRIPTION_PRICE_CANCELED: { icon: FileText, tone: "warn" },
   PLATFORM_NOTICE: { icon: FileText, tone: "warn" },
   MODALITY_REACTIVATED: { icon: Users, tone: "ok" },
+  TRIAL_REQUEST: { icon: UserPlus, tone: "warn" },
 };

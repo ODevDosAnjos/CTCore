@@ -12,6 +12,7 @@ import { platformCatalog, resetPlatformCatalog } from "./platformCatalog";
 import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
 import { platformPrices, resetPlatformPrices } from "./platformPrices";
 import { platformDocuments, platformTerms, publicDocument, resetPlatformDocuments } from "./platformDocuments";
+import { trialPage, trialRequest } from "./trial";
 import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
@@ -6696,6 +6697,23 @@ export const routes: Route[] = [
       mockCharges.push(...made);
       const today = isoDay(new Date());
       return HttpResponse.json(made.map((c) => chargeRowView(c, today)), { status: 201 });
+    },
+  },
+  {
+    // RF-AEX-01 (#155): página pública da aula experimental (as regras estão em trial.ts).
+    method: "get",
+    path: "/public/trial/{shortName}",
+    resolver: ({ params }) => {
+      const r = trialPage(String(params.shortName));
+      return HttpResponse.json(r.body!, { status: r.status });
+    },
+  },
+  {
+    method: "post",
+    path: "/public/trial/{shortName}/requests",
+    resolver: async ({ params, request }) => {
+      const r = trialRequest(String(params.shortName), ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>);
+      return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
     },
   },
   {
