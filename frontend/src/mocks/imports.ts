@@ -32,7 +32,7 @@ export function importRoutes({ access, role, centro, actor }: Deps): Route[] {
   return [
     {
       method: "get",
-      path: "/imports/templates/:type",
+      path: "/imports/templates/{type}",
       resolver: ({ request, params }) => {
         const url = new URL(request.url);
         const denied = guard(url.searchParams.get("unitId"));
@@ -62,7 +62,7 @@ export function importRoutes({ access, role, centro, actor }: Deps): Route[] {
     },
     {
       method: "post",
-      path: "/imports/batches/:id/undo",
+      path: "/imports/batches/{id}/undo",
       resolver: ({ params }) => {
         const found = all().find((b) => b.id === params.id);
         if (!found) return access() ?? error(404, "NOT_FOUND");

@@ -1,7 +1,7 @@
 # 152 — RF-IMP-01 · Configurações › Importar e exportar
 
 Origem: issue #152 (RF-IMP-01, RN-IMP-01, RN-IMP-10, RN-IMP-11; `docs/especificacao/19-importacao-e-exportacao.md`; canvas `ImportarDados.dc.html`, só histórico). Branch: `item/152-importar-exportar`.
-Tempos: especificar 6 · construir 72 (2 rodadas) · verificar 34 (regressão 27; 2 rodadas) · entregar 3
+Tempos: especificar 6 · construir 75 (3 rodadas) · verificar 40 (regressão 32; 3 rodadas) · entregar 3
 
 ## 1. Objetivo
 
@@ -96,6 +96,10 @@ Desvios:
 - O plano citava bloqueio por rascunho de matrícula e por benefício de professor: as duas colunas não existem mais (V72, V115).
 - Para a issue 153: gravar `import_batch.created_at` no fim da importação (auditoria posterior conta como edição) e registrar em `import_batch_item` tudo o que criar, inclusive a graduação de origem. A conta criada para um responsável importado não é apagada no desfazer.
 
+### Correção da entrega
+
+- CI do PR 1162 (causa: produto): em `frontend/src/mocks/imports.ts`, os dois handlers com parâmetro passam a usar `{type}` e `{id}`, como o contrato (o de desfazer tinha o mesmo erro, ainda não apontado). `lint`, `typecheck`, `vitest run src/mocks/msw.test.ts src/features/data-security` (36 testes) e `e2e:full -- importar-exportar` (1): passaram.
+
 ## Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 0967d51bc093bde0293fab1383ce8f7d72ee331a
@@ -172,6 +176,33 @@ Achados obrigatórios: nenhum. As sugestões 1 a 5 da rodada 1 continuam opciona
 
 Resultado: **OK**.
 
+### Rodada 3 — OK — f56a52152309b3b69ffb3bcd82068ec4445eea1c
+
+Depois da correção do CI do PR 1162. Diff de código desde a rodada 2 (`288d1db9..f56a5215`): só os dois `path` de `frontend/src/mocks/imports.ts` (`{type}` e `{id}`, como o contrato).
+
+| CA | Status | Evidência |
+| --- | --- | --- |
+| CA3, CA7, CA9 (rotas com parâmetro no MSW) | PASSOU | `msw.test.ts` verde; e2e da aba baixa o modelo e desfaz um lote |
+| demais | PASSOU | mantidos da rodada 2; os testes rodaram de novo |
+
+Falha do CI: corrigida (`msw.test.ts`, "todo handler base corresponde a um caminho e método do OpenAPI", passa).
+
+Comandos (todos passaram):
+
+- `mvnw test`: 250 testes, 0 falhas.
+- `mvnw verify -Dit.test=ImportTemplateIT,ImportFileIT,ImportBatchIT,SeedDataIT -Djacoco.skip=true`: 48 testes, 0 falhas.
+- `bash infra/scripts/numeracao.sh` (árvore da branch): passou.
+- `npm run lint`, `typecheck`, `build`; `test:estrutura`: 1011 passaram.
+- `npx vitest run src/mocks/msw.test.ts src/features/data-security src/test/auditoriaAcoes.test.ts src/test/historicoAcoes.test.ts visual src/i18n`: 351 passaram.
+- `npm run e2e:full -- importar-exportar auditoria duas-etapas`: 7 passaram.
+- `npm run test:visual:docker -- -g "configuracoes-(importar-exportar|dados-seguranca|duas-etapas)" --workers=2` (sem atualizar): 12 passaram.
+
+Achados obrigatórios: nenhum no diff do item. Sugestões 1 a 5 da rodada 1 continuam opcionais.
+
+Atenção para a entrega: a `dev` avançou (`fa289e0b`, #149). Trazer a `dev` dá conflito em `AuditArea.java`, `docs/openapi.yaml` e `mocks/handlers.ts` (`git merge-tree`), e a `dev` já usa `V131__` (`V131__onboarding.sql`) e o seed `43-` (`43-assistente.sql`): o item precisa renumerar os dele (`V132__`, `44-`) na correção do conflito.
+
+Resultado: **OK**.
+
 ## Entrega
 
 Closes #152
@@ -185,3 +216,5 @@ Closes #152
 **Limitações.** Até a #153, lotes só existem em seed e teste. A #153 precisa registrar em `import_batch_item` tudo o que criar e gravar `import_batch.created_at` no fim da importação. A conta criada para um responsável importado não é apagada no desfazer. `POST /imports/files` ainda não tem handler MSW. Arquivos contáveis: 23.
 
 **Referências visuais.** Novas: `configuracoes-importar-exportar` (1440 e 390, claro e escuro). Regeradas pela aba nova na barra: `configuracoes-dados-seguranca` e `configuracoes-duas-etapas` (1440 e 390, claro e escuro).
+
+**CI do PR 1162 (commit `a7eac12c`): falhou.** `frontend` (`npm run test:cov`): 1 teste falhou de 4.725, `src/mocks/msw.test.ts`, "todo handler base corresponde a um caminho e método do OpenAPI" (`get /imports/templates/:type: expected undefined to be defined`). Causa: produto, o próprio item. Em `frontend/src/mocks/imports.ts` o handler declara `path: "/imports/templates/:type"` e o contrato e os demais handlers usam `{type}`. CI pegou o que o local não pegou: `src/mocks/msw.test.ts` (o `vitest related` não foi usado e o arquivo ficou fora da lista rodada). `backend`, `e2e`, `visual` (1/2 e 2/2), `image-backend`, `image-frontend`, `security` e `changes` passaram.
