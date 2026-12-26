@@ -39,7 +39,7 @@ export function TypeCell({ row, onOpen }: { row: ChargeRow; onOpen: (id: string)
   return (
     <button
       type="button"
-      aria-label={t("charges.panel.open", { student: row.student.name, reference: reference(row) })}
+      aria-label={t("charges.panel.openType", { student: row.student.name, reference: reference(row), type: t(`charges.types.${row.type}`) })}
       className="flex min-h-11 items-center text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={() => onOpen(row.id)}
     >

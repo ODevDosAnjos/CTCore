@@ -4951,6 +4951,7 @@
     "panel": {
       "title": "Cobrança",
       "open": "Abrir cobrança de {{student}}: {{reference}}",
+      "openType": "Abrir cobrança de {{student}}: {{reference}}, {{type}}",
       "notFound": "Cobrança não encontrada.",
       "notFoundText": "Esta cobrança não existe ou não está ao seu alcance.",
       "subtitle": "{{unit}} · responsável financeiro: {{payer}}",
@@ -7829,6 +7830,7 @@
       "subscription_invoice_paid": "Fatura da Assinatura Paga",
       "subscription_opened": "Assinatura Aberta",
       "subscription_price_scheduled": "Novo Preço da Assinatura Agendado",
+      "subscription_price_canceled": "Preço Programado da Assinatura Cancelado",
       "subscription_reactivated": "Assinatura Reativada",
       "subscription_refund_registered": "Devolução da Assinatura Registrada",
       "subscription_status_changed": "Situação da Assinatura Alterada",
