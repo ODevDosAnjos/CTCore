@@ -6418,6 +6418,83 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /imports/templates/{type}:
+    get:
+      summary: Modelo vazio de planilha de um tipo de importação (RF-IMP-01, RN-IMP-01). Coordenador e Administrador.
+      description: |
+        Só a linha de cabeçalho do tipo: CSV em UTF-8 com BOM e `;`, ou XLSX. O Administrador só nas unidades dele (fora, 403). Professor, Aluno e
+        Responsável recebem 403. Não grava auditoria (não sai dado, RN-EXP-04).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: type, in: path, required: true, schema: { type: string, enum: [STUDENTS, OLD_DEBTS, TEACHERS, CLASSES, PLANS, GRADUATIONS] } }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx] } }
+        - { name: unitId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Arquivo do modelo.
+          content:
+            text/csv: { schema: { type: string } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'Formato desconhecido (campo `format`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /imports/files:
+    post:
+      summary: Recebe o arquivo de importação de uma unidade (RN-IMP-01, RN-IMP-11). Coordenador e Administrador.
+      description: |
+        XLSX ou CSV, conferido pelo conteúdo, com até 5 MB e 5.000 linhas de dados (a primeira linha é o cabeçalho). O arquivo aceito é guardado e
+        apagado em 30 dias; o nome original não é guardado. Grava `import_file.uploaded`; recusa não grava nada. Usada pelo assistente (RF-IMP-02).
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, type, unitId]
+              properties:
+                file: { type: string, format: binary }
+                type: { type: string, enum: [STUDENTS, OLD_DEBTS, TEACHERS, CLASSES, PLANS, GRADUATIONS] }
+                unitId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Arquivo aceito.
+          content: { application/json: { schema: { type: object, required: [id, rows], properties: { id: { type: string, format: uuid }, rows: { type: integer } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'Tipo desconhecido, arquivo acima de 5 MB ou de 5.000 linhas, de outro formato, corrompido ou sem linha de dados (campo `file` ou `type`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /imports/batches:
+    get:
+      summary: Lotes de importação de uma unidade, do mais recente para o mais antigo (RF-IMP-01, RN-IMP-10). Coordenador e Administrador.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: unitId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de lotes e o último lote não desfeito de cada tipo.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ImportBatchList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /imports/batches/{id}/undo:
+    post:
+      summary: Desfaz um lote sem movimentação (RN-IMP-10). Coordenador e Administrador.
+      description: |
+        Apaga em uma transação os registros do lote e os que só existem por causa deles, inclusive a cobrança automática em aberto, e marca o lote
+        como desfeito. 409 se já desfeito, se algum registro teve pagamento (ou tentativa ou comprovante), edição, graduação ou aceite, ou é usado
+        por registro de fora do lote. Grava `import_batch.undone`; o 409 não grava.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Lote desfeito. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
     sessionCookie:
@@ -6447,6 +6524,39 @@ components:
       description: "Ordenação `campo,asc|desc`; só campos que a rota declara."
       schema: { type: string, example: "name,asc" }
   schemas:
+    ImportBatchList:
+      type: object
+      required: [items, page, size, total, latest]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, type, createdAt, createdBy, totalRows, importedRows, errorRows, undoable]
+            properties:
+              id: { type: string, format: uuid }
+              type: { type: string, enum: [STUDENTS, OLD_DEBTS, TEACHERS, CLASSES, PLANS, GRADUATIONS] }
+              createdAt: { type: string, format: date-time }
+              createdBy: { type: string }
+              totalRows: { type: integer }
+              importedRows: { type: integer }
+              errorRows: { type: integer }
+              undoneAt: { type: string, format: date-time, nullable: true }
+              undoneBy: { type: string, nullable: true }
+              undoable: { type: boolean }
+              blockedReason: { type: string, nullable: true, enum: [PAYMENT, EDITED, GRADUATION, ACCEPTANCE, IN_USE], description: Por que um lote não desfeito não pode ser desfeito. }
+        page: { type: integer }
+        size: { type: integer }
+        total: { type: integer }
+        latest:
+          type: array
+          items:
+            type: object
+            required: [type, createdAt, importedRows]
+            properties:
+              type: { type: string, enum: [STUDENTS, OLD_DEBTS, TEACHERS, CLASSES, PLANS, GRADUATIONS] }
+              createdAt: { type: string, format: date-time }
+              importedRows: { type: integer }
     PlatformNoticeInput:
       type: object
       required: [title, text, audience, important, startsOn, endsOn]
