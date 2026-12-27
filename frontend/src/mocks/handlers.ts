@@ -167,6 +167,11 @@ let loggedIn = false;
 let backupRemaining = 8;
 let replacePending = false;
 let ticketAccount: string | null = null;
+/** Conta com as duas etapas ligadas: login, nova senha e aceite de convite respondem o mesmo bilhete, sem sessão (RN-ACE-17). */
+const secondStep = (email: string) => {
+  ticketAccount = email;
+  return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8 });
+};
 
 // Cenários (#449): massa de dados fictícios para `npm run dev` e o teste visual. Desligado por padrão; os dados entram em `cenarios/`.
 let scenariosOn = false;
@@ -1166,10 +1171,11 @@ const unitSettingsAccess = (id: string) => {
   return activeRole() === "ADMINISTRATOR" && id !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null;
 };
 
-// Convites simulados: "valido" (conta nova), "existente" (já tem senha), "vencido", "usado", "cancelado"; outro código é desconhecido.
+// Convites simulados: "valido" (conta nova), "existente" (já tem senha), "duas-etapas" (já tem senha e as duas etapas), "vencido", "usado", "cancelado"; outro código é desconhecido.
 const invites: Record<string, { email: string; name: string | null; existingAccount: boolean; organizationName: string; invitedByName: string | null; unitNames: string[] }> = {
   valido: { email: "novo@exemplo.com", name: "Nova Pessoa", existingAccount: false, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro"] },
   existente: { email: "ana@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro", "Norte"] },
+  "duas-etapas": { email: "duas@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro"] },
 };
 const reasons: Record<string, string> = { vencido: "EXPIRED", usado: "USED", cancelado: "CANCELED" };
 const gone = (code: string) =>
@@ -3282,10 +3288,7 @@ export const routes: Route[] = [
       if (password === "limite") return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
       if (password === "errada") return error(401, "INVALID_CREDENTIALS", "E-mail ou senha incorretos.");
       const account = accounts[email ?? ""];
-      if (account?.twoFactor.enabled) {
-        ticketAccount = account.account.email;
-        return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8 });
-      }
+      if (account?.twoFactor.enabled) return secondStep(account.account.email);
       loggedIn = true;
       newOnboardingSession();
       current = account ?? (email === many.account.email ? { ...many } : session);
@@ -3549,6 +3552,7 @@ export const routes: Route[] = [
       if (invite.existingAccount) {
         if (password === "limite") return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
         if (password === "errada") return error(401, "INVALID_CREDENTIALS", "E-mail ou senha incorretos.");
+        if (accounts[invite.email]?.twoFactor.enabled) return secondStep(invite.email);
       } else {
         if (password === "Password1") return error(400, "PASSWORD_LEAKED", "Senha conhecida demais.");
         if (!password || !isStrongPassword(password)) return error(400, "PASSWORD_WEAK", "Senha fraca.");
@@ -3567,16 +3571,20 @@ export const routes: Route[] = [
       return HttpResponse.json({ message: "Se esse e-mail tiver uma conta, você vai receber um link em instantes." });
     },
   },
-  // Links de recuperação: "valido" aceita senha forte; "fraca" e "vazada" sempre dão 400; outro código (ex.: "vencido") é 410.
+  // Links de recuperação: "valido" aceita senha forte; "duas-etapas" também, e pede o código; "fraca" e "vazada" sempre dão 400; outro código (ex.: "vencido") é 410.
   {
     method: "post",
     path: "/auth/password-reset/{code}",
     resolver: async ({ params, request }) => {
       const code = String(params.code);
-      if (!["valido", "fraca", "vazada"].includes(code)) return error(410, "RESET_LINK_INVALID", "Link inválido.");
+      if (!["valido", "duas-etapas", "fraca", "vazada"].includes(code)) return error(410, "RESET_LINK_INVALID", "Link inválido.");
       const { password } = (await request.json()) as { password?: string };
       if (code === "vazada" || password === "Password1") return error(400, "PASSWORD_LEAKED", "Senha conhecida demais.");
       if (code === "fraca" || !password || !isStrongPassword(password)) return error(400, "PASSWORD_WEAK", "Senha fraca.");
+      if (code === "duas-etapas") {
+        loggedIn = false; // a senha nova encerra todas as sessões; a próxima só depois do código
+        return secondStep("duas@exemplo.com");
+      }
       loggedIn = true;
       current = session;
       return HttpResponse.json(sessionView(session));
