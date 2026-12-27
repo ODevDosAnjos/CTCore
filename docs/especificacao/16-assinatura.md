@@ -31,7 +31,7 @@ Alunos, responsáveis, professores e unidades não mudam o preço; os limites da
 | Suspensa | Após 30 dias, por até 90 | Só a tela Assinatura e a exportação; portal indisponível; não nascem mensalidades nem saem avisos aos alunos (RN-ASS-27) |
 | Cancelamento agendado | Coordenador cancelou | Tudo funciona até o fim do ciclo pago |
 | Cancelada | Fim do ciclo após cancelar, ou 90 dias suspensa | Exportação por 30 dias; nada nasce nem é enviado aos alunos (RN-ASS-27) |
-| Encerrada | 30 dias após Cancelada | Dados apagados |
+| Encerrada | 30 dias após Cancelada | Sem acesso; os dados são apagados conforme a RN-LGP-09 |
 
 O Coordenador é avisado antes de cada mudança de situação.
 

@@ -1296,7 +1296,7 @@
       "anonymize": {
         "menu": "Anonimizar Aluno",
         "title": "Anonimizar Aluno",
-        "summary": "Substitui nome, CPF, e-mail, telefone, endereço, nascimento (fica só o ano), foto e contatos por valores sem identificação. Os valores pagos continuam nos relatórios, sem identificação.",
+        "summary": "Substitui nome, CPF, e-mail, telefone, endereço, nascimento (fica só o ano), foto e contatos por valores sem identificação. Os valores pagos continuam nos relatórios, sem identificação. O acesso ao portal termina, também o do responsável que ficar sem aluno, e o login é apagado se não for usado em mais nada.",
         "who": "{{name}}",
         "former": "Ex-aluno desde {{date}}",
         "status": {
@@ -8181,6 +8181,7 @@
       "class_created": "Turma Criada",
       "class_deactivated": "Turma Desativada",
       "class_updated": "Turma Alterada",
+      "trial_request_anonymized": "Pedido de Aula Experimental Anonimizado",
       "trial_request_created": "Pedido de Aula Experimental Recebido",
       "coupon_created": "Cupom Criado",
       "coupon_deactivated": "Cupom Desativado",
