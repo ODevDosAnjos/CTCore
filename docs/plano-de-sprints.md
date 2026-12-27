@@ -64,7 +64,7 @@ Entregas: 1 · Produto (Sprints 00 a 21, conexões simuladas) · 2 · Conexões 
 
 ## Qualidade e definição de pronto
 
-Teste é parte do item, não uma etapa depois dele: um item só entra em `dev` com os testes que a sua sprint pede, e só vai para `main` com a suíte ponta a ponta inteira verde.
+Teste é parte do item, não uma etapa depois dele: um item só entra em `dev` com os testes que a sua issue pede, e só vai para `main` com a suíte ponta a ponta inteira verde.
 
 ### Testes obrigatórios
 
@@ -83,14 +83,14 @@ Teste é parte do item, não uma etapa depois dele: um item só entra em `dev` c
 
 ### Fluxo de cada item
 
-1. Reler o trecho da sprint e as regras citadas.
+1. Reler a issue e as regras citadas.
 2. Modelar os dados e escrever a migração Flyway.
 3. Escrever as regras no servidor, com os testes unitários e de integração.
 4. Publicar a rota no OpenAPI, com verificação de perfil e teste de isolamento.
 5. Atualizar os handlers MSW.
 6. Construir as telas com os quatro estados.
 7. Testes de tela, acessibilidade e, se for fluxo crítico, ponta a ponta.
-8. Conferir o "Pronto quando" da sprint e abrir o PR.
+8. Conferir o "Pronto quando" da issue e abrir o PR.
 
 ### Pronto quando (vale para todo item)
 
@@ -101,12 +101,12 @@ Teste é parte do item, não uma etapa depois dele: um item só entra em `dev` c
 - As telas têm os quatro estados, funcionam a partir de 360 px e passam no axe nos dois temas.
 - Textos nos arquivos de tradução, nunca escritos no código.
 - Item que cria ou muda tela ou rota segue o padrão de rotas e telas (`docs/design/README.md`, RNF-56): os testes `shell.test.ts`, `noInternalAnchors.test.ts` e `routePattern.test.ts` verdes e um e2e da tela abrindo dentro da moldura, registrado no arquivo do item.
-- Recurso novo nasce desligado por organização, quando a sprint diz que é um recurso liberado aos poucos.
-- Notas de versão atualizadas quando a mudança é visível para as academias.
+- Recurso novo nasce desligado por organização, quando a issue diz que é um recurso liberado aos poucos.
+- Notas de versão atualizadas quando a mudança é visível para as academias (não há arquivo no repositório: a equipe da plataforma as publica no Painel).
 
 ### Fluxos críticos de ponta a ponta
 
-Cada fluxo entra na suíte na sprint que o completa e roda em todo PR dali em diante.
+Cada fluxo entra na suíte na issue que o completa e roda em todo PR dali em diante.
 
 | Fluxo | Sprint |
 | --- | --- |

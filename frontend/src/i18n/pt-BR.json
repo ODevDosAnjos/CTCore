@@ -4749,12 +4749,7 @@
         "found": "Aluno Encontrado",
         "new": "CPF Novo"
       },
-      "status": {
-        "NONE": "Matrícula Nova",
-        "ACTIVE": "Nova Modalidade para Quem Já É Aluno",
-        "INACTIVE": "Nova Modalidade para Aluno Inativo",
-        "FORMER": "Retorno de Ex-aluno"
-      },
+      "alreadyRegistered": "Já Tem Cadastro na Academia",
       "form": {
         "required": "Campo obrigatório.",
         "emailInvalid": "Informe um e-mail válido.",

@@ -13,13 +13,13 @@ Precisa do Node 24 e do npm. Rode os comandos de dentro de `frontend/`.
 | Conferir tipos | `npm run typecheck` |
 | Testes | `npm test` |
 | Testes de estrutura (padrões de rota, tela e componente, régua de textos e tom das situações; menos de 1 min) | `npm run test:estrutura` |
-| Testes com cobertura (falha abaixo de 80% de linhas; 100% em `src/features/{billing,payments,subscription,deactivation}`) | `npm run test:cov` |
+| Testes com cobertura (falha abaixo de 80% de linhas; 100% em `src/features/{billing,charges,payments,subscription,deactivation}`) | `npm run test:cov` |
 | Ponta a ponta, só `@critical` (Playwright; 1ª vez: `npx playwright install chromium`) | `npm run e2e` |
 | Porta do e2e fora do CI: `E2E_PORT=<porta> npm run e2e`; sem ela, 5200 a 5299 derivada da pasta (no CI, 5173) | `npm run e2e` |
 | Ponta a ponta, suíte completa | `npm run e2e:full` |
 | Teste de fumaça: front sem mock, servidor e banco de verdade (Docker e Java 21) | `npm run fumaca` |
 | Atualizar as regras de consulta do mock, depois de mudar `docs/openapi.yaml` | `npm run contrato:mock` |
-| Teste visual, no container do CI (gera/atualiza as referências com `-- --update-snapshots`) | `npm run test:visual:docker` |
+| Teste visual, no container do CI (gera/atualiza as referências da tela do item com `-- --update-snapshots -g "<caso>"`) | `npm run test:visual:docker` |
 | Teste visual direto (só vale no container do CI; ver "Teste visual") | `npm run test:visual` |
 | Dependências com falha conhecida (alta ou crítica) | `npm run audit` |
 
@@ -55,7 +55,7 @@ Ficam em `src/components/`; todo texto padrão vem de `pt-BR.json` e pode ser so
 | `layout/AppLayout` | Menu lateral (gaveta no celular) e topo com tema. Recebe `groups` e `activeId`; itens são links comuns. |
 | `states/` (`LoadingState`, `EmptyState`, `ErrorState`, `ForbiddenState`) | Os quatro estados de tela. `ErrorState` recebe `onRetry`; `EmptyState` recebe a ação principal. |
 | `query/QueryPage` | Filtros, busca, ordenação e tabela paginada, com o estado no endereço (`q`, `pagina`, `ordem`, `tamanho`). `tamanho` é 25, 50 ou 100, como o `size` do contrato (padrão 25, fora do endereço; valor inválido vira 25). Recebe `columns`, `fetchPage` (identidade estável) e `rowKey`; mostra o total e o seletor de itens por página. Mostra "busca sem resultado" com "Limpar filtros". `DataTable`, `Pagination` e `useQueryParams` também saem soltos. |
-| `Modal` e `SidePanel` | Janela e painel lateral (tela cheia no celular) sobre Radix Dialog: foco preso, Esc e retorno do foco. |
+| `Modal` | Janela sobre Radix Dialog (tela cheia no celular): foco preso, Esc e retorno do foco. `SidePanel`, o painel lateral, ficou só na vitrine: nenhuma tela o usa. |
 | `ConfirmDialog` | Resumo, `reason` (`none`, `optional`, `required`) e `typedText` para confirmação digitada; impede duplo clique. Fechar de qualquer jeito (Cancelar, Esc, X) limpa motivo e texto. |
 | `Stepper` | Etapas com `valid` por etapa, "Voltar" e "Avançar". |
 | `Card` e `CardGrid` | Cartão com título e ações; grade de 1 coluna a 360 px até 3. |
@@ -69,7 +69,7 @@ Ficam em `src/components/`; todo texto padrão vem de `pt-BR.json` e pode ser so
 
 ## Login e sessão
 
-Rotas em `src/App.tsx` (`react-router`); `SessionProvider` carrega `GET /auth/session` e `RequireSession` manda quem não tem sessão para `/entrar?next=<caminho>`. `src/lib/api.ts` chama `/api/v1` e manda `X-XSRF-TOKEN` nos métodos que alteram dado. Variáveis (veja `.env.example`): `VITE_SUPPORT_EMAIL` (suporte mostrado antes do login), `VITE_TURNSTILE_SITE_KEY` (sem ela, nenhum script é carregado). No `npm run dev` o MSW aceita qualquer senha, menos `errada` (401) e `limite` (429). Convites simulados em `/convite/<código>`: `valido` (conta nova), `existente` (já tem senha: aceita qualquer senha menos `errada` e `limite`), `duas-etapas` (como `existente`, e pede o código em seguida), `vencido`, `usado` e `cancelado`; outro código é desconhecido. Recuperação de senha em `/redefinir-senha/<código>`: `valido` (aceita senha forte), `duas-etapas` (idem, e pede o código em seguida), `fraca` e `vazada` (sempre 400), `vencido` ou outro código (410); em `/esqueci-senha`, o e-mail `limite@exemplo.com` dá 429. Escolha de organização e área (RF-ACE-05): `ChooseLinkGate` (em `RequireSession`) abre o modal sozinho com mais de um vínculo e nenhum ativo, e `ChooseLinkTrigger` (cabeçalho do `Home`) o reabre; no MSW, entrar com `varios@exemplo.com` dá três vínculos (Gestão e Portal em duas organizações) sem vínculo ativo, e `PUT /auth/session/link` escolhe um deles.
+Rotas em `src/App.tsx` (`react-router`); `SessionProvider` carrega `GET /auth/session` e `RequireSession` manda quem não tem sessão para `/entrar?next=<caminho>`. `src/lib/api.ts` chama `/api/v1` e manda `X-XSRF-TOKEN` nos métodos que alteram dado. Variáveis (veja `.env.example`): `VITE_SUPPORT_EMAIL` (suporte mostrado antes do login), `VITE_TURNSTILE_SITE_KEY` (sem ela, nenhum script é carregado). No `npm run dev` o MSW aceita qualquer senha, menos `errada` (401) e `limite` (429). Convites simulados em `/convite/<código>`: `valido` (conta nova), `existente` (já tem senha: aceita qualquer senha menos `errada` e `limite`), `duas-etapas` (como `existente`, e pede o código em seguida), `vencido`, `usado` e `cancelado`; outro código é desconhecido. Recuperação de senha em `/redefinir-senha/<código>`: `valido` (aceita senha forte), `duas-etapas` (idem, e pede o código em seguida), `fraca` e `vazada` (sempre 400), `vencido` ou outro código (410); em `/esqueci-senha`, o e-mail `limite@exemplo.com` dá 429. Escolha de organização e área (RF-ACE-05): `RequireSession` mostra `ChooseLinkPage` com mais de um vínculo e nenhum ativo; dá para trocar depois pelo menu da conta, em Minha conta e em "Área indisponível"; no MSW, entrar com `varios@exemplo.com` dá três vínculos (Gestão e Portal em duas organizações) sem vínculo ativo, e `PUT /auth/session/link` escolhe um deles.
 
 Duas etapas (#26): no MSW, `duas@exemplo.com` pede o segundo passo (código `123456` ou de reserva `RESERVA001`; `vencida@exemplo.com` dá bilhete vencido) e `coord@exemplo.com` é Coordenador sem as duas etapas e cai em `/configurar-duas-etapas`. Componentes reutilizáveis para a #36: `TwoFactorSetupDialog`, `BackupCodesDialog` e `ReauthDialog` (em `features/auth`).
 
@@ -107,13 +107,13 @@ O site público (Início, Funcionalidades, Preços, Contato, Termos, Privacidade
 
 ## Imagem Docker
 
-`docker build -t ctcore-frontend frontend` (Node 24 gera o `dist`; nginx sem root serve em `8080`). `docker run --rm -p 8082:8080 ctcore-frontend`: `/` e rotas do app (ex.: `/qualquer`) devolvem `index.html`, `/assets/*` inexistente e `/api/*` devolvem 404. O CI constrói esta imagem quando a etapa `frontend` roda. Publicação: README da raiz.
+`docker build -t ctcore-frontend frontend` (Node 24 gera o `dist`; nginx sem root serve em `8080`). `docker run --rm -p 8082:8080 ctcore-frontend`: `/` e rotas do app (ex.: `/qualquer`) devolvem `index.html`, `/assets/*` inexistente e `/api/*` devolvem 404. O CI constrói esta imagem no job `image-frontend`, quando a etapa `frontend` roda. Publicação: README da raiz.
 
 ## Teste visual
 
-`visual/` guarda o teste que abre as telas de `visual/casos.ts` com os dados do MSW, em 1440 × 1000 e 390 × 844, nos temas claro e escuro, e compara com as imagens de `visual/referencias/` (`toHaveScreenshot`, tolerância de 0,1% dos pixels). Relógio fixo em 29/10/2026 12:00 (America/Sao_Paulo). É uma configuração à parte (`playwright.visual.config.ts`): `e2e` e `e2e:full` não o executam. O CI roda o job `visual` em todo PR que mexe em `frontend/`.
+`visual/` guarda o teste que abre as telas de `visual/casos.ts` com os dados do MSW, em 1440 × 1000 e 390 × 844, nos temas claro e escuro, e compara com as imagens de `visual/referencias/` (`toHaveScreenshot`, até 20 pixels diferentes: `maxDiffPixels: 20`, `threshold: 0.05`). Relógio fixo em 29/10/2026 12:00 (America/Sao_Paulo). É uma configuração à parte (`playwright.visual.config.ts`): `e2e` e `e2e:full` não o executam. O CI roda o job `visual` em todo PR que mexe em `frontend/`.
 
 - **Rode no container:** `npm run test:visual:docker` usa a mesma imagem do CI (`mcr.microsoft.com/playwright:v<versão>-noble`). Rodar `npm run test:visual` direto na sua máquina dá fontes e serrilhado diferentes e reprova sem motivo; não é o caminho.
-- **Quando atualizar as referências:** só quando a issue pede a mudança visual. Rode `npm run test:visual:docker -- --update-snapshots`, **olhe cada imagem alterada** (o diff do PR mostra) e commite. Nunca atualize só para o teste passar.
+- **Quando atualizar as referências:** só quando a issue pede a mudança visual. Rode `npm run test:visual:docker -- --update-snapshots -g "<caso>"`, só com os casos da tela do item (sem `-g`, a suíte inteira, só quando muda a moldura), **olhe cada imagem alterada** (o diff do PR mostra) e commite. Nunca atualize só para o teste passar.
 - **Tela nova:** acrescente um caso em `visual/casos.ts` (`nome`, `rota`, `perfil`); `visual/casos.test.ts` confere a rota.
 - **Capture sempre em pt-BR:** o Chromium completo (`channel: "chromium"`) com `--lang=pt-BR` e `LANG`/`LANGUAGE` no container mostra "dd/mm/aaaa" e "Escolher arquivo"; o headless shell ignora o idioma. `visual/idioma.visual.ts` reprova se o navegador voltar ao inglês, e `scripts/canvas-shot.mjs` (ferramenta de histórico do canvas) usa a mesma configuração.

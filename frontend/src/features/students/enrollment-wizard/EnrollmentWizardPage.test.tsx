@@ -223,13 +223,13 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(screen.queryByText(/Etapa 2 de 4/)).toBeNull();
   });
 
-  it("CA19: CPF existente mostra só nome e situação e pede confirmação; CPF novo mostra o cadastro", async () => {
+  it("CA19: CPF existente mostra só nome e foto, sem a situação, e pede confirmação; CPF novo mostra o cadastro", async () => {
     const user = userEvent.setup();
     await setup();
     await user.type(await screen.findByLabelText("CPF do Aluno"), ADULT_CPF);
     expect(screen.queryByRole("button", { name: /^Buscar$/i })).toBeNull();
     expect(await screen.findByText("Aluno Adulto Fictício")).toBeInTheDocument();
-    expect(screen.getByText("Matrícula Nova")).toBeInTheDocument();
+    expect(screen.getByText("Já Tem Cadastro na Academia")).toBeInTheDocument();
     expect(screen.queryByLabelText("Nome Completo")).toBeNull();
     await user.click(screen.getByRole("button", { name: /^É Este Aluno, Continuar$/i }));
     expect(await screen.findByText(/Etapa 2 de 4/)).toBeInTheDocument();

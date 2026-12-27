@@ -146,7 +146,7 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   // R1 (item 659): sem "Buscar"; o CPF completo é conferido sozinho.
   await expect(page.locator("#conteudo").getByRole("button", { name: "Buscar", exact: true })).toHaveCount(0);
   await page.getByLabel("CPF do Aluno").fill(CPF_ADULTO);
-  await expect(page.getByText("Matrícula Nova")).toBeVisible();
+  await expect(page.getByText("Já Tem Cadastro na Academia")).toBeVisible();
   await page.getByRole("button", { name: "É Este Aluno, Continuar" }).click();
 
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();

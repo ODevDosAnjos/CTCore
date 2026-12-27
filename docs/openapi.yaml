@@ -4490,7 +4490,7 @@ paths:
   /students/lookup:
     get:
       summary: Busca o aluno pelo CPF ou pelo e-mail (RN-ALU-06, RN-MAT-19). Coordenador e Administrador.
-      description: Informe `cpf` ou `email`, só um dos dois (nenhum ou os dois, 400). Devolve só `id`, `name`, `photoUrl` e `enrollmentStatus` (`NONE`, `ACTIVE`, `INACTIVE`, `FORMER`) do aluno da organização, de qualquer unidade; nenhum outro dado.
+      description: Informe `cpf` ou `email`, só um dos dois (nenhum ou os dois, 400). Devolve só `id`, `name`, `photoUrl` e `draftStep` do aluno da organização, de qualquer unidade; nenhum outro dado, nem a situação da matrícula.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: cpf, in: query, required: false, schema: { type: string }, description: CPF com ou sem máscara. }
@@ -10809,12 +10809,11 @@ components:
         photoUrl: { type: string, nullable: true }
     StudentLookup:
       type: object
-      required: [id, name, photoUrl, enrollmentStatus, draftStep]
+      required: [id, name, photoUrl, draftStep]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         photoUrl: { type: string, nullable: true }
-        enrollmentStatus: { type: string, enum: [NONE, ACTIVE, INACTIVE, FORMER] }
         draftStep: { type: string, nullable: true, enum: [STUDENT, MODALITIES, SUMMARY], description: Etapa da matrícula em andamento (RN-MAT-24); nulo sem rascunho. }
     EnrollmentDraftInput:
       type: object

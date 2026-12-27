@@ -63,7 +63,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   const [payNow, setPayNow] = useState(false); // D9: só a intenção; o pagamento acontece na etapa 5
   const concluding = useRef(false); // duplo clique não conclui duas vezes (R12)
   const known = embedded ? { id: embedded.studentId, name: embedded.studentName, photoUrl: null } : preset.data;
-  const student: WizardStudent | undefined = chosen ?? (known ? { id: known.id, name: known.name, photoUrl: known.photoUrl, enrollmentStatus: "NONE" } : undefined);
+  const student: WizardStudent | undefined = chosen ?? (known ? { id: known.id, name: known.name, photoUrl: known.photoUrl } : undefined);
   const enrollment = useEnrollment(student?.id ?? "", Boolean(student));
   const reachable = useResource<{ units: { id: string; name: string }[] }>("/units/reachable");
   // Ficha do aluno que já existe: CPF do rascunho, idade e os dados do Resumo; quem não a lê (403, ou 404 do aluno de outra unidade) só perde isso.
@@ -184,7 +184,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
     const field = (n: string) => e.fields.find((x) => x.field === n)?.message ?? "";
     const other = () => ({ id: field("id"), name: field("name"), photoUrl: field("photoUrl") || null });
     if (!student && (e.code === "STUDENT_CPF_EXISTS" || e.code === "STUDENT_POSSIBLE_DUPLICATE")) {
-      setProblem(e.code === "STUDENT_CPF_EXISTS" ? { existing: { ...other(), enrollmentStatus: "NONE" } } : { possible: other() });
+      setProblem(e.code === "STUDENT_CPF_EXISTS" ? { existing: other() } : { possible: other() });
       return setStep(0);
     }
     const root = (f: { field: string }) => f.field.split(/[.[]/)[0];

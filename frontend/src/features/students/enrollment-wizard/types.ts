@@ -1,5 +1,5 @@
 import type { ReasonValue } from "@/features/reasons/reasons";
-import type { Enrollment, EnrollmentStatus, StudentInput } from "../types";
+import type { Enrollment, StudentInput } from "../types";
 
 // Espelha EnrollmentConclusionRequest, EnrollmentPreview, EnrollmentConcluded e OriginProofStored do OpenAPI (RF-MAT-01, #67). Valores em centavos.
 export interface BenefitInput {
@@ -125,7 +125,6 @@ export interface WizardStudent {
   id: string;
   name: string;
   photoUrl: string | null;
-  enrollmentStatus: EnrollmentStatus;
   /** Etapa do rascunho guardado (RN-MAT-24); nulo sem rascunho. */
   draftStep?: DraftStep | null;
 }

@@ -4,8 +4,8 @@ Origem: `auditoria-canvas-sprint-10.5.md` (rodadas 1 e 2). Registradas em 30/10/
 
 ## Escopo
 
-- **Telas já construídas:** todas ajustadas ao canvas na Sprint 10.5.
-- **Telas que ainda não existem no repositório:** feitas na sprint delas, seguindo a especificação e o canvas.
+- **Telas já construídas:** todas ajustadas ao canvas na Sprint 10.5. *(A parte do canvas foi substituída em 28/11/2026 pela decisão 39: ele é só histórico; vale o padrão do sistema.)*
+- **Telas que ainda não existem no repositório:** feitas na sprint delas, seguindo a especificação e o canvas. *(A parte do canvas foi substituída em 28/11/2026 pela decisão 39: ele é só histórico; vale o padrão do sistema.)*
 - **Telas que não existem nem no canvas:** feitas na sprint delas, seguindo a especificação e os componentes base padronizados na 10.5.
 
 ## Regras gerais
@@ -44,13 +44,13 @@ Origem: `auditoria-canvas-sprint-10.5.md` (rodadas 1 e 2). Registradas em 30/10/
 13. **Renegociar várias cobranças: não aprovado agora.** Vale a especificação: uma cobrança por vez, até 6 parcelas (RN-COB-09). A janela de renegociar segue o visual do canvas adaptado a essa regra (uma cobrança, sem seleção múltipla). **Melhoria futura:** "renegociar várias cobranças de uma vez"; precisa entrar antes na especificação (rateio do valor, vencimento de cada parcela, efeito no bloqueio por atraso, RN-INA-01), e só depois no contrato e na tela.
 14. **Passo F: aprovado.** Cobranças e Comunicados estavam escondidos no menu por esquecimento; a issue F1-01 do plano os liga.
 15. **Itens altos.** A **M7** ganha issue própria na Fase 1: o botão "Ver alunos" do painel da turma está sempre desabilitado (`ClassPanelPage.tsx:61-63`); passa a abrir a lista de Alunos filtrada pela turma (o filtro `classId` já existe em `StudentsPage.tsx`). A **A2** (Dias sem aula sem "Ignorar") volta para **média** e fica só na issue O3.
-16. **Migração dos componentes.** A issue de componente cria o componente e o aplica em uma ou duas telas como piloto (onde o componente já é compartilhado, a mudança se espalha sozinha); cada issue de tela troca o que a tela usa pelo componente novo e confere com o canvas.
+16. **Migração dos componentes.** A issue de componente cria o componente e o aplica em uma ou duas telas como piloto (onde o componente já é compartilhado, a mudança se espalha sozinha); cada issue de tela troca o que a tela usa pelo componente novo e confere com o canvas. *(A parte do canvas foi substituída em 28/11/2026 pela decisão 39: ele é só histórico; vale o padrão do sistema.)*
 17. **Issues técnicas** (sem a etiqueta "entrega 1 · produto"): (a) captura do teste visual com o navegador em pt-BR, antes da Fase 2; (b) dados do MSW para as telas que ficaram "sem comparar". A correção do MSW da agenda do Professor (F1-06) também é técnica.
-18. **Prints de referência.** Cada PR de tela regera só os prints de referência da própria tela, depois da comparação com o canvas. A captura para comparar com o canvas usa o navegador em pt-BR.
+18. **Prints de referência.** Cada PR de tela regera só os prints de referência da própria tela, depois da comparação com o canvas. A captura para comparar com o canvas usa o navegador em pt-BR. *(A parte do canvas foi substituída em 28/11/2026 pela decisão 39: ele é só histórico; vale o padrão do sistema.)*
 
 ## Decisões de 19/11/2026: Configurações, marca, menu lateral, rolagem, Minha conta, modalidades, permissões, termo, chaves e Visão geral
 
-Valem sobre o canvas nos pontos que tratam (o resto do layout do canvas continua valendo, R1). Nenhum agente deve "corrigir" de volta para o canvas.
+Valem sobre o canvas nos pontos que tratam (o resto do layout do canvas continua valendo, R1). Nenhum agente deve "corrigir" de volta para o canvas. *(A parte do canvas foi substituída em 28/11/2026 pela decisão 39: ele é só histórico; vale o padrão do sistema.)*
 
 19. **Configurações em quatro itens com abas (#625).** O grupo Configurações do menu passa a ter Organização (abas Geral, Modalidades, Faixas etárias, Termos, Textos), Unidades (lista; cada unidade com Dados, Cobrança, Lembretes, Divulgação, Permissões do Professor), Assinatura e Dados e segurança (Auditoria, Importar e exportar, Acesso do suporte, Duas etapas). Some o item "Unidade" separado do `Sidebar.dc.html` e do `GMConfig.dc.html`. "Usuários" vira Pessoas › Administradores (#611). Regras: RF-ORG-01, RF-ORG-02, RF-ORG-04 e RF-ORG-09.
 20. **Sem cor da organização (#626).** A marca da academia é só nome e logo (RNF-22). Onde o canvas mostra a cor da academia (`ConfigAcademia`, `ConfigOrgContraste`, barra e telas do portal, carteirinha), vale a identidade do ctcore.

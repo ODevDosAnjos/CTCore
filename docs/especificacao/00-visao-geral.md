@@ -35,7 +35,7 @@ A plataforma não toca no dinheiro dos alunos: a academia recebe 100% na própri
 | Portal | `app.ctcore.com.br/portal` | Aluno, Responsável |
 | Painel da plataforma | `app.ctcore.com.br/plataforma` | Equipe da plataforma |
 
-O domínio é exemplo até a escolha do nome definitivo. `{unidade}` é o identificador da unidade na URL pública; a unidade não tem nome curto próprio (RN-ORG-15 saiu em 10/12/2026, decisão 65), e como o identificador é gerado e mostrado fica para a issue de tela.
+O domínio é exemplo até a escolha do nome definitivo. `{unidade}` é o identificador da unidade na URL pública; a unidade não tem nome curto próprio (RN-ORG-15 saiu em 10/12/2026, decisão 64). Hoje a página da aula experimental usa um identificador gerado do nome da unidade, sem campo para editá-lo; o formato definitivo está em aberto na issue #1239.
 
 ## 3. Glossário
 
@@ -69,7 +69,7 @@ O domínio é exemplo até a escolha do nome definitivo. `{unidade}` é o identi
 | Equipe da plataforma · Suporte | Consulta organizações e chamados. Altera só com liberação do Coordenador |
 | Coordenador | Organização inteira: assinatura, unidades, configurações da organização, visão consolidada. Para operar uma unidade, entra nela |
 | Administrador | Tudo dentro das unidades a que está ligado. Cada unidade é uma vaga paga da assinatura (`16`) |
-| Professor | Suas turmas: alunos, aulas, comunicados. Cinco permissões ligáveis por unidade, a ficha do aluno desligada por padrão |
+| Professor | Suas turmas: alunos e aulas. Quatro permissões ligáveis por unidade, a ficha do aluno desligada por padrão |
 | Aluno | Próprios dados no portal |
 | Responsável | Dados dos alunos menores ligados a ele, no portal |
 
@@ -86,13 +86,13 @@ Perfis são fixos. Não existe edição de perfis. A tabela completa de permiss�
 
 ## 6. Fora do escopo
 
-Frequência e presença, avaliação física, competições, eventos, loja com estoque, chat, comissão de professor e remuneração do professor por aula dada (a remuneração por valor fixo mensal ou variável entra na 1.0, no cadastro do professor e em Contas a pagar, `05` e `23`; decisão do dono de 09/12/2026), site próprio por academia, API pública, split de pagamento, juros e multa, pagamento parcial, desconto por pontualidade, cupons, plano anual da assinatura, planos trimestrais, semestrais e anuais para alunos, envio automático pelo WhatsApp, nota fiscal, domínio próprio por academia.
+Frequência e presença, avaliação física, competições, eventos, loja com estoque, chat, comissão de professor e remuneração do professor por aula dada (a remuneração por valor fixo mensal ou variável entra na 1.0, no cadastro do professor e em Contas a pagar, `05` e `23`; decisão do dono de 09/12/2026), site próprio por academia, API pública, split de pagamento, juros e multa, pagamento parcial, desconto por pontualidade, cupons para alunos (o cupom da assinatura existe, RF-PNL-12), plano anual da assinatura, planos trimestrais, semestrais e anuais para alunos, envio automático pelo WhatsApp, nota fiscal, domínio próprio por academia.
 
 ## 7. Entregas
 
 | Entrega | Para quê | Módulos |
 | --- | --- | --- |
-| **1 · Produto** | Todas as funcionalidades prontas no ambiente de teste, com as conexões externas na versão simulada | 01 a 22 |
+| **1 · Produto** | Todas as funcionalidades prontas no ambiente de teste, com as conexões externas na versão simulada | 01 a 23 |
 | **2 · Conexões** | Trocar as versões simuladas pelas reais: e-mail, SMS, push, desafio invisível, mapa, métricas e Mercado Pago | §9 Conexões externas |
 | **3 · Piloto e lançamento** | A academia piloto opera e cobra de verdade com tudo funcionando; depois, o cadastro abre ao público | — |
 | **Depois** | Sem data | Programa de indicação, domínio próprio, plano anual, nota fiscal, WhatsApp automático |
@@ -126,8 +126,9 @@ A academia piloto usa de graça até o lançamento. Depois, assina com desconto 
 | 20 | 1 | Aula experimental, autocadastro e links públicos | 20 |
 | 21 | 1 | Relatórios | 21 |
 | 22 | 1 | Site, diretório e demonstração | 22 |
-| 23 | 2 | Conexões externas reais | 00 §9 |
-| 24 | 3 | Entrada da piloto e lançamento | 00 §7 |
+| 23 | 1 | Contas a pagar | 23 |
+| 24 | 2 | Conexões externas reais | 00 §9 |
+| 25 | 3 | Entrada da piloto e lançamento | 00 §7 |
 
 Roteiro de toda fase: reler o módulo; modelar dados e migração; regras no servidor com testes; API no OpenAPI com verificação de perfil; handlers MSW; telas; testes de tela, acessibilidade e ponta a ponta; conferir "Pronto quando".
 
@@ -138,7 +139,7 @@ Roteiro de toda fase: reler o módulo; modelar dados e migração; regras no ser
 - **Isolamento em duas camadas.** O código filtra por organização e unidade na camada de dados, e o próprio PostgreSQL recusa linhas de outra organização (row-level security, com a organização da requisição na sessão do banco).
 - **Back-end.** Java 21, Spring Boot 3, Maven, Flyway, identificadores UUID, API REST em `/api/v1`, datas em UTC no banco e exibidas no fuso da unidade, tarefas agendadas com trava (uma execução por vez em vários servidores).
 - **Front-end.** TypeScript, React, Vite, shadcn/ui, Tailwind CSS, Radix. Textos em arquivos de tradução (só pt-BR por enquanto). MSW simula a API; os handlers são o mapa do que o front espera.
-- **Contrato.** OpenAPI no repositório compose é a fonte única para servidor e mocks.
+- **Contrato.** OpenAPI em `docs/openapi.yaml` é a fonte única para servidor e mocks.
 - **Pagamento.** Mercado Pago atrás de uma interface de provedor, para outro poder entrar sem mexer nas regras de cobrança (ver Conexões externas).
 - **Arquivos.** Serviço compatível com S3, pastas por organização, 5 MB por arquivo.
 - **E-mail e SMS.** Fornecedores a escolher, com domínio autenticado, registro de falhas e reenvio (ver Conexões externas).
@@ -151,10 +152,10 @@ Conexão externa é todo serviço de terceiro que uma funcionalidade usa para fu
 | Conexão | Usada em | Versão simulada | Sem esta conexão |
 | --- | --- | --- | --- |
 | **Pagamento online** (Mercado Pago, `11`) | Pagar na página do Mercado Pago, reflexo do estorno feito lá, conciliação, fatura da assinatura | Simulador de pagamento: aprovar, recusar, expirar, estornar, contestar e repetir o aviso | O aluno paga no balcão ou por Pix na chave da unidade com comprovante (RN-COB-12, RN-COB-13); estornos são marcados à mão (RN-PAG-15); a fatura da assinatura é paga por Pix na chave da plataforma e baixada pelo Dono no painel |
-| **E-mail** | Convites, nova senha, cobranças, lembretes, recibos, comunicados, resumo da equipe | Caixa de saída | A gestão copia o link do convite ou da nova senha e envia por conta própria; os avisos ficam só no portal e no sino. Na prática, o caso real é trocar de fornecedor |
+| **E-mail** | Convites, nova senha, cobranças, lembretes, recibos, comunicados, resumo da equipe (ainda não feito, RN-NOT-01, issue #1241) | Caixa de saída | A gestão copia o link do convite ou da nova senha e envia por conta própria; os avisos ficam só no portal e no sino. Na prática, o caso real é trocar de fornecedor |
 | **SMS** | Código de confirmação de telefone (cadastro da organização, autocadastro, troca de telefone) e aviso 5 dias antes do bloqueio para quem não abriu os e-mails | Caixa de saída, com o código visível | O telefone deixa de ser confirmado por código (vale o e-mail confirmado); o aviso antes do bloqueio vai só por e-mail e portal |
 | **Push** | Cobrança vencendo, pagamento confirmado, aviso novo e aula cancelada no app instalado | Caixa de saída | Os avisos seguem por e-mail e portal |
-| **WhatsApp** | Fora da 1.0 (RNF-42, decisão do dono de 09/12/2026). Volta depois da 1.0, com botões que abrem a conversa ou o grupo com a mensagem pronta | Não precisa: é só um link, sem API | Não se aplica na 1.0: a comunicação é pelo portal e por e-mail |
+| **WhatsApp** | Fora da 1.0 (RNF-42, decisão do dono de 09/12/2026). Volta depois da 1.0, com botões que abrem a conversa ou o grupo com a mensagem pronta. Exceção: a página pública da aula experimental já tem o link com o telefone da unidade (issue 155) | Não precisa: é só um link, sem API | Não se aplica na 1.0: a comunicação é pelo portal e por e-mail |
 | **Desafio invisível** (Cloudflare Turnstile) | Login, recuperação de senha, cadastro e formulários públicos | Sempre aprova | Ficam o limite por IP e o bloqueio por tentativas |
 | **Mapa e localização** | Coordenadas do endereço da unidade, busca por CEP e mapa do diretório | Coordenadas fixas para os CEPs do script de dados | O diretório busca por cidade e bairro, em lista, sem mapa nem distância |
 | **Endereço pelo CEP** (ViaCEP) | Preencher rua, bairro, cidade e estado a partir do CEP na matrícula (RN-MAT-24). **Exceção à regra de que as conexões só entram na Entrega 2:** liberada já na Sprint 11.5, por ser gratuita e sem chave; entra pela porta (RNF-39), com versão simulada nos testes (Decisão do dono de 10/12/2026) | Endereços fixos para os CEPs do script de dados | O endereço é digitado à mão, sem erro para quem usa |
@@ -168,7 +169,7 @@ Para retirar uma conexão de vez: desligá-la (RNF-41), marcar como **Retirado**
 | E-mail | RN-COM-10, RN-COM-14, RN-ALU-10, RNF-28 | Toda regra que diz "por e-mail" (convites, lembretes, recibos, comunicados, notificações) |
 | SMS | RN-COB-20, RF-CAD-02 | RN-COB-17, RN-INA-03, `00` §11 (SMS) |
 | Push | RN-POR-12 | RN-COB-17, RN-COM-03 |
-| WhatsApp | RNF-42 | Fora da 1.0 (decisão do dono de 09/12/2026). Volta depois com RN-SUP-01, RN-AEX-03, RF-AEX-01, RF-AEX-03, RF-AEX-04 e RN-DEM-06 |
+| WhatsApp | RNF-42 | Fora da 1.0 (decisão do dono de 09/12/2026). Volta depois com RN-AEX-03, RF-AEX-03 e RF-AEX-04; a RF-AEX-01 já tem o link |
 | Desafio invisível | nenhum | RNF-10, RN-ACE-10, RN-CAD-01, RN-AEX-10 |
 | Mapa e localização | nenhum | RN-ORG-14, RN-DIR-03, RN-DIR-04 |
 | Endereço pelo CEP | nenhum | RN-MAT-24 (só o preenchimento automático) |
@@ -204,7 +205,7 @@ Monorepo `ODevDosAnjos/ctcore`, com as pastas `backend/`, `frontend/`, `infra/` 
 - **RNF-06.** Isolamento entre organizações nas duas camadas (código e banco).
 - **RNF-07.** Sessão em cookie protegido (HttpOnly, Secure, SameSite), com proteção contra envio forjado.
 - **RNF-08.** Credenciais de integração criptografadas no banco e nunca devolvidas à tela.
-- **RNF-09.** Dados de cartão vão direto do navegador ao Mercado Pago. O sistema guarda só o código do cartão e os 4 últimos dígitos.
+- **RNF-09.** Dados de cartão são digitados só na página do Mercado Pago. O sistema não guarda nenhum dado de cartão (RN-PAG-08). (Issue 1005, 25/12/2026.)
 - **RNF-10.** Formulários públicos com limite por IP e desafio invisível (Cloudflare Turnstile). Em todo limite e registro do sistema, o IP é o que a hospedagem informa, nunca o que o visitante escreve na requisição (#1177).
 - **RNF-11.** Logs sem dado sensível (senha, token, CPF completo, dados de cartão), guardados por 30 dias. Até o lançamento, nos ambientes publicados (staging e a produção da piloto), vale a retenção que a hospedagem oferece; os 30 dias voltam a ser exigidos no lançamento (decisão do dono, 14/12/2026, #962).
 
@@ -232,7 +233,7 @@ Monorepo `ODevDosAnjos/ctcore`, com as pastas `backend/`, `frontend/`, `infra/` 
 - **RNF-28.** E-mails em uma coluna, fonte grande e botão largo, conferidos em Gmail e Outlook no celular.
 - **RNF-43.** Navegação sem recarregar: trocar de item ou subitem do menu, de aba ou de tela dentro da gestão e do portal nunca recarrega a página inteira; só a área central muda. A página só recarrega ao entrar, ao sair ou ao abrir algo fora do aplicativo (arquivo, link externo). (Decisão do dono de 20/11/2026.)
 - **RNF-44.** Movimento e retorno: o menu recolhe e abre com transição suave, a rolagem é suave e janelas, painéis e menus entram e saem com animação curta (150 a 250 ms). Toda ação com efeito mostra um aviso no canto inferior (sucesso, erro ou atenção), que some sozinho e pode ser fechado. Carregamento tem indicador: barra fina no topo ao trocar de tela, esqueleto nas listas e no conteúdo, e o botão que salva mostra que está trabalhando. Com "reduzir movimento" ligado no aparelho, as animações são cortadas. (Decisão do dono de 20/11/2026.)
-- **RNF-45.** Cabeçalho das telas: título e, quando houver, ações e filtros. Não há subtítulo com o nome da unidade (que já está no seletor do menu lateral), contagens soltas nem frases que explicam regra interna (como "valores guardados em centavos" ou "sem juros, multa ou pagamento parcial"). Uma explicação de regra só aparece onde a pessoa precisa dela para decidir, curta, junto do campo. (Decisão do dono de 20/11/2026.)
+- **RNF-45.** Cabeçalho das telas: título e, quando houver, ações e filtros. Não há subtítulo com o nome da unidade (que já está no seletor do menu lateral), contagens soltas nem frases que explicam regra interna (como "valores guardados em centavos" ou "sem juros, multa ou pagamento parcial"). Uma explicação de regra só aparece onde a pessoa precisa dela para decidir, curta, junto do campo. (Decisão do dono de 20/11/2026.) Data e hora ficam em colunas separadas nas listas e juntas nos históricos. (Decisão do dono de 10/12/2026, decisão 66.)
 - **RNF-46.** Quem fez: o responsável por uma ação é sempre a pessoa logada; nenhuma tela pede para escolher outra pessoa da gestão como "decidido por" ou "lançado por". Listas e painéis de registros (cobranças, cobranças avulsas, pagamentos, benefícios, comunicados, recessos, eventos) mostram quem criou ("Sistema" para o que o sistema gera) e, quando houver, quem cancelou, renegociou ou alterou, com a data. (Decisão do dono de 20/11/2026.)
 - **RNF-47.** Motivos: todo campo de motivo é uma lista de motivos daquele contexto mais "Outro", que abre um texto de 3 a 200 caracteres. Vale para cancelar cobrança, renegociar, isentar taxa de matrícula, estornar, conceder e encerrar benefício, cancelar aula, recesso, inativar aluno ou professor, recusar pedido ou comprovante, pular etapa, corrigir graduação e desligar as duas etapas de uma conta. (Decisão do dono de 20/11/2026.)
 - **RNF-48.** Campos de valor e número: dinheiro sempre com máscara e "R$ 0,00" no campo vazio, só dígitos, e o limite do contexto (um desconto nunca passa o valor do plano); percentual só inteiro, de 1 a 100, com "%" no campo; números com mínimo e máximo do contexto, sem vazio, negativo ou zero quando não fazem sentido; grau como contador com "−" e "+", de "Nenhum" até o grau máximo do nível. (Decisão do dono de 20/11/2026.)
@@ -288,11 +289,11 @@ Fluxos críticos de ponta a ponta: login com duas etapas; convite e criação de
 | --- | --- |
 | Unidades por organização | 10 (acima, só pelo suporte) |
 | Usuários da gestão por organização | 200 (acima, só pelo suporte) |
-| Alunos por turma | 200 (a capacidade da unidade só avisa, abaixo desse teto) |
+| Capacidade da turma | 1 a 30 alunos; acima dela só avisa (RN-TUR-02) |
 | Modalidades ativas por aluno | 10 |
 | Nome de pessoa | 120 caracteres |
-| Nome de turma, plano e unidade | 60 caracteres |
-| Motivo | 500 caracteres |
+| Nome de plano e unidade | 60 caracteres (o nome da turma é gerado, RN-TUR-01) |
+| Motivo "Outro" | 3 a 200 caracteres (RNF-47) |
 | Apresentação do professor | 300 caracteres |
 | Descrição de cobrança avulsa | 80 caracteres |
 | Comunicado | 2.000 caracteres; 20 por dia por unidade |
@@ -314,7 +315,7 @@ Campos de texto mostram um contador perto do limite.
 | Acesso de suporte liberado | 24 horas |
 | Link de pagamento nos e-mails de cobrança | Sem prazo: abre a cobrança atual e pede login |
 | Recibo | Permanente, com código de conferência |
-| Pix do Mercado Pago | 30 minutos |
+| Link da página de pagamento | 15 minutos (RN-PAG-06) |
 
 **SMS.** Incluído na assinatura, só para o essencial: código de confirmação de telefone (cadastro da organização, autocadastro e troca de telefone pelo portal) e o aviso "faltam 5 dias para o bloqueio" quando o aluno não abriu os e-mails anteriores. O resto vai por e-mail e push.
 

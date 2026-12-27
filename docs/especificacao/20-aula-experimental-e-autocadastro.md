@@ -6,6 +6,8 @@ Entrega 1 · Fase 20 · Depende de: 06, 09, 13 · Código: AEX, AUT
 
 Trazer gente nova para a unidade: pedido de aula experimental e autocadastro por link (Instagram, QR na recepção, diretório), sempre com a unidade decidindo.
 
+O WhatsApp da gestão (RN-AEX-03, RF-AEX-03 e RF-AEX-04) volta junto com essas telas, depois da 1.0 (RNF-42).
+
 ## Links públicos da unidade
 
 | Link | Endereço | Liga/desliga |
@@ -13,13 +15,13 @@ Trazer gente nova para a unidade: pedido de aula experimental e autocadastro por
 | Aula experimental | `ctcore.com.br/aula/{unidade}` | Configurações › Unidades › [unidade] (a aba Divulgação saiu em 10/12/2026, decisão 65; o lugar do link é definido na issue de tela) |
 | Autocadastro | `ctcore.com.br/matricula/{unidade}` | Configurações › Unidades › [unidade] (idem) |
 
-São páginas simples, com logo, cor e nome da organização e da unidade, endereço e contato. Ao serem compartilhadas, mostram logo e nome (prévia de link). Desligado, o link mostra "Esta unidade não está recebendo pedidos por aqui" com o contato.
+São páginas simples, com logo e nome da organização e da unidade, endereço e contato. Ao serem compartilhadas, mostram logo e nome (prévia de link). Desligado, o link mostra "Esta unidade não está recebendo pedidos por aqui" com o contato.
 
 ## Aula experimental
 
 ### Dados
 
-Pessoa (nome, telefone/WhatsApp), para quem (para mim, para filho ou filha com nome e idade), modalidade (ou "Ainda não sei"), faixa etária, períodos preferidos (manhã, tarde, noite), mensagem, origem (link, diretório, gestão), aula agendada, situação, matrícula gerada, aceite da política de privacidade.
+Pessoa (nome, telefone), para quem (para mim, para filho ou filha com nome e idade), modalidade (ou "Ainda não sei"), faixa etária, períodos preferidos (manhã, tarde, noite), mensagem, origem (link, diretório, gestão), aula agendada, situação, matrícula gerada, aceite da política de privacidade.
 
 ### Situações
 

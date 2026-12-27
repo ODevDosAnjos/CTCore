@@ -1,5 +1,7 @@
 # Revisão de textos · Lista A: iniciais maiúsculas
 
+> **Histórico da revisão de 20/11/2026.** O texto que vale é o de `frontend/src/i18n/pt-BR.json`.
+
 Gerada em 20/11/2026 a partir de `frontend/src/i18n/pt-BR.json` com a regra M1 do `docs/design/textos.md`. São as propostas para tudo o que **não é frase**: títulos, menu, abas, colunas, botões, rótulos de campo e opções. O item que aplicar a lista confere cada linha: se o texto for, na tela, uma frase (descreve um fato, tem verbo conjugado e é lido como sentença), ele fica como está e o PR registra o motivo.
 
 Total: 1198 textos.
