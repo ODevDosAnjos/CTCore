@@ -386,6 +386,8 @@ Comando dos testes de integração, numa chamada só: `./backend/mvnw -f backend
 
 `PlatformCouponsIT.deactivate` falha quando `SeedDataIT` roda logo antes: ele deixa no banco os três cupons de `infra/seed/35-cadastro.sql`, e a base dos testes do painel (`AuthBase.baseClean`) só limpa depois de cada teste, não antes do primeiro. Medido: falha igual na `dev` sem este item (`c4eb79c8`), na mesma ordem, e passa (9 de 9) com este item quando roda antes do `SeedDataIT`. Não foi corrigido aqui; pode aparecer no CI, porque a ordem das classes é a do sistema de arquivos. Os testes do cadastro limpam antes e depois de cada caso e passam logo depois do seed.
 
+`TrialPage.test.tsx`, "CA2" (tela da #155), reprovou o job `frontend` deste PR. O teste achava o título antes de o endereço antigo passar ao atual; a troca carrega a página de novo, e o título achado saía da tela antes da conferência. Medido no código sem este item: 97 falhas em 100 aberturas, e nenhuma em 100 com a ordem trocada. **Corrigido aqui**, só no teste (confere o endereço e depois o título), porque reprovaria qualquer PR ao acaso. A tela não muda; o recarregamento que o visitante vê ficou registrado na #1200.
+
 Testes do item, na versão final: 159 de integração em 15 classes, só com a falha de ordem acima; 7 rápidos de contrato; 83 do front.
 
 ## Verificação
@@ -411,3 +413,5 @@ Leitura do diff: a senha só entra em conta que nunca teve uma, do mesmo e-mail 
 Mudou na verificação: a recusa da conta dizia "Nada foi cobrado.", o que seria falso para quem pagou por um link aberto antes. A frase saiu, e um dos passos avisa que o valor já pago será devolvido.
 
 `PlatformCouponsIT.deactivate` passou porque rodou antes do `SeedDataIT`. A dependência de ordem continua registrada na issue técnica de testes (#1193).
+
+CI, primeira execução: `frontend` reprovou só no `TrialPage.test.tsx`, instável e fora do item (ver "Achado fora do item"). Com a correção do teste: `npx vitest run src/features/trial/TrialPage.test.tsx`, 12 execuções com quatro processos ao mesmo tempo, 0 falhas.
