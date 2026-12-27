@@ -128,6 +128,7 @@ public class TrainingClassWrite {
         Clean c = clean(input);
         if (c.unitId() == null) throw new ApiValidationException("unitId", "obrigatório");
         return transactions.execute(() -> {
+            future.lock(who.organizationId()); // o titular pode estar saindo da unidade ou sendo inativado
             if (who.role() == Role.ADMINISTRATOR && (who.units() == null || !who.units().contains(c.unitId()))) {
                 throw new AccessDeniedException("Unit out of reach");
             }
