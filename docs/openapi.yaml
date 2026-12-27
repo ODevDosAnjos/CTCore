@@ -2291,7 +2291,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(daysLate|amount|student),(asc|desc)$' } }
-        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela de mensalidade ou diferença de reajuste, de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela de mensalidade ou diferença de reajuste, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
       responses:
         '200':
           description: Página de cobranças em atraso.

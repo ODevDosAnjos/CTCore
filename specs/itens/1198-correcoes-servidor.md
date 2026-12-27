@@ -171,3 +171,38 @@ Antes de cada commit: `mvnw test-compile`, `npm run lint`, `npm run typecheck` (
 - **Rota nova consultada por relógio** e fora da lista volta a segurar a sessão: por isso o teste de trava.
 - **Achado que fica registrado, sem corrigir:** Em atraso mostra "Bloqueia em N dias" ou "Bloqueada" para modalidade encerrada.
 - Isolamento, permissão e auditoria: nada muda; as consultas novas filtram pela organização e nenhum valor em centavos é recalculado.
+
+## 10. Limitações
+
+- **Em atraso com modalidade encerrada:** a coluna de bloqueio continua mostrando "Bloqueada" ou "Bloqueia em N dias", porque a tela usa o 0 de `daysToBlock` para "Bloqueada" e para oferecer "Renegociar". Só registrado, como aprovado.
+- Quem tem o cookie da sessão pode mantê-la viva chamando de propósito outra rota. Isso é uso; só um prazo máximo de sessão, que a regra não prevê, impediria.
+
+## Construção
+
+Feito como no plano, sobre a branch do épico já com #1176, #1178 e #1192. Conferências pedidas na aprovação:
+
+- **Portas que abrem sessão:** `account_session` só recebe linha em `SessionService.createAfterCode`; só o `AuthService` a chama, e o cookie só sai de `AuthController.started`. A volta de quem perdeu o celular (#1176) apaga as duas etapas e manda o link de senha nova: entra por `/password-reset/{code}`, que passa por `started`. Nenhuma porta ficou de fora.
+- **Login por cima (#1192):** `lib/api.ts` lê o cookie em cada gravação (`csrf()`), então a escolha do vínculo e o Salvar depois do login já levam o token novo. `peekSession` é leitura e não leva token.
+
+| Tarefa | Prova escrita |
+| --- | --- |
+| Token (CA1 a CA5) | `CsrfTokenIT`, `SessionCookieCsrfTest.readsKeepToken`; `AuthRoutesIT` e `TwoFactorDoorIT` passam a olhar todos os `Set-Cookie`; fumaça com a conferência direta |
+| Sessão (CA6 a CA9) | `SessionUseIT`; `consultaAutomatica.test.ts` reprova consulta nova por relógio |
+| Contas a pagar (CA10, CA11) | `PayableGenerationJobIT.editKeepsTheDay` |
+| Importação (CA12, CA15) | `SpreadsheetsTest.columns` e `carriageReturnOnly` |
+| Nível (CA13) | `GraduationIT.validation`, `PlatformCatalogIT.levelsValidation`, `GraduationDialog.test.tsx` |
+| Planos (CA14) | `PlanListIT.modalityTurnedOff`, `plans.msw.test.ts` |
+| Aviso de bloqueio (CA16) | `BlockWarningIT.onlyActiveModality`, `OverdueChargesIT.blockingSoon` |
+| Reativação (CA17 a CA19) | `ReactivationIT.installmentOfOneOff` e `managementAndInstallment` |
+
+Acréscimo ao plano: na renegociação, a cobrança de origem entra na conta mesmo sem `renegotiation_id`, e parcela sem origem gravada segura a volta (na dúvida, vale a regra geral).
+
+### Provas
+
+Antes de cada commit passaram `mvnw test-compile`, `npm run lint`, `npm run typecheck`, `numeracao.sh` e o gitleaks 8.30.1.
+
+**Nenhum teste foi executado, nem antes nem depois do código; rodam no PR final:** as classes da tabela, `AuthRoutesIT`, `TwoFactorDoorIT`, `SessionDoorTest`, `PlanSummaryIT`, `PayableWriteIT`, `CoordinatorHomeIT`, `OpenApiContractTest`, os testes do front e a fumaça, que é a prova do token no servidor de verdade. As consultas SQL novas também só foram lidas; a recursiva, em `Charges.ONE_OFF`, é a que mais pede atenção.
+
+### A gerar no PR final
+
+Nenhuma referência visual prevista.

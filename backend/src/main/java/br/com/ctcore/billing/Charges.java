@@ -123,6 +123,30 @@ public class Charges {
     static final String BLOCKING_TYPE = "(c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and c.enrollment_modality_id is not null)";
 
     /**
+     * RN-INA-03 (issue 1198): a modalidade da cobrança está ativa. Só ela pode ser bloqueada: a já bloqueada e a encerrada não recebem aviso nem entram na
+     * lista dos próximos bloqueios. Alias {@code c}.
+     */
+    static final String MODALITY_ACTIVE = "exists (select 1 from enrollment_modality bm where bm.organization_id = c.organization_id "
+            + "and bm.id = c.enrollment_modality_id and bm.status = 'ACTIVE')";
+
+    /**
+     * RN-INA-05 (issue 1198): a cobrança não segura a volta do aluno. É a avulsa, ou a parcela de renegociação só de avulsas, mesmo renegociada de novo. A
+     * parcela que tem uma taxa de matrícula entre as originais segura. As originais de uma parcela são as do grupo da cobrança de origem: o grupo da própria
+     * parcela muda quando ela é renegociada. Alias {@code c}.
+     */
+    public static final String ONE_OFF = "(c.type = 'ONE_OFF' or (c.type = 'INSTALLMENT' and c.enrollment_modality_id is null and c.origin_charge_id is not null "
+            + "and not exists (with recursive original (id, type, origin_charge_id) as ("
+            + originals("where h.organization_id = c.organization_id and h.id = c.origin_charge_id")
+            + " union " + originals("join original i on i.origin_charge_id = h.id where h.organization_id = c.organization_id and i.type = 'INSTALLMENT'")
+            + ") select 1 from original where type <> 'ONE_OFF' and (type <> 'INSTALLMENT' or origin_charge_id is null))))";
+
+    /** As cobranças renegociadas junto com a de alias {@code h}, ela inclusive. */
+    private static String originals(String from) {
+        return "select o.id, o.type, o.origin_charge_id from charge h join charge o on o.organization_id = h.organization_id "
+                + "and (o.id = h.id or (o.renegotiation_id = h.renegotiation_id and o.status = 'RENEGOTIATED')) " + from;
+    }
+
+    /**
      * RN-INA-01, 02: a cobrança conta para o bloqueio (tipo de {@link #BLOCKING_TYPE} em atraso, com meio de pagamento na unidade). Aliases
      * {@code c}, {@code u} e {@code us} (unit_settings).
      */
@@ -131,11 +155,11 @@ public class Charges {
     }
 
     /**
-     * RF-INI-01 (issue 923): em atraso e com bloqueio entre hoje e hoje + 5, pelas mesmas regras de {@code daysToBlock} dos Atrasos. Aliases {@code c},
+     * RF-INI-01 (issue 923), RN-INA-03: em atraso, de modalidade ativa e com bloqueio entre hoje e hoje + 5. Aliases {@code c},
      * {@code u}, {@code us} (unit_settings) e {@code os} (organization_settings).
      */
     public static String blockingSoon() {
-        return "(" + blocking() + " and " + BLOCK_DATE + " between " + today("u") + " and " + today("u") + " + 5)";
+        return "(" + blocking() + " and " + MODALITY_ACTIVE + " and " + BLOCK_DATE + " between " + today("u") + " and " + today("u") + " + 5)";
     }
 
     /** Situação calculada (R2). Aliases {@code c} (cobrança), {@code u} (unidade dela) e {@code p} (pagamento confirmado). */

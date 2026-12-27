@@ -89,6 +89,50 @@ class ReactivationIT extends BlockBase {
         assertThat(situation(b.row())).isEqualTo("ACTIVE");
     }
 
+    /** Cobrança vencida sem modalidade: a avulsa ou a taxa de matrícula, como nascem de verdade. */
+    private UUID loose(Tenant t, UUID student, UUID row, String type, int daysLate) {
+        UUID id = charge(t, student, row, TODAY.minusDays(daysLate));
+        adminJdbc().update("update charge set type = ?, enrollment_modality_id = null, reference_month = null, description = 'Sem modalidade' where id = ?", type, id);
+        return id;
+    }
+
+    /** Renegocia pela rota, numa parcela só, e a deixa vencida há 2 dias. */
+    private UUID renegotiated(Tenant t, UUID... charges) throws Exception {
+        String ids = java.util.Arrays.stream(charges).map(c -> "\"" + c + "\"").collect(java.util.stream.Collectors.joining(","));
+        assertThat(send(coordinator(t), "POST", "/charges/renegotiate", "{\"chargeIds\":[" + ids + "],\"installments\":1,\"firstDueOn\":\"" + TODAY
+                + "\",\"reason\":\"INSTALLMENT_AGREEMENT\"}")).isEqualTo(201);
+        UUID created = adminJdbc().queryForObject("select id from charge where type = 'INSTALLMENT' and status = 'OPEN' and renegotiation_id = (select renegotiation_id from charge where id = ?)",
+                UUID.class, charges[0]);
+        adminJdbc().update("update charge set due_on = ? where id = ?", TODAY.minusDays(2), created);
+        return created;
+    }
+
+    @Test
+    @DisplayName("RN-INA-05 #1198 CA17, CA18: a parcela só de avulsas não segura a volta, mesmo renegociada de novo; a que tem taxa de matrícula entre as originais segura")
+    void installmentOfOneOff() throws Exception {
+        for (String kind : new String[] {"avulsa", "avulsa-de-novo", "taxa", "avulsa-e-taxa", "avulsa-e-taxa-de-novo"}) {
+            Blocked b = blocked(kind + "@parcela-aluno.example");
+            UUID first = loose(b.t(), b.student(), b.row(), kind.equals("taxa") ? "ENROLLMENT_FEE" : "ONE_OFF", 9);
+            UUID owed = kind.contains("-e-taxa") ? renegotiated(b.t(), first, loose(b.t(), b.student(), b.row(), "ENROLLMENT_FEE", 3)) : renegotiated(b.t(), first);
+            if (kind.endsWith("-de-novo")) renegotiated(b.t(), owed);
+            pay(coordinator(b.t()), b.charge());
+            assertThat(situation(b.row())).as(kind).isEqualTo(kind.contains("taxa") ? "BLOCKED_OVERDUE" : "ACTIVE");
+        }
+    }
+
+    @Test
+    @DisplayName("RN-INA-05 #1198 CA19: pagar só a parcela vencida de avulsa não traz de volta a bloqueada pela gestão; a de taxa de matrícula traz")
+    void managementAndInstallment() throws Exception {
+        for (String type : new String[] {"ONE_OFF", "ENROLLMENT_FEE"}) {
+            Tenant t = connected();
+            UUID s = adult(t, type.toLowerCase() + "@parcela-gestao.example");
+            UUID row = setup(t, s, 0).row();
+            status(row, "BLOCKED_MANAGEMENT");
+            pay(coordinator(t), renegotiated(t, loose(t, s, row, type, 9)));
+            assertThat(situation(row)).as(type).isEqualTo(type.equals("ONE_OFF") ? "BLOCKED_MANAGEMENT" : "ACTIVE");
+        }
+    }
+
     @Test
     @DisplayName("CA5: confirmar o comprovante reativa")
     void proof() throws Exception {
