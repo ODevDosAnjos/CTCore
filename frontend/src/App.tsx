@@ -5,6 +5,7 @@ import { SystemGate } from "@/components/errors/SystemGate";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { AcceptPaymentPage } from "@/features/signup/AcceptPaymentPage";
 import { ConfirmEmailLinkPage } from "@/features/signup/ConfirmEmailLinkPage";
+import { ConfirmEmailStep } from "@/features/signup/ConfirmEmailStep";
 import { SignupPage } from "@/features/signup/SignupPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
@@ -241,6 +242,7 @@ export function App() {
       <Route path="/entrar" element={<LoginPage />} />
       <Route path="/cadastro" element={<SignupPage />} />
       <Route path="/cadastro/confirmar-email/:code" element={<ConfirmEmailLinkPage />} />
+      <Route path="/cadastro/email/:signupId" element={<ConfirmEmailStep />} />
       <Route path="/cadastro/aceite/:signupId" element={<AcceptPaymentPage />} />
       <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
       <Route path="/redefinir-senha/:code" element={<ResetPasswordPage />} />

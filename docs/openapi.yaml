@@ -2894,7 +2894,10 @@ paths:
   /public/signup/email/confirm:
     post:
       summary: Confirma o e-mail do cadastro com o código do link (RF-CAD-02). Rota pública, sem sessão.
-      description: O código vai no corpo, nunca na URL da API. Uso único e vale 24 horas; código desconhecido, usado, substituído ou vencido dá o mesmo erro.
+      description: |
+        O código vai no corpo, nunca na URL da API. Vale 24 horas e confirma uma vez só. Qualquer link de um cadastro já confirmado responde 200 com o mesmo `signupId`, sem mudar nada.
+        Link vencido ou substituído de cadastro aberto e ainda não confirmado: 400 com o `signupId` em `fields`, para reenviar o e-mail. Código desconhecido e cadastro vencido dão o
+        mesmo 400, sem `fields`.
       security: []
       requestBody:
         required: true
@@ -2903,7 +2906,7 @@ paths:
         '200':
           description: E-mail confirmado.
           content: { application/json: { schema: { $ref: '#/components/schemas/SignupCreated' } } }
-        '400': { description: "Código inválido (CONFIRMATION_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: "Link que não confirma (CONFIRMATION_INVALID; `fields` traz `signupId` só quando dá para reenviar).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Limite por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /webhooks/payments:
     post:
@@ -8565,7 +8568,7 @@ components:
         resendsLeft: { type: integer, minimum: 0, maximum: 3 }
     SignupFirstInvoice:
       type: object
-      required: [state, baseCents, discount, totalCents, documents, result, checkoutUrl, boleto]
+      required: [state, baseCents, discount, totalCents, couponReason, documents, result, checkoutUrl, boleto]
       properties:
         state: { type: string, enum: [AWAITING, PENDING, ACTIVE], description: "AWAITING: falta pagar; PENDING: link em aberto ou boleto a vencer; ACTIVE: a organização já foi criada (os valores vêm zerados)." }
         baseCents: { type: integer, format: int64 }

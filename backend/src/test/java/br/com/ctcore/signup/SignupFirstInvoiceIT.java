@@ -176,6 +176,19 @@ class SignupFirstInvoiceIT extends SignupBase {
     }
 
     @Test
+    @DisplayName("RN-CAD-03 (#1199 CA7): com a academia ativa, a resposta é a mesma para quem já tinha senha e para quem não tinha conta")
+    void activeAnswerDoesNotTellTheAccount() throws Exception {
+        admin.update("insert into account (id, email, name, password_hash, status) values (gen_random_uuid(), 'maria@exemplo.test', 'Maria', 'hash-antigo', 'ACTIVE')");
+        UUID known = confirmedSignup(null);
+        UUID fresh = confirmedSignup("52998224725", "joana@exemplo.test", "Segunda Academia", null);
+        paidByCard(known, "k");
+        paidByCard(fresh, "k");
+        JsonNode active = read(invoice(known));
+        assertThat(active.path("state").asText()).isEqualTo("ACTIVE");
+        assertThat(read(invoice(fresh))).isEqualTo(active);
+    }
+
+    @Test
     @DisplayName("RN-PNL-10 (issue 1136): quem já saiu da equipe da plataforma abre a academia como qualquer pessoa")
     void formerStaff() throws Exception {
         UUID account = UUID.randomUUID();

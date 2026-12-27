@@ -13,12 +13,12 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function open() {
+function open(id: string = SIGNUP_ID) {
   return render(
     <ThemeProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[`/cadastro/email/${id}`]}>
         <Routes>
-          <Route path="/" element={<ConfirmEmailStep signupId={SIGNUP_ID} />} />
+          <Route path="/cadastro/email/:signupId" element={<ConfirmEmailStep />} />
           <Route path="*" element={<Where />} />
         </Routes>
       </MemoryRouter>
@@ -83,6 +83,14 @@ describe("ConfirmEmailStep (RF-CAD-02)", () => {
     await user.click(await screen.findByRole("button", { name: "Reenviar E-mail" }));
     expect(await screen.findByText("Tente de novo em 59 minutos ou fale com o suporte.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reenviar E-mail" })).toBeDisabled();
+  });
+
+  it("#1199 CA5: cadastro desconhecido ou vencido não mostra e-mail nem reenvio e segue para a tela que diz isso", async () => {
+    const id = "00000000-0000-0000-0000-00000000dead";
+    open(id);
+    expect(await screen.findByTestId("where")).toHaveTextContent(`/cadastro/aceite/${id}`);
+    expect(screen.queryByText(/@/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("CA8: erro ao consultar mostra Tentar de Novo", async () => {

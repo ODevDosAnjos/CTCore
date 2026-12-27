@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
+import { SIGNUP_ID } from "@/mocks/signup";
 import { App } from "@/App";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -9,12 +10,15 @@ import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { SessionProvider } from "@/features/auth/SessionProvider";
 
+const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
+
 function open() {
   return render(
     <ThemeProvider>
       <MemoryRouter initialEntries={["/cadastro"]}>
         <SessionProvider>
           <App />
+          <Where />
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
@@ -76,12 +80,13 @@ describe("SignupPage (RF-CAD-01)", () => {
     expect(await screen.findByText("Essa senha é muito conhecida. Escolha outra.", { selector: "p" })).toBeInTheDocument();
   });
 
-  it("CA15 (e RF-CAD-02): envio válido chega a Confirme Seu E-mail", async () => {
+  it("CA15 (e RF-CAD-02): envio válido chega a Confirme Seu E-mail, com endereço próprio (#1199 CA5)", async () => {
     const user = userEvent.setup();
     open();
     await fill(user);
     await send(user);
     expect(await screen.findByRole("heading", { name: "Confirme Seu E-mail" })).toBeInTheDocument();
+    expect(screen.getByTestId("where")).toHaveTextContent(`/cadastro/email/${SIGNUP_ID}`);
   });
 
   it("CA6: documento já cadastrado abre o aviso e só envia com a confirmação", async () => {
