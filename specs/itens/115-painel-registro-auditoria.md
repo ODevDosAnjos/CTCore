@@ -326,6 +326,8 @@ Causa: `especificação` (a base passou a gravar campos novos na auditoria). O d
 
 Comandos: `lint`, `typecheck`, `build` com saída 0; `test:estrutura` 1057 de 1057; testes do item 542 de 542; `mvnw test` com saída 0; `AuditLogIT` 14 de 14; e2e `auditoria.spec.ts` 4 de 4; visual sem atualizar, `configuracoes-dados-seguranca` e `configuracoes-auditoria-painel`, 8 de 8; `vitest related` dos quatro arquivos de `features/data-security`: 115 arquivos, 1944 testes, todos passaram.
 
+CI pegou o que o local não pegou: a fumaça (#1194, nova na base) exige a origem do `:id` de cada rota, e `/audit/{id}` e `auditRecord` não estavam cadastrados. Corrigido em `contrato.fumaca.ts` e `telas.fumaca.ts`; `npm run fumaca` local, 13 de 13.
+
 ## Entrega
 
 O que muda: painel de registro da auditoria (RF-AUD-02). Na aba Auditoria, abrir um registro mostra, campo a campo, o valor antes e depois, o motivo e um atalho para o item alterado. O servidor troca identificadores por nomes (`AuditLog.named`); o front dá rótulo e formato aos campos (`auditFields.ts`, `AuditRecordPage.tsx`). Registro anonimizado não mostra valores nem motivo (D4).

@@ -30,6 +30,7 @@ const ORIGEM: Record<string, (ler: (caminho: string) => Promise<any>) => Promise
   planPanel: async (ler) => ({ id: (await ler("/plans")).items[0]?.id }),
   unitSettings: async (ler) => ({ id: (await ler("/units/mine"))[0]?.id }),
   permissionsTable: async (ler) => ({ id: (await ler("/units/mine"))[0]?.id }),
+  auditRecord: async (ler) => ({ id: (await ler("/audit")).items[0]?.id }),
   platformOrganization: async (ler) => ({ id: (await ler("/platform/organizations")).items[0]?.id }),
 };
 const SEM_VISITA: Record<string, string> = {
