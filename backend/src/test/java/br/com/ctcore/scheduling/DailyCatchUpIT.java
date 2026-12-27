@@ -117,4 +117,24 @@ class DailyCatchUpIT extends PostgresIT {
         assertThat(br.com.ctcore.storage.ImportFileRetentionJob.class.getMethod("run").getAnnotation(net.javacrumbs.shedlock.spring.annotation.SchedulerLock.class).name())
                 .isEqualTo("import-file-retention");
     }
+
+    @Test
+    @DisplayName("#1196 CA18: toda tarefa de cron diário está na rodada da partida, com o nome da trava e o fuso iguais")
+    @SuppressWarnings("unchecked")
+    void everyDailyCronIsRegistered() {
+        var real = context.getAutowireCapableBeanFactory().createBean(DailyCatchUp.class);
+        var tasks = (List<DailyCatchUp.Task>) org.springframework.test.util.ReflectionTestUtils.getField(real, "tasks");
+        var daily = new java.util.TreeSet<String>();
+        for (String name : context.getBeanDefinitionNames()) {
+            Class<?> type = context.getType(name, false);
+            if (type == null || !type.getName().startsWith("br.com.ctcore.")) continue;
+            for (var method : org.springframework.util.ClassUtils.getUserClass(type).getDeclaredMethods()) {
+                var scheduled = method.getAnnotation(org.springframework.scheduling.annotation.Scheduled.class);
+                if (scheduled == null || !scheduled.cron().matches("\\d+ \\d+ \\d+ \\* \\* \\*")) continue;
+                daily.add(method.getAnnotation(net.javacrumbs.shedlock.spring.annotation.SchedulerLock.class).name() + " " + scheduled.zone());
+            }
+        }
+        assertThat(daily).hasSizeGreaterThanOrEqualTo(13);
+        assertThat(tasks).extracting(t -> t.name() + " " + t.zone()).containsExactlyInAnyOrderElementsOf(daily);
+    }
 }

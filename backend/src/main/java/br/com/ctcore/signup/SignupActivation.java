@@ -33,8 +33,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 class SignupActivation {
-    /** The approved payment of the attempt {@code chargeId}; {@code discounted}: it was paid with the discount of the coupon, so the subscription is born with it. */
-    record Paid(UUID chargeId, String method, String gatewayChargeId, LocalDate priceDay, boolean discounted) {}
+    /**
+     * The approved payment of the attempt {@code chargeId}; {@code discounted}: it was paid with the discount of the coupon, so the subscription is born with it;
+     * {@code paidAt}: the date the provider informs (RN-PAG-10).
+     */
+    record Paid(UUID chargeId, String method, String gatewayChargeId, LocalDate priceDay, boolean discounted, OffsetDateTime paidAt) {}
 
     /**
      * Por que o cadastro {@code s} não pode virar organização; nulo quando pode. Conta desativada e conta da equipe da plataforma dão a mesma recusa (RN-CAD-03,
@@ -142,7 +145,7 @@ class SignupActivation {
         }
         UUID invoice = subscriptions.open(org, coupon, paid == null ? null : paid.priceDay());
         if (paid != null) {
-            subscriptions.payFirstInvoice(org, invoice, paid.method(), paid.gatewayChargeId());
+            subscriptions.payFirstInvoice(org, invoice, paid.method(), paid.gatewayChargeId(), paid.paidAt());
             jdbc.sql("update signup_charge set status = 'PAID', method = :m, gateway_charge_id = :g where id = :c").param("m", paid.method()).param("g", paid.gatewayChargeId())
                     .param("c", paid.chargeId()).update();
         }

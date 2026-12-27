@@ -61,6 +61,13 @@ describe("StepDone (CA19, CA20)", () => {
     expect(screen.queryByText(/vale 7 dias/)).toBeNull();
   });
 
+  it("CA14 (#1172): e-mail de outra pessoa diz por que o convite não saiu e o que fazer", () => {
+    setup(result("EMAIL_IN_USE"));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Sem convite: este e-mail já é de outra pessoa da academia no portal. Troque o e-mail na ficha do aluno.",
+    );
+  });
+
   it("payNow abre a janela da primeira cobrança sozinho", async () => {
     setup(result("MINOR"), true);
     expect(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i })).toBeInTheDocument();

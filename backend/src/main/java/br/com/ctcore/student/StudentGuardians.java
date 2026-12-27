@@ -56,10 +56,12 @@ public class StudentGuardians {
     private final InviteService invites;
     private final AuditService audit;
     private final EmailService email;
+    private final StudentAccess access;
     private final Clock clock;
 
     public StudentGuardians(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, InviteService invites,
-            AuditService audit, EmailService email, Clock clock) {
+            AuditService audit, EmailService email, StudentAccess access, Clock clock) {
+        this.access = access;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.students = students;
@@ -295,18 +297,15 @@ public class StudentGuardians {
         return linkResponse(who, studentId, guardianId, issued, ip);
     }
 
-    /** RN-ACE-26: o mesmo para o aluno adulto (acesso próprio pendente, achado pelo e-mail dele); menor ou sem acesso pendente, 409. */
+    /** RN-ACE-26: o mesmo para o aluno adulto (acesso próprio pendente, pela conta ligada ao cadastro); menor ou sem acesso pendente, 409. */
     public InviteLink copyStudentInviteLink(AccountPrincipal who, UUID studentId, String ip) {
         students.requireAccess(who);
         UUID accountId = transactions.execute(() -> {
             Students.Detail d = lock(who, studentId);
-            if (d.minor() || d.email() == null) throw new ApiStatusException(ErrorCode.CONFLICT);
-            var link = jdbc.sql("select a.id, l.status from account a join account_link l on l.account_id = a.id and l.organization_id = :org "
-                    + "and l.role = 'STUDENT' where lower(a.email) = lower(:e)").param("org", who.organizationId()).param("e", d.email())
-                    .query((rs, n) -> new Object[]{rs.getObject(1, UUID.class), rs.getString(2)}).optional()
-                    .orElseThrow(() -> new ApiStatusException(ErrorCode.CONFLICT));
-            if ("ACTIVE".equals(link[1])) throw new IdentityException(IdentityException.Code.ALREADY_LINKED, null);
-            return (UUID) link[0];
+            var linked = d.minor() ? null : access.of(who.organizationId(), studentId).orElse(null);
+            if (linked != null && linked.status().equals("ACTIVE")) throw new IdentityException(IdentityException.Code.ALREADY_LINKED, null);
+            if (linked == null || !linked.status().equals("PENDING")) throw new ApiStatusException(ErrorCode.CONFLICT);
+            return linked.accountId();
         });
         var issued = invites.copyStudentLink(inviter(who), who.organizationId(), accountId);
         return linkResponse(who, studentId, null, issued, ip);

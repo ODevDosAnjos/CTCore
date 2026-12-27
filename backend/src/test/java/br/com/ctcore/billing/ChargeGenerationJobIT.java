@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** RN-COB-02, RN-COB-05, RNF-12, RNF-13: a tarefa diária grava tudo ou nada por unidade e não repete com execuções simultâneas. */
 class ChargeGenerationJobIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired Permissions permissions;
     @Autowired AuditService audit;
@@ -32,7 +33,7 @@ class ChargeGenerationJobIT extends OrganizationBase {
 
     private ChargeGenerationJob job() {
         var clock = Clock.fixed(Instant.parse("2026-10-05T12:00:00Z"), ZoneOffset.UTC);
-        return new ChargeGenerationJob(transactions, jdbc, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, clock));
+        return new ChargeGenerationJob(transactions, jdbc, organizations, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, clock));
     }
 
     private UUID row(Tenant t, String birth) {

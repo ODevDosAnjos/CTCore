@@ -46,10 +46,10 @@ public class SeedDataIT extends PostgresIT {
         truncateAll();
     }
 
-    // Os professores do seed referenciam contas: sem apagar, os testes seguintes não conseguem limpar account.
+    // Nada do seed fica para a classe seguinte: nem contas, nem cupons (issue 1193).
     @org.junit.jupiter.api.AfterEach
-    void cleanTeachers() {
-        truncateCascade(jdbc, "account");
+    void cleanSeed() {
+        truncateAll();
     }
 
     /** Aplica os .sql do diretório em ordem do nome, como o seed.sh. */

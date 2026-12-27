@@ -8,6 +8,7 @@ import { ResetLinkRequest } from "./ForgotPasswordPage";
 import { PasswordFields } from "./PasswordFields";
 import { isStrongPassword } from "./PasswordRules";
 import { useSession, type SessionView } from "./SessionProvider";
+import type { SecondStepState, TwoFactorRequired } from "./TwoFactorStep";
 import { ActionError } from "@/components/errors/ActionError";
 
 // RF-ACE-03: o código vive só no caminho da URL; a senha só no estado do formulário (R11).
@@ -32,7 +33,12 @@ export function ResetPasswordPage() {
     setFieldError(null);
     setSending(true);
     try {
-      setSession(await api<SessionView>(`/auth/password-reset/${encodeURIComponent(code)}`, { method: "POST", body: { password } }));
+      const res = await api<SessionView | TwoFactorRequired>(`/auth/password-reset/${encodeURIComponent(code)}`, { method: "POST", body: { password } });
+      if ("twoFactorRequired" in res) {
+        navigate("/entrar", { replace: true, state: { secondStep: res, after: "reset" } satisfies SecondStepState });
+        return;
+      }
+      setSession(res);
       navigate("/", { replace: true });
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;

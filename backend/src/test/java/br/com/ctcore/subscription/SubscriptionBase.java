@@ -80,7 +80,7 @@ abstract class SubscriptionBase extends OrganizationBase {
         cancel = new Cancellation(jdbc, tx, permissions, guard, subs, audit, clock);
         courtesies = new Courtesies(jdbc, tx, subs, audit, clock);
         refunds = new SubscriptionRefunds(jdbc, tx, subs, audit, clock);
-        job = new SubscriptionDailyJob(tx, jdbc, subs, invoicing, seats, pay, new SubscriptionNotices(notifications), audit, clock);
+        job = new SubscriptionDailyJob(tx, jdbc, subs, pay, new SubscriptionNotices(notifications), clock);
     }
 
     /** Organização nova com a assinatura aberta hoje (primeira fatura de R$ 150,00). */
@@ -134,5 +134,33 @@ abstract class SubscriptionBase extends OrganizationBase {
 
     static String reauth(AccountPrincipal who) {
         return "reauth-" + who.accountId();
+    }
+
+    /** O ciclo gravado: início, fim e dia. */
+    String cycle(Tenant t) {
+        return adminJdbc().queryForObject("select cycle_start || ' ' || cycle_end || ' ' || cycle_anchor_day from subscription where organization_id = ?", String.class, t.orgId());
+    }
+
+    int invoices(Tenant t) {
+        return count("select count(*) from subscription_invoice where organization_id = ?", t.orgId());
+    }
+
+    void seatsAt(Tenant t, int total, String at) {
+        adminJdbc().update("insert into admin_seat_log (organization_id, seats, occurred_at) values (?, ?, ?::timestamptz)", t.orgId(), total, at);
+    }
+
+    void on(String day) {
+        clock.day(day);
+        job.runOnce();
+    }
+
+    /** Primeira fatura paga em 15/06 e a de 15/07, que vence em 25/07, em aberto; a tarefa roda por último em {@code until}. */
+    Tenant owingSinceJuly(AccountPrincipal[] who, String until) {
+        Tenant t = opened();
+        who[0] = coordinator(t);
+        paid(who[0], invoice(t, 0));
+        on("2026-07-15");
+        on(until);
+        return t;
     }
 }

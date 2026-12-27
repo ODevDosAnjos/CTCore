@@ -11,7 +11,7 @@ Os fluxos que atravessam vários módulos. Cada um é também um teste de ponta 
 3. Se for Coordenador, configura as duas etapas e guarda os códigos de reserva (RN-ACE-17, RN-ACE-18).
 4. Entra direto na sua área. Aluno ou responsável aceita o termo de matrícula antes de qualquer tela (RN-MAT-11).
 
-**Variações:** convite vencido, usado ou cancelado: a tela explica e orienta pedir outro. E-mail que já tem conta: aceita com a senha atual e ganha só o novo vínculo (RN-ACE-07).
+**Variações:** convite vencido, usado ou cancelado: a tela explica e orienta pedir outro. E-mail que já tem conta: aceita com a senha atual e ganha só o novo vínculo (RN-ACE-07); com as duas etapas ligadas, entra depois do código (RN-ACE-17).
 
 ## UC-02 · Login com vários vínculos
 
@@ -114,7 +114,7 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 1. A fatura vence sem pagamento: aviso na gestão e por e-mail ao Coordenador; Administradores veem a faixa.
 2. Do 8º dia: somente leitura. Do 31º: suspensa.
-3. O Coordenador paga. O acesso volta na hora (RN-ASS-08).
+3. O Coordenador paga. O acesso volta na hora (RN-ASS-08); se estava suspensa, o ciclo recomeça nesse dia (RN-ASS-26).
 
 ## UC-15 · Pessoa encontra uma academia no diretório
 

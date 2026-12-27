@@ -1,5 +1,6 @@
 package br.com.ctcore.communication;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
@@ -258,7 +259,7 @@ public class AnnouncementWrite {
         OffsetDateTime sendAt = null;
         if (d.sendAt() != null && !d.sendAt().isBlank()) {
             try {
-                sendAt = OffsetDateTime.parse(d.sendAt());
+                sendAt = Dates.parseDateTime(d.sendAt());
             } catch (DateTimeException e) {
                 throw new ApiValidationException("sendAt", "use data e hora, como 2026-11-03T19:00:00-03:00");
             }
@@ -267,13 +268,13 @@ public class AnnouncementWrite {
         LocalDate pinned = null;
         if (d.pinnedUntil() != null && !d.pinnedUntil().isBlank()) {
             try {
-                pinned = LocalDate.parse(d.pinnedUntil());
+                pinned = Dates.parse(d.pinnedUntil());
             } catch (DateTimeException e) {
                 throw new ApiValidationException("pinnedUntil", "use AAAA-MM-DD");
             }
         }
         if (d.noClassDayId() != null && !"NO_CLASS_DAY".equals(type)) throw new ApiValidationException("type", "o comunicado ligado a um dia sem aula é do tipo NO_CLASS_DAY");
-        LocalDate aboutDate = about("aboutDate", d.aboutDate(), LocalDate::parse, "use AAAA-MM-DD");
+        LocalDate aboutDate = about("aboutDate", d.aboutDate(), Dates::parse, "use AAAA-MM-DD");
         LocalTime aboutTime = about("aboutTime", d.aboutTime(), LocalTime::parse, "use HH:MM");
         if (aboutTime != null && aboutDate == null) throw new ApiValidationException("aboutTime", "informe também aboutDate");
         return new Fields(type, title, body, channels, sendAt, pinned, aboutDate, aboutTime);

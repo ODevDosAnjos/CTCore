@@ -48,7 +48,7 @@ Coordenador (tudo), Administrador (vê as configurações da organização e alt
 ## Regras
 
 - **RN-ORG-01.** Organizações nunca se enxergam. Toda tabela de negócio tem `organization_id`, e as operacionais também `unit_id`.
-- **RN-ORG-02.** O isolamento é aplicado na camada de dados do back-end e confirmado pelo PostgreSQL (row-level security). Uma consulta sem organização definida não retorna nada.
+- **RN-ORG-02.** O isolamento é aplicado na camada de dados do back-end e confirmado pelo PostgreSQL (row-level security). Uma consulta sem organização definida não retorna nada. Duas exceções: os e-mails de conta e da plataforma, que não têm organização, e as sugestões da gestão, guardadas na plataforma (RF-AJU-06). O reenvio e a limpeza de e-mails acham as mensagens de todas as organizações por funções próprias do banco, que não devolvem endereço nem texto.
 - **RN-ORG-03.** Arquivos ficam em pastas por organização. A URL de um arquivo é temporária e assinada.
 - **RN-ORG-04.** Toda organização nasce com uma unidade. Com uma unidade só, a interface não mostra seletor de unidade e fala "academia".
 - **RN-ORG-05.** Máximo de 10 unidades (409 `UNIT_LIMIT_REACHED`) e 200 usuários da gestão por organização; convites pendentes contam entre os usuários. Acima disso, só pelo suporte.
@@ -57,7 +57,7 @@ Coordenador (tudo), Administrador (vê as configurações da organização e alt
 - **RN-ORG-08.** "Todas as unidades" existe só para o Coordenador e só para consulta: Início, financeiro e relatórios somados e comparados. Para cadastrar ou alterar, ele entra numa unidade.
 - **RN-ORG-09.** Administrador de duas ou mais unidades escolhe a unidade no seletor do alto do menu lateral (RF-ORG-05). Ele não tem visão somada.
 - **RN-ORG-10.** Planos, turmas, cobranças, dia de vencimento e a escolha da conta que recebe são da unidade. Faixas etárias, graduação, termos, prazos e as contas de recebimento são da organização.
-- **RN-ORG-11.** Desativar uma unidade exige que não haja alunos com modalidade ativa nem turmas ativas nela (transferidos ou encerrados antes), nem cobranças em conferência. A única unidade ativa da organização não pode ser desativada. O histórico fica para consulta. Confirmação digitada: DESATIVAR, e a senha (RN-ACE-21).
+- **RN-ORG-11.** Desativar uma unidade exige que não haja alunos com modalidade ativa nem turmas ativas nela (transferidos ou encerrados antes), nem cobranças em conferência. A única unidade ativa da organização não pode ser desativada. O histórico fica para consulta. Confirmação digitada: DESATIVAR, e a senha (RN-ACE-21). As vagas de Administrador da unidade deixam de contar (RN-ASS-21).
 - **RN-ORG-12.** Transferência: uma modalidade da matrícula pode ir para outra unidade da mesma organização, mantendo histórico e graduação. Cobranças já geradas ficam na unidade de origem. A nova unidade escolhe turma, plano e vencimento.
 - **RN-ORG-13.** "Treinar em outra unidade": com "Depende do plano", cada plano diz se vale também em outras unidades. Com "Sim" ou "Não", vale para todos os planos.
 - **RN-ORG-14.** O endereço da unidade é guardado com latitude e longitude (geocodificação no cadastro, ajustável no mapa), para o diretório.

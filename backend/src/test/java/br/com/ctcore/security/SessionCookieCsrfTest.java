@@ -56,6 +56,9 @@ class SessionCookieCsrfTest {
             return "ok";
         }
 
+        @PostMapping("/probe-session/upload")
+        void upload(@org.springframework.web.bind.annotation.RequestParam org.springframework.web.multipart.MultipartFile file) {}
+
         @PostMapping("/probe-session/write")
         void write() {
             writes.incrementAndGet();
@@ -68,7 +71,7 @@ class SessionCookieCsrfTest {
         @Bean
         @Order(0)
         SecurityFilterChain open(HttpSecurity http) throws Exception {
-            return http.securityMatcher("/probe-session/login")
+            return http.securityMatcher("/probe-session/login", "/probe-session/upload")
                     .authorizeHttpRequests(a -> a.anyRequest().permitAll())
                     .csrf(AbstractHttpConfigurer::disable)
                     .build();
@@ -130,5 +133,23 @@ class SessionCookieCsrfTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
                 .andExpect(jsonPath("$.changed").value(false));
         assertThat(writes.get()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("#1196 CA15: no servidor real, nome de arquivo com byte nulo é entrada inválida (400 em file), não erro 500")
+    void nullByteInFileName() {
+        assertThat(upload("foto.png").getStatusCode().value()).isEqualTo(200);
+        ResponseEntity<String> res = upload("foto\0.png");
+        assertThat(res.getStatusCode().value()).isEqualTo(400);
+        assertThat(res.getBody()).contains("\"VALIDATION_ERROR\"", "\"file\"");
+    }
+
+    private ResponseEntity<String> upload(String name) {
+        HttpHeaders h = new HttpHeaders();
+        h.add("X-Forwarded-Proto", "https");
+        h.add(HttpHeaders.CONTENT_TYPE, "multipart/form-data; boundary=limite");
+        byte[] body = ("--limite\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + name + "\"\r\nContent-Type: image/png\r\n\r\nx\r\n--limite--\r\n")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return rest.exchange("/probe-session/upload", HttpMethod.POST, new HttpEntity<>(body, h), String.class);
     }
 }

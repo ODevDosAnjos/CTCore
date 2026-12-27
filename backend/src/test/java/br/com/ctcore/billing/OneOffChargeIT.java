@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-COB-11, RNF-12: cobrança avulsa, com validação, pagador, permissão, idempotência por requestId e auditoria. */
 class OneOffChargeIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired Permissions permissions;
     @Autowired AuditService audit;
@@ -212,7 +213,7 @@ class OneOffChargeIT extends OrganizationBase {
         assertThat(post(student, body(null, t.unitId(), "Kimono", 100, due(1)), account(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(201);
         assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(LocalDate.parse("2026-11-01"));
 
-        var job = new ChargeGenerationJob(transactions, jdbc, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit,
+        var job = new ChargeGenerationJob(transactions, jdbc, organizations, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit,
                 Clock.fixed(Instant.parse("2026-11-10T12:00:00Z"), ZoneOffset.UTC)));
         job.runOnce();
         long monthly = adminJdbc().queryForObject("select count(*) from charge where type = 'MONTHLY'", Long.class);

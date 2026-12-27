@@ -1,17 +1,22 @@
-# Esteira de CI (RNF-35, RNF-36, RNF-37). Roda em todo PR para dev e main.
+# Esteira de CI (RNF-35, RNF-36, RNF-37). Roda em todo PR para a dev e em cada push na dev.
 # Seleção por pasta em infra/scripts/changed-areas.sh; `ci-gate` é o único status a exigir na proteção de branch.
 name: CI
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev]
+  # A prova de dev → main é o push: o ci-gate dele fica no commit da dev, que é o topo do PR para a main (#1193).
+  # Para voltar atrás: `branches: [dev, main]` na linha acima e apagar este `push`.
+  push:
+    branches: [dev]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Na dev, o que está rodando termina; só o que espera é trocado pelo mais novo.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -25,8 +30,9 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+      # push na dev: alvo main, que roda tudo
       - id: areas
-        run: bash infra/scripts/changed-areas.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" "${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+        run: bash infra/scripts/changed-areas.sh "${{ github.event.pull_request.base.sha || github.sha }}" "${{ github.event.pull_request.head.sha || github.sha }}" "${{ github.base_ref || 'main' }}" >> "$GITHUB_OUTPUT"
 
   backend:
     needs: changes
@@ -40,6 +46,9 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Baixar o Maven (repete se o repositório cair)
+        working-directory: backend
+        run: for i in 1 2 3; do ./mvnw -v && exit 0; sleep $((i * 20)); done; exit 1
       # build + *Test + *IT (Testcontainers) + contrato OpenAPI + cobertura JaCoCo (80% / 100%)
       # Limite do passo abaixo do limite do job, para os envios abaixo rodarem se o Maven travar (#763).
       # shell: bash liga o pipefail (o tee não esconde a falha). A cada 30 s, memória, disco e contêineres vão para o mesmo log.
@@ -183,7 +192,7 @@ jobs:
       - name: Segredos no histórico do PR (gitleaks)
         run: |
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
-          ./gitleaks git --no-banner --redact --verbose --log-opts "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          ./gitleaks git --no-banner --redact --verbose --log-opts "${{ github.event.pull_request.base.sha || 'origin/main' }}..${{ github.event.pull_request.head.sha || github.sha }}"
       - name: Prova das regras próprias do gitleaks (.gitleaks.toml)
         run: bash infra/scripts/gitleaks-rules.test.sh ./gitleaks
       - name: Prova do filtro de severidade do OSV
@@ -196,6 +205,14 @@ jobs:
         run: node --test infra/scripts/fila.test.mjs
       - name: Prova da seleção por pasta
         run: bash infra/scripts/changed-areas.test.sh
+      - name: Prova da trava e da aplicação do seed
+        run: bash infra/scripts/seed.test.sh
+      - name: Prova da espera do CI
+        run: bash infra/scripts/aguardar-ci.test.sh
+      - name: Prova da situação da sugestão
+        run: bash infra/scripts/suggestion-status.test.sh
+      - name: Prova da repetição da imagem
+        run: bash infra/scripts/image-build.test.sh
       - name: Dependências com falha conhecida (OSV-Scanner, severidade alta, crítica ou sem nota)
         run: |
           curl -sSfL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
@@ -214,7 +231,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: docker build -f backend/Dockerfile -t ctcore-backend .
+      - run: bash infra/scripts/image-build.sh backend
 
   image-frontend:
     needs: changes
@@ -223,7 +240,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: docker build -t ctcore-frontend frontend
+      - run: bash infra/scripts/image-build.sh frontend
 
   ci-gate:
     if: always()

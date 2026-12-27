@@ -219,6 +219,13 @@ describe("ClassPanel (RF-TUR-02)", () => {
     expect(screen.getByText(expected)).toBeInTheDocument();
   });
 
+  it("CA17 (#1182): próxima aula sem professor mostra Professor a Definir", async () => {
+    const date = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+    setup(() => HttpResponse.json(detail({ nextClass: { date, startsAt: "19:30", endsAt: "21:00", teacher: null } })));
+    await ready();
+    expect(screen.getByText("Hoje, 19h30 · Professor a Definir")).toBeInTheDocument();
+  });
+
   it("CA8: turma desativada tem selo e Desativar desativado", async () => {
     setup(() => HttpResponse.json(detail({ status: "INACTIVE", deactivation: { allowed: false, blockingStudents: 0, blockingList: [] } })));
     await ready();
