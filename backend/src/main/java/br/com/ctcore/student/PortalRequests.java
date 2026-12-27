@@ -533,8 +533,9 @@ public class PortalRequests {
         return jdbc.sql(SELECT + "where r.organization_id = :org and r.id = :id").param("org", org).param("id", id).query((rs, n) -> map(rs)).single();
     }
 
+    /** Nulo se o login de quem pediu foi apagado (RN-LGP-05). */
     private String requesterEmail(UUID org, UUID id) {
-        return jdbc.sql("select a.email from portal_request r join account a on a.id = r.requested_by_account_id where r.organization_id = :org and r.id = :id")
+        return jdbc.sql("select a.email from portal_request r join account a on a.id = r.requested_by_account_id and a.status <> 'DEACTIVATED' where r.organization_id = :org and r.id = :id")
                 .param("org", org).param("id", id).query(String.class).optional().orElse(null);
     }
 

@@ -325,7 +325,7 @@ abstract class AdultPortalBase extends OrganizationBase {
         }
     }
 
-    private static void queued(int sessions, Future<?> flow) throws Exception {
+    static void queued(int sessions, Future<?> flow) throws Exception {
         await("fluxo parado na trava").atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(20)).until(() -> flow.isDone() || adminJdbc().queryForObject(
                 "select count(*) from pg_stat_activity where usename = 'ctcore_app' and wait_event_type = 'Lock'", Integer.class) >= sessions);
         if (flow.isDone()) throw new AssertionError("o fluxo terminou sem esperar a trava: " + flow.get());

@@ -360,7 +360,8 @@ public class PaymentProofs {
                     .param("now", now).param("by", who.accountId()).param("reason", why.text()).param("code", why.code()).param("id", id).update();
             audit.record(AuditEntry.coded(actor(who), "payment_proof.refused", "payment_proof", id.toString(), proof.unitId(), Map.of("status", "PENDING"),
                     Map.of("chargeId", proof.chargeId().toString(), "chargeStatus", "OPEN", "status", "REFUSED", "pausedDays", days), why, ip));
-            String to = jdbc.sql("select a.email from payment_proof p join account a on a.id = p.sent_by_account_id where p.id = :id").param("id", id)
+            // Login apagado (RN-LGP-05) não recebe nada.
+            String to = jdbc.sql("select a.email from payment_proof p join account a on a.id = p.sent_by_account_id and a.status <> 'DEACTIVATED' where p.id = :id").param("id", id)
                     .query(String.class).optional().orElse(null);
             return new Refusal(one(who, id), to);
         });

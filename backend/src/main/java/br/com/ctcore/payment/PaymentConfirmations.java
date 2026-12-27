@@ -246,8 +246,8 @@ public class PaymentConfirmations {
     private void settle(UUID org, Attempt a, PaymentCharge p, List<Runnable> after) {
         OffsetDateTime paidAt = paidAt(a, p);
         String method = recordedMethod(p.method().name());
-        // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta usa o pagador da cobrança, como no balcão.
-        String payer = jdbc.sql("select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id where pa.id = :a")
+        // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta, ou de login apagado (RN-LGP-05), usa o pagador da cobrança, como no balcão.
+        String payer = jdbc.sql("select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id and acc.status <> 'DEACTIVATED' where pa.id = :a")
                 .param("a", a.id()).query(String.class).optional().orElse(null);
         for (var link : jdbc.sql("select charge_id, amount_cents from payment_attempt_charge where attempt_id = :a order by charge_id")
                 .param("a", a.id()).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2))).list()) {
@@ -379,7 +379,7 @@ public class PaymentConfirmations {
         after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_REFUSED, "payment_attempt", a.id(),
                 Map.of("studentName", student, "amountCents", a.amountCents())));
         // RN-COM-11 (issue 885, D1 a D3): um e-mail por tentativa à conta que iniciou (senão, ao pagador da primeira cobrança), depois do commit.
-        String to = jdbc.sql("select coalesce((select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id where pa.id = :a), "
+        String to = jdbc.sql("select coalesce((select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id and acc.status <> 'DEACTIVATED' where pa.id = :a), "
                 + "(select " + Charges.payerEmail("c", "s", "ga") + " from charge c join student s on s.id = c.student_id left join guardian g on g.id = " + Charges.payerGuardian("c", "s") + " "
                 + "left join account ga on ga.id = g.account_id where c.id = (select charge_id from payment_attempt_charge where attempt_id = :a order by charge_id limit 1)))")
                 .param("now", OffsetDateTime.now(clock)).param("a", a.id()).query(String.class).optional().orElse(null);
