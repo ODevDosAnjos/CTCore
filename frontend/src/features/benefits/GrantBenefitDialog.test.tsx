@@ -1,5 +1,5 @@
 import { pickReason } from "@/test/reason";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
@@ -107,6 +107,19 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it.each([["2026-10-31", true], ["2026-11-01", false]])("#1200 CA19: validade %s com a próxima mensalidade em nov/2026", async (validUntil, never) => {
+    const user = userEvent.setup();
+    setup();
+    await fill(user);
+    fireEvent.change(screen.getByLabelText("Validade"), { target: { value: validUntil } });
+    const text = "Com esta validade, o benefício acaba antes da mensalidade de nov/2026, que sai pelo valor do plano. Nenhuma cobrança muda.";
+    expect(await screen.findByText(never ? text : "Nova mensalidade: R$ 45,00")).toBeInTheDocument();
+    if (never) {
+      expect(screen.queryByText(/^Nova mensalidade/)).toBeNull();
+      expect(screen.queryByText(/^Vale a partir de/)).toBeNull();
+    } else expect(screen.queryByText(text)).toBeNull();
+  });
+
   it("#918 CA3/CA5: o resumo existe desde a abertura, antes de escolher o aluno, e Cancelar tem contorno", () => {
     setup(previewOf(), undefined, {});
     expect(screen.getByText("Resumo").parentElement).toHaveTextContent("Escolha a modalidade e informe o valor para ver a nova mensalidade.");
@@ -204,7 +217,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     await fill(user);
     await screen.findByText("Nova mensalidade: R$ 45,00");
     await user.click(grant());
-    expect(await screen.findByText("motivo inválido")).toBeInTheDocument();
+    expect(await screen.findByText("Motivo inválido.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 

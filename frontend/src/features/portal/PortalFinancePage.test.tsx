@@ -261,7 +261,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     expect(centro.getByText("Ana Souza")).toBeInTheDocument();
     expect(north.getByText("Davi Souza")).toBeInTheDocument();
     await user.click(centro.getByRole("checkbox", { name: "Selecionar Jiu-Jitsu · 10/2026 · Ana Souza" }));
-    expect(centro.getByRole("status")).toHaveTextContent("1 selecionadas · R$ 90,00");
+    expect(centro.getByRole("status")).toHaveTextContent("1 selecionada · R$ 90,00");
     expect(north.queryByRole("status")).not.toBeInTheDocument();
   });
 

@@ -253,6 +253,7 @@ export function GraduationBatchPage() {
 
   return (
     <FormPage
+      busy={busy}
       footer={
         <>
           <Button

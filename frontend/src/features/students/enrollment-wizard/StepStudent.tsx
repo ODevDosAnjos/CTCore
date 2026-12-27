@@ -238,10 +238,7 @@ export function StepStudent({
       }}
     >
       {!card && <p className="text-sm text-muted-foreground">{t(`${k}intro`)}</p>}
-      <div>
-        <CpfField label={minor ? t(`${k}cpfOptional`) : t(`${k}cpf`)} initial={draft.cpf} onChange={changeCpf} end={<CpfIndicator state={cpfState} />} />
-        {errors.cpf && !card && <p className="text-xs text-danger-foreground">{errors.cpf}</p>}
-      </div>
+      <CpfField label={minor ? t(`${k}cpfOptional`) : t(`${k}cpf`)} initial={draft.cpf} error={card ? undefined : errors.cpf} onChange={changeCpf} end={<CpfIndicator state={cpfState} />} />
       {card && (
         <section aria-label={t(card.kind === "student" ? `${k}foundTitle` : `${k}pendingTitle`)} className="flex flex-col gap-3 rounded-md border p-3">
           <div className="flex items-center gap-3">
@@ -297,10 +294,7 @@ export function StepStudent({
               {(c) => <DateField {...c} value={draft.birthDate} onChange={(e) => set("birthDate")(e.target.value)} />}
             </Field>
             <Text required={!minor} label={t(`${f}email`)} type="email" value={draft.email} onChange={set("email")} onBlur={() => setEmailLeft(true)} error={errors.email} />
-            <div>
-              <PhoneField required={!minor} label={t(`${f}phone`)} initial={draft.phone} onChange={set("phone")} />
-              {errors.phone && <p className="text-xs text-danger-foreground">{errors.phone}</p>}
-            </div>
+            <PhoneField required={!minor} label={t(`${f}phone`)} initial={draft.phone} error={errors.phone} onChange={set("phone")} />
           </div>
           {problem?.possible && (
             <div role="alert" className="flex flex-col gap-2 rounded-md border p-3 text-sm">
@@ -376,10 +370,7 @@ export function StepStudent({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <Text label={t("students.edit.emergencyName")} value={draft.emergencyName} onChange={set("emergencyName")} error={errors.emergencyName} autoComplete="off" />
                   <Text label={t("students.edit.emergencyRelationship")} value={draft.emergencyRelationship} onChange={set("emergencyRelationship")} error={errors.emergencyRelationship} autoComplete="off" />
-                  <div>
-                    <PhoneField label={t("students.edit.emergencyPhone")} initial={draft.emergencyPhone} onChange={set("emergencyPhone")} autoComplete="off" />
-                    {errors.emergencyPhone && <p className="text-xs text-danger-foreground">{errors.emergencyPhone}</p>}
-                  </div>
+                  <PhoneField label={t("students.edit.emergencyPhone")} initial={draft.emergencyPhone} error={errors.emergencyPhone} onChange={set("emergencyPhone")} autoComplete="off" />
                 </div>
               </fieldset>
             </OptionalBlock>

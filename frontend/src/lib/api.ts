@@ -82,13 +82,25 @@ const cookie = (name: string) =>
     .find((c) => c.startsWith(`${name}=`))
     ?.slice(name.length + 1);
 
+/** Códigos de regra geral: `fields` traz a frase do erro. Os códigos próprios levam nomes, ids e contagens, que a tela usa como dado. */
+const WORDED = ["VALIDATION_ERROR", "UNPROCESSABLE", "CONFLICT"];
+const SHORT: Record<string, string> = { obrigatório: "Campo obrigatório.", inválido: "Valor inválido." };
+/** Mensagem do servidor ("já existe recesso neste período") como frase na tela: maiúscula e ponto. Dado gravado, código e número não mudam. */
+export function sentence({ field, message }: { field: string; message: string }): string {
+  // Nome de turma e de aluno, sozinho ou abrindo a frase ("<nome>: já está no último nível", nas linhas de um lote).
+  if (field === "class" || field === "student" || (field.endsWith("]") && message.includes(": "))) return message;
+  if (!/^\p{Ll}/u.test(message) || !(message.includes(" ") || /^\p{L}+$/u.test(message))) return message;
+  return SHORT[message] ?? message[0].toUpperCase() + message.slice(1) + (/[.!?…]$/.test(message) ? "" : ".");
+}
+
 async function failure(res: Response): Promise<ApiError> {
   const err = (await res.json().catch(() => null)) ?? {};
   if (err.code === "SESSION_REPLACED") onSessionReplaced?.();
   if (err.code === "SUBSCRIPTION_READ_ONLY") onReadOnly?.();
   // 502, 503 ou 504 sem o corpo da API: quem respondeu foi a hospedagem, o servidor está fora.
   const code = err.code ?? ([502, 503, 504].includes(res.status) ? "SERVER_DOWN" : "INTERNAL_ERROR");
-  return new ApiError(res.status, code, err.fields ?? [], err.traceId ?? res.headers.get("X-Trace-Id") ?? undefined);
+  const fields: ApiError["fields"] = WORDED.includes(code) ? (err.fields ?? []).map((f: ApiError["fields"][number]) => ({ ...f, message: sentence(f) })) : (err.fields ?? []);
+  return new ApiError(res.status, code, fields, err.traceId ?? res.headers.get("X-Trace-Id") ?? undefined);
 }
 
 /** `fetch` em `/api/v1` que lança ApiError; qualquer resposta da API mostra que o servidor voltou. */

@@ -92,12 +92,36 @@ describe("PlanInspectDrawer (RN-PLA-06)", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it("CA15: erro com Tentar de novo e sem permissão; Reativar fica desabilitado enquanto não carrega", async () => {
+  it("issue 1200 CA8: plano ativo mostra Ativo, os dados e o histórico, sem o aviso de consulta nem Reativar", async () => {
+    setup({ get: () => HttpResponse.json({ ...detail, status: "ACTIVE", deactivation: null }) });
+    const d = within(await screen.findByRole("dialog", { name: "Adulto 2x (antigo)" }));
+    expect(d.getByText("Ativo")).toBeInTheDocument();
+    expect(d.queryByText("Desativado")).toBeNull();
+    expect(d.queryByText(/só consulta/)).toBeNull();
+    expect(d.queryByRole("button", { name: "Reativar plano" })).toBeNull();
+    expect(d.getByText("Histórico de Valor")).toBeInTheDocument();
+  });
+
+  it("issue 1200 CA8: enquanto carrega não há selo nem ação", async () => {
+    setup({ get: () => new Promise<Response>(() => {}) as unknown as Response });
+    const d = within(await screen.findByRole("dialog", { name: "Plano" }));
+    expect(d.queryByText("Desativado")).toBeNull();
+    expect(d.queryByText("Ativo")).toBeNull();
+    expect(d.queryByRole("button", { name: "Reativar plano" })).toBeNull();
+  });
+
+  it("issue 1200 CA6: endereço que não é de um plano diz que ele não existe, sem Tentar de Novo", async () => {
+    setup({ get: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "id", message: "valor inválido" }] }, { status: 400 }) });
+    expect(await screen.findByText("Plano Não Encontrado")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tentar de Novo" })).toBeNull();
+  });
+
+  it("CA15: erro com Tentar de novo; Reativar só aparece com o plano carregado", async () => {
     const user = userEvent.setup();
     let fail = true;
     setup({ get: () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(detail)) });
-    expect(await screen.findByRole("button", { name: "Reativar plano" })).toBeDisabled();
     const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
+    expect(screen.queryByRole("button", { name: "Reativar plano" })).toBeNull();
     fail = false;
     await user.click(retry);
     expect(await screen.findByText("Desativado em 01/08/2026 por Carla Mendes")).toBeInTheDocument();

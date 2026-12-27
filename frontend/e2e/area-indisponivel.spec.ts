@@ -24,3 +24,17 @@ test("@critical área indisponível para o perfil", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
 });
+
+// Issue 1200 (CA5): a gestão que abre a Agenda ou os Avisos do portal vê a mesma tela, e não um erro.
+test("Gestão em endereço do portal vê a área indisponível", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  for (const path of ["/portal/agenda", "/portal/avisos"]) {
+    await page.evaluate(`history.pushState({}, "", "${path}"); dispatchEvent(new PopStateEvent("popstate"))`);
+    await expect(page.getByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  }
+});

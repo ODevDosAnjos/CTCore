@@ -18,6 +18,12 @@ describe("BellButton contador", () => {
     expect(screen.getByRole("button", { name: new RegExp(shown.replace("+", "\\+")) })).toContainElement(badge);
   });
 
+  it.each([[1, "Notificações, 1 não lida"], [2, "Notificações, 2 não lidas"], [120, "Notificações, 99+ não lidas"]])("#1200 CA11: com %i o nome do botão concorda", (count, name) => {
+    state.count = count;
+    render(<BellButton />);
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
+  });
+
   it("sem não lidas não há número", () => {
     state.count = 0;
     render(<BellButton />);

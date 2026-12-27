@@ -498,6 +498,7 @@
     "name": "Nome",
     "email": "E-mail",
     "validUntil": "Vale até {{date}}",
+    "otherAccount": "Você está conectado como {{current}}. Ao aceitar, este navegador passa para a conta {{invited}}.",
     "existingNote": "O novo vínculo aparece na escolha de organização, ao lado dos que você já tem.",
     "submit": "Criar Senha e Entrar",
     "submitExisting": "Aceitar e Entrar",
@@ -721,8 +722,10 @@
       "days": "dias",
       "months": "meses",
       "range": "Use um número inteiro de {{min}} a {{max}}.",
-      "daysOption": "{{count}} dias",
-      "monthsOption": "{{count}} meses",
+      "daysOption_one": "{{count}} dia",
+      "daysOption_other": "{{count}} dias",
+      "monthsOption_one": "{{count}} mês",
+      "monthsOption_other": "{{count}} meses",
       "other": "Outro",
       "otherDays": "Quantidade de Dias"
     },
@@ -1170,7 +1173,6 @@
     "noGraduation": "Sem graduação",
     "modalitiesMore_one": "+{{count}} modalidade",
     "modalitiesMore_other": "+{{count}} modalidades",
-    "showResults": "Ver {{count}} alunos",
     "title": "Alunos",
     "search": "Nome, CPF, E-mail ou Telefone",
     "columnsButton": "Colunas",
@@ -1442,7 +1444,8 @@
         "reasonOptional": "Motivo (Opcional)",
         "reasonLabel": "Motivo",
         "summaryLabel": "Resumo",
-        "enrolled": "{{count}} alunos",
+        "enrolled_one": "{{count}} aluno",
+        "enrolled_other": "{{count}} alunos",
         "occupancy": "{{count}} de {{max}}",
         "months": {
           "1": "jan",
@@ -1458,7 +1461,6 @@
           "11": "nov",
           "12": "dez"
         },
-        "slotTime": "{{h}}h{{m}}",
         "class": {
           "title": "Trocar Turma",
           "current": "Turma Principal Atual",
@@ -1795,8 +1797,6 @@
       "identityLocked": "Este professor também dá aula em outra unidade. Peça ao Coordenador para mudar o e-mail ou o CPF.",
       "inviteDropped": "O convite anterior deixa de valer. Depois de salvar, dê o acesso de novo.",
       "phone": "Celular",
-      "bio": "Apresentação",
-      "bioCount": "{{used}} de {{max}}",
       "units": "Unidades",
       "unitsHelp": "Pode substituir em outra unidade",
       "graduation": "Graduação · {{name}}",
@@ -1998,8 +1998,6 @@
       "resend": "Reenviar Convite",
       "resendDone": "Convite reenviado.",
       "resendError": "Não foi possível reenviar o convite. Tente de novo mais tarde.",
-      "about": "Apresentação",
-      "noBio": "Sem apresentação.",
       "contact": "Contato",
       "email": "E-mail",
       "phone": "Telefone",
@@ -2535,7 +2533,8 @@
     },
     "inspect": {
       "title": "Plano",
-      "badge": "Desativado",
+      "notFoundTitle": "Plano Não Encontrado",
+      "notFoundText": "Ele não existe ou não está ao seu alcance.",
       "subtitle": "{{unit}} · {{value}} · {{frequency}}",
       "notice": "Plano desativado: só consulta. Reative para editar ou voltar a oferecer.",
       "students": "Alunos que Ainda Usam",
@@ -2626,6 +2625,7 @@
         "monthly": "Nova mensalidade: {{value}}",
         "from": "Vale a partir de {{month}}; a cobrança de {{previous}} já gerada não muda.",
         "zero": "Esta modalidade não vai gerar mensalidade. O aluno segue Ativo.",
+        "never": "Com esta validade, o benefício acaba antes da mensalidade de {{month}}, que sai pelo valor do plano. Nenhuma cobrança muda.",
         "empty": "Escolha a modalidade e informe o valor para ver a nova mensalidade."
       }
     },
@@ -2710,7 +2710,6 @@
     "viewAria": "Ver {{name}}",
     "title": "Turmas",
     "search": "Nome da Turma",
-    "showResults": "Ver {{count}} turmas",
     "columns": {
       "name": "Turma",
       "modality": "Modalidade",
@@ -3101,7 +3100,8 @@
     "open": "Abrir",
     "tableLabel": "Unidades da Organização",
     "menuLabel": "Ações de {{name}}",
-    "studentsLine": "{{count}} alunos ativos",
+    "studentsLine_one": "{{count}} aluno ativo",
+    "studentsLine_other": "{{count}} alunos ativos",
     "emptyTitle": "Nenhuma Unidade",
     "emptyText": "Quando a organização tiver unidades, elas aparecem aqui.",
     "newButton": "Nova",
@@ -3204,6 +3204,8 @@
   },
   "unitSettings": {
     "generalTitle": "Configurações da Unidade",
+    "notFoundTitle": "Unidade Não Encontrada",
+    "notFoundText": "Ela não existe nesta organização.",
     "unitWord": "Unidade",
     "tabsLabel": "Seções da Unidade",
     "tabs": {
@@ -4224,7 +4226,8 @@
         "coupon": "Cupom usado no cadastro",
         "couponNone": "Nenhum cupom usado.",
         "couponValue": "{{code}} · {{value}}",
-        "couponCycles": "{{count}} ciclos",
+        "couponCycles_one": "{{count}} ciclo",
+        "couponCycles_other": "{{count}} ciclos",
         "couponNoEnd": "sem prazo"
       },
       "invoices": {
@@ -4416,7 +4419,8 @@
         },
         "texts": {
           "REFUND_REPEAT": "Cadastro “{{name}}” repete CNPJ, CPF, telefone ou pagador de quem recebeu reembolso em {{month}}",
-          "SEAT_SWAP": "{{name}}: {{count}} trocas de vaga de Administrador em 2 dias",
+          "SEAT_SWAP_one": "{{name}}: {{count}} troca de vaga de Administrador em 2 dias",
+          "SEAT_SWAP_other": "{{name}}: {{count}} trocas de vaga de Administrador em 2 dias",
           "DIVERGENCE": "{{name}}: divergência da conciliação em aberto",
           "WEBHOOK_FAILURE": "{{name}}: falha de webhook em aberto"
         }
@@ -4777,7 +4781,7 @@
         "guardiansAdult": "Obrigatório só para menor de idade.",
         "guardianCard": "Responsável {{n}}",
         "guardianCpfMasked": "CPF {{cpf}}",
-        "guardianFinancial": "Responsável Financeira",
+        "guardianFinancial": "Responsável Financeiro",
         "guardianAdd": "Adicionar Segundo Responsável",
         "guardianRemove": "Remover Responsável",
         "minorNotice": "Menor de idade: vincule ao menos um responsável.",
@@ -4865,7 +4869,7 @@
       "birth": "Nascimento",
       "birthValue": "{{date}} · {{age}} anos",
       "address": "Endereço",
-      "financial": "Responsável Financeira",
+      "financial": "Responsável Financeiro",
       "modality": "Modalidade",
       "plan": "Plano",
       "benefit": "Benefício",
@@ -4908,6 +4912,7 @@
       "payNowText": "Pago no balcão: dinheiro, Pix, maquininha ou transferência.",
       "noCharges": "Nenhuma cobrança foi criada: o valor final é zero.",
       "forbidden": "Sem permissão para registrar pagamentos. O aluno paga pelo portal.",
+      "forbiddenGuardian": "Sem permissão para registrar pagamentos. O responsável paga pelo portal.",
       "monthly": "Mensalidade",
       "fee": "Taxa de Matrícula",
       "chargeLine": "{{label}}: {{value}}, vence em {{date}} (tolerância de {{days}} dias)",
@@ -4916,6 +4921,7 @@
       "payNow": "Registrar Pagamento Agora",
       "register": "Registrar Pagamento",
       "portal": "Aluno Paga pelo Portal",
+      "portalGuardian": "Responsável Paga pelo Portal",
       "portalText": "A cobrança de {{value}} já está no portal.",
       "back": "Voltar aos Alunos",
       "record": "Abrir Ficha"
@@ -5143,7 +5149,6 @@
     }
   },
   "charges": {
-    "showResults": "Ver {{count}} cobranças",
     "title": "Cobranças",
     "search": "Aluno, CPF ou Referência",
     "creation": {
@@ -5479,7 +5484,8 @@
         "reason": "Motivo"
       },
       "dayChip": "Dia {{day}}",
-      "cardLine": "{{count}} mensalidades · {{total}}",
+      "cardLine_one": "{{count}} mensalidade · {{total}}",
+      "cardLine_other": "{{count}} mensalidades · {{total}}",
       "diffFor": "Diferença: {{diff}}",
       "discount": "desconto de {{amount}}",
       "actionsFor": "Ações de {{student}}",
@@ -6590,7 +6596,8 @@
     "title": "Notificações",
     "bell": {
       "label": "Notificações",
-      "withCount": "Notificações, {{count}} não lidas"
+      "withCount_one": "Notificações, {{shown}} não lida",
+      "withCount_other": "Notificações, {{shown}} não lidas"
     },
     "unreadDot": "Não Lida",
     "back": "Voltar",
@@ -6621,7 +6628,8 @@
       "now": "agora",
       "minutes": "há {{count}} min",
       "hours": "há {{count}} h",
-      "days": "há {{count}} dias"
+      "days_one": "há {{count}} dia",
+      "days_other": "há {{count}} dias"
     },
     "types": {
       "PAYMENT_RECEIVED": {
@@ -6982,7 +6990,8 @@
       "notices": "Avisos",
       "agenda": "Agenda"
     },
-    "unread": "{{count}} não lidos",
+    "unread_one": "{{shown}} não lido",
+    "unread_other": "{{shown}} não lidos",
     "skip": "Ir para o Conteúdo",
     "inactive": "{{role}} · Inativo",
     "reduced": "Seu acesso está reduzido: nenhuma modalidade está ativa no momento."
@@ -7061,7 +7070,7 @@
       "CLASS_CHANGE": {
         "title": "Pedir Troca de Turma",
         "field": "Nova Turma Principal",
-        "option": "{{name}} · {{schedule}} · {{teacher}}",
+        "option": "{{name}} · {{teacher}}",
         "help": "Plano e mensalidade não mudam. A troca vale quando a academia aprovar."
       },
       "PLAN_CHANGE": {
@@ -7163,7 +7172,8 @@
       "pay": "Pagar {{value}}",
       "sendProof": "Enviar Comprovante de Pix",
       "select": "Selecionar {{what}}",
-      "selected": "{{count}} selecionadas · {{value}}",
+      "selected_one": "{{count}} selecionada · {{value}}",
+      "selected_other": "{{count}} selecionadas · {{value}}",
       "mixedUnits": "Escolha cobranças da mesma unidade para pagar juntas.",
       "unit": "Unidade: {{unit}}",
       "situation": {

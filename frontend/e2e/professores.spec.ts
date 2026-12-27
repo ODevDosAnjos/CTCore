@@ -324,3 +324,22 @@ test("@critical Coordenador informa a remuneração do professor", async ({ page
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
 });
+
+// Issue 1200 (CA2): sem unidade escolhida, salvar leva à primeira opção de Unidades, à vista acima do rodapé fixo.
+for (const width of [1440, 390]) {
+  test(`Novo professor sem unidade mostra o erro à vista (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("ana@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+    await open(page, "/professores/novo");
+    await page.getByLabel("Nome Completo").fill("Pessoa Fictícia");
+    await page.getByLabel("E-mail").fill("pessoa.ficticia@alfa.test");
+    await page.getByLabel("Celular").fill("11900000000");
+    await page.getByRole("button", { name: "Salvar e Enviar Convite" }).click();
+    await expect(page.getByText("Escolha ao menos uma unidade.")).toBeInViewport();
+    await expect(page.getByRole("group", { name: "Unidades" }).getByRole("checkbox").first()).toBeFocused();
+  });
+}

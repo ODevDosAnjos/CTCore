@@ -10,7 +10,7 @@ import { Popover } from "@/components/ui/popover";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { Select } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
-import { scheduleText, type ClassChoice, type PlanChoice } from "./modalityDialogSummary";
+import { type ClassChoice, type PlanChoice } from "./modalityDialogSummary";
 import { useResource } from "./useStudentRecord";
 import { ActionError } from "@/components/errors/ActionError";
 
@@ -83,7 +83,7 @@ export function OtherClasses({ options, primary, value, onChange, error, popover
   const boxes = rest.map((o) => (
     <label key={o.id} className="flex min-h-11 items-center gap-2">
       <input type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />
-      {o.schedule?.length ? `${o.name} (${scheduleText(t, o.schedule)})` : o.name}
+      {o.name}
     </label>
   ));
   const fail = error && <p className="text-sm text-danger-foreground">{error}</p>;

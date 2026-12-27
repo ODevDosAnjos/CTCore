@@ -8,7 +8,6 @@ import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reason
 import { SummaryBox } from "@/components/ui/summary-box";
 import { useToast } from "@/components/ui/toast";
 import { ModalityDialog, PickSelect, ReadOnlyField } from "@/features/students/ModalityPickers";
-import { scheduleText } from "@/features/students/modalityDialogSummary";
 import type { PortalRequestKind } from "@/features/portal-requests/types";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { UnitContact } from "./PortalTrainings";
@@ -119,7 +118,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
             value={pick}
             onChange={setPick}
             required
-            options={mod.classes.map((c) => ({ id: c.id, name: t(`${k}CLASS_CHANGE.option`, { name: c.name, schedule: scheduleText(t, c.schedule), teacher: c.teacher ?? t("agenda.teacherPending") }), disabled: !c.available, hint: c.available ? undefined : t(`${k}unavailable`) }))}
+            options={mod.classes.map((c) => ({ id: c.id, name: t(`${k}CLASS_CHANGE.option`, { name: c.name, teacher: c.teacher ?? t("agenda.teacherPending") }), disabled: !c.available, hint: c.available ? undefined : t(`${k}unavailable`) }))}
             error={e.targetClassId}
           />
         )}

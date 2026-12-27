@@ -426,7 +426,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     await pickReason(user, within(dialog), "OTHER", "xyz");
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
-    expect(await within(dialog).findByText("de 3 a 200 caracteres")).toBeInTheDocument();
+    expect(await within(dialog).findByText("De 3 a 200 caracteres.")).toBeInTheDocument();
     status = 409;
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("já foi alterada por outra pessoa");

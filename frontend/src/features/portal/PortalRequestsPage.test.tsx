@@ -145,7 +145,7 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
     expect(within(dialog).getByText("Judô · Centro")).toBeInTheDocument();
     const submit = within(dialog).getByRole("button", { name: /^Enviar Pedido$/i });
     expect(submit).toBeDisabled();
-    expect(within(dialog).getAllByRole("option").map((o) => o.textContent).slice(1)).toEqual(["Judô Noite · Ter e Qui 19h · Thiago Moreira"]);
+    expect(within(dialog).getAllByRole("option").map((o) => o.textContent).slice(1)).toEqual(["Judô Noite · Thiago Moreira"]);
     expect(within(dialog).getByText("Plano e mensalidade não mudam. A troca vale quando a academia aprovar.")).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText(/^Nova turma principal/i), "k2");
     await user.type(within(dialog).getByLabelText(/^Mensagem para a Academia/), "Troco por causa do trabalho");
@@ -162,7 +162,7 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
     const dialog = await screen.findByRole("dialog", { name: /^Pedir Troca de Turma$/i });
     expect(within(dialog).queryByLabelText(/^Nova turma principal/i)).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText(/^Modalidade/), "m2");
-    expect(within(dialog).getAllByRole("option").map((o) => o.textContent).slice(-2)).toEqual(["Boxe Noite · Seg 20h30 · Ana Lima", "Boxe Manhã · Seg 8h30 · Professor a Definir"]);
+    expect(within(dialog).getAllByRole("option").map((o) => o.textContent).slice(-2)).toEqual(["Boxe Noite · Ana Lima", "Boxe Manhã · Professor a Definir"]);
   });
 
   it("#1181 CA7: turma fora da faixa etária aparece desabilitada com o motivo; a outra continua disponível", async () => {
@@ -171,8 +171,8 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
     setup({ options: options([{ ...base, classes: [...base.classes, { ...base.classes[0], id: "k3", name: "Judô Adulto", available: false, unavailableReason: "AGE" }] }]) });
     await ask(user, "Trocar de Turma");
     const dialog = await screen.findByRole("dialog", { name: /^Pedir Troca de Turma$/i });
-    expect(within(dialog).getByRole("option", { name: "Judô Adulto · Ter e Qui 19h · Thiago Moreira · Fora da Faixa Etária" })).toBeDisabled();
-    expect(within(dialog).getByRole("option", { name: "Judô Noite · Ter e Qui 19h · Thiago Moreira" })).toBeEnabled();
+    expect(within(dialog).getByRole("option", { name: "Judô Adulto · Thiago Moreira · Fora da Faixa Etária" })).toBeDisabled();
+    expect(within(dialog).getByRole("option", { name: "Judô Noite · Thiago Moreira" })).toBeEnabled();
   });
 
   it("CA7: troca de plano mostra o plano atual, valores e o plano fora da idade desabilitado", async () => {

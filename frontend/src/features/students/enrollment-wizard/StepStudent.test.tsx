@@ -211,7 +211,7 @@ describe("etapa 1 do assistente: blocos e CPF (RF-MAT-01, RN-ALU-06, RN-MAT-19, 
     await user.type(screen.getByLabelText("CPF do Responsável"), ADULT_CPF);
     expect(screen.getByText("CPF ***.982.***-25")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Adicionar Segundo Responsável$/i }));
-    const [first, second] = screen.getAllByRole("checkbox", { name: /^Responsável Financeira$/i });
+    const [first, second] = screen.getAllByRole("checkbox", { name: /^Responsável Financeiro$/i });
     expect(first).toBeChecked();
     await user.click(second);
     expect(first).not.toBeChecked();

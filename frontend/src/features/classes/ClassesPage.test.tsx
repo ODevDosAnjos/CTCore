@@ -206,7 +206,8 @@ describe("ClassesPage", () => {
   it("CA3, CA4: a desativada fica esmaecida com o selo Desativada; horários diferentes entre dias viram trechos", async () => {
     setup();
     const old = (await screen.findByText("Boxe Antigo")).closest("tr")!;
-    expect(old).toHaveClass("opacity-60");
+    expect(old).toHaveClass("text-muted-foreground");
+    expect(old.className).not.toMatch(/opacity/); // #1200 CA14: a opacidade derruba o contraste do selo
     expect(within(old).getByText("Desativada")).toBeInTheDocument();
     expect(within(old).getByText("Ter · 7h–8h30 · Qui · 17h–18h")).toBeInTheDocument();
   });

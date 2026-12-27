@@ -97,7 +97,7 @@ describe("janela Editar benefício (RF-BEN-03, RN-BEN-03)", () => {
     setup(() => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "validUntil", message: "validade no passado" }] }, { status: 400 }));
     await screen.findByText("Nova mensalidade: R$ 105,00");
     await user.click(save());
-    expect(await screen.findByText("validade no passado")).toBeInTheDocument();
+    expect(await screen.findByText("Validade no passado.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 

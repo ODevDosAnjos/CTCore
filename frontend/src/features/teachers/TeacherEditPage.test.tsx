@@ -36,7 +36,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     expect(within(screen.getByRole("group", { name: /^Grau em Jiu-Jitsu$/i })).getByText("3º grau")).toBeInTheDocument();
     expect(screen.getByText("AS")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Salvar$/i }).parentElement!.className).toContain("sticky");
-    expect(screen.getByText("12 de 300")).toBeInTheDocument();
+    expect(screen.queryByText("Apresentação")).toBeNull();
   });
 
   it("CA8: salvar envia o PUT, mostra o aviso e volta ao painel com a consulta da lista e o nome novo", async () => {
@@ -50,6 +50,18 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     expect(screen.getByTestId("where").textContent).toBe("/professores/t1?pagina=2&status=ACTIVE");
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Dados salvos.");
     expect(sent[0]).toMatchObject({ method: "PUT", body: { name: "Ana Maria", unitIds: ["u1"], modalities: [{ modalityId: "m1", levelId: "l2", degree: 3 }] } });
+  });
+
+  it.each(["Faixa preta.", null])("#1200 CA15: salvar devolve a apresentação gravada (%j), que a tela não mostra", async (bio) => {
+    const user = userEvent.setup();
+    setup({ path: EDIT });
+    state.current = detail({ bio });
+    const name = await screen.findByLabelText("Nome Completo *");
+    await user.clear(name);
+    await user.type(name, "Ana Maria");
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ method: "PUT", body: { name: "Ana Maria", bio } });
   });
 
   it("CA8: Cancelar volta ao painel sem chamar o PUT", async () => {

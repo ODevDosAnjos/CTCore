@@ -97,7 +97,7 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     expect(within(screen.getByRole("region", { name: "Endereço" })).getByText("Rua Uruguai, 410, casa 2 · Tijuca")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Responsáveis" })).getByText("Juliana Andrade · (21) 99640-7788")).toBeInTheDocument();
     const modality = within(screen.getByRole("region", { name: "Modalidade" }));
-    expect(await modality.findByText("Jiu-Jitsu Kids · Ter e Qui 17h · Tijuca")).toBeInTheDocument();
+    expect(await modality.findByText("Jiu-Jitsu Kids · Tijuca")).toBeInTheDocument();
     expect(modality.getByText("10% · motivo: irmão")).toBeInTheDocument();
     expect(await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)")).toBeInTheDocument();
     expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 215,00");

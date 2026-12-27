@@ -10,7 +10,6 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatPhoneDisplay } from "@/lib/format";
-import { scheduleText } from "../modalityDialogSummary";
 import { useClassChoices } from "../ModalityPickers";
 
 import { useResource } from "../useStudentRecord";
@@ -229,14 +228,13 @@ function ModalityCard({
   const level = graduation.data?.levels.find(
     (l) => l.id === draft.origin.levelId,
   )?.name;
-  const slots = scheduleText(t, klass?.schedule);
   return (
     <Card title={t(`${k}modality`)} onEdit={onEdit}>
       <Rows
         rows={[
           [
             t(`${k}modality`),
-            [klass?.name, slots, unitName].filter(Boolean).join(" · "),
+            [klass?.name, unitName].filter(Boolean).join(" · "),
           ],
           [t(`${k}plan`), `${planName} · ${formatMoney(planCents)}`],
           [t(`${k}benefit`), benefit],

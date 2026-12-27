@@ -24,6 +24,7 @@ import { useAccountActivity, useAccountSessions } from "./useAccount";
 
 const TABS = ["perfil", "seguranca", "notificacoes", "privacidade"] as const;
 const MY_DATA = ["perfil", "meus-dados", "seguranca", "notificacoes", "privacidade"] as const; // Aluno e Responsável (RF-POR-07)
+const PLATFORM = ["seguranca"] as const; // equipe da plataforma sem vínculo: as outras abas são de quem é de uma academia
 const NARROW = "(max-width: 767px)"; // mesmo ponto de quebra da moldura da gestão (D7)
 
 function useBelowMd() {
@@ -51,7 +52,8 @@ export function AccountPage() {
   const narrow = useBelowMd();
   const [params] = useSearchParams();
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
-  const ids: readonly (typeof MY_DATA)[number][] = useMemo(() => (role === "STUDENT" || role === "GUARDIAN" ? MY_DATA : TABS), [role]);
+  const platform = !!session?.platform && !role;
+  const ids: readonly (typeof MY_DATA)[number][] = useMemo(() => (platform ? PLATFORM : role === "STUDENT" || role === "GUARDIAN" ? MY_DATA : TABS), [platform, role]);
   const [tab, setTab] = useTabParam(ids);
   const chosen = (ids as readonly string[]).includes(params.get("aba") ?? "");
 

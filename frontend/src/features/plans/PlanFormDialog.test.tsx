@@ -180,7 +180,7 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
     await user.type(d.getByLabelText(/^Valor mensal/i), "10000");
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
-    const field = await d.findByText("escolha uma faixa etária da organização");
+    const field = await d.findByText("Escolha uma faixa etária da organização.");
     expect(d.getByLabelText("Faixa Etária")).toHaveAccessibleDescription(field.textContent!);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });

@@ -100,12 +100,12 @@ const photoForm = (photo: Blob) => {
   return form;
 };
 
-type Status = "loading" | "ready" | "forbidden" | "error";
+type Status = "loading" | "ready" | "forbidden" | "notFound" | "error";
 
 export function useUnitDetail(id: string) {
   const q = useApiQuery<UnitDetail>(`/units/${id}`);
-  // 404 também vira "sem permissão" (a unidade fora do alcance não se distingue de uma que não existe).
-  const status: Status = q.status === "ready" ? "ready" : q.status === "forbidden" || q.status === "notFound" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
+  // O servidor distingue: 403 na unidade fora do alcance, 404 na que não existe na organização.
+  const status: Status = q.status === "idle" ? "loading" : q.status;
   const apply = async (request: Promise<UnitDetail>) => {
     const detail = await request;
     q.setData(() => detail);
