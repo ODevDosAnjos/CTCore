@@ -17,9 +17,9 @@ Todos a partir da raiz do repositório.
 | Testes rápidos (`*Test`, sem Docker) | `./backend/mvnw -f backend/pom.xml test` |
 | Tudo: testes rápidos e de integração | `./backend/mvnw -f backend/pom.xml verify` |
 | Cobertura (JaCoCo): relatório em `backend/target/site/jacoco/index.html`; o `verify` falha abaixo de 80% de linhas, ou de 100% nos pacotes `billing`, `payment`, `subscription`, `deactivation` e `isolation` | `./backend/mvnw -f backend/pom.xml verify` |
-| Rodar com o perfil `local` | `docker compose -f infra/docker-compose.yml up -d --wait` e depois `./backend/mvnw -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=local` |
+| Rodar com o perfil `local` | `./backend/mvnw -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=local`, depois dos passos 1 e 2 de "Sistema inteiro" (README da raiz) |
 
-O perfil `local` desliga o redirecionamento para HTTPS, traz a chave de desenvolvimento das duas etapas e dispensa a conferência das variáveis; fora dele a aplicação exige HTTPS (confia em `X-Forwarded-Proto`). O endereço de quem acessa segue outra regra: README da raiz, "Endereço de quem acessa".
+O perfil `local` desliga o redirecionamento para HTTPS, traz a chave de desenvolvimento das duas etapas, entrega os e-mails na caixa falsa e dispensa a conferência das variáveis; fora dele a aplicação exige HTTPS (confia em `X-Forwarded-Proto`). O endereço de quem acessa segue outra regra: README da raiz, "Endereço de quem acessa".
 
 ## Variáveis de ambiente
 
@@ -39,6 +39,7 @@ Os padrões servem ao ambiente local de `../infra/` (valores de desenvolvimento,
 | `TRUSTED_PROXY_HOPS` | `0`; quantos proxies da hospedagem acrescentam endereço ao `X-Forwarded-For` (README da raiz) |
 | `FRONT_PROXY_SECRET` | vazio; segredo que o front manda para a API reconhecer que a chamada passou por ele (README da raiz) |
 | `TWO_FACTOR_ENCRYPTION_KEY` | sem padrão; só o perfil `local` traz uma chave fixa de desenvolvimento |
+| `MAILBOX_URL` | só no perfil `local`: `http://localhost:${MAILPIT_WEB_PORT:8025}`, a caixa de e-mail falsa; vazia, os e-mails ficam só na memória. Só aceita `localhost`, `127.0.0.1` ou `[::1]`; fora do perfil `local` é ignorada |
 | `PLATFORM_SUGGESTIONS_EMAIL` | `sugestoes@ctcore.example`; caixa da equipe da plataforma que recebe as sugestões da gestão (issue 797) |
 | `PLATFORM_OWNER_EMAIL` | vazio; sem Dono ativo, na subida a conta deste e-mail vira o primeiro Dono da plataforma (RN-PNL-11). A senha é definida em "Esqueci minha senha", que em produção depende do e-mail real (#176) |
 
@@ -169,7 +170,7 @@ Cada conexão externa é uma interface em `br.com.ctcore.integration`; nenhuma r
 | Porta | Simulada | Desligada (`isEnabled()` falso) |
 | --- | --- | --- |
 | `PaymentGateway` | cobrança em memória, idempotente | operações lançam `IllegalStateException`: consulte `isEnabled()` antes |
-| `EmailSender`, `SmsSender`, `PushSender` | grava na Caixa de saída, devolve `SENT` | devolve `NOT_SENT`, nada é gravado |
+| `EmailSender`, `SmsSender`, `PushSender` | grava na Caixa de saída, devolve `SENT`; no perfil `local`, o e-mail vai também para a caixa falsa (`LocalMailboxEmailSender`) e, com ela parada, espera na fila | devolve `NOT_SENT`, nada é gravado |
 | `ChallengeVerifier` | sempre aprova | aprova |
 | `MapLocator` | coordenadas fixas para alguns CEPs, vazio para os demais | vazio |
 | `UsageMetrics` | não envia nada | não faz nada |
@@ -186,7 +187,7 @@ Cada conexão externa é uma interface em `br.com.ctcore.integration`; nenhuma r
 
 ## Imagem Docker
 
-`docker build -f backend/Dockerfile -t ctcore-backend .`, na raiz do repositório (Dockerfile multi-stage, jar sem testes, JRE 21, usuário sem privilégio). Sobe só com variáveis de ambiente: `docker run --rm -e SPRING_PROFILES_ACTIVE=local -e DB_HOST=host.docker.internal -p 8080:8080 -p 8081:8081 ctcore-backend` com o PostgreSQL do compose no ar. A API fica em `8080`; `/actuator/health` e `/actuator/health/readiness` ficam na porta de gestão `8081` (D8), que não deve ser publicada para a internet. O CI constrói esta imagem quando a etapa `backend` roda. Publicação: README da raiz.
+`docker build -f backend/Dockerfile -t ctcore-backend .`, na raiz do repositório (Dockerfile multi-stage, jar sem testes, JRE 21, usuário sem privilégio). Sobe só com variáveis de ambiente; o comando está no README da raiz, "Imagens e Publicação", e o papel do banco vem antes. A API fica em `8080`; `/actuator/health` e `/actuator/health/readiness` ficam na porta de gestão `8081` (D8), que não deve ser publicada para a internet. O CI constrói esta imagem quando a etapa `backend` roda. Publicação: README da raiz.
 
 ### Chave das duas etapas
 

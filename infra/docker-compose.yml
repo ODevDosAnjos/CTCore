@@ -20,7 +20,8 @@ services:
 
   storage:
     image: chrislusf/seaweedfs:3.80
-    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -ip.bind=0.0.0.0
+    # #1201: volumes de 32 MB, porque ele reserva 7 por bucket (com o padrão, 7 GB no primeiro arquivo). volume.max=0: tantos quantos couberem no disco.
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=32 -volume.max=0
     ports:
       - "127.0.0.1:${STORAGE_PORT:-8333}:8333"
     volumes:

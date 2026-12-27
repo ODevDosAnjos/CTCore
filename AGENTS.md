@@ -163,6 +163,7 @@ O repositório fica público durante o desenvolvimento, para o CI rodar sem limi
 ## Limitações aceitas
 
 - Desafio invisível (Turnstile, #20): o script é carregado direto no front, só quando existe `VITE_*` com a chave; sem chave nada é carregado. O nome do fornecedor só aparece em `Turnstile.tsx` e na configuração. Troca por porta ou adaptador na conexão real (#179).
+- E-mail simulado (#1201): no perfil `local` chega na caixa falsa (`http://localhost:8025`); no staging ninguém vê o texto, e nova senha, convite da equipe, troca de e-mail e confirmação do cadastro só se provam no local. Não criar tela nem rota que mostre esses links.
 - **Staging publica cada merge na `dev`**, sozinho: front na Vercel (`stg.ctcore.com.br`), API no Render (plano gratuito, que dorme sem uso e leva minutos para subir) e banco no Supabase (README, "Ambientes"). O agente não mexe na hospedagem nem depende do staging para provar nada: a prova é local e no CI. Produção ainda não existe; é ligada na #192, a partir da `main`, pelo dono.
 
 ## Issues
