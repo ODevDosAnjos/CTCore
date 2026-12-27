@@ -143,20 +143,28 @@ class PortalRequestApplyIT extends PortalRequestBase {
 
     /** Modalidade `kind` oferecida na unidade, com turma e plano ativos; unidade com vencimento no dia 5. */
     private UUID[] offer(Tenant t, int kind) {
+        return offer(t, t.unitId(), kind);
+    }
+
+    private UUID[] offer(Tenant t, UUID unit, int kind) {
         var db = adminJdbc();
         UUID modality = EnrollmentFixtures.modality(db, t.orgId(), kind);
-        UUID klass = EnrollmentFixtures.klass(db, t.orgId(), t.unitId(), modality, EnrollmentFixtures.teacher(db, t.orgId(), null));
+        UUID klass = EnrollmentFixtures.klass(db, t.orgId(), unit, modality, EnrollmentFixtures.teacher(db, t.orgId(), null));
         UUID plan = UUID.randomUUID();
         db.update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 20000, 'ACTIVE')",
-                plan, t.orgId(), t.unitId(), modality, EnrollmentFixtures.planAgeRange(db, t.orgId(), plan), "Plano " + plan, Modalities.normalize("Plano " + plan));
-        db.update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), t.unitId());
-        db.update("update unit_settings set due_day = 5 where unit_id = ?", t.unitId());
+                plan, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(db, t.orgId(), plan), "Plano " + plan, Modalities.normalize("Plano " + plan));
+        db.update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), unit);
+        db.update("update unit_settings set due_day = 5 where unit_id = ?", unit);
         return new UUID[] {modality, klass, plan};
     }
 
     private String enrollment(Tenant t, UUID[] o, String requestId) {
-        return "{\"modalities\":[{\"unitId\":\"" + t.unitId() + "\",\"modalityId\":\"" + o[0] + "\",\"primaryClassId\":\"" + o[1] + "\",\"otherClassIds\":[],\"planId\":\"" + o[2] + "\"}],"
-                + "\"units\":[{\"unitId\":\"" + t.unitId() + "\",\"feeExempt\":false}]" + (requestId == null ? "" : ",\"portalRequestId\":\"" + requestId + "\"") + "}";
+        return enrollment(t.unitId(), o, requestId);
+    }
+
+    private String enrollment(UUID unit, UUID[] o, String requestId) {
+        return "{\"modalities\":[{\"unitId\":\"" + unit + "\",\"modalityId\":\"" + o[0] + "\",\"primaryClassId\":\"" + o[1] + "\",\"otherClassIds\":[],\"planId\":\"" + o[2] + "\"}],"
+                + "\"units\":[{\"unitId\":\"" + unit + "\",\"feeExempt\":false}]" + (requestId == null ? "" : ",\"portalRequestId\":\"" + requestId + "\"") + "}";
     }
 
     @Test
@@ -187,5 +195,27 @@ class PortalRequestApplyIT extends PortalRequestBase {
         assertThat(adminJdbc().queryForObject("select count(*) from charge where student_id = ?", Integer.class, s)).isGreaterThan(0);
         assertThat(auditsOf("portal_request.approved", id)).isEqualTo(1);
         assertThat(mails(acc)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#1179 CA3: o Administrador da unidade de destino aprova o pedido de aluno que treina só em outra unidade; o da unidade de origem, não")
+    void targetUnitApproves() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno-" + UUID.randomUUID() + "@portal.example");
+        UUID s = student(t, "Aluno Um", "1990-01-01", acc);
+        setup(t, s, 0);
+        accepted(t, s, acc);
+        UUID unitB = secondUnit(t);
+        UUID[] wanted = offer(t, unitB, 1);
+        String id = body(request(portal(t, acc, Role.STUDENT), s, "{\"kind\":\"NEW_MODALITY\",\"targetUnitId\":\"" + unitB + "\",\"targetModalityId\":\"" + wanted[0] + "\"}")).get("id").asText();
+        String conclusion = enrollment(unitB, wanted, id);
+
+        assertThat(conclude(manager(t, Role.ADMINISTRATOR, t.unitId()), s, conclusion).getStatus()).isEqualTo(403);
+        assertThat(status(id)).isEqualTo("OPEN");
+
+        var ok = conclude(manager(t, Role.ADMINISTRATOR, unitB), s, conclusion);
+        assertThat(ok.getStatus()).as(ok.getContentAsString()).isEqualTo(201);
+        assertThat(status(id)).isEqualTo("APPROVED");
+        assertThat(adminJdbc().queryForObject("select count(*) from enrollment_modality where student_id = ? and unit_id = ?", Integer.class, s, unitB)).isEqualTo(1);
     }
 }

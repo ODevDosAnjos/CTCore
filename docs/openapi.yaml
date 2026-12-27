@@ -4642,7 +4642,8 @@ paths:
       summary: Matricula o aluno em uma ou mais modalidades (RN-MAT-01, 02, 03, 04, 19). Coordenador e Administrador.
       description: |
         Cria a matrícula se o aluno não tem, acrescenta modalidades se tem, ou reabre a mesma matrícula do ex-aluno (todas as modalidades
-        encerradas; `reopenedAt` passa a valer). Tudo ou nada. Cada modalidade exige unidade ativa e no alcance de quem chama (403 fora dele),
+        encerradas; `reopenedAt` passa a valer). Tudo ou nada. O alcance é o da unidade de cada modalidade do pedido, não o do aluno, que pode ser de
+        qualquer unidade da organização (RN-ALU-06); a unidade é conferida antes de qualquer resposta que dependa do aluno. Cada modalidade exige unidade ativa e no alcance de quem chama (403 fora dele),
         modalidade ativa e oferecida pela unidade, turma principal ativa da unidade e da modalidade, `otherClassIds` opcional (turmas ativas da
         mesma unidade e modalidade, diferentes da principal) e plano ativo da unidade e da modalidade. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. O vencimento é o dia da unidade (RN-COB-01):
         `dueDay` enviado é ignorado. Até 10 modalidades ativas (422 em `modalities`); a mesma
@@ -4790,7 +4791,7 @@ paths:
         Calcula o resumo sem gravar nada (nenhuma matrícula, benefício, início de matrícula nem auditoria). Por modalidade: valor do plano, desconto do
         benefício e mensalidade. Por unidade: dia de vencimento (o da unidade, RN-COB-01), data da primeira cobrança (hoje no fuso da unidade, com 5 dias de tolerância), taxa de
         matrícula (0 se a unidade não cobra, se o aluno já teve modalidade ali sem ser retorno, ou se isentada), total da primeira cobrança e data
-        da segunda cobrança (RN-MAT-22: o primeiro vencimento no dia da unidade a pelo menos 15 dias da matrícula; `secondDueOn` enviado é ignorado). Exige `STUDENT_MANAGE` em cada unidade (403); aluno, unidade, turma ou plano de outra
+        da segunda cobrança (RN-MAT-22: o primeiro vencimento da unidade depois do mês da matrícula e a pelo menos 15 dias dela; `secondDueOn` enviado é ignorado) e o valor dela (`secondChargeCents`; 0 quando aquele mês não gera mensalidade, RN-COB-04). Exige `STUDENT_MANAGE` em cada unidade do pedido (403), conferido antes de qualquer resposta que dependa do aluno; o aluno pode ser de qualquer unidade da organização (RN-ALU-06) e a prévia só traz valores, taxa e débito das unidades do pedido. Aluno, unidade, turma ou plano de outra
         organização, 404. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4817,7 +4818,7 @@ paths:
         da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). `overCapacity` é verdadeiro quando a turma tem capacidade e os alunos ativos
         mais esta matrícula passam dela; aluno já ativo na turma não conta de novo. A capacidade só avisa; a faixa etária fora impede a matrícula e a troca de
         turma (RN-MAT-23: a conclusão, a prévia, a adição, a troca e a transferência respondem 422). Exige `STUDENT_MANAGE` na
-        unidade da turma (403); aluno ou turma de outra organização, 404; `classId` ausente ou inválido, 400.
+        unidade da turma (403), conferido antes do aluno, que pode ser de qualquer unidade da organização (RN-ALU-06); aluno ou turma de outra organização, 404; `classId` ausente ou inválido, 400.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4834,7 +4835,7 @@ paths:
     post:
       summary: Conclui a nova matrícula (RF-MAT-01, RN-MAT-04, 08, 09, 12). Coordenador e Administrador.
       description: |
-        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`, inclusive a faixa etária da turma, RN-MAT-23), o benefício de cada modalidade que trouxer `benefit`
+        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`, inclusive o alcance pela unidade do pedido, RN-ALU-06, e a faixa etária da turma, RN-MAT-23), o benefício de cada modalidade que trouxer `benefit`
         (mesmas regras de `POST /benefits`), a graduação de origem (`origin`, só em modalidade com graduação ligada; com a exigência de comprovante
         ligada, `origin.proofKey` é obrigatório, 422; nível de outra modalidade, grau acima do máximo ou data futura, 422), e por unidade a taxa
         a cobrar ou a isenção com motivo e a data da segunda cobrança (`enrollment_start`, para a Sprint 08; nenhuma cobrança nasce aqui). Ao concluir
@@ -4870,7 +4871,7 @@ paths:
       description: |
         Campo `file` com JPG, PNG, WebP ou PDF de até 5 MB, conferido pelo conteúdo (422 no campo `file`). Guarda o arquivo na pasta da organização
         com nome gerado no servidor e devolve `proofKey`, que a conclusão referencia; a conclusão só aceita chave do mesmo aluno e da mesma organização.
-        Aluno fora do alcance ou de outra organização, 404. Grava `student.origin_proof_uploaded`, sem a chave.
+        O aluno pode ser de qualquer unidade da organização (RN-ALU-06). Aluno de outra organização, 404. Grava `student.origin_proof_uploaded`, sem a chave.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -10717,7 +10718,7 @@ components:
         monthlyCents: { type: integer, format: int64 }
     EnrollmentPreviewUnit:
       type: object
-      required: [unitId, unitName, dueDay, firstDueOn, toleranceDays, feeCents, feeExempt, feeExemptReason, feeExemptReasonText, firstChargeCents, secondDueOn]
+      required: [unitId, unitName, dueDay, firstDueOn, toleranceDays, feeCents, feeExempt, feeExemptReason, feeExemptReasonText, firstChargeCents, secondDueOn, secondChargeCents]
       properties:
         unitId: { type: string, format: uuid }
         unitName: { type: string }
@@ -10729,7 +10730,8 @@ components:
         feeExemptReason: { type: string, nullable: true }
         feeExemptReasonText: { type: string, nullable: true }
         firstChargeCents: { type: integer, format: int64 }
-        secondDueOn: { type: string, format: date, description: 'RN-MAT-22: calculada; a matrícula não escolhe.' }
+        secondDueOn: { type: string, format: date, description: 'RN-MAT-22: o primeiro vencimento da unidade depois do mês da matrícula e a pelo menos 15 dias dela; a matrícula não escolhe.' }
+        secondChargeCents: { type: integer, format: int64, minimum: 0, description: 'Soma das mensalidades da unidade no dia 1º do mês de `secondDueOn`, com o benefício ainda válido nesse dia; 0 quando esse mês não gera mensalidade (RN-COB-04) e não há segunda cobrança a anunciar.' }
     ClassWarnings:
       type: object
       required: [studentAge, ageRange, ageOutOfRange, capacity, activeStudents, overCapacity]

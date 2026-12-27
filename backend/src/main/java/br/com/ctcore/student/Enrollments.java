@@ -124,11 +124,28 @@ public class Enrollments {
     /** O que {@link #addLocked} gravou: as linhas de modalidade na ordem do pedido e se a matrícula é nova ou reaberta. */
     record Added(UUID enrollmentId, boolean created, boolean reopened, List<UUID> rowIds) {}
 
-    /** Dentro de uma transação da organização: trava o aluno (o limite de 10 e a matrícula única valem sob concorrência) e grava as modalidades. */
+    /**
+     * RN-ALU-06: na matrícula o alcance é o das unidades do pedido, não o do aluno. Vem antes de qualquer resposta que dependa do aluno, para ninguém
+     * descobrir nada dele citando a unidade de outro. Unidade de outra organização não existe para quem chama (404).
+     */
+    void requireUnits(AccountPrincipal who, List<ModalityInput> inputs) {
+        for (ModalityInput m : inputs) {
+            jdbc.sql("select id from unit where organization_id = :org and id = :id").param("org", who.organizationId()).param("id", m.unitId()).query(UUID.class)
+                    .optional().orElseThrow(Enrollments::missing);
+            if (permissions.grant(who, Permission.STUDENT_MANAGE, m.unitId()) == Access.NONE) {
+                throw new org.springframework.security.access.AccessDeniedException("Permission denied");
+            }
+        }
+    }
+
+    /**
+     * Dentro de uma transação da organização: trava o aluno (o limite de 10 e a matrícula única valem sob concorrência) e grava as modalidades. O alcance é
+     * conferido antes, pelas unidades do pedido.
+     */
     Added addLocked(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, String ip) {
+        requireUnits(who, inputs);
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", who.organizationId()).param("id", studentId)
                 .query(UUID.class).optional().orElseThrow(Enrollments::missing);
-        students.detail(who, studentId);
         students.requireNotAnonymized(who.organizationId(), studentId);
         return doAdd(who, studentId, inputs, ip);
     }
@@ -151,12 +168,7 @@ public class Enrollments {
 
         List<Resolved> resolved = new ArrayList<>();
         LocalDate birth = birthDate(org, studentId);
-        for (ModalityInput m : inputs) {
-            if (permissions.grant(who, Permission.STUDENT_MANAGE, m.unitId()) == Access.NONE) {
-                throw new org.springframework.security.access.AccessDeniedException("Permission denied");
-            }
-            resolved.add(validate(org, m, birth));
-        }
+        for (ModalityInput m : inputs) resolved.add(validate(org, m, birth));
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         boolean reopened = false;

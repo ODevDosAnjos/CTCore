@@ -68,8 +68,8 @@ public class OriginProof {
     public Stored store(AccountPrincipal who, UUID studentId, byte[] content, String ip) {
         students.requireAccess(who);
         FileKind kind = kind(content);
-        // Sem alcance ou fora da organização: 404 antes de gravar o arquivo.
-        UUID unit = transactions.execute(() -> students.detail(who, studentId).registeredUnitId());
+        // Fora da organização: 404 antes de gravar o arquivo. O aluno pode ser de outra unidade (RN-ALU-06): a rota só devolve a chave.
+        UUID unit = transactions.execute(() -> students.inOrganization(who.organizationId(), studentId).registeredUnitId());
         String key = PREFIX + studentId + "-" + UUID.randomUUID() + "." + kind.extension();
         storage.put(key, content, kind.contentType());
         transactions.execute(() -> {
