@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  */
 @Import(PortalClock.class)
 class AdultPortalAccountIT extends OrganizationBase {
-    private static final String PASSWORD = "Senha-Forte-123", BIRTH = "1990-01-01";
+    private static final String PASSWORD = "Abcdefg1", BIRTH = "1990-01-01";
 
     @Autowired ObjectMapper json;
     @Autowired RetentionAccessJob retention;

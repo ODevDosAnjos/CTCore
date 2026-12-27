@@ -8,12 +8,11 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
-import br.com.ctcore.identity.InviteRules.Inviter;
-import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.identity.LinkService;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.payable.TeacherPay;
+import br.com.ctcore.staff.StaffUsers;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.trainingclass.TrainingClassWrite;
 import java.util.HashSet;
@@ -28,13 +27,22 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
- * RF-PRO-04 / RN-PRO-05: inativar o professor. Muda a situação, encerra o vínculo de Professor (e as sessões que dependiam dele); a
- * conta e o {@code account_id} do cadastro ficam (D2). O Coordenador inativa qualquer um; o Administrador só quem tem todas as
- * unidades entre as dele (D3).
+ * RF-PRO-04 / RN-PRO-05: inativar o professor. Muda a situação e encerra os acessos de equipe dele na organização, o de Professor e o de
+ * Administrador (e as sessões que dependiam deles); o de Coordenador, com a administração que ele se deu, e os de portal ficam, como a conta e o
+ * {@code account_id} do cadastro (D2). O Coordenador inativa qualquer um; o Administrador só quem tem todas as unidades entre as dele (D3) e não
+ * faz gestão (RN-ACE-27).
  */
 @Service
 public class TeacherDeactivation {
-    public record Preview(List<Teachers.DeactivationClass> headClasses, List<Teachers.AssistantClass> assistantClasses, boolean canDeactivate) {}
+    /**
+     * {@code managementUnits}: onde ele deixa de administrar; {@code managementName}: de quem é esse acesso, só quando a pessoa foi achada pelo
+     * e-mail do cadastro, que pode ser de duas; {@code coordinator}: continua Coordenador. O Administrador recebe os três de unidade e nome vazios.
+     */
+    public record Preview(List<Teachers.DeactivationClass> headClasses, List<Teachers.AssistantClass> assistantClasses, boolean canDeactivate, Blocked blockedBy,
+            List<Teachers.UnitRef> managementUnits, String managementName, List<Teachers.UnitRef> unitsWithoutAdministrator, boolean coordinator) {}
+
+    /** Por que não dá para inativar; nulo quando dá. */
+    public enum Blocked { INACTIVE, OUT_OF_REACH, MANAGEMENT, LAST_ADMINISTRATOR }
 
     /** RN-PRO-05: novo titular de uma turma do professor inativado. */
     public record Replacement(UUID classId, UUID teacherId) {}
@@ -46,13 +54,14 @@ public class TeacherDeactivation {
     private final OrganizationTransactions transactions;
     private final Teachers teachers;
     private final LinkService links;
-    private final InviteService invites;
+    private final TeacherAccess access;
+    private final StaffUsers staff;
     private final AuditService audit;
     private final TeacherPay pay;
     private final FutureLessons future;
 
     public TeacherDeactivation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, LinkService links,
-            InviteService invites, AuditService audit, TrainingClassWrite classWrite, TeacherPay pay, FutureLessons future) {
+            TeacherAccess access, StaffUsers staff, AuditService audit, TrainingClassWrite classWrite, TeacherPay pay, FutureLessons future) {
         this.future = future;
         this.pay = pay;
         this.classWrite = classWrite;
@@ -60,7 +69,8 @@ public class TeacherDeactivation {
         this.transactions = transactions;
         this.teachers = teachers;
         this.links = links;
-        this.invites = invites;
+        this.access = access;
+        this.staff = staff;
         this.audit = audit;
     }
 
@@ -68,19 +78,31 @@ public class TeacherDeactivation {
         return new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name());
     }
 
-    /** Coordenador alcança todos; Administrador só se todas as unidades do professor (ativas ou não) forem dele. */
-    private boolean inReach(AccountPrincipal who, UUID id) {
-        if (who.role() != Role.ADMINISTRATOR) return true;
-        Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-        return reach.containsAll(jdbc.sql("select unit_id from teacher_unit where organization_id = :org and teacher_id = :id")
-                .param("org", who.organizationId()).param("id", id).query(UUID.class).list());
+    /** O que a inativação encerra ({@code ending}; {@code admin} é o de Administrador entre eles, ou nulo) e o que a impede. */
+    private record Plan(List<TeacherAccess.Open> ending, TeacherAccess.Open admin, Set<UUID> withoutAdministrator, boolean coordinator, Blocked blockedBy) {}
+
+    private Plan plan(AccountPrincipal who, Teachers.Basic t) {
+        List<TeacherAccess.Open> open = access.open(who, t);
+        boolean coordinator = open.stream().anyMatch(l -> l.role() == Role.COORDINATOR);
+        List<TeacherAccess.Open> ending = open.stream().filter(l -> l.role() == Role.TEACHER || l.role() == Role.ADMINISTRATOR && !coordinator).toList();
+        TeacherAccess.Open admin = ending.stream().filter(l -> l.role() == Role.ADMINISTRATOR).findFirst().orElse(null);
+        Set<UUID> without = admin == null || admin.pending() ? Set.of() : staff.leftWithoutAdministrator(who, admin.id(), admin.units());
+        Blocked blocked = t.status().equals("INACTIVE") ? Blocked.INACTIVE
+                : !teachers.inReach(who, t.id()) ? Blocked.OUT_OF_REACH
+                : admin != null && who.role() == Role.ADMINISTRATOR ? Blocked.MANAGEMENT
+                : without.isEmpty() ? null : Blocked.LAST_ADMINISTRATOR;
+        return new Plan(ending, admin, without, coordinator, blocked);
     }
 
     public Preview preview(AccountPrincipal who, UUID id) {
         teachers.requireAccess(who);
         return transactions.execute(() -> {
             Teachers.Basic t = teachers.find(who, id);
-            return new Preview(teachers.headClasses(id), teachers.assistantClasses(id), t.status().equals("ACTIVE") && inReach(who, id));
+            Plan p = plan(who, t);
+            boolean shows = p.admin() != null && who.role() == Role.COORDINATOR && p.blockedBy() != Blocked.INACTIVE;
+            return new Preview(teachers.headClasses(id), teachers.assistantClasses(id), p.blockedBy() == null, p.blockedBy(),
+                    shows ? teachers.unitRefs(p.admin().units()) : List.of(), shows && t.accountId() == null ? p.admin().accountName() : null,
+                    shows ? teachers.unitRefs(p.withoutAdministrator()) : List.of(), p.coordinator());
         });
     }
 
@@ -88,14 +110,15 @@ public class TeacherDeactivation {
         teachers.requireAccess(who);
         Reasons.Clean reason = Reasons.validate(Reasons.Context.DEACTIVATE_TEACHER, request == null ? null : request.reason(), request == null ? null : request.reasonText());
         List<Replacement> replacements = request.replacements() == null ? List.of() : request.replacements();
-        Inviter inviter = new Inviter(who.accountId(), who.role(), who.units());
         // O fim das sessões audita em outras organizações e por isso roda depois do commit desta.
         record Result(Teachers.Detail detail, LinkService.Before ended) {}
         Result r = transactions.execute(() -> {
             jdbc.sql("select id from organization where id = :org for update").param("org", who.organizationId()).query(UUID.class).single();
             Teachers.Basic t = teachers.find(who, id);
-            if (!inReach(who, id)) throw new AccessDeniedException("Units out of reach");
-            if (t.status().equals("INACTIVE")) throw new ApiStatusException(ErrorCode.CONFLICT);
+            Plan p = plan(who, t);
+            if (p.blockedBy() == Blocked.INACTIVE) throw new ApiStatusException(ErrorCode.CONFLICT);
+            if (p.blockedBy() == Blocked.LAST_ADMINISTRATOR) staff.requireOtherAdministrators(who, p.admin().id(), p.admin().units());
+            if (p.blockedBy() != null) throw new AccessDeniedException("Units out of reach or management to end");
             // Tudo é validado e gravado na mesma transação: um erro de campo desfaz até a troca de titular já feita.
             List<Teachers.DeactivationClass> heads = teachers.headClasses(id);
             List<Teachers.AssistantClass> assistants = teachers.assistantClasses(id);
@@ -109,13 +132,7 @@ public class TeacherDeactivation {
             }
             jdbc.sql("delete from training_class_assistant where organization_id = :org and teacher_id = :id and class_id in (select id from training_class where status = 'ACTIVE')")
                     .param("org", who.organizationId()).param("id", id).update();
-            LinkService.Before ended = null;
-            if (t.accountId() != null && !t.access().equals("NONE") && !t.access().equals("ENDED")) {
-                UUID link = jdbc.sql("select id from account_link where organization_id = :org and account_id = :a and role = 'TEACHER'")
-                        .param("org", who.organizationId()).param("a", t.accountId()).query(UUID.class).single();
-                if (t.access().equals("PENDING")) invites.cancelTeacher(inviter, who.organizationId(), link);
-                else ended = links.endInScope(actor(who), who.organizationId(), link);
-            }
+            LinkService.Before ended = access.end(who, p.ending());
             pay.stop(who, id, ip);
             jdbc.sql("update teacher set status = 'INACTIVE' where id = :id").param("id", id).update();
             int withoutTeacher = future.teacherLeft(who.organizationId(), id);
@@ -124,7 +141,8 @@ public class TeacherDeactivation {
                             "lessonsWithoutTeacher", withoutTeacher,
                             "replacedClassIds", replaced.stream().map(UUID::toString).toList(),
                             "assistantClassIds", assistants.stream().map(a -> a.id().toString()).toList(),
-                            "accessEnded", !t.access().equals("NONE") && !t.access().equals("ENDED")), reason, ip));
+                            "accessEnded", p.ending().stream().anyMatch(l -> l.role() == Role.TEACHER),
+                            "managementEnded", p.admin() == null ? List.of() : p.admin().units().stream().map(UUID::toString).sorted().toList()), reason, ip));
             return new Result(teachers.detail(who, id), ended);
         });
         if (r.ended() != null) links.sessionsAfter(actor(who), r.ended());

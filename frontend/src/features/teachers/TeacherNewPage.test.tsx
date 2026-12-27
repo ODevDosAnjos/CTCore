@@ -209,6 +209,38 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     expect(sent.map((c) => c.url)).toEqual(["/teachers"]);
   });
 
+  it.each(["ALREADY_LINKED", "FORBIDDEN"])("issue 1184: convite que não tem como sair (%s) deixa corrigir o e-mail no mesmo cadastro", async (code) => {
+    const user = userEvent.setup();
+    setup();
+    let calls = 0;
+    server.use(
+      http.post("/api/v1/teachers/n1/access", () => {
+        calls += 1;
+        return calls === 1 ? HttpResponse.json({ code }, { status: 409 }) : HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa", access: "PENDING" }));
+      }),
+      http.put("/api/v1/teachers/n1", async ({ request }) => {
+        sent.push({ method: "PUT", url: "/teachers/n1", body: await request.json() });
+        return HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa" }));
+      }),
+    );
+    const dialog = await openNew();
+    await fillNew(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
+    expect(await within(dialog).findByText("O cadastro foi salvo, mas o convite não foi enviado.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Tentar de Novo" })).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Corrigir o E-mail" }));
+    const field = within(dialog).getByLabelText("E-mail *");
+    expect(field).toBeEnabled();
+    expect(field).toHaveFocus();
+    await user.clear(field);
+    await user.type(field, "certo@alfa.test");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
+    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
+    expect(sent.map((c) => `${c.method} ${c.url}`)).toEqual(["POST /teachers", "PUT /teachers/n1"]);
+    expect(sent[1]).toMatchObject({ body: { email: "certo@alfa.test" } });
+    expect(calls).toBe(2);
+  });
+
   it("convite que falha (409): o cadastro fica salvo e Tentar de novo repete só o convite", async () => {
     const user = userEvent.setup();
     setup();
