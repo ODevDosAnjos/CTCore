@@ -1,7 +1,7 @@
 # 1182 — Agenda: as aulas futuras acompanham a turma
 
 Origem: issue #1182 (épico #1170, chave C1; achados SPEC-01, ACA-02, ACA-03, ACA-04 e ACA-08). Branch `item/1182-aulas-acompanham-turma`, sobre `origin/epico/1170-correcoes`.
-Tempos: especificar não medido · construir 33, com a espera da fila de testes · verificar 14 (regressão 14) · entregar não feito nesta fase
+Tempos: especificar não medido · construir 33, com a espera da fila de testes · verificar 14 (regressão 14) · entregar 3
 
 > **Muda o visível:** aula que ainda não começou e ficou sem professor mostra "Professor a Definir" na Agenda, no painel da aula, no Início do Administrador, no painel da turma e no portal (Início e Agenda). Ver "O que muda para quem usa", no fim de "Decisões".
 
@@ -363,3 +363,10 @@ Rotas e telas: segue o padrão de rotas e telas (nenhuma rota nova; `test:estrut
 - O e2e não tem caso de "Professor a Definir"; a prova das telas é do Vitest e a do servidor, dos ITs.
 - A suíte inteira do back-end, do front, do e2e e do visual fica para o CI.
 
+
+## Verificação
+
+### Rodada 1 — OK
+
+- Leitura do diff do servidor e da V140: só aulas que ainda não começaram, no fuso da unidade, são tocadas; a ordem das travas (organização, turma, aula) é a mesma em todos os caminhos; nenhuma tabela referencia `lesson`; a chave de `training_class_schedule` já garante um horário por dia, então "uma aula por dia" não perde nenhuma; o `force` da RLS volta nas cinco tabelas.
+- Prova aceita: a rodada feita depois de trazer a branch do épico, com e2e e visual das telas do item.
