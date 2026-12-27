@@ -26,4 +26,12 @@ class AnnouncementTextTest {
         assertThat(AnnouncementText.validate(body)).isEqualTo(body);
         assertThat(AnnouncementText.plain(body)).isEqualTo("Atenção <b> & mais\n- item 1\n- item 2\nVeja o site (https://exemplo.test/a?b=1&c=2).");
     }
+
+    @Test
+    @DisplayName("Issue 1188: o resumo é a forma simples em uma linha, cortada em 100 caracteres depois de tirar os sinais, sem partir um emoji")
+    void summary() {
+        assertThat(AnnouncementText.summary("  **Atenção**\n\n- item [o site](https://exemplo.test/x)  ")).isEqualTo("Atenção - item o site (https://exemplo.test/x)");
+        assertThat(AnnouncementText.summary("**" + "x".repeat(99) + "**yz")).isEqualTo("x".repeat(99) + "y");
+        assertThat(AnnouncementText.summary("x".repeat(99) + "🥋🥋")).isEqualTo("x".repeat(99) + "🥋");
+    }
 }

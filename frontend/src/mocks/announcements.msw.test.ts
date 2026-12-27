@@ -81,8 +81,14 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
   it("o Administrador não vê o de todas as unidades; o Professor vê o que enviou e o da turma dele", async () => {
     await login("varios@exemplo.com", ADMIN_LINK);
     expect(await titles()).toEqual(["Professor substituto", "Novo horário a partir de novembro", "Aula de sexta cancelada"]);
+    const management = (await (await send("GET", "/announcements")).json()).items;
+    expect(management.every((i: { body: null }) => i.body === null)).toBe(true);
     await login("varios@exemplo.com", TEACHER_LINK);
-    expect(await titles()).toEqual(["Professor substituto", "Aula de sexta cancelada"]);
+    // Issue 1188 (RN-COM-01): o agendado ("Professor substituto") só aparece depois de enviado; o enviado vem com o texto, sem os sinais.
+    expect(await titles()).toEqual(["Aula de sexta cancelada"]);
+    const [sent] = (await (await send("GET", "/announcements")).json()).items;
+    expect(sent.body).toBe("Atenção: não haverá aula na sexta.\n- O treino volta na segunda\n- Veja o calendário (https://exemplo.test/calendario)");
+    expect(openapi.components.schemas.AnnouncementItem.properties.body.nullable).toBe(true);
   });
 
   it("cancela o agendado (204), o enviado dá 409, repetir dá 404; o Professor não cancela (403, issue 904)", async () => {
