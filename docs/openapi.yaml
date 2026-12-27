@@ -6883,7 +6883,7 @@ components:
         discountCents: { type: integer, format: int64 }
         totalCents: { type: integer, format: int64 }
         status: { type: string, enum: [OPEN, PAID, REFUNDED] }
-        paidAt: { type: string, format: date-time, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true, description: 'A data que o provedor informa (RN-PAG-10).' }
         paymentMethod: { type: string, nullable: true }
         boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true, description: 'RN-PAG-07: boleto gerado e a vencer da fatura em aberto.' }
     SubscriptionPaymentStarted:

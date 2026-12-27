@@ -52,7 +52,7 @@ class AdminSeatActiveUnitMigrationIT extends PostgresIT {
         jdbc.execute("drop schema if exists v137_check cascade");
         var config = Flyway.configure().initSql(SIDE_SCHEMA).dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v137_check").createSchemas(true).locations("classpath:db/migration");
-        config.target("135").load().migrate();
+        config.target("136").load().migrate();
         // As funções da V93 fixam search_path = public; aqui elas têm de olhar o schema à parte.
         jdbc.execute("alter function v137_check.admin_seat_count(uuid) set search_path = v137_check, pg_temp");
         jdbc.execute("alter function v137_check.admin_seat_log_record() set search_path = v137_check, pg_temp");

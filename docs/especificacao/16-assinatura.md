@@ -47,7 +47,7 @@ O Coordenador é avisado antes de cada mudança de situação.
 - **RN-ASS-08.** Pagar a fatura devolve o acesso completo na hora, sem ação da equipe. Quem estava sem acesso recomeça o ciclo (RN-ASS-26).
 - **RN-ASS-09.** Só o Coordenador vê e paga faturas. Os Administradores veem uma faixa de aviso quando há atraso, somente leitura ou suspensão.
 - **RN-ASS-10.** Cancelamento vale até o fim do ciclo pago, sem devolução proporcional. Confirmação digitada e senha.
-- **RN-ASS-11.** Sem teste gratuito. Reembolso integral se pedido em até 7 dias do primeiro pagamento, uma vez por CNPJ ou CPF, informado só nos Termos de uso (não é argumento de venda). Conta o primeiro pagamento maior que zero; fatura de R$ 0,00 não abre prazo nem é estornável. O estorno é feito pela equipe no Mercado Pago e registrado no painel.
+- **RN-ASS-11.** Sem teste gratuito. Reembolso integral se pedido em até 7 dias do primeiro pagamento, uma vez por CNPJ ou CPF, informado só nos Termos de uso (não é argumento de venda). Conta o primeiro pagamento maior que zero, na data que o provedor informa (RN-PAG-10); fatura de R$ 0,00 não abre prazo nem é estornável. O estorno é feito pela equipe no Mercado Pago e registrado no painel.
 - **RN-ASS-12.** Conta nova nasce vazia. Nenhum dado é transferido de uma organização anterior.
 - **RN-ASS-13.** Cortesia adia a próxima fatura pelo número de dias concedido, com aviso 7 e 1 dia antes do fim.
 - **RN-ASS-14.** Reajuste de preço com aviso de 30 dias. Mudança dos Termos pede novo aceite do Coordenador no próximo login.

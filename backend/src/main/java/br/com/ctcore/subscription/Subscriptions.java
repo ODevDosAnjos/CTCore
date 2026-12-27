@@ -131,11 +131,11 @@ public class Subscriptions {
         });
     }
 
-    /** Cadastro (issue 148): quita a primeira fatura com a cobrança já aprovada e ativa a assinatura. */
-    public void payFirstInvoice(UUID org, UUID invoiceId, String method, String chargeId) {
+    /** Cadastro (issue 148): quita a primeira fatura com a cobrança já aprovada, na data do pagamento (RN-PAG-10), e ativa a assinatura. */
+    public void payFirstInvoice(UUID org, UUID invoiceId, String method, String chargeId, OffsetDateTime paidAt) {
         Scope.run(transactions, org, () -> {
-            jdbc.sql("update subscription_invoice set status = 'PAID', paid_at = :now, payment_method = :m, gateway_charge_id = :c where id = :i and organization_id = :o")
-                    .param("now", OffsetDateTime.now(clock)).param("m", method).param("c", chargeId).param("i", invoiceId).param("o", org).update();
+            jdbc.sql("update subscription_invoice set status = 'PAID', paid_at = :paid, payment_method = :m, gateway_charge_id = :c where id = :i and organization_id = :o")
+                    .param("paid", paidAt).param("m", method).param("c", chargeId).param("i", invoiceId).param("o", org).update();
             invoicePaid(org, invoiceId, method, SYSTEM, null);
             return null;
         });

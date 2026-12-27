@@ -1,7 +1,7 @@
 # 1190 — Assinatura: cobrança depois de cancelar, suspensão, estorno e vaga de unidade desativada
 
 Origem: issue #1190 (épico #1170, achados PLA-06, PLA-07, PLA-09, PLA-18 e ACA-12). Branch: `item/1190-assinatura-cobranca-suspensao-estorno-vaga`, a partir de `epico/1170-correcoes`.
-Tempos: especificar não registrado · construir 20 (etapas 1 a 3; falta a 4) · verificar — · entregar —
+Tempos: especificar não registrado · construir 20 nas etapas 1 a 3; a etapa 4 e o ajuste não foram cronometrados · verificar — · entregar —
 
 Tamanho: cabe num PR revisável. Quatro etapas, um commit cada (seção 5). As etapas 1 a 3 não dependem da #1173; a 4 (PLA-18) começa quando ela estiver na branch do épico.
 Telas que este item pode mudar: nenhuma. Só back-end, uma migração, especificação, texto do contrato e testes.
@@ -309,8 +309,8 @@ Em cada etapa: especificação, teste, ver falhar pelo motivo certo, corrigir. `
 - [x] T8: migração; `subscription/AdminSeatActiveUnitMigrationIT` no molde de `signup/SignupPaymentChecksMigrationIT` (esquema à parte, dono sem `BYPASSRLS`); casos em `SeatPeaksIT` e, pela rota, em `UnitDeactivationIT` — cobre CA16, CA17 — prova: `bash infra/scripts/numeracao.sh`; `IT=AdminSeatActiveUnitMigrationIT,SeatPeaksIT,UnitDeactivationIT,SubscriptionScreenIT,PlatformOrganizationsIT,PlatformOrganizationDetailIT,PlatformAlertsIT,SeedDataIT`.
 
 **Etapa 4 (PLA-18), com a #1173 já no épico**
-- [ ] T9: `git merge origin/epico/1170-correcoes`; conferir se `PaymentCharge.paidAt()` e a regra de limites entraram como descrito em 4.5.
-- [ ] T10: `paidBetween`, `InvoicePayments`, `SignupFirstInvoice`, `SignupActivation`, `payFirstInvoice`; casos em `SubscriptionBillingIT` (pagar com `onPage`, avançar o relógio, `pay.apply`) e `SignupCheckoutIT` — cobre CA18, CA19 — prova: `IT=SubscriptionBillingIT,SubscriptionLifecycleIT,InvoiceCheckoutIT,SignupCheckoutIT,SignupActivationIT,SignupFirstInvoiceIT,PaymentDateIT`.
+- [x] T9: `git merge origin/epico/1170-correcoes`; conferir se `PaymentCharge.paidAt()` e a regra de limites entraram como descrito em 4.5.
+- [x] T10: `paidBetween`, `InvoicePayments`, `SignupFirstInvoice`, `SignupActivation`, `payFirstInvoice`; casos em `SubscriptionBillingIT` (pagar com `onPage`, avançar o relógio, `pay.apply`) e `SignupCheckoutIT` — cobre CA18, CA19 — prova: `IT=SubscriptionBillingIT,SubscriptionLifecycleIT,InvoiceCheckoutIT,SignupCheckoutIT,SignupActivationIT,SignupFirstInvoiceIT,PaymentDateIT`.
 
 ## 6. Decisões
 
@@ -331,7 +331,7 @@ Aprovação (26/12/2026): D1 a D10 nas opções recomendadas. A D1 foi perguntad
 
 Comando dos testes de integração, numa chamada só: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=<Classes>" -Djacoco.skip=true`.
 
-Etapas 1 a 3 feitas; a 4 (T9 e T10, CA18 e CA19) espera a #1173.
+As quatro etapas estão feitas. A 4 (T9 e T10, CA18 e CA19) veio depois do merge da #1173.
 
 ### Prova das etapas 1 a 3
 
@@ -339,12 +339,21 @@ Etapas 1 a 3 feitas; a 4 (T9 e T10, CA18 e CA19) espera a #1173.
 - **Depois:** 260 testes de integração em 43 classes (as das tarefas T3, T5, T7 e T8, mais `PaymentCasesIT`, `DailyCatchUpIT`, `HomologationSeedIT`, `SignupActivationIT` e `OnboardingIT`) e 16 unitários (`OpenApiContractTest`, `ContractRoutesTest`, `SubscriptionSituationTest`, `SubscriptionGuardFilterTest`), sem falha.
 - **Proteções retiradas**, todas na mesma rodada, 8 falhas em 35: lendo a coluna `status` no lugar do cálculo, os dois casos de `OrganizationsInServiceIT` e `outOfService` e `backInService`; sem as condições "sem dívida" e "ciclo vencido" no recomeço, `reactivationWithoutRestart` e `courtesyInsteadOfRestart`; sem `row.suspended()` na tarefa diária, `reactivationRestartsTheCycle`; sem o `no force` na V137, `correctsTheLog`.
 - Fatura zerada do recomeço: `freeRestart` prova uma fatura só, um ciclo de desconto gasto e nenhum laço. `refresh` repetido no mesmo dia: `restartsAfterSuspension` e `freeRestart`.
-- `bash infra/scripts/numeracao.sh`: sem repetição. O número 136 fica vago até a #1173 entrar.
+- `bash infra/scripts/numeracao.sh`: sem repetição.
+
+### Ajuste e etapa 4
+
+- **Ajuste em `OrganizationsInService`:** a falha ao ler a assinatura de uma organização a deixa fora da rodada, com o id e a classe do erro no log; as outras seguem. Antes, parava a tarefa inteira.
+- **T9:** a #1173 entrou como 4.5 descrevia (`PaymentCharge.paidAt()` e a regra de limites privada em `PaymentConfirmations`). `AdminSeatActiveUnitMigrationIT` passou a partir da V136, para provar só a V137.
+- **Antes da correção:** os 5 casos novos (1 do ajuste, 2 do CA18, 2 do CA19) falharam pelo motivo esperado: a exceção subia e `paid_at` era o dia do processamento.
+- **Depois:** 172 testes de integração e 28 unitários (contrato incluído). Na primeira rodada, 1 erro de preparo do próprio teste do CA18 (segundo Coordenador na mesma organização); corrigido o teste, só `SubscriptionBillingIT` rodou de novo, 16 de 16.
+- Sem data ou com data no futuro: provado em `PaymentChargeTest`, na regra que cobrança, fatura e cadastro usam.
+- **Cobertura de linhas** (JaCoCo, soma das duas rodadas): 100% nas classes mudadas de `subscription`, `billing` e `deactivation`. Não é a medida dos pacotes inteiros, que fica para a suíte completa.
 
 ### Desvios do plano
 
 - O pico da previsão em `Subscriptions.view` também vai até hoje quando o ciclo já venceu (o plano mudava só o preço e o vencimento). Sem isso, uma vaga que entrou e saiu depois do fim do ciclo ficaria fora da previsão e dentro da fatura, contra o CA12.
 - Comunicado com exatamente 24 horas de atraso ainda sai (`>=`; o plano trazia `>`): é o que dizem o CA5 e a RN-COM-06.
 - A tarefa diária usa `row.oldestOpenDue()` no lugar de uma consulta igual, que já estava na linha lida.
-- "Na data que o provedor informa" (RN-ASS-11) e a descrição de `SubscriptionInvoice.paidAt` ficam para a etapa 4, quando passam a ser verdade.
+- "Na data que o provedor informa" (RN-ASS-11) e a descrição de `SubscriptionInvoice.paidAt` entraram só na etapa 4, quando passaram a ser verdade.
 - `AnnouncementSendJobIT`: os comunicados com 3 e 4 dias de atraso passaram a ter menos de 24 horas, porque o envio atrasado deixou de existir; o que eles provam não mudou.
