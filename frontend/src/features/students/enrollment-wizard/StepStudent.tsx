@@ -162,7 +162,7 @@ export function StepStudent({
       let next: Card | undefined;
       try {
         const s = await lookupByCpf(cpf);
-        next = { kind: "student", student: { id: s.id, name: s.name, photoUrl: s.photoUrl, enrollmentStatus: s.enrollmentStatus, draftStep: s.draftStep ?? null } };
+        next = { kind: "student", student: { id: s.id, name: s.name, photoUrl: s.photoUrl, draftStep: s.draftStep ?? null } };
       } catch (e) {
         if (!notFound(e)) throw e;
         try {
@@ -249,7 +249,7 @@ export function StepStudent({
             )}
             <div className="min-w-0">
               <p className="break-words font-medium">{name}</p>
-              <p className="text-sm text-muted-foreground">{card.kind === "student" ? t(`${k}status.${card.student.enrollmentStatus}`) : t(`${k}pendingTitle`)}</p>
+              <p className="text-sm text-muted-foreground">{t(card.kind === "student" ? `${k}alreadyRegistered` : `${k}pendingTitle`)}</p>
             </div>
           </div>
           {resumable ? (
@@ -300,7 +300,7 @@ export function StepStudent({
             <div role="alert" className="flex flex-col gap-2 rounded-md border p-3 text-sm">
               <p>{t(`${f}possibleDuplicate`, { name: problem.possible.name })}</p>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => setCard({ kind: "student", student: { ...problem.possible!, enrollmentStatus: "NONE" } })}>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => setCard({ kind: "student", student: problem.possible! })}>
                   {t(`${f}useExisting`)}
                 </Button>
                 <Button type="button" className="min-h-11" onClick={() => proceed(true)}>

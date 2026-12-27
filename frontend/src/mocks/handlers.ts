@@ -6486,7 +6486,7 @@ export const routes: Route[] = [
         if (!isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
         found = mockStudents.find((s) => s.cpf === cpf);
       } else found = mockStudents.find((s) => s.email?.toLowerCase() === rawEmail!.toLowerCase());
-      return found ? HttpResponse.json({ id: found.id, name: found.name, photoUrl: found.photoUrl, enrollmentStatus: enrollmentStatus(found.id), draftStep: (found.cpf ? mockDrafts[found.cpf]?.step : undefined) ?? null }) : error(404, "NOT_FOUND", "Não encontrado.");
+      return found ? HttpResponse.json({ id: found.id, name: found.name, photoUrl: found.photoUrl, draftStep: (found.cpf ? mockDrafts[found.cpf]?.step : undefined) ?? null }) : error(404, "NOT_FOUND", "Não encontrado.");
     },
   },
   {
