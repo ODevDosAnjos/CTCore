@@ -19,7 +19,7 @@ type Errors = { confirmation?: string; password?: string; code?: string; form?: 
 export function DeleteAccountDialog({ organizations, onClose }: { organizations: DeletionOrganization[]; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const { state, refresh } = useSession();
+  const { state } = useSession();
   const twoFactor = state.status === "ready" && state.session.twoFactor.enabled;
   const [confirmation, setConfirmation] = useState("");
   const [password, setPassword] = useState("");
@@ -53,8 +53,7 @@ export function DeleteAccountDialog({ organizations, onClose }: { organizations:
       else if (status === 409) {
         toast.error(t("account.deletion.errors.already"));
         onClose(); // a escrita não aconteceu: a tela relê o estado das academias
-      } else if (status === 401) void refresh(); // sessão expirada: volta ao login
-      else if (status === 403) setPhase("forbidden");
+      } else if (status === 403) setPhase("forbidden");
       else if (status === 400) setErrors({ confirmation: t("account.deletion.errors.confirmation") });
       else {
         setFailure(err);

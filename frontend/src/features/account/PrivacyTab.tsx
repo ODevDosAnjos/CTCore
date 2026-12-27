@@ -5,7 +5,6 @@ import { CARD_TITLE, Card } from "@/components/Card";
 import { ForbiddenState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { useSession } from "@/features/auth/SessionProvider";
 import { usePortalStudents } from "@/features/portal/usePortalRequests";
 import { ApiError } from "@/lib/api";
 import { downloadJson } from "@/lib/downloadJson";
@@ -15,7 +14,6 @@ import { ActionError } from "@/components/errors/ActionError";
 // RF-LGP-01: o mesmo botão na gestão (dados da conta) e no portal (dados dos alunos, com o erro no lugar e nova tentativa).
 function DownloadData({ path, inlineError = false }: { path: string; inlineError?: boolean }) {
   const { t } = useTranslation();
-  const { refresh } = useSession();
   const toast = useToast();
   const [failure, setFailure] = useState<unknown>(null);
   const [phase, setPhase] = useState<"idle" | "preparing" | "forbidden" | "error">("idle");
@@ -28,8 +26,7 @@ function DownloadData({ path, inlineError = false }: { path: string; inlineError
       toast.success(t("account.privacy.downloaded"));
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
-      if (status === 401) void refresh(); // sessão expirada: volta ao login
-      else if (status === 403) setPhase("forbidden");
+      if (status === 403) setPhase("forbidden");
       else if (inlineError) {
         setFailure(err);
         setPhase("error");

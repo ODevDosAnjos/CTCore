@@ -298,6 +298,7 @@ export const casos: Caso[] = [
   { nome: "pagina-nao-encontrada", rota: "/pagina-que-nao-existe", perfil: ana }, // #675: sem canvas (D6); segue a especificação e os estados base
   { nome: "sem-acesso", rota: "/administradores", perfil: admin },
   // issue 1010 (RNF-61, nível 5): servidor fora (503 sem o corpo da API), depois das novas tentativas
+  { nome: "sessao-vencida", rota: "/alunos", perfil: ana, falha: { path: "/students", status: 401, body: { code: "UNAUTHENTICATED", message: "m", fields: [], traceId: "t" } }, aguardar: "text=Sua Sessão Venceu" }, // issue 1192: o login por cima da tela
   { nome: "sistema-servidor-fora", rota: "/agenda", perfil: ana, falha: { path: "/agenda", status: 503, body: {} }, aguardar: "text=Falar com o Servidor" },
   { nome: "conta-aluno", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Trocar e-mail" }] },
   { nome: "conta-duas-etapas", rota: "/conta?aba=seguranca", perfil: ana, passos: [{ clicar: "Ativar duas etapas" }], aguardar: '[role="dialog"] img' },

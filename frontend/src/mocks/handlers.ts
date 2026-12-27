@@ -628,7 +628,12 @@ const checkAgeRange = (body: AgeRangeInput, id: string | null): MockAgeRange | R
   return { id: id ?? crypto.randomUUID(), name, minAge, maxAge };
 };
 export const TRANSFER_TARGET = "admin@alfa.test";
-const unauthenticated = () => error(401, "UNAUTHENTICATED", "Sem sessão.");
+let anonymousCode = "UNAUTHENTICATED";
+/** Só os testes (`test/setup.ts`): quem troca apenas `/auth/session` não entrou aqui, e o 401 do sino não pode passar por sessão vencida (issue 1192). */
+export const setAnonymousCode = (code: string) => {
+  anonymousCode = code;
+};
+const unauthenticated = () => error(401, anonymousCode, "Sem sessão.");
 const profileAccess = () => {
   if (!loggedIn) return unauthenticated();
   return !activeRole() || isPortal() ? error(403, "FORBIDDEN", "Sem permissão.") : null;
@@ -3799,12 +3804,12 @@ export const routes: Route[] = [
   {
     method: "get",
     path: "/notices/active",
-    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformActiveNotices()) : error(loggedIn ? 403 : 401, loggedIn ? "FORBIDDEN" : "UNAUTHENTICATED", "Sem permissão.")),
+    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformActiveNotices()) : loggedIn ? error(403, "FORBIDDEN", "Sem permissão.") : unauthenticated()),
   },
   {
     method: "get",
     path: "/release-notes",
-    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformPublishedNotes()) : error(loggedIn ? 403 : 401, loggedIn ? "FORBIDDEN" : "UNAUTHENTICATED", "Sem permissão.")),
+    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformPublishedNotes()) : loggedIn ? error(403, "FORBIDDEN", "Sem permissão.") : unauthenticated()),
   },
   // Perfil da própria conta (RF-ACE-04): só com vínculo de gestão ativo.
   {
@@ -8311,7 +8316,9 @@ function studentDataExport(list: StudentDetail[], fileName: string) {
 
 // RF-ASS-05 (RN-ASS-08): com a assinatura em Somente leitura, escrita da gestão volta 403; portal, /subscription, /auth, /platform e o aviso do provedor seguem livres, como no servidor.
 const somenteLeituraLivre = /^\/(portal|subscription|auth|platform|webhooks|simulator)(\/|$)/;
+// Sem sessão, o painel responde 401 antes de olhar o perfil, como o servidor (issue 1192).
 const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
+  !loggedIn && r.path.startsWith("/platform/") ? unauthenticated() :
   r.method !== "get" && subscriptionStatus === "READ_ONLY" && !somenteLeituraLivre.test(r.path)
     ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")
     : r.resolver(info);

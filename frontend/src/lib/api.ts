@@ -15,6 +15,36 @@ export function setSessionReplacedHandler(fn: (() => void) | undefined) {
   onSessionReplaced = fn;
 }
 
+/** Avisado quando a sessão venceu (401 UNAUTHENTICATED); devolve se há uma tela com sessão para receber o login por cima. */
+let onSessionExpired: (() => boolean) | undefined;
+/** Só existe com o login por cima: as leituras que esperam por ele, uma por caminho com a consulta. */
+let waiting: Map<string, (again: boolean) => void> | undefined;
+/** Quantas vezes a sessão voltou: o 401 de um pedido anterior à volta não é sessão vencida. */
+let renewals = 0;
+/** Issue 1192 (RN-ACE-19): o `RequireSession` mostra o login por cima da tela, sem desmontá-la. */
+export function setSessionExpiredHandler(fn: (() => boolean) | undefined) {
+  onSessionExpired = fn;
+  if (!fn) endExpired(false);
+}
+function expire(): boolean {
+  if (!waiting && onSessionExpired?.()) waiting = new Map();
+  return !!waiting;
+}
+/** O login por cima acabou: a mesma pessoa voltou (`again`, as leituras seguem) ou a tela foi descartada (falham sem ir à rede). */
+export function endExpired(again: boolean) {
+  const ended = waiting;
+  if (!ended) return;
+  waiting = undefined;
+  if (again) renewals++;
+  ended.forEach((done) => done(again));
+}
+/** Espera o login. A leitura nova do mesmo caminho solta a anterior: a consulta de minuto em minuto não se acumula. */
+const turn = (path: string) =>
+  new Promise<boolean>((done) => {
+    waiting?.get(path)?.(false);
+    waiting?.set(path, done);
+  });
+
 let onReadOnly: (() => void) | undefined;
 /** RF-ASS-05: a moldura é avisada quando o servidor recusa uma escrita com SUBSCRIPTION_READ_ONLY (a situação mudou com a tela aberta). */
 export function setReadOnlyHandler(fn: (() => void) | undefined) {
@@ -77,7 +107,9 @@ async function request(path: string, init: RequestInit): Promise<Response> {
 
 /** Leitura com tempo máximo e nova tentativa na falha passageira; ao desistir, avisa o estado de conexão. */
 async function read<T>(path: string, init: RequestInit, parse: (res: Response) => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
+  for (let attempt = 0; ; ) {
+    if (waiting && !(await turn(path))) throw new ApiError(401, "UNAUTHENTICATED");
+    const sent = renewals;
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), retryPolicy.timeoutMs);
     try {
@@ -85,12 +117,13 @@ async function read<T>(path: string, init: RequestInit, parse: (res: Response) =
     } catch (e) {
       // O tempo esgotado aborta o pedido ou a leitura do corpo; TypeError é a conexão caindo no meio do corpo.
       const error = abort.signal.aborted ? new ApiError(0, "TIMEOUT") : e instanceof TypeError ? new ApiError(0, "NETWORK") : e;
+      if (error instanceof ApiError && error.code === "UNAUTHENTICATED" && (renewals !== sent || expire())) continue;
       if (!(error instanceof ApiError) || !PASSING.includes(error.code)) throw error;
       if (attempt >= retryPolicy.delaysMs.length) {
         setConnection(navigator.onLine === false ? "offline" : "down");
         throw error;
       }
-      await new Promise((done) => setTimeout(done, retryPolicy.delaysMs[attempt]));
+      await new Promise((done) => setTimeout(done, retryPolicy.delaysMs[attempt++]));
     } finally {
       clearTimeout(timer);
     }
@@ -127,9 +160,25 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
   };
   if (method === "GET") return read(path, options, (res) => body<T>(res));
-  const res = await request(path, options);
+  const sent = renewals;
+  const res = await request(path, options).catch((e: unknown) => {
+    // Sessão vencida pede o login, mas a gravação falha: quem decide salvar de novo é a pessoa.
+    if (e instanceof ApiError && e.code === "UNAUTHENTICATED" && renewals === sent) expire();
+    throw e;
+  });
   onWriteDone?.();
   return body<T>(res);
+}
+
+/** Confere a sessão na volta à aba: uma tentativa só, sem esperar o login e sem abrir a tela de conexão. Nada quando não deu para saber ou a sessão venceu. */
+export async function peekSession<T>(): Promise<T | undefined> {
+  const sent = renewals;
+  try {
+    return (await (await request("/auth/session", {})).json()) as T;
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "UNAUTHENTICATED" && renewals === sent) expire();
+    return undefined;
+  }
 }
 
 /** RNF-61: registra a tela que quebrou e devolve o `traceId` do registro. Fora de `api()` para não invalidar o cache. */
