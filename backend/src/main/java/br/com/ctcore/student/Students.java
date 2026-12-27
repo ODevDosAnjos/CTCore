@@ -482,13 +482,13 @@ public class Students {
     }
 
     private List<GuardianRow> guardians(UUID organizationId, UUID studentId) {
-        return jdbc.sql("select g.id, g.name, a.email, g.phone, sg.financial, coalesce(l.status, 'PENDING'), g.email_problem_at is not null "
+        return jdbc.sql("select g.id, g.name, a.email, g.phone, sg.financial, " + StudentAccess.status("l", "PENDING") + ", g.email_problem_at is not null "
                 + "from student_guardian sg join guardian g on g.organization_id = sg.organization_id and g.id = sg.guardian_id "
                 + "join account a on a.id = g.account_id left join account_link l on l.account_id = g.account_id and l.organization_id = g.organization_id "
                 + "and l.role = 'GUARDIAN' where sg.organization_id = :org and sg.student_id = :id order by sg.financial desc, g.name, g.id")
                 .param("org", organizationId).param("id", studentId)
                 .query((rs, n) -> new GuardianRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getBoolean(5),
-                        "ACTIVE".equals(rs.getString(6)) ? "ACTIVE" : "PENDING", rs.getBoolean(7))).list();
+                        rs.getString(6), rs.getBoolean(7))).list();
     }
 
     public String photoUrl(String photo) {

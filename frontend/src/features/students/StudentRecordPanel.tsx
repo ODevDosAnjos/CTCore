@@ -62,9 +62,9 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
   const canGrant = !!permissions && permissions.BENEFITS !== "NONE";
   const benefits = useStudentBenefits(id, canEdit && canGrant);
   const shownBenefits = canEdit && canGrant ? benefits : undefined;
-  // R5 (issue 893): Responsáveis só existe para o menor (RN-RSP-01).
   const base = canEdit ? (canCollect ? TABS : TABS.filter((x) => x !== "financial")) : TEACHER_TABS;
-  const visible = base.filter((x) => x !== "guardians" || data?.minor);
+  // Responsáveis existe no menor (issue 893, RN-RSP-01) e, para a gestão, enquanto houver um ligado: aos 18 anos só ela o desliga (RN-RSP-07, issue 1178).
+  const visible = base.filter((x) => x !== "guardians" || data?.minor || (canEdit && !!data?.guardians.length));
   const [urlTab, setUrlTab] = useTabParam(visible.map((x) => TAB_URL[x]), TAB_URL.summary);
   let state: ReactNode = null;
   if (status === "loading" || permStatus === "loading") state = <LoadingState shape="record" />;

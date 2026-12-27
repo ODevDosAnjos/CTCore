@@ -34,7 +34,8 @@ async function enderecos(paginas: Record<Perfil, Page>): Promise<Record<string, 
   const linhas = (await ler("coordenador", "/students?size=100")).items as any[];
   const alunos = [...ids(linhas, 4), ...ids(linhas.filter((a) => a.minor), 2)];
   const modalidadesDoAluno = linhas.filter((a) => a.modalities.length).slice(0, 2).map((a) => [a.id, a.modalities[0].id]);
-  const cpf = (await Promise.all(alunos.map((a) => ler("coordenador", `/students/${a}`)))).find((a) => a.cpf)?.cpf ?? "52998224725";
+  const fichas = (await Promise.all(alunos.map((a) => ler("coordenador", `/students/${a}`)))) as any[];
+  const cpf = fichas.find((a) => a.cpf)?.cpf ?? "52998224725";
   const unidades = ids(await ler("coordenador", "/units"));
   const turmas = ids((await ler("coordenador", "/classes?size=100")).items, 30);
   const planos = ids((await ler("coordenador", "/plans")).items);
@@ -60,6 +61,7 @@ async function enderecos(paginas: Record<Perfil, Page>): Promise<Record<string, 
     "/plans/{id}/value-impact": planos.map((p) => `/plans/${p}/value-impact?valueCents=20000`),
     "/students/{id}/enrollment/class-warnings": alunos.map((a) => `/students/${a}/enrollment/class-warnings?classId=${turmas[0]}`),
     "/students/{id}/modalities/{modalityRowId}/end-preview": modalidadesDoAluno.map(([a, m]) => `/students/${a}/modalities/${m}/end-preview`),
+    "/students/{id}/guardians/{guardianId}/data": fichas.flatMap((a) => a.guardians.map((g: any) => `/students/${a.id}/guardians/${g.guardianId}/data`)),
     "/postal-codes/{cep}": ["/postal-codes/01001000", "/postal-codes/20511000", "/postal-codes/123"],
     "/public/trial/{shortName}": ["/public/trial/mare-alta-tijuca"],
   };

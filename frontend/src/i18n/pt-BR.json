@@ -1545,6 +1545,29 @@
         "email": "E-mail",
         "emailProblem": "O e-mail tem problema de entrega.",
         "copyLink": "Copiar link do convite",
+        "access": {
+          "label": "Acesso ao Portal",
+          "NONE": "Sem Acesso",
+          "PENDING": "Acesso Pendente",
+          "ACTIVE": "Com Acesso",
+          "EXPIRED": "Encerrado pelo prazo de ex-aluno. Uma nova matrícula devolve o acesso.",
+          "fillEmail": "Preencha o e-mail do aluno para convidar.",
+          "invite": "Enviar Convite",
+          "inviteFailed": "O convite foi criado, mas o e-mail não saiu. Copie o link do convite.",
+          "cancel": "Cancelar Convite",
+          "cancelSummary": "O link enviado a {{name}} deixa de valer agora. O cadastro e as cobranças continuam.",
+          "cancelYes": "Sim, cancelar",
+          "canceled": "O convite de {{name}} foi cancelado.",
+          "remove": "Tirar Acesso",
+          "removeTitle": "Tirar Acesso ao Portal",
+          "removeSummary": "{{name}} deixa de ver os dados no portal agora. O cadastro, as cobranças e o login da pessoa continuam.",
+          "removeYes": "Sim, tirar",
+          "removed": "{{name}} não tem mais acesso ao portal.",
+          "errors": {
+            "CONFLICT": "Essa ação já foi feita ou não cabe agora.",
+            "TOO_MANY_REQUESTS": "Muitos convites hoje. Tente de novo amanhã."
+          }
+        },
         "personalData": "Dados Pessoais",
         "financial": "Financeiro",
         "situation": "Situação",
@@ -1573,6 +1596,26 @@
         "financial": "Responsável Financeiro",
         "accessPending": "Acesso Pendente",
         "accessActive": "Com Acesso",
+        "accessEnded": "Sem Acesso",
+        "accessExpired": "Encerrado pelo prazo de ex-aluno",
+        "inviteAgain": "Convidar de Novo",
+        "invited": "Convite enviado para {{name}}.",
+        "removeNotices": "As cobranças e os avisos por e-mail continuam indo para {{email}} até o endereço ser corrigido.",
+        "edit": {
+          "open": "Corrigir Dados",
+          "title": "Corrigir Dados do Responsável",
+          "others_one": "Este responsável tem mais {{count}} aluno. A mudança vale para todos.",
+          "others_other": "Este responsável tem mais {{count}} alunos. A mudança vale para todos.",
+          "activeEmail": "Este e-mail é o login de {{name}}. Só a própria pessoa troca, em Minha conta.",
+          "wrongPerson": "Se quem aceitou não é {{name}}, tire o acesso e depois corrija o e-mail.",
+          "newEmail": "O convite anterior deixa de valer e um novo vai para este endereço.",
+          "outOfReach": "Este responsável tem aluno em outra unidade. Peça ao Coordenador.",
+          "anotherPerson": "Para trocar de pessoa, vincule a nova e desligue esta.",
+          "notFound": "Responsável Não Encontrado",
+          "notFoundText": "Ele pode ter sido desligado deste aluno.",
+          "save": "Salvar",
+          "saved": "Dados de {{name}} corrigidos."
+        },
         "minorNotice": "{{name}} tem {{age}} anos: o portal é dos responsáveis (até 2, um financeiro).",
         "limit": "Limite de 2 Responsáveis Atingido",
         "rule": "Até dois responsáveis com acesso. O menor nunca fica sem responsável.",
@@ -1608,7 +1651,7 @@
         "errors": {
           "MINOR_NEEDS_GUARDIAN": "Menor de 18 anos precisa de um responsável. Vincule outro antes. Nada foi salvo.",
           "GUARDIAN_LIMIT": "Um aluno tem no máximo dois responsáveis.",
-          "GUARDIAN_CONFLICT": "O CPF ou o e-mail já pertence a outro responsável.",
+          "GUARDIAN_CONFLICT": "O CPF ou o e-mail já é de outra pessoa da academia. Se ela também treina, confira primeiro o CPF na ficha de aluno dela.",
           "CONFLICT": "Essa ação já foi feita ou não cabe agora.",
           "TOO_MANY_REQUESTS": "Muitos reenvios hoje. Tente de novo amanhã.",
           "VALIDATION_ERROR": "Confira os dados informados.",
@@ -1632,6 +1675,9 @@
           "student_guardian_invite_resent": "Convite de Responsável Reenviado",
           "student_invite_resent": "Convite do Aluno Reenviado",
           "student_access_granted": "Acesso ao Portal Liberado",
+          "student_access_removed": "Acesso ao Portal Retirado",
+          "student_guardian_updated": "Dados do Responsável Corrigidos",
+          "student_guardian_access_removed": "Acesso do Responsável Retirado",
           "student_enrolled": "Matrícula Realizada",
           "student_enrollment_reopened": "Matrícula Reaberta",
           "student_graduation_registered": "Graduação Registrada",
@@ -7885,10 +7931,10 @@
       }
     },
     "GUARDIAN_CONFLICT": {
-      "message": "Este e-mail ou CPF já pertence a outro responsável. Nada foi salvo.",
+      "message": "O CPF ou o e-mail já é de outra pessoa da academia. Nada foi salvo.",
       "steps": {
         "1": "Confira o e-mail e o CPF digitados.",
-        "2": "Se for a mesma pessoa, use o responsável já cadastrado."
+        "2": "Se for a mesma pessoa, use o responsável já cadastrado. Se ela também treina, confira primeiro o CPF na ficha de aluno dela."
       }
     },
     "INVALID_TWO_FACTOR_CODE": {

@@ -52,7 +52,8 @@ public class StudentRecords {
     /** Ações de auditoria que alteram o cadastro do aluno (as de e-mail, aviso e rascunho não contam). */
     static final List<String> LAST_CHANGE_ACTIONS = List.of("student.created", "student.updated", "student.photo_updated", "student.photo_removed",
             "student.modality_added", "student.modality_ended", "student.class_changed", "student.plan_changed", "student.modality_transferred",
-            "student.guardian_linked", "student.guardian_unlinked", "student.guardian_financial_changed", "student.enrolled", "student.anonymized");
+            "student.guardian_linked", "student.guardian_unlinked", "student.guardian_financial_changed", "student.guardian_updated",
+            "student.enrolled", "student.anonymized");
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -146,10 +147,10 @@ public class StudentRecords {
                 .param("org", org).param("id", id).query((rs, n) -> new PendingGuardian(rs.getString(1), rs.getString(2))).optional().orElse(null);
     }
 
-    /** RN-ACE-26, RN-ACE-28: situação do acesso próprio do aluno adulto, pela conta ligada ao cadastro; nulo sem acesso pendente ou ativo. */
+    /** RN-ACE-26, RN-ACE-28: situação do acesso próprio do aluno adulto, pela conta ligada ao cadastro; nulo sem acesso. {@code EXPIRED}: encerrado pelo prazo do ex-aluno. */
     private String portalAccess(UUID org, Students.Detail d) {
         if (d.minor()) return null;
-        return access.of(org, d.id()).map(StudentAccess.Linked::status).filter(s -> s.equals("PENDING") || s.equals("ACTIVE")).orElse(null);
+        return access.of(org, d.id()).map(StudentAccess.Linked::status).filter(s -> !s.equals("NONE") && !s.equals("ENDED")).orElse(null);
     }
 
     /** Eventos internos (rascunho da matrícula e limpeza de arquivos pelo sistema): ficam na auditoria e não aparecem no histórico da ficha. */

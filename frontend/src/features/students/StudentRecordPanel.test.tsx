@@ -327,9 +327,9 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     expect(within(head).queryByRole("button", { name: /^Ações de/i })).toBeNull();
   });
 
-  it("893 CA6, CA7: aluno adulto não tem a aba nem o cartão Responsáveis; os cartões do Resumo têm título h2", async () => {
+  it("893 CA6, CA7: aluno adulto sem responsável não tem a aba nem o cartão Responsáveis; os cartões do Resumo têm título h2", async () => {
     setup("/alunos/s1?aba=responsaveis");
-    record = baseRecord({ minor: false, age: 30 });
+    record = baseRecord({ minor: false, age: 30, guardians: [] });
     const page = await ficha();
     await within(page).findByRole("tab", { name: /^Resumo$/i, selected: true });
     expect(within(page).queryByRole("tab", { name: /^Responsáveis$/i })).toBeNull();

@@ -9,9 +9,17 @@ import { StatusBadge } from "@/components/ui/badge";
 import { PersonRow } from "@/components/ui/person-row";
 import { api, ApiError } from "@/lib/api";
 import { CopyInviteLink } from "./CopyInviteLink";
+import { GuardianEditDialog } from "./GuardianEditDialog";
 import { GuardianLinkDialog } from "./GuardianLinkDialog";
-import type { StudentRecord, StudentRecordGuardian } from "./types";
+import type { StudentGuardianAccess, StudentRecord, StudentRecordGuardian } from "./types";
 import { ActionError } from "@/components/errors/ActionError";
+
+const ACCESS: Record<StudentGuardianAccess, { badge: string; label: string }> = {
+  ACTIVE: { badge: "CONFIRMED", label: "accessActive" },
+  PENDING: { badge: "PENDING", label: "accessPending" },
+  ENDED: { badge: "ENDED", label: "accessEnded" },
+  EXPIRED: { badge: "ENDED", label: "accessExpired" },
+};
 
 // RN-RSP-02, RN-RSP-05: lista os responsáveis e usa as rotas de #54. Recusa do servidor aparece aqui, sem fechar o painel; ao concluir, a ficha é recarregada.
 export function RecordGuardians({ record, onChanged, canManage = false }: { record: StudentRecord; onChanged: () => void; canManage?: boolean }) {
@@ -21,6 +29,8 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [unlinking, setUnlinking] = useState<StudentRecordGuardian | null>(null);
   const [linking, setLinking] = useState(false);
+  const [editing, setEditing] = useState<StudentRecordGuardian | null>(null);
+  const [removing, setRemoving] = useState<StudentRecordGuardian | null>(null);
   const base = `/students/${record.id}/guardians`;
   const full = record.guardians.length >= 2;
   const other = unlinking ? record.guardians.find((g) => g.guardianId !== unlinking.guardianId) : undefined;
@@ -34,6 +44,7 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "generic";
       toast.error(i18n.exists(`${k}errors.${code}`) ? t(`${k}errors.${code}`) : <ActionError plain error={e} />);
+      if (code === "CONFLICT") onChanged(); // o acesso mudou antes: a ficha na tela está velha
     } finally {
       setBusyKey(null);
     }
@@ -53,7 +64,7 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
             const badges = (
               <>
                 {g.financial && <StatusBadge status="ACTIVE" label={t(`${k}financial`)} />}
-                {g.access && <StatusBadge status={g.access === "ACTIVE" ? "CONFIRMED" : "PENDING"} label={t(g.access === "ACTIVE" ? `${k}accessActive` : `${k}accessPending`)} />}
+                {g.access && <StatusBadge status={ACCESS[g.access].badge} label={t(`${k}${ACCESS[g.access].label}`)} />}
               </>
             );
             return (
@@ -61,9 +72,12 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
                 <PersonRow name={g.name} secondary={[phone, g.email].filter(Boolean).join(" · ")} badges={badges} />
                 {canManage && (
                   <div className="flex flex-wrap gap-2">
-                    {g.access === "PENDING" && (
-                      <Button writes variant="secondary" className="min-h-11" loading={busyKey === `invite-${g.guardianId}`} onClick={() => run(() => api(`${base}/${g.guardianId}/invite`, { method: "POST" }), t(`${k}resent`, { name: g.name }), `invite-${g.guardianId}`)}>
-                        {t(`${k}resend`)}
+                    <Button writes variant="secondary" className="min-h-11" onClick={() => setEditing(g)}>
+                      {t(`${k}edit.open`)}
+                    </Button>
+                    {(g.access === "PENDING" || g.access === "ENDED") && (
+                      <Button writes variant="secondary" className="min-h-11" loading={busyKey === `invite-${g.guardianId}`} onClick={() => run(() => api(`${base}/${g.guardianId}/invite`, { method: "POST" }), t(g.access === "ENDED" ? `${k}invited` : `${k}resent`, { name: g.name }), `invite-${g.guardianId}`)}>
+                        {t(g.access === "ENDED" ? `${k}inviteAgain` : `${k}resend`)}
                       </Button>
                     )}
                     {g.access === "PENDING" && <CopyInviteLink path={`${base}/${g.guardianId}/invite/link`} label={t(`${k}copyLink`)} onChanged={onChanged} />}
@@ -113,6 +127,35 @@ export function RecordGuardians({ record, onChanged, canManage = false }: { reco
           confirmLabel={t(`${k}unlinkYes`)}
           onConfirm={(reason, reasonText) => run(() => api(`${base}/${unlinking.guardianId}/unlink`, { method: "POST", body: { reason, ...(reasonText ? { reasonText } : {}) } }), t(`${k}unlinked`, { name: unlinking.name }))}
         />
+      )}
+      {editing && (
+        <GuardianEditDialog
+          path={`${base}/${editing.guardianId}/data`}
+          onClose={() => setEditing(null)}
+          onSaved={(name) => {
+            setEditing(null);
+            toast.success(t(`${k}edit.saved`, { name }));
+            onChanged();
+          }}
+          onRemoveAccess={() => {
+            setRemoving(editing);
+            setEditing(null);
+          }}
+        />
+      )}
+      {removing && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => !o && setRemoving(null)}
+          tone="danger"
+          size="sm"
+          title={t("students.record.summary.access.removeTitle")}
+          summary={t("students.record.summary.access.removeSummary", { name: removing.name })}
+          confirmLabel={t("students.record.summary.access.removeYes")}
+          onConfirm={() => run(() => api(`${base}/${removing.guardianId}/access/remove`, { method: "POST" }), t("students.record.summary.access.removed", { name: removing.name }))}
+        >
+          <p>{t(`${k}removeNotices`, { email: removing.email })}</p>
+        </ConfirmDialog>
       )}
       <GuardianLinkDialog
         studentId={record.id}

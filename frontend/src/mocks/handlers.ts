@@ -34,7 +34,7 @@ import { alunosCenario } from "./cenarios/alunos";
 import { cobrancasCenario } from "./cenarios/cobrancas";
 import { portalCenario } from "./cenarios/portal";
 import { listasCenario } from "./cenarios/listas";
-import type { StudentSeal, StudentDetail, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate, QuickRegistrationInput, QuickRegistrationRow, QuickRowCheck } from "@/features/students/types";
+import type { StudentSeal, StudentDetail, StudentGuardianData, StudentGuardianDataInput, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate, QuickRegistrationInput, QuickRegistrationRow, QuickRowCheck } from "@/features/students/types";
 
 export type Method = "get" | "post" | "put" | "patch" | "delete";
 
@@ -318,6 +318,7 @@ export const resetMockSession = () => {
   studentAnonymizedAt = {};
   guardianResends = 0;
   studentPortalAccess = initialPortalAccess();
+  portalInvites = {};
   mockEnrollments = {};
   mockProofs.clear();
   mockStartedUnits.length = 0;
@@ -1785,8 +1786,10 @@ let mockStudents = initialStudents();
 let studentAnonymizedAt: Record<string, string> = {};
 let guardianResends = 0;
 // RN-ACE-26 (issue 730): acesso próprio do aluno adulto com e-mail; Bruno (cenário) tem o convite pendente.
-const initialPortalAccess = (): Record<string, "PENDING" | "ACTIVE"> => ({ "00000000-0000-0000-0000-000000000721": "PENDING" });
+const initialPortalAccess = (): Record<string, "PENDING" | "ACTIVE" | "EXPIRED"> => ({ "00000000-0000-0000-0000-000000000721": "PENDING" });
 let studentPortalAccess = initialPortalAccess();
+// RN-ACE-29 (issue 1178): convites criados pela ficha, por e-mail; o quinto do dia dá 429.
+let portalInvites: Record<string, number> = {};
 // RN-MAT-01, 02, 03, 19 (#63): matrícula em memória, com as mesmas recusas do servidor (400, 403 fora do alcance, 404, 409 e 422).
 type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED"; startedAt: string; endedAt: string | null; blockedAt?: string | null };
 export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; modalities: MockEnrollmentModality[] };
@@ -3016,23 +3019,64 @@ const studentReason = (context: ReasonContext, body: { reason?: unknown; reasonT
   const bad = reasonCheck(context, body.reason, body.reasonText);
   return bad ? studentBad(bad.field, bad.message) : null;
 };
-// Valida o responsável e o devolve como linha; CPF e e-mail de outro responsável dão 409 GUARDIAN_CONFLICT.
-const guardianRow = (g: Partial<StudentGuardianInput> | undefined, financial: boolean): StudentGuardianRow | Response => {
+// A conta (pelo e-mail) é de um aluno com outro CPF: seria juntar duas pessoas (RN-RSP-08).
+const ofAnotherStudent = (email: string, cpf: string) =>
+  mockStudents.some((s) => studentPortalAccess[s.id] && s.email?.toLowerCase() === email.toLowerCase() && !!s.cpf && s.cpf !== cpf);
+const guardianBad = (g: Partial<StudentGuardianInput> | undefined) => {
   const name = g?.name?.trim() ?? "";
   if (name.length < 2 || name.length > 80) return studentBad("guardians.name", "de 2 a 80 caracteres");
   if (!isValidCpf(g?.cpf ?? "")) return studentBad("guardians.cpf", "CPF inválido");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g?.email?.trim() ?? "")) return studentBad("guardians.email", "e-mail inválido");
   if (!/^\d{10,11}$/.test(onlyDigits(g?.phone ?? ""))) return studentBad("guardians.phone", "celular com DDD");
+  return null;
+};
+// Valida o responsável e o devolve como linha; CPF ou e-mail de outra pessoa dão 409 GUARDIAN_CONFLICT.
+const guardianRow = (g: Partial<StudentGuardianInput> | undefined, financial: boolean): StudentGuardianRow | Response => {
+  const bad = guardianBad(g);
+  if (bad) return bad;
+  const name = g!.name!.trim();
   const email = g!.email!.trim();
   const known = mockStudents.flatMap((s) => s.guardians).find((x) => x.email.toLowerCase() === email.toLowerCase());
   const cpf = onlyDigits(g!.cpf!);
   const cpfOwner = Object.entries(guardianCpfs).find(([, c]) => c === cpf)?.[0];
-  if ((known && guardianCpfs[known.guardianId] !== cpf) || (cpfOwner && cpfOwner !== known?.guardianId)) {
-    return error(409, "GUARDIAN_CONFLICT", "Este e-mail ou CPF já pertence a outro responsável.");
+  // RN-RSP-08: o cadastro sem nenhum aluno volta com o mesmo CPF e outro e-mail.
+  const reused = !known && cpfOwner && !mockStudents.some((s) => s.guardians.some((x) => x.guardianId === cpfOwner)) ? cpfOwner : undefined;
+  if ((known && guardianCpfs[known.guardianId] !== cpf) || (cpfOwner && !reused && cpfOwner !== known?.guardianId) || (!known && ofAnotherStudent(email, cpf))) {
+    return error(409, "GUARDIAN_CONFLICT", "Este e-mail ou CPF já é de outra pessoa da academia.");
   }
-  const guardianId = known?.guardianId ?? crypto.randomUUID();
+  const guardianId = known?.guardianId ?? reused ?? crypto.randomUUID();
   guardianCpfs[guardianId] = cpf;
   return { guardianId, name: known?.name ?? name, email: known?.email ?? email, phone: known?.phone ?? onlyDigits(g!.phone!), financial, access: known?.access ?? "PENDING", emailProblem: false };
+};
+// RN-RSP-08 (issue 1178): o responsável na ficha, com o que quem chama pode mudar. O Administrador precisa alcançar todos os alunos dele.
+const guardianOf = (params: { id?: unknown; guardianId?: unknown }) => {
+  const student = studentFor(params.id as string);
+  if (student instanceof Response) return student;
+  const row = student.guardians.find((g) => g.guardianId === params.guardianId);
+  if (!row) return error(404, "NOT_FOUND", "Não encontrado.");
+  const students = mockStudents.filter((s) => s.guardians.some((g) => g.guardianId === row.guardianId));
+  const own = mockStudents.find((s) => studentPortalAccess[s.id] && s.email?.toLowerCase() === row.email.toLowerCase());
+  const canChangeIdentity = students.every(studentInReach);
+  const data: StudentGuardianData = {
+    name: row.name, cpf: guardianCpfs[row.guardianId] ?? "", email: row.email, phone: row.phone, access: row.access, otherStudents: students.length - 1, canChangeIdentity,
+    canChangeEmail: canChangeIdentity && (row.access === "PENDING" || row.access === "ENDED") && !(own && studentPortalAccess[own.id] === "ACTIVE"),
+    canRemoveAccess: canChangeIdentity && row.access === "ACTIVE" && !own,
+  };
+  // O cadastro é um só: a mudança aparece em todos os alunos dele.
+  const save = (change: Partial<StudentGuardianRow>, action: string) => {
+    for (const s of students) {
+      s.guardians = sortedGuardians(s.guardians.map((g) => (g.guardianId === row.guardianId ? { ...g, ...change } : g)));
+      logStudent(s.id, action, null);
+    }
+    return HttpResponse.json(student);
+  };
+  return { student, row, data, save };
+};
+const tooManyInvites = (email: string) => {
+  const key = email.toLowerCase();
+  if ((portalInvites[key] ?? 0) >= 4) return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
+  portalInvites[key] = (portalInvites[key] ?? 0) + 1;
+  return null;
 };
 const sortedGuardians = (list: StudentGuardianRow[]) => [...list].sort((a, b) => Number(b.financial) - Number(a.financial) || a.name.localeCompare(b.name));
 
@@ -7248,6 +7292,11 @@ export const routes: Route[] = [
         const same = mockStudents.find((s) => s.id !== found.id && teacherKey(s.name) === teacherKey(name) && s.birthDate === b.birthDate);
         if (same) return studentError(409, "STUDENT_POSSIBLE_DUPLICATE", same);
       }
+      // RN-ACE-28: o convite ainda não aceito era do e-mail anterior.
+      if ((found.email ?? "").toLowerCase() !== (b.email ?? "").toLowerCase()) {
+        if (studentPortalAccess[found.id] === "PENDING") delete studentPortalAccess[found.id];
+        found.emailProblem = false;
+      }
       Object.assign(found, {
         name, birthDate: b.birthDate, minor, postalCode: onlyDigits(b.postalCode ?? ""), street: b.street!.trim(), number: b.number!.trim(), complement: b.complement ?? null, district: b.district!.trim(),
         city: b.city!.trim(), state: (b.state ?? "").toUpperCase(), cpf, email: b.email ?? null, phone, gender: b.gender ?? null, referral: b.referral ?? null, emergencyName: b.emergencyName ?? null,
@@ -7414,7 +7463,14 @@ export const routes: Route[] = [
       if (found instanceof Response) return found;
       const guardian = found.guardians.find((g) => g.guardianId === params.guardianId);
       if (!guardian) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (guardian.access === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      if (guardian.access === "ACTIVE" || guardian.access === "EXPIRED") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      if (guardian.access === "ENDED") {
+        const limit = tooManyInvites(guardian.email); // RN-ACE-29: convida de novo quem ficou sem acesso
+        if (limit) return limit;
+        for (const s of mockStudents) s.guardians = s.guardians.map((g) => (g.guardianId === guardian.guardianId ? { ...g, access: "PENDING" as const } : g));
+        logStudent(found.id, "student.guardian_invite_resent", null);
+        return new HttpResponse(null, { status: 204 });
+      }
       if (guardianResends >= 3) return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
       guardianResends += 1;
       logStudent(found.id, "student.guardian_invite_resent", null);
@@ -7430,8 +7486,90 @@ export const routes: Route[] = [
       if (found instanceof Response) return found;
       const guardian = found.guardians.find((g) => g.guardianId === params.guardianId);
       if (!guardian) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (guardian.access === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      if (guardian.access !== "PENDING") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       return inviteLinkResponse(found.id, guardian.guardianId);
+    },
+  },
+  {
+    // RN-RSP-08 (issue 1178): traz o CPF, que não aparece na ficha.
+    method: "get",
+    path: "/students/{id}/guardians/{guardianId}/data",
+    resolver: ({ params }) => {
+      const g = guardianOf(params);
+      return g instanceof Response ? g : HttpResponse.json(g.data, { headers: { "Cache-Control": "no-store" } });
+    },
+  },
+  {
+    method: "put",
+    path: "/students/{id}/guardians/{guardianId}/data",
+    resolver: async ({ request, params }) => {
+      const g = guardianOf(params);
+      if (g instanceof Response) return g;
+      const body = ((await request.json().catch(() => ({}))) as Partial<StudentGuardianDataInput>) ?? {};
+      const bad = guardianBad(body);
+      if (bad) return bad;
+      const next = { name: body.name!.trim(), email: body.email!.trim(), phone: onlyDigits(body.phone!) };
+      const cpf = onlyDigits(body.cpf!);
+      const newEmail = next.email.toLowerCase() !== g.row.email.toLowerCase();
+      const newCpf = cpf !== g.data.cpf;
+      if (!newEmail) next.email = g.row.email;
+      if (!newEmail && !newCpf && next.name === g.row.name && next.phone === g.row.phone) return HttpResponse.json(g.student);
+      if ((newEmail || newCpf) && !g.data.canChangeIdentity) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (newEmail && !g.data.canChangeEmail) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      const others = mockStudents.flatMap((s) => s.guardians).filter((x) => x.guardianId !== g.row.guardianId);
+      const taken = others.some((x) => x.email.toLowerCase() === next.email.toLowerCase()) || Object.entries(guardianCpfs).some(([id, c]) => id !== g.row.guardianId && c === cpf);
+      if (taken || ((newEmail || newCpf) && ofAnotherStudent(next.email, cpf))) return error(409, "GUARDIAN_CONFLICT", "Este e-mail ou CPF já é de outra pessoa da academia.");
+      const limit = newEmail ? tooManyInvites(next.email) : null;
+      if (limit) return limit;
+      guardianCpfs[g.row.guardianId] = cpf;
+      return g.save({ ...next, ...(newEmail ? { access: "PENDING", emailProblem: false } : {}) }, "student.guardian_updated");
+    },
+  },
+  {
+    // RN-ACE-29: o vínculo com os alunos e o papel financeiro continuam.
+    method: "post",
+    path: "/students/{id}/guardians/{guardianId}/access/remove",
+    resolver: ({ params }) => {
+      const g = guardianOf(params);
+      if (g instanceof Response) return g;
+      if (!g.data.canChangeIdentity) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (!g.data.canRemoveAccess) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      return g.save({ access: "ENDED" }, "student.guardian_access_removed");
+    },
+  },
+  {
+    // RN-ACE-29 (issue 1178): convida o adulto sem acesso; e-mail de responsável com outro CPF, ou de outro aluno com acesso, é de outra pessoa.
+    method: "post",
+    path: "/students/{id}/portal-invite",
+    resolver: ({ params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      if (studentAnonymizedAt[found.id]) return error(409, "STUDENT_ANONYMIZED", "Este aluno foi anonimizado.");
+      if (found.minor || studentPortalAccess[found.id]) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      if (!found.email) return HttpResponse.json({ inviteStatus: "NO_EMAIL" });
+      const email = found.email.toLowerCase();
+      const guardian = mockStudents.flatMap((s) => s.guardians).find((g) => g.email.toLowerCase() === email);
+      if ((guardian && guardianCpfs[guardian.guardianId] !== found.cpf) || mockStudents.some((s) => s.id !== found.id && studentPortalAccess[s.id] && s.email?.toLowerCase() === email)) {
+        return HttpResponse.json({ inviteStatus: "EMAIL_IN_USE" });
+      }
+      const limit = tooManyInvites(email);
+      if (limit) return limit;
+      studentPortalAccess[found.id] = "PENDING";
+      logStudent(found.id, "student.access_granted", null);
+      return HttpResponse.json({ inviteStatus: "SENT" });
+    },
+  },
+  {
+    method: "post",
+    path: "/students/{id}/portal-access/remove",
+    resolver: ({ params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      const access = studentPortalAccess[found.id];
+      if (access !== "PENDING" && access !== "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      delete studentPortalAccess[found.id];
+      logStudent(found.id, "student.access_removed", null);
+      return HttpResponse.json(found);
     },
   },
   {
