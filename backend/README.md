@@ -19,7 +19,7 @@ Todos a partir da raiz do repositório.
 | Cobertura (JaCoCo): relatório em `backend/target/site/jacoco/index.html`; o `verify` falha abaixo de 80% de linhas, ou de 100% nos pacotes `billing`, `payment`, `subscription`, `deactivation` e `isolation` | `./backend/mvnw -f backend/pom.xml verify` |
 | Rodar com o perfil `local` | `docker compose -f infra/docker-compose.yml up -d --wait` e depois `./backend/mvnw -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=local` |
 
-O perfil `local` só desliga o redirecionamento para HTTPS; fora dele a aplicação exige HTTPS (confia em `X-Forwarded-Proto`).
+O perfil `local` só desliga o redirecionamento para HTTPS; fora dele a aplicação exige HTTPS (confia em `X-Forwarded-Proto`). O endereço de quem acessa segue outra regra: README da raiz, "Endereço de quem acessa".
 
 ## Variáveis de ambiente
 
@@ -36,6 +36,8 @@ Os padrões servem ao ambiente local de `../infra/` (valores de desenvolvimento,
 | `DB_RUNTIME_PASSWORD` | `ctcore_app_dev` |
 | `DB_MIGRATION_USER` | valor de `POSTGRES_USER` |
 | `DB_MIGRATION_PASSWORD` | valor de `POSTGRES_PASSWORD` |
+| `TRUSTED_PROXY_HOPS` | `0`; quantos proxies da hospedagem acrescentam endereço ao `X-Forwarded-For` (README da raiz) |
+| `FRONT_PROXY_SECRET` | vazio; segredo que o front manda para a API reconhecer que a chamada passou por ele (README da raiz) |
 | `TWO_FACTOR_ENCRYPTION_KEY` | sem padrão; só o perfil `local` traz uma chave fixa de desenvolvimento |
 | `PLATFORM_SUGGESTIONS_EMAIL` | `sugestoes@ctcore.example`; caixa da equipe da plataforma que recebe as sugestões da gestão (issue 797) |
 | `PLATFORM_OWNER_EMAIL` | vazio; sem Dono ativo, na subida a conta deste e-mail vira o primeiro Dono da plataforma (RN-PNL-11). A senha é definida em "Esqueci minha senha", que em produção depende do e-mail real (#176) |
