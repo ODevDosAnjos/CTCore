@@ -48,7 +48,10 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async () => {
         const base = (await (await fetch("/api/v1/classes/00000000-0000-0000-0000-000000000601")).json()) as Record<string, unknown>;
         const head = ((await (await fetch("/api/v1/teachers?size=100&status=INACTIVE")).json()) as { items: { id: string }[] }).items[0];
-        (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: "/classes/00000000-0000-0000-0000-000000000607", status: 200, body: { ...base, id: "00000000-0000-0000-0000-000000000607", name: "Jiu-Jitsu Manhã", head: { id: head.id, name: "Sérgio Lopes" }, assistants: [] } });
+        const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
+        const turma = { ...base, id: "00000000-0000-0000-0000-000000000607", name: "Jiu-Jitsu Manhã", head: { id: head.id, name: "Sérgio Lopes" }, assistants: [], withoutActiveHead: true };
+        override({ method: "get", path: "/classes/00000000-0000-0000-0000-000000000607", status: 200, body: turma });
+        override({ method: "get", path: "/classes", status: 200, body: { items: [turma], page: 1, size: 25, total: 1, counts: { active: 3, inactive: 1 } } }); // #1185
       });
     }
     if (planosCanvas) {

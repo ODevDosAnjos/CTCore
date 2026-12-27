@@ -54,7 +54,7 @@ class AdministratorHomeIT extends OrganizationBase {
     }
 
     private AdministratorHome.View read(AccountPrincipal who, UUID unitId) {
-        var aggregates = new CoordinatorHome(jdbc, transactions, scope, students, CLOCK);
+        var aggregates = new CoordinatorHome(jdbc, transactions, scope, students, classes, CLOCK);
         var home = new AdministratorHome(jdbc, transactions, scope, classes, aggregates, CLOCK);
         try (var ignored = OrganizationContext.open(who)) {
             return home.read(who, unitId);

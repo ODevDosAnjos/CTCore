@@ -439,6 +439,21 @@ describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
     const changed = await (await call("PUT", `/teachers/${JOAO}`, { ...joao, email: "outro@alfa.test" })).json();
     expect(changed).toMatchObject({ access: "NONE", canChangeIdentity: true });
   });
+
+  it("#1185: o Administrador tira o professor da única unidade dele (204) quando sobra outra ativa; senão 400", async () => {
+    expect(Object.keys(openapi.paths["/teachers/{id}"].put.responses)).toContain("204");
+    await login("ana@exemplo.com");
+    const { unit } = await (await call("POST", "/units", { name: "Unidade Fictícia" })).json();
+    const body = { name: "Nova Professora", email: "nova@alfa.test", unitIds: [CENTRO, unit.id], modalities: [] };
+    const { id } = await (await call("POST", "/teachers", body)).json();
+    expect((await call("PUT", `/teachers/${id}`, { ...body, unitIds: [] })).status).toBe(400); // Coordenador
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [] })).status).toBe(400); // a Norte está desativada
+    expect((await call("PUT", `/teachers/${id}`, { ...body, unitIds: [] })).status).toBe(204);
+    expect((await call("GET", `/teachers/${id}`)).status).toBe(404);
+    await login("ana@exemplo.com");
+    expect((await (await call("GET", `/teachers/${id}`)).json()).units).toEqual([expect.objectContaining({ id: unit.id })]);
+  });
 });
 
 describe("remuneração do professor no simulado (RN-PRO-10, issue 926)", () => {

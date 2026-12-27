@@ -25,7 +25,7 @@ const open: PortalRequest = { ...done, id: "r2", kind: "CLASS_CHANGE", status: "
 const approved: PortalRequest = { ...done, id: "r3", kind: "NEW_MODALITY", status: "APPROVED", response: null, modality: "Boxe", targetUnit: "Centro", createdAt: "2026-10-10T15:00:00Z" };
 const judo = (closureRequestedAt: string | null, id = "m1", name = "Judô") => ({
   modalityRowId: id, modalityId: "d1", modality: name, unitId: "u1", unit: "Centro", currentClass: { id: "k1", name: "Judô Manhã" }, currentPlan: { id: "p1", name: "Judô 2x" }, closureRequestedAt,
-  classes: [{ id: "k2", name: "Judô Noite", schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }, { weekday: 4, startsAt: "19:00", endsAt: "20:00" }], teacher: "Thiago Moreira" }],
+  classes: [{ id: "k2", name: "Judô Noite", schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }, { weekday: 4, startsAt: "19:00", endsAt: "20:00" }], teacher: "Thiago Moreira" as string | null }],
   plans: [{ id: "p2", name: "Judô Livre", valueCents: 22000, available: true, unavailableReason: null }, { id: "p3", name: "Judô Kids", valueCents: 15000, available: false, unavailableReason: "AGE" }],
 });
 const offers = [{ unitId: "u1", unit: "Centro", modalityId: "d2", modality: "Boxe" }, { unitId: "u2", unit: "Norte", modalityId: "d3", modality: "Muay Thai" }];
@@ -156,13 +156,13 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
 
   it("CA11: com duas modalidades \"Modalidade\" é seletor e a lista de turmas muda", async () => {
     const user = userEvent.setup();
-    const outra = { ...judo(null, "m2", "Boxe"), classes: [{ id: "k9", name: "Boxe Noite", schedule: [{ weekday: 1, startsAt: "20:30", endsAt: "21:30" }], teacher: "Ana Lima" }] };
+    const outra = { ...judo(null, "m2", "Boxe"), classes: [{ id: "k9", name: "Boxe Noite", schedule: [{ weekday: 1, startsAt: "20:30", endsAt: "21:30" }], teacher: "Ana Lima" }, { id: "k8", name: "Boxe Manhã", schedule: [{ weekday: 1, startsAt: "08:30", endsAt: "09:30" }], teacher: null }] };
     setup({ options: options([judo(null), outra]) });
     await ask(user, "Trocar de Turma");
     const dialog = await screen.findByRole("dialog", { name: /^Pedir Troca de Turma$/i });
     expect(within(dialog).queryByLabelText(/^Nova turma principal/i)).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText(/^Modalidade/), "m2");
-    expect(within(dialog).getAllByRole("option").map((o) => o.textContent).slice(-1)).toEqual(["Boxe Noite · Seg 20h30 · Ana Lima"]);
+    expect(within(dialog).getAllByRole("option").map((o) => o.textContent).slice(-2)).toEqual(["Boxe Noite · Seg 20h30 · Ana Lima", "Boxe Manhã · Seg 8h30 · Professor a Definir"]);
   });
 
   it("CA7: troca de plano mostra o plano atual, valores e o plano fora da idade desabilitado", async () => {

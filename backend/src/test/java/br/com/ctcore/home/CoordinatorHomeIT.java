@@ -11,6 +11,7 @@ import br.com.ctcore.organization.OrganizationBase;
 import br.com.ctcore.organization.UnitScope;
 import br.com.ctcore.student.EnrollmentFixtures;
 import br.com.ctcore.student.Students;
+import br.com.ctcore.trainingclass.TrainingClasses;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
@@ -36,6 +37,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     @Autowired UnitScope scope;
     @Autowired ObjectMapper json;
     @Autowired Students students;
+    @Autowired TrainingClasses classes;
 
     @BeforeEach
     @AfterEach
@@ -46,7 +48,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     private String now = "2026-10-15T12:00:00Z";
 
     private CoordinatorHome.View read(AccountPrincipal who, UUID unitId) {
-        var home = new CoordinatorHome(jdbc, transactions, scope, students, Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
+        var home = new CoordinatorHome(jdbc, transactions, scope, students, classes, Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
         try (var ignored = OrganizationContext.open(who)) {
             return home.read(who, unitId);
         }
@@ -333,7 +335,8 @@ class CoordinatorHomeIT extends OrganizationBase {
                 "overdueCents", "overdueCount", "termPendingCount", "incompleteCount", "emailProblemCount", "units", "deletionRequests");
         assertThat(body.path("units").get(0).fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("id", "name", "activeStudents", "receivedCents", "receivedPreviousCents", "overdueCents", "overdueCount",
-                        "dueTodayCount", "pendingProofs", "blockingSoonCount", "openRequests", "termPendingCount", "incompleteCount", "emailProblemCount");
+                        "dueTodayCount", "pendingProofs", "blockingSoonCount", "openRequests", "termPendingCount", "incompleteCount", "emailProblemCount",
+                        "classesWithoutHeadCount");
         assertThat(body.toString()).doesNotContain(b.unitId().toString());
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {

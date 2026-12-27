@@ -14,6 +14,7 @@ export function useClassSections(): FilterSection[] {
     { key: "teacherId", label: t("classes.filters.teacher"), options: teachers },
     { key: "ageRangeId", label: t("classes.filters.ageRange"), options: ageRanges },
     { key: "weekday", label: t("classes.filters.weekday"), options: weekdays },
+    { key: "withoutActiveHead", label: t("classes.filters.head"), single: true, options: [{ id: "true", name: t("classes.withoutActiveHead") }] },
   ];
 }
 

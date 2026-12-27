@@ -371,7 +371,7 @@ class TeacherWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA5: Administrador só adiciona unidade dele (403 fora), preserva as de fora no PUT e não zera as dele; Coordenador escolhe qualquer; inativa dá 400")
+    @DisplayName("CA5: Administrador só adiciona unidade dele (403 fora), preserva as de fora no PUT e pode sair de todas as dele (#1185); Coordenador escolhe qualquer; inativa dá 400")
     void adminReach() throws Exception {
         var t = tenant();
         UUID b = unit(t, "B", true);
@@ -387,7 +387,7 @@ class TeacherWriteIT extends OrganizationBase {
         var r = ok(send(HttpMethod.PUT, "/" + id, input("Ana 2", c2), a2), 200);
         assertThat(r.get("units").findValuesAsText("name")).containsExactly("B", "C");
         assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 3", b), a2).getStatus()).isEqualTo(403);
-        assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 3"), a2).getStatus()).isEqualTo(400);
+        assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 3"), a2).getStatus()).isEqualTo(204);
         var coordinator = who(t, Role.COORDINATOR);
         ok(send(HttpMethod.PUT, "/" + id, input("Ana 4", b, c2), coordinator), 200);
         assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 5", inactive), coordinator).getStatus()).isEqualTo(400);

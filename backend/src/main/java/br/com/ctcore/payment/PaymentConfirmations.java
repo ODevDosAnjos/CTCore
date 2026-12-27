@@ -127,19 +127,36 @@ public class PaymentConfirmations {
             ChargeLocks.lock(jdbc, org, jdbc.sql("select charge_id from payment_attempt_charge where attempt_id = :a").param("a", reference).query(UUID.class).list());
         }
         Result result = Result.IGNORED;
+        List<String> divergences = new ArrayList<>();
         for (PaymentCharge p : seen) {
-            Result one = one(org, locked(org, reference), p, after);
+            Result one = one(org, locked(org, reference), p, divergences, after);
             if (one == Result.APPLIED || result == Result.IGNORED) result = one;
         }
+        alerts(org, a, divergences);
         return close(org, locked(org, reference), after) ? Result.APPLIED : result;
     }
 
+    /**
+     * RN-PNL-05 (issue 1191): a consulta e a gravação deram certo, então a falha do aviso acabou. A divergência fica enquanto há caso aberto; sem caso, até a consulta
+     * bater. Tentativa em que a gestão já fechou todos os casos não alerta de novo, mesmo que o provedor continue dizendo o mesmo.
+     */
+    private void alerts(UUID org, Attempt a, List<String> divergences) {
+        resolveAlerts(jdbc, a.id(), OffsetDateTime.now(clock), "WEBHOOK_FAILURE");
+        var cases = jdbc.sql("select count(*), count(*) filter (where status = 'OPEN') from payment_duplicate where attempt_id = :a").param("a", a.id())
+                .query((rs, n) -> Map.entry(rs.getInt(1), rs.getInt(2))).single();
+        boolean open = cases.getValue() > 0;
+        boolean decided = cases.getKey() > 0 && !open;
+        if (!divergences.isEmpty() && !decided) alert(org, a.id(), a.unitId(), "DIVERGENCE", divergences.get(0));
+        else if (!open) resolveAlerts(jdbc, a.id(), OffsetDateTime.now(clock), "DIVERGENCE");
+    }
+
     /** Um pagamento do provedor: grava a transição e faz o que ela pede. */
-    private Result one(UUID org, Attempt a, PaymentCharge p, List<Runnable> after) {
+    private Result one(UUID org, Attempt a, PaymentCharge p, List<String> divergences, List<Runnable> after) {
         // RN-PAG-19: o provedor devolveu o dinheiro; não há mais o que a gestão resolver.
         if (p.status() == PaymentStatus.REFUNDED || p.status() == PaymentStatus.CHARGED_BACK) consumeCases(org, a, p.id(), Long.MAX_VALUE);
         if (p.amountCents() != a.amountCents()) {
-            alert(org, a.id(), a.unitId(), "DIVERGENCE", "valor do provedor diferente do da tentativa");
+            // Recusado, vencido ou devolvido não deixa dinheiro a resolver.
+            if (Set.of(PaymentStatus.PENDING, PaymentStatus.APPROVED, PaymentStatus.DISPUTED).contains(p.status())) divergences.add("valor do provedor diferente do da tentativa");
             if (p.status() == PaymentStatus.APPROVED) openUnsettled(org, a, p, after);
             return Result.IGNORED;
         }
@@ -159,7 +176,7 @@ public class PaymentConfirmations {
             return "PENDING".equals(target) ? Result.IGNORED : Result.DUPLICATE;
         }
         if (known != null && !FROM.getOrDefault(target, Set.of()).contains(known)) {
-            alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor diz " + target + ", mas o pagamento está " + known);
+            divergences.add("provedor diz " + target + ", mas o pagamento está " + known);
             if ("APPROVED".equals(target) && ("REFUSED".equals(known) || "EXPIRED".equals(known))) openUnsettled(org, a, p, after);
             return Result.IGNORED;
         }
@@ -173,7 +190,7 @@ public class PaymentConfirmations {
                 } else {
                     // Dinheiro que chega num link já aprovado não muda a tentativa: vira duplicidade na baixa.
                     if (!"APPROVED".equals(a.status())) move(a, "APPROVED", p);
-                    settle(org, a, p, after);
+                    settle(org, a, p, divergences, after);
                 }
                 if (refunded > 0) giveBack(org, a, p, refunded);
             }
@@ -243,7 +260,7 @@ public class PaymentConfirmations {
         return true;
     }
 
-    private void settle(UUID org, Attempt a, PaymentCharge p, List<Runnable> after) {
+    private void settle(UUID org, Attempt a, PaymentCharge p, List<String> divergences, List<Runnable> after) {
         OffsetDateTime paidAt = paidAt(a, p);
         String method = recordedMethod(p.method().name());
         // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta usa o pagador da cobrança, como no balcão.
@@ -258,7 +275,7 @@ public class PaymentConfirmations {
             String status = (String) charge[2];
             if ("OPEN".equals(status) && !link.getValue().equals(charge[1])) {
                 // A cobrança mudou de valor depois da tentativa (reajuste): o recebido não é o devido, então uma pessoa decide.
-                alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor aprovou, mas o valor da cobrança mudou depois da tentativa");
+                divergences.add("provedor aprovou, mas o valor da cobrança mudou depois da tentativa");
                 openCase(org, a, p, chargeId, link.getValue(), "UNMATCHED", after);
             } else if ("OPEN".equals(status)) {
                 var done = payments.recordConfirmed(org, chargeId, a.unitId(), (UUID) charge[0], link.getValue(), method, "PORTAL", paidAt, null, null,
@@ -273,7 +290,7 @@ public class PaymentConfirmations {
             } else if ("PAID".equals(status)) {
                 openCase(org, a, p, chargeId, link.getValue(), "DUPLICATE", after);
             } else {
-                alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor aprovou, mas a cobrança está " + status + " e não pode receber a baixa");
+                divergences.add("provedor aprovou, mas a cobrança está " + status + " e não pode receber a baixa");
                 openCase(org, a, p, chargeId, link.getValue(), "UNMATCHED", after);
             }
         }
@@ -396,8 +413,13 @@ public class PaymentConfirmations {
     }
 
     private void resolveDispute(UUID attempt) {
-        jdbc.sql("update payment_alert set resolved_at = :now where attempt_id = :a and kind = 'DISPUTE' and resolved_at is null")
-                .param("now", OffsetDateTime.now(clock)).param("a", attempt).update();
+        resolveAlerts(jdbc, attempt, OffsetDateTime.now(clock), "DISPUTE");
+    }
+
+    /** RN-PNL-05: tira do painel os alertas abertos destes tipos da tentativa. Dentro da organização. */
+    static void resolveAlerts(JdbcClient jdbc, UUID attempt, OffsetDateTime now, String... kinds) {
+        jdbc.sql("update payment_alert set resolved_at = :now where attempt_id = :a and kind in (:kinds) and resolved_at is null")
+                .param("now", now).param("a", attempt).param("kinds", List.of(kinds)).update();
     }
 
     /** RN-PAG-12 (D13): um alerta em aberto não se repete para a mesma tentativa e tipo. */

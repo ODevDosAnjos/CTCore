@@ -11,10 +11,13 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.LinkService;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.notification.NotificationType;
+import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.payable.TeacherPay;
 import br.com.ctcore.staff.StaffUsers;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.trainingclass.TrainingClassWrite;
+import br.com.ctcore.trainingclass.TrainingClasses;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -59,9 +62,14 @@ public class TeacherDeactivation {
     private final AuditService audit;
     private final TeacherPay pay;
     private final FutureLessons future;
+    private final TrainingClasses classes;
+    private final Notifications notifications;
 
     public TeacherDeactivation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, LinkService links,
-            TeacherAccess access, StaffUsers staff, AuditService audit, TrainingClassWrite classWrite, TeacherPay pay, FutureLessons future) {
+            TeacherAccess access, StaffUsers staff, AuditService audit, TrainingClassWrite classWrite, TeacherPay pay, FutureLessons future,
+            TrainingClasses classes, Notifications notifications) {
+        this.classes = classes;
+        this.notifications = notifications;
         this.future = future;
         this.pay = pay;
         this.classWrite = classWrite;
@@ -111,7 +119,7 @@ public class TeacherDeactivation {
         Reasons.Clean reason = Reasons.validate(Reasons.Context.DEACTIVATE_TEACHER, request == null ? null : request.reason(), request == null ? null : request.reasonText());
         List<Replacement> replacements = request.replacements() == null ? List.of() : request.replacements();
         // O fim das sessões audita em outras organizações e por isso roda depois do commit desta.
-        record Result(Teachers.Detail detail, LinkService.Before ended) {}
+        record Result(Teachers.Detail detail, LinkService.Before ended, String name, List<TrainingClasses.Orphan> orphans) {}
         Result r = transactions.execute(() -> {
             jdbc.sql("select id from organization where id = :org for update").param("org", who.organizationId()).query(UUID.class).single();
             Teachers.Basic t = teachers.find(who, id);
@@ -143,9 +151,14 @@ public class TeacherDeactivation {
                             "assistantClassIds", assistants.stream().map(a -> a.id().toString()).toList(),
                             "accessEnded", p.ending().stream().anyMatch(l -> l.role() == Role.TEACHER),
                             "managementEnded", p.admin() == null ? List.of() : p.admin().units().stream().map(UUID::toString).sorted().toList()), reason, ip));
-            return new Result(teachers.detail(who, id), ended);
+            return new Result(teachers.detail(who, id), ended, t.name(), classes.orphansOf(who.organizationId(), id));
         });
         if (r.ended() != null) links.sessionsAfter(actor(who), r.ended());
+        // Sem ref_id: a mesma turma pode ficar sem titular de novo, e o índice notification_once engoliria o segundo aviso. Repetir a inativação dá 409.
+        for (TrainingClasses.Orphan c : r.orphans()) {
+            notifications.publish(who.organizationId(), c.unitId(), NotificationType.CLASS_WITHOUT_TEACHER, "training_class", null,
+                    Map.of("classId", c.id().toString(), "className", c.name(), "teacherName", r.name()));
+        }
         return r.detail();
     }
 }

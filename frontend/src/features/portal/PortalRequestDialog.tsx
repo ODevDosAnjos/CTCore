@@ -119,7 +119,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
             value={pick}
             onChange={setPick}
             required
-            options={mod.classes.map((c) => ({ id: c.id, name: t(`${k}CLASS_CHANGE.option`, { name: c.name, schedule: scheduleText(t, c.schedule), teacher: c.teacher }) }))}
+            options={mod.classes.map((c) => ({ id: c.id, name: t(`${k}CLASS_CHANGE.option`, { name: c.name, schedule: scheduleText(t, c.schedule), teacher: c.teacher ?? t("agenda.teacherPending") }) }))}
             error={e.targetClassId}
           />
         )}
