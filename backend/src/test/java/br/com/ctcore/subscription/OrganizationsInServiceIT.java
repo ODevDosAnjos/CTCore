@@ -1,11 +1,17 @@
 package br.com.ctcore.subscription;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 /** RN-ASS-27 (issue 1190): quais organizações recebem as tarefas dos alunos. */
 class OrganizationsInServiceIT extends SubscriptionBase {
@@ -57,5 +63,29 @@ class OrganizationsInServiceIT extends SubscriptionBase {
         clock.now = Instant.parse("2026-08-01T05:00:00Z");
         assertThat(status(t)).isEqualTo("CANCEL_SCHEDULED");
         assertThat(inService(t)).isFalse();
+    }
+
+    @Test
+    @DisplayName("A falha ao ler a assinatura de uma organização a deixa fora desta rodada, vai ao log só com o id e a classe do erro, e as outras seguem")
+    void failureSkipsOnlyThatOrganization() {
+        var before = opened();
+        var bad = opened();
+        var after = opened();
+        var failing = spy(subs);
+        doThrow(new IllegalStateException("detalhe interno")).when(failing).load(bad.orgId(), false);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        Logger logger = (Logger) LoggerFactory.getLogger(OrganizationsInService.class);
+        logger.addAppender(logs);
+        try {
+            assertThat(new OrganizationsInService(jdbc, tx, failing, clock).ids()).contains(before.orgId(), after.orgId()).doesNotContain(bad.orgId());
+        } finally {
+            logger.detachAppender(logs);
+        }
+        assertThat(logs.list).singleElement().satisfies(e -> {
+            assertThat(e.getFormattedMessage()).contains(bad.orgId().toString(), "IllegalStateException").doesNotContain("detalhe interno");
+            assertThat(e.getThrowableProxy()).isNull();
+        });
+        assertThat(inService(bad)).isTrue(); // na rodada seguinte, sem a falha, volta
     }
 }

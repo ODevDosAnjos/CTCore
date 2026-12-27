@@ -5,6 +5,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -15,6 +17,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class OrganizationsInService {
+    private static final Logger LOG = LoggerFactory.getLogger(OrganizationsInService.class);
+
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final Subscriptions subscriptions;
@@ -32,7 +36,13 @@ public class OrganizationsInService {
         return jdbc.sql("select active_organization_ids()").query(UUID.class).list().stream().filter(org -> inService(org, today)).toList();
     }
 
+    /** A falha de uma organização a deixa fora desta rodada e não impede as outras. */
     private boolean inService(UUID org, LocalDate today) {
-        return transactions.provision(org, () -> subscriptions.load(org, false)).map(row -> !SubscriptionSituation.of(today, row.facts()).blocksAll()).orElse(true);
+        try {
+            return transactions.provision(org, () -> subscriptions.load(org, false)).map(row -> !SubscriptionSituation.of(today, row.facts()).blocksAll()).orElse(true);
+        } catch (RuntimeException e) {
+            LOG.error("subscription check failed org={} cause={}", org, e.getClass().getSimpleName());
+            return false;
+        }
     }
 }
