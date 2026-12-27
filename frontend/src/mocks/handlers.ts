@@ -2944,6 +2944,11 @@ const rowBelt = (studentId: string, modalityId: string) => {
   const level = now && levels.find((l) => l.id === now.levelId);
   return now && level ? { id: level.id, name: level.name, color: level.color, secondaryColor: level.secondaryColor, degree: now.degree } : null;
 };
+// RF-ALU-01: a busca da lista, como no servidor: nome e e-mail por trecho; CPF (pelo início) e telefone só com termo de 3 dígitos ou mais e pontuação.
+const studentMatches = (s: StudentDetail, q: string) => {
+  const digits = /^[\d\s().+/-]+$/.test(q) ? q.replace(/\D/g, "").replace(/^55(?=\d{10,})/, "") : "";
+  return teacherKey(s.name).includes(q) || (s.email ?? "").toLowerCase().includes(q) || (digits.length >= 3 && ((s.cpf ?? "").startsWith(digits) || (s.phone ?? "").includes(digits)));
+};
 const studentRowOf = (s: StudentDetail): StudentRow => {
   const age = ageOf(s.birthDate);
   const own = [...ageRanges].filter((r) => covers(r, age)).sort((a, b) => b.minAge - a.minAge)[0];
@@ -4938,18 +4943,18 @@ export const routes: Route[] = [
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
       const p = new URL(request.url).searchParams;
-      const type = p.get("type");
+      const type = multi(p, "type");
       const status = p.get("status");
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
       const bad: { field: string; message: string }[] = [];
-      if (type !== null && !["PERCENT", "AMOUNT"].includes(type)) bad.push({ field: "type", message: "valor inválido" });
+      if (type?.some((v) => !["PERCENT", "AMOUNT"].includes(v))) bad.push({ field: "type", message: "valor inválido" });
       if (status !== null && !["ACTIVE", "EXPIRED", "ENDED", "CLOSED"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       const studentId = p.get("studentId");
       if (studentId !== null && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(studentId)) bad.push({ field: "studentId", message: "valor inválido" });
-      bad.push(...multiBad(p, ["modalityId", "unitId"]), ...periodBad(p));
+      bad.push(...multiBad(p, ["type", "modalityId", "unitId"]), ...periodBad(p));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
@@ -4957,7 +4962,7 @@ export const routes: Route[] = [
       const from = p.get("from"), to = p.get("to");
       // RF-BEN-01: as contagens das abas usam busca, tipo, modalidade e unidade, sem a situação.
       const scoped = visibleBenefits(role, studentId)
-        .filter((b) => teacherKey(b.student.name).includes(q) && (!type || b.type === type))
+        .filter((b) => teacherKey(b.student.name).includes(q) && (!type || type.includes(b.type)))
         .filter((b) => !modalityId || modalityId.includes(b.modality.id))
         .filter((b) => !unitId || unitId.includes(b.unit.id));
       const counts = { active: scoped.filter((b) => b.status === "ACTIVE").length, closed: scoped.filter((b) => b.status !== "ACTIVE").length };
@@ -6106,18 +6111,18 @@ export const routes: Route[] = [
       const q = teacherKey((p.get("q") ?? "").trim());
       const inScope = mockStudents.filter((s) => (role === "COORDINATOR" || studentInUnit(s, ADMIN_UNIT)) && (!unitIds || unitIds.some((id) => studentInUnit(s, id))));
       const counts = { active: inScope.filter((s) => enrollmentStatus(s.id) === "ACTIVE").length, former: inScope.filter((s) => enrollmentStatus(s.id) === "FORMER").length, overdue: inScope.filter((s) => studentOverdue(s.id)).length, blocked: inScope.filter((s) => blockedStudent(s.id)).length };
-      // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário); o nível não existe até a graduação (D13).
+      // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário), e o nível é a faixa atual dela.
+      const levelId = p.get("levelId");
       const sameRow = (s: StudentDetail) =>
-        (mockEnrollments[s.id]?.modalities ?? []).some((m) => (classIds ? m.status === "ACTIVE" : openRow(m)) && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))));
+        (mockEnrollments[s.id]?.modalities ?? []).some((m) => (classIds ? m.status === "ACTIVE" : openRow(m)) && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))) && (!levelId || rowBelt(s.id, m.modalityId)?.id === levelId));
       const from = p.get("from"), to = p.get("to");
       const byName = sort === "name" || sort?.startsWith("name,");
       const dir = sort?.endsWith(",asc") || sort === "name" ? 1 : -1;
       const found = inScope
-        .filter((s) => teacherKey(s.name).includes(q))
+        .filter((s) => studentMatches(s, q))
         .filter((s) => !rangesPicked.length || rangesPicked.some((r) => covers(r!, ageOf(s.birthDate))))
         .filter((s) => !seal || sealsOf(s).includes(seal as StudentSeal))
-        .filter((s) => (!modalityIds && !classIds) || sameRow(s))
-        .filter(() => !p.get("levelId"))
+        .filter((s) => (!modalityIds && !classIds && !levelId) || sameRow(s))
         .filter((s) => !quick || (quick === "BLOCKED" ? blockedStudent(s.id) : enrollmentStatus(s.id) === quick))
         .filter((s) => !financial || studentOverdue(s.id))
         .filter((s) => (!from || studentRowOf(s).createdAt.slice(0, 10) >= from) && (!to || studentRowOf(s).createdAt.slice(0, 10) <= to))
