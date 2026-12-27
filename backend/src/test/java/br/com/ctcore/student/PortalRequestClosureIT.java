@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-MAT-18 (#86): pedido de encerramento aberto mostra a modalidade como solicitada, para de gerar cobrança e, ao encerrar, cancela o que vence depois do pedido. */
 class PortalRequestClosureIT extends PortalRequestBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired Permissions permissions;
     @Autowired AuditService audit;
@@ -76,7 +77,7 @@ class PortalRequestClosureIT extends PortalRequestBase {
         }
 
         var generation = new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, Clock.fixed(Instant.parse("2026-11-01T12:00:00Z"), ZoneOffset.UTC));
-        new ChargeGenerationJob(transactions, jdbc, generation).runOnce();
+        new ChargeGenerationJob(transactions, jdbc, organizations, generation).runOnce();
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, closing.row())).isZero();
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, other.row())).isEqualTo(1);
 

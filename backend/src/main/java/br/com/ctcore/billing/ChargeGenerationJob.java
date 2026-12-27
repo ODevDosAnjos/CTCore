@@ -1,6 +1,7 @@
 package br.com.ctcore.billing;
 
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.subscription.OrganizationsInService;
 import java.util.List;
 import java.util.UUID;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -22,11 +23,13 @@ public class ChargeGenerationJob {
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
+    private final OrganizationsInService organizations;
     private final MonthlyGeneration generation;
 
-    public ChargeGenerationJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, MonthlyGeneration generation) {
+    public ChargeGenerationJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, MonthlyGeneration generation) {
         this.transactions = transactions;
         this.jdbc = jdbc;
+        this.organizations = organizations;
         this.generation = generation;
     }
 
@@ -38,7 +41,7 @@ public class ChargeGenerationJob {
 
     public MonthlyGeneration.Run runOnce() {
         MonthlyGeneration.Run total = new MonthlyGeneration.Run(0, 0, 0, 0);
-        for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
+        for (UUID org : organizations.ids()) {
             List<UUID> units = transactions.provision(org, () -> jdbc.sql("select id from unit where organization_id = :org and active order by id")
                     .param("org", org).query(UUID.class).list());
             for (UUID unit : units) {

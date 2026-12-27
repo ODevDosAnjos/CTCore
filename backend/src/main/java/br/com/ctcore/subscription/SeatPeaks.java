@@ -9,7 +9,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
- * RN-ASS-21 e 22: vagas de Administrador hoje (a vista {@code admin_seat}) e o pico do ciclo, que sai do {@code admin_seat_log}. O gatilho do banco grava uma linha
+ * RN-ASS-21 e 22: vagas de Administrador hoje, em unidade ativa (a vista {@code admin_seat}) e o pico do ciclo, que sai do {@code admin_seat_log}. O gatilho do banco grava uma linha
  * por mudança de total, no fim da transação; trocar a pessoa de uma unidade na mesma transação não passa o pico (RN-ASS-23). Chamar dentro da organização.
  */
 @Service
