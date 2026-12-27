@@ -659,7 +659,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const jiu = {
           modalityRowId: id(1), modalityId: "00000000-0000-0000-0000-000000000103", modality: "Jiu-Jitsu", unitId: "00000000-0000-0000-0000-000000000021", unit: "Tijuca",
           currentClass: { id: id(11), name: "Adulto · Noite" }, currentPlan: { id: id(21), name: "Adulto 3x" }, closureRequestedAt: null,
-          classes: [{ id: id(12), name: "Adulto · Manhã", schedule: dia("07:00", 2, 4, 5), teacher: "Thiago Moreira" }],
+          classes: [{ id: id(12), name: "Adulto · Manhã", schedule: dia("07:00", 2, 4, 5), teacher: "Thiago Moreira", available: true, unavailableReason: null }],
           plans: [
             { id: id(22), name: "Adulto livre", valueCents: 22000, available: true, unavailableReason: null },
             { id: id(23), name: "Kids 2x", valueCents: 15000, available: false, unavailableReason: "AGE" },

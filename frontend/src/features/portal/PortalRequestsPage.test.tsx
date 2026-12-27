@@ -25,7 +25,7 @@ const open: PortalRequest = { ...done, id: "r2", kind: "CLASS_CHANGE", status: "
 const approved: PortalRequest = { ...done, id: "r3", kind: "NEW_MODALITY", status: "APPROVED", response: null, modality: "Boxe", targetUnit: "Centro", createdAt: "2026-10-10T15:00:00Z" };
 const judo = (closureRequestedAt: string | null, id = "m1", name = "Judô") => ({
   modalityRowId: id, modalityId: "d1", modality: name, unitId: "u1", unit: "Centro", currentClass: { id: "k1", name: "Judô Manhã" }, currentPlan: { id: "p1", name: "Judô 2x" }, closureRequestedAt,
-  classes: [{ id: "k2", name: "Judô Noite", schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }, { weekday: 4, startsAt: "19:00", endsAt: "20:00" }], teacher: "Thiago Moreira" as string | null }],
+  classes: [{ id: "k2", name: "Judô Noite", schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }, { weekday: 4, startsAt: "19:00", endsAt: "20:00" }], teacher: "Thiago Moreira" as string | null, available: true, unavailableReason: null as "AGE" | null }],
   plans: [{ id: "p2", name: "Judô Livre", valueCents: 22000, available: true, unavailableReason: null }, { id: "p3", name: "Judô Kids", valueCents: 15000, available: false, unavailableReason: "AGE" }],
 });
 const offers = [{ unitId: "u1", unit: "Centro", modalityId: "d2", modality: "Boxe" }, { unitId: "u2", unit: "Norte", modalityId: "d3", modality: "Muay Thai" }];
@@ -156,13 +156,23 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
 
   it("CA11: com duas modalidades \"Modalidade\" é seletor e a lista de turmas muda", async () => {
     const user = userEvent.setup();
-    const outra = { ...judo(null, "m2", "Boxe"), classes: [{ id: "k9", name: "Boxe Noite", schedule: [{ weekday: 1, startsAt: "20:30", endsAt: "21:30" }], teacher: "Ana Lima" }, { id: "k8", name: "Boxe Manhã", schedule: [{ weekday: 1, startsAt: "08:30", endsAt: "09:30" }], teacher: null }] };
+    const outra = { ...judo(null, "m2", "Boxe"), classes: [{ id: "k9", name: "Boxe Noite", schedule: [{ weekday: 1, startsAt: "20:30", endsAt: "21:30" }], teacher: "Ana Lima", available: true, unavailableReason: null }, { id: "k8", name: "Boxe Manhã", schedule: [{ weekday: 1, startsAt: "08:30", endsAt: "09:30" }], teacher: null, available: true, unavailableReason: null }] };
     setup({ options: options([judo(null), outra]) });
     await ask(user, "Trocar de Turma");
     const dialog = await screen.findByRole("dialog", { name: /^Pedir Troca de Turma$/i });
     expect(within(dialog).queryByLabelText(/^Nova turma principal/i)).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText(/^Modalidade/), "m2");
     expect(within(dialog).getAllByRole("option").map((o) => o.textContent).slice(-2)).toEqual(["Boxe Noite · Seg 20h30 · Ana Lima", "Boxe Manhã · Seg 8h30 · Professor a Definir"]);
+  });
+
+  it("#1181 CA7: turma fora da faixa etária aparece desabilitada com o motivo; a outra continua disponível", async () => {
+    const user = userEvent.setup();
+    const base = judo(null);
+    setup({ options: options([{ ...base, classes: [...base.classes, { ...base.classes[0], id: "k3", name: "Judô Adulto", available: false, unavailableReason: "AGE" }] }]) });
+    await ask(user, "Trocar de Turma");
+    const dialog = await screen.findByRole("dialog", { name: /^Pedir Troca de Turma$/i });
+    expect(within(dialog).getByRole("option", { name: "Judô Adulto · Ter e Qui 19h · Thiago Moreira · Fora da Faixa Etária" })).toBeDisabled();
+    expect(within(dialog).getByRole("option", { name: "Judô Noite · Ter e Qui 19h · Thiago Moreira" })).toBeEnabled();
   });
 
   it("CA7: troca de plano mostra o plano atual, valores e o plano fora da idade desabilitado", async () => {
@@ -173,7 +183,7 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
     expect(within(dialog).getByText("Judô 2x")).toBeInTheDocument();
     expect(within(dialog).getByText("R$ 220,00")).toBeInTheDocument();
     expect(within(dialog).getByRole("radio", { name: /Judô Kids/ })).toBeDisabled();
-    expect(within(dialog).getByText("Não Disponível para a Sua Idade")).toBeInTheDocument();
+    expect(within(dialog).getByText("Fora da Faixa Etária")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("radio", { name: /Judô Livre/ }));
     await user.click(within(dialog).getByRole("button", { name: /^Enviar Pedido$/i }));
     await waitFor(() => expect(posted).toEqual([{ kind: "PLAN_CHANGE", modalityRowId: "m1", targetPlanId: "p2" }]));

@@ -198,7 +198,7 @@ class PortalRequestsIT extends PortalRequestBase {
         var klass = row.get("classes").get(0);
         assertThat(klass.get("schedule").isArray()).isTrue();
         assertThat(klass.get("teacher").asText()).isNotBlank();
-        assertThat(klass.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "schedule", "teacher");
+        assertThat(klass.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "schedule", "teacher", "available", "unavailableReason");
         // RN-PRO-05 (#1185): titular inativo não é anunciado como professor da turma.
         adminJdbc().update("update teacher set status = 'INACTIVE' where id = (select head_teacher_id from training_class where id = ?)", m.otherClass());
         var pending = body(get(who, "/students/" + s + "/request-options")).get("modalities").get(0).get("classes").get(0);

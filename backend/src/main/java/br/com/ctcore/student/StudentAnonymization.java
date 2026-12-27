@@ -161,10 +161,7 @@ public class StudentAnonymization {
                 + "where sg.organization_id = :org and sg.student_id = :id order by g.id").param("org", org).param("id", id)
                 .query((rs, n) -> new Guardian(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).list();
         // RN-LGP-05 (issue 1189): sem o aluno ninguém decide o pedido aberto. Fecha sem e-mail, que guardaria o endereço de novo.
-        for (UUID request : jdbc.sql("select id from portal_request where organization_id = :org and student_id = :id and status = 'OPEN' order by id for update").param("org", org)
-                .param("id", id).query(UUID.class).list()) {
-            requests.finish(org, request, "CLOSED", actor, "portal_request.closed", ip);
-        }
+        requests.closeOpenOfStudent(org, id, actor, ip);
         // Antes de limpar o CPF, que é a chave do rascunho (RN-MAT-24).
         jdbc.sql("delete from enrollment_draft d using student s where s.organization_id = :org and s.id = :id and d.organization_id = s.organization_id and d.cpf = s.cpf")
                 .param("org", org).param("id", id).update();

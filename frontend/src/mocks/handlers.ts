@@ -2358,6 +2358,11 @@ const REQUEST_KINDS = ["CLASS_CHANGE", "NEW_MODALITY", "PLAN_CHANGE", "CLOSURE"]
 const REQUEST_STATUSES = ["OPEN", "APPROVED", "REFUSED", "EXPIRED", "CLOSED"];
 const openClosure = (rowId: string) => mockPortalRequests.find((r) => r.kind === "CLOSURE" && r.status === "OPEN" && r.modalityRowId === rowId);
 const closureOpenAt = (rowId: string) => openClosure(rowId)?.createdAt ?? null;
+// RN-MAT-16 (#1181): turma ou plano fora da faixa etária do aluno (idade de hoje); sem faixa, cabe.
+const outOfAge = (student: StudentDetail, range: MockAgeRange | undefined) => !!range && !covers(range, ageOf(student.birthDate));
+const classOutOfAge = (student: StudentDetail, c: MockClass) => outOfAge(student, ageRanges.find((r) => r.name === c.ageRange));
+const planOutOfAge = (student: StudentDetail, p: MockPlan) => outOfAge(student, ageRanges.find((r) => r.id === p.ageRangeId));
+const availability = (out: boolean) => ({ available: !out, unavailableReason: out ? "AGE" : null });
 const afterClosure = (rowId: string, dueOn: string) => {
   const at = closureOpenAt(rowId);
   return at !== null && dueOn > at.slice(0, 10);
@@ -7303,7 +7308,7 @@ export const routes: Route[] = [
       // RN-MAT-18 (#86): com pedido de encerramento aberto, as cobranças com vencimento depois dele saem canceladas, sem escolha.
       for (const c of mockCharges) if (c.modalityRowId === found.row.id && c.status === "OPEN" && afterClosure(found.row.id, c.dueOn)) cancelMock(c, { reason: "OTHER", reasonText: "Encerramento solicitado pelo aluno" });
       for (const d of decisions) if (d.action === "CANCEL" && open(d.chargeId)) cancelMock(open(d.chargeId)!, d);
-      for (const r of mockPortalRequests) if (r.kind === "CLOSURE" && r.status === "OPEN" && r.modalityRowId === found.row.id) Object.assign(r, { status: "CLOSED", decidedAt: new Date().toISOString() });
+      for (const r of mockPortalRequests) if (r.status === "OPEN" && r.modalityRowId === found.row.id) Object.assign(r, { status: "CLOSED", decidedAt: new Date().toISOString() });
       found.row.status = "ENDED";
       found.row.endedAt = new Date().toISOString();
       logStudent(found.student.id, "student.modality_ended", null);
@@ -8103,8 +8108,8 @@ export const routes: Route[] = [
         modalityRowId: m.id, modalityId: m.modalityId, modality: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "", unitId: m.unitId,
         unit: units.find((u) => u.id === m.unitId)?.name ?? "", currentClass: named(m.primaryClassId, mockClasses), currentPlan: named(m.planId, mockPlans),
         closureRequestedAt: closureOpenAt(m.id),
-        classes: mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === m.unitId && c.modalityId === m.modalityId && c.id !== m.primaryClassId).map((c) => ({ id: c.id, name: c.name, schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })), teacher: mockTeachers.find((t) => t.id === c.head && t.status === "ACTIVE")?.name ?? null })),
-        plans: mockPlans.filter((p) => p.status === "ACTIVE" && p.unitId === m.unitId && modalityCatalog[p.modalityIndex].id === m.modalityId && p.id !== m.planId).map((p) => ({ id: p.id, name: p.name, valueCents: p.valueCents, available: true, unavailableReason: null })),
+        classes: mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === m.unitId && c.modalityId === m.modalityId && c.id !== m.primaryClassId).map((c) => ({ id: c.id, name: c.name, schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })), teacher: mockTeachers.find((t) => t.id === c.head && t.status === "ACTIVE")?.name ?? null, ...availability(classOutOfAge(student, c)) })),
+        plans: mockPlans.filter((p) => p.status === "ACTIVE" && p.unitId === m.unitId && modalityCatalog[p.modalityIndex].id === m.modalityId && p.id !== m.planId).map((p) => ({ id: p.id, name: p.name, valueCents: p.valueCents, ...availability(planOutOfAge(student, p)) })),
       }));
       const offers = units.flatMap((u) =>
         modalityCatalog.filter((c) => activeModalities.has(c.id) && unitModalities.get(u.id)?.has(c.id) && !rows.some((m) => m.modalityId === c.id)).map((c) => ({ unitId: u.id, unit: u.name, modalityId: c.id, modality: c.name })),
@@ -8155,10 +8160,12 @@ export const routes: Route[] = [
       if (kind === "CLASS_CHANGE") {
         const klass = mockClasses.find((c) => c.id === b.targetClassId);
         if (!klass || klass.status !== "ACTIVE" || klass.unitId !== row!.unitId || klass.modalityId !== row!.modalityId || klass.id === row!.primaryClassId) return studentBad("targetClassId", "turma ativa da mesma unidade e modalidade, diferente da atual");
+        if (classOutOfAge(student, klass)) return studentBad("targetClassId", "idade do aluno fora da faixa etária da turma");
         draft.targetClassId = klass.id;
       } else if (kind === "PLAN_CHANGE") {
         const plan = mockPlans.find((p) => p.id === b.targetPlanId);
         if (!plan || plan.status !== "ACTIVE" || plan.unitId !== row!.unitId || modalityCatalog[plan.modalityIndex].id !== row!.modalityId || plan.id === row!.planId) return studentBad("targetPlanId", "plano ativo da mesma unidade e modalidade, diferente do atual");
+        if (planOutOfAge(student, plan)) return studentBad("targetPlanId", "idade do aluno fora da faixa etária do plano");
         draft.targetPlanId = plan.id;
       } else if (kind === "NEW_MODALITY") {
         if (!units.some((u) => u.id === b.targetUnitId) || !b.targetModalityId || !activeModalities.has(b.targetModalityId) || !unitModalities.get(b.targetUnitId!)?.has(b.targetModalityId)) return studentBad("targetModalityId", "modalidade inativa ou não oferecida pela unidade");

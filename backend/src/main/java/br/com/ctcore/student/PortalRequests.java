@@ -20,11 +20,14 @@ import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.reason.Reasons.Clean;
 import br.com.ctcore.reason.Reasons.Context;
+import br.com.ctcore.trainingclass.TrainingClasses.AgeRangeRef;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.Period;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -64,10 +67,10 @@ public class PortalRequests {
     /** Dia da semana (1 a 7) e horário "HH:mm" da turma. */
     public record Slot(int weekday, String startsAt, String endsAt) {}
 
-    /** Turma que o aluno pode pedir: dias, horário e o nome do professor titular, nunca o contato (RN-POR-06). */
-    public record ClassChoice(UUID id, String name, List<Slot> schedule, String teacher) {}
+    /** Turma que o aluno pode pedir: dias, horário e o nome do professor titular, nunca o contato (RN-POR-06). Fora da faixa etária do aluno, não pode ser pedida (RN-MAT-16). */
+    public record ClassChoice(UUID id, String name, List<Slot> schedule, String teacher, boolean available, String unavailableReason) {}
 
-    /** ponytail: o plano ainda não guarda faixa etária (RN-PLA-07), então {@code available} é sempre verdadeiro; ligar à faixa quando o cadastro a tiver. */
+    /** Plano que o aluno vê; fora da faixa etária dele, não pode ser pedido (RN-MAT-16). */
     public record PlanChoice(UUID id, String name, long valueCents, boolean available, String unavailableReason) {}
 
     public record ModalityOption(UUID modalityRowId, UUID modalityId, String modality, UUID unitId, String unit, Choice currentClass, Choice currentPlan,
@@ -143,7 +146,7 @@ public class PortalRequests {
     public Options options(AccountPrincipal who, UUID studentId) {
         terms.requireAccepted(who);
         return transactions.execute(() -> {
-            linked(who, studentId);
+            LocalDate birth = linked(who, studentId).birth();
             UUID org = who.organizationId();
             var rows = jdbc.sql("select em.id, em.modality_id, md.name, em.unit_id, u.name, c.id, c.name, p.id, p.name, "
                     + "(select min(r.created_at) from portal_request r where r.organization_id = em.organization_id and r.enrollment_modality_id = em.id "
@@ -158,16 +161,21 @@ public class PortalRequests {
             List<ModalityOption> modalities = new ArrayList<>();
             for (Object[] r : rows) {
                 UUID unit = (UUID) r[3], modality = (UUID) r[1];
+                Set<UUID> agedClasses = outOfAge(org, "training_class", unit, modality, birth), agedPlans = outOfAge(org, "plan", unit, modality, birth);
                 Choice klass = (Choice) r[5], plan = (Choice) r[6];
                 OffsetDateTime closure = (OffsetDateTime) r[7];
                 List<ClassChoice> classes = jdbc.sql("select c.id, c.name, case when t.status = 'ACTIVE' then t.name end from training_class c join teacher t on t.organization_id = c.organization_id and t.id = c.head_teacher_id "
                         + "where c.organization_id = :org and c.unit_id = :u and c.modality_id = :m and c.status = 'ACTIVE' and c.id <> :cur order by c.name, c.id")
                         .param("org", org).param("u", unit).param("m", modality).param("cur", klass.id())
                         .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)}).list().stream()
-                        .map(c -> new ClassChoice((UUID) c[0], (String) c[1], slots(org, (UUID) c[0]), (String) c[2])).toList();
+                        .map(c -> new ClassChoice((UUID) c[0], (String) c[1], slots(org, (UUID) c[0]), (String) c[2],
+                                !agedClasses.contains((UUID) c[0]), agedClasses.contains((UUID) c[0]) ? "AGE" : null)).toList();
                 List<PlanChoice> plans = jdbc.sql("select id, name, value_cents from plan where organization_id = :org and unit_id = :u and modality_id = :m and status = 'ACTIVE' "
                         + "and id <> :cur order by name, id").param("org", org).param("u", unit).param("m", modality).param("cur", plan.id())
-                        .query((rs, n) -> new PlanChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3), true, null)).list();
+                        .query((rs, n) -> {
+                            boolean aged = agedPlans.contains(rs.getObject(1, UUID.class));
+                            return new PlanChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3), !aged, aged ? "AGE" : null);
+                        }).list();
                 modalities.add(new ModalityOption((UUID) r[0], modality, (String) r[2], unit, (String) r[4], klass, plan, closure == null ? null : closure.toInstant(), classes, plans));
             }
             List<Offer> offers = jdbc.sql("select u.id, u.name, md.id, md.name from unit u join unit_modality um on um.organization_id = u.organization_id and um.unit_id = u.id and um.offered "
@@ -203,7 +211,7 @@ public class PortalRequests {
         if (note != null && note.length() > 500) throw new ApiValidationException("note", "no máximo 500 caracteres");
         Request created = transactions.execute(() -> {
             UUID org = who.organizationId();
-            terms.acceptable(who, studentId, true);
+            LocalDate birth = terms.acceptable(who, studentId, true).birth();
             UUID id = UUID.randomUUID();
             UUID unitId, rowId = null, classId = null, planId = null, targetUnit = null, targetModality = null;
             Clean closing = null;
@@ -238,6 +246,7 @@ public class PortalRequests {
                             if (in.targetClassId() == null) throw new ApiValidationException("targetClassId", "obrigatório");
                             if (in.targetClassId().equals(row[2])) throw new ApiValidationException("targetClassId", "já é a turma atual");
                             requireSame(org, "training_class", in.targetClassId(), row[0], row[1], "targetClassId", "turma inativa ou de outra unidade ou modalidade");
+                            if (outOfAge(org, "training_class", row[0], row[1], birth).contains(in.targetClassId())) throw new ApiValidationException("targetClassId", "idade do aluno fora da faixa etária da turma");
                             classId = in.targetClassId();
                             requireNoClosure(rowId);
                         }
@@ -245,6 +254,7 @@ public class PortalRequests {
                             if (in.targetPlanId() == null) throw new ApiValidationException("targetPlanId", "obrigatório");
                             if (in.targetPlanId().equals(row[3])) throw new ApiValidationException("targetPlanId", "já é o plano atual");
                             requireSame(org, "plan", in.targetPlanId(), row[0], row[1], "targetPlanId", "plano inativo ou de outra unidade ou modalidade");
+                            if (outOfAge(org, "plan", row[0], row[1], birth).contains(in.targetPlanId())) throw new ApiValidationException("targetPlanId", "idade do aluno fora da faixa etária do plano");
                             planId = in.targetPlanId();
                             requireNoClosure(rowId);
                         }
@@ -470,10 +480,28 @@ public class PortalRequests {
         audit.record(AuditEntry.coded(actor, action, "portal_request", r.id().toString(), r.unitId(), Map.of(), after, why, ip));
     }
 
-    /** Dentro da transação: o pedido de encerramento aberto da modalidade, travado, ou {@code null}. */
+    /** Dentro da transação: o pedido de encerramento aberto da modalidade, ou {@code null}. Trava todos os abertos dela na ordem do id, como a recusa em lote. */
     UUID openClosure(UUID org, UUID rowId) {
-        return jdbc.sql("select id from portal_request where organization_id = :org and enrollment_modality_id = :row and kind = 'CLOSURE' and status = 'OPEN' for update")
-                .param("org", org).param("row", rowId).query(UUID.class).optional().orElse(null);
+        return jdbc.sql("select id, kind from portal_request where organization_id = :org and enrollment_modality_id = :row and status = 'OPEN' order by id for update")
+                .param("org", org).param("row", rowId).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getString(2))).list().stream()
+                .filter(r -> "CLOSURE".equals(r.getValue())).map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
+    /** Dentro da transação: fecha os pedidos ainda abertos da modalidade encerrada (RN-MAT-17), sem e-mail próprio. */
+    void closeOpen(UUID org, UUID rowId, AuditActor actor, String ip) {
+        closeOpen(org, "enrollment_modality_id", rowId, actor, ip);
+    }
+
+    /** Dentro da transação, com o aluno travado: fecha todos os pedidos abertos do aluno anonimizado, também os de modalidade nova (RN-LGP-05), sem e-mail. */
+    void closeOpenOfStudent(UUID org, UUID studentId, AuditActor actor, String ip) {
+        closeOpen(org, "student_id", studentId, actor, ip);
+    }
+
+    /** {@code column} é fixa no código. Trava na ordem do id, como a recusa em lote. */
+    private void closeOpen(UUID org, String column, UUID value, AuditActor actor, String ip) {
+        jdbc.sql("select id from portal_request where organization_id = :org and " + column + " = :value and status = 'OPEN' order by id for update")
+                .param("org", org).param("value", value).query(UUID.class).list()
+                .forEach(id -> finish(org, id, "CLOSED", actor, "portal_request.closed", ip));
     }
 
     /** Dentro da transação: fecha o pedido aberto com a situação dada (CLOSED ou EXPIRED), grava a auditoria e devolve o que o e-mail precisa. */
@@ -507,6 +535,21 @@ public class PortalRequests {
                 .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)}).optional()
                 .orElseThrow(() -> new ApiValidationException(field, message));
         if (!unit.equals(c[0]) || !modality.equals(c[1]) || !"ACTIVE".equals(c[2])) throw new ApiValidationException(field, message);
+    }
+
+    /** RN-MAT-16: turmas ou planos da unidade e modalidade com faixa etária em que a idade de hoje, no fuso da unidade, não cabe (mesma regra da matrícula, RN-MAT-23). */
+    private Set<UUID> outOfAge(UUID org, String table, UUID unit, UUID modality, LocalDate birth) {
+        Set<UUID> out = new java.util.HashSet<>();
+        jdbc.sql("select x.id, u.timezone, a.id, a.name, a.min_age, a.max_age from " + table + " x join unit u on u.organization_id = x.organization_id and u.id = x.unit_id "
+                + "join age_range a on a.organization_id = x.organization_id and a.id = x.age_range_id "
+                + "where x.organization_id = :org and x.unit_id = :u and x.modality_id = :m").param("org", org).param("u", unit).param("m", modality)
+                .query(rs -> {
+                    int age = Period.between(birth, LocalDate.ofInstant(clock.instant(), ZoneId.of(rs.getString(2)))).getYears();
+                    if (ClassWarnings.outOfRange(age, new AgeRangeRef(rs.getObject(3, UUID.class), rs.getString(4), rs.getInt(5), (Integer) rs.getObject(6)))) {
+                        out.add(rs.getObject(1, UUID.class));
+                    }
+                });
+        return out;
     }
 
     /** RN-MAT-18 (D3): com encerramento aberto a modalidade não aceita troca de turma nem de plano. */

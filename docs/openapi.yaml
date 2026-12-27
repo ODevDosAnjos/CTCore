@@ -4841,6 +4841,7 @@ paths:
         Exige `STUDENT_MANAGE` na unidade da modalidade (403). A linha fica com `status` `ENDED`, `ended_at`, motivo e observação; a vaga da turma
         é liberada e o benefício ativo da modalidade encerra junto ("Modalidade encerrada"). Motivo fora da lista ou observação com mais de 500
         caracteres, 400. Aluno ou modalidade inexistente, de outra organização ou já encerrada, 404. Grava `student.modality_ended` (sem a observação).
+        Os pedidos do portal ainda abertos da modalidade ficam `CLOSED` (`portal_request.closed` em cada um).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6130,7 +6131,7 @@ paths:
       summary: Pede troca de turma, nova modalidade, troca de plano ou encerramento (RF-MAT-04, RN-MAT-16). Aluno adulto e responsável financeiro.
       description: |
         Nunca altera matrícula, turma, plano, vencimento nem cobrança; só o pedido de encerramento deixa a modalidade "Encerramento solicitado" e sem nova cobrança
-        (RN-MAT-18). Dados inválidos (tipo, motivo fora da lista, turma ou plano de outra unidade ou modalidade, plano com `available=false` (campo `targetPlanId`), igual ao atual, modalidade já ativa, mensagem acima de 500
+        (RN-MAT-18). Dados inválidos (tipo, motivo fora da lista, turma ou plano de outra unidade ou modalidade, turma ou plano com `available=false` (campo `targetClassId` ou `targetPlanId`), igual ao atual, modalidade já ativa, mensagem acima de 500
         caracteres): 400 `VALIDATION_ERROR` com o campo, sem gravar. Pedido igual ainda aberto (mesma modalidade e tipo; ou troca de turma e de plano com encerramento aberto):
         409 `REQUEST_ALREADY_OPEN`. Troca de turma, nova modalidade ou troca de plano com a chave do tipo desligada na unidade do pedido (a da modalidade; na nova
         modalidade, a de destino; RN-MAT-16a): 409 `PORTAL_REQUEST_DISABLED`, sem gravar. O encerramento não tem chave.
@@ -12371,7 +12372,7 @@ components:
         name: { type: string }
     PortalRequestClassChoice:
       type: object
-      required: [id, name, schedule, teacher]
+      required: [id, name, schedule, teacher, available]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -12385,6 +12386,8 @@ components:
               startsAt: { type: string, example: "19:00" }
               endsAt: { type: string, example: "20:00" }
         teacher: { type: string, nullable: true, description: "Nome do professor titular, nulo quando ele está inativo (RN-PRO-05); nunca traz contato (RN-POR-06)." }
+        available: { type: boolean, description: "Falso quando a turma não cabe no aluno; a troca para ela não é aceita." }
+        unavailableReason: { type: string, nullable: true, enum: [AGE], description: "AGE: fora da faixa etária da turma." }
     PortalRequestPlanChoice:
       type: object
       required: [id, name, valueCents, available]

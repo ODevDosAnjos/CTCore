@@ -37,7 +37,7 @@ Fora do escopo: o cadastro do responsável na academia (nome, CPF e celular), qu
 ## 4. Plano técnico
 
 - `student/AccountErasure.java` (nova): trava a conta, confere os usos (lendo cada academia no escopo dela), volta ao escopo de quem chamou e só então apaga. A linha da conta fica, porque pagamento, aceite e auditoria apontam para ela; `DEACTIVATED` já é recusado no login, na sessão, na nova senha e no convite.
-- `student/StudentAnonymization.java`: fecha os pedidos com `PortalRequests.finish`, encerra os vínculos com `StudentAccess.close` e chama `AccountErasure` por último, em ordem de conta.
+- `student/StudentAnonymization.java`: fecha os pedidos com `PortalRequests.closeOpenOfStudent`, que usa o mesmo trecho do `closeOpen` por modalidade (#1181), encerra os vínculos com `StudentAccess.close` e chama `AccountErasure` por último, em ordem de conta.
 - Leitores do e-mail do responsável: quase todos partem de `student_guardian` e não alcançam quem ficou sem aluno. Filtram a conta desativada os que partem de outro registro: `PaymentConfirmations` (recibo e recusa a quem iniciou o pagamento), `PaymentProofs` (recusa do comprovante), `PortalRequests` (resposta do pedido) e `GlobalSearch` (pagador gravado na cobrança).
 - Sem migração. Tela que este item muda: a janela "Anonimizar Aluno" (só o texto). MSW: nada muda.
 
