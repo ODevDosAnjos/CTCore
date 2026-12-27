@@ -829,7 +829,7 @@ paths:
   /platform/organizations/{id}/refund:
     post:
       summary: Registra o reembolso integral (RF-PNL-04, RN-ASS-11).
-      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Até 7 dias do primeiro pagamento e uma vez por documento: a fatura vira `REFUNDED` e a assinatura `CANCELED`; grava `subscription.refund_registered`. O estorno no provedor é feito fora do sistema. Fora do prazo, sem pagamento ou documento repetido, 409; sem documento, 422."
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Até 7 dias do primeiro pagamento maior que zero e uma vez por documento: a fatura vira `REFUNDED` e a assinatura `CANCELED`; grava `subscription.refund_registered`. O estorno no provedor é feito fora do sistema. Fora do prazo, sem pagamento ou documento repetido, 409; sem documento, 422."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }

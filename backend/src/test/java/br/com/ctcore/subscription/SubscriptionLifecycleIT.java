@@ -420,4 +420,42 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         assertThat(invoices(t)).isEqualTo(3);
         assertThat(cycle(t)).isEqualTo("2026-10-16 2026-11-16 16");
     }
+
+    private Tenant withFreeFirstInvoice(String document) {
+        var t = tenant();
+        subs.open(t.orgId(), new Discounts.Spec(Discounts.Kind.PERCENT, 100, 1, "COUPON", null));
+        adminJdbc().update("update organization set holder_document = ? where id = ?", document, t.orgId());
+        return t;
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA14 (RN-ASS-11): com a primeira fatura zerada pelo cupom, os 7 dias contam da primeira paga em dinheiro, e é ela que é reembolsada")
+    void refundCountsFromTheFirstMoney() {
+        var t = withFreeFirstInvoice("11222333000181");
+        var late = withFreeFirstInvoice("11444777000161");
+        on("2026-07-15");
+        clock.day("2026-07-16");
+        paid(t, coordinator(t), 1);
+        paid(late, coordinator(late), 1);
+        clock.day("2026-07-23");
+        refunds.register(t.orgId(), PANEL);
+        assertThat(of(invoice(t, 0), "status")).isEqualTo("PAID");
+        assertThat(of(invoice(t, 1), "status")).isEqualTo("REFUNDED");
+        assertThat(of(invoice(t, 1), "total_cents")).isEqualTo("15000");
+        assertThat(adminJdbc().queryForObject("select invoice_id from subscription_refund where organization_id = ?", UUID.class, t.orgId())).isEqualTo(invoice(t, 1));
+        clock.day("2026-07-24");
+        assertThatThrownBy(() -> refunds.register(late.orgId(), PANEL)).isInstanceOf(ApiStatusException.class);
+        assertThat(of(invoice(late, 1), "status")).isEqualTo("PAID");
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA15 (RN-ASS-11): só com fatura de R$ 0,00 paga não há o que reembolsar: 409, e fatura, situação e documento não mudam")
+    void freeInvoiceIsNotRefundable() {
+        var t = withFreeFirstInvoice("11222333000181");
+        assertThatThrownBy(() -> refunds.register(t.orgId(), PANEL)).isInstanceOfSatisfying(ApiStatusException.class,
+                e -> assertThat(e.code).isEqualTo(br.com.ctcore.api.error.ErrorCode.CONFLICT));
+        assertThat(of(invoice(t, 0), "status")).isEqualTo("PAID");
+        assertThat(status(t)).isEqualTo("ACTIVE");
+        assertThat(count("select count(*) from subscription_refund where organization_id = ?", t.orgId())).isZero();
+    }
 }
