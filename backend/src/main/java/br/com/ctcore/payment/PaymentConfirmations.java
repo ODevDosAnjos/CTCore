@@ -16,6 +16,7 @@ import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.student.PortalFinance;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -46,7 +47,7 @@ public class PaymentConfirmations {
             "APPROVED", Set.of("PENDING", "DISPUTED"), "REFUSED", Set.of("PENDING"), "EXPIRED", Set.of("PENDING"),
             "REFUNDED", Set.of("APPROVED", "DISPUTED"), "DISPUTED", Set.of("APPROVED"), "CHARGED_BACK", Set.of("APPROVED", "DISPUTED"));
 
-    private record Attempt(UUID id, UUID unitId, String status, long amountCents, OffsetDateTime expiresAt) {}
+    private record Attempt(UUID id, UUID unitId, String status, long amountCents, OffsetDateTime expiresAt, OffsetDateTime createdAt) {}
 
     private static final Logger LOG = LoggerFactory.getLogger(PaymentConfirmations.class);
 
@@ -112,9 +113,10 @@ public class PaymentConfirmations {
     }
 
     private Attempt locked(UUID org, UUID reference) {
-        return jdbc.sql("select id, unit_id, status, amount_cents, expires_at from payment_attempt where id = :id and organization_id = :org for update")
+        return jdbc.sql("select id, unit_id, status, amount_cents, expires_at, created_at from payment_attempt where id = :id and organization_id = :org for update")
                 .param("id", reference).param("org", org)
-                .query((rs, n) -> new Attempt(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getObject(5, OffsetDateTime.class)))
+                .query((rs, n) -> new Attempt(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4), rs.getObject(5, OffsetDateTime.class),
+                        rs.getObject(6, OffsetDateTime.class)))
                 .single();
     }
 
@@ -243,7 +245,7 @@ public class PaymentConfirmations {
     }
 
     private void settle(UUID org, Attempt a, PaymentCharge p, List<Runnable> after) {
-        OffsetDateTime now = OffsetDateTime.now(clock);
+        OffsetDateTime paidAt = paidAt(a, p);
         String method = recordedMethod(p.method().name());
         // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta usa o pagador da cobrança, como no balcão.
         String payer = jdbc.sql("select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id where pa.id = :a")
@@ -260,7 +262,7 @@ public class PaymentConfirmations {
                 alert(org, a.id(), a.unitId(), "DIVERGENCE", "provedor aprovou, mas o valor da cobrança mudou depois da tentativa");
                 openCase(org, a, p, chargeId, link.getValue(), "UNMATCHED", after);
             } else if ("OPEN".equals(status)) {
-                var done = payments.recordConfirmed(org, chargeId, a.unitId(), (UUID) charge[0], link.getValue(), method, "PORTAL", now, null, null,
+                var done = payments.recordConfirmed(org, chargeId, a.unitId(), (UUID) charge[0], link.getValue(), method, "PORTAL", paidAt, null, null,
                         p.id() + ":" + chargeId, SYSTEM, true, null);
                 closeCases(a, chargeId, "SETTLED");
                 after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", chargeId,
@@ -276,6 +278,14 @@ public class PaymentConfirmations {
                 openCase(org, a, p, chargeId, link.getValue(), "UNMATCHED", after);
             }
         }
+    }
+
+    /** RN-PAG-10 (issue 1173): a data que o provedor informa, entre a criação do link e agora; sem ela, ou no futuro, vale a hora da baixa. */
+    private OffsetDateTime paidAt(Attempt a, PaymentCharge p) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        if (p.paidAt() == null || p.paidAt().isAfter(now.toInstant())) return now;
+        OffsetDateTime said = p.paidAt().atOffset(ZoneOffset.UTC);
+        return said.isBefore(a.createdAt()) ? a.createdAt() : said;
     }
 
     /** O meio gravado na baixa: o Pix pela página é o do provedor, não o da chave. */

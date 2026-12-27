@@ -33,7 +33,7 @@ Receber online, direto na conta do Mercado Pago de cada unidade, com baixa autom
 
 ### Confirmação e conferência
 
-- **RN-PAG-10.** A baixa só acontece com a confirmação do provedor (webhook ou consulta), nunca pelo retorno do navegador.
+- **RN-PAG-10.** A baixa só acontece com a confirmação do provedor (webhook ou consulta), nunca pelo retorno do navegador. A data do pagamento é a que o provedor informa, não a hora em que o ctcore a processou: ela decide “Paga” ou “Paga com atraso”, sai no recibo e define o dia em Recebimentos, nos Inícios e no resumo do mês, no fuso da unidade. Sem data do provedor, ou com data no futuro, vale a hora da baixa; data anterior à criação do link vale a da criação. Quem pagou no recibo (RN-COB-16) e a volta da modalidade bloqueada (RN-INA-05) seguem o momento da baixa. (Issue 1173.)
 - **RN-PAG-11.** O mesmo aviso ou a mesma confirmação recebidos duas vezes não geram dois pagamentos. Cobrança paga não pode ser paga de novo; se o provedor confirmar um segundo pagamento, vira "Pagamento em duplicidade" (RN-COB-15; caso, aviso e fechamento na RN-PAG-19).
 - **RN-PAG-12.** Conciliação: a cada hora o sistema consulta no Mercado Pago as cobranças pendentes dos últimos 7 dias; de madrugada confere todos os pagamentos do dia anterior. Divergências viram alerta no painel da plataforma.
 - **RN-PAG-13.** Cada pagamento e cada tentativa recusada vão para a auditoria e geram notificação na gestão.

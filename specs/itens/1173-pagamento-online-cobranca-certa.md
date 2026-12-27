@@ -1,7 +1,7 @@
 # 1173 — Pagamento online: a devolução e a confirmação atingem a cobrança certa
 
 Origem: issue #1173 (épico #1170, achados PAG-01, PAG-02, PAG-04, PAG-09 e PAG-10). Branch: `item/1173-pagamento-online-cobranca-certa`.
-Tempos: especificar não registrado · construir em andamento · verificar — · entregar —
+Tempos: especificar não registrado · construir 64 (duas sessões; o computador caiu entre elas) · verificar — · entregar —
 
 Tamanho: cabe num PR revisável. São 3 etapas, um commit cada (seção 5): devolução, travas e data do pagamento. Uma migração de uma coluna e uma linha de texto no front.
 As linhas citadas são da `dev` em `e269cdf0`. Caminhos curtos (`payment/…`, `billing/…`) ficam em `backend/src/main/java/br/com/ctcore/`.
@@ -344,9 +344,9 @@ IT = `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failI
 
 **Etapa 3 — data**
 
-- [ ] T7: RN-PAG-10 e descrição de `paidAt` no OpenAPI — cobre CA20 — prova: a da T1.
-- [ ] T8: campo na porta e no simulador, com caso em `SimulatedPaymentGatewayTest` (aprova grava; devolver e contestar mantêm; pendente e recusado sem data) — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='SimulatedPaymentGatewayTest,IntegrationWiringTest,NoVendorNamesTest'`.
-- [ ] T9: `payment/PaymentDateIT` (novo, sobre `PaymentOnlineBase`, relógio fixo em 08/12) e `settle` — cobre CA16 a CA19 — prova: IT `PaymentDateIT,PaymentConfirmationsIT,PaymentReconciliationIT,CheckoutBoletoIT,CheckoutFlowIT,PaymentWebhookIT,PortalPaymentsIT,ReceiptEmailIT,DailyReceiptsIT,SimulatorIT,ReactivationIT`. Cuidado: Recebimentos recusa período anterior à criação da unidade (`DailyReceipts:76`); recuar `unit.created_at` no teste.
+- [x] T7: RN-PAG-10 e descrição de `paidAt` no OpenAPI — cobre CA20 — prova: a da T1.
+- [x] T8: campo na porta e no simulador, com caso em `SimulatedPaymentGatewayTest` (aprova grava; devolver e contestar mantêm; pendente e recusado sem data) — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='SimulatedPaymentGatewayTest,IntegrationWiringTest,NoVendorNamesTest'`.
+- [x] T9: `payment/PaymentDateIT` (novo, sobre `PaymentOnlineBase`, relógio fixo em 08/12) e `settle` — cobre CA16 a CA19 — prova: IT `PaymentDateIT,PaymentConfirmationsIT,PaymentReconciliationIT,CheckoutBoletoIT,CheckoutFlowIT,PaymentWebhookIT,PortalPaymentsIT,ReceiptEmailIT,DailyReceiptsIT,SimulatorIT,ReactivationIT`. Cuidado: Recebimentos recusa período anterior à criação da unidade (`DailyReceipts:76`); recuar `unit.created_at` no teste.
 
 ## 6. Decisões
 
@@ -393,3 +393,24 @@ Decisões da construção:
   - Prova: `IT=PaymentLockOrderIT,PaymentConfirmationRaceIT,PaymentIT,PaymentProofsIT,PaymentProofControllerIT,PortalMultiProofIT,PaymentAttemptsIT,PaymentAccountSwitchIT,PortalPaymentsIT,CheckoutFlowIT,ProviderRefundIT,PaymentDisputeIT,ChargeRenegotiationIT,EnrollmentEndChargesIT,EnrollmentEndIT,PortalRequest*IT,ReactivationIT,ManualReactivationIT` → 146/146, sem nenhum `deadlock detected` no log.
   - Conferido com a #1174: o reajuste trava as cobranças em aberto por id e repete só linhas já travadas; compatível com a ordem.
   - Fica como estava, em tese e fora do plano: reajuste com as duas opções (trava as abertas e depois as pagas), reativação à mão × cancelamento em lote, geração mensal × encerramento.
+
+### Etapa 3 — data do pagamento
+
+- T7: RN-PAG-10 na especificação e `PaymentStarted.paidAt` no contrato (só descrição).
+- T8 — arquivos: `integration/PaymentCharge` (`paidAt`), `SimulatedPaymentGateway` (grava na aprovação e mantém depois), comentário vencido de `PaymentGateway.refund`. Teste: `SimulatedPaymentGatewayTest.approvalKeepsWhenItWasPaid`.
+- T9 — `payment/PaymentDateIT` (nova, 4 testes) e `PaymentConfirmations.settle`.
+  - Falhou antes, com o campo já na porta e a regra ainda por fazer: CA16 `PAID_LATE` no lugar de `PAID`; CA17 zero no Recebido de novembro; CA18 e CA19 com a hora do processamento (08/12) no lugar da data do provedor.
+  - CA19 usa um aluno que faz 18 anos no dia do processamento e um vencimento da véspera: o pagador do recibo e a volta da mensalidade mostram que seguem o momento da baixa.
+
+### Conferência final
+
+- Testes rápidos do back-end inteiro, com todos os ITs de `payment` e `billing` e os vizinhos de matrícula, reativação, pedidos do portal e reajuste: 269 e 445 testes, sem falha e sem `deadlock detected`. Inclui a lista da T8 e os testes de contrato. Fatura da assinatura e cadastro (`InvoiceCheckoutIT`, `SignupCheckoutIT`, `SignupFirstInvoiceIT`, `SubscriptionGuardIT`, `SubscriptionIsolationIT` e outros): 48/48.
+- Cobertura de linhas, somando as duas rodadas: `payment` 1341/1341, `billing` 925/925.
+- Arquivos contáveis: 23 (12 de código, 1 migração, 9 de teste, 1 de tradução).
+
+### Para a entrega
+
+- **Ordem de publicação:** a V136 não pode chegar a um banco antes da V135 (#1175). O Flyway roda sem `outOfOrder` e o back-end não sobe se a V135 aparecer depois. As duas entram juntas ou a #1175 entra antes; senão, renumerar.
+- Na descrição do PR, por mudarem o que se vê: D1, D2, D4, D5 e D10.
+- A auditoria ganhou o campo `refundedCents`; rótulo sugerido: "Valor Devolvido".
+- Fica de fora, sem correção: pagamento cuja aprovação nunca vimos, com contestação vista primeiro e ganha depois, não gera baixa nem caso; devolução parcial de pagamento com valor diferente do da tentativa, ou aprovado depois de recusado ou vencido, não abate o caso (a total fecha); contestação perdida que nunca vimos abrir não avisa no sino.

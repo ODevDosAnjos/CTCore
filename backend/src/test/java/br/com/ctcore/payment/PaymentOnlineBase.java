@@ -74,8 +74,13 @@ abstract class PaymentOnlineBase extends OrganizationBase {
 
     /** O mesmo, com {@code refundedCents} já devolvidos, somadas todas as devoluções. */
     void says(Paying a, long amountCents, br.com.ctcore.integration.PaymentStatus status, long refundedCents) {
+        says(a, amountCents, status, refundedCents, sim().consult(account(a.providerId()), a.providerId()).paidAt());
+    }
+
+    /** O mesmo, com a data em que o provedor diz que o pagamento foi feito (nula: ele não informa). */
+    void says(Paying a, long amountCents, br.com.ctcore.integration.PaymentStatus status, long refundedCents, Instant paidAt) {
         var real = sim().consult(account(a.providerId()), a.providerId());
-        var fake = new br.com.ctcore.integration.PaymentCharge(real.id(), amountCents, status, real.reference(), real.method(), refundedCents, real.boletoDueOn(), real.boletoUrl());
+        var fake = new br.com.ctcore.integration.PaymentCharge(real.id(), amountCents, status, real.reference(), real.method(), refundedCents, real.boletoDueOn(), real.boletoUrl(), paidAt);
         org.mockito.Mockito.doReturn(fake).when(gateway).consult(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(a.providerId()));
         org.mockito.Mockito.doReturn(List.of(fake)).when(gateway).paymentsOf(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(a.id().toString()));
     }

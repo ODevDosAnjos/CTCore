@@ -11266,7 +11266,7 @@ components:
         checkoutUrl: { type: string, nullable: true, description: 'Página de pagamento do provedor (no simulado, endereço relativo do ctcore).' }
         expiresAt: { type: string, format: date-time, nullable: true, description: 'Fim do link, 15 minutos depois da criação (RN-PAG-06).' }
         boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
-        paidAt: { type: string, format: date-time, nullable: true, description: 'RF-PAG-06: data e hora do pagamento. Preenchido só na tentativa aprovada que baixou alguma cobrança; nulo nas demais.' }
+        paidAt: { type: string, format: date-time, nullable: true, description: 'RF-PAG-06: data e hora do pagamento. Preenchido só na tentativa aprovada que baixou alguma cobrança; nulo nas demais. É a data que o provedor informa (RN-PAG-10).' }
         timezone: { type: string, nullable: true, description: 'Fuso da unidade (ex.: America/Sao_Paulo), para mostrar paidAt como no recibo. Preenchido junto com paidAt.' }
         receipts:
           type: array
