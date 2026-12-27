@@ -44,7 +44,7 @@ Avisar alunos e equipe do que importa, pelos canais certos, sem o aluno responde
 
 ### Notificações da equipe
 
-- **RN-NOT-01.** Sino na gestão com contador de não lidas. O resumo diário por e-mail, que cada pessoa poderá desligar, ainda não existe: não entrou com os Inícios (#122) e fica em issue própria.
+- **RN-NOT-01.** Sino na gestão com contador de não lidas. O resumo diário por e-mail, que cada pessoa poderá desligar, ainda não existe: não entrou com os Inícios (#122) e fica na issue #1241.
 - **RN-NOT-02.** E-mail na hora só para o urgente: pedido de encerramento, Mercado Pago desconectado e assinatura em atraso.
 - **RN-NOT-03.** Quem recebe depende do tipo: o que é de unidade vai ao Administrador com acesso à unidade; o que é da organização, ao Coordenador. "Receber tudo" é uma preferência por vínculo, desligada por padrão, que só o Coordenador muda. O Professor recebe só o que é das suas turmas, conforme as suas permissões, e nada financeiro.
 - **RN-NOT-04.** Só os tipos cujo fato já existe estão em vigor; os demais entram com o item que cria o fato. Geram notificação: pagamento recebido, pagamento recusado, comprovante para conferir, pedido do portal, pedido de aula experimental, autocadastro, aluno fez 18 anos, convite não aceito em 7 dias, turma sem professor ativo, e-mail com problema, pedido de exclusão de dados, pagamento em duplicidade, pagamento sem baixa (RN-PAG-19) e modalidade reativada pelo pagamento (RN-INA-05). A de turma sem professor ativo sai na inativação do professor, uma por turma que ficou sem titular, para os Administradores da unidade.

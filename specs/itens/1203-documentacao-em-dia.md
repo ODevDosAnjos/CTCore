@@ -216,7 +216,7 @@ Todas são decisões do agente e vão ao corpo do PR. A que muda comportamento �
 5. **D5**, abertura de e-mail.
 6. **RN-ALU-09:** a regra proíbe pagamento online de aluno sem CPF e o servidor não impede. A regra ficou; resolver na #184.
 7. **Nome da unidade:** o limite escrito é 60 caracteres (`00`, tabela de limites) e o servidor aceita 120 (`NewUnit.java`). A regra ficou.
-8. **Resumo diário por e-mail e Evento com período ou turma:** prometidos e não feitos; ficaram no texto, marcados.
+8. **Resumo diário por e-mail (#1241) e Evento com período ou turma (#1242):** prometidos e não feitos; ficaram no texto, marcados.
 9. **"Precisa de atenção":** quatro itens da tabela de `15` não entram no bloco; ficaram na tabela, marcados.
 
 ## 8. Construção
