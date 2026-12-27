@@ -489,8 +489,18 @@ public class PortalRequests {
 
     /** Dentro da transação: fecha os pedidos ainda abertos da modalidade encerrada (RN-MAT-17), sem e-mail próprio. */
     void closeOpen(UUID org, UUID rowId, AuditActor actor, String ip) {
-        jdbc.sql("select id from portal_request where organization_id = :org and enrollment_modality_id = :row and status = 'OPEN' order by id for update")
-                .param("org", org).param("row", rowId).query(UUID.class).list()
+        closeOpen(org, "enrollment_modality_id", rowId, actor, ip);
+    }
+
+    /** Dentro da transação, com o aluno travado: fecha todos os pedidos abertos do aluno anonimizado, também os de modalidade nova (RN-LGP-05), sem e-mail. */
+    void closeOpenOfStudent(UUID org, UUID studentId, AuditActor actor, String ip) {
+        closeOpen(org, "student_id", studentId, actor, ip);
+    }
+
+    /** {@code column} é fixa no código. Trava na ordem do id, como a recusa em lote. */
+    private void closeOpen(UUID org, String column, UUID value, AuditActor actor, String ip) {
+        jdbc.sql("select id from portal_request where organization_id = :org and " + column + " = :value and status = 'OPEN' order by id for update")
+                .param("org", org).param("value", value).query(UUID.class).list()
                 .forEach(id -> finish(org, id, "CLOSED", actor, "portal_request.closed", ip));
     }
 
@@ -566,8 +576,9 @@ public class PortalRequests {
         return jdbc.sql(SELECT + "where r.organization_id = :org and r.id = :id").param("org", org).param("id", id).query((rs, n) -> map(rs)).single();
     }
 
+    /** Nulo se o login de quem pediu foi apagado (RN-LGP-05). */
     private String requesterEmail(UUID org, UUID id) {
-        return jdbc.sql("select a.email from portal_request r join account a on a.id = r.requested_by_account_id where r.organization_id = :org and r.id = :id")
+        return jdbc.sql("select a.email from portal_request r join account a on a.id = r.requested_by_account_id and a.status <> 'DEACTIVATED' where r.organization_id = :org and r.id = :id")
                 .param("org", org).param("id", id).query(String.class).optional().orElse(null);
     }
 

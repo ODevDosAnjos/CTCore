@@ -25,7 +25,7 @@ for (const scheme of ["light", "dark"] as const) {
     await accessible(page);
     await page.getByRole("button", { name: "Salvar e Continuar" }).click();
 
-    for (const name of ["Modalidades", "Faixas Etárias", "Planos", "Professores e Turmas", "Alunos"]) {
+    for (const name of ["Modalidades", "Faixas Etárias", "Professores e Turmas", "Planos", "Alunos"]) {
       await expect(page.getByRole("heading", { level: 2, name, exact: true }).first()).toBeVisible();
       await noSideScroll(page);
       await accessible(page);

@@ -81,18 +81,27 @@ class SignupEmailConfirmation {
         return new Status(row.confirmed(), mask(row.email()), secondsUntilResend(signupId), Math.min(3, Math.max(0, MAX_SENDS - sends)));
     }
 
-    /** Opens the link: the code is single use; unknown, used, voided or expired give the same error. */
+    private record Known(UUID id, boolean confirmed, boolean open) {}
+
+    /**
+     * Opens the link: it confirms once. Any link of a sign-up already confirmed answers the same id; an expired or replaced one of a sign-up still waiting is refused
+     * with the {@code signupId}, so the screen can resend. Unknown code and expired sign-up are refused the same way, without it.
+     */
     UUID confirm(String code, String ip) {
         limit.hit(ip, SignupRateLimit.Kind.CONFIRM);
+        if (code == null || code.isBlank()) throw new ApiStatusException(ErrorCode.CONFIRMATION_INVALID);
         OffsetDateTime now = now();
-        UUID signupId = code == null || code.isBlank() ? null
-                : jdbc.sql("update signup_confirmation set used_at = :now where code_hash = :hash and used_at is null and expires_at > :now returning signup_id")
-                        .param("now", now).param("hash", Codes.hash(code)).query(UUID.class).optional().orElse(null);
-        if (signupId == null || jdbc.sql("update signup set email_confirmed_at = coalesce(email_confirmed_at, :now) where id = :id and expires_at > :now")
-                .param("now", now).param("id", signupId).update() == 0) {
-            throw new ApiStatusException(ErrorCode.CONFIRMATION_INVALID);
-        }
-        return signupId;
+        String hash = Codes.hash(code);
+        // One statement: whoever opens the same link at the same moment waits here and then reads the sign-up already confirmed.
+        UUID confirmed = jdbc.sql("with used as (update signup_confirmation set used_at = :now where code_hash = :hash and used_at is null and expires_at > :now returning signup_id) "
+                + "update signup s set email_confirmed_at = coalesce(s.email_confirmed_at, :now) from used where s.id = used.signup_id and s.expires_at > :now returning s.id")
+                .param("now", now).param("hash", hash).query(UUID.class).optional().orElse(null);
+        if (confirmed != null) return confirmed;
+        Known known = jdbc.sql("select s.id, s.email_confirmed_at is not null, s.expires_at > :now from signup_confirmation c join signup s on s.id = c.signup_id where c.code_hash = :hash")
+                .param("now", now).param("hash", hash).query((rs, n) -> new Known(rs.getObject(1, UUID.class), rs.getBoolean(2), rs.getBoolean(3))).optional().orElse(null);
+        if (known != null && known.confirmed()) return known.id();
+        throw new ApiStatusException(ErrorCode.CONFIRMATION_INVALID,
+                known != null && known.open() ? List.of(new ApiError.Field("signupId", known.id().toString())) : List.of());
     }
 
     private OffsetDateTime lastSent(UUID signupId) {

@@ -1,0 +1,36 @@
+# Avisa por issue quando uma exceção do osv-scanner.toml está a 45 dias de vencer (RNF-35, #1202).
+# Separado do ci.yml para nenhum PR ganhar permissão de escrita. A agenda só vale com este arquivo na dev, a branch padrão.
+name: Vencimento das exceções do OSV
+
+on:
+  schedule:
+    - cron: "0 11 * * 1"
+  workflow_dispatch:
+    inputs:
+      hoje:
+        description: "Data a considerar (AAAA-MM-DD); vazio usa a de hoje"
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+# Uma execução por vez: a segunda já enxerga a issue da primeira.
+concurrency:
+  group: osv-vencimento
+  cancel-in-progress: false
+
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Abrir issue se houver exceção perto de vencer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HOJE: ${{ inputs.hoje }}
+        run: bash infra/scripts/osv-vencimento.sh osv-scanner.toml --issue

@@ -29,7 +29,7 @@ docker compose down -v          # para e apaga os dados (volumes)
 
 Da raiz: `docker compose -f infra/docker-compose.yml up -d --wait`. Para mudar portas ou credenciais, copie `infra/.env.example` para `infra/.env`.
 
-Antes de iniciar o back-end, execute `bash infra/scripts/prepare-runtime-db.sh` (idempotente, preserva volumes existentes). A aplicação usa `DB_RUNTIME_USER=ctcore_app` / `DB_RUNTIME_PASSWORD=ctcore_app_dev`; Flyway usa `DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD`, com fallback para `POSTGRES_USER` / `POSTGRES_PASSWORD`. Valores padrão são somente de desenvolvimento. Ao personalizar, exporte as variáveis para o script e para o Java (que não carrega `infra/.env`); para a imagem, use as mesmas variáveis com `docker run -e`. Nunca use a credencial administrativa no runtime. Detalhes: `backend/README.md`.
+Antes de iniciar o back-end, execute `bash infra/scripts/prepare-runtime-db.sh` (**antes da primeira migração**; preserva volumes existentes e, rodado de novo, só atualiza a senha: não muda permissão nenhuma). Banco já migrado sem o papel é recusado. Quem rodou a versão antiga do script num banco já migrado perdeu proteções e a permissão de criar modalidade: para recuperar, recrie o volume (atenção acima). A aplicação usa `DB_RUNTIME_USER=ctcore_app` / `DB_RUNTIME_PASSWORD=ctcore_app_dev`; Flyway usa `DB_MIGRATION_USER` / `DB_MIGRATION_PASSWORD`, com fallback para `POSTGRES_USER` / `POSTGRES_PASSWORD`. Valores padrão são somente de desenvolvimento. Ao personalizar, exporte as variáveis para o script e para o Java (que não carrega `infra/.env`); para a imagem, use as mesmas variáveis com `docker run -e`. Nunca use a credencial administrativa no runtime. Detalhes: `backend/README.md`.
 
 ### Dados fictícios
 
@@ -55,13 +55,13 @@ O seed cria 2 organizações (a principal com 3 unidades), 6 professores, cerca 
 
 **Duas etapas do Coordenador (só local).** `infra/seed/25-duas-etapas-local.sql` ativa as duas etapas de `coordenador@ctcore.test` com o segredo de teste `MN2GG33SMUWXGZLFMQWTEZTBFV2GK43U` (base32; cadastre num app autenticador ou gere o código por TOTP padrão: SHA-1, 6 dígitos, 30 s). O segredo é cifrado com a chave local de desenvolvimento, por isso o arquivo `*-local.sql` nunca vai para a homologação.
 
-**Homologação (automática).** Com `CTCORE_SEED=homologacao` no serviço do back-end, a API, ao subir e depois das migrações, calcula o hash dos arquivos `infra/seed/*.sql` (sem `*-local.sql`; na imagem ficam em `/app/seed`, ou onde `CTCORE_SEED_DIR` apontar) e compara com o gravado no banco. Igual: não faz nada. Diferente ou primeira vez: **apaga tudo, recria as tabelas pelas migrações e aplica o seed**. Aviso: tudo o que foi feito à mão na homologação se perde sempre que o seed muda. Sem a variável nada disso acontece. Com `ctcore.env=production` no banco ou `CTCORE_ENV=production`, a API não aplica nada e não sobe. A imagem do back-end é construída com a raiz do repositório como contexto (`docker build -f backend/Dockerfile .`); no Render, o contexto do serviço é a raiz e o Dockerfile é `backend/Dockerfile`.
+**Homologação (automática).** Com `CTCORE_SEED=homologacao` no serviço do back-end, a API, ao subir e depois das migrações, calcula o hash dos arquivos `infra/seed/*.sql` (sem `*-local.sql`; na imagem ficam em `/app/seed`, ou onde `CTCORE_SEED_DIR` apontar) e compara com o gravado no banco. Igual: não faz nada. Diferente ou primeira vez: **apaga tudo, recria as tabelas pelas migrações e aplica o seed**. Aviso: tudo o que foi feito à mão na homologação se perde sempre que o seed muda. Sem a variável nada disso acontece. **A API só apaga banco que se declara de homologação** (`infra/scripts/declarar-homologacao.sql`, rodado uma vez no banco, com o usuário da migração; nem a API nem as migrações criam a declaração). Sem a declaração, só aceita banco que o próprio seed já recriou (`ctcore_seed_state` com linha). Qualquer outro, inclusive vazio, é recusado: a API não apaga nem grava nada e não sobe. `ctcore.env=production` no banco ou `CTCORE_ENV=production` recusam mesmo com a declaração. A imagem do back-end é construída com a raiz do repositório como contexto (`docker build -f backend/Dockerfile .`); no Render, o contexto do serviço é a raiz e o Dockerfile é `backend/Dockerfile`.
 
 **Homologação (caminho manual).** Alternativa sem a variável: com o `psql` instalado, a URL de conexão do banco de homologação (da hospedagem; nunca no repositório) e o back-end já implantado uma vez (migrações):
 
 1. `bash infra/scripts/seed.sh --url "postgres://USUARIO:SENHA@HOST:5432/BANCO"` (apaga os dados de todas as tabelas e aplica o seed numa transação; o esquema fica).
 
-2. O script recusa URL com `prod` no host ou no nome do banco e banco marcado com `ctcore.env=production`; nesses casos não aplica nada. Os arquivos `*-local.sql` são pulados.
+2. O script segue a mesma regra da API: sem a declaração (ou o histórico do seed), não aplica nada. Recusa também URL com `prod` no host ou no nome do banco e banco marcado com `ctcore.env=production`. Os arquivos `*-local.sql` são pulados.
 3. Entre com as contas da tabela. O Coordenador configura as duas etapas no primeiro acesso (RN-ACE-17).
 4. Rodar de novo é seguro: recria sempre do zero.
 
@@ -99,7 +99,7 @@ O workflow `CI` (`.github/workflows/ci.yml`) roda em todo PR para a `dev` e em c
 | `e2e` | `frontend/` muda | Playwright na imagem oficial `mcr.microsoft.com/playwright:v1.64.1-noble` (sem `playwright install`): a suíte completa (`e2e:full`), também nos PRs para a `dev`. Ao atualizar `@playwright/test`, a tag da imagem muda junto no `ci.yml`; um passo reprova se as versões divergirem |
 | `visual` | `frontend/` muda | teste visual (`npm run test:visual`) na mesma imagem do Playwright, em pt-BR, dividido em 2 partes; cada tela é comparada com a referência commitada em `frontend/visual/referencias` |
 | `image-backend` e `image-frontend` | a pasta muda | constroem as imagens (sem enviar), para o Dockerfile não quebrar sem ninguém ver; `infra/scripts/image-build.sh` tenta até 3 vezes, a 2ª em outro espelho |
-| `security` | sempre | gitleaks (segredos no histórico do PR; falso positivo só por impressão digital em `.gitleaksignore`, com o motivo) e OSV-Scanner (dependências Maven e npm com severidade alta, crítica ou sem nota; filtro em `infra/scripts/osv-high.sh`, provado por `osv-high.test.sh` no próprio job) |
+| `security` | sempre | gitleaks (segredos no histórico do PR; falso positivo só por impressão digital em `.gitleaksignore`, com o motivo) e OSV-Scanner (dependências Maven e npm com severidade alta, crítica ou sem nota; filtro em `infra/scripts/osv-high.sh`, provado por `osv-high.test.sh` no próprio job). Exceção em `osv-scanner.toml` exige data, motivo e número de issue; 45 dias antes de vencer, `osv-vencimento.yml` (toda segunda) abre uma issue de aviso |
 
 Cada job tem limite de tempo (`timeout-minutes`, logo após `runs-on`): `changes` e `ci-gate` 5 min; `security` 10 min; `frontend` 25 min; `e2e` 25 min; `image-backend` e `image-frontend` 20 min; `backend` 40 min (o passo do `verify` tem 35); `visual` 40 min por parte; em `publish.yml`, `changes` 10 min e `image` 20 min. Se um job passar a estourar, ajuste o `timeout-minutes` dele em `.github/workflows/ci.yml` ou `.github/workflows/publish.yml`.
 
@@ -115,11 +115,11 @@ Cada pasta tem o seu `Dockerfile` (multi-stage): `backend/` gera a imagem do bac
 docker build -f backend/Dockerfile -t ctcore-backend .
 docker build -t ctcore-frontend frontend
 docker compose -f infra/docker-compose.yml up -d --wait postgres
-docker run --rm -e DB_HOST=host.docker.internal -e TWO_FACTOR_ENCRYPTION_KEY="$(openssl rand -base64 32)" -p 8080:8080 -p 8081:8081 ctcore-backend   # curl localhost:8081/actuator/health
+docker run --rm -e SPRING_PROFILES_ACTIVE=local -e DB_HOST=host.docker.internal -p 8080:8080 -p 8081:8081 ctcore-backend   # curl localhost:8081/actuator/health
 docker run --rm -p 8082:8080 ctcore-frontend                                                # http://localhost:8082
 ```
 
-`TWO_FACTOR_ENCRYPTION_KEY` (32 bytes em base64) é obrigatória fora do perfil `local`; gere uma com `openssl rand -base64 32`. Perder a chave invalida os segredos das duas etapas já guardados. No Linux, em vez de `host.docker.internal`, use `--network host` e dispense o `DB_HOST`. Outras variáveis: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `MANAGEMENT_PORT`.
+O perfil `local` traz os valores de desenvolvimento. Fora dele, a imagem não sobe sem as variáveis de "Variáveis obrigatórias", abaixo. `TWO_FACTOR_ENCRYPTION_KEY` (32 bytes em base64): gere uma com `openssl rand -base64 32`. Perder a chave invalida os segredos das duas etapas já guardados. No Linux, em vez de `host.docker.internal`, use `--network host` e dispense o `DB_HOST`. Outras variáveis: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `MANAGEMENT_PORT`.
 
 O `CI` constrói a imagem do back-end quando a etapa `backend` roda e a do front-end quando a `frontend` roda; as duas entram no `ci-gate`.
 
@@ -149,6 +149,22 @@ Endereços e chaves da hospedagem ficam só nos painéis da Vercel, do Render e 
 
 **Primeiro Dono da plataforma (RN-PNL-11).** A produção nasce sem equipe e sem seed: informe o e-mail da pessoa em `PLATFORM_OWNER_EMAIL` na hospedagem da API. Na subida, sem Dono ativo, a conta desse e-mail vira Dono; ela define a senha em "Esqueci minha senha" (em produção, depende do e-mail real, #176) e configura as duas etapas no primeiro acesso. Com um Dono ativo, a variável é ignorada.
 
+### Variáveis obrigatórias
+
+Fora do perfil `local`, a API confere a configuração antes de migrar. Com problema, ela não sobe e lista os nomes de tudo o que falta (nunca os valores). No staging (`CTCORE_SEED=homologacao`), só registra a lista como erro no log e sobe.
+
+| Variável (API) | O que é recusado |
+| --- | --- |
+| `APP_BASE_URL` | vazia, sem `https` ou desta máquina (`localhost` e parecidos) |
+| `DB_HOST` | desta máquina |
+| `DB_RUNTIME_USER` | o mesmo da migração, ou papel com superusuário ou `BYPASSRLS` (ignora o isolamento entre organizações) |
+| `DB_RUNTIME_PASSWORD`, `DB_MIGRATION_PASSWORD` | vazias ou as de desenvolvimento |
+| `STORAGE_ENDPOINT` | vazia ou desta máquina |
+| `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | vazias ou as de desenvolvimento |
+| `TWO_FACTOR_ENCRYPTION_KEY` | vazia (esta derruba também o staging) |
+
+Na produção (#192): banco **novo**, nunca cópia do staging, que levaria a declaração de homologação junto. O papel da API é criado com `infra/scripts/prepare-runtime-db.sql` antes da primeira subida. Nunca `CTCORE_SEED` nem o perfil `local`. Defina também `PLATFORM_SUGGESTIONS_EMAIL`, que não é conferida e tem padrão fictício.
+
 ### Endereço de quem acessa
 
 Os limites por IP e o IP gravado em sessões, auditoria e aceites usam o endereço que a hospedagem informa, nunca o que o visitante escreve (RNF-10). Para isso a API precisa saber quantos proxies ficam na frente dela:
@@ -171,7 +187,7 @@ O site e o aplicativo saem do mesmo repositório (Root Directory `frontend`) em 
 
 | Projeto | Variáveis | Staging | Produção (#192) |
 | --- | --- | --- | --- |
-| Aplicativo (`dist`; sempre `noindex`) | nenhuma para a configuração; `FRONT_PROXY_SECRET` ("Endereço de quem acessa", acima) | `app.stg.ctcore.com.br` | `app.ctcore.com.br` |
+| Aplicativo (`dist`; sempre `noindex`) | `CTCORE_API_URL`: endereço `https` da API, sem caminho (na produção, o build falha sem ela; a `dev` e as prévias usam a API do staging); `FRONT_PROXY_SECRET` ("Endereço de quem acessa", acima) | `app.stg.ctcore.com.br` | `app.ctcore.com.br` |
 | Site (`dist-site`) | `CTCORE_PUBLICACAO=site`, `VITE_SITE_URL`, `VITE_APP_URL` (sem as duas URLs o build falha); `CTCORE_SITE_INDEXAVEL` | `stg.ctcore.com.br`; `VITE_SITE_URL=https://stg.ctcore.com.br`, `VITE_APP_URL=https://app.stg.ctcore.com.br`; sem `CTCORE_SITE_INDEXAVEL` | `ctcore.com.br`; `VITE_SITE_URL=https://ctcore.com.br`, `VITE_APP_URL=https://app.ctcore.com.br`; `CTCORE_SITE_INDEXAVEL=true`, só no projeto do site |
 
 No endereço do site, `/cadastro`, `/recibo/<código>`, `/api` e os demais caminhos do aplicativo redirecionam (307) para `VITE_APP_URL`; o resto é a 404 do site.

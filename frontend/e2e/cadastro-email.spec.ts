@@ -17,7 +17,23 @@ test("@critical cadastro: envia os dados, pede a confirmação do e-mail e confi
   await expect(page.getByRole("heading", { name: "Confirme Seu E-mail" })).toBeVisible();
   await expect(page.getByText(/m\*\*\*@exemplo\.test/)).toBeVisible();
 
+  // #1199: recarregar não volta ao formulário vazio.
+  await expect(page).toHaveURL(/\/cadastro\/email\/[0-9a-f-]+$/);
+  await page.reload();
+  await expect(page.getByText(/m\*\*\*@exemplo\.test/)).toBeVisible();
+
   await page.goto("/cadastro/confirmar-email/valido");
   await expect(page.getByRole("heading", { name: "E-mail Confirmado" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: /menu/i })).toHaveCount(0);
+});
+
+// #1199: o link vencido reenvia o e-mail do mesmo cadastro, a 360 px.
+test("cadastro: link vencido reenvia o e-mail e mostra a espera", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/cadastro/confirmar-email/vencido");
+  await page.getByRole("button", { name: "Reenviar E-mail" }).click();
+  await expect(page).toHaveURL(/\/cadastro\/email\/[0-9a-f-]+$/);
+  await expect(page.getByRole("heading", { name: "Confirme Seu E-mail" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Reenviar E-mail em \d+ s/ })).toBeDisabled();
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
