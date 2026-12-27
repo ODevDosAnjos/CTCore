@@ -461,7 +461,7 @@ class AdultPortalAccountIT extends OrganizationBase {
         assertThat(linked(s)).isNull();
         assertThat(access(c, s)).isNull();
         String row = adminJdbc().queryForObject("select before_data::text || '|' || after_data::text from audit_log where action = 'student.updated' and entity_id = ? "
-                + "order by id desc limit 1", String.class, s.toString());
+                + "and after_data::text like '%accountId%'", String.class, s.toString()); // uma só das três edições
         assertThat(row.substring(0, row.indexOf('|'))).contains("accountId", before.toString());
         assertThat(row.substring(row.indexOf('|'))).contains("accountId").doesNotContain(before.toString(), right, wrong);
 

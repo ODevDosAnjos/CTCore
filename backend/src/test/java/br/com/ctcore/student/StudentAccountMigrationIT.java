@@ -74,7 +74,7 @@ class StudentAccountMigrationIT extends PostgresIT {
         jdbc.execute("drop schema if exists v139_check cascade");
         var config = Flyway.configure().initSql(SIDE_SCHEMA).dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v139_check").createSchemas(true).locations("classpath:db/migration");
-        config.target("138?").load().migrate(); // "?": a versão anterior pode ainda não existir nesta base
+        config.target("138").load().migrate();
         UUID org = org(), other = org();
 
         UUID activeAccount = account(org, "ativo@aluno.example", "ACTIVE"), active = adult(org, "Ativo@Aluno.example");
@@ -114,7 +114,7 @@ class StudentAccountMigrationIT extends PostgresIT {
                         execute format('alter routine %s owner to v139_owner', r.name);
                     end loop;
                 end $$""");
-        config.initSql(SIDE_SCHEMA + "; set role v139_owner").target("139?").load().migrate();
+        config.initSql(SIDE_SCHEMA + "; set role v139_owner").target("139").load().migrate();
 
         assertThat(linked(active)).isEqualTo(activeAccount);
         assertThat(linked(invited)).isEqualTo(invitedAccount);
