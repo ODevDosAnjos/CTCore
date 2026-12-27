@@ -72,14 +72,8 @@ test("os filtros e a busca da gestão acham o que existe (#1180)", async ({ brow
 test("#1191: o painel mostra o último acesso da academia em que alguém acabou de entrar", async ({ browser }) => {
   await (await abrir(browser, "admin")).context.close();
   const { page } = await abrir(browser, "dono");
-  await excecao("#1191", "o último acesso da academia não é gravado no login", {
-    hoje: false,
-    certo: true,
-    medir: async () => {
-      const { corpo } = await aoAbrir(page, "/plataforma/organizacoes", "/platform/organizations");
-      return corpo.items.some((o: any) => o.lastAccessAt && Date.now() - Date.parse(o.lastAccessAt) < 86_400_000);
-    },
-  });
+  const { corpo } = await aoAbrir(page, "/plataforma/organizacoes", "/platform/organizations");
+  expect(corpo.items.some((o: any) => o.lastAccessAt && Date.now() - Date.parse(o.lastAccessAt) < 86_400_000)).toBe(true);
 });
 
 test("escrita junto com leituras: o servidor mantém o token que o navegador usa", async ({ browser }) => {

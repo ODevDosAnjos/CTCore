@@ -135,7 +135,7 @@ featureFlags.setEnabled(organizationId, ONLINE_PAYMENT, true); // só a rota do 
 | `/actuator/health/readiness` | pronta para atender (inclui o banco; 503 se cair) |
 | `/actuator/prometheus` | métricas em formato Prometheus: `http_server_requests_seconds_*` (erros por `status`, lentidão por `_bucket`), JVM e pool de conexões |
 
-**Métricas de negócio** (`monitoring/OperationalMetrics`, valem 0 até alguém chamar). Injete o bean e chame: `emailQueue(long pendentes)` informa a fila de e-mail (`ctcore_email_queue_pending`); `webhookFailed()` conta uma falha de webhook (`ctcore_webhook_failures_total`). Nunca ponha dado pessoal em nome ou rótulo de métrica.
+**Métricas de negócio** (`monitoring/OperationalMetrics`). Injete o bean e chame: `emailQueue(long pendentes)` informa a fila de e-mail (`ctcore_email_queue_pending`); `webhookFailed()` conta cada aviso do provedor de pagamento que falhou ao ser processado, inclusive o de cadastro (`ctcore_webhook_failures_total`; quem chama é `payment/PaymentNotices`). Nunca ponha dado pessoal em nome ou rótulo de métrica.
 
 ## Auditoria (RN-AUD-01 a RN-AUD-03)
 

@@ -5,7 +5,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.stereotype.Component;
 
-/** D7: métricas de negócio lidas pelo monitoramento (#193). Valem 0 até a fila de e-mail (#19) e o webhook (#96) chamarem. */
+/** D7: métricas de negócio lidas pelo monitoramento (#193). A fila de e-mail (#19) e o aviso de pagamento (#96, #1191) chamam. */
 @Component
 public class OperationalMetrics {
 
@@ -31,7 +31,7 @@ public class OperationalMetrics {
         emailFailures.increment();
     }
 
-    /** Conta uma falha de entrega de webhook. */
+    /** Conta um aviso do provedor de pagamento que falhou ao ser processado. */
     public void webhookFailed() {
         webhookFailures.increment();
     }

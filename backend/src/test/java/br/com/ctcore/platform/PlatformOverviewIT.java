@@ -36,6 +36,30 @@ class PlatformOverviewIT extends PlatformBase {
     }
 
     @Test
+    @DisplayName("RF-PNL-01 (issue 1191): CA8: o cancelamento conta uma vez, no mês do primeiro: pedido do Coordenador, plataforma ou dívida; mês de Brasília")
+    void cancellations() {
+        UUID asked = org("Pediu", "2026-10-01T12:00:00Z"), last = org("Pediu no fim do mês", "2026-10-01T12:00:00Z"), debt = org("Dívida", "2026-06-01T12:00:00Z");
+        UUID owing = org("Devendo", "2026-06-01T12:00:00Z");
+        subscription(asked, "CANCELED", "2027-01-05T12:00:00Z"); // a plataforma cancelou depois do pedido
+        requested(asked, "2026-12-12T12:00:00Z");
+        subscription(last, "CANCEL_SCHEDULED", null);
+        requested(last, "2027-01-01T02:30:00Z"); // 23h30 de 31/12 em Brasília
+        subscription(debt, "CLOSED", null);
+        invoice(debt, "2026-08-20", 15000, "OPEN", null); // o 121º dia é 19/12
+        invoice(debt, "2026-09-20", 15000, "OPEN", null);
+        subscription(owing, "SUSPENDED", null);
+        invoice(owing, "2026-08-25", 15000, "OPEN", null); // só cancela em 24/12
+
+        assertThat(read().revenue().cancellations()).isEqualTo(3);
+        assertThat(read("2027-01-20T15:00:00Z").revenue().cancellations()).isZero();
+        assertThat(read("2026-11-20T15:00:00Z").revenue().cancellations()).isZero();
+    }
+
+    private void requested(UUID org, String at) {
+        admin.update("update subscription set cancel_requested_at = ?::timestamptz where organization_id = ?", at, org);
+    }
+
+    @Test
     @DisplayName("RF-PNL-01: CA4: funil dos últimos 30 dias, percentual sobre as aberturas e zero quando elas são zero")
     void funnel() {
         assertThat(read().funnel().steps()).extracting(s -> s.count() + "/" + s.percent()).containsExactly("0/0.0", "0/0.0", "0/0.0", "0/0.0");
@@ -80,22 +104,30 @@ class PlatformOverviewIT extends PlatformBase {
     }
 
     @Test
-    @DisplayName("RF-PNL-01: CA6: fila só PENDING, falhas de webhook só de hoje (Brasília) e divergências só as abertas")
+    @DisplayName("RF-PNL-01: CA6: fila só PENDING, avisos que falharam hoje (Brasília), cada um deles, e divergências abertas com a fatura paga em dobro")
     void health() {
         for (String st : List.of("PENDING", "PENDING", "FAILED", "SENT")) {
             admin.update("insert into email_message (to_email, template, subject, status) values ('x@example.test', 'INVITE', 's', ?)", st);
         }
         UUID o = org("O", "2026-01-01T12:00:00Z");
-        alert(o, "WEBHOOK_FAILURE", "2026-12-16T03:30:00Z", null); // 00:30 de hoje em Brasília
-        alert(o, "WEBHOOK_FAILURE", "2026-12-16T02:30:00Z", null); // 23:30 de ontem
+        notice(o, "FAILED", "2026-12-16T03:30:00Z"); // 00:30 de hoje em Brasília
+        notice(o, "FAILED", "2026-12-16T12:00:00Z"); // o mesmo alerta aberto: conta de novo
+        notice(o, "APPLIED", "2026-12-16T12:05:00Z");
+        notice(o, "FAILED", "2026-12-16T02:30:00Z"); // 23:30 de ontem
+        duplicate(o, "APPROVED");
+        duplicate(o, "REFUNDED");
         alert(o, "DIVERGENCE", "2026-12-01T12:00:00Z", null);
         alert(o, "DIVERGENCE", "2026-12-02T12:00:00Z", "2026-12-03T12:00:00Z");
 
         var h = read().health();
         assertThat(h.emailQueue()).isEqualTo(2);
-        assertThat(h.webhookFailuresToday()).isEqualTo(1);
-        assertThat(h.openDivergences()).isEqualTo(1);
+        assertThat(h.webhookFailuresToday()).isEqualTo(2);
+        assertThat(h.openDivergences()).isEqualTo(2);
         assertThat(h.errorsPerHour()).isGreaterThanOrEqualTo(0);
+    }
+
+    private void notice(UUID org, String result, String at) {
+        raw("insert into payment_notice (id, organization_id, provider_id, content, received_at, result) values (?, ?, 'p', '{}'::jsonb, ?::timestamptz, ?)", UUID.randomUUID(), org, at, result);
     }
 
     private void link(UUID org, String role, String lastAccess) {

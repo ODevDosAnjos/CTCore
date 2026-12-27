@@ -673,7 +673,8 @@ paths:
         mês, sem as reembolsadas; `variationPercent` é vazio quando o mês anterior é zero. Funil dos últimos 30 dias, com o percentual sobre as aberturas da
         demonstração (0 quando elas são 0). `errorsPerHour` conta as respostas 5xx desde a subida do servidor. Alertas (RN-PNL-05): `REFUND_REPEAT`
         (cadastro dos últimos 30 dias que repete documento, telefone do Coordenador ou pagador de quem teve reembolso; `month` é o mês do reembolso),
-        `SEAT_SWAP` (6 ou mais mudanças no total de vagas de Administrador em 48 horas; `quantity`), `DIVERGENCE` e `WEBHOOK_FAILURE` (abertos).
+        `SEAT_SWAP` (6 ou mais mudanças no total de vagas de Administrador em 48 horas; `quantity`), `DIVERGENCE` e `WEBHOOK_FAILURE` (abertos),
+        uma linha por organização e tipo; o alerta sai quando o pagamento é processado ou o último caso dele fecha.
         Coordenador, Administrador, Professor, Aluno, Responsável e equipe desativada recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`.
       security: [{ sessionCookie: [] }]
       responses:
@@ -7267,7 +7268,7 @@ components:
           type: array
           items: { type: string, format: uuid }
         unitNames: { type: array, items: { type: string }, description: "Nomes das unidades do vínculo, em ordem alfabética." }
-        lastAccessAt: { type: string, format: date-time, nullable: true, description: "Último acesso por este vínculo (grava ao escolher o vínculo em PUT /auth/session/link); vazio se nunca entrou." }
+        lastAccessAt: { type: string, format: date-time, nullable: true, description: "Último acesso por este vínculo: grava ao entrar por ele, ao escolhê-lo em PUT /auth/session/link e durante o uso, no máximo a cada 15 minutos; vazio sem registro." }
         startsOn: { type: string, format: date, nullable: true, description: "Data de início do vínculo; vazio se não registrada." }
         studentNames: { type: array, items: { type: string }, description: "Só no vínculo de Responsável: nomes dos alunos ligados à própria conta, em ordem alfabética; vazia nos demais papéis." }
     TwoFactorRequired:
@@ -7902,7 +7903,7 @@ components:
           properties:
             state: { type: string, enum: [CONNECTED, DISCONNECTED, NOT_CONNECTED] }
             since: { type: string, format: date-time, nullable: true }
-        lastAccessAt: { type: string, format: date-time, nullable: true, description: Último acesso do Coordenador ou de um Administrador. }
+        lastAccessAt: { type: string, format: date-time, nullable: true, description: Último acesso do Coordenador ou de um Administrador; vazio sem registro. }
         joinedAt: { type: string, format: date-time }
         risk:
           type: object
@@ -8061,7 +8062,7 @@ components:
             variationPercent: { type: number, nullable: true, description: Vazio quando o mês anterior é zero. }
             payingOrganizations: { type: integer, minimum: 0 }
             signups: { type: integer, minimum: 0 }
-            cancellations: { type: integer, minimum: 0 }
+            cancellations: { type: integer, minimum: 0, description: "Uma vez por organização, no mês do primeiro cancelamento: pedido do Coordenador, feito pela plataforma, por reembolso ou por dívida." }
         funnel:
           type: object
           required: [periodDays, steps]
@@ -8089,8 +8090,8 @@ components:
           properties:
             errorsPerHour: { type: number, minimum: 0 }
             emailQueue: { type: integer, minimum: 0 }
-            webhookFailuresToday: { type: integer, minimum: 0 }
-            openDivergences: { type: integer, minimum: 0 }
+            webhookFailuresToday: { type: integer, minimum: 0, description: "Avisos do provedor que falharam hoje, cada um deles; sem os do cadastro, que ainda não tem organização." }
+            openDivergences: { type: integer, minimum: 0, description: "Divergências de pagamento em aberto e faturas da plataforma pagas em dobro." }
         alerts:
           type: array
           items:

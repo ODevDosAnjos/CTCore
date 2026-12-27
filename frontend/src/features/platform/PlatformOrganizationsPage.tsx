@@ -77,7 +77,7 @@ const columns = (t: TFunction, search: string): Column<PlatformOrganizationRow>[
       </span>
     ),
   },
-  { key: "lastAccessAt", label: t("platform.organizations.columns.lastAccess"), sortable: true, render: (r) => (r.lastAccessAt ? formatDate(r.lastAccessAt) : empty(t)) },
+  { key: "lastAccessAt", label: t("platform.organizations.columns.lastAccess"), sortable: true, render: (r) => (r.lastAccessAt ? formatDate(r.lastAccessAt) : t("platform.organizations.noAccessRecord")) },
   { key: "joinedAt", label: t("platform.organizations.columns.joined"), sortable: true, render: (r) => formatDate(r.joinedAt) },
 ];
 
