@@ -178,6 +178,8 @@ Os testes estão escritos e **não foram executados**, por decisão do usuário 
 | Alcance do destino | `InvitePendingJobIT.recordKeepsItsReach`: 200 a quem alcança; 404 a outra unidade e a outra organização, igual ao de id inexistente |
 | Portal sem os sinais (RN-COM-05) | `PortalAnnouncementsIT.plainText`, `AnnouncementTextTest.summary`, `portal-announcements.msw.test.ts`, `announcementText.test.ts` |
 
+**Conferido antes do commit final:** `mvnw test-compile`, `npm run lint`, `npm run typecheck`, `numeracao.sh` e gitleaks, sem erro, na árvore já com a #1191. A #1185, que também mexe em `notificationActions.ts`, `handlers.ts`, `openapi.yaml` e na especificação 13, ainda não tinha entrado.
+
 ### Desvios e decisões da construção
 
 - **Portal do aluno, incluído a pedido da coordenação.** O texto aberto **e o resumo da lista** saíam com `**` e `[texto](endereço)`. Os dois passam por `AnnouncementText`. O resumo é cortado em 100 caracteres depois de tirar os sinais, por isso o corte saiu do SQL e foi para o Java.

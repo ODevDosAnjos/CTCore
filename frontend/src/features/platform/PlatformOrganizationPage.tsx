@@ -23,6 +23,7 @@ type Invoice = PlatformOrganizationDetail["invoices"][number];
 
 const dash = (t: TFunction) => t("format.empty");
 const when = (v: string | null, t: TFunction) => (v ? formatDateTime(v) : dash(t));
+const lastAccess = (v: string | null, t: TFunction) => (v ? formatDateTime(v) : t("platform.organizations.noAccessRecord"));
 const day = (v: string | null, t: TFunction) => (v ? formatDate(v) : dash(t));
 const money = (kind: "PERCENT" | "FIXED", value: number, t: TFunction) => (kind === "PERCENT" ? t("platform.organization.discount.percent", { value }) : formatCurrency(value));
 
@@ -60,7 +61,7 @@ const personColumns = (t: TFunction): Column<Person>[] => [
   { key: "name", label: t("platform.organization.people.columns.name"), render: (p) => <span className="break-words font-medium">{p.name ?? t("platform.organization.people.unnamed")}</span> },
   { key: "role", label: t("platform.organization.people.columns.role"), render: (p) => t(`platform.organization.people.roles.${p.role}`) },
   { key: "status", label: t("platform.organization.people.columns.status"), render: (p) => <Badge tone={p.status === "ACTIVE" ? "ok" : "neutral"}>{t(`platform.organization.people.statuses.${p.status}`)}</Badge> },
-  { key: "lastAccess", label: t("platform.organization.people.columns.lastAccess"), render: (p) => when(p.lastAccessAt, t) },
+  { key: "lastAccess", label: t("platform.organization.people.columns.lastAccess"), render: (p) => lastAccess(p.lastAccessAt, t) },
   { key: "units", label: t("platform.organization.people.columns.units"), render: (p) => (p.units.length ? p.units.join(", ") : dash(t)) },
   { key: "seats", label: t("platform.organization.people.columns.seats"), numeric: true, render: (p) => p.seats },
 ];
@@ -95,7 +96,7 @@ function Detail({ id, d, role, reload }: { id: string; d: PlatformOrganizationDe
           <Field label={t("platform.organization.data.city")}>{o.city ?? dash(t)}</Field>
           <Field label={t("platform.organization.data.document")}>{d.document ? t(`platform.organization.data.documentKind.${d.document.kind}`, { value: d.document.masked }) : dash(t)}</Field>
           <Field label={t("platform.organization.data.joined")}>{formatDate(o.joinedAt)}</Field>
-          <Field label={t("platform.organization.data.lastAccess")}>{when(o.lastAccessAt, t)}</Field>
+          <Field label={t("platform.organization.data.lastAccess")}>{lastAccess(o.lastAccessAt, t)}</Field>
           <Field label={t("platform.organization.data.paymentAccount")}>{paymentBadge(t, o.paymentAccount.state, o.paymentAccount.since)}</Field>
           <Field label={t("platform.organization.data.risk")}>{o.risk.atRisk ? o.risk.reasons.map((r) => t(`platform.organizations.risk.reasons.${r}`)).join(" · ") : t("platform.organization.data.healthy")}</Field>
         </Fields>
