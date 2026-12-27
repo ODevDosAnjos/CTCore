@@ -28,6 +28,7 @@ export function ApprovedFlow({ request, onClose, onDone }: { request: PortalRequ
         <EnrollmentWizardPage
           embedded={{
             studentId: request.studentId,
+            studentName: request.studentName,
             unitId: request.targetUnitId ?? "",
             modalityId: request.targetModalityId ?? "",
             requestId: request.id,

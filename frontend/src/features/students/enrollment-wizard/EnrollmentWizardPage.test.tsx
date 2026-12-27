@@ -47,10 +47,13 @@ async function setup(role = "COORDINATOR", path = "/alunos/nova-matricula") {
 const choose = async (user: ReturnType<typeof userEvent.setup>, label: RegExp | string, option: RegExp | string) =>
   user.selectOptions(await screen.findByLabelText(label), await screen.findByRole("option", { name: option }));
 
+const offerJiuJitsu = () =>
+  server.use(http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu", offered: true }, { id: "00000000-0000-0000-0000-000000000104", name: "Judô", offered: false }] })));
+
 // Etapa 2 do aluno adulto do simulado: Jiu-Jitsu no Centro.
 async function fillModality(user: ReturnType<typeof userEvent.setup>, { add = true } = {}) {
   // O simulado começa sem modalidade ligada nas unidades: aqui o Centro oferece Jiu-Jitsu.
-  server.use(http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu", offered: true }, { id: "00000000-0000-0000-0000-000000000104", name: "Judô", offered: false }] })));
+  offerJiuJitsu();
   await choose(user, "Modalidade", "Jiu-Jitsu");
   await choose(user, "Turma Principal", /^Jiu-Jitsu Adulto/);
   await choose(user, "Plano", /Jiu-Jitsu Livre/);
@@ -131,8 +134,15 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await waitFor(() => expect(screen.getByLabelText("Modalidade")).toHaveValue("00000000-0000-0000-0000-000000000103"));
   });
 
-  it("#661 CA3 e CA5: embutido na janela, já no aluno e na etapa Modalidades, sem cabeçalho nem Voltar, e sai pelo onExit com o resultado", async () => {
+  // #1179 (RN-ALU-06): para o Administrador, a ficha do aluno que treina em outra unidade é 404 até concluir.
+  const outOfReach = () => server.use(...["", "/record", "/enrollment"].map((path) => http.get(`/api/v1/students/${ADULT_ID}${path}`, () => HttpResponse.json({}, { status: 404 }))));
+
+  it.each([
+    ["", false],
+    [" (#1179 CA17: aluno de outra unidade, ficha em 404)", true],
+  ])("#661 CA3 e CA5: embutido na janela, já no aluno e na etapa Modalidades, sem cabeçalho nem Voltar, e sai pelo onExit com o resultado%s", async (_n, hidden) => {
     const user = userEvent.setup();
+    if (hidden) outOfReach();
     const exit = vi.fn();
     server.use(http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu", offered: true }] })));
     await login("ana@exemplo.com");
@@ -144,7 +154,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
             <UnitScopeProvider>
               <ToastProvider>
                 <PermissionsContext.Provider value={{ status: "ready", permissions: mockPermissions("COORDINATOR"), retry: () => undefined }}>
-                  <EnrollmentWizardPage embedded={{ studentId: ADULT_ID, unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", onExit: exit }} />
+                  <EnrollmentWizardPage embedded={{ studentId: ADULT_ID, studentName: "Aluno Adulto Fictício", unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", onExit: exit }} />
                 </PermissionsContext.Provider>
               </ToastProvider>
             </UnitScopeProvider>
@@ -167,6 +177,50 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await user.click(screen.getByRole("button", { name: /^Voltar aos Alunos$/i }));
     expect(exit).toHaveBeenCalledWith(expect.objectContaining({ charges: expect.any(Array) }));
     expect(window.location.pathname).toBe("/operacao/pedidos");
+  });
+
+  it("#1179 CA16: aluno de outra unidade achado pelo CPF chega ao Resumo e conclui, sem Rascunho não salvo", async () => {
+    const user = userEvent.setup();
+    outOfReach();
+    offerJiuJitsu(); // antes de abrir: a etapa Modalidades aparece logo depois da confirmação
+    await setup();
+    await user.type(await screen.findByLabelText("CPF do Aluno"), ADULT_CPF);
+    await user.click(await screen.findByRole("button", { name: /^É Este Aluno, Continuar$/i }));
+    await fillModality(user);
+    await new Promise((r) => setTimeout(r, 1200)); // a gravação do rascunho espera 1 s
+    expect(screen.queryByText(/Rascunho não salvo/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
+    await firstChargeShown();
+    expect(screen.queryByText("529.982.247-25")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
+    expect(await screen.findByRole("heading", { name: /Aluno Adulto Fictício está matriculado/i })).toBeInTheDocument();
+  });
+
+  it("#1179: modalidade que o aluno já tem só é recusada na conclusão, e volta a Modalidades com a mensagem", async () => {
+    const user = userEvent.setup();
+    outOfReach();
+    offerJiuJitsu(); // antes de abrir: a etapa Modalidades aparece logo depois da confirmação
+    await setup();
+    await user.type(await screen.findByLabelText("CPF do Aluno"), ADULT_CPF);
+    await user.click(await screen.findByRole("button", { name: /^É Este Aluno, Continuar$/i }));
+    await fillModality(user);
+    await user.click(screen.getByRole("button", { name: /^Continuar$/i }));
+    await firstChargeShown();
+    server.use(
+      http.post("/api/v1/students/:id/enrollment/conclude", () =>
+        HttpResponse.json({ code: "CONFLICT", message: "x", changed: false, fields: [{ field: "modalityId", message: "o aluno já tem esta modalidade ativa" }], traceId: "t" }, { status: 409 }),
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
+    expect(await screen.findByText("o aluno já tem esta modalidade ativa")).toBeInTheDocument();
+    expect(screen.getByText(/Etapa 2 de 4/)).toBeInTheDocument();
+  });
+
+  it("#1179 CA18: pela ficha (?aluno=), a ficha com 404 continua no estado de erro", async () => {
+    outOfReach();
+    await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
+    expect(await screen.findByRole("button", { name: /^Tentar de Novo$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Etapa 2 de 4/)).toBeNull();
   });
 
   it("CA19: CPF existente mostra só nome e situação e pede confirmação; CPF novo mostra o cadastro", async () => {
@@ -457,7 +511,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       http.post("/api/v1/students/:id/enrollment/preview", () =>
         HttpResponse.json({
           modalities: [{ unitId: "u", modalityId: "m", planId: "p", planName: "Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000 }],
-          units: [{ unitId: "u", unitName: "Centro", dueDay: 5, firstDueOn: "2026-10-21", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, firstChargeCents: 20000, secondDueOn: "2026-11-05" }],
+          units: [{ unitId: "u", unitName: "Centro", dueDay: 5, firstDueOn: "2026-10-21", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, firstChargeCents: 20000, secondDueOn: "2026-11-05", secondChargeCents: 20000 }],
           openDebt: { count: 2, totalCents: 25000 },
         }),
       ),
