@@ -6,6 +6,7 @@ import static br.com.ctcore.integration.PaymentStatus.APPROVED;
 import static br.com.ctcore.integration.PaymentStatus.PENDING;
 import static br.com.ctcore.integration.PaymentStatus.REFUSED;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
@@ -21,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 /** Issue 1005: a primeira fatura do cadastro na página do provedor (RN-PAG-06, RN-PAG-07, RN-CAD-04). */
 class SignupCheckoutIT extends SignupBase {
     @Autowired SignupDailyJob job;
+    @Autowired io.micrometer.core.instrument.MeterRegistry registry;
     @Autowired br.com.ctcore.payment.PaymentReconciliation reconciliation;
 
     private List<String> alerts() {
@@ -42,6 +44,21 @@ class SignupCheckoutIT extends SignupBase {
         admin.update("update signup set coupon_id = (select id from coupon) where id = ?", id);
         assertThat(read(pay(id, "k4", payBody())).path("checkoutUrl").asText()).isNotEqualTo(second);
         assertThat(admin.queryForObject("select status from signup_charge where idempotency_key = 'k3'", String.class)).isEqualTo("CANCELED");
+    }
+
+    @Test
+    @DisplayName("RNF-18 (issue 1191): CA13: o aviso do cadastro que falha conta na métrica; sem organização, não há registro do aviso")
+    void failedNoticeIsCounted() throws Exception {
+        String payment = onPage(confirmedSignup(null), "k1", PIX, APPROVED);
+        double before = registry.counter("ctcore.webhook.failures").count();
+        admin.execute("alter table provider_payment add constraint provider_broken check (false) not valid");
+        try {
+            assertThatThrownBy(() -> notices.receive(payment)).hasMessageContaining("provider_broken");
+        } finally {
+            admin.execute("alter table provider_payment drop constraint provider_broken");
+        }
+        assertThat(registry.counter("ctcore.webhook.failures").count() - before).isEqualTo(1);
+        assertThat(count("payment_notice")).isZero();
     }
 
     @Test

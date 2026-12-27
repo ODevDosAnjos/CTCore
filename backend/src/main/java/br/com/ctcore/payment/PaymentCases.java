@@ -81,9 +81,9 @@ public class PaymentCases {
         requireCollections(who);
         if (resolution == null || !RESOLUTIONS.contains(resolution)) throw invalid();
         transactions.execute(() -> {
-            var row = jdbc.sql("select unit_id, status, kind from payment_duplicate where id = :id and organization_id = :org for update")
+            var row = jdbc.sql("select unit_id, status, kind, attempt_id from payment_duplicate where id = :id and organization_id = :org for update")
                     .param("id", id).param("org", who.organizationId())
-                    .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)}).optional()
+                    .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, UUID.class)}).optional()
                     .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             UUID unit = (UUID) row[0];
             if (permissions.grant(who, Permission.COLLECTIONS, unit) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
@@ -91,6 +91,11 @@ public class PaymentCases {
             if ("SETTLED".equals(resolution) && !"UNMATCHED".equals(row[2])) throw invalid();
             jdbc.sql("update payment_duplicate set status = :s, resolved_at = :now, resolved_by_account_id = :by where id = :id")
                     .param("s", resolution).param("now", OffsetDateTime.now(clock)).param("by", who.accountId()).param("id", id).update();
+            // RN-PNL-05 (issue 1191): fechado o último caso da tentativa, não há mais o que resolver. A contestação não: quem decide é o banco.
+            UUID attempt = (UUID) row[3];
+            if (!jdbc.sql("select count(*) > 0 from payment_duplicate where attempt_id = :a and status = 'OPEN'").param("a", attempt).query(Boolean.class).single()) {
+                PaymentConfirmations.resolveAlerts(jdbc, attempt, OffsetDateTime.now(clock), "DIVERGENCE", "WEBHOOK_FAILURE");
+            }
             audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "payment_case.resolved", "payment_duplicate",
                     id.toString(), unit, Map.of("status", "OPEN"), Map.of("status", resolution), null, ip));
             return null;

@@ -44,6 +44,7 @@ export interface AdministratorHomeUnit extends Ref {
   termPendingCount: number;
   incompleteCount: number;
   emailProblemCount: number;
+  classesWithoutHeadCount: number;
 }
 export interface AdministratorHomeData {
   receivedTodayCents: number;

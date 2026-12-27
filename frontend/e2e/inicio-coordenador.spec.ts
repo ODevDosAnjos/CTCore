@@ -10,7 +10,7 @@ const reachable: MswOverride = {
   status: 200,
   body: { allUnits: true, units: [{ id: CENTRO, name: "Unidade Centro", shortName: "alfa-centro" }, { id: NORTE, name: "Unidade Norte", shortName: "alfa-norte" }] },
 };
-const zero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
+const zero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
 const home: MswOverride = {
   method: "get",
   path: "/home/coordinator",

@@ -19,7 +19,7 @@ const reachable = [
   { id: A, name: "Barra", shortName: "barra" },
   { id: B, name: "Tijuca", shortName: "tijuca" },
 ];
-const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
+const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
 const allView: CoordinatorHomeData = {
   activeStudents: 190,
   receivedCents: 2757000,
@@ -179,12 +179,23 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     ["termPendingCount", "Termos pendentes: 1", "/alunos?seal=TERM_PENDING&status=ACTIVE"],
     ["incompleteCount", "Cadastros incompletos: 1", "/alunos?seal=INCOMPLETE_REGISTRATION&status=ACTIVE"],
     ["emailProblemCount", "E-mails com problema: 1", "/alunos?seal=EMAIL_PROBLEM&status=ACTIVE"],
+    ["classesWithoutHeadCount", "Turmas sem professor ativo: 1", "/turmas?withoutActiveHead=true"], // RN-PRO-05 (#1185)
   ])("CA4: %s abre a lista filtrada", async (field, name, path) => {
     const user = userEvent.setup();
     setup("COORDINATOR", () => HttpResponse.json({ ...allView, [field]: 1, units: [{ ...allView.units[0], ...unitZero, [field]: 1 }] }));
     await ready();
     await user.click(attention().getByRole("button", { name }));
     expect(where()).toHaveTextContent(path);
+  });
+
+  it("#1185 CA1: turmas sem professor ativo somam as unidades, e o atalho da unidade a escolhe", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, units: allView.units.map((u, i) => ({ ...u, ...unitZero, classesWithoutHeadCount: i + 1 })) }));
+    await ready();
+    expect(attention().getByRole("button", { name: "Turmas sem professor ativo: 3" })).toBeInTheDocument();
+    await user.click(attention().getByRole("button", { name: "Turmas sem professor ativo, Tijuca: 2" }));
+    expect(where()).toHaveTextContent("/turmas?withoutActiveHead=true");
+    expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(B);
   });
 
   it("CA4: nos selos o total é o do servidor, não a soma das unidades (o aluno em duas conta uma vez)", async () => {

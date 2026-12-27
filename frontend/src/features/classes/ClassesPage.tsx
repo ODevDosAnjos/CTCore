@@ -34,8 +34,14 @@ function StudentsCell({ r, compact }: { r: TrainingClass; compact?: boolean }) {
   );
 }
 
+// RN-PRO-05: o nome de quem saiu fica, com o selo ao lado.
+const withoutHead = (t: TFunction, r: TrainingClass) => r.withoutActiveHead && <Badge tone="warn">{t("classes.withoutActiveHead")}</Badge>;
+
 const teacherCell = (t: TFunction, r: TrainingClass) => (
-  <Person name={r.head.name} size="sm" secondary={r.assistants.length > 0 ? t("classes.assistants", { names: r.assistants.map((a) => a.name).join(", ") }) : undefined} />
+  <span className="flex flex-wrap items-center gap-2">
+    <Person name={r.head.name} size="sm" secondary={r.assistants.length > 0 ? t("classes.assistants", { names: r.assistants.map((a) => a.name).join(", ") }) : undefined} />
+    {withoutHead(t, r)}
+  </span>
 );
 
 const columns = (t: TFunction, search: string): Column<TrainingClass>[] => [
@@ -64,6 +70,7 @@ const card = (t: TFunction, search: string) => (r: TrainingClass) => (
       <>
         <ModalityDot name={r.modality.name} />
         <span>{t("classes.cardLine", { days: scheduleText(t, r.schedule), teacher: r.head.name })}</span>
+        {withoutHead(t, r)}
         <StudentsCell r={r} compact />
       </>
     }
@@ -109,7 +116,7 @@ function Content() {
         rowKey={(r) => r.id}
         onRowClick={(r) => void navigate({ pathname: `/turmas/${r.id}`, search })}
         rowClassName={(r) => (r.status === "INACTIVE" ? "opacity-60" : undefined)}
-        filterKeys={["modalityId", "teacherId", "ageRangeId", "weekday", "status"]}
+        filterKeys={["modalityId", "teacherId", "ageRangeId", "weekday", "status", "withoutActiveHead"]}
         sections={sections}
         quick={(p) => classQuick(t, p)}
         primaryAction={canManage ? newClass : undefined}

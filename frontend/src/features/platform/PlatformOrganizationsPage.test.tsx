@@ -79,6 +79,7 @@ describe("PlatformOrganizationsPage (RF-PNL-02)", () => {
     expect(fight.getByText("Gestão sem acesso há 14 dias · Alunos ativos caíram 20% em 2 ciclos")).toBeInTheDocument();
     const nova = within(rowOf("Nova Academia"));
     expect(nova.getAllByText("—").length).toBeGreaterThan(3);
+    expect(nova.getByText("Sem registro")).toBeInTheDocument();
     expect(within(rowOf("Dojo Aurora")).getByText("desde 01/12/2026")).toBeInTheDocument();
   });
 

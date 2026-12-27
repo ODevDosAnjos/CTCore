@@ -77,6 +77,7 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     const choice = options.modalities[0].classes[1]; // a turma nova (a [0] é a Judô Infantil)
     expect(Object.keys(choice).sort()).toEqual(required("PortalRequestClassChoice"));
     expect(choice).toMatchObject({ schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], teacher: expect.any(String) });
+    expect(openapi.components.schemas.PortalRequestClassChoice.properties.teacher).toMatchObject({ type: "string", nullable: true }); // RN-PRO-05 (#1185)
     expect(Object.keys(options.modalities[0].plans[0]).sort()).toEqual([...required("PortalRequestPlanChoice"), "unavailableReason"].sort());
     expect(options.modalities[0].plans[0]).toMatchObject({ available: true, unavailableReason: null });
 

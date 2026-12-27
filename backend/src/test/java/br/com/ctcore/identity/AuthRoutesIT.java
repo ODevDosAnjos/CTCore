@@ -30,6 +30,11 @@ class AuthRoutesIT extends AuthBase {
         return m.group(1);
     }
 
+    /** O Set-Cookie da sessão; o do XSRF-TOKEN vem na mesma resposta. */
+    static String sessionCookie(MvcResult r) {
+        return r.getResponse().getHeaders("Set-Cookie").stream().filter(c -> c.startsWith("SESSION=")).findFirst().orElseThrow();
+    }
+
     @Test
     @DisplayName("RN-ACE-04: CA2: não existe rota que crie conta; login com e-mail desconhecido não cria conta")
     void noRegistration() throws Exception {
@@ -50,7 +55,7 @@ class AuthRoutesIT extends AuthBase {
         link(stu, org, "STUDENT", "ACTIVE");
 
         MvcResult r = login("mgr@x.com", PASSWORD);
-        String header = r.getResponse().getHeader("Set-Cookie");
+        String header = sessionCookie(r);
         assertThat(header).startsWith("SESSION=").contains("HttpOnly", "Secure", "SameSite=Lax").doesNotContain("Max-Age", "Expires");
         assertThat(body(r).path("activeLinkId").asText()).isEqualTo(mgrLink.toString());
         Cookie cookie = r.getResponse().getCookie("SESSION");
@@ -81,7 +86,7 @@ class AuthRoutesIT extends AuthBase {
         Cookie out = sessionOf("mgr@x.com");
         MvcResult logout = post("/api/v1/auth/logout", null, out).andReturn();
         assertThat(logout.getResponse().getStatus()).isEqualTo(204);
-        assertThat(logout.getResponse().getHeader("Set-Cookie")).contains("SESSION=", "Max-Age=0");
+        assertThat(sessionCookie(logout)).contains("SESSION=", "Max-Age=0");
         assertThat(get("/api/v1/auth/session", out).andReturn().getResponse().getStatus()).isEqualTo(401);
         assertThat(count("select count(*) from audit_log where action like 'session%' or action like 'login%' or action like 'logout%'")).isZero();
     }

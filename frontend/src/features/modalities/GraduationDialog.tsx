@@ -21,6 +21,7 @@ import { ActionError } from "@/components/errors/ActionError";
 export const neutralColor = () => getComputedStyle(document.documentElement).getPropertyValue("--subtle").trim();
 
 export const MAX_LEVELS = 30;
+export const MIN_NAME = 2;
 export const MAX_NAME = 40;
 const LEVELS_ERROR = "graduation-levels-error";
 const LEVELS = "levels";
@@ -135,7 +136,7 @@ function Editor({
     const found: Record<string, string> = {};
     ordered.forEach((r, i) => {
       const name = r.name.trim();
-      if (name.length < 1 || name.length > MAX_NAME)
+      if (name.length < MIN_NAME || name.length > MAX_NAME)
         found[`levels[${i}].name`] = t("modalities.graduation.nameInvalid");
     });
     if (enabled && rows.length === 0)

@@ -174,6 +174,7 @@
       "termPending": "Termos pendentes",
       "incomplete": "Cadastros incompletos",
       "emailProblem": "E-mails com problema",
+      "withoutTeacher": "Turmas sem professor ativo",
       "perUnit": "{{name}}: {{value}}"
     }
   },
@@ -1854,6 +1855,8 @@
       "leavesUnit": "{{name}} não pode sair da unidade {{unit}}",
       "leavesUnitHead": "Titular: {{classes}}",
       "leavesUnitAssistant": "Auxiliar: {{classes}}",
+      "leavesAll": "Ao salvar, {{name}} sai das suas unidades e você deixa de ver este cadastro. As turmas dele nas outras unidades não mudam. Só o Coordenador pode trazê-lo de volta.",
+      "left": "{{name}} saiu das suas unidades.",
       "managementStays": "A gestão de {{units}} continua ligada. Para tirar, use Pessoas › Administradores.",
       "photo": "Foto (Opcional)",
       "photoHint": "Imagem quadrada de 512 x 512 pixels, recortada aqui.",
@@ -1927,7 +1930,7 @@
         "staysCoordinator": "Ele continua Coordenador da academia.",
         "blocked": {
           "INACTIVE": "Este professor já está inativo.",
-          "OUT_OF_REACH": "Só o Coordenador inativa este professor, porque ele também dá aula em outra unidade.",
+          "OUT_OF_REACH": "Só o Coordenador inativa este professor, porque ele também dá aula em outra unidade. Para tirá-lo só das suas unidades, use Editar.",
           "MANAGEMENT": "Este professor também faz gestão. Só o Coordenador pode inativá-lo.",
           "LAST_ADMINISTRATOR_one": "{{units}} ficaria sem Administrador. Indique outro em Pessoas › Administradores antes de inativar.",
           "LAST_ADMINISTRATOR_other": "{{units}} ficariam sem Administrador. Indique outro em Pessoas › Administradores antes de inativar."
@@ -2749,6 +2752,7 @@
     "cardNoCap": "{{count}}/—",
     "cardLine": "{{days}} · {{teacher}}",
     "over": "Acima da Capacidade ({{count}}/{{capacity}})",
+    "withoutActiveHead": "Sem Professor Ativo",
     "statuses": {
       "ACTIVE": "Ativa",
       "INACTIVE": "Desativada"
@@ -2769,6 +2773,8 @@
       "tomorrow": "Amanhã",
       "noNext": "Sem Próxima Aula",
       "team": "Professores",
+      "withoutHead": "{{name}} está inativo. As próximas aulas desta turma estão sem professor.",
+      "chooseHead": "Escolher Titular",
       "headLine": "{{name}} (titular)",
       "assistantLine": "{{name}} (auxiliar)",
       "capacity": "Capacidade",
@@ -2814,7 +2820,8 @@
       "status": "Situação",
       "allStatuses": "Ativas e Desativadas",
       "statusActive": "Ativas",
-      "statusInactive": "Desativadas"
+      "statusInactive": "Desativadas",
+      "head": "Titular"
     },
     "newButton": "Nova",
     "newButtonLabel": "Nova turma",
@@ -3053,7 +3060,7 @@
       "add": "Adicionar Nível",
       "save": "Salvar",
       "saving": "Salvando…",
-      "nameInvalid": "Informe o nome com 1 a 40 caracteres.",
+      "nameInvalid": "Informe o nome com 2 a 40 caracteres.",
       "needLevel": "Inclua ao menos um nível para ligar a graduação.",
       "saveError": "Não foi possível salvar o sistema de graduação. Nada foi salvo. Tente de novo."
     },
@@ -4081,6 +4088,7 @@
       "search": "Buscar organização pelo nome",
       "emptyTitle": "Nenhuma Organização",
       "emptyText": "Quando houver organizações cadastradas, elas aparecem aqui.",
+      "noAccessRecord": "Sem registro",
       "columns": {
         "name": "Organização",
         "coordinator": "Coordenador",
@@ -6658,6 +6666,10 @@
       "TRIAL_REQUEST": {
         "title": "Pedido de Aula Experimental",
         "text": "{{name}} pediu uma aula experimental. WhatsApp: {{phone}}."
+      },
+      "CLASS_WITHOUT_TEACHER": {
+        "title": "Turma sem Professor Ativo",
+        "text": "{{className}} ficou sem titular: {{teacherName}} foi inativado."
       },
       "MODALITY_REACTIVATED": {
         "title": "Modalidade Reativada",

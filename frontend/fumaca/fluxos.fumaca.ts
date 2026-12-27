@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { abrir, chamar } from "./sessao";
-import { excecao, quieta, vigiar } from "./vigia";
+import { quieta, vigiar } from "./vigia";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** Abre a tela e devolve o que o servidor respondeu à consulta que ela fez. */
@@ -72,27 +72,16 @@ test("os filtros e a busca da gestão acham o que existe (#1180)", async ({ brow
 test("#1191: o painel mostra o último acesso da academia em que alguém acabou de entrar", async ({ browser }) => {
   await (await abrir(browser, "admin")).context.close();
   const { page } = await abrir(browser, "dono");
-  await excecao("#1191", "o último acesso da academia não é gravado no login", {
-    hoje: false,
-    certo: true,
-    medir: async () => {
-      const { corpo } = await aoAbrir(page, "/plataforma/organizacoes", "/platform/organizations");
-      return corpo.items.some((o: any) => o.lastAccessAt && Date.now() - Date.parse(o.lastAccessAt) < 86_400_000);
-    },
-  });
+  const { corpo } = await aoAbrir(page, "/plataforma/organizacoes", "/platform/organizations");
+  expect(corpo.items.some((o: any) => o.lastAccessAt && Date.now() - Date.parse(o.lastAccessAt) < 86_400_000)).toBe(true);
 });
 
 test("escrita junto com leituras: o servidor mantém o token que o navegador usa", async ({ browser }) => {
   const { context, page } = await abrir(browser, "admin");
   await quieta(page);
   const token = async () => (await context.cookies()).find((c) => c.name === "XSRF-TOKEN")?.value;
-  await excecao("#1198", "cada leitura troca o XSRF-TOKEN, e a escrita simultânea recebe 403 ao acaso", {
-    hoje: true,
-    certo: false,
-    medir: async () => {
-      const antes = await token();
-      await ler(page, "/auth/session");
-      return (await token()) !== antes;
-    },
-  });
+  const antes = await token();
+  expect(antes).toBeTruthy();
+  await Promise.all([1, 2, 3].map(() => ler(page, "/auth/session")));
+  expect(await token()).toBe(antes);
 });

@@ -120,6 +120,37 @@ class PlanListIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RN-MOD-03 #1198 CA14: o plano de modalidade desativada sai da lista, do total e do resumo, só na organização que desativou, e volta igual ao reativar")
+    void modalityTurnedOff() throws Exception {
+        var t = tenant();
+        var other = tenant();
+        UUID judo = modality("Judô");
+        for (var x : List.of(t, other)) {
+            adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict (organization_id, modality_id) do update set active = true",
+                    x.orgId(), judo);
+            plan(x, x.unitId(), "Judô", "Judô Mensal", 20000, 2, "ACTIVE");
+            plan(x, x.unitId(), "Boxe", "Boxe Mensal", 30000, null, "ACTIVE");
+        }
+        var c = who(t, Role.COORDINATOR);
+        String before = get("", c).getContentAsString();
+        assertThat(names(json.readTree(before))).containsExactly("Boxe Mensal", "Judô Mensal");
+        String turn = "update organization_modality set active = ? where organization_id = ? and modality_id = ?";
+
+        adminJdbc().update(turn, false, t.orgId(), judo);
+        JsonNode off = body(get("", c));
+        assertThat(names(off)).containsExactly("Boxe Mensal");
+        assertThat(off.get("total").asInt()).isEqualTo(1);
+        assertThat(names(body(get("?modalityId=" + judo, c)))).isEmpty();
+        JsonNode summary = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/plans/summary"), c).getResponse().getContentAsString()).get("plans");
+        assertThat(summary.get("active").asInt()).isEqualTo(1);
+        assertThat(summary.get("minValueCents").asLong()).isEqualTo(30000);
+        assertThat(names(body(get("", who(other, Role.COORDINATOR))))).containsExactly("Boxe Mensal", "Judô Mensal");
+
+        adminJdbc().update(turn, true, t.orgId(), judo);
+        assertThat(get("", c).getContentAsString()).isEqualTo(before);
+    }
+
+    @Test
     @DisplayName("RNF-51: filtros múltiplos por modalidade e unidade (OU no filtro, E entre filtros), 50 valores e fora do alcance")
     void multiFilters() throws Exception {
         var t = tenant();

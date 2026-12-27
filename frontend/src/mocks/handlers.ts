@@ -336,6 +336,7 @@ export const resetMockSession = () => {
   sessions = initialSessions();
   announcementEmail = true;
   activeModalities.clear();
+  turnedOff.clear();
   unitModalities.clear();
   graduations.clear();
   scenarioBelts.clear();
@@ -525,6 +526,9 @@ const unitsAccess = () => {
 const MODALITY_NAMES = ["Boxe", "Capoeira", "Defesa pessoal", "Jiu-Jitsu", "Judô", "Karatê", "Kickboxing", "Krav Magá", "Kung Fu", "Luta Livre", "MMA", "Muay Thai", "Taekwondo", "Wrestling"];
 const modalityCatalog = MODALITY_NAMES.map((name, i) => ({ id: `00000000-0000-0000-0000-0000000001${String(i).padStart(2, "0")}`, name }));
 const activeModalities = new Set<string>();
+// RN-MOD-03 (#1198): as desativadas nesta sessão; o plano delas sai da lista e do resumo e volta se forem reativadas.
+const turnedOff = new Set<string>();
+const planListed = (p: MockPlan) => !turnedOff.has(modalityCatalog[p.modalityIndex].id);
 const unitModalities = new Map<string, Set<string>>();
 type MockLevel = { id: string; name: string; color: string; secondaryColor: string | null; maxDegree: number; minAge: number | null; maxAge: number | null; kids: boolean };
 type MockGraduation = { enabled: boolean; requireOriginProof: boolean; levels: MockLevel[] };
@@ -1339,6 +1343,9 @@ const initialClasses = (): MockClass[] => [
   { id: "00000000-0000-0000-0000-000000000603", name: "Boxe Noturno", unitId: UNIT_NORTE, modalityId: modalityCatalog[0].id, ageRange: null, schedule: [[5, "20:00", "21:30"]], head: TEACHER_MARCOS, assistants: [], capacity: null, status: "INACTIVE" },
 ];
 let mockClasses = initialClasses();
+// RN-PRO-05: turma ativa com o titular inativo; a mesma conta na lista, na ficha e nos Inícios.
+const withoutActiveHead = (c: MockClass) => c.status === "ACTIVE" && mockTeachers.find((t) => t.id === c.head)?.status !== "ACTIVE";
+const classesWithoutHeadCount = (unitId: string) => mockClasses.filter((c) => c.unitId === unitId && withoutActiveHead(c)).length;
 const classRow = (c: MockClass) => {
   const unit = units.find((u) => u.id === c.unitId)!;
   const range = ageRanges.find((r) => r.name === c.ageRange);
@@ -1357,6 +1364,7 @@ const classRow = (c: MockClass) => {
     capacity: c.capacity,
     overCapacity: c.capacity !== null && (c.scenario?.activeStudents ?? 0) > c.capacity,
     status: c.status,
+    withoutActiveHead: withoutActiveHead(c),
   };
 };
 // RF-TUR-02: painel; alunos e próxima aula vazios até a matrícula e a agenda (D1). Faixa e graus por aluno: o quinto de cada cinco não tem graduação.
@@ -1750,7 +1758,9 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
     if ((address.complement?.length ?? 0) > 60) return teacherBad("complement", "no máximo 60 caracteres");
   }
   const asked = [...new Set(b.unitIds ?? [])];
-  if (asked.length === 0) return teacherBad("unitIds", "escolha ao menos uma unidade");
+  const kept = activeRole() === "ADMINISTRATOR" ? (current?.units ?? []).filter((u) => u.id !== ADMIN_UNIT) : [];
+  // RN-PRO-05: vazia só quando o Administrador tira o professor das unidades dele e sobra outra ativa.
+  if (asked.length === 0 && !kept.some((k) => units.some((u) => u.id === k.id && u.active))) return teacherBad("unitIds", "escolha ao menos uma unidade");
   if (activeRole() === "ADMINISTRATOR" && asked.some((id) => id !== ADMIN_UNIT)) return error(403, "FORBIDDEN", "Sem permissão.");
   if (asked.some((id) => !units.some((u) => u.id === id && u.active))) return teacherBad("unitIds", "escolha unidades ativas da organização");
   const options = teacherOptions();
@@ -1774,7 +1784,6 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
     const full = graduationOf(option.id).levels.find((l) => l.id === level.id);
     modalities.push({ id: option.id, name: option.name, levelId: level.id, level: level.name, degree: m.degree!, levelColor: full?.color ?? null, levelSecondaryColor: full?.secondaryColor ?? null });
   }
-  const kept = activeRole() === "ADMINISTRATOR" ? (current?.units ?? []).filter((u) => u.id !== ADMIN_UNIT) : [];
   const chosen = [...kept, ...asked.map((id) => ({ id, name: units.find((u) => u.id === id)!.name }))].sort((a, c) => a.name.localeCompare(c.name));
   return { name, directoryConsent: consent, modalities: modalities.sort((a, c) => a.name.localeCompare(c.name)), units: chosen, contact: { bio, email, phone, consentDeclaredByManagement: declared, cpf, ...address } };
 };
@@ -3223,7 +3232,7 @@ const announcementCheck = (body: AnnouncementBody) => {
   return { when, title, target };
 };
 // Notificações (RF-NOT-01, #84), em memória: uma lista do vínculo ativo. Professor recebe lista vazia; Aluno e Responsável, 403; só o Coordenador muda "receber tudo".
-type MockNotification = { id: string; unitId: string | null; type: string; createdAt: string; readAt: string | null; refType: string; refId: string; params: Record<string, unknown> };
+type MockNotification = { id: string; unitId: string | null; type: string; createdAt: string; readAt: string | null; refType: string; refId: string | null; params: Record<string, unknown> };
 const notificationAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const initialNotifications = (): MockNotification[] => [
   { id: "00000000-0000-0000-0000-000000000a01", unitId: ADMIN_UNIT, type: "PAYMENT_RECEIVED", createdAt: notificationAgo(1), readAt: null, refType: "charge", refId: "00000000-0000-0000-0000-000000000b01", params: { studentName: "Maria Souza", amountCents: 15000 } },
@@ -4112,8 +4121,12 @@ export const routes: Route[] = [
       }
       if (active) {
         activeModalities.add(found.id);
+        turnedOff.delete(found.id);
         if (!graduations.has(found.id)) graduations.set(found.id, { enabled: false, requireOriginProof: false, levels: found.name === "Jiu-Jitsu" ? jiuJitsuDefault() : [] });
-      } else activeModalities.delete(found.id);
+      } else {
+        activeModalities.delete(found.id);
+        turnedOff.add(found.id);
+      }
       return HttpResponse.json(modalityView(found, true));
     },
   },
@@ -4194,7 +4207,7 @@ export const routes: Route[] = [
       const seen = new Set<string>();
       for (const [i, l] of body.levels.entries()) {
         const name = l.name?.trim() ?? "";
-        if (name.length < 1 || name.length > 40) return bad(`levels[${i}].name`, "de 1 a 40 caracteres");
+        if (name.length < 2 || name.length > 40) return bad(`levels[${i}].name`, "de 2 a 40 caracteres");
         if (seen.has(key(name))) return bad(`levels[${i}].name`, "nome repetido");
         seen.add(key(name));
         if (!/^#[0-9A-Fa-f]{6}$/.test(l.color ?? "")) return bad(`levels[${i}].color`, "use o formato #RRGGBB");
@@ -4578,7 +4591,7 @@ export const routes: Route[] = [
         "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1710000, overdueCents: 287500, overdueCount: 17, dueTodayCount: 4, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1 },
         "00000000-0000-0000-0000-000000000022": { activeStudents: 64, receivedCents: 912000, receivedPreviousCents: 930000, overdueCents: 98000, overdueCount: 6, dueTodayCount: 1, pendingProofs: 0, blockingSoonCount: 0, openRequests: 1, termPendingCount: 0, incompleteCount: 2, emailProblemCount: 0 },
       };
-      const rows = chosen.map((u) => ({ id: u.id, name: u.name, ...(fixed[u.id] ?? zero) }));
+      const rows = chosen.map((u) => ({ id: u.id, name: u.name, ...(fixed[u.id] ?? zero), classesWithoutHeadCount: classesWithoutHeadCount(u.id) }));
       const sum = (k: keyof typeof zero) => rows.reduce((total, r) => total + r[k], 0);
       return HttpResponse.json({
         activeStudents: sum("activeStudents"),
@@ -4644,7 +4657,7 @@ export const routes: Route[] = [
         termPendingCount: n(pendings.termPendingCount),
         incompleteCount: n(pendings.incompleteCount),
         emailProblemCount: n(pendings.emailProblemCount),
-        units: chosen.map(({ id, name }) => ({ id, name, ...pendings })),
+        units: chosen.map(({ id, name }) => ({ id, name, ...pendings, classesWithoutHeadCount: classesWithoutHeadCount(id) })),
         lessonsToday: lessons
           .sort((a, b) => a.lesson.startsAt.localeCompare(b.lesson.startsAt))
           .map(({ lesson: l }) => ({
@@ -4930,6 +4943,7 @@ export const routes: Route[] = [
         .filter((c) => !ageRangeId || (c.ageRange && ageRangeId.includes(c.ageRange.id)))
         .filter((c) => !weekday || c.schedule.some((s) => weekday.includes(String(s.weekday))))
         .filter((c) => !unitId || unitId.includes(c.unit.id))
+        .filter((c) => p.get("withoutActiveHead") !== "true" || c.withoutActiveHead)
         .sort(listOrder(p, (c) => c.name, (c) => mockClasses.findIndex((x) => x.id === c.id)));
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, counts });
     },
@@ -5180,6 +5194,7 @@ export const routes: Route[] = [
       const modalityId = multi(p, "modalityId");
       const unitId = multi(p, "unitId");
       const found = mockPlans
+        .filter(planListed)
         .filter((x) => role === "COORDINATOR" || x.unitId === ADMIN_UNIT)
         .map(planRow)
         .filter((x) => teacherKey(x.name).includes(q) && (!status || x.status === status))
@@ -5200,6 +5215,7 @@ export const routes: Route[] = [
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
       const unitId = new URL(request.url).searchParams.get("unitId");
       const active = mockPlans
+        .filter(planListed)
         .filter((p) => role === "COORDINATOR" || p.unitId === ADMIN_UNIT)
         .filter((p) => !unitId || p.unitId === unitId);
       const values = active.filter((p) => p.status === "ACTIVE").map((p) => p.valueCents);
@@ -5852,6 +5868,7 @@ export const routes: Route[] = [
       Object.assign(found, fields);
       savePay(found.id, body.remuneration, found.units.map((u) => u.id));
       teacherContacts[found.id] = contact;
+      if (!body.unitIds?.length) return new HttpResponse(null, { status: 204 });
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -6040,6 +6057,9 @@ export const routes: Route[] = [
       delete teacherPays[found.id];
       if (found.access === "PENDING" || found.access === "ACTIVE") found.access = "ENDED";
       if (ending.admin) ending.admin.status = "ENDED";
+      // Uma notificação por turma que ficou sem titular (RN-NOT-04).
+      const orphans = mockClasses.filter((c) => c.head === found.id && withoutActiveHead(c));
+      mockNotifications.unshift(...orphans.map((c) => ({ id: crypto.randomUUID(), unitId: c.unitId, type: "CLASS_WITHOUT_TEACHER", createdAt: new Date().toISOString(), readAt: null, refType: "training_class", refId: null, params: { classId: c.id, className: c.name, teacherName: found.name } })));
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -8034,7 +8054,7 @@ export const routes: Route[] = [
         modalityRowId: m.id, modalityId: m.modalityId, modality: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "", unitId: m.unitId,
         unit: units.find((u) => u.id === m.unitId)?.name ?? "", currentClass: named(m.primaryClassId, mockClasses), currentPlan: named(m.planId, mockPlans),
         closureRequestedAt: closureOpenAt(m.id),
-        classes: mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === m.unitId && c.modalityId === m.modalityId && c.id !== m.primaryClassId).map((c) => ({ id: c.id, name: c.name, schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })), teacher: mockTeachers.find((t) => t.id === c.head)?.name ?? "" })),
+        classes: mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === m.unitId && c.modalityId === m.modalityId && c.id !== m.primaryClassId).map((c) => ({ id: c.id, name: c.name, schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })), teacher: mockTeachers.find((t) => t.id === c.head && t.status === "ACTIVE")?.name ?? null })),
         plans: mockPlans.filter((p) => p.status === "ACTIVE" && p.unitId === m.unitId && modalityCatalog[p.modalityIndex].id === m.modalityId && p.id !== m.planId).map((p) => ({ id: p.id, name: p.name, valueCents: p.valueCents, available: true, unavailableReason: null })),
       }));
       const offers = units.flatMap((u) =>

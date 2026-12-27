@@ -160,7 +160,7 @@ public class PortalRequests {
                 UUID unit = (UUID) r[3], modality = (UUID) r[1];
                 Choice klass = (Choice) r[5], plan = (Choice) r[6];
                 OffsetDateTime closure = (OffsetDateTime) r[7];
-                List<ClassChoice> classes = jdbc.sql("select c.id, c.name, t.name from training_class c join teacher t on t.organization_id = c.organization_id and t.id = c.head_teacher_id "
+                List<ClassChoice> classes = jdbc.sql("select c.id, c.name, case when t.status = 'ACTIVE' then t.name end from training_class c join teacher t on t.organization_id = c.organization_id and t.id = c.head_teacher_id "
                         + "where c.organization_id = :org and c.unit_id = :u and c.modality_id = :m and c.status = 'ACTIVE' and c.id <> :cur order by c.name, c.id")
                         .param("org", org).param("u", unit).param("m", modality).param("cur", klass.id())
                         .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)}).list().stream()

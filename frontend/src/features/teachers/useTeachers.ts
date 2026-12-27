@@ -122,7 +122,8 @@ export interface TeacherOptions {
 }
 
 export const createTeacher = (input: TeacherInput) => api<TeacherDetail>("/teachers", { method: "POST", body: input });
-export const updateTeacher = (id: string, input: TeacherInput) => api<TeacherDetail>(`/teachers/${id}`, { method: "PUT", body: input });
+// 204 (sem corpo): o Administrador tirou o professor de todas as unidades dele e deixou de alcançar o cadastro (RN-PRO-05).
+export const updateTeacher = (id: string, input: TeacherInput) => api<TeacherDetail | undefined>(`/teachers/${id}`, { method: "PUT", body: input });
 export const uploadTeacherPhoto = (id: string, photo: Blob) => {
   const form = new FormData();
   form.append("file", photo, "foto.png");
