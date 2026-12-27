@@ -1,7 +1,7 @@
 # 1171 — Duas etapas valem também ao trocar a senha e ao aceitar convite
 
 Origem: issue #1171 (épico #1170). Branch: `item/1171-duas-etapas-senha-convite`.
-Tempos: especificar não medido · construir cerca de 65 (com a espera da fila de testes) · verificar — (regressão —) · entregar —
+Tempos: especificar não medido · construir cerca de 65 (com a espera da fila de testes) · verificar 10 (regressão contada na construção) · entregar 3
 
 ## 1. Objetivo
 
@@ -331,3 +331,11 @@ Rodada final, já com a #1186 e a #1190 trazidas da branch do épico; a parte do
 - E2e: `recuperar-senha`, `convite` e `duas-etapas`, 7 testes, 0 falhas.
 - Visual, sem `--update-snapshots`, casos `login*`, `redefinir-senha*` e `convite*`: 40 passaram, 0 falhas.
 - Não conferido: as telas novas contra o servidor de verdade no navegador. O e2e usa o mock; o servidor foi provado por HTTP nos `*IT`, e o contrato liga os dois.
+
+## Verificação
+
+### Rodada 1 — OK
+
+- Leitura do diff do servidor e das telas: login, senha nova e convite passam por `AuthService.open`; `SessionService.create` recusa conta com as duas etapas ligadas, e `createAfterCode` só é chamado depois do código certo; o bilhete não fica no histórico do navegador depois de vencer.
+- Prova aceita: as rodadas da construção. A #1182 entrou no épico depois delas; não há conflito e as áreas são separadas.
+- Falta conferir as telas novas no navegador contra o servidor de verdade; fica para a conferência local da branch do épico.
