@@ -131,7 +131,7 @@ public class TeacherAccess {
         if (t.accountId() == null || !(t.access().equals("ACTIVE") || t.access().equals("PENDING"))) throw new ApiStatusException(ErrorCode.CONFLICT);
         UUID link = jdbc.sql("select id from account_link where organization_id = :org and account_id = :a and role = 'TEACHER'")
                 .param("org", who.organizationId()).param("a", t.accountId()).query(UUID.class).single();
-        Set<UUID> removed = new LinkedHashSet<>(jdbc.sql("select unit_id from account_link_unit where link_id = :l").param("l", link).query(UUID.class).list());
+        Set<UUID> removed = unitsOf(link);
         Set<UUID> kept = new LinkedHashSet<>();
         if (who.role() == Role.ADMINISTRATOR) {
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
@@ -143,17 +143,76 @@ public class TeacherAccess {
         return new Plan(link, t.access().equals("PENDING"), removed, kept);
     }
 
-    private List<Teachers.UnitRef> refs(Set<UUID> ids) {
-        if (ids.isEmpty()) return List.of();
-        return jdbc.sql("select id, name from unit where id in (:ids) order by name, id").param("ids", ids)
-                .query((rs, n) -> new Teachers.UnitRef(rs.getObject(1, UUID.class), rs.getString(2))).list();
+    /** Vínculo de equipe aberto (Professor, Administrador ou Coordenador), com o nome da conta. */
+    record Open(UUID id, Role role, boolean pending, Set<UUID> units, String accountName) {}
+
+    /**
+     * RN-PRO-05: os vínculos de equipe abertos da pessoa nesta organização. Sem conta ligada ao cadastro, vale a conta do e-mail dele (RN-ACE-01),
+     * se não for a de outro professor ativo. Aluno e Responsável nunca entram. Dentro da transação.
+     */
+    List<Open> open(AccountPrincipal who, Teachers.Basic t) {
+        UUID account = t.accountId();
+        if (account == null && t.email() != null) {
+            account = jdbc.sql("select a.id from account a where lower(btrim(a.email)) = lower(btrim(:e)) and not exists (select 1 from teacher o "
+                    + "where o.organization_id = :org and o.account_id = a.id and o.status = 'ACTIVE')").param("e", t.email())
+                    .param("org", who.organizationId()).query(UUID.class).optional().orElse(null);
+        }
+        if (account == null) return List.of();
+        record Row(UUID id, Role role, boolean pending, String name) {}
+        return jdbc.sql("select l.id, l.role, l.status = 'PENDING', coalesce(nullif(btrim(a.name), ''), a.email) from account_link l join account a on a.id = l.account_id "
+                + "where l.organization_id = :org and l.account_id = :a and l.role in ('TEACHER', 'ADMINISTRATOR', 'COORDINATOR') and l.status <> 'ENDED' order by l.role desc")
+                .param("org", who.organizationId()).param("a", account)
+                .query((rs, n) -> new Row(rs.getObject(1, UUID.class), Role.valueOf(rs.getString(2)), rs.getBoolean(3), rs.getString(4))).list().stream()
+                .map(l -> new Open(l.id(), l.role(), l.pending(), unitsOf(l.id()), l.name())).toList();
+    }
+
+    private Set<UUID> unitsOf(UUID link) {
+        return new LinkedHashSet<>(jdbc.sql("select unit_id from account_link_unit where link_id = :l").param("l", link).query(UUID.class).list());
+    }
+
+    /** Encerra os vínculos: pendente cancela o convite. Devolve o que {@link LinkService#sessionsAfter} precisa depois do commit (nulo se nenhum estava ativo). */
+    LinkService.Before end(AccountPrincipal who, List<Open> ending) {
+        LinkService.Before ended = null;
+        for (Open l : ending) {
+            if (!l.pending()) ended = links.endInScope(actor(who), who.organizationId(), l.id());
+            else if (l.role() == Role.TEACHER) invites.cancelTeacher(inviter(who), who.organizationId(), l.id());
+            else invites.cancel(inviter(who), who.organizationId(), l.id());
+        }
+        return ended;
+    }
+
+    /**
+     * RN-PRO-02: o vínculo de Professor aberto acompanha o cadastro. Só as diferenças: o acesso pode ter sido dado em parte das unidades e não
+     * cresce sozinho para as outras. Sem unidade, o vínculo acaba (a devolução é a de {@link #end}).
+     */
+    LinkService.Before syncUnits(AccountPrincipal who, Teachers.Basic t, Set<UUID> lost, Set<UUID> gained) {
+        Open link = lost.isEmpty() && gained.isEmpty() ? null
+                : open(who, t).stream().filter(l -> l.role() == Role.TEACHER).findFirst().orElse(null);
+        if (link == null) return null;
+        Set<UUID> next = new LinkedHashSet<>(link.units());
+        next.removeAll(lost);
+        next.addAll(gained);
+        if (next.equals(link.units())) return null;
+        if (next.isEmpty()) return end(who, List.of(link));
+        Set<UUID> removed = new LinkedHashSet<>(link.units());
+        removed.removeAll(next);
+        boolean losesReach = !removed.isEmpty() && jdbc.sql("select count(*) from unit where active and id in (:u)").param("u", removed).query(Integer.class).single() > 0;
+        if (!removed.isEmpty()) jdbc.sql("delete from account_link_unit where link_id = :l and unit_id in (:u)").param("l", link.id()).param("u", removed).update();
+        for (UUID unit : next) {
+            jdbc.sql("insert into account_link_unit (link_id, organization_id, unit_id) values (:l, :o, :u) on conflict do nothing")
+                    .param("l", link.id()).param("o", who.organizationId()).param("u", unit).update();
+        }
+        audit.record(new AuditEntry(actor(who), "link.units_changed", "account_link", link.id().toString(), null,
+                Map.of("unitIds", sorted(link.units())), Map.of("unitIds", sorted(next)), null, null));
+        if (losesReach) links.dropSessions(link.id());
+        return null;
     }
 
     public Removal removalPreview(AccountPrincipal who, UUID id) {
         teachers.requireAccess(who);
         return transactions.execute(() -> {
             Plan p = plan(who, teachers.find(who, id));
-            return new Removal(refs(p.removed()), refs(p.kept()), p.ends());
+            return new Removal(teachers.unitRefs(p.removed()), teachers.unitRefs(p.kept()), p.ends());
         });
     }
 

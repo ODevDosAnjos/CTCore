@@ -8,6 +8,7 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.LinkService;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
@@ -63,9 +64,13 @@ public class TeacherWrite {
     private final AuditService audit;
     private final FileStorage storage;
     private final TeacherPay pay;
+    private final TeacherAccess access;
+    private final LinkService links;
 
     public TeacherWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, AuditService audit,
-            FileStorage storage, TeacherPay pay) {
+            FileStorage storage, TeacherPay pay, TeacherAccess access, LinkService links) {
+        this.access = access;
+        this.links = links;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.teachers = teachers;
@@ -165,13 +170,23 @@ public class TeacherWrite {
         teachers.requireAccess(who);
         Clean c = clean(input);
         requirePayAccess(who, input);
-        return transactions.execute(() -> {
+        // O fim das sessões audita em outras organizações e por isso roda depois do commit desta.
+        record Result(Teachers.Detail detail, LinkService.Before ended) {}
+        Result r = transactions.execute(() -> {
+            lock(who);
             Teachers.Basic old = teachers.find(who, id);
             Set<UUID> current = unitIds(who, id);
             checkUnits(who, c.unitIds());
             List<ModalityInput> previous = currentModalities(who, id);
             List<ModalityInput> modalities = keepHiddenLevels(checkModalities(who, c.modalities()), previous);
             refuseDroppedModalities(id, previous, modalities);
+            Set<UUID> next = new LinkedHashSet<>(current);
+            if (admin(who)) next.removeAll(reach(who));
+            else next.clear();
+            next.addAll(c.unitIds());
+            Set<UUID> lost = minus(current, next), gained = minus(next, current);
+            boolean active = old.status().equals("ACTIVE");
+            if (active) refuseDroppedUnits(id, lost);
             Map<String, Object> before = fields(old.name(), old.bio(), old.consent(), old.declared(), current, previous);
             jdbc.sql("update teacher set name = :name, name_key = :key, email = :email, phone = :phone, bio = :bio, "
                     + "directory_consent = :consent, consent_declared_by_management = :declared, cpf = :cpf, postal_code = :postal, street = :street, "
@@ -181,6 +196,7 @@ public class TeacherWrite {
                     .param("bio", c.bio()).param("consent", c.consent()).param("declared", c.declared()).param("org", who.organizationId())
                     .param("id", id).params(personal(c)).update();
             replaceUnits(who, id, c.unitIds());
+            LinkService.Before ended = active ? access.syncUnits(who, old, lost, gained) : null;
             replaceModalities(who, id, modalities);
             Map<String, Object> after = fields(c.name(), c.bio(), c.consent(), c.declared(), unitIds(who, id), modalities);
             if (!Objects.equals(old.email(), c.email())) after.put("email", "alterado");
@@ -193,8 +209,21 @@ public class TeacherWrite {
                 UUID paying = pay.payingUnit(who.organizationId(), id);
                 if (paying != null && !unitIds(who, id).contains(paying)) pay.stop(who, id, ip);
             }
-            return teachers.detail(who, id);
+            return new Result(teachers.detail(who, id), ended);
         });
+        if (r.ended() != null) links.sessionsAfter(actor(who), r.ended());
+        return r.detail();
+    }
+
+    /** Primeira trava, a mesma de quem grava turma e acesso: organização, turma, aula. */
+    private void lock(AccountPrincipal who) {
+        jdbc.sql("select id from organization where id = :org for update").param("org", who.organizationId()).query(UUID.class).single();
+    }
+
+    private static Set<UUID> minus(Set<UUID> from, Set<UUID> what) {
+        Set<UUID> left = new LinkedHashSet<>(from);
+        left.removeAll(what);
+        return left;
     }
 
     public Teachers.Detail replacePhoto(AccountPrincipal who, UUID id, byte[] content, String ip) {
@@ -332,6 +361,17 @@ public class TeacherWrite {
                 + "order by c.name_key, c.id").param("dropped", dropped).param("id", teacherId)
                 .query((rs, n) -> new ApiError.Field("class", rs.getString(1))).list();
         if (!classes.isEmpty()) throw new ApiStatusException(ErrorCode.TEACHER_MODALITY_IN_USE, classes);
+    }
+
+    /** RN-TUR-05: sair da unidade em que é titular ou auxiliar de turma ativa é recusado, com as turmas na resposta. */
+    private void refuseDroppedUnits(UUID teacherId, Set<UUID> lost) {
+        if (lost.isEmpty()) return;
+        List<ApiError.Field> classes = jdbc.sql("select c.name || ' · ' || u.name from training_class c join unit u on u.id = c.unit_id "
+                + "where c.status = 'ACTIVE' and c.unit_id in (:lost) "
+                + "and (c.head_teacher_id = :id or exists (select 1 from training_class_assistant a where a.class_id = c.id and a.teacher_id = :id)) "
+                + "order by c.name_key, c.id").param("lost", lost).param("id", teacherId)
+                .query((rs, n) -> new ApiError.Field("class", rs.getString(1))).list();
+        if (!classes.isEmpty()) throw new ApiStatusException(ErrorCode.TEACHER_UNIT_IN_USE, classes);
     }
 
     private void replaceModalities(AccountPrincipal who, UUID id, List<ModalityInput> modalities) {

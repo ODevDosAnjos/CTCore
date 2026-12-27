@@ -215,6 +215,20 @@ public class Teachers {
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
+    /** Coordenador alcança todos; Administrador só se todas as unidades do professor (ativas ou não) forem dele. Dentro da transação da organização. */
+    boolean inReach(AccountPrincipal who, UUID id) {
+        if (who.role() != Role.ADMINISTRATOR) return true;
+        Set<UUID> reach = who.units() == null ? Set.of() : who.units();
+        return reach.containsAll(jdbc.sql("select unit_id from teacher_unit where organization_id = :org and teacher_id = :id")
+                .param("org", who.organizationId()).param("id", id).query(UUID.class).list());
+    }
+
+    List<UnitRef> unitRefs(Set<UUID> ids) {
+        if (ids.isEmpty()) return List.of();
+        return jdbc.sql("select id, name from unit where id in (:ids) order by name, id").param("ids", ids)
+                .query((rs, n) -> new UnitRef(rs.getObject(1, UUID.class), rs.getString(2))).list();
+    }
+
     /** RF-ORG-08: ações de auditoria que alteram o cadastro do professor. */
     static final List<String> LAST_CHANGE_ACTIONS = List.of("teacher.created", "teacher.updated", "teacher.deactivated", "teacher.photo_updated",
             "teacher.photo_removed", "teacher.access_granted", "teacher.access_removed", "teacher.invite_resent", "teacher.management_enabled",
