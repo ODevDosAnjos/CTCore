@@ -56,6 +56,8 @@ export interface PreviewUnit {
   feeExemptReasonText: string | null;
   firstChargeCents: number;
   secondDueOn: string;
+  /** Soma das mensalidades do mês da segunda cobrança; 0 quando nenhuma será gerada (RN-MAT-22). */
+  secondChargeCents: number;
 }
 export interface OpenDebt {
   count: number;

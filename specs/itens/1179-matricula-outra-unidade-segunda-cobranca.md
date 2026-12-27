@@ -1,7 +1,7 @@
 # 1179 — Matrícula: aluno de outra unidade e data da segunda cobrança
 
 Origem: issue #1179 (épico #1170). Branch: `item/1179-matricula-outra-unidade-segunda-cobranca`.
-Tempos: especificar não registrado · construir 26 (etapa 1, com a espera da fila de testes) · verificar 10 (regressão 4) · entregar 3
+Tempos: especificar não registrado · construir 111 (26 na etapa 1 e 85 na etapa 2, com a espera da fila de testes) · verificar 10 (regressão 4) · entregar 3
 
 Código de referência: `epico/1170-correcoes` em `462bbde3`. Caminhos curtos: back-end em `backend/src/main/java/br/com/ctcore/`, front em `frontend/src/`.
 Aprovado pela coordenação em 26/12/2026, com D1 a D6 nas opções recomendadas. A etapa 1 (T1 a T5) é construída agora; a etapa 2 (T6 e T7) espera a #133.
@@ -232,8 +232,8 @@ Prova de back-end, trocando `<Classes>`:
 
 **Etapa 2 · tela (depois da #133)**
 
-- [ ] **T6** (CA15 a CA18): `EnrollmentWizardPage`, `ApprovedFlow`, `StepSummary`, `types`. Prova: `npm run lint && npm run typecheck && npx vitest related src/features/students/enrollment-wizard/EnrollmentWizardPage.tsx src/features/portal-requests/ApprovedFlow.tsx src/features/students/enrollment-wizard/StepSummary.tsx --run`.
-- [ ] **T7** (verificação): `npm run e2e:full -- pedidos-aprovar.spec.ts` e `npm run test:visual:docker -- -g "matricula-" --workers=2`, sem atualizar referências.
+- [x] **T6** (CA15 a CA18): `EnrollmentWizardPage`, `ApprovedFlow`, `StepSummary`, `types`. Prova: `npm run lint && npm run typecheck && npx vitest related src/features/students/enrollment-wizard/EnrollmentWizardPage.tsx src/features/portal-requests/ApprovedFlow.tsx src/features/students/enrollment-wizard/StepSummary.tsx --run`.
+- [x] **T7** (verificação): `npm run e2e:full -- pedidos-aprovar.spec.ts` e `npm run test:visual:docker -- -g "matricula-" --workers=2`, sem atualizar referências.
 
 **Telas que este item pode mudar:** Nova matrícula (Modalidades e Resumo) e Pedidos › Aprovar nova modalidade.
 
@@ -278,7 +278,38 @@ Desvios do plano:
 
 Conferido em `concludeNew` (pedido da aprovação): unidade fora do alcance, sozinha ou como segunda modalidade, continua 403 e não grava o aluno (`EnrollmentOtherUnitIT.newStudentOutOfReach`, que já passava antes).
 
-Não feito: etapa 2 (T6 e T7), que espera a #133. Até lá, o Administrador ainda não conclui essa matrícula pela tela, e o cartão "Segunda Cobrança" ainda aparece na bolsa de 100%.
+### Etapa 2 · tela (T6 e T7)
+
+Feita antes da #133, com as telas liberadas pelo dono na branch do épico (26/12/2026). Branch: `item/1179-matricula-outra-unidade-tela`.
+
+- **T6:** `EnrollmentWizardPage` recebe `studentName` na janela e não lê `/record`; 404 em `/enrollment` deixa de ser erro. `ApprovedFlow` passa o nome do pedido. `StepSummary` esconde "Segunda Cobrança" quando `secondChargeCents` é 0. Nenhum texto, componente ou endereço novo.
+- **T7:** e2e e visual, uma rodada; nenhuma referência visual mudou.
+
+| Critério | Prova |
+| --- | --- |
+| CA15 (tela) | `StepSummary.test.tsx`: valor 0 esconde o cartão, valor do plano o mostra |
+| CA16 | `EnrollmentWizardPage.test.tsx`: CPF até a conclusão com as três leituras em 404, sem "Rascunho não salvo"; `matricula.spec.ts`: Administrador matricula aluno de outra unidade até abrir a ficha, a 360 px, axe nos dois temas |
+| CA17 | `EnrollmentWizardPage.test.tsx`, janela com as três leituras em 404 até concluir; `ApprovedFlow.test.tsx`, nome vindo do pedido |
+| CA18 | `EnrollmentWizardPage.test.tsx`: `?aluno=` com 404 (novo), 403 e 500 (já existiam) |
+
+Também provado: modalidade repetida, que a tela não vê antes, volta a Modalidades com a mensagem do 409.
+
+Vistos falhando com o código anterior: CA15, CA16, CA17, o nome na janela e a recusa da modalidade repetida. CA18 já passava (não regressão). O e2e novo não foi rodado contra o código anterior.
+
+Na primeira rodada verde, 2 dos testes novos falharam por causa deles mesmos: a oferta de modalidade do simulado era ligada depois de a tela já tê-la lido. Passaram a ligá-la antes de abrir.
+
+Rodada final, com #1196 e #1172 trazidas da branch do épico, sem conflito:
+
+- `lint`, `typecheck` e `build` sem erro; `vitest` do assistente, dos pedidos e dos mocks: 89 arquivos, 676 testes; `test:estrutura`: 52 arquivos, 1020 testes; nenhuma falha.
+- `e2e:full` de `pedidos-aprovar.spec.ts` e `matricula.spec.ts`: 12 passaram.
+- Visual local "matricula-", sem atualizar referência: 16 passaram (aluno, modalidades, resumo e concluída; 1440 e 390; claro e escuro).
+- O `vitest related` completo (116 arquivos, 1870 testes) rodou antes disso; só falharam os 2 testes acima, já corrigidos.
+
+Desvios e decisões da etapa 2:
+
+- O e2e do Administrador ficou em `matricula.spec.ts`, que já tem os auxiliares da matrícula; não pediu cenário novo no simulado.
+- Na janela de Pedidos, a foto do aluno não é mais lida; ela não aparecia em nenhuma etapa da janela.
+- CA17 não tem e2e com aluno de outra unidade: é provado no teste do assistente e no da janela.
 
 ## Verificação
 
@@ -288,3 +319,9 @@ Não feito: etapa 2 (T6 e T7), que espera a #133. Até lá, o Administrador aind
 - Com a branch do épico trazida (#1173): 317 testes rápidos e 78 de integração em 11 classes, 0 falhas; `lint`, `typecheck`, `build`, testes de estrutura e o do mock de matrícula, verdes. `numeracao.sh` sem repetição.
 - Não repetidos depois do último ajuste: `ClassWarningsIT`, `EnrollmentAgeRangeIT`, `EnrollmentDraftIT`, `OriginProofCleanupJobIT` e `StudentReachIT`, que passaram antes dele. Rodam na suíte do PR do épico para a `dev`.
 - D1, D2 e D4 registradas na issue. A etapa 2 (tela) continua por fazer.
+
+### Etapa 2 (tela) — OK
+
+- Leitura do diff: na janela de Pedidos o nome vem do pedido e a ficha não é lida; 403 e 500 continuam como erro, e só o 404 da matrícula deixa seguir; o cartão "Segunda Cobrança" some só com valor 0 vindo do servidor.
+- R1 a R15: nenhum componente, texto ou espaçamento novo; e2e a 360 px com axe nos dois temas; visual de "matricula-" sem mudança.
+- Prova aceita: a rodada final da construção. A #1171 e a #1182 entraram no épico durante ela; não há conflito.

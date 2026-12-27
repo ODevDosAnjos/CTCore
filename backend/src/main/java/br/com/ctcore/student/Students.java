@@ -143,7 +143,15 @@ public class Students {
             params.put("org", who.organizationId());
             params.put("now", nowUtc());
             if (q != null && !q.isBlank()) {
-                where.append(" and s.name_key like :q escape '\\'");
+                // RF-ALU-01: nome, e-mail, CPF ou telefone. Os parênteses mantêm a organização e o alcance valendo para todas as alternativas.
+                where.append(" and (s.name_key like :q escape '\\' or lower(s.email) like :q escape '\\'");
+                String digits = contactDigits(q);
+                if (digits != null) {
+                    where.append(" or s.cpf like :cpf or s.phone like :phone");
+                    params.put("cpf", digits + "%");
+                    params.put("phone", "%" + digits + "%");
+                }
+                where.append(")");
                 params.put("q", "%" + Modalities.normalize(q).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
             }
             if (units != null) {
@@ -179,7 +187,8 @@ public class Students {
             if (wanted != null) where.append(" and ").append(sealPredicate(wanted, age));
             // Modalidade e turma valem na mesma linha da matrícula (a turma é principal ou outro horário dela).
             // "exists" evita repetir o aluno que tem duas das modalidades escolhidas.
-            if (modalityIds != null || classIds != null) {
+            // O nível é a faixa atual nessa mesma linha, a que a lista mostra.
+            if (modalityIds != null || classIds != null || f.levelId() != null) {
                 // Só a modalidade acha também a bloqueada; com a turma, só quem está ativo nela.
                 where.append(" and exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id and m.status ")
                         .append(classIds == null ? "<> 'ENDED'" : "= 'ACTIVE'");
@@ -192,10 +201,12 @@ public class Students {
                             + "and o.modality_row_id = m.id and o.class_id in (:class)))");
                     params.put("class", classIds);
                 }
+                if (f.levelId() != null) {
+                    where.append(" and (select sg.level_id").append(CURRENT_GRADUATION).append(") = :level");
+                    params.put("level", f.levelId());
+                }
                 where.append(")");
             }
-            // D13: o nível chega com a graduação (#105 e #106); até lá o filtro é aceito e ninguém tem nível.
-            if (f.levelId() != null) where.append(" and false");
             if (f.financial() != null) where.append(" and ").append(OVERDUE);
             if ("BLOCKED".equals(f.status())) {
                 where.append(" and ").append(BLOCKED);
@@ -216,6 +227,14 @@ public class Students {
         });
     }
 
+    /** Dígitos do termo que só tem número e pontuação de CPF ou telefone (sem o 55 do país), com 3 ou mais; senão nulo e só nome e e-mail valem. */
+    private static String contactDigits(String q) {
+        if (!q.matches("[\\d\\s().+/-]+")) return null;
+        String digits = q.replaceAll("\\D", "");
+        if (digits.length() > 11 && digits.startsWith("55")) digits = digits.substring(2);
+        return digits.length() < 3 ? null : digits;
+    }
+
     private void exists(String table, UUID org, UUID id) {
         jdbc.sql("select 1 from " + table + " where organization_id = :org and id = :id").param("org", org).param("id", id).query(Integer.class).optional()
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
@@ -226,6 +245,12 @@ public class Students {
                 + "count(*) filter (where " + BLOCKED + ") from student s where " + where)
                 .params(params).query((rs, n) -> new Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4))).single();
     }
+
+    /** Graduação atual (#899) da linha da matrícula, alias {@code m}: a mais recente não corrigida; nenhuma se a graduação está desligada na modalidade. */
+    private static final String CURRENT_GRADUATION = " from student_graduation sg join graduation_level gl on gl.id = sg.level_id "
+            + "join organization_modality om on om.organization_id = sg.organization_id and om.modality_id = sg.modality_id and om.graduation_enabled "
+            + "where sg.organization_id = m.organization_id and sg.student_id = m.student_id and sg.modality_id = m.modality_id and not sg.corrected "
+            + "order by sg.achieved_on desc nulls last, sg.created_at desc limit 1";
 
     /** RF-INA-01: tem ao menos uma modalidade bloqueada, mesmo ativo por outra. Alias {@code s}. */
     private static final String BLOCKED = "exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id "
@@ -289,10 +314,7 @@ public class Students {
         jdbc.sql("select m.student_id, m.id, u.id, u.name, md.id, md.name, c.id, c.name, g.level_id, g.name, g.color, g.secondary_color, g.degree, m.status <> 'ACTIVE' from enrollment_modality m "
                 + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id join modality md on md.id = m.modality_id "
                 + "join training_class c on c.organization_id = m.organization_id and c.id = m.primary_class_id "
-                + "left join lateral (select sg.level_id, gl.name, gl.color, gl.secondary_color, sg.degree from student_graduation sg join graduation_level gl on gl.id = sg.level_id "
-                + "join organization_modality om on om.organization_id = sg.organization_id and om.modality_id = sg.modality_id and om.graduation_enabled "
-                + "where sg.organization_id = m.organization_id and sg.student_id = m.student_id and sg.modality_id = m.modality_id and not sg.corrected "
-                + "order by sg.achieved_on desc nulls last, sg.created_at desc limit 1) g on true "
+                + "left join lateral (select sg.level_id, gl.name, gl.color, gl.secondary_color, sg.degree" + CURRENT_GRADUATION + ") g on true "
                 + "where m.organization_id = :org and m.status <> 'ENDED' and m.student_id in (:ids) order by md.name, m.started_at, m.id")
                 .param("org", params.get("org")).param("ids", found.stream().map(Row::id).toList())
                 .query((rs, n) -> {
