@@ -95,7 +95,7 @@ public class PortalSchedule {
                 + ", l.cancelled, l.cancel_reason_code, l.cancel_reason, (l.substitute or l.manually_edited), l.original_date, to_char(l.original_starts_at, 'HH24:MI'), l.substitute, "
                 + "(l.lesson_date + l.ends_at) <= (cast(:now as timestamptz) at time zone u.timezone), " + NOTICE + ", md.id, md.name, u.id, u.name, t.name "
                 + "from lesson l join unit u on u.organization_id = l.organization_id and u.id = l.unit_id "
-                + "join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id "
+                + "left join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id "
                 + "left join training_class tc on tc.organization_id = l.organization_id and tc.id = l.class_id "
                 + "join modality md on md.id = coalesce(tc.modality_id, l.modality_id) "
                 + "where l.organization_id = :org and l.lesson_date between :start and :end and exists ("

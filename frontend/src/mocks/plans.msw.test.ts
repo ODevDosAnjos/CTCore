@@ -63,6 +63,19 @@ describe("tabela de planos x OpenAPI (RF-PLA-02, CA8)", () => {
     expect((await list("?size=10")).status).toBe(400);
   });
 
+  it("RN-MOD-03 (#1198): o plano de modalidade desativada sai da lista e do resumo e volta ao reativar", async () => {
+    await login("ana@exemplo.com");
+    const names = async () => (await (await list()).json()).items.map((r: { name: string }) => r.name);
+    const before = await names();
+    const jiu = (await (await list("?q=jiu")).json()).items[0].modality.id;
+    const turn = (active: boolean) => fetch(`/api/v1/modalities/${jiu}/activation`, { method: "PUT", headers: json, body: JSON.stringify({ active }) });
+    expect((await turn(false)).status).toBe(200);
+    expect(await names()).toEqual(before.filter((n: string) => n !== "Jiu-Jitsu Livre"));
+    expect((await (await summary()).json()).plans.active).toBe(2);
+    expect((await turn(true)).status).toBe(200);
+    expect(await names()).toEqual(before);
+  });
+
   it("Administrador só vê a unidade dele; Professor 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await (await list()).json()).total).toBe(3);

@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { api, ApiError } from "@/lib/api";
+import { useRef } from "react";
+import { api } from "@/lib/api";
 import { useScopedQuery } from "@/lib/useApiQuery";
 import { useSession, type SessionView } from "@/features/auth/SessionProvider";
 
@@ -48,16 +48,10 @@ export const useAccountSessions = () => useAccountList<AccountSessionItem>("/aut
 export const useAccountActivity = () => useAccountList<AccountActivityItem>("/auth/activity");
 
 function useAccountList<T>(path: string) {
-  const { refresh } = useSession();
   const q = useScopedQuery<T[]>(["account", path], () => api<T[]>(path));
-  const expired = q.error instanceof ApiError && q.error.status === 401;
-  useEffect(() => {
-    if (expired) void refresh(); // sessão expirada: volta ao login
-  }, [expired, refresh]);
-
   const { refetch } = q;
   return {
-    status: q.data ? ("ready" as const) : q.isError && !expired ? ("error" as const) : ("loading" as const),
+    status: q.data ? ("ready" as const) : q.isError ? ("error" as const) : ("loading" as const),
     items: q.data ?? [],
     reload: () => void refetch(),
   };

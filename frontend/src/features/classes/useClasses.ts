@@ -24,6 +24,8 @@ export interface TrainingClass {
   capacity: number | null;
   overCapacity: boolean;
   status: "ACTIVE" | "INACTIVE";
+  // RN-PRO-05: turma ativa com o titular inativo; `head` continua com o nome dele.
+  withoutActiveHead: boolean;
 }
 
 // Query da tela (RNF-27) -> GET /classes. A ordem "name" ou "-name" vira sort=name,asc|desc; erro sobe com o status (403 vira "sem permissão").
@@ -48,7 +50,7 @@ export function useClassFilterOptions() {
 
 // Espelha ClassDetail do OpenAPI (RF-TUR-02): a linha da lista mais próxima aula, alunos e a regra de desativação.
 export interface ClassDetail extends TrainingClass {
-  nextClass: { date: string; startsAt: string; endsAt: string; teacher: Choice } | null;
+  nextClass: { date: string; startsAt: string; endsAt: string; teacher: Choice | null } | null;
   students: { id: string; name: string; primary: boolean; belt: string | null; beltColor: string | null; beltSecondaryColor: string | null; degree: number }[];
   deactivation: { allowed: boolean; blockingStudents: number; blockingList: { id: string; name: string; modality: string }[] };
   lastChange: { at: string; by: string | null } | null;

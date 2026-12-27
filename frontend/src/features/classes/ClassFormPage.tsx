@@ -124,6 +124,8 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
 
   const schedule = DAYS.filter((d) => days.includes(d)).map((weekday) => ({ weekday, startsAt: from, endsAt: to }));
   const changed = !!klass && JSON.stringify(schedule) !== JSON.stringify(klass.schedule);
+  // RN-AGE-02 (issue 1183): horário ou titular novo avisa a turma por e-mail, um só.
+  const newHead = !!klass && !!headId && headId !== klass.head.id;
   // R14: com o titular fora, só o nome, a Modalidade, o titular e os auxiliares aparecem até escolher outro.
   const compact = !!klass && headGone && !headId;
   // Prévia do nome (RN-TUR-01), no mesmo formato do servidor; na edição, o nome atual até mudar faixa, variação ou horários.
@@ -184,6 +186,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
 
   async function submit() {
     setErrors({});
+    setFailure(null);
     if (form.touchAll()) return;
     const input: ClassInput = {
       variation: variation || null,
@@ -193,7 +196,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
       capacity: Number(capacity),
       headTeacherId: headId,
       assistantIds: assistants.filter((a) => a !== headId),
-      ...(klass ? (changed ? { notifyClass: notify } : {}) : { unitId }),
+      ...(klass ? (changed || newHead ? { notifyClass: notify } : {}) : { unitId }),
     };
     setBusy(true);
     try {
@@ -325,12 +328,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
               </p>
             )}
             {holidays.length > 0 && <Banner tone="warn">{t("classes.form.holidays", { list: holidays.join("; ") })}</Banner>}
-            {changed && (
-              <>
-                <Banner tone="info">{t("classes.form.scheduleChanged")}</Banner>
-                <Checkbox label={t("classes.form.notify")} checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-              </>
-            )}
+            {changed && <Banner tone="info">{t("classes.form.scheduleChanged")}</Banner>}
           </div>
           </FormCard>
         )}
@@ -398,6 +396,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
           </Field>
         </div>
         </FormCard>
+        {(changed || newHead) && <Checkbox label={t("classes.form.notify")} checked={notify} onChange={(e) => setNotify(e.target.checked)} />}
         {failure != null && <ActionError error={failure} />}
           {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>

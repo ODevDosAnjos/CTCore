@@ -86,7 +86,7 @@ export const casos: Caso[] = [
   { nome: "cadastro-cupom", rota: "/cadastro", passos: [{ preencher: ["Cupom (opcional)", "bemvindo10"] }, { clicar: "Enviar Cadastro" }] }, // cupom válido e erros de campo no mesmo print
   // issue 147 (RF-CAD-02): etapa "E-mail" (reenvio liberado, para o print não depender do relógio) e o link inválido
   { nome: "cadastro-email", rota: "/cadastro", passos: [{ preencher: ["Nome da academia *", "Academia Fictícia"] }, { preencher: ["CNPJ ou CPF do titular *", "52998224725"] }, { preencher: ["Nome do responsável *", "Maria Teste"] }, { preencher: ["E-mail *", "maria@exemplo.test"] }, { preencher: ["Celular *", "11912345678"] }, { preencher: ["Senha *", "Zq7wertyuiop"] }, { clicar: "Boxe", papel: "checkbox" }, { preencher: ["Cidade *", "São Paulo"] }, { escolher: ["UF *", "SP"] }, { escolher: ["Como conheceu *", "Google"] }, { clicar: "Enviar Cadastro" }] },
-  { nome: "cadastro-email-link", rota: "/cadastro/confirmar-email/invalido" },
+  { nome: "cadastro-email-link", rota: "/cadastro/confirmar-email/vencido" },
   // issue 148 (RF-CAD-03): etapa "Aceite e pagamento" com cupom (desconto) e o boleto pendente na volta da página do provedor
   { nome: "cadastro-aceite", rota: "/cadastro/aceite/00000000-0000-0000-0000-0000000005b2" },
   { nome: "cadastro-aceite-boleto", rota: "/cadastro/aceite/00000000-0000-0000-0000-0000000005b1", passos: [{ clicar: "Li e aceito os Termos de uso", papel: "checkbox" }, { clicar: "Li e aceito o contrato de tratamento de dados", papel: "checkbox" }, { clicar: "Li e aceito a política de privacidade", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { clicar: "Gerar boleto" }, { clicar: "Voltar ao Sistema", papel: "link" }], aguardar: "text=Ainda Não Confirmado" },
@@ -94,6 +94,7 @@ export const casos: Caso[] = [
   { nome: "inicio-administrador", rota: "/", perfil: admin }, // issue 123 (RF-INI-02)
   { nome: "plataforma-inicio", rota: "/plataforma", perfil: "plataforma@exemplo.com" }, // issue 135 (RF-PNL-01): a equipe da plataforma entra com as duas etapas e cai no painel
   { nome: "plataforma-organizacoes", rota: "/plataforma/organizacoes", perfil: "plataforma@exemplo.com" }, // issue 136 (RF-PNL-02): lista de organizações da plataforma
+  { nome: "plataforma-recuperar-acesso", rota: "/plataforma/organizacoes", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Recuperar Acesso" }, { preencher: ["E-mail da Conta *", "duas@exemplo.com"] }, { clicar: "Buscar" }] }, // issue 1176 (RF-PNL-14): conta achada, com motivo, documento e o que acontece
   { nome: "plataforma-organizacao", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", fullPage: true }, // issue 137 (RF-PNL-03): ficha da organização (Team Rocha: CNPJ, cupom, convite pendente, faturas)
   { nome: "plataforma-organizacao-acoes", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Suspender" }] }, // issue 138 (RF-PNL-04): janela de suspensão aberta na ficha
   { nome: "plataforma-sugestoes", rota: "/plataforma/sugestoes", perfil: "plataforma@exemplo.com" }, // issue 800 (RF-PNL-13): sugestões das gestões com a situação em seletor
@@ -162,7 +163,8 @@ export const casos: Caso[] = [
   { nome: "portal-pagamento", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] button:has-text('Pagar R')" }, // issue 98: janela Pagar (a 390 px é página cheia)
   // issue 1005: a volta da página do provedor (o Pagar da janela leva a ?pagamento=, e a situação vem do servidor)
   { nome: "portal-pagamento-confirmado", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { responder: { method: "get", path: "/portal/payments/00000000-0000-0000-0000-0000000007e9", status: 200, body: { id: "00000000-0000-0000-0000-0000000007e9", amountCents: 34000, checkoutUrl: "/portal/financeiro", expiresAt: null, boleto: null, status: "APPROVED", result: "PAID", method: "CREDIT_CARD", paidAt: "2026-10-07T12:00:00Z", timezone: "America/Sao_Paulo", receipts: [{ chargeId: "00000000-0000-0000-0000-0000000007c1", reference: "Muay Thai · set/2026", number: 7, code: "RC-MOCK-visual" }] } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] :text('Pagamento Confirmado')" },
-  { nome: "portal-pagamento-nao-confirmado", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { responder: { method: "get", path: "/portal/payments/00000000-0000-0000-0000-0000000007e9", status: 200, body: { id: "00000000-0000-0000-0000-0000000007e9", status: "CREATED", method: null, amountCents: 34000, checkoutUrl: "/portal/financeiro", expiresAt: null, paidAt: null, timezone: null, receipts: [], result: "WAITING", boleto: { dueOn: "2026-10-13", url: "/simulador/pagamento/demo" } } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] :text('Ainda Não Confirmado')" },
+  { nome: "portal-pagamento-sem-baixa", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { responder: { method: "get", path: "/portal/payments/00000000-0000-0000-0000-0000000007e9", status: 200, body: { id: "00000000-0000-0000-0000-0000000007e9", amountCents: 34000, checkoutUrl: "/portal/financeiro", expiresAt: null, boleto: null, status: "APPROVED", result: "UNDER_REVIEW", method: "CREDIT_CARD", paidAt: null, timezone: null, receipts: [] } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] :text('Pagamento Recebido, Sem Baixa')" },
+  { nome: "portal-pagamento-nao-confirmado", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { responder: { method: "get", path: "/portal/payments/00000000-0000-0000-0000-0000000007e9", status: 200, body: { id: "00000000-0000-0000-0000-0000000007e9", status: "CREATED", method: null, amountCents: 34000, checkoutUrl: "/portal/financeiro", expiresAt: null, paidAt: null, timezone: null, receipts: [], result: "WAITING", boleto: { dueOn: "2026-10-13", url: "/simulador/pagamento/demo", outdated: false } } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] :text('Ainda Não Confirmado')" },
   { nome: "portal-pagamento-nao-concluido", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { responder: { method: "get", path: "/portal/payments/00000000-0000-0000-0000-0000000007e9", status: 200, body: { id: "00000000-0000-0000-0000-0000000007e9", status: "CREATED", method: null, amountCents: 34000, checkoutUrl: "/portal/financeiro", expiresAt: null, boleto: null, paidAt: null, timezone: null, receipts: [], result: "NOT_COMPLETED" } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] :text('Não Concluído')" },
   { nome: "simulador-pagamento", rota: "/simulador/pagamento/demo", aguardar: "input[type=radio]" }, // issue 1005: a página do provedor no modo simulado
   { nome: "portal-informacoes", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true },
@@ -286,12 +288,19 @@ export const casos: Caso[] = [
     rota: "/redefinir-senha/vencido",
     passos: [{ preencher: ["Nova senha", "Senhaforte1"] }, { preencher: ["Repita a nova senha", "Senhaforte1"] }, { clicar: "Criar senha e entrar" }],
   },
+  {
+    nome: "redefinir-senha-duas-etapas",
+    rota: "/redefinir-senha/duas-etapas",
+    passos: [{ preencher: ["Nova senha", "Senhaforte1"] }, { preencher: ["Repita a nova senha", "Senhaforte1"] }, { clicar: "Criar senha e entrar" }, { preencher: ["Código", "482"] }],
+  },
   { nome: "convite", rota: "/convite/valido" },
   { nome: "convite-conta-existente", rota: "/convite/existente" },
+  { nome: "convite-duas-etapas", rota: "/convite/duas-etapas", passos: [{ preencher: ["Sua senha atual", "segredo123"] }, { clicar: "Aceitar e entrar" }, { preencher: ["Código", "482"] }] },
   { nome: "convite-vencido", rota: "/convite/vencido" },
   { nome: "pagina-nao-encontrada", rota: "/pagina-que-nao-existe", perfil: ana }, // #675: sem canvas (D6); segue a especificação e os estados base
   { nome: "sem-acesso", rota: "/administradores", perfil: admin },
   // issue 1010 (RNF-61, nível 5): servidor fora (503 sem o corpo da API), depois das novas tentativas
+  { nome: "sessao-vencida", rota: "/alunos", perfil: ana, falha: { path: "/students", status: 401, body: { code: "UNAUTHENTICATED", message: "m", fields: [], traceId: "t" } }, aguardar: "text=Sua Sessão Venceu" }, // issue 1192: o login por cima da tela
   { nome: "sistema-servidor-fora", rota: "/agenda", perfil: ana, falha: { path: "/agenda", status: 503, body: {} }, aguardar: "text=Falar com o Servidor" },
   { nome: "conta-aluno", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Trocar e-mail" }] },
   { nome: "conta-duas-etapas", rota: "/conta?aba=seguranca", perfil: ana, passos: [{ clicar: "Ativar duas etapas" }], aguardar: '[role="dialog"] img' },
@@ -342,8 +351,10 @@ export const casos: Caso[] = [
   { nome: "professor-painel-turmas", rota: "/professores/00000000-0000-0000-0000-000000000501?aba=turmas", perfil: ana }, // issue 801: aba Turmas e aulas; sem canvas
   { nome: "professor-painel-gestao-ligar", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Unidade Centro: também faz gestão nesta unidade", papel: "switch" }] }, // issue 790: RN-ACE-27, a janela de ligar com o custo; sem canvas
   { nome: "professor-inativar", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana, passos: [{ clicar: "Ações de João Pereira" }, { clicar: "Inativar", papel: "menuitem" }] },
+  { nome: "professor-inativar-gestao", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Unidade Centro: também faz gestão nesta unidade", papel: "switch" }, { clicar: "Sim, ligar" }, { clicar: "Ações de Ana Souza" }, { clicar: "Inativar", papel: "menuitem" }] }, // issue 1184: o que acaba na gestão
   { nome: "professor-remover-acesso", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Remover acesso" }] }, // #610: sem canvas (a janela nasceu depois do desenho; segue a especificação e os componentes base, D-610)
   { nome: "professor-modalidade-recusa", rota: "/professores/00000000-0000-0000-0000-000000000502/editar", perfil: ana, passos: [{ clicar: "Judô", papel: "checkbox" }] }, // issue 660: a edição é tela, não mais janela
+  { nome: "professor-unidade-recusa", rota: "/professores/00000000-0000-0000-0000-000000000502/editar", perfil: ana, passos: [{ clicar: "Unidade Centro", papel: "checkbox" }] }, // issue 1184: RN-TUR-05, a unidade com turma dele não sai
   { nome: "professor-editar", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana }, // issue 660: modelo Formulário, sem canvas
   { nome: "professor-editar-remuneracao", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana, passos: [{ clicar: "Valor Fixo Mensal", papel: "radio" }, { preencher: ["Dia do Vencimento *", "15"] }, { preencher: ["Valor Mensal *", "180000"] }] }, // issue 926: RN-PRO-10, o cartão Remuneração no fixo
   { nome: "portal-revogar-imagem", rota: "/conta?aba=meus-dados", perfil: aluno, passos: [{ clicar: "Termos e uso de imagem", seExistir: true }, { clicar: "Revogar" }], informacoesCanvas: true },
@@ -352,6 +363,8 @@ export const casos: Caso[] = [
   { nome: "turma-nova", rota: "/turmas/nova", perfil: ana },
   { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601/editar", perfil: ana, passos: [{ preencher: ["Término", "21:00"] }] },
   { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607/editar", perfil: ana, titularInativo: true },
+  { nome: "turmas-sem-professor", rota: "/turmas?withoutActiveHead=true", perfil: ana, titularInativo: true }, // #1185
+  { nome: "turma-painel-sem-professor", rota: "/turmas/00000000-0000-0000-0000-000000000607", perfil: ana, titularInativo: true }, // #1185
   { nome: "turma-painel", rota: "/turmas/00000000-0000-0000-0000-000000000601", perfil: ana },
   { nome: "turma-painel-alunos", rota: "/turmas/00000000-0000-0000-0000-000000000601?aba=alunos", perfil: ana }, // sem canvas
   { nome: "agenda-novo-evento", rota: "/agenda", perfil: ana, passos: [{ clicar: "Novo evento" }] },
@@ -390,6 +403,7 @@ export const casos: Caso[] = [
   { nome: "aluno-trocar-plano", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Trocar Plano", papel: "menuitem" }] },
   { nome: "aluno-transferir-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Transferir", papel: "menuitem" }] },
   { nome: "aluno-desligar-responsavel", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }, { clicar: "Desligar" }] },
+  { nome: "aluno-corrigir-responsavel", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }, { clicar: "Corrigir Dados" }] }, // issue 1178
   // Telas do canvas já construídas que o MSW alcança por rota (#435).
   { nome: "inicio-professor", rota: "/", perfil: prof },
   { nome: "matricula-aluno", rota: "/alunos/nova-matricula", perfil: ana },
@@ -406,6 +420,7 @@ export const casos: Caso[] = [
   { nome: "ficha-professor", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-02-19:00/alunos/00000000-0000-0000-0000-000000000701", perfil: prof, matricula: true },
   // Issue 789: Avisos do Professor, na moldura do portal (a tela de envio saiu na issue 904). Sem canvas (a tela nasceu da decisão do dono); segue a vitrine.
   { nome: "professor-avisos", rota: "/avisos", perfil: prof },
+  { nome: "professor-aviso-aberto", rota: "/avisos", perfil: prof, passos: [{ clicar: ".*Aula de sexta cancelada" }] }, // issue 1188: o texto do comunicado, na própria linha
   // Ficha do aluno e Editar dados pessoais (#466), como telas desde a RNF-59 (issue 788). GMFicha e GMAlunoEditar têm 360 px: a comparação a 390 px é pelas capturas (D5 da #435).
   { nome: "ficha-aluno", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana },
   // Issue 893: o "⋯" aberto (Nova cobrança avulsa, Adicionar modalidade) e o menor, com a aba e o cartão Responsáveis (o adulto, acima, não os tem).

@@ -1,5 +1,6 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -110,6 +111,8 @@ public class MonthlyGeneration {
                 rs.getObject(11, LocalDate.class), rs.getObject(12, UUID.class), rs.getString(13), rs.getLong(14), rs.getObject(15, LocalDate.class),
                 rs.getObject(16, UUID.class), rs.getBoolean(17))).list();
         List<Planned> items = new ArrayList<>();
+        // RN-COB-03: vale o benefício da data da geração: hoje na tarefa, o dia 1º que vem na prévia e no cancelamento por ela.
+        LocalDate generatesOn = ref.isAfter(today) ? ref : today;
         for (Row r : rows) {
             if (r.minor() && r.guardianId() == null) throw new IllegalStateException("minor student without a financial guardian: " + r.studentId());
             // RN-MAT-15: a troca de plano agendada vale a partir da primeira mensalidade gerada.
@@ -118,7 +121,7 @@ public class MonthlyGeneration {
             String planName = promote ? r.nextPlanName() : r.planName();
             long planCents = promote ? r.nextPlanCents() : r.planCents();
             var benefit = r.benefitId() == null ? null : new ChargePricing.BenefitTerms(r.benefitId(), r.benefitType(), r.benefitValue(), r.benefitUntil(), false);
-            items.add(new Planned(r, ChargePricing.compose(planId, planCents, benefit, today), planName, r.minor() ? r.guardianId() : null, ref, due));
+            items.add(new Planned(r, ChargePricing.compose(planId, planCents, benefit, generatesOn), planName, r.minor() ? r.guardianId() : null, ref, due));
         }
         return items;
     }
@@ -239,7 +242,7 @@ public class MonthlyGeneration {
         LocalDate wanted = null;
         if (in.referenceMonth() != null) {
             try {
-                wanted = LocalDate.parse(in.referenceMonth()).withDayOfMonth(1);
+                wanted = Dates.parse(in.referenceMonth()).withDayOfMonth(1);
             } catch (java.time.format.DateTimeParseException e) {
                 throw new ApiValidationException("referenceMonth", "data inválida");
             }

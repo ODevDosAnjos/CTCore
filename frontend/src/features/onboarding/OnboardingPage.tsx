@@ -18,7 +18,7 @@ import { PlansStep } from "./PlansStep";
 import { ShortcutsStep } from "./ShortcutsStep";
 import { useOnboarding, type OnboardingAction } from "./useOnboarding";
 
-const STEPS = ["organization", "modalities", "ageRanges", "plans", "teachers", "students", "payment"] as const;
+const STEPS = ["organization", "modalities", "ageRanges", "teachers", "plans", "students", "payment"] as const;
 const FORM_ID = "onboarding-form";
 
 // RF-CAD-04, RN-CAD-05 (canvas Assistente e AssistentePagamento): tela sem moldura, só do Coordenador.
@@ -70,8 +70,8 @@ function Assistant({ organization }: { organization: string }) {
         <AgeRangesTab />
         <p className="text-sm text-muted-foreground">{t("onboarding.ageRanges.note")}</p>
       </>,
-      <PlansStep />,
       <ShortcutsStep kind="teachers" />,
+      <PlansStep />,
       <ShortcutsStep kind="students" />,
       <PaymentStep formId={FORM_ID} draft={pixDraft} onDraft={setPixDraft} onSaved={advance} skipped={view.skipped.map((n) => t(`onboarding.steps.${STEPS[n - 1]}`))} />,
     ][current - 1];

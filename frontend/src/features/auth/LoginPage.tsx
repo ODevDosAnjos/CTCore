@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { Lock } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
@@ -12,14 +12,29 @@ import { safeNext } from "./safeNext";
 import { useSession, type SessionView } from "./SessionProvider";
 import { Turnstile } from "./Turnstile";
 import { PasswordInput } from "./PasswordFields";
-import { TwoFactorStep } from "./TwoFactorStep";
+import { TwoFactorStep, type SecondStepState, type TwoFactorRequired } from "./TwoFactorStep";
 import { ActionError } from "@/components/errors/ActionError";
 
+/** Login por cima da tela (issue 1192): a conta é a de antes, e quem chama decide o que fazer com a sessão. */
+interface Resume {
+  email: string;
+  onSession: (session: SessionView) => Promise<void>;
+  onOther: () => void;
+}
+
 export function LoginPage() {
+  return <LoginSteps />;
+}
+
+/** Senha e, se a conta pede, o código. Com `resume`, a tela de quem entra continua montada atrás. */
+export function LoginSteps({ resume }: { resume?: Resume }) {
   const { t } = useTranslation();
-  const { state, setSession } = useSession();
+  const { state, refresh, setSession } = useSession();
+  const navigate = useNavigate();
+  const routed = useLocation().state as SecondStepState | null;
+  const arrived = resume ? null : routed;
   const [params] = useSearchParams();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(resume?.email ?? "");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -28,7 +43,7 @@ export function LoginPage() {
   const [token, setToken] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [show, setShow] = useState(false);
-  const [ticket, setTicket] = useState<{ value: string; backupCodes?: number } | null>(null);
+  const [ticket, setTicket] = useState<(TwoFactorRequired & { after?: SecondStepState["after"] }) | null>(arrived?.secondStep ? { ...arrived.secondStep, after: arrived.after } : null);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -39,7 +54,35 @@ export function LoginPage() {
     return () => clearTimeout(id);
   }, [lockedUntil]);
 
-  if (state.status === "ready") return <Navigate to={safeNext(params.get("next"))} replace />;
+  // Antes do desvio: quem criou a senha nova num navegador ainda "logado" precisa do código (o servidor já encerrou aquela sessão).
+  if (ticket) {
+    return (
+      <TwoFactorStep
+        ticket={ticket.ticket}
+        backupCodesRemaining={ticket.backupCodesRemaining}
+        after={ticket.after}
+        onDone={(session) => {
+          if (resume) {
+            // o bilhete já foi gasto: se a volta à tela falhar, recomeça pela senha
+            resume.onSession(session).catch((err: unknown) => {
+              setTicket(null);
+              setFailed(err);
+            });
+            return;
+          }
+          setTicket(null);
+          setSession(session);
+        }}
+        onExpired={() => {
+          setTicket(null);
+          setNotice(t("twoFactor.login.expired"));
+          if (ticket.after) navigate("/entrar", { replace: true }); // tira o bilhete do histórico
+          if (state.status === "ready" && !resume) void refresh();
+        }}
+      />
+    );
+  }
+  if (state.status === "ready" && !resume) return <Navigate to={safeNext(params.get("next"))} replace />;
 
   async function submit(e?: FormEvent) {
     e?.preventDefault();
@@ -56,11 +99,12 @@ export function LoginPage() {
     setSending(true);
     try {
       const body = { email: email.trim(), password, ...(token ? { challengeToken: token } : {}) };
-      const res = await api<SessionView | { twoFactorRequired: true; ticket: string; backupCodesRemaining?: number }>("/auth/login", { method: "POST", body });
+      const res = await api<SessionView | TwoFactorRequired>("/auth/login", { method: "POST", body });
       if ("twoFactorRequired" in res) {
-        setTicket({ value: res.ticket, backupCodes: res.backupCodesRemaining });
+        setTicket(res);
         setPassword("");
-      } else setSession(res);
+      } else if (resume) await resume.onSession(res);
+      else setSession(res);
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
       const code = err instanceof ApiError ? err.code : "";
@@ -83,22 +127,10 @@ export function LoginPage() {
     }
   }
 
-  if (ticket) {
-    return (
-      <TwoFactorStep
-        ticket={ticket.value}
-        backupCodesRemaining={ticket.backupCodes}
-        onDone={setSession}
-        onExpired={() => {
-          setTicket(null);
-          setNotice(t("twoFactor.login.expired"));
-        }}
-      />
-    );
-  }
+  const aside = resume ? { target: "_blank", rel: "noopener" } : {}; // sair daqui perderia a tela que está atrás
 
   return (
-    <AuthShell title={t("auth.title")} subtitle={t("auth.subtitle")}>
+    <AuthShell title={t(resume ? "auth.expired.title" : "auth.title")} subtitle={t(resume ? "auth.expired.subtitle" : "auth.subtitle")}>
         <form noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
           {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
           {lockedUntil !== null && (
@@ -110,7 +142,7 @@ export function LoginPage() {
           {state.status === "anon" && state.transferred && <Banner tone="info">{t("auth.coordinationTransferred")}</Banner>}
           {notice && <Banner tone="danger">{notice}</Banner>}
           <Field label={t("auth.email")} error={errors.email}>
-            {(c) => <Input {...c} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />}
+            {(c) => <Input {...c} type="email" autoComplete="username" readOnly={!!resume} value={email} onChange={(e) => setEmail(e.target.value)} />}
           </Field>
           <Field label={t("auth.password")} error={errors.password}>
             {(c) => (
@@ -127,7 +159,7 @@ export function LoginPage() {
             )}
           </Field>
           <p className="text-right text-sm font-medium">
-            <Link className="underline" to="/esqueci-senha">
+            <Link className="underline" to="/esqueci-senha" {...aside}>
               {t("auth.forgot")}
             </Link>
           </p>
@@ -137,10 +169,18 @@ export function LoginPage() {
           </Button>
           {lockedUntil !== null && (
             <Button asChild variant="secondary" size="lg" className="w-full">
-              <Link to="/esqueci-senha">{t("auth.createPassword")}</Link>
+              <Link to="/esqueci-senha" {...aside}>{t("auth.createPassword")}</Link>
             </Button>
           )}
           {lockedUntil !== null && <p className="text-sm text-muted-foreground">{t("auth.lockedNote")}</p>}
+          {resume && (
+            <div className="space-y-1">
+              <Button type="button" variant="ghost" size="lg" className="w-full" onClick={resume.onOther}>
+                {t("auth.expired.other")}
+              </Button>
+              <p className="text-center text-sm text-muted-foreground">{t("auth.expired.otherNote")}</p>
+            </div>
+          )}
         </form>
     </AuthShell>
   );

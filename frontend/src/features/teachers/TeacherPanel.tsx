@@ -115,9 +115,6 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
           </table>
         )}
       </RecordSection>
-      <RecordSection title={t("teachers.panel.about")}>
-        <p className="break-words">{teacher.bio ?? t("teachers.panel.noBio")}</p>
-      </RecordSection>
       <RecordSection title={t("teachers.panel.contact")}>
         <RecordFields>
           <RecordField label={t("teachers.panel.phone")}>{teacher.phone ?? t("teachers.panel.none")}</RecordField>

@@ -260,6 +260,23 @@ class StudentController {
         return guardians.unlink(who, id, guardianId, body == null ? null : body.reason(), body == null ? null : body.reasonText(), request.getRemoteAddr());
     }
 
+    /** RN-RSP-08: traz o CPF, que não aparece na ficha; não pode ficar em cache. */
+    @GetMapping("/{id}/guardians/{guardianId}/data")
+    ResponseEntity<StudentGuardians.Data> guardianData(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID guardianId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(guardians.data(who, id, guardianId));
+    }
+
+    @PutMapping("/{id}/guardians/{guardianId}/data")
+    Students.Detail updateGuardian(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID guardianId,
+            @RequestBody StudentGuardians.Input body, HttpServletRequest request) {
+        return guardians.updateData(who, id, guardianId, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/{id}/guardians/{guardianId}/access/remove")
+    Students.Detail removeGuardianAccess(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID guardianId, HttpServletRequest request) {
+        return guardians.removeGuardianAccess(who, id, guardianId, request.getRemoteAddr());
+    }
+
     @PostMapping("/{id}/guardians/{guardianId}/invite")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void invite(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID guardianId, HttpServletRequest request) {
@@ -277,6 +294,17 @@ class StudentController {
     ResponseEntity<StudentGuardians.InviteLink> copyStudentInviteLink(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
             HttpServletRequest request) {
         return noStore(guardians.copyStudentInviteLink(who, id, request.getRemoteAddr()));
+    }
+
+    /** RN-ACE-29: 200 também quando não convida; {@code inviteStatus} diz por quê, como na matrícula. */
+    @PostMapping("/{id}/portal-invite")
+    StudentGuardians.InviteResult inviteStudent(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        return guardians.inviteStudent(who, id, request.getRemoteAddr());
+    }
+
+    @PostMapping("/{id}/portal-access/remove")
+    Students.Detail removeStudentAccess(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        return guardians.removeStudentAccess(who, id, request.getRemoteAddr());
     }
 
     private static ResponseEntity<StudentGuardians.InviteLink> noStore(StudentGuardians.InviteLink body) {

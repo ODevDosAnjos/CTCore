@@ -224,4 +224,45 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await send("POST", "/classes", ok({ modalityId }))).status).toBe(403);
   });
+
+  it("CA13 (#1182): turma com aluno não troca de modalidade (409 em modalityId); os outros campos continuam livres", async () => {
+    await login("ana@exemplo.com");
+    const kids = "00000000-0000-0000-0000-000000000602";
+    const row = (await (await list("?q=judo")).json()).items[0];
+    const body = { name: row.name, unitId: row.unit.id, ageRangeId: row.ageRange.id, schedule: row.schedule, headTeacherId: row.head.id, assistantIds: [], capacity: row.capacity };
+    const options = (await (await fetch("/api/v1/classes/options")).json()).units.find((u: { id: string }) => u.id === row.unit.id);
+    const other = options.modalities.find((m: { id: string }) => m.id !== row.modality.id && options.teachers.some((t: { id: string; modalityIds: string[] }) => t.id === row.head.id && t.modalityIds.includes(m.id)));
+    const refused = await send("PUT", `/classes/${kids}`, { ...body, modalityId: other.id });
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).fields[0].field).toBe("modalityId");
+    expect((await send("PUT", `/classes/${kids}`, { ...body, modalityId: row.modality.id })).status).toBe(200);
+  });
+});
+
+describe("turma sem professor ativo no simulado (RN-PRO-05, issue 1185)", () => {
+  const ANA = "00000000-0000-0000-0000-000000000501";
+  const homeCount = async () => (await (await fetch("/api/v1/home/coordinator")).json()).units.find((u: { id: string }) => u.id === UNIT_CENTRO).classesWithoutHeadCount;
+
+  it("inativar o titular marca a turma na lista, na ficha e no Início e avisa no sino; o novo titular resolve; a desativada nunca conta", async () => {
+    expect(openapi.paths["/classes"].get.parameters.map((p: { name?: string }) => p.name)).toContain("withoutActiveHead");
+    await login("ana@exemplo.com");
+    // Boxe Noturno está desativada, com o titular inativo.
+    expect(names(await (await list("?withoutActiveHead=true")).json())).toEqual([]);
+    expect(await homeCount()).toBe(0);
+    expect((await send("POST", `/teachers/${ANA}/deactivate`, { reason: "RESIGNED" })).status).toBe(200);
+    const found = await (await list("?withoutActiveHead=true")).json();
+    expect(names(found)).toEqual(["Jiu-Jitsu Adulto"]);
+    expect(found.items[0]).toMatchObject({ withoutActiveHead: true, head: { name: "Ana Souza" } });
+    expect(await homeCount()).toBe(1);
+    const klass = await (await fetch(`/api/v1/classes/${JJ}`)).json();
+    expect(klass.withoutActiveHead).toBe(true);
+    const notes = (await (await fetch("/api/v1/notifications")).json()).items.filter((n: { type: string }) => n.type === "CLASS_WITHOUT_TEACHER");
+    expect(notes).toEqual([expect.objectContaining({ refId: null, params: { classId: JJ, className: "Jiu-Jitsu Adulto", teacherName: "Ana Souza" } })]);
+    expect(openapi.components.schemas.NotificationType.enum).toContain("CLASS_WITHOUT_TEACHER");
+
+    const saved = await send("PUT", `/classes/${JJ}`, { modalityId: klass.modality.id, ageRangeId: klass.ageRange.id, schedule: klass.schedule, capacity: klass.capacity, headTeacherId: JOAO, assistantIds: [] });
+    expect(await saved.json()).toMatchObject({ withoutActiveHead: false });
+    expect(names(await (await list("?withoutActiveHead=true")).json())).toEqual([]);
+    expect(await homeCount()).toBe(0);
+  });
 });

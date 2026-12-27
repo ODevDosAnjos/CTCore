@@ -99,11 +99,11 @@ class FirstChargesIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA20: segunda cobrança no mesmo mês da primeira usa o mês seguinte como referência, sem colidir; vence no dia da unidade")
-    void sameMonthReference() {
+    @DisplayName("CA20 (#1179): matrícula no dia 1º com vencimento 25: a referência da segunda é o mês da data recebida, sem outra conta; vence no dia da unidade")
+    void secondReferenceIsDueMonth() {
         var t = tenant();
         UUID row = row(t, "1990-01-01");
-        create(t, row, start(row, 0, "2026-10-28"), "2026-10-01", 0, "2026-10-28");
+        create(t, row, start(row, 0, "2026-11-25"), "2026-10-01", 0, "2026-11-25");
         assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(LocalDate.parse("2026-11-01"));
         assertThat(generate(t, "2026-10-18T12:00:00Z").created()).isZero();
         assertThat(generate(t, "2026-11-01T05:00:00Z").created()).isEqualTo(1);

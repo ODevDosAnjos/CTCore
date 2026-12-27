@@ -231,6 +231,58 @@ class StudentListIT extends OrganizationBase {
         for (String key : new String[] {"cpf", "email", "phone", "street", "emergencyName"}) assertThat(raw).doesNotContain("\"" + key + "\"");
     }
 
+    private UUID contact(Tenant t, UUID unit, String name, String cpf, String email, String phone) {
+        UUID id = student(t, unit, name, today().minusYears(30));
+        adminJdbc().update("update student set cpf = ?, email = ?, phone = ? where id = ?", cpf, email, phone, id);
+        return id;
+    }
+
+    /** Valor codificado, para o "+" e o espaço chegarem como foram digitados. */
+    private MockHttpServletResponse search(String q, AccountPrincipal who) throws Exception {
+        return call(MockMvcRequestBuilders.get("/api/v1/students").param("q", q).param("sort", "name"), who).getResponse();
+    }
+
+    @Test
+    @DisplayName("#1180 CA5, CA6, CA8 (RF-ALU-01): a busca acha por CPF, e-mail e telefone, com ou sem pontuação, sem devolver esses dados")
+    void searchByContact() throws Exception {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        contact(t, t.unitId(), "Ana", "52998224725", "Ana1@exemplo.test", "21987654321");
+        contact(t, t.unitId(), "Bruno", "11144477735", "bruno@exemplo.test", "11912340000");
+        contact(t, t.unitId(), "Turma 2", null, null, null);
+        for (String q : new String[] {"529.982.247-25", "52998224725", "529.982", " 529 ", "ANA1@exemplo", "(21) 98765-4321", "21987654321", "98765", "+55 21 98765-4321"}) {
+            var r = search(q, c);
+            assertThat(names(body(r))).as(q).containsExactly("Ana");
+            assertThat(r.getContentAsString()).as(q).doesNotContain("52998224725", "exemplo.test", "21987654321");
+        }
+        assertThat(names(body(search("982.247", c)))).as("CPF é pelo início").isEmpty();
+        assertThat(names(body(search("ana1@exemplo", c)))).as("o 1 do e-mail não procura telefone").containsExactly("Ana");
+        assertThat(names(body(search("turma 2", c)))).containsExactly("Turma 2");
+        assertThat(names(body(search("2", c)))).as("menos de 3 dígitos: só nome e e-mail").containsExactly("Turma 2");
+        assertThat(names(body(search("%99", c)))).as("curinga é texto").isEmpty();
+        assertThat(body(search("52998224725", c)).get("counts")).isEqualTo(body(get("", c)).get("counts"));
+    }
+
+    @Test
+    @DisplayName("#1180 CA7 (RN-ALU-07): CPF, e-mail e telefone não acham aluno fora do alcance nem de outra organização; demais perfis 403")
+    void searchByContactKeepsReach() throws Exception {
+        Tenant t = tenant(), other = tenant();
+        UUID second = unit(t, "Zona Sul");
+        contact(t, second, "Alheia", "52998224725", "alheia@exemplo.test", "21987654321");
+        contact(other, other.unitId(), "De Fora", "11144477735", "fora@exemplo.test", "11912340000");
+        var admin = who(t, Role.ADMINISTRATOR);
+        String unknown = search("39053344705", admin).getContentAsString();
+        for (String q : new String[] {"52998224725", "alheia@exemplo.test", "21987654321", "alheia"}) {
+            assertThat(search(q, admin).getContentAsString()).as(q).isEqualTo(unknown);
+            assertThat(names(body(search(q, who(t, Role.COORDINATOR))))).as(q).containsExactly("Alheia");
+            for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) assertThat(search(q, who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
+        }
+        for (String q : new String[] {"11144477735", "fora@exemplo.test", "11912340000"}) {
+            assertThat(body(search(q, who(t, Role.COORDINATOR))).get("total").asLong()).as(q).isZero();
+        }
+        assertThat(body(search("39053344705", admin)).get("total").asLong()).isZero();
+    }
+
     @Test
     @DisplayName("CA7: aluno de outra organização não aparece; unidade ou faixa de outra organização não revela nada; RLS com ctcore_app")
     void isolation() throws Exception {

@@ -94,6 +94,7 @@ class EnrollmentNewStudentIT extends OrganizationBase {
 
         var done = tree(post("/enrollments/conclude", body(adult(CPF), o), c), 201);
         assertThat(done.get("inviteStatus").asText()).isEqualTo("SENT");
+        assertThat(rows("student s join account a on a.id = s.account_id and a.email = s.email")).isEqualTo(1);
         assertThat(rows("student")).isEqualTo(1);
         assertThat(rows("enrollment")).isEqualTo(1);
         assertThat(rows("charge")).isPositive();

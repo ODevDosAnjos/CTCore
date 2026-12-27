@@ -48,7 +48,10 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async () => {
         const base = (await (await fetch("/api/v1/classes/00000000-0000-0000-0000-000000000601")).json()) as Record<string, unknown>;
         const head = ((await (await fetch("/api/v1/teachers?size=100&status=INACTIVE")).json()) as { items: { id: string }[] }).items[0];
-        (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: "/classes/00000000-0000-0000-0000-000000000607", status: 200, body: { ...base, id: "00000000-0000-0000-0000-000000000607", name: "Jiu-Jitsu Manhã", head: { id: head.id, name: "Sérgio Lopes" }, assistants: [] } });
+        const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
+        const turma = { ...base, id: "00000000-0000-0000-0000-000000000607", name: "Jiu-Jitsu Manhã", head: { id: head.id, name: "Sérgio Lopes" }, assistants: [], withoutActiveHead: true };
+        override({ method: "get", path: "/classes/00000000-0000-0000-0000-000000000607", status: 200, body: turma });
+        override({ method: "get", path: "/classes", status: 200, body: { items: [turma], page: 1, size: 25, total: 1, counts: { active: 3, inactive: 1 } } }); // #1185
       });
     }
     if (planosCanvas) {
@@ -487,7 +490,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const tijuca = { id: "00000000-0000-0000-0000-000000000021", name: "Tijuca" };
         const student = { id: "00000000-0000-0000-0000-000000000701", name: "Bruno Carvalho", self: true };
         const aberta = (n: string, referenceLabel: string, dueOn: string, situation: string, amountCents: number, modality: object) => ({
-          id: "00000000-0000-0000-0000-0000000007e" + n, studentId: student.id, studentName: student.name, type: "MONTHLY", description: null, referenceLabel, referenceMonth: dueOn.slice(0, 7), dueOn, situation, amountCents, planCents: amountCents, benefitCents: 0, canPay: true, modality, unit: tijuca,
+          id: "00000000-0000-0000-0000-0000000007e" + n, studentId: student.id, studentName: student.name, type: "MONTHLY", description: null, referenceLabel, referenceMonth: dueOn.slice(0, 7), dueOn, situation, amountCents, planCents: amountCents, benefitCents: 0, canPay: true, modality, unit: tijuca, boleto: null, paymentUnderReview: false,
         });
         const paga = (n: string, referenceLabel: string, dueOn: string, amountCents: number, paidAt: string, method: string, code: string) => ({ id: "00000000-0000-0000-0000-0000000007f" + n, referenceLabel, dueOn, amountCents, status: "PAID", paidAt, method, receipt: { number: Number(n), code } });
         const open = [
@@ -625,7 +628,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             open: [
               {
                 id: "00000000-0000-0000-0000-0000000007e1", studentId: student.id, studentName: student.name, type: "MONTHLY", description: null, referenceLabel: "Muay Thai · ago/2026", referenceMonth: "2026-08-01",
-                dueOn: "2026-08-10", situation: "OVERDUE", amountCents: 16000, planCents: 16000, benefitCents: 0, canPay: true, modality: muay, unit: tijuca,
+                dueOn: "2026-08-10", situation: "OVERDUE", amountCents: 16000, planCents: 16000, benefitCents: 0, canPay: true, modality: muay, unit: tijuca, boleto: null, paymentUnderReview: false,
               },
             ],
             history: [{ id: "00000000-0000-0000-0000-0000000007f1", referenceLabel: "Muay Thai · jul/2026", dueOn: "2026-07-10", amountCents: 16560, status: "PAID", paidAt: "2026-07-15T15:00:00Z", method: "CREDIT_CARD", receipt: { number: 1, code: "RC-MOCK-2026-1" } }],
@@ -656,7 +659,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const jiu = {
           modalityRowId: id(1), modalityId: "00000000-0000-0000-0000-000000000103", modality: "Jiu-Jitsu", unitId: "00000000-0000-0000-0000-000000000021", unit: "Tijuca",
           currentClass: { id: id(11), name: "Adulto · Noite" }, currentPlan: { id: id(21), name: "Adulto 3x" }, closureRequestedAt: null,
-          classes: [{ id: id(12), name: "Adulto · Manhã", schedule: dia("07:00", 2, 4, 5), teacher: "Thiago Moreira" }],
+          classes: [{ id: id(12), name: "Adulto · Manhã", schedule: dia("07:00", 2, 4, 5), teacher: "Thiago Moreira", available: true, unavailableReason: null }],
           plans: [
             { id: id(22), name: "Adulto livre", valueCents: 22000, available: true, unavailableReason: null },
             { id: id(23), name: "Kids 2x", valueCents: 15000, available: false, unavailableReason: "AGE" },
@@ -836,7 +839,15 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const abridor = anterior;
         // issue 856: o menu "⋯" fecha com rolagem ou redimensionamento atrasado; reabre e clica de novo (com o item visível não clica no "⋯", que o fecharia)
         if (p.papel === "menuitem" && abridor) await expect(async () => { if (!(await botao.isVisible())) await abridor.click({ timeout: 2000 }); await botao.click({ timeout: 2000 }); }).toPass();
-        else await botao.click({ force: p.papel === "radio" || p.papel === "checkbox" });
+        else {
+          const forcado = p.papel === "radio" || p.papel === "checkbox";
+          // o clique forçado não vê o rodapé fixo por cima: só nesse caso, traz a opção para o meio da tela
+          if (forcado) await botao.evaluate((alvo) => {
+            const { left, top, width, height } = alvo.getBoundingClientRect();
+            if (document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".sticky.bottom-14")) alvo.scrollIntoView({ block: "center" });
+          });
+          await botao.click({ force: forcado });
+        }
         anterior = botao;
         // issue 707: a troca de aba vai em startTransition; sem esperar, o print pode pegar a aba anterior
         if (p.papel === "tab") await expect(botao).toHaveAttribute("aria-selected", "true");

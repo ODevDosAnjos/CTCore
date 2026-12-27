@@ -96,6 +96,14 @@ describe("notificationActions", () => {
     expect(notificationTarget({ type: "EMAIL_PROBLEM", refType: "guardian", refId: "x" })).toBe("/alunos");
     expect(notificationTarget({ type: "PAYMENT_RECEIVED", refType: "charge", refId: "x" })).toBe("/cobrancas");
     expect(notificationTarget({ type: "INVITE_PENDING", refType: "invite", refId: "x" })).toBe("/administradores");
+    // Issue 1188 (RF-NOT-01): a ficha do convidado; sem o id, a lista do papel.
+    const invite = (params: Record<string, unknown>) => notificationTarget({ type: "INVITE_PENDING", refType: "invite", refId: "x", params });
+    expect(invite({ role: "ADMINISTRATOR", recordId: "r" })).toBe("/administradores/r");
+    expect(invite({ role: "TEACHER", recordId: "r" })).toBe("/professores/r");
+    expect(invite({ role: "STUDENT", recordId: "r" })).toBe("/alunos/r");
+    expect(invite({ role: "GUARDIAN", recordId: "r" })).toBe("/alunos/r?aba=responsaveis");
+    expect(["ADMINISTRATOR", "TEACHER", "STUDENT", "GUARDIAN", "COORDINATOR"].map((role) => invite({ role }))).toEqual(["/administradores", "/professores", "/alunos", "/alunos", "/administradores"]);
+    expect(invite({ role: "COORDINATOR", recordId: "r" })).toBe("/administradores");
     expect(notificationTarget({ type: "PORTAL_REQUEST", refType: "portal_request", refId: "x" })).toBe("/operacao/pedidos");
     expect(notificationTarget({ type: "PAYMENT_PROOF", refType: "payment_proof", refId: "x" })).toBe("/cobrancas/conferencia");
     expect(notificationTarget({ type: "CLOSURE_REQUEST", refType: "portal_request", refId: "x" })).toBe("/operacao/pedidos");
@@ -133,6 +141,16 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     const panel = await openPanel(user);
     const link = await within(panel).findByRole("link", { name: /Pedido de Aula Experimental.*Visitante Sintético pediu uma aula experimental. WhatsApp: \(21\) 90000-0155/i });
     expect(link).toHaveAttribute("href", "/");
+  });
+
+  it("#1185 CA6 (RN-PRO-05): turma sem professor ativo mostra a turma e quem saiu, e leva à ficha dela", async () => {
+    const user = userEvent.setup();
+    const orphan = { ...note("13", "CLASS_WITHOUT_TEACHER", "TODAY", false, { classId: "c1", className: "Judô Noite", teacherName: "Rafael Duarte" }), createdAt: "2026-10-24T10:00:00Z", refType: "training_class", refId: null };
+    setup("ADMINISTRATOR", { list: () => HttpResponse.json({ items: [orphan], unreadCount: 1 }) });
+    const panel = await openPanel(user);
+    const link = await within(panel).findByRole("link", { name: /Turma sem Professor Ativo.*Judô Noite ficou sem titular: Rafael Duarte foi inativado\./i });
+    expect(link).toHaveAttribute("href", "/turmas/c1");
+    expect(notificationTarget({ ...orphan, params: {} })).toBe("/turmas?withoutActiveHead=true");
   });
 
   it("RF-LGP-02 (issue 118): o pedido de exclusão de dados mostra título e texto e leva ao Início", async () => {
@@ -190,7 +208,7 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     await user.click(await within(panel).findByRole("link", { name: /Pagamento recebido/i }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notificações" })).not.toBeInTheDocument());
     expect(readOne).toEqual(["1"]);
-    expect(await screen.findByRole("button", { name: "Notificações, 1 não lidas" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Notificações, 1 não lida" })).toBeInTheDocument();
 
     panel = await openPanel(user);
     await user.click(await within(panel).findByRole("link", { name: /Convite sem aceite/i }));
@@ -331,7 +349,7 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
     await user.click(screen.getByRole("button", { name: "Unidade B" }));
     await waitFor(() => expect(asked.at(-1)).toBe(`?unitId=${B}`));
-    await waitFor(() => expect(screen.getByRole("button", { name: /^Notificações, 1 não lidas/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Notificações, 1 não lida/i })).toBeInTheDocument());
     panel = await openPanel(user);
     expect(await within(panel).findByRole("link", { name: /E-mail com problema/i })).toBeInTheDocument();
     expect(within(panel).queryByRole("link", { name: /Pagamento recebido/i })).not.toBeInTheDocument();

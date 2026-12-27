@@ -8,6 +8,7 @@ import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.subscription.OrganizationsInService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -40,15 +41,17 @@ public class MajorityNoticeJob {
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
+    private final OrganizationsInService organizations;
     private final EmailService email;
     private final ScopedAudit audit;
     private final Clock clock;
     private final Notifications notifications;
 
-    public MajorityNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, EmailService email, ScopedAudit audit, Clock clock,
+    public MajorityNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, ScopedAudit audit, Clock clock,
             Notifications notifications) {
         this.transactions = transactions;
         this.jdbc = jdbc;
+        this.organizations = organizations;
         this.email = email;
         this.audit = audit;
         this.clock = clock;
@@ -64,7 +67,7 @@ public class MajorityNoticeJob {
     /** Devolve quantos alunos foram avisados; uma organização com falha não impede as demais. */
     public int runOnce() {
         int total = 0;
-        for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
+        for (UUID org : organizations.ids()) {
             try {
                 List<Notice> notices = new ArrayList<>();
                 List<Majority> majors = new ArrayList<>();

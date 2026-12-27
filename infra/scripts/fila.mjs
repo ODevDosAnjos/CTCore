@@ -24,6 +24,8 @@ const porta = numero("FILA_PORTA", 5190);
 const windows = process.platform === "win32";
 const MARCA = "ctcore-fila ";
 const container = nome === "visual" ? "ctcore-visual" : undefined;
+// A fumaça desmonta banco e servidor ao receber o sinal; os demais não têm o que desmontar.
+const despedidaMs = nome === "fumaca" ? 60_000 : 0;
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const minutos = (ms) => Math.round(ms / 60_000);
 
@@ -85,11 +87,15 @@ function rodar(env, limite) {
       motivo = codigo;
       if (windows) spawnSync("taskkill", ["/PID", String(filho.pid), "/T", "/F"], { stdio: "ignore" });
       else {
-        try {
-          process.kill(-filho.pid, "SIGKILL");
-        } catch {
-          // já terminou
-        }
+        const matar = (sinal) => {
+          try {
+            process.kill(-filho.pid, sinal);
+          } catch {
+            // já terminou
+          }
+        };
+        if (despedidaMs) setTimeout(() => matar("SIGKILL"), despedidaMs).unref();
+        matar(despedidaMs ? "SIGTERM" : "SIGKILL");
       }
       // Encerrar o cliente do Docker não para o container.
       if (limite && container) spawnSync("docker", ["rm", "-f", container], { stdio: "ignore" });

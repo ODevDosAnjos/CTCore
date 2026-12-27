@@ -15,6 +15,36 @@ export function setSessionReplacedHandler(fn: (() => void) | undefined) {
   onSessionReplaced = fn;
 }
 
+/** Avisado quando a sessão venceu (401 UNAUTHENTICATED); devolve se há uma tela com sessão para receber o login por cima. */
+let onSessionExpired: (() => boolean) | undefined;
+/** Só existe com o login por cima: as leituras que esperam por ele, uma por caminho com a consulta. */
+let waiting: Map<string, (again: boolean) => void> | undefined;
+/** Quantas vezes a sessão voltou: o 401 de um pedido anterior à volta não é sessão vencida. */
+let renewals = 0;
+/** Issue 1192 (RN-ACE-19): o `RequireSession` mostra o login por cima da tela, sem desmontá-la. */
+export function setSessionExpiredHandler(fn: (() => boolean) | undefined) {
+  onSessionExpired = fn;
+  if (!fn) endExpired(false);
+}
+function expire(): boolean {
+  if (!waiting && onSessionExpired?.()) waiting = new Map();
+  return !!waiting;
+}
+/** O login por cima acabou: a mesma pessoa voltou (`again`, as leituras seguem) ou a tela foi descartada (falham sem ir à rede). */
+export function endExpired(again: boolean) {
+  const ended = waiting;
+  if (!ended) return;
+  waiting = undefined;
+  if (again) renewals++;
+  ended.forEach((done) => done(again));
+}
+/** Espera o login. A leitura nova do mesmo caminho solta a anterior: a consulta de minuto em minuto não se acumula. */
+const turn = (path: string) =>
+  new Promise<boolean>((done) => {
+    waiting?.get(path)?.(false);
+    waiting?.set(path, done);
+  });
+
 let onReadOnly: (() => void) | undefined;
 /** RF-ASS-05: a moldura é avisada quando o servidor recusa uma escrita com SUBSCRIPTION_READ_ONLY (a situação mudou com a tela aberta). */
 export function setReadOnlyHandler(fn: (() => void) | undefined) {
@@ -52,13 +82,25 @@ const cookie = (name: string) =>
     .find((c) => c.startsWith(`${name}=`))
     ?.slice(name.length + 1);
 
+/** Códigos de regra geral: `fields` traz a frase do erro. Os códigos próprios levam nomes, ids e contagens, que a tela usa como dado. */
+const WORDED = ["VALIDATION_ERROR", "UNPROCESSABLE", "CONFLICT"];
+const SHORT: Record<string, string> = { obrigatório: "Campo obrigatório.", inválido: "Valor inválido." };
+/** Mensagem do servidor ("já existe recesso neste período") como frase na tela: maiúscula e ponto. Dado gravado, código e número não mudam. */
+export function sentence({ field, message }: { field: string; message: string }): string {
+  // Nome de turma e de aluno, sozinho ou abrindo a frase ("<nome>: já está no último nível", nas linhas de um lote).
+  if (field === "class" || field === "student" || (field.endsWith("]") && message.includes(": "))) return message;
+  if (!/^\p{Ll}/u.test(message) || !(message.includes(" ") || /^\p{L}+$/u.test(message))) return message;
+  return SHORT[message] ?? message[0].toUpperCase() + message.slice(1) + (/[.!?…]$/.test(message) ? "" : ".");
+}
+
 async function failure(res: Response): Promise<ApiError> {
   const err = (await res.json().catch(() => null)) ?? {};
   if (err.code === "SESSION_REPLACED") onSessionReplaced?.();
   if (err.code === "SUBSCRIPTION_READ_ONLY") onReadOnly?.();
   // 502, 503 ou 504 sem o corpo da API: quem respondeu foi a hospedagem, o servidor está fora.
   const code = err.code ?? ([502, 503, 504].includes(res.status) ? "SERVER_DOWN" : "INTERNAL_ERROR");
-  return new ApiError(res.status, code, err.fields ?? [], err.traceId ?? res.headers.get("X-Trace-Id") ?? undefined);
+  const fields: ApiError["fields"] = WORDED.includes(code) ? (err.fields ?? []).map((f: ApiError["fields"][number]) => ({ ...f, message: sentence(f) })) : (err.fields ?? []);
+  return new ApiError(res.status, code, fields, err.traceId ?? res.headers.get("X-Trace-Id") ?? undefined);
 }
 
 /** `fetch` em `/api/v1` que lança ApiError; qualquer resposta da API mostra que o servidor voltou. */
@@ -77,7 +119,9 @@ async function request(path: string, init: RequestInit): Promise<Response> {
 
 /** Leitura com tempo máximo e nova tentativa na falha passageira; ao desistir, avisa o estado de conexão. */
 async function read<T>(path: string, init: RequestInit, parse: (res: Response) => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
+  for (let attempt = 0; ; ) {
+    if (waiting && !(await turn(path))) throw new ApiError(401, "UNAUTHENTICATED");
+    const sent = renewals;
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), retryPolicy.timeoutMs);
     try {
@@ -85,12 +129,13 @@ async function read<T>(path: string, init: RequestInit, parse: (res: Response) =
     } catch (e) {
       // O tempo esgotado aborta o pedido ou a leitura do corpo; TypeError é a conexão caindo no meio do corpo.
       const error = abort.signal.aborted ? new ApiError(0, "TIMEOUT") : e instanceof TypeError ? new ApiError(0, "NETWORK") : e;
+      if (error instanceof ApiError && error.code === "UNAUTHENTICATED" && (renewals !== sent || expire())) continue;
       if (!(error instanceof ApiError) || !PASSING.includes(error.code)) throw error;
       if (attempt >= retryPolicy.delaysMs.length) {
         setConnection(navigator.onLine === false ? "offline" : "down");
         throw error;
       }
-      await new Promise((done) => setTimeout(done, retryPolicy.delaysMs[attempt]));
+      await new Promise((done) => setTimeout(done, retryPolicy.delaysMs[attempt++]));
     } finally {
       clearTimeout(timer);
     }
@@ -127,9 +172,25 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
   };
   if (method === "GET") return read(path, options, (res) => body<T>(res));
-  const res = await request(path, options);
+  const sent = renewals;
+  const res = await request(path, options).catch((e: unknown) => {
+    // Sessão vencida pede o login, mas a gravação falha: quem decide salvar de novo é a pessoa.
+    if (e instanceof ApiError && e.code === "UNAUTHENTICATED" && renewals === sent) expire();
+    throw e;
+  });
   onWriteDone?.();
   return body<T>(res);
+}
+
+/** Confere a sessão na volta à aba: uma tentativa só, sem esperar o login e sem abrir a tela de conexão. Nada quando não deu para saber ou a sessão venceu. */
+export async function peekSession<T>(): Promise<T | undefined> {
+  const sent = renewals;
+  try {
+    return (await (await request("/auth/session", {})).json()) as T;
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "UNAUTHENTICATED" && renewals === sent) expire();
+    return undefined;
+  }
 }
 
 /** RNF-61: registra a tela que quebrou e devolve o `traceId` do registro. Fora de `api()` para não invalidar o cache. */

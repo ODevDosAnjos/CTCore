@@ -65,6 +65,12 @@ describe("PlatformNoticesPage (RF-PNL-08)", () => {
     expect(screen.queryByRole("link", { name: "Avisos e Novidades" })).not.toBeInTheDocument();
   });
 
+  it.each([["/plataforma/avisos", "Novo aviso"], ["/plataforma/avisos?aba=notas", "Nova nota"]])("issue 1200 CA7: em %s o Suporte não vê o botão %s", async (path, button) => {
+    setup(path, "SUPPORT");
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: button })).toBeNull();
+  });
+
   it("publica um aviso: o servidor recusa o título curto sem fechar a janela e aceita o certo", async () => {
     const user = userEvent.setup();
     setup("/plataforma/avisos");

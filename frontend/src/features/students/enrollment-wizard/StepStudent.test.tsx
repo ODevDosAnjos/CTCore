@@ -48,7 +48,7 @@ async function setup(initial?: Initial, problem?: StudentProblem) {
 
 const adult: Initial = { name: "Adulto Novo", birthDate: "1990-01-10", email: "adulto@exemplo.example", phone: "21999990000", postalCode: "01001000", street: "Rua A", number: "10", district: "Centro", city: "Rio", state: "RJ", cpf: NEW_CPF };
 const next = () => screen.getByRole("button", { name: /^Continuar$/i });
-const found = { id: "00000000-0000-0000-0000-000000000701", name: "Aluno Adulto Fictício", photoUrl: null, enrollmentStatus: "NONE" };
+const found = { id: "00000000-0000-0000-0000-000000000701", name: "Aluno Adulto Fictício", photoUrl: null };
 
 describe("etapa 1 do assistente: blocos e CPF (RF-MAT-01, RN-ALU-06, RN-MAT-19, 24)", () => {
   beforeEach(() => {
@@ -130,7 +130,7 @@ describe("etapa 1 do assistente: blocos e CPF (RF-MAT-01, RN-ALU-06, RN-MAT-19, 
     await setup();
     await user.type(screen.getByLabelText(/CPF do aluno/i), ADULT_CPF);
     expect(await screen.findByText("Aluno Adulto Fictício")).toBeInTheDocument();
-    expect(screen.getByText("Matrícula Nova")).toBeInTheDocument();
+    expect(screen.getByText("Já Tem Cadastro na Academia")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Nome completo/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /^(Continuar|Cancelar)$/i })).toBeNull();
     await user.click(screen.getByRole("button", { name: /^É Este Aluno, Continuar$/i }));
@@ -211,7 +211,7 @@ describe("etapa 1 do assistente: blocos e CPF (RF-MAT-01, RN-ALU-06, RN-MAT-19, 
     await user.type(screen.getByLabelText("CPF do Responsável"), ADULT_CPF);
     expect(screen.getByText("CPF ***.982.***-25")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Adicionar Segundo Responsável$/i }));
-    const [first, second] = screen.getAllByRole("checkbox", { name: /^Responsável Financeira$/i });
+    const [first, second] = screen.getAllByRole("checkbox", { name: /^Responsável Financeiro$/i });
     expect(first).toBeChecked();
     await user.click(second);
     expect(first).not.toBeChecked();

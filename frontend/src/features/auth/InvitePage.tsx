@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/format";
 import { PasswordFields, PasswordInput } from "./PasswordFields";
 import { isStrongPassword } from "./PasswordRules";
 import { useSession, type SessionView } from "./SessionProvider";
+import type { SecondStepState, TwoFactorRequired } from "./TwoFactorStep";
 import { ActionError } from "@/components/errors/ActionError";
 
 interface InviteInfo {
@@ -32,7 +33,7 @@ type Load = { status: "loading" } | { status: "error" } | { status: "invalid" } 
 export function InvitePage() {
   const { t } = useTranslation();
   const { code = "" } = useParams();
-  const { setSession } = useSession();
+  const { state, setSession } = useSession();
   const navigate = useNavigate();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -70,7 +71,12 @@ export function InvitePage() {
     setFieldError(null);
     setSending(true);
     try {
-      setSession(await api<SessionView>(`/auth/invitations/${encodeURIComponent(code)}/accept`, { method: "POST", body: { password } }));
+      const res = await api<SessionView | TwoFactorRequired>(`/auth/invitations/${encodeURIComponent(code)}/accept`, { method: "POST", body: { password } });
+      if ("twoFactorRequired" in res) {
+        navigate("/entrar", { replace: true, state: { secondStep: res, after: "invite" } satisfies SecondStepState });
+        return;
+      }
+      setSession(res);
       navigate("/", { replace: true });
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
@@ -125,6 +131,9 @@ export function InvitePage() {
     );
   }
   const { info } = load;
+  // RN-ACE-07: aceitar troca a conta aberta neste navegador; quem está em outra precisa saber antes.
+  const current = state.status === "ready" ? state.session.account.email : "";
+  const switches = current !== "" && current.toLowerCase() !== info.email.toLowerCase();
   const title = t(existing ? "invite.titleExisting" : "invite.title");
   const units = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(info.unitNames);
   const cardDetail = [
@@ -140,6 +149,7 @@ export function InvitePage() {
   return (
     <AuthShell title={title} subtitle={subtitle}>
       <form noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
+        {switches && <Banner tone="warn">{t("invite.otherAccount", { current, invited: info.email })}</Banner>}
         <div className="flex items-start gap-3 rounded-md border border-border bg-card px-4 py-3 text-sm">
           <Users aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <div>

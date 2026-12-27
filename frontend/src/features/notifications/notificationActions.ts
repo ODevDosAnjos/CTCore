@@ -3,14 +3,23 @@ import { hrefOf } from "@/routes";
 import type { Tone } from "@/components/ui/status-tone";
 import type { AppNotification, NotificationType } from "./useNotifications";
 
+// RF-NOT-01: a ficha onde se reenvia o convite; sem o id, a lista do papel. A notificação antiga, sem o papel, segue em Administradores.
+function inviteTarget({ role, recordId }: Record<string, unknown> = {}): string {
+  const id = typeof recordId === "string" ? recordId : null;
+  if (role === "TEACHER") return id ? hrefOf("teacherPanel", { id }) : hrefOf("teachers");
+  if (role === "STUDENT") return id ? hrefOf("studentRecord", { id }) : hrefOf("students");
+  if (role === "GUARDIAN") return id ? `${hrefOf("studentRecord", { id })}?aba=responsaveis` : hrefOf("students");
+  return role === "ADMINISTRATOR" && id ? hrefOf("administratorPanel", { id }) : hrefOf("administrators");
+}
+
 // D5: a ação de cada notificação é o botão que leva à tela do objeto; sem tela própria do objeto, a lista da área.
-export function notificationTarget(n: Pick<AppNotification, "type" | "refType" | "refId"> & { unitId?: string | null }): string {
+export function notificationTarget(n: Pick<AppNotification, "type" | "refType" | "refId"> & { unitId?: string | null; params?: AppNotification["params"] }): string {
   const student = n.refType === "student" && n.refId ? hrefOf("studentRecord", { id: n.refId }) : hrefOf("students");
   const routes: Record<NotificationType, string> = {
     PAYMENT_RECEIVED: hrefOf("collections"),
     STUDENT_MAJORITY: student,
     EMAIL_PROBLEM: student,
-    INVITE_PENDING: hrefOf("administrators"),
+    INVITE_PENDING: inviteTarget(n.params),
     CLOSURE_REQUEST: hrefOf("requests"),
     PORTAL_REQUEST: hrefOf("requests"),
     PAYMENT_PROOF: hrefOf("paymentProofs"),
@@ -34,6 +43,8 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
     MODALITY_REACTIVATED: student,
     // ponytail: a lista de aulas experimentais chega na issue 156, que troca este destino (D6).
     TRIAL_REQUEST: hrefOf("home"),
+    // RN-PRO-05: sem refId, para a mesma turma poder avisar de novo; o id dela vem nos parâmetros.
+    CLASS_WITHOUT_TEACHER: typeof n.params?.classId === "string" ? hrefOf("classPanel", { id: n.params.classId }) : `${hrefOf("classes")}?withoutActiveHead=true`,
   };
   return routes[n.type];
 }
@@ -71,4 +82,5 @@ export const NOTIFICATION_LOOK: Record<NotificationType, { icon: LucideIcon; ton
   PLATFORM_NOTICE: { icon: FileText, tone: "warn" },
   MODALITY_REACTIVATED: { icon: Users, tone: "ok" },
   TRIAL_REQUEST: { icon: UserPlus, tone: "warn" },
+  CLASS_WITHOUT_TEACHER: { icon: Users, tone: "warn" },
 };

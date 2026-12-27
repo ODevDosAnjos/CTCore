@@ -55,6 +55,24 @@ class SpreadsheetsTest {
     }
 
     @Test
+    @DisplayName("#1198 CA12: os modelos não pedem o que o sistema gera (nome da turma e do plano) nem o dia de vencimento, que é o da unidade")
+    void columns() {
+        assertThat(ImportType.STUDENTS.columns()).hasSize(22).doesNotContain("Dia de vencimento").contains("Turma", "Plano");
+        assertThat(ImportType.CLASSES.columns()).containsExactly("Modalidade", "Faixa etária", "Variação", "Dias e horários", "Professor", "Capacidade");
+        assertThat(ImportType.PLANS.columns()).containsExactly("Modalidade", "Faixa etária", "Valor", "Frequência");
+    }
+
+    @Test
+    @DisplayName("#1198 CA15: o CSV que termina a linha só com CR conta as linhas; CRLF não conta em dobro e a quebra entre aspas não conta")
+    void carriageReturnOnly() {
+        assertThat(Spreadsheets.read(utf8("Nome;CPF\rA;1\rB;2\r")).dataRows()).isEqualTo(2);
+        assertThat(Spreadsheets.read(utf8("Nome;CPF\rA;1\rB;2")).dataRows()).isEqualTo(2);
+        assertThat(Spreadsheets.read(utf8("Nome;CPF\r\nA;1\r\nB;2\r\n")).dataRows()).isEqualTo(2);
+        assertThat(Spreadsheets.read(utf8("Nome;CPF\r\"A\rB\";1\r")).dataRows()).isEqualTo(1);
+        assertThatThrownBy(() -> Spreadsheets.read(utf8("Nome;CPF\r;;\r"))).hasMessage("o arquivo não tem linhas de dados");
+    }
+
+    @Test
     @DisplayName("CA4: conta só linhas de dados preenchidas; 5.000 passam e 5.001 não")
     void limits() throws IOException {
         assertThat(Spreadsheets.read(csvWith(5000)).dataRows()).isEqualTo(5000);

@@ -44,6 +44,11 @@ public class ProviderPayments {
                 .param("now", OffsetDateTime.now(clock)).param("p", providerPaymentId).update() > 0;
     }
 
+    /** Se o pagamento já foi marcado como dinheiro a devolver. */
+    public boolean duplicate(String providerPaymentId) {
+        return jdbc.sql("select count(*) > 0 from provider_payment where provider_payment_id = :p and duplicate").param("p", providerPaymentId).query(Boolean.class).single();
+    }
+
     /** O boleto gerado e ainda a vencer da referência; nulo sem ele. */
     public PortalFinance.Boleto boleto(UUID reference) {
         return jdbc.sql("select boleto_due_on, boleto_url from provider_payment where reference = :r and status = 'PENDING' and boleto_due_on >= :today "

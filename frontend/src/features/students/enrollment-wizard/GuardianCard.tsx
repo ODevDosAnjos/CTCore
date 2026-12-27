@@ -12,7 +12,7 @@ import { maskCpf } from "./enrollmentFormat";
 import type { GuardianDraft } from "./types";
 
 // Cartão do responsável (R4): CPF primeiro (o já cadastrado aparece como "Já cadastrada: nome" e preenche o contato vazio), nome, celular,
-// e-mail e "Responsável financeira".
+// e-mail e "Responsável Financeiro".
 export function GuardianCard({
   index,
   value,
@@ -61,8 +61,7 @@ export function GuardianCard({
       {masked && <p className="text-xs text-muted-foreground">{t(`${k}guardianCpfMasked`, { cpf: masked })}</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <CpfField label={t(`${k}guardianCpf`)} initial={value.cpf} onChange={(cpf) => onChange({ cpf })} autoComplete="off" />
-          {errors[`guardian${index}Cpf`] && <p className="text-xs text-danger-foreground">{errors[`guardian${index}Cpf`]}</p>}
+          <CpfField label={t(`${k}guardianCpf`)} initial={value.cpf} error={errors[`guardian${index}Cpf`]} onChange={(cpf) => onChange({ cpf })} autoComplete="off" />
           {known && (
             <p role="status" className="text-xs text-muted-foreground">
               {t(`${k}guardianKnown`, { name: known.name })}
@@ -72,8 +71,7 @@ export function GuardianCard({
         <Text label={t(`${k}guardianName`)} value={value.name} onChange={(name) => onChange({ name })} error={errors[`guardian${index}Name`]} autoComplete="off" />
         <div>
           {/* o campo mascarado guarda o próprio valor: a chave o remonta quando o contato conhecido o preenche */}
-          <PhoneField key={known?.phone ?? ""} label={t(`${k}guardianPhone`)} initial={value.phone || (known?.phone ?? "")} onChange={(phone) => onChange({ phone })} autoComplete="off" />
-          {errors[`guardian${index}Phone`] && <p className="text-xs text-danger-foreground">{errors[`guardian${index}Phone`]}</p>}
+          <PhoneField key={known?.phone ?? ""} label={t(`${k}guardianPhone`)} initial={value.phone || (known?.phone ?? "")} error={errors[`guardian${index}Phone`]} onChange={(phone) => onChange({ phone })} autoComplete="off" />
         </div>
         <Text label={t(`${k}guardianEmail`)} type="email" value={value.email} onChange={(email) => onChange({ email })} error={errors[`guardian${index}Email`]} autoComplete="off" />
       </div>

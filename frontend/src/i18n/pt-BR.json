@@ -174,6 +174,7 @@
       "termPending": "Termos pendentes",
       "incomplete": "Cadastros incompletos",
       "emailProblem": "E-mails com problema",
+      "withoutTeacher": "Turmas sem professor ativo",
       "perUnit": "{{name}}: {{value}}"
     }
   },
@@ -253,7 +254,8 @@
       "linkTitle": "Confirmando o E-mail",
       "linkOk": "Seu e-mail está confirmado. Continue o cadastro aqui ou volte à tela anterior: ela continua sozinha.",
       "invalidTitle": "Este Link Não Vale Mais",
-      "invalidText": "O link já foi usado, foi substituído por um mais novo ou venceu. Peça um novo e-mail.",
+      "invalidText": "Este link venceu ou foi trocado por um mais novo. Peça outro: ele vai para o mesmo e-mail.",
+      "unknownText": "Este link não vale mais, e não há cadastro em aberto para ele. Faça o cadastro de novo.",
       "continue": "Continuar o Cadastro"
     },
     "payment": {
@@ -279,7 +281,10 @@
       "unavailable": "O pagamento está indisponível agora. Nada foi cobrado. Tente de novo em alguns minutos.",
       "generic": "Não foi possível pagar. Nada foi cobrado. Tente de novo.",
       "activeTitle": "Sua Academia Está Ativa",
-      "activeText": "Pagamento confirmado. Entre com o e-mail e a senha que você cadastrou para configurar a sua academia.",
+      "activeText": "Pagamento confirmado. Entre com o e-mail do cadastro. Se você já tinha uma senha no CTCore, use a mesma de antes; se não tinha, use a que criou no cadastro. Se não lembrar, use “Esqueci Minha Senha” na tela de entrada.",
+      "couponLost": "{{reason}} O total abaixo está sem o desconto.",
+      "couponChanged": "O cupom não vale mais e o total mudou. Nada foi cobrado: confira o valor antes de pagar.",
+      "duplicateText": "Já existe uma academia com este CPF ou CNPJ. Se ela é sua e já está ativa, entre com o seu e-mail e senha. Se esta é outra academia, pode cadastrar mesmo assim. Se você já pagou este cadastro, esse pagamento não será aproveitado, e a devolução não é automática: ela é feita pela nossa equipe. Fale com o suporte antes de pagar de novo.",
       "enter": "Entrar",
       "goneTitle": "Cadastro Vencido",
       "goneText": "Este cadastro não existe mais ou ficou 7 dias sem pagamento. Faça o cadastro de novo.",
@@ -315,6 +320,12 @@
     "forgot": "Esqueci Minha Senha",
     "createPassword": "Criar Nova Senha",
     "sessionReplaced": "Sua sessão foi encerrada porque esta conta entrou em outro aparelho.",
+    "expired": {
+      "title": "Sua Sessão Venceu",
+      "subtitle": "Entre de novo para continuar de onde parou.",
+      "other": "Entrar com Outra Conta",
+      "otherNote": "O que você preencheu nesta tela será descartado."
+    },
     "coordinationTransferred": "Coordenação transferida. Você não tem mais acesso à gestão desta organização.",
     "lockedNote": "A trava vale só para este e-mail. Quem já está dentro continua normalmente.",
     "errors": {
@@ -376,6 +387,10 @@
       "title": "Duas Etapas",
       "backupTitle": "Código de Reserva",
       "intro": "Digite o código de 6 números do seu app autenticador.",
+      "introAfter": {
+        "reset": "Senha nova criada. Para entrar, digite o código de 6 números do seu app autenticador.",
+        "invite": "Convite aceito. Para entrar, digite o código de 6 números do seu app autenticador."
+      },
       "introBackup": "Use um dos 10 códigos que você guardou ao ativar as duas etapas.",
       "backupHint": "Cada código vale uma vez.",
       "backupInfo": "Depois de entrar, gere códigos novos em Minha conta: restam {{n}}.",
@@ -389,6 +404,8 @@
       "invalid": "Código incorreto, já usado ou vencido. Confira e tente de novo.",
       "expired": "A verificação venceu. Entre de novo com o seu e-mail e a sua senha.",
       "note": "O código vale 5 minutos. Depois de 5 erros, você volta ao login.",
+      "lost": "Sem o celular e sem os códigos de reserva? Escreva para",
+      "lostAfter": ", de preferência pelo e-mail desta conta. O suporte confirma a sua identidade antes de desligar as duas etapas.",
       "required": "Informe o código."
     },
     "setup": {
@@ -481,6 +498,7 @@
     "name": "Nome",
     "email": "E-mail",
     "validUntil": "Vale até {{date}}",
+    "otherAccount": "Você está conectado como {{current}}. Ao aceitar, este navegador passa para a conta {{invited}}.",
     "existingNote": "O novo vínculo aparece na escolha de organização, ao lado dos que você já tem.",
     "submit": "Criar Senha e Entrar",
     "submitExisting": "Aceitar e Entrar",
@@ -704,8 +722,10 @@
       "days": "dias",
       "months": "meses",
       "range": "Use um número inteiro de {{min}} a {{max}}.",
-      "daysOption": "{{count}} dias",
-      "monthsOption": "{{count}} meses",
+      "daysOption_one": "{{count}} dia",
+      "daysOption_other": "{{count}} dias",
+      "monthsOption_one": "{{count}} mês",
+      "monthsOption_other": "{{count}} meses",
       "other": "Outro",
       "otherDays": "Quantidade de Dias"
     },
@@ -1153,7 +1173,6 @@
     "noGraduation": "Sem graduação",
     "modalitiesMore_one": "+{{count}} modalidade",
     "modalitiesMore_other": "+{{count}} modalidades",
-    "showResults": "Ver {{count}} alunos",
     "title": "Alunos",
     "search": "Nome, CPF, E-mail ou Telefone",
     "columnsButton": "Colunas",
@@ -1279,7 +1298,7 @@
       "anonymize": {
         "menu": "Anonimizar Aluno",
         "title": "Anonimizar Aluno",
-        "summary": "Substitui nome, CPF, e-mail, telefone, endereço, nascimento (fica só o ano), foto e contatos por valores sem identificação. Os valores pagos continuam nos relatórios, sem identificação.",
+        "summary": "Substitui nome, CPF, e-mail, telefone, endereço, nascimento (fica só o ano), foto e contatos por valores sem identificação. Os valores pagos continuam nos relatórios, sem identificação. O acesso ao portal termina, também o do responsável que ficar sem aluno, e o login é apagado se não for usado em mais nada.",
         "who": "{{name}}",
         "former": "Ex-aluno desde {{date}}",
         "status": {
@@ -1425,7 +1444,8 @@
         "reasonOptional": "Motivo (Opcional)",
         "reasonLabel": "Motivo",
         "summaryLabel": "Resumo",
-        "enrolled": "{{count}} alunos",
+        "enrolled_one": "{{count}} aluno",
+        "enrolled_other": "{{count}} alunos",
         "occupancy": "{{count}} de {{max}}",
         "months": {
           "1": "jan",
@@ -1441,7 +1461,6 @@
           "11": "nov",
           "12": "dez"
         },
-        "slotTime": "{{h}}h{{m}}",
         "class": {
           "title": "Trocar Turma",
           "current": "Turma Principal Atual",
@@ -1539,6 +1558,29 @@
         "email": "E-mail",
         "emailProblem": "O e-mail tem problema de entrega.",
         "copyLink": "Copiar link do convite",
+        "access": {
+          "label": "Acesso ao Portal",
+          "NONE": "Sem Acesso",
+          "PENDING": "Acesso Pendente",
+          "ACTIVE": "Com Acesso",
+          "EXPIRED": "Encerrado pelo prazo de ex-aluno. Uma nova matrícula devolve o acesso.",
+          "fillEmail": "Preencha o e-mail do aluno para convidar.",
+          "invite": "Enviar Convite",
+          "inviteFailed": "O convite foi criado, mas o e-mail não saiu. Copie o link do convite.",
+          "cancel": "Cancelar Convite",
+          "cancelSummary": "O link enviado a {{name}} deixa de valer agora. O cadastro e as cobranças continuam.",
+          "cancelYes": "Sim, cancelar",
+          "canceled": "O convite de {{name}} foi cancelado.",
+          "remove": "Tirar Acesso",
+          "removeTitle": "Tirar Acesso ao Portal",
+          "removeSummary": "{{name}} deixa de ver os dados no portal agora. O cadastro, as cobranças e o login da pessoa continuam.",
+          "removeYes": "Sim, tirar",
+          "removed": "{{name}} não tem mais acesso ao portal.",
+          "errors": {
+            "CONFLICT": "Essa ação já foi feita ou não cabe agora.",
+            "TOO_MANY_REQUESTS": "Muitos convites hoje. Tente de novo amanhã."
+          }
+        },
         "personalData": "Dados Pessoais",
         "financial": "Financeiro",
         "situation": "Situação",
@@ -1567,6 +1609,26 @@
         "financial": "Responsável Financeiro",
         "accessPending": "Acesso Pendente",
         "accessActive": "Com Acesso",
+        "accessEnded": "Sem Acesso",
+        "accessExpired": "Encerrado pelo prazo de ex-aluno",
+        "inviteAgain": "Convidar de Novo",
+        "invited": "Convite enviado para {{name}}.",
+        "removeNotices": "As cobranças e os avisos por e-mail continuam indo para {{email}} até o endereço ser corrigido.",
+        "edit": {
+          "open": "Corrigir Dados",
+          "title": "Corrigir Dados do Responsável",
+          "others_one": "Este responsável tem mais {{count}} aluno. A mudança vale para todos.",
+          "others_other": "Este responsável tem mais {{count}} alunos. A mudança vale para todos.",
+          "activeEmail": "Este e-mail é o login de {{name}}. Só a própria pessoa troca, em Minha conta.",
+          "wrongPerson": "Se quem aceitou não é {{name}}, tire o acesso e depois corrija o e-mail.",
+          "newEmail": "O convite anterior deixa de valer e um novo vai para este endereço.",
+          "outOfReach": "Este responsável tem aluno em outra unidade. Peça ao Coordenador.",
+          "anotherPerson": "Para trocar de pessoa, vincule a nova e desligue esta.",
+          "notFound": "Responsável Não Encontrado",
+          "notFoundText": "Ele pode ter sido desligado deste aluno.",
+          "save": "Salvar",
+          "saved": "Dados de {{name}} corrigidos."
+        },
         "minorNotice": "{{name}} tem {{age}} anos: o portal é dos responsáveis (até 2, um financeiro).",
         "limit": "Limite de 2 Responsáveis Atingido",
         "rule": "Até dois responsáveis com acesso. O menor nunca fica sem responsável.",
@@ -1602,7 +1664,7 @@
         "errors": {
           "MINOR_NEEDS_GUARDIAN": "Menor de 18 anos precisa de um responsável. Vincule outro antes. Nada foi salvo.",
           "GUARDIAN_LIMIT": "Um aluno tem no máximo dois responsáveis.",
-          "GUARDIAN_CONFLICT": "O CPF ou o e-mail já pertence a outro responsável.",
+          "GUARDIAN_CONFLICT": "O CPF ou o e-mail já é de outra pessoa da academia. Se ela também treina, confira primeiro o CPF na ficha de aluno dela.",
           "CONFLICT": "Essa ação já foi feita ou não cabe agora.",
           "TOO_MANY_REQUESTS": "Muitos reenvios hoje. Tente de novo amanhã.",
           "VALIDATION_ERROR": "Confira os dados informados.",
@@ -1625,6 +1687,10 @@
           "student_guardian_financial_changed": "Responsável Financeiro Alterado",
           "student_guardian_invite_resent": "Convite de Responsável Reenviado",
           "student_invite_resent": "Convite do Aluno Reenviado",
+          "student_access_granted": "Acesso ao Portal Liberado",
+          "student_access_removed": "Acesso ao Portal Retirado",
+          "student_guardian_updated": "Dados do Responsável Corrigidos",
+          "student_guardian_access_removed": "Acesso do Responsável Retirado",
           "student_enrolled": "Matrícula Realizada",
           "student_enrollment_reopened": "Matrícula Reaberta",
           "student_graduation_registered": "Graduação Registrada",
@@ -1640,6 +1706,7 @@
           "student_email_problem_marked": "Problema no E-mail Marcado",
           "student_email_problem_cleared": "Problema no E-mail Resolvido",
           "student_majority_notice": "Aviso de Maioridade",
+          "student_term_notice": "Aviso de Termo Pendente",
           "student_origin_graduation_registered": "Graduação de Origem Registrada",
           "student_origin_proof_uploaded": "Comprovante de Origem Enviado"
         },
@@ -1727,14 +1794,15 @@
       "name": "Nome Completo",
       "email": "E-mail",
       "emailHelp": "Recebe o convite de acesso (vale 7 dias)",
+      "identityLocked": "Este professor também dá aula em outra unidade. Peça ao Coordenador para mudar o e-mail ou o CPF.",
+      "inviteDropped": "O convite anterior deixa de valer. Depois de salvar, dê o acesso de novo.",
       "phone": "Celular",
-      "bio": "Apresentação",
-      "bioCount": "{{used}} de {{max}}",
       "units": "Unidades",
       "unitsHelp": "Pode substituir em outra unidade",
       "graduation": "Graduação · {{name}}",
       "modalities": "Modalidades que Ensina",
       "noModalities": "Nenhuma modalidade ativa na organização.",
+      "modalitiesKept": "Desativada na academia, continua no cadastro: {{names}}.",
       "level": "Nível em {{name}}",
       "levelChoose": "Escolha o Nível",
       "degree": "Grau em {{name}}",
@@ -1783,10 +1851,17 @@
       },
       "inviteFailed": "O cadastro foi salvo, mas o convite não foi enviado.",
       "inviteRetry": "Tentar de Novo",
+      "inviteFix": "Corrigir o E-mail",
       "leaves": "O {{modality}} não pode sair do {{name}}",
       "leavesHead": "Titular: {{classes}} ({{units}})",
       "leavesAssistant": "Auxiliar: {{classes}} ({{units}})",
       "leavesHelp": "Troque o professor dessas turmas antes.",
+      "leavesUnit": "{{name}} não pode sair da unidade {{unit}}",
+      "leavesUnitHead": "Titular: {{classes}}",
+      "leavesUnitAssistant": "Auxiliar: {{classes}}",
+      "leavesAll": "Ao salvar, {{name}} sai das suas unidades e você deixa de ver este cadastro. As turmas dele nas outras unidades não mudam. Só o Coordenador pode trazê-lo de volta.",
+      "left": "{{name}} saiu das suas unidades.",
+      "managementStays": "A gestão de {{units}} continua ligada. Para tirar, use Pessoas › Administradores.",
       "photo": "Foto (Opcional)",
       "photoHint": "Imagem quadrada de 512 x 512 pixels, recortada aqui.",
       "photoChosen": "Foto escolhida. Ela é enviada ao salvar.",
@@ -1851,14 +1926,24 @@
         "newHeadFor": "Novo titular de {{name}}",
         "chooseLater": "Escolher Depois",
         "leavesClass": "sai da turma",
-        "accessEnds": "O acesso dele é desligado agora. O histórico de aulas e graduações continua.",
+        "accessEnds": "O acesso dele como professor é desligado agora. O histórico de aulas e graduações continua. Se ele também é aluno ou responsável, esse acesso continua.",
         "confirmYes": "Sim, inativar",
         "confirmLabel": "Inativar professor",
-        "outOfReach": "Só o Coordenador inativa este professor; tire as suas unidades em Editar.",
+        "managementEnds": "Ele também deixa de administrar: {{units}}. Não há devolução do valor do ciclo em andamento.",
+        "managementEndsOf": "O acesso de gestão de {{name}}, que tem o mesmo e-mail deste professor, também acaba em: {{units}}. Confira se é a mesma pessoa antes de inativar. Não há devolução do valor do ciclo em andamento.",
+        "staysCoordinator": "Ele continua Coordenador da academia.",
+        "blocked": {
+          "INACTIVE": "Este professor já está inativo.",
+          "OUT_OF_REACH": "Só o Coordenador inativa este professor, porque ele também dá aula em outra unidade. Para tirá-lo só das suas unidades, use Editar.",
+          "MANAGEMENT": "Este professor também faz gestão. Só o Coordenador pode inativá-lo.",
+          "LAST_ADMINISTRATOR_one": "{{units}} ficaria sem Administrador. Indique outro em Pessoas › Administradores antes de inativar.",
+          "LAST_ADMINISTRATOR_other": "{{units}} ficariam sem Administrador. Indique outro em Pessoas › Administradores antes de inativar."
+        },
         "done": "Professor inativado.",
         "errors": {
           "FORBIDDEN": "Você não tem permissão para inativar este professor.",
           "CONFLICT": "Este professor já está inativo.",
+          "LAST_UNIT_ADMINISTRATOR": "Uma unidade ficaria sem Administrador. Indique outro em Pessoas › Administradores antes de inativar.",
           "generic": "Não foi possível inativar o professor. Tente de novo."
         }
       },
@@ -1913,8 +1998,6 @@
       "resend": "Reenviar Convite",
       "resendDone": "Convite reenviado.",
       "resendError": "Não foi possível reenviar o convite. Tente de novo mais tarde.",
-      "about": "Apresentação",
-      "noBio": "Sem apresentação.",
       "contact": "Contato",
       "email": "E-mail",
       "phone": "Telefone",
@@ -1994,6 +2077,7 @@
     "nextWeek": "Próxima Semana",
     "noClass": "Sem Aula",
     "cancelled": "Cancelada",
+    "teacherPending": "Professor a Definir",
     "substitute": "Substituição",
     "adhoc": "Avulsa",
     "new": {
@@ -2107,6 +2191,7 @@
       "substitution": "O titular da turma não muda; a aula vira “Substituição”.",
       "notify": "Avisar a Turma",
       "notifyHelp": "Abre o comunicado pronto depois de salvar",
+      "teacherRequired": "Escolha o professor da aula.",
       "dateRequired": "Informe a data.",
       "timeOrder": "Informe início e término, com o término depois do início.",
       "save": "Salvar",
@@ -2154,10 +2239,8 @@
       "text": "Escreva o motivo",
       "trials_one": "Esta aula tem {{count}} aula experimental marcada. Decida antes de cancelar.",
       "trials_other": "Esta aula tem {{count}} aulas experimentais marcadas. Decida antes de cancelar.",
-      "channels": "Avisar por",
-      "portal": "Portal",
-      "email": "E-mail",
-      "channelsHelp": "Cancelar não avisa ninguém sozinho. Depois, use “Avisar turma” para mandar o aviso já preenchido.",
+      "noticeClass": "Os alunos da turma e os responsáveis recebem um e-mail avisando do cancelamento.",
+      "noticeUnit": "Os alunos da unidade e os responsáveis recebem um e-mail avisando do cancelamento.",
       "reasonRequired": "Escolha o motivo.",
       "textRequired": "Informe o motivo, em até 200 caracteres.",
       "keep": "Voltar",
@@ -2450,7 +2533,8 @@
     },
     "inspect": {
       "title": "Plano",
-      "badge": "Desativado",
+      "notFoundTitle": "Plano Não Encontrado",
+      "notFoundText": "Ele não existe ou não está ao seu alcance.",
       "subtitle": "{{unit}} · {{value}} · {{frequency}}",
       "notice": "Plano desativado: só consulta. Reative para editar ou voltar a oferecer.",
       "students": "Alunos que Ainda Usam",
@@ -2541,6 +2625,7 @@
         "monthly": "Nova mensalidade: {{value}}",
         "from": "Vale a partir de {{month}}; a cobrança de {{previous}} já gerada não muda.",
         "zero": "Esta modalidade não vai gerar mensalidade. O aluno segue Ativo.",
+        "never": "Com esta validade, o benefício acaba antes da mensalidade de {{month}}, que sai pelo valor do plano. Nenhuma cobrança muda.",
         "empty": "Escolha a modalidade e informe o valor para ver a nova mensalidade."
       }
     },
@@ -2625,7 +2710,6 @@
     "viewAria": "Ver {{name}}",
     "title": "Turmas",
     "search": "Nome da Turma",
-    "showResults": "Ver {{count}} turmas",
     "columns": {
       "name": "Turma",
       "modality": "Modalidade",
@@ -2671,6 +2755,7 @@
     "cardNoCap": "{{count}}/—",
     "cardLine": "{{days}} · {{teacher}}",
     "over": "Acima da Capacidade ({{count}}/{{capacity}})",
+    "withoutActiveHead": "Sem Professor Ativo",
     "statuses": {
       "ACTIVE": "Ativa",
       "INACTIVE": "Desativada"
@@ -2691,6 +2776,8 @@
       "tomorrow": "Amanhã",
       "noNext": "Sem Próxima Aula",
       "team": "Professores",
+      "withoutHead": "{{name}} está inativo. As próximas aulas desta turma estão sem professor.",
+      "chooseHead": "Escolher Titular",
       "headLine": "{{name}} (titular)",
       "assistantLine": "{{name}} (auxiliar)",
       "capacity": "Capacidade",
@@ -2709,7 +2796,7 @@
       "deactivateDialog": {
         "title": "Desativar Turma",
         "subtitle": "{{name}} · {{unit}}",
-        "explain": "A turma sai da matrícula e da agenda e fica só no histórico. Não dá para reativar.",
+        "explain": "A turma sai da matrícula e da agenda e fica só no histórico. Os alunos que ainda têm aula nela recebem um e-mail. Não dá para reativar.",
         "blockedHead": "Ainda há alunos com esta turma como principal",
         "more_one": "e mais {{count}} aluno",
         "more_other": "e mais {{count}} alunos",
@@ -2736,7 +2823,8 @@
       "status": "Situação",
       "allStatuses": "Ativas e Desativadas",
       "statusActive": "Ativas",
-      "statusInactive": "Desativadas"
+      "statusInactive": "Desativadas",
+      "head": "Titular"
     },
     "newButton": "Nova",
     "newButtonLabel": "Nova turma",
@@ -2975,7 +3063,7 @@
       "add": "Adicionar Nível",
       "save": "Salvar",
       "saving": "Salvando…",
-      "nameInvalid": "Informe o nome com 1 a 40 caracteres.",
+      "nameInvalid": "Informe o nome com 2 a 40 caracteres.",
       "needLevel": "Inclua ao menos um nível para ligar a graduação.",
       "saveError": "Não foi possível salvar o sistema de graduação. Nada foi salvo. Tente de novo."
     },
@@ -3012,7 +3100,8 @@
     "open": "Abrir",
     "tableLabel": "Unidades da Organização",
     "menuLabel": "Ações de {{name}}",
-    "studentsLine": "{{count}} alunos ativos",
+    "studentsLine_one": "{{count}} aluno ativo",
+    "studentsLine_other": "{{count}} alunos ativos",
     "emptyTitle": "Nenhuma Unidade",
     "emptyText": "Quando a organização tiver unidades, elas aparecem aqui.",
     "newButton": "Nova",
@@ -3115,6 +3204,8 @@
   },
   "unitSettings": {
     "generalTitle": "Configurações da Unidade",
+    "notFoundTitle": "Unidade Não Encontrada",
+    "notFoundText": "Ela não existe nesta organização.",
     "unitWord": "Unidade",
     "tabsLabel": "Seções da Unidade",
     "tabs": {
@@ -3631,6 +3722,49 @@
     }
   },
   "platform": {
+    "recovery": {
+      "open": "Recuperar Acesso de uma Conta",
+      "title": "Recuperar Acesso de uma Conta",
+      "email": "E-mail da Conta",
+      "emailHint": "O e-mail exato com que a pessoa entra.",
+      "search": "Buscar",
+      "another": "Buscar Outra",
+      "continue": "Continuar",
+      "staff": "Equipe da plataforma · {{role}}",
+      "links": "Vínculos",
+      "link": "{{role}} · {{organization}}",
+      "linkPending": "{{role}} · {{organization}} · convite pendente",
+      "noLinks": "Sem vínculo com academia.",
+      "check": "Confira um documento com foto e os dados da academia. Não anote o número nem guarde a imagem.",
+      "reason": "Motivo",
+      "documentKind": "Documento Conferido",
+      "chooseDocument": "Selecione o Documento",
+      "documents": {
+        "RG": "RG",
+        "CNH": "CNH",
+        "PASSPORT": "Passaporte"
+      },
+      "summary": "O que Acontece",
+      "effect": {
+        "access": "As duas etapas e a senha deixam de valer, e os aparelhos conectados saem.",
+        "mail": "A pessoa recebe um e-mail para criar a senha nova.",
+        "audit": "O motivo e o tipo do documento ficam na auditoria da plataforma. A academia vê só que aconteceu."
+      },
+      "blocked": {
+        "self": "Esta é a sua conta. Peça a outro Dono da plataforma.",
+        "INVITED": "Esta conta ainda não aceitou o convite.",
+        "DEACTIVATED": "Esta conta está desativada.",
+        "noTwoFactor": "Esta conta não usa as duas etapas."
+      },
+      "done": "Duas etapas desligadas. {{name}} recebeu um e-mail para criar a senha nova.",
+      "errors": {
+        "email": "Informe um e-mail válido.",
+        "notFound": "Nenhuma conta usa este e-mail.",
+        "documentKind": "Escolha o documento conferido.",
+        "documentNumber": "Não escreva número de documento.",
+        "reauth": "A confirmação venceu. Confirme de novo."
+      }
+    },
     "team": {
       "title": "Plataforma › Equipe",
       "invite": "Convidar",
@@ -3960,6 +4094,7 @@
       "search": "Buscar organização pelo nome",
       "emptyTitle": "Nenhuma Organização",
       "emptyText": "Quando houver organizações cadastradas, elas aparecem aqui.",
+      "noAccessRecord": "Sem registro",
       "columns": {
         "name": "Organização",
         "coordinator": "Coordenador",
@@ -4091,7 +4226,8 @@
         "coupon": "Cupom usado no cadastro",
         "couponNone": "Nenhum cupom usado.",
         "couponValue": "{{code}} · {{value}}",
-        "couponCycles": "{{count}} ciclos",
+        "couponCycles_one": "{{count}} ciclo",
+        "couponCycles_other": "{{count}} ciclos",
         "couponNoEnd": "sem prazo"
       },
       "invoices": {
@@ -4283,7 +4419,8 @@
         },
         "texts": {
           "REFUND_REPEAT": "Cadastro “{{name}}” repete CNPJ, CPF, telefone ou pagador de quem recebeu reembolso em {{month}}",
-          "SEAT_SWAP": "{{name}}: {{count}} trocas de vaga de Administrador em 2 dias",
+          "SEAT_SWAP_one": "{{name}}: {{count}} troca de vaga de Administrador em 2 dias",
+          "SEAT_SWAP_other": "{{name}}: {{count}} trocas de vaga de Administrador em 2 dias",
           "DIVERGENCE": "{{name}}: divergência da conciliação em aberto",
           "WEBHOOK_FAILURE": "{{name}}: falha de webhook em aberto"
         }
@@ -4511,6 +4648,8 @@
     "textError": "Descreva o motivo em 3 a 200 caracteres.",
     "required": "Escolha o motivo.",
     "OTHER": "Outro",
+    "DEVICE_LOST": "Perdeu o Celular ou Foi Roubado",
+    "DEVICE_REPLACED": "Trocou de Celular ou Apagou o Aplicativo",
     "ENTERED_BY_MISTAKE": "Lançada por Engano",
     "NOT_OWED": "Não É Devida",
     "AGREEMENT": "Acordo com o Aluno",
@@ -4610,12 +4749,7 @@
         "found": "Aluno Encontrado",
         "new": "CPF Novo"
       },
-      "status": {
-        "NONE": "Matrícula Nova",
-        "ACTIVE": "Nova Modalidade para Quem Já É Aluno",
-        "INACTIVE": "Nova Modalidade para Aluno Inativo",
-        "FORMER": "Retorno de Ex-aluno"
-      },
+      "alreadyRegistered": "Já Tem Cadastro na Academia",
       "form": {
         "required": "Campo obrigatório.",
         "emailInvalid": "Informe um e-mail válido.",
@@ -4642,7 +4776,7 @@
         "guardiansAdult": "Obrigatório só para menor de idade.",
         "guardianCard": "Responsável {{n}}",
         "guardianCpfMasked": "CPF {{cpf}}",
-        "guardianFinancial": "Responsável Financeira",
+        "guardianFinancial": "Responsável Financeiro",
         "guardianAdd": "Adicionar Segundo Responsável",
         "guardianRemove": "Remover Responsável",
         "minorNotice": "Menor de idade: vincule ao menos um responsável.",
@@ -4730,7 +4864,7 @@
       "birth": "Nascimento",
       "birthValue": "{{date}} · {{age}} anos",
       "address": "Endereço",
-      "financial": "Responsável Financeira",
+      "financial": "Responsável Financeiro",
       "modality": "Modalidade",
       "plan": "Plano",
       "benefit": "Benefício",
@@ -4766,12 +4900,14 @@
         "FAILED": "Matrícula salva, mas o convite não saiu. Reenvie pela ficha do aluno.",
         "MINOR": "Sem convite: o aluno é menor e os responsáveis já foram convidados.",
         "EXISTING_ACCOUNT": "Sem convite novo: o aluno já tem acesso ao portal.",
-        "NO_EMAIL": "Sem convite: o aluno não tem e-mail cadastrado."
+        "NO_EMAIL": "Sem convite: o aluno não tem e-mail cadastrado.",
+        "EMAIL_IN_USE": "Sem convite: este e-mail já é de outra pessoa da academia no portal. Troque o e-mail na ficha do aluno."
       },
       "inviteSentTo": "O convite do portal foi enviado para {{email}} (vale 7 dias).",
       "payNowText": "Pago no balcão: dinheiro, Pix, maquininha ou transferência.",
       "noCharges": "Nenhuma cobrança foi criada: o valor final é zero.",
       "forbidden": "Sem permissão para registrar pagamentos. O aluno paga pelo portal.",
+      "forbiddenGuardian": "Sem permissão para registrar pagamentos. O responsável paga pelo portal.",
       "monthly": "Mensalidade",
       "fee": "Taxa de Matrícula",
       "chargeLine": "{{label}}: {{value}}, vence em {{date}} (tolerância de {{days}} dias)",
@@ -4780,6 +4916,7 @@
       "payNow": "Registrar Pagamento Agora",
       "register": "Registrar Pagamento",
       "portal": "Aluno Paga pelo Portal",
+      "portalGuardian": "Responsável Paga pelo Portal",
       "portalText": "A cobrança de {{value}} já está no portal.",
       "back": "Voltar aos Alunos",
       "record": "Abrir Ficha"
@@ -5007,7 +5144,6 @@
     }
   },
   "charges": {
-    "showResults": "Ver {{count}} cobranças",
     "title": "Cobranças",
     "search": "Aluno, CPF ou Referência",
     "creation": {
@@ -5158,6 +5294,7 @@
       "receiptCode": "Código de conferência: {{code}}",
       "receiptCanceled": "Cancelado",
       "refundLine": "Estorno {{kind}} de {{amount}} por {{by}} em {{at}} · motivo: {{reason}}",
+      "providerRefundLine": "Estorno {{kind}} de {{amount}} feito no provedor de pagamento em {{at}}",
       "chargebackLine": "Estorno pelo banco (contestação aceita) de {{amount}} em {{at}}",
       "refundKind": {
         "TOTAL": "total",
@@ -5342,7 +5479,8 @@
         "reason": "Motivo"
       },
       "dayChip": "Dia {{day}}",
-      "cardLine": "{{count}} mensalidades · {{total}}",
+      "cardLine_one": "{{count}} mensalidade · {{total}}",
+      "cardLine_other": "{{count}} mensalidades · {{total}}",
       "diffFor": "Diferença: {{diff}}",
       "discount": "desconto de {{amount}}",
       "actionsFor": "Ações de {{student}}",
@@ -6453,7 +6591,8 @@
     "title": "Notificações",
     "bell": {
       "label": "Notificações",
-      "withCount": "Notificações, {{count}} não lidas"
+      "withCount_one": "Notificações, {{shown}} não lida",
+      "withCount_other": "Notificações, {{shown}} não lidas"
     },
     "unreadDot": "Não Lida",
     "back": "Voltar",
@@ -6484,7 +6623,8 @@
       "now": "agora",
       "minutes": "há {{count}} min",
       "hours": "há {{count}} h",
-      "days": "há {{count}} dias"
+      "days_one": "há {{count}} dia",
+      "days_other": "há {{count}} dias"
     },
     "types": {
       "PAYMENT_RECEIVED": {
@@ -6534,6 +6674,10 @@
       "TRIAL_REQUEST": {
         "title": "Pedido de Aula Experimental",
         "text": "{{name}} pediu uma aula experimental. WhatsApp: {{phone}}."
+      },
+      "CLASS_WITHOUT_TEACHER": {
+        "title": "Turma sem Professor Ativo",
+        "text": "{{className}} ficou sem titular: {{teacherName}} foi inativado."
       },
       "MODALITY_REACTIVATED": {
         "title": "Modalidade Reativada",
@@ -6755,6 +6899,7 @@
     }
   },
   "portalPayment": {
+    "underReview": "Já há um pagamento desta cobrança em conferência com a academia. Fale com ela antes de pagar de novo.",
     "title": "Pagar",
     "loading": "Carregando as opções de pagamento…",
     "charges": "Cobranças Deste Pagamento",
@@ -6784,14 +6929,28 @@
     }
   },
   "portalPaymentConfirmed": {
-    "title": "Pagamento Confirmado",
+    "paid": {
+      "title": "Pagamento Confirmado",
+      "text": "A lista do Financeiro foi atualizada."
+    },
+    "review": {
+      "title": "Pagamento Recebido, Sem Baixa",
+      "text": "A academia recebeu o pagamento, mas ele não deu baixa sozinho na cobrança. A conferência é feita por ela: fale com ela antes de pagar de novo."
+    },
+    "reviewPart": {
+      "title": "Pagamento Recebido, Parte Sem Baixa",
+      "text": "A academia recebeu o pagamento, mas uma parte dele não deu baixa sozinha. O que foi quitado tem recibo abaixo. A conferência do restante é feita por ela: fale com ela antes de pagar de novo."
+    },
+    "refunded": {
+      "title": "Pagamento Devolvido",
+      "text": "O valor deste pagamento foi devolvido. Confira no Financeiro se ficou alguma cobrança em aberto."
+    },
     "amount": "Valor",
     "method": "Meio",
     "paidAt": "Data e hora",
     "reference": "Referência",
     "receipts": "Recibos",
-    "download": "Baixar Recibo Nº {{number}}",
-    "updated": "A lista do Financeiro foi atualizada."
+    "download": "Baixar Recibo Nº {{number}}"
   },
   "portalChargeLink": {
     "title": "Cobrança",
@@ -6826,7 +6985,8 @@
       "notices": "Avisos",
       "agenda": "Agenda"
     },
-    "unread": "{{count}} não lidos",
+    "unread_one": "{{shown}} não lido",
+    "unread_other": "{{shown}} não lidos",
     "skip": "Ir para o Conteúdo",
     "inactive": "{{role}} · Inativo",
     "reduced": "Seu acesso está reduzido: nenhuma modalidade está ativa no momento."
@@ -6899,19 +7059,19 @@
       "modality": "Modalidade",
       "modalityLine": "{{modality}} · {{unit}}",
       "note": "Mensagem para a Academia (Opcional)",
+      "unavailable": "Fora da Faixa Etária",
       "submit": "Enviar Pedido",
       "cancel": "Cancelar",
       "CLASS_CHANGE": {
         "title": "Pedir Troca de Turma",
         "field": "Nova Turma Principal",
-        "option": "{{name}} · {{schedule}} · {{teacher}}",
+        "option": "{{name}} · {{teacher}}",
         "help": "Plano e mensalidade não mudam. A troca vale quando a academia aprovar."
       },
       "PLAN_CHANGE": {
         "title": "Pedir Troca de Plano",
         "current": "Plano Atual",
         "field": "Novo Plano",
-        "unavailable": "Não Disponível para a Sua Idade",
         "help": "A troca vale a partir da próxima cobrança gerada, depois que a academia aprovar."
       },
       "NEW_MODALITY": {
@@ -7007,7 +7167,8 @@
       "pay": "Pagar {{value}}",
       "sendProof": "Enviar Comprovante de Pix",
       "select": "Selecionar {{what}}",
-      "selected": "{{count}} selecionadas · {{value}}",
+      "selected_one": "{{count}} selecionada · {{value}}",
+      "selected_other": "{{count}} selecionadas · {{value}}",
       "mixedUnits": "Escolha cobranças da mesma unidade para pagar juntas.",
       "unit": "Unidade: {{unit}}",
       "situation": {
@@ -7362,6 +7523,7 @@
   "boleto": {
     "pending": "Boleto gerado, aguardando confirmação. Vence em {{date}}.",
     "payAgain": "Boleto gerado, aguardando confirmação, com vencimento em {{date}}. Não pague duas vezes.",
+    "outdated": "O boleto com vencimento em {{date}} não vale mais, porque uma cobrança dele mudou. Não o pague: use Pagar para o valor de agora. Se já pagou, não pague de novo: a academia vai conferir.",
     "open": "Abrir boleto"
   },
   "paymentReturn": {
@@ -7403,10 +7565,10 @@
       }
     },
     "UNAUTHENTICATED": {
-      "message": "É preciso entrar para continuar. Nada foi salvo.",
+      "message": "Sua sessão venceu e nada foi salvo. Entre de novo e repita a ação.",
       "steps": {
-        "1": "Copie o que você digitou, se precisar.",
-        "2": "Atualize a página e entre com seu e-mail e senha."
+        "1": "Entre com seu e-mail e senha.",
+        "2": "Confira o que preencheu e salve de novo."
       }
     },
     "SESSION_REPLACED": {
@@ -7516,6 +7678,13 @@
     },
     "TEACHER_MODALITY_IN_USE": {
       "message": "O professor é titular ou auxiliar de turmas ativas desta modalidade. Nada foi salvo.",
+      "steps": {
+        "1": "Troque o professor nessas turmas ou desative-as.",
+        "2": "Tente de novo."
+      }
+    },
+    "TEACHER_UNIT_IN_USE": {
+      "message": "O professor é titular ou auxiliar de turmas ativas desta unidade. Nada foi salvo.",
       "steps": {
         "1": "Troque o professor nessas turmas ou desative-as.",
         "2": "Tente de novo."
@@ -7735,8 +7904,9 @@
     "SIGNUP_DOCUMENT_EXISTS": {
       "message": "Já existe uma academia cadastrada com esse CPF ou CNPJ.",
       "steps": {
-        "1": "Confira o número digitado.",
-        "2": "Se for mesmo outra academia, confirme o cadastro."
+        "1": "Se a academia já está ativa, entre com o seu e-mail e senha.",
+        "2": "Se for outra academia com o mesmo documento, faça o cadastro de novo e confirme.",
+        "3": "Se você já pagou este cadastro, fale com o suporte: a devolução é feita pela nossa equipe."
       }
     },
     "SIGNUP_EMAIL_PENDING": {
@@ -7744,6 +7914,14 @@
       "steps": {
         "1": "Abra o e-mail de confirmação e clique no link.",
         "2": "Volte a esta tela e tente de novo."
+      }
+    },
+    "SIGNUP_ACCOUNT_UNAVAILABLE": {
+      "message": "Não é possível abrir uma academia com este e-mail.",
+      "steps": {
+        "1": "Faça o cadastro de novo com outro e-mail.",
+        "2": "Se você já pagou este cadastro, fale com o suporte: a devolução é feita pela nossa equipe.",
+        "3": "Se achar que é um engano, fale com o suporte."
       }
     },
     "PAYMENT_PENDING": {
@@ -7754,10 +7932,10 @@
       }
     },
     "COUPON_INVALID": {
-      "message": "O cupom informado não pode ser usado.",
+      "message": "O cupom não pode mais ser usado: atingiu o limite de usos ou já foi usado com este CPF ou CNPJ. Nada foi cobrado.",
       "steps": {
-        "1": "Confira o código e a validade do cupom.",
-        "2": "Ou continue sem cupom."
+        "1": "Atualize a página para ver o valor sem o desconto.",
+        "2": "Se concordar com o valor, aceite os documentos e pague."
       }
     },
     "MINOR_HAS_NO_ACCOUNT": {
@@ -7796,10 +7974,10 @@
       }
     },
     "GUARDIAN_CONFLICT": {
-      "message": "Este e-mail ou CPF já pertence a outro responsável. Nada foi salvo.",
+      "message": "O CPF ou o e-mail já é de outra pessoa da academia. Nada foi salvo.",
       "steps": {
         "1": "Confira o e-mail e o CPF digitados.",
-        "2": "Se for a mesma pessoa, use o responsável já cadastrado."
+        "2": "Se for a mesma pessoa, use o responsável já cadastrado. Se ela também treina, confira primeiro o CPF na ficha de aluno dela."
       }
     },
     "INVALID_TWO_FACTOR_CODE": {
@@ -7967,6 +8145,7 @@
       "account_email_change_requested": "Troca de E-mail Pedida",
       "account_email_changed": "E-mail Trocado",
       "account_email_preferences_changed": "Preferências de E-mail Alteradas",
+      "account_looked_up": "Conta Consultada pelo Suporte",
       "account_news_seen": "Novidades Vistas",
       "account_password_changed": "Senha Trocada",
       "account_password_reset": "Senha Redefinida",
@@ -7981,6 +8160,7 @@
       "account_two_factor_disabled": "Duas Etapas Desligadas",
       "account_two_factor_enabled": "Duas Etapas Ligadas",
       "account_two_factor_replaced": "Aparelho das Duas Etapas Trocado",
+      "account_two_factor_reset": "Duas Etapas Desligadas pelo Suporte",
       "age_range_created": "Faixa Etária Criada",
       "age_range_deleted": "Faixa Etária Excluída",
       "age_range_updated": "Faixa Etária Alterada",
@@ -8006,6 +8186,7 @@
       "class_created": "Turma Criada",
       "class_deactivated": "Turma Desativada",
       "class_updated": "Turma Alterada",
+      "trial_request_anonymized": "Pedido de Aula Experimental Anonimizado",
       "trial_request_created": "Pedido de Aula Experimental Recebido",
       "coupon_created": "Cupom Criado",
       "coupon_deactivated": "Cupom Desativado",
@@ -8083,6 +8264,7 @@
       "payment_attempt_refunded": "Pagamento Online Estornado",
       "payment_attempt_refused": "Pagamento Online Recusado",
       "payment_case_resolved": "Ocorrência de Pagamento Resolvida",
+      "payment_case_refunded": "Devolução Abatida de Ocorrência de Pagamento",
       "payment_duplicate_detected": "Pagamento em Duplicidade Detectado",
       "payment_proof_confirmed": "Comprovante de Pagamento Confirmado",
       "payment_proof_refused": "Comprovante de Pagamento Recusado",

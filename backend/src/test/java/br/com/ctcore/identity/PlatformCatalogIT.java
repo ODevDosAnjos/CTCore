@@ -183,6 +183,7 @@ class PlatformCatalogIT extends PlatformNoticesBase {
         ages.put("maxAge", 10);
         Map<List<?>, String> bad = new HashMap<>();
         bad.put(List.of(with("name", " ")), "levels[0].name");
+        bad.put(List.of(with("name", "X")), "levels[0].name");
         bad.put(List.of(with("name", "A".repeat(41))), "levels[0].name");
         bad.put(List.of(level("Branca"), level("branca")), "levels[1].name");
         bad.put(List.of(with("color", "azul")), "levels[0].color");

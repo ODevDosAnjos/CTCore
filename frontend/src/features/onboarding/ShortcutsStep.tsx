@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { buttonVariants } from "@/components/ui/button";
 import { hrefOf } from "@/routes";
 
-// Etapas 5 e 6 (D4): os formulários de tela inteira abrem pelas próprias telas; voltar ao Início traz de novo ao assistente.
+// Etapas 4 e 6 (D4): os formulários de tela inteira abrem pelas próprias telas; voltar ao Início traz de novo ao assistente.
 const SHORTCUTS = { teachers: ["teacherNew", "classNew"], students: ["enrollment", "studentQuick"] } as const;
 
 export function ShortcutsStep({ kind }: { kind: keyof typeof SHORTCUTS }) {

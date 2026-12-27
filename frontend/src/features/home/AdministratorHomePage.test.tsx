@@ -36,7 +36,7 @@ const lesson = (over: Partial<AdministratorHomeLesson>): AdministratorHomeLesson
   ...over,
 });
 const unit = (id: string, name: string, over: Partial<AdministratorHomeData["units"][number]> = {}) => ({
-  id, name, overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, ...over,
+  id, name, overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0, ...over,
 });
 const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData => ({
   receivedTodayCents: 54000,
@@ -117,6 +117,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("AdministratorHomePage (RF-INI-02)", () => {
+  it("#1185 CA2: turmas sem professor ativo entram no Precisa de Atenção e abrem a lista filtrada", async () => {
+    const user = userEvent.setup();
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra", { classesWithoutHeadCount: 1 }), unit(B, "Tijuca")] })));
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Turmas sem professor ativo: 1" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/turmas?withoutActiveHead=true");
+  });
+
   it("CA7, CA9: saudação, data, ordem da tela e aniversariantes numa linha", async () => {
     setup();
     await ready();
@@ -129,6 +137,12 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(at).not.toContain(-1);
     for (const absent of ["Alunos Ativos", "Recebido no Mês", "Em Atraso", "Experimentais"]) expect(text).not.toContain(absent);
+  });
+
+  it("CA17 (#1182): aula de hoje sem professor mostra Professor a Definir", async () => {
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ lessonsToday: [lesson({ teacher: null })] })));
+    await ready();
+    expect(within(row("Judô Adulto")).getByText("Professor a Definir")).toBeInTheDocument();
   });
 
   it("RF-CAD-05: com tudo feito o cartão não aparece; o erro nele não derruba o Início e tem nova tentativa", async () => {

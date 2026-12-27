@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
- * RN-ASS-11 (D4): registra o reembolso integral, só até 7 dias do primeiro pagamento e uma vez por CNPJ ou CPF (guardado só como hash). O estorno é feito pela equipe
+ * RN-ASS-11 (D4): registra o reembolso integral, só até 7 dias do primeiro pagamento maior que zero e uma vez por CNPJ ou CPF (guardado só como hash). O estorno é feito pela equipe
  * no provedor, fora do sistema; aqui a fatura vira REFUNDED e a assinatura, Cancelada (exportação por 30 dias). Serviço do painel da plataforma (Sprint 15).
  */
 @Service
@@ -42,7 +42,7 @@ public class SubscriptionRefunds {
     public void register(UUID org, AuditActor actor) {
         Scope.run(transactions, org, () -> {
             subscriptions.load(org, true).orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            var first = jdbc.sql("select id, (paid_at at time zone 'America/Sao_Paulo')::date from subscription_invoice where organization_id = :o and status = 'PAID' "
+            var first = jdbc.sql("select id, (paid_at at time zone 'America/Sao_Paulo')::date from subscription_invoice where organization_id = :o and status = 'PAID' and total_cents > 0 "
                     + "order by cycle_start limit 1").param("o", org).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class)}).optional()
                     .orElseThrow(() -> new ApiStatusException(ErrorCode.CONFLICT));
             if (Subscriptions.today(clock).isAfter(((LocalDate) first[1]).plusDays(WINDOW_DAYS))) throw new ApiStatusException(ErrorCode.CONFLICT);

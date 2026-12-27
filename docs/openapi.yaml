@@ -8,8 +8,9 @@ info:
     Convenções
     - Caminhos em plural e kebab-case (`/class-groups`); JSON em camelCase; enums em UPPER_SNAKE_CASE; ids uuid.
     - Valores em dinheiro: inteiros em centavos, campo com sufixo `Cents` (`amountCents`).
-    - Instante: `date-time` ISO-8601 em UTC com `Z`. Data de calendário: `date` (AAAA-MM-DD). O fuso da unidade só vale na exibição.
+    - Instante: `date-time` ISO-8601 em UTC com `Z`. Data de calendário: `date` (AAAA-MM-DD). O fuso da unidade só vale na exibição. Data recebida fora de 01/01/1900 a 31/12/2199 é erro no campo.
     - Paginação: `page` (a partir de 1, padrão 1) e `size` (25, 50 ou 100, padrão 25). Valor inválido responde 400 VALIDATION_ERROR, sem ajuste silencioso. A lista responde com o envelope `Page`; cada rota declara `items` por composição (allOf com `Page`).
+    - Consulta inválida: identificador ou número malformado, no caminho ou na consulta, responde 400 VALIDATION_ERROR em qualquer rota. Valor fora da regra (lista de valores, data, faixa, ordem, quantidade) responde 400, ou o status de `x-invalid-query-status` da operação.
     - Ordenação: `sort=campo,asc|desc`; cada rota declara a lista de campos permitidos e a ordem estável padrão.
     - Erros: todo erro usa o schema `Error`.
 servers:
@@ -178,6 +179,9 @@ paths:
   /auth/invitations/{code}/accept:
     post:
       summary: Aceita o convite e inicia a sessão (RN-ACE-07, RN-ACE-13). Rota pública.
+      description: |
+        Com a senha certa, o convite é usado e o vínculo passa a valer. Conta com duas etapas ligadas não ganha sessão: recebe
+        `{twoFactorRequired:true, ticket}` e conclui em `POST /auth/login/two-factor`; sem o código, o vínculo continua valendo (RN-ACE-17).
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -185,8 +189,13 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/AcceptInviteRequest' } } }
       responses:
         '200':
-          description: Vínculo ativado e sessão iniciada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
+          description: Vínculo ativado e sessão iniciada (cookie SESSION na resposta) ou, com duas etapas ligadas, o bilhete do segundo passo (sem cookie).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SessionView'
+                  - $ref: '#/components/schemas/TwoFactorRequired'
         '400': { description: "Senha fraca ou conhecida demais (PASSWORD_WEAK, PASSWORD_LEAKED) ou dados inválidos.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: "Senha atual incorreta (INVALID_CREDENTIALS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: "Convite inválido (INVITE_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -207,6 +216,9 @@ paths:
   /auth/password-reset/{code}:
     post:
       summary: Define a nova senha pelo link e inicia a sessão (RN-ACE-14). Rota pública.
+      description: |
+        A senha nova vale na hora: o link é consumido, todas as sessões da conta caem e o e-mail de aviso sai (RN-ACE-20). Conta com duas etapas
+        ligadas não ganha sessão: recebe `{twoFactorRequired:true, ticket}` e conclui em `POST /auth/login/two-factor` (RN-ACE-17).
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -214,8 +226,13 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/PasswordResetBody' } } }
       responses:
         '200':
-          description: Senha trocada, outras sessões encerradas e sessão iniciada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
+          description: Senha trocada, outras sessões encerradas e sessão iniciada (cookie SESSION na resposta) ou, com duas etapas ligadas, o bilhete do segundo passo (sem cookie).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SessionView'
+                  - $ref: '#/components/schemas/TwoFactorRequired'
         '400': { description: "Senha fraca ou conhecida demais (PASSWORD_WEAK, PASSWORD_LEAKED) ou dados inválidos; o link não é consumido.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: "Link inválido, vencido ou já usado (RESET_LINK_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/password:
@@ -230,11 +247,12 @@ paths:
         '204': { description: Senha trocada. }
         '400': { description: "Senha atual incorreta, senha nova fraca ou conhecida demais, ou dados inválidos.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: "Muitas tentativas (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/login/two-factor:
     post:
       summary: Segundo passo do login com duas etapas (RN-ACE-17). Rota pública.
       description: |
-        Recebe o bilhete do login e um código TOTP de 6 dígitos ou um código de reserva. O bilhete vale 5 minutos, é de uso único e
+        Recebe o bilhete devolvido pelo login, pela nova senha ou pelo aceite de convite e um código TOTP de 6 dígitos ou um código de reserva. O bilhete vale 5 minutos, é de uso único e
         morre depois de 5 erros. A resposta de erro é a mesma para código errado, usado ou vencido (INVALID_TWO_FACTOR_CODE).
         Os erros contam na trava de 15 minutos do e-mail e no limite por IP (TOO_MANY_REQUESTS, 429).
       requestBody:
@@ -584,6 +602,7 @@ paths:
         '200':
           description: Resumo da organização ou da unidade.
           content: { application/json: { schema: { $ref: '#/components/schemas/CoordinatorHome' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -604,6 +623,7 @@ paths:
         '200':
           description: Resumo das unidades do vínculo ou da unidade.
           content: { application/json: { schema: { $ref: '#/components/schemas/AdministratorHome' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -623,6 +643,7 @@ paths:
         '200':
           description: Os passos do perfil, feitos e pendentes.
           content: { application/json: { schema: { $ref: '#/components/schemas/GettingStarted' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -652,7 +673,8 @@ paths:
         mês, sem as reembolsadas; `variationPercent` é vazio quando o mês anterior é zero. Funil dos últimos 30 dias, com o percentual sobre as aberturas da
         demonstração (0 quando elas são 0). `errorsPerHour` conta as respostas 5xx desde a subida do servidor. Alertas (RN-PNL-05): `REFUND_REPEAT`
         (cadastro dos últimos 30 dias que repete documento, telefone do Coordenador ou pagador de quem teve reembolso; `month` é o mês do reembolso),
-        `SEAT_SWAP` (6 ou mais mudanças no total de vagas de Administrador em 48 horas; `quantity`), `DIVERGENCE` e `WEBHOOK_FAILURE` (abertos).
+        `SEAT_SWAP` (6 ou mais mudanças no total de vagas de Administrador em 48 horas; `quantity`), `DIVERGENCE` e `WEBHOOK_FAILURE` (abertos),
+        uma linha por organização e tipo; o alerta sai quando o pagamento é processado ou o último caso dele fecha.
         Coordenador, Administrador, Professor, Aluno, Responsável e equipe desativada recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`.
       security: [{ sessionCookie: [] }]
       responses:
@@ -678,7 +700,7 @@ paths:
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
         - { name: filter, in: query, required: false, schema: { type: string, enum: [OVERDUE, COURTESY, NO_ACCESS, INCOMPLETE, AT_RISK] } }
-        - { name: sort, in: query, required: false, schema: { type: string, example: "name,asc" } }
+        - { name: sort, in: query, required: false, schema: { type: string, pattern: '^(name|joinedAt|lastAccessAt|invoiceCents|seatsNow),(asc|desc)$', example: "name,asc" } }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -829,7 +851,7 @@ paths:
   /platform/organizations/{id}/refund:
     post:
       summary: Registra o reembolso integral (RF-PNL-04, RN-ASS-11).
-      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Até 7 dias do primeiro pagamento e uma vez por documento: a fatura vira `REFUNDED` e a assinatura `CANCELED`; grava `subscription.refund_registered`. O estorno no provedor é feito fora do sistema. Fora do prazo, sem pagamento ou documento repetido, 409; sem documento, 422."
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Até 7 dias do primeiro pagamento maior que zero e uma vez por documento: a fatura vira `REFUNDED` e a assinatura `CANCELED`; grava `subscription.refund_registered`. O estorno no provedor é feito fora do sistema. Fora do prazo, sem pagamento ou documento repetido, 409; sem documento, 422."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1176,6 +1198,43 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '204': { description: Desativado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /platform/accounts/lookup:
+    post:
+      summary: Acha uma conta pelo e-mail exato, para recuperar o acesso dela (RF-PNL-14).
+      description: "Só o Dono; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. O e-mail vai no corpo, sem diferença de maiúsculas. Devolve só o nome, a situação e os vínculos ativos ou pendentes (RN-PNL-01). Conta achada grava `account.looked_up`, sem o e-mail, só na auditoria da plataforma."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email, maxLength: 254 } } } } }
+      responses:
+        '200': { description: Conta., content: { application/json: { schema: { $ref: '#/components/schemas/PlatformAccountLookup' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /platform/accounts/{id}/two-factor/reset:
+    post:
+      summary: Desliga as duas etapas de uma conta (RF-PNL-14, RN-ACE-18).
+      description: |
+        Só o Dono. Exige `X-Reauth-Token` da ação `RESET_TWO_FACTOR` (uso único; sem token válido, 403 `REAUTH_REQUIRED`). Apaga o segredo e os códigos
+        de reserva, encerra as sessões, os bilhetes de login e os links de senha abertos, e a senha atual deixa de valer: a pessoa recebe um e-mail e cria
+        a nova por `POST /auth/password-reset`. A própria conta, conta que não está ativa ou sem duas etapas ligadas, 409; id desconhecido, 404: a recusa
+        não gasta o token. Grava `account.two_factor_reset` na auditoria da plataforma (motivo e tipo do documento) e, sem eles, na de cada organização
+        com vínculo ativo.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Reauth-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TwoFactorResetInput' } } }
+      responses:
+        '204': { description: Desligadas. }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1738,7 +1797,8 @@ paths:
       description: |
         Exige `Idempotency-Key` (400 sem ela). A mesma chave devolve a mesma tentativa; um link ainda válido (15 minutos) da mesma fatura é reaproveitado (RN-PAG-06).
         Não há corpo: o meio é escolhido na página do provedor e nenhum dado de cartão passa pelo ctcore (RN-PAG-08). A fatura só é quitada pela consulta ao provedor
-        (aviso e conciliação), o que devolve o acesso completo na hora. Fatura de outra organização: 404; paga ou reembolsada: 409 `CHARGE_NOT_PAYABLE`.
+        (aviso e conciliação), o que devolve o acesso completo na hora. Se a assinatura estava sem acesso, o ciclo recomeça e a fatura dele nasce na hora (RN-ASS-26).
+        Fatura de outra organização: 404; paga ou reembolsada: 409 `CHARGE_NOT_PAYABLE`.
         Provedor desligado ou falhando: 503 `PAYMENT_UNAVAILABLE`. Esta rota nunca é barrada pela situação da assinatura.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -1918,7 +1978,7 @@ paths:
       summary: Grava o sistema de graduação inteiro (RF-MOD-02, RN-GRA-01). Só o Coordenador.
       description: |
         Grava de uma vez `enabled`, `requireOriginProof` e a lista completa de níveis na ordem enviada: nível com `id` é atualizado, sem
-        `id` é criado e o que ficou de fora é removido; tudo ou nada. Nome de 1 a 40 caracteres e único na modalidade (sem diferenciar
+        `id` é criado e o que ficou de fora é removido; tudo ou nada. Nome de 2 a 40 caracteres e único na modalidade (sem diferenciar
         maiúsculas nem acentos), cores `#RRGGBB`, grau de 0 a 10, idades de 0 a 120 com mínima menor ou igual à máxima, até 30 níveis; ligar
         exige ao menos um nível. Nível usado por graduação de aluno não pode ficar de fora: 400 no campo `levels`, com o nome do nível e o número
         de alunos, e nada é gravado. Erro de campo responde 400 com o campo (ex.: `levels[2].name`); `id` de nível que não é desta modalidade
@@ -2026,7 +2086,7 @@ paths:
         Página de comunicados com data (instante do envio ou do agendamento), destino (`target`: turma, modalidade, unidade ou todas as unidades, com o nome), título,
         tipo, autor (nome), situação (`SCHEDULED` ou `SENT`), `recipients` (só depois do envio; nulo no agendado) e `reads` (alunos distintos que abriram; a leitura do
         responsável conta como a do aluno menor, uma vez; 0 no agendado). Alcance: o Coordenador vê os da organização; o Administrador, os das unidades dele (nunca o de
-        "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas. O Professor lê sem chave na unidade (só leitura); Aluno e Responsável: 403. Filtros opcionais e combináveis: `from` e `to`
+        "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas, só depois de enviados e com o texto em `body`. O Professor lê sem chave na unidade (só leitura); Aluno e Responsável: 403. Filtros opcionais e combináveis: `from` e `to`
         (data na unidade, inclusivos; `to` antes de `from`: 400), `classId`, `type` (um dos sete tipos; outro valor: 400), `authorId` (autor do comunicado), `modalityId` (destino na modalidade ou turma da modalidade, inclusive nas turmas do dia sem aula) e `unitId` (de outra organização: 404; do
         Administrador fora do alcance: lista vazia). `sort` por `createdAt`, `date`, `title` ou `type`; padrão `createdAt,desc` (criação, mais recente primeiro; RNF-51). `from` e `to` valem no máximo 366 dias. `classId`, `type`, `authorId`, `modalityId` e `unitId` aceitam até 50 valores (OU entre eles; UUID inválido: 400). Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -2040,7 +2100,7 @@ paths:
         - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Modalidade do destino ou da turma do destino. Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `date`, `title` ou `type`; desempate por id.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `date`, `title` ou `type`; desempate por id.", schema: { type: string, pattern: '^(createdAt|date|title|type),(asc|desc)$' } }
       responses:
         '200':
           description: Página de comunicados.
@@ -2222,7 +2282,7 @@ paths:
         As cobranças em atraso (mesma regra de "Em atraso" de `GET /charges`, RN-COB-07: abertas e passadas do vencimento mais a tolerância), do alcance de quem chama
         (o Coordenador vê todas; o Administrador só as das unidades dele, e `unitId` fora do alcance devolve lista vazia). Cada linha traz aluno, unidade, tipo,
         referência, vencimento, valor gravado em centavos (sem juros), `daysLate` (hoje na unidade menos o vencimento), `lastReminder` (data e canal do último lembrete
-        enviado, ou nulo), `daysToBlock` (dias até o bloqueio, nunca negativo, ou nulo para avulsa, taxa de matrícula e unidade sem conta conectada) e o pagador
+        enviado, ou nulo), `daysToBlock` (dias até o bloqueio, nunca negativo, ou nulo para avulsa, taxa de matrícula, parcela de uma delas e unidade sem conta conectada) e o pagador
         (responsável financeiro do menor; nome e telefone). `unitId` de outra organização: 404. `sort` fora de `daysLate`, `amount`, `student`: 400. Padrão
         `sort=daysLate,desc`. Professor, Aluno e Responsável: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -2231,8 +2291,8 @@ paths:
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string } }
-        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela ou diferença de reajuste, de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(daysLate|amount|student),(asc|desc)$' } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela de mensalidade ou diferença de reajuste, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -2430,7 +2490,7 @@ paths:
     post:
       summary: Renegocia cobranças em aberto do mesmo aluno em parcelas mensais (RN-COB-09). Coordenador e Administrador da unidade.
       description: |
-        As cobranças de `chargeIds` (uma ou mais, em aberto, do mesmo aluno e da mesma unidade, sem repetir) viram `RENEGOTIATED` com o motivo e nascem
+        As cobranças de `chargeIds` (uma ou mais, em aberto, do mesmo aluno, da mesma unidade e da mesma modalidade, sem misturar mensalidade com avulsa ou taxa, sem repetir) viram `RENEGOTIATED` com o motivo e nascem
         `installments` (1 a 6) cobranças do tipo `INSTALLMENT`, mensais a partir de `firstDueOn` (dia mantido, limitado ao último dia do mês), que somam
         exatamente o total; o resto dos centavos vai para a primeira. `amountCents` só pode diferir da soma das originais quando há uma só original. Total maior
         que zero e ao menos 1 centavo por parcela; `firstDueOn` não anterior a hoje no fuso da unidade; `reason` da lista de renegociar (FINANCIAL_DIFFICULTY, INSTALLMENT_AGREEMENT, VALUE_CORRECTION, DUE_DATE_CHANGE ou OTHER) e `reasonText` como no cancelamento; as originais e as parcelas novas guardam o mesmo código. Violação: 400 com o campo e
@@ -2500,7 +2560,7 @@ paths:
         - { name: studentId, in: query, required: false, description: "Cobranças de um aluno (aba Financeiro da ficha); aluno inexistente na organização: 404.", schema: { type: string, format: uuid } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `dueOn`, `amount` ou `student`; desempate por id.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `dueOn`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(createdAt|dueOn|amount|student),(asc|desc)$' } }
       responses:
         '200':
           description: Página de cobranças.
@@ -2514,7 +2574,7 @@ paths:
       summary: Prévia da geração de mensalidades (RF-COB-03, RN-COB-02). Coordenador e Administrador da unidade.
       description: |
         Devolve, sem gravar nada, as mensalidades que nascem no próximo dia 1º (`referenceMonth`: o mês seguinte ao corrente, no fuso da unidade),
-        todas com vencimento no dia da unidade (RN-COB-01): a quantidade e o total, cada linha com aluno, modalidade, plano, desconto e valor final;
+        todas com vencimento no dia da unidade (RN-COB-01): a quantidade e o total, cada linha com aluno, modalidade, plano, desconto (do benefício válido nesse dia 1º) e valor final;
         o total das mensalidades (não canceladas) do mês corrente, para a diferença; e quem não será cobrado, com o motivo (`reason`): benefício
         integral, encerramento solicitado ou modalidade encerrada no mês corrente sem nova matrícula ativa nela. Sem escolha de período. Sem `unitId`:
         todas as unidades ativas ao alcance, com os dias de vencimento iguais somados. Unidade fora do alcance: prévia vazia.
@@ -2743,7 +2803,8 @@ paths:
       description: |
         Etapa 1 do cadastro: guarda um cadastro pendente (não cria organização nem vínculo; isso é do pagamento). Ordem: limite por IP (5 por hora, a tentativa é gravada), desafio
         invisível, validação, documento, cupom, gravação. CPF ou CNPJ já cadastrado em organização: 409 `SIGNUP_DOCUMENT_EXISTS` até vir `confirmDuplicate: true`. Documento com
-        reembolso anterior é aceito, só marcado no cadastro (sem aviso). E-mail que já tem conta reutiliza a conta sem alterá-la; a resposta é igual à de e-mail novo.
+        reembolso anterior é aceito, só marcado no cadastro (sem aviso). E-mail que já tem conta reutiliza a conta: a que tem senha continua com ela; a que nunca teve recebe a
+        digitada aqui quando a organização nasce (RN-CAD-03). A resposta é igual à de e-mail novo.
         A senha só é guardada como hash. O cadastro vence em 7 dias.
       security: []
       requestBody:
@@ -2790,6 +2851,8 @@ paths:
         Total zero (cupom de 100%): o aceite basta para ativar (P7). Com um link em aberto ou boleto a vencer (`state: PENDING`), esta consulta pergunta à porta de pagamento e,
         se o pagamento foi aprovado, ativa a organização e devolve `ACTIVE`. Por isso o GET tem efeito. `result` é o que a volta da página mostra: `PAID`, `WAITING`
         (em confirmação ou boleto a vencer) ou `NOT_COMPLETED` (recusa, link cancelado ou vencido); nulo antes da primeira tentativa.
+        O limite de usos do cupom e o uso anterior pelo mesmo documento são conferidos aqui de novo (RN-CAD-08): se ele não vale mais, `couponReason` traz o motivo, `discount` vem
+        nulo e o total é o cheio. Link aberto ou boleto a vencer já com desconto o mantém.
         Cadastro inexistente ou vencido, 404 igual; e-mail ainda não confirmado, 409 `SIGNUP_EMAIL_PENDING`. Nenhum documento, telefone nem e-mail na resposta.
       security: []
       parameters:
@@ -2808,6 +2871,8 @@ paths:
         O valor é sempre o do servidor e o meio é escolhido na página do provedor (RN-PAG-08). `PENDING`: nada foi criado; o `checkoutUrl` leva à página. Um link válido de 15 minutos
         com o mesmo valor é reaproveitado; se o valor mudou, o antigo é cancelado (RN-PAG-06). `PAID`: a organização, a unidade, o vínculo de Coordenador e a assinatura Ativa
         com a primeira fatura quitada nasceram (RN-CAD-04), o que acontece na hora quando o total é zero. `REFUSED`: a chave é de uma tentativa encerrada; use outra.
+        O que mudou desde o formulário é conferido antes de cobrar: outra organização com o mesmo CPF ou CNPJ dá 409 até vir `confirmDuplicate: true` (RN-CAD-02); conta que não pode
+        abrir academia dá 409, sem dizer o motivo (RN-CAD-03); cupom que não vale mais dá 422 até a consulta da primeira fatura mostrar o valor sem o desconto (RN-CAD-08).
         Limite por IP na última hora.
       security: []
       parameters:
@@ -2822,13 +2887,17 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/SignupPaymentResult' } } }
         '400': { description: "Aceite ou chave faltando (VALIDATION_ERROR, `fields` traz o campo). Nada é cobrado nem criado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: "E-mail não confirmado (SIGNUP_EMAIL_PENDING) ou versão de documento que já mudou (TERMS_VERSION_CONFLICT, nada é gravado).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "E-mail não confirmado (SIGNUP_EMAIL_PENDING), versão de documento que já mudou (TERMS_VERSION_CONFLICT, nada é gravado), outra organização com o mesmo CPF ou CNPJ (SIGNUP_DOCUMENT_EXISTS, até `confirmDuplicate: true`) ou conta que não pode abrir academia (SIGNUP_ACCOUNT_UNAVAILABLE). Nada é cobrado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: "O cupom do cadastro não vale mais (COUPON_INVALID, `fields` traz `couponCode` com `EXHAUSTED` ou `ALREADY_USED`). Nada é cobrado.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Limite por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '503': { description: "Porta de pagamento desligada (PAYMENT_UNAVAILABLE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /public/signup/email/confirm:
     post:
       summary: Confirma o e-mail do cadastro com o código do link (RF-CAD-02). Rota pública, sem sessão.
-      description: O código vai no corpo, nunca na URL da API. Uso único e vale 24 horas; código desconhecido, usado, substituído ou vencido dá o mesmo erro.
+      description: |
+        O código vai no corpo, nunca na URL da API. Vale 24 horas e confirma uma vez só. Qualquer link de um cadastro já confirmado responde 200 com o mesmo `signupId`, sem mudar nada.
+        Link vencido ou substituído de cadastro aberto e ainda não confirmado: 400 com o `signupId` em `fields`, para reenviar o e-mail. Código desconhecido e cadastro vencido dão o
+        mesmo 400, sem `fields`.
       security: []
       requestBody:
         required: true
@@ -2837,7 +2906,7 @@ paths:
         '200':
           description: E-mail confirmado.
           content: { application/json: { schema: { $ref: '#/components/schemas/SignupCreated' } } }
-        '400': { description: "Código inválido (CONFIRMATION_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: "Link que não confirma (CONFIRMATION_INVALID; `fields` traz `signupId` só quando dá para reenviar).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Limite por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /webhooks/payments:
     post:
@@ -3113,8 +3182,8 @@ paths:
       summary: Cancela a aula (RF-AGE-03). Coordenador, Administrador e Professor com `AGENDA_EDIT`.
       description: |
         Só aula agendada ou em andamento (concluída ou já cancelada: 409). `reason` é um dos quatro códigos (TEACHER_UNAVAILABLE, HOLIDAY, ACADEMY_EVENT ou OTHER); `reasonText` (3 a 200) é obrigatório
-        só em `OTHER` e ignorado nos demais. `channels` escolhe os canais do comunicado (o portal é sempre incluído); o envio é da Sprint 09, aqui
-        só vão para a auditoria. Com aula experimental marcada e sem `trialDecision`, 422 em `trialDecision`. Grava `lesson.cancelled`.
+        só em `OTHER` e ignorado nos demais. Os alunos da turma e os responsáveis recebem sozinhos o e-mail de aula cancelada (RN-AGE-05), que entra na
+        fila na mesma transação; no Evento do tipo Aula, a turma que o vê ou, sem ela, a unidade. Com aula experimental marcada e sem `trialDecision`, 422 em `trialDecision`. Grava `lesson.cancelled`.
         Cancela só a aula do id.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -3267,9 +3336,10 @@ paths:
         - { name: weekday, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: integer, minimum: 1, maximum: 7 } } }
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
+        - { name: withoutActiveHead, in: query, required: false, description: "`true`: só as turmas ativas cujo titular está inativo (RN-PRO-05).", schema: { type: boolean } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string, pattern: '^(name|(name|createdAt),(asc|desc))$' } }
       responses:
         '200':
           description: Página de turmas.
@@ -3321,8 +3391,10 @@ paths:
         Substitui os campos de `ClassInput`, menos `unitId` (ignorado: a unidade não muda); horários e auxiliares são o conjunto completo.
         `startsAt` e `endsAt` são iguais em todos os itens de `schedule` (senão 400 em `schedule`).
         Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Capacidade abaixo dos alunos ativos salva
-        (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro e `notifyClass` (padrão verdadeiro) vai para a
-        auditoria; as aulas futuras e o comunicado são de outros itens. Grava `class.updated`, sem o link do grupo.
+        (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário, são refeitas, menos as canceladas à mão,
+        as alteradas e as com substituto (RN-AGE-02); mudou o titular, passam a ele, menos as com substituto.
+        Com `notifyClass` (padrão verdadeiro) e aula futura afetada, a turma recebe um e-mail com o que mudou, um só quando horário e titular mudam juntos.
+        Trocar `modalityId` de turma com aluno (matrícula não encerrada, na turma principal ou em outro horário) dá 409 em `modalityId` (RN-TUR-01). Grava `class.updated`, sem o link do grupo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3338,7 +3410,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Turma desativada, ou o nome gerado já é de outra turma ativa da unidade (sem `fields`). O nome é recalculado a cada edição.
+          description: Turma desativada, ou o nome gerado já é de outra turma ativa da unidade (sem `fields`); ou troca da modalidade de turma com aluno (`fields[0].field` = `modalityId`). O nome é recalculado a cada edição.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     get:
       summary: Painel da turma (RF-TUR-02). Coordenador e Administrador.
@@ -3361,9 +3433,9 @@ paths:
     post:
       summary: Desativa a turma (RN-TUR-03). Coordenador e Administrador.
       description: |
-        Só muda `status` para `INACTIVE`; nada é apagado e a turma continua na lista e no painel. Com aluno que a tem como turma principal,
+        Muda `status` para `INACTIVE` e apaga, na mesma transação, as aulas da turma que ainda não começaram (RN-TUR-03); as demais ficam e a turma continua na lista e no painel. Com aluno que a tem como turma principal,
         409 `HAS_PRIMARY_STUDENTS` com `primaryStudents` em `fields` e até 5 campos `student` (`message` = "Nome · Modalidade", por nome); turma já desativada, 409. Sem corpo. Mesmo alcance do painel.
-        Grava `class.deactivated`, sem dado pessoal.
+        Se saíram aulas, os alunos que tinham a turma como outro horário recebem um e-mail só. Grava `class.deactivated`, sem dado pessoal.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3412,7 +3484,7 @@ paths:
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string, pattern: '^(name|(name|createdAt),(asc|desc))$' } }
       responses:
         '200':
           description: Página de professores.
@@ -3430,6 +3502,8 @@ paths:
         `remuneration` (RN-PRO-10) é opcional e só do Coordenador (outro perfil que a envie: 403). Tipo desconhecido, fixo sem valor, variável
         com valor, dia fora de 1 a 31 ou unidade que não seja uma unidade ativa do professor: 400 em `remuneration.kind|amountCents|dueDay|unitId`,
         e nada muda. Com remuneração, nasce a conta a pagar do mês.
+        `cpf` ou `email` que já é de outro professor ativo da organização: 409 `CONFLICT` em `cpf` ou `email` (RN-PRO-01); o nome do outro só vem
+        na mensagem para quem o alcança. Professor inativo não conta.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -3441,6 +3515,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /teachers/options:
     get:
       summary: Opções do formulário de professor (RF-PRO-03). Coordenador e Administrador.
@@ -3460,7 +3535,14 @@ paths:
         professor inativo. O Administrador troca só as unidades dele e as de fora do alcance dele permanecem; sem alcance sobre o professor,
         404. Mesmas validações de `POST /teachers`. Grava `teacher.updated`, sem e-mail nem telefone. Tirar uma modalidade em que o
         professor é titular ou auxiliar de turma ativa responde 409 `TEACHER_MODALITY_IN_USE` (RN-PRO-09), `fields` com um item `class`
-        por turma que impede (o nome em `message`), e nada muda; turma desativada não impede.
+        por turma que impede (o nome em `message`), e nada muda; turma desativada não impede. Tirar uma unidade em que ele é titular ou
+        auxiliar de turma ativa responde 409 `TEACHER_UNIT_IN_USE` (RN-TUR-05), do mesmo jeito, com "turma · unidade" em `message`.
+        O vínculo de Professor aberto acompanha as unidades que saem e entram e acaba quando fica sem nenhuma (RN-PRO-02). Modalidade desativada
+        na organização que o professor já tinha continua no cadastro, venha ou não no pedido. CPF ou e-mail de outro professor ativo: 409 como em
+        `POST /teachers`, só para o campo que mudou. Mudar `email` ou `cpf` exige alcançar todas as unidades do professor (`canChangeIdentity`;
+        senão 403). E-mail novo cancela o convite pendente de Professor, com o de Administrador ainda não aceito, e o próximo vai ao endereço novo.
+        `unitIds` vazia só vale para o Administrador que tira o professor de todas as unidades dele quando sobra outra unidade ativa no cadastro
+        (RN-PRO-05); ele deixa de alcançar o professor e a resposta é 204. Nos demais casos, 400 em `unitIds`.
         `remuneration` (RN-PRO-10): como em `POST /teachers` (403 fora do Coordenador, 400 nos campos; professor inativo não passa a receber);
         ausente, não muda, salvo se a unidade que paga deixar de ser do professor, o que encerra a geração. Alterar vale para a conta em aberto
         ainda não vencida e para as seguintes; paga, cancelada ou vencida não muda.
@@ -3474,6 +3556,8 @@ paths:
         '200':
           description: Professor atualizado.
           content: { application/json: { schema: { $ref: '#/components/schemas/TeacherDetail' } } }
+        '204':
+          description: Professor atualizado e fora do alcance de quem salvou (`unitIds` vazia).
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -3542,7 +3626,7 @@ paths:
         Envia o convite ao e-mail do cadastro, cria o vínculo `TEACHER` pendente nas unidades escolhidas e liga o cadastro à conta. Sem
         `unitIds`, usa as unidades ativas do professor que quem chama alcança. Administrador com unidade fora do alcance: 403; unidade fora
         das unidades do professor ou inativa: 400; sem e-mail: 400. Professor inativo, acesso já pendente ou ativo, conta já ligada a outro
-        cadastro (`ALREADY_LINKED`) e limite de usuários de gestão (`STAFF_LIMIT_REACHED`): 409. Grava `teacher.access_granted`, sem código.
+        cadastro ativo (`ALREADY_LINKED`) e limite de usuários de gestão (`STAFF_LIMIT_REACHED`): 409. Grava `teacher.access_granted`, sem código.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3675,8 +3759,9 @@ paths:
       description: |
         Não altera nada. `headClasses` lista as turmas ativas em que o professor é titular e que ficarão sem titular, cada uma com a unidade e os
         `candidates` a novo titular (professores ativos da unidade que ensinam a modalidade da turma, menos o próprio); `assistantClasses` lista as
-        turmas ativas em que ele é auxiliar e das quais sai. `canDeactivate` é falso se o professor já está inativo ou, para o Administrador, se alguma unidade do professor (ativa ou não)
-        está fora do alcance dele. Administrador sem alcance sobre o professor: 404.
+        turmas ativas em que ele é auxiliar e das quais sai. `canDeactivate` é falso quando há `blockedBy`: já inativo (`INACTIVE`); para o Administrador,
+        alguma unidade do professor (ativa ou não) fora do alcance dele (`OUT_OF_REACH`) ou professor que também faz gestão (`MANAGEMENT`); ou
+        unidade que ficaria sem Administrador (`LAST_ADMINISTRATOR`). `managementUnits` são as unidades que ele deixa de administrar. Administrador sem alcance sobre o professor: 404.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3691,13 +3776,16 @@ paths:
     post:
       summary: Inativa o professor (RF-PRO-04, RN-PRO-05). Coordenador e Administrador.
       description: |
-        Muda a situação para `INACTIVE`, encerra o vínculo de Professor na organização (convite pendente é cancelado) e as sessões que
-        dependiam dele; a conta e o cadastro continuam. O corpo traz `reason` (obrigatório, um código de RESIGNED, DISMISSED, CONTRACT_ENDED, LEAVE ou OTHER, com `reasonText` de 3 a 200 só no OTHER; só na auditoria) e `replacements`
+        Muda a situação para `INACTIVE`, encerra os vínculos de Professor e de Administrador na organização (convite pendente é cancelado) e as
+        sessões que dependiam deles; a conta, o cadastro e os vínculos de Aluno e Responsável continuam, e o de Coordenador também, com a
+        administração que ele se deu. O corpo traz `reason` (obrigatório, um código de RESIGNED, DISMISSED, CONTRACT_ENDED, LEAVE ou OTHER, com `reasonText` de 3 a 200 só no OTHER; só na auditoria) e `replacements`
         (opcional): para cada item, a turma tem o titular trocado por `teacherId` (ativo, da unidade da turma, que ensina a modalidade) e deixa de
-        ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05). O professor sai das turmas em que era auxiliar. Tudo na
+        ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05), e cada uma gera a notificação `CLASS_WITHOUT_TEACHER` na unidade dela. As aulas que ainda não começaram passam ao novo titular ou,
+        sem ele, ficam com `teacher` nulo, como as substituições e os Eventos do tipo Aula do inativado. O professor sai das turmas em que era auxiliar. Tudo na
         mesma transação. `reason` ausente ou fora da lista: 400 em `reason`; `reasonText` fora de 3 a 200 com OTHER: 400 em `reasonText`; `teacherId` inválido: 400 em `replacements`; `classId` que não é
         turma ativa dele como titular (ou é de outra organização): 400 em `replacements`, sem revelar a existência. O Coordenador inativa qualquer
-        professor; o Administrador só quem tem todas as unidades entre as dele (senão 403). Professor já inativo: 409. Grava `teacher.deactivated`
+        professor; o Administrador só quem tem todas as unidades entre as dele e não faz gestão (senão 403). Professor já inativo: 409. Unidade que
+        ficaria sem Administrador: 409 `LAST_UNIT_ADMINISTRATOR`. Grava `teacher.deactivated`
         (com o motivo e as turmas afetadas) e `class.updated` por turma trocada, sem e-mail nem telefone. Encerra a geração da remuneração
         (RN-PRO-10); as contas já criadas ficam.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -3981,6 +4069,7 @@ paths:
         '200':
           description: Modalidades, níveis e turmas.
           content: { application/json: { schema: { $ref: '#/components/schemas/GraduationOptions' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /benefits:
@@ -3999,7 +4088,7 @@ paths:
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
-        - { name: type, in: query, required: false, schema: { type: string, enum: [PERCENT, AMOUNT] } }
+        - { name: type, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, enum: [PERCENT, AMOUNT] } } }
         - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, EXPIRED, ENDED, CLOSED], description: '`CLOSED` junta encerrados e vencidos.' } }
@@ -4106,7 +4195,8 @@ paths:
       summary: Tabela de planos da organização do vínculo ativo (RF-PLA-02). Coordenador e Administrador.
       description: |
         Ordenada pela criação, mais recente primeiro (RNF-51); o id desempata. O Coordenador vê todas as unidades; o Administrador, as dele (`unitId` fora do alcance devolve lista
-        vazia). Professor, Aluno e Responsável recebem 403. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e maiúsculas; os filtros
+        vazia). Professor, Aluno e Responsável recebem 403. O plano de modalidade desativada pela organização
+        não aparece (RN-MOD-03) e volta se ela for reativada. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e maiúsculas; os filtros
         combinam (E). `valueCents` em centavos inteiros; `weeklyFrequency` nulo é livre e só informa (RN-PLA-02). `studentsUsing` vale 0 até a
         Sprint 07. Só leitura: não grava auditoria.
       security: [{ sessionCookie: [] }]
@@ -4152,7 +4242,7 @@ paths:
         `plans` traz `active`, `inactive`, `studentsUsing` e a faixa de valores (`minValueCents`, `maxValueCents`, só dos planos ativos; nulos sem plano
         ativo); `benefits` traz `active`. `studentsUsing` vale 0 até a matrícula alimentar a contagem; `benefits` conta os benefícios ativos não vencidos (RF-BEN-01). O Coordenador vê todas as unidades ou a de
         `unitId`; o Administrador, as dele (`unitId` fora do alcance devolve resumo zerado). Professor, Aluno e Responsável recebem 403. Só leitura:
-        não grava auditoria. A tela de planos deixou de usar esta rota (#653).
+        não grava auditoria. O plano de modalidade desativada não conta (RN-MOD-03). A tela de planos deixou de usar esta rota (#653).
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -4160,6 +4250,7 @@ paths:
         '200':
           description: Resumo.
           content: { application/json: { schema: { $ref: '#/components/schemas/PlanSummary' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /plans/options:
@@ -4283,6 +4374,7 @@ paths:
         '200':
           description: Resultados por grupo.
           content: { application/json: { schema: { $ref: '#/components/schemas/SearchResult' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -4292,7 +4384,8 @@ paths:
       description: |
         Ordenada pela criação, mais recente primeiro (RNF-51); `sort=name` ordena pelo nome (sem acento nem caixa); o id desempata. O Coordenador vê todos; o Administrador só os alunos
         dentro das suas unidades (RN-ALU-07: o aluno com modalidade, ativa ou encerrada, numa unidade do alcance; sem nenhuma, a unidade de cadastro); `unitId` fora do alcance dele devolve lista vazia; `unitId` ou `classId` que não existe na organização, 404. A linha traz `status` e as `modalities` não encerradas, com `blocked` (RF-ALU-01); `counts` traz as contagens de `status=ACTIVE`, `status=FORMER` e `status=BLOCKED`. Professor, Aluno e
-        Responsável recebem 403. `q` ignora acento e maiúsculas; `ageRangeId` devolve quem tem hoje idade dentro da faixa (`minAge` até `maxAge`,
+        Responsável recebem 403. `q` acha por nome e e-mail (trecho, sem acento nem maiúsculas) e, quando o termo só tem números e pontuação, com 3 dígitos
+        ou mais, também pelo início do CPF e por trecho do telefone do aluno, sempre dentro do mesmo alcance; `ageRangeId` devolve quem tem hoje idade dentro da faixa (`minAge` até `maxAge`,
         sem teto quando nulo); faixa de outra organização, 404. Os filtros combinam (E). `ageRange` da linha é a faixa de maior `minAge` que cobre a
         idade, ou nulo. `photoUrl` é uma URL temporária assinada. `seals` são os selos calculados na leitura (RF-ALU-02), em ordem fixa; `seal` filtra por
         um deles (E com os demais; valor desconhecido, 400). A resposta nunca traz CPF, e-mail, telefone, endereço nem contato de emergência.
@@ -4304,14 +4397,14 @@ paths:
         - { name: seal, in: query, required: false, schema: { $ref: '#/components/schemas/StudentSeal' } }
         - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400). Quem tem alguma destas modalidades ativas.", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: classId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400). Quem tem a turma como principal ou outro horário numa modalidade ativa; turma inexistente ou de outra organização dá 404.", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
-        - { name: levelId, in: query, required: false, schema: { type: string, format: uuid }, description: Nível de graduação; aceito e sem resultado até a graduação. }
+        - { name: levelId, in: query, required: false, schema: { type: string, format: uuid }, description: "Faixa atual do aluno numa modalidade não encerrada, a mesma de `level` na linha; combina com `modalityId` e `classId` na mesma modalidade. Nível inexistente ou de outra organização, lista vazia." }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, FORMER, BLOCKED] }, description: "Filtro rápido Ativos, Ex-alunos ou Bloqueados (ao menos uma modalidade bloqueada)." }
         - { name: financial, in: query, required: false, schema: { type: string, enum: [OVERDUE] }, description: "Filtro rápido Em atraso (cobrança aberta vencida mais a tolerância); outro valor, 400." }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: from, in: query, required: false, description: "Cadastro a partir de (data no fuso da unidade de cadastro); fim antes do início ou intervalo maior que 366 dias, 400.", schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: Cadastro até., schema: { type: string, format: date } }
-        - { name: sort, in: query, required: false, description: "`name` (ou `name,asc|desc`) ou `createdAt,asc|desc`. Padrão: criação, mais recente primeiro; o id desempata.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`name` (ou `name,asc|desc`) ou `createdAt,asc|desc`. Padrão: criação, mais recente primeiro; o id desempata.", schema: { type: string, pattern: '^(name|(name|createdAt),(asc|desc))$' } }
       responses:
         '200':
           description: Página de alunos.
@@ -4356,10 +4449,10 @@ paths:
         convite); adulto com campo de responsável, erro. `modalityId`, `classId` e `planId` são tudo ou nada: preenchidos, a linha vira matrícula pelo mesmo caminho de
         `POST /students/{id}/enrollment/conclude` (inclusive a faixa etária da turma, a primeira cobrança e a taxa da unidade); vazios, o aluno é só cadastrado. O aluno nasce
         sem CPF e sem endereço, com o selo `INCOMPLETE_REGISTRATION`; adulto com e-mail recebe convite do portal pendente, sem e-mail enviado (o link sai pela ficha); sem
-        e-mail, sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
+        e-mail, ou com e-mail que já é de outra pessoa da academia no portal (RN-ACE-28), sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
         em `fields`, repetível com `confirmDuplicate` igual a `true` na linha. Erro de regra de uma linha: 422 com `fields` no formato `rows[i].<campo>` (todos de uma vez).
         Com `dryRun` igual a `true` nada é gravado (nem aluno, conta, convite, cobrança ou auditoria) e a resposta é 200 com os erros e a duplicidade de cada linha.
-        Grava `student.created` por aluno e `student.modality_added` por matrícula, sem CPF, e-mail, telefone nem dados do responsável.
+        Grava `student.created` por aluno, `student.modality_added` por matrícula e `student.access_granted` por conta ligada, sem CPF, e-mail, telefone nem dados do responsável.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -4397,7 +4490,7 @@ paths:
   /students/lookup:
     get:
       summary: Busca o aluno pelo CPF ou pelo e-mail (RN-ALU-06, RN-MAT-19). Coordenador e Administrador.
-      description: Informe `cpf` ou `email`, só um dos dois (nenhum ou os dois, 400). Devolve só `id`, `name`, `photoUrl` e `enrollmentStatus` (`NONE`, `ACTIVE`, `INACTIVE`, `FORMER`) do aluno da organização, de qualquer unidade; nenhum outro dado.
+      description: Informe `cpf` ou `email`, só um dos dois (nenhum ou os dois, 400). Devolve só `id`, `name`, `photoUrl` e `draftStep` do aluno da organização, de qualquer unidade; nenhum outro dado, nem a situação da matrícula.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: cpf, in: query, required: false, schema: { type: string }, description: CPF com ou sem máscara. }
@@ -4451,6 +4544,7 @@ paths:
         precisa de ao menos um responsável já vinculado (400 em `birthDate`). CPF de outro aluno: 409 `STUDENT_CPF_EXISTS`; sem CPF, nome ou
         nascimento mudados para os de outro aluno: 409 `STUDENT_POSSIBLE_DUPLICATE`, repetível com `confirmDuplicate` igual a `true`; os dois
         trazem em `fields` só `id`, `name` e `photoUrl` do existente. Campo fora do contrato é ignorado. Fora do alcance do Administrador, 404.
+        Trocar o e-mail do adulto que ainda não aceitou o convite desfaz a ligação com a conta convidada, cancela o convite e encerra o acesso pendente (RN-ACE-28).
         Grava `student.updated` com antes e depois só dos campos não pessoais; sem mudança, nada é gravado.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4573,8 +4667,10 @@ paths:
         e o token não é gasto. Aluno já anonimizado: 409 `STUDENT_ANONYMIZED`, o mesmo código de toda alteração da ficha dele (dados, foto, responsáveis,
         matrícula, rascunho, cobrança avulsa). Troca nome, CPF, e-mail, telefone, endereço, contato de emergência e foto por valores sem identificação, o
         nascimento por 1º de janeiro do mesmo ano, e desfaz o vínculo com a conta e com os responsáveis; matrícula, cobranças, pagamentos e graduações ficam.
-        Conclui o pedido de exclusão do portal quando a conta não tem mais ficha por anonimizar. Grava `student.anonymized` (e `deletion_request.completed`),
-        sem dado pessoal.
+        Encerra o acesso do aluno e o do responsável que fica sem nenhum aluno na organização, e fecha os pedidos do portal abertos, sem e-mail. O login que não
+        é usado em mais nada é apagado e o e-mail fica livre (RN-LGP-05); a resposta não informa se isso aconteceu. O cadastro do responsável não muda.
+        Conclui o pedido de exclusão do portal quando a conta não tem mais ficha por anonimizar. Grava `student.anonymized` (e `link.ended`,
+        `portal_request.closed` e `deletion_request.completed`, quando for o caso), sem dado pessoal.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4636,7 +4732,8 @@ paths:
       summary: Matricula o aluno em uma ou mais modalidades (RN-MAT-01, 02, 03, 04, 19). Coordenador e Administrador.
       description: |
         Cria a matrícula se o aluno não tem, acrescenta modalidades se tem, ou reabre a mesma matrícula do ex-aluno (todas as modalidades
-        encerradas; `reopenedAt` passa a valer). Tudo ou nada. Cada modalidade exige unidade ativa e no alcance de quem chama (403 fora dele),
+        encerradas; `reopenedAt` passa a valer). Tudo ou nada. O alcance é o da unidade de cada modalidade do pedido, não o do aluno, que pode ser de
+        qualquer unidade da organização (RN-ALU-06); a unidade é conferida antes de qualquer resposta que dependa do aluno. Cada modalidade exige unidade ativa e no alcance de quem chama (403 fora dele),
         modalidade ativa e oferecida pela unidade, turma principal ativa da unidade e da modalidade, `otherClassIds` opcional (turmas ativas da
         mesma unidade e modalidade, diferentes da principal) e plano ativo da unidade e da modalidade. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. O vencimento é o dia da unidade (RN-COB-01):
         `dueDay` enviado é ignorado. Até 10 modalidades ativas (422 em `modalities`); a mesma
@@ -4747,6 +4844,7 @@ paths:
         Exige `STUDENT_MANAGE` na unidade da modalidade (403). A linha fica com `status` `ENDED`, `ended_at`, motivo e observação; a vaga da turma
         é liberada e o benefício ativo da modalidade encerra junto ("Modalidade encerrada"). Motivo fora da lista ou observação com mais de 500
         caracteres, 400. Aluno ou modalidade inexistente, de outra organização ou já encerrada, 404. Grava `student.modality_ended` (sem a observação).
+        Os pedidos do portal ainda abertos da modalidade ficam `CLOSED` (`portal_request.closed` em cada um).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4784,7 +4882,7 @@ paths:
         Calcula o resumo sem gravar nada (nenhuma matrícula, benefício, início de matrícula nem auditoria). Por modalidade: valor do plano, desconto do
         benefício e mensalidade. Por unidade: dia de vencimento (o da unidade, RN-COB-01), data da primeira cobrança (hoje no fuso da unidade, com 5 dias de tolerância), taxa de
         matrícula (0 se a unidade não cobra, se o aluno já teve modalidade ali sem ser retorno, ou se isentada), total da primeira cobrança e data
-        da segunda cobrança (RN-MAT-22: o primeiro vencimento no dia da unidade a pelo menos 15 dias da matrícula; `secondDueOn` enviado é ignorado). Exige `STUDENT_MANAGE` em cada unidade (403); aluno, unidade, turma ou plano de outra
+        da segunda cobrança (RN-MAT-22: o primeiro vencimento da unidade depois do mês da matrícula e a pelo menos 15 dias dela; `secondDueOn` enviado é ignorado) e o valor dela (`secondChargeCents`; 0 quando aquele mês não gera mensalidade, RN-COB-04). Exige `STUDENT_MANAGE` em cada unidade do pedido (403), conferido antes de qualquer resposta que dependa do aluno; o aluno pode ser de qualquer unidade da organização (RN-ALU-06) e a prévia só traz valores, taxa e débito das unidades do pedido. Aluno, unidade, turma ou plano de outra
         organização, 404. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4811,7 +4909,7 @@ paths:
         da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). `overCapacity` é verdadeiro quando a turma tem capacidade e os alunos ativos
         mais esta matrícula passam dela; aluno já ativo na turma não conta de novo. A capacidade só avisa; a faixa etária fora impede a matrícula e a troca de
         turma (RN-MAT-23: a conclusão, a prévia, a adição, a troca e a transferência respondem 422). Exige `STUDENT_MANAGE` na
-        unidade da turma (403); aluno ou turma de outra organização, 404; `classId` ausente ou inválido, 400.
+        unidade da turma (403), conferido antes do aluno, que pode ser de qualquer unidade da organização (RN-ALU-06); aluno ou turma de outra organização, 404; `classId` ausente ou inválido, 400.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4828,15 +4926,15 @@ paths:
     post:
       summary: Conclui a nova matrícula (RF-MAT-01, RN-MAT-04, 08, 09, 12). Coordenador e Administrador.
       description: |
-        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`, inclusive a faixa etária da turma, RN-MAT-23), o benefício de cada modalidade que trouxer `benefit`
+        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`, inclusive o alcance pela unidade do pedido, RN-ALU-06, e a faixa etária da turma, RN-MAT-23), o benefício de cada modalidade que trouxer `benefit`
         (mesmas regras de `POST /benefits`), a graduação de origem (`origin`, só em modalidade com graduação ligada; com a exigência de comprovante
         ligada, `origin.proofKey` é obrigatório, 422; nível de outra modalidade, grau acima do máximo ou data futura, 422), e por unidade a taxa
         a cobrar ou a isenção com motivo e a data da segunda cobrança (`enrollment_start`, para a Sprint 08; nenhuma cobrança nasce aqui). Ao concluir
         o aluno está Ativo. O aluno adulto com e-mail e sem conta ativa recebe o convite do portal depois do commit (`inviteStatus` `SENT`, ou
-        `FAILED` se o envio falhou, sem desfazer a matrícula); menor não recebe convite próprio (`MINOR`); conta ativa (`EXISTING_ACCOUNT`) e sem
-        e-mail (`NO_EMAIL`) também não. `termPending` é sempre `true`: o aceite do termo é da #85. Repetir a conclusão: 409 pela modalidade já ativa,
+        `FAILED` se o envio falhou, sem desfazer a matrícula); menor não recebe convite próprio (`MINOR`); conta ativa (`EXISTING_ACCOUNT`), sem
+        e-mail (`NO_EMAIL`) e e-mail que já é da conta de outra pessoa da academia (`EMAIL_IN_USE`, RN-ACE-28, sem dizer de quem) também não. `termPending` é sempre `true`: o aceite do termo é da #85. Repetir a conclusão: 409 pela modalidade já ativa,
         sem mudar nada. Grava `student.enrolled` (ou `student.enrollment_reopened`), `student.modality_added`, `benefit.granted`,
-        `student.origin_graduation_registered` e `enrollment.fee_exempted`, sem CPF, e-mail nem chave de arquivo. A conclusão apaga o rascunho da
+        `student.origin_graduation_registered`, `enrollment.fee_exempted` e, ao ligar a conta do adulto, `student.access_granted`, sem CPF, e-mail nem chave de arquivo. A conclusão apaga o rascunho da
         matrícula do aluno na mesma transação (RN-MAT-24).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4864,7 +4962,7 @@ paths:
       description: |
         Campo `file` com JPG, PNG, WebP ou PDF de até 5 MB, conferido pelo conteúdo (422 no campo `file`). Guarda o arquivo na pasta da organização
         com nome gerado no servidor e devolve `proofKey`, que a conclusão referencia; a conclusão só aceita chave do mesmo aluno e da mesma organização.
-        Aluno fora do alcance ou de outra organização, 404. Grava `student.origin_proof_uploaded`, sem a chave.
+        O aluno pode ser de qualquer unidade da organização (RN-ALU-06). Aluno de outra organização, 404. Grava `student.origin_proof_uploaded`, sem a chave.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5044,7 +5142,7 @@ paths:
       description: |
         Corpo com os dados do responsável, `financial` (opcional; o primeiro responsável é sempre o financeiro; `true` passa o financeiro
         ao novo) e `reason` obrigatório (GUARDIAN_ADDED, GUARDIAN_REPLACED, DATA_CORRECTION ou OTHER, com `reasonText` de 3 a 200 só no OTHER). Terceiro responsável: 409 `GUARDIAN_LIMIT`; o mesmo responsável já ligado,
-        409; CPF e e-mail em conflito com outro cadastro, 409 `GUARDIAN_CONFLICT`. Grava `student.guardian_linked` com o motivo.
+        409; CPF ou e-mail de outra pessoa da academia, 409 `GUARDIAN_CONFLICT` (o cadastro sem nenhum aluno volta com o mesmo CPF e outro e-mail, RN-RSP-08). Grava `student.guardian_linked` com o motivo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5087,6 +5185,72 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /students/{id}/guardians/{guardianId}/data:
+    get:
+      summary: Dados do responsável para a correção (RN-RSP-08). Coordenador e Administrador.
+      description: |
+        O único lugar que devolve o CPF do responsável. Os campos `can*` dizem o que quem chama pode mudar; `otherStudents` conta os outros alunos dele, sem dizer quais.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: "Os dados atuais, com `Cache-Control: no-store`."
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentGuardianData' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Aluno anonimizado (STUDENT_ANONYMIZED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    put:
+      summary: Corrige os dados do responsável, para todos os alunos dele (RN-RSP-08). Coordenador e Administrador.
+      description: |
+        CPF e e-mail só por quem alcança todos os alunos do responsável (403). O e-mail é o login da pessoa: com acesso ativo ou encerrado pelo prazo do ex-aluno, 409 `CONFLICT`;
+        sem acesso ativo, cancela o convite anterior e convida o endereço novo, sem alterar conta nenhuma (no máximo quatro convites por dia por pessoa, 429). CPF ou e-mail de outra
+        pessoa da academia: 409 `GUARDIAN_CONFLICT`. Recusa não grava campo nenhum. Grava `student.guardian_updated` em cada aluno, com os campos só como "alterado"; sem mudança, nada.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StudentGuardianDataInput' } } }
+      responses:
+        '200':
+          description: Aluno atualizado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentDetail' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: E-mail que só a pessoa troca, ou dado de outra pessoa (CONFLICT, GUARDIAN_CONFLICT, STUDENT_ANONYMIZED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '429':
+          description: Limite de convites do dia (TOO_MANY_REQUESTS).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/{id}/guardians/{guardianId}/access/remove:
+    post:
+      summary: Tira o acesso ativo do responsável ao portal (RN-ACE-29). Coordenador e Administrador.
+      description: |
+        Sem corpo. Vale na hora, também para a sessão aberta. O vínculo com os alunos, o papel financeiro e os e-mails de cobrança continuam. Quem não alcança todos os alunos dele: 403.
+        Acesso que não está ativo, ou responsável que também é aluno com a mesma conta: 409. Grava `student.guardian_access_removed` em cada aluno.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Aluno atualizado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /students/{id}/guardians/{guardianId}/unlink:
     post:
       summary: Desliga o responsável do aluno (RN-RSP-05). Coordenador e Administrador.
@@ -5124,7 +5288,8 @@ paths:
     post:
       summary: Reenvia o convite pendente do responsável (RN-RSP-05, RN-ACE-13). Coordenador e Administrador.
       description: |
-        Invalida o convite anterior; no máximo 3 reenvios por dia (429). Acesso já ativo: 409. Grava `student.guardian_invite_resent`.
+        Invalida o convite anterior; no máximo 3 reenvios por dia (429). Sem acesso (tirado pela gestão, RN-ACE-29), convida de novo o mesmo e-mail.
+        Acesso já ativo ou encerrado pelo prazo do ex-aluno: 409. Grava `student.guardian_invite_resent`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5143,7 +5308,7 @@ paths:
       summary: Copia o link de um convite novo do responsável (RN-ACE-26). Coordenador e Administrador.
       description: |
         Sem corpo. Cancela o convite anterior, gera um novo (7 dias, uso único) e devolve o link uma única vez; nada é enviado por e-mail. Conta no limite de
-        3 reenvios por dia junto com o reenvio por e-mail (429). Acesso já ativo: 409. Grava `student.guardian_invite_resent` com `channel: copy`, sem o link.
+        3 reenvios por dia junto com o reenvio por e-mail (429). Acesso que não está pendente: 409. Grava `student.guardian_invite_resent` com `channel: copy`, sem o link.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5161,6 +5326,43 @@ paths:
         '429':
           description: Limite de reenvios do dia (TOO_MANY_REQUESTS).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/{id}/portal-invite:
+    post:
+      summary: Convida o aluno adulto sem acesso para o e-mail atual da ficha (RN-ACE-29). Coordenador e Administrador.
+      description: |
+        Sem corpo. Responde 200 também quando não convida; `inviteStatus` diz por quê. Aluno menor, com acesso pendente, ativo ou encerrado pelo prazo do ex-aluno: 409. No máximo quatro
+        convites por dia por pessoa (429). Grava `student.access_granted`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: O resultado do convite.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PortalInviteResult' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429':
+          description: Limite de convites do dia (TOO_MANY_REQUESTS).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/{id}/portal-access/remove:
+    post:
+      summary: Tira o acesso do aluno adulto ao portal, pendente ou ativo (RN-ACE-29). Coordenador e Administrador.
+      description: |
+        Sem corpo. Cancela o convite, encerra o vínculo com a academia e vale na hora, também para a sessão aberta; o cadastro, o login e outras academias continuam. Sem acesso
+        pendente ou ativo: 409. Grava `student.access_removed`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Aluno atualizado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /students/{id}/portal-invite/link:
     post:
       summary: Copia o link de um convite novo do aluno adulto (RN-ACE-26). Coordenador e Administrador.
@@ -5319,6 +5521,7 @@ paths:
         '200':
           description: Início.
           content: { application/json: { schema: { $ref: '#/components/schemas/PortalHome' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5373,12 +5576,14 @@ paths:
         Cobrança de aluno não ligado à conta, de outra organização ou inexistente: 404; responsável não financeiro do menor: 403; fora de aberta (paga, cancelada,
         renegociada ou em conferência): 409 `CHARGE_NOT_PAYABLE`. Com termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: ids, in: query, required: true, style: form, explode: false, schema: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid } } }
       responses:
         '200':
           description: Instruções.
           content: { application/json: { schema: { $ref: '#/components/schemas/PixBatchInstructions' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5408,6 +5613,7 @@ paths:
         '201':
           description: Comprovantes enviados, pendentes (um por cobrança).
           content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PaymentProofSent' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5424,12 +5630,14 @@ paths:
         inexistente: 404; responsável não financeiro do menor: 403; fora de aberta (paga, cancelada, renegociada ou em conferência): 409 `CHARGE_NOT_PAYABLE`. Com
         termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: ids, in: query, required: true, style: form, explode: false, schema: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid } } }
       responses:
         '200':
           description: Opções.
           content: { application/json: { schema: { $ref: '#/components/schemas/PaymentOptions' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5443,7 +5651,7 @@ paths:
         e o IP, e só então cria no provedor o link da página de pagamento, que vale 15 minutos; o portal leva a pessoa a `checkoutUrl`. `id` é a chave de
         idempotência, escolhida pelo portal: repetir o mesmo `id` devolve a mesma tentativa e o mesmo link. Havendo link válido para as mesmas cobranças e o mesmo
         valor, ele é reaproveitado e o `id` devolvido é o dele; se o valor mudou, o antigo é cancelado (RN-PAG-06). Os meios da página são os interruptores
-        ligados na unidade mais o saldo do provedor. Conferências, nesta ordem: `id` ausente: 400; seleção vazia, mais de 20 ou repetida: 422 em `chargeIds`;
+        ligados na unidade mais o saldo do provedor. Conferências, nesta ordem: `id` ausente: 400; seleção vazia, mais de 20, repetida ou com id nulo: 422 em `chargeIds`;
         cobrança de aluno não ligado, de outra organização ou inexistente: 404; responsável não financeiro: 403; fora de aberta: 409 `CHARGE_NOT_PAYABLE`;
         unidades diferentes: 422 em `chargeIds`; provedor desligado ou sem resposta: 503 `PAYMENT_UNAVAILABLE`; unidade não conectada: 422
         `PAYMENT_ACCOUNT_NOT_CONNECTED`; nenhum meio ligado na unidade: 422 `PAYMENT_METHOD_DISABLED`. Termo pendente: 403 `TERM_PENDING`. Gestão e Professor:
@@ -5467,8 +5675,9 @@ paths:
     get:
       summary: Situação de uma tentativa de pagamento online (RF-PAG-03, RN-PAG-06, RN-PAG-10). Aluno adulto e responsável financeiro.
       description: |
-        Situação da tentativa para a volta da página do provedor. `result` é o que a tela mostra: `PAID`, `WAITING` (em confirmação ou boleto a vencer) ou
-        `NOT_COMPLETED` (recusado, cancelado ou link vencido). Vem só do nosso registro, atualizado pelo aviso do provedor e pela conciliação; os parâmetros da
+        Situação da tentativa para a volta da página do provedor. `result` é o que a tela mostra: `PAID` (houve baixa e nada do pagamento está
+        em conferência), `WAITING` (em confirmação ou boleto a vencer), `NOT_COMPLETED` (recusado, cancelado ou link vencido), `UNDER_REVIEW` (o dinheiro entrou e não
+        deu baixa, no todo ou em parte, RN-PAG-19; `receipts` traz o que foi quitado) ou `REFUNDED` (devolução total ou contestação perdida). Vem só do nosso registro, atualizado pelo aviso do provedor e pela conciliação; os parâmetros da
         volta nunca mudam o estado. A consulta não chama o provedor, não grava e não audita. Tentativa inexistente, de outra organização ou com cobrança de aluno
         não ligado à conta: 404; responsável não financeiro: 403. Termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403.
       security: [{ sessionCookie: [] }]
@@ -5514,6 +5723,7 @@ paths:
         '200':
           description: Carteirinha.
           content: { application/json: { schema: { $ref: '#/components/schemas/PortalCard' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5537,6 +5747,7 @@ paths:
         '200':
           description: Minhas informações.
           content: { application/json: { schema: { $ref: '#/components/schemas/PortalInfo' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5658,8 +5869,8 @@ paths:
         - { name: studentId, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: filter, in: query, required: false, schema: { type: string, enum: [ALL, UNREAD, MODALITY], default: ALL } }
         - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: page, in: query, required: false, description: Abaixo de 1 vale 1., schema: { type: integer, default: 1 } }
+        - { name: size, in: query, required: false, description: Fora de 1 a 50 é ajustado para o limite mais próximo., schema: { type: integer, default: 20 } }
       responses:
         '200':
           description: Página de avisos.
@@ -5724,6 +5935,7 @@ paths:
         '200':
           description: Moldura.
           content: { application/json: { schema: { $ref: '#/components/schemas/PortalShell' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /portal/account-deletion:
@@ -5922,7 +6134,7 @@ paths:
       summary: Pede troca de turma, nova modalidade, troca de plano ou encerramento (RF-MAT-04, RN-MAT-16). Aluno adulto e responsável financeiro.
       description: |
         Nunca altera matrícula, turma, plano, vencimento nem cobrança; só o pedido de encerramento deixa a modalidade "Encerramento solicitado" e sem nova cobrança
-        (RN-MAT-18). Dados inválidos (tipo, motivo fora da lista, turma ou plano de outra unidade ou modalidade, plano com `available=false` (campo `targetPlanId`), igual ao atual, modalidade já ativa, mensagem acima de 500
+        (RN-MAT-18). Dados inválidos (tipo, motivo fora da lista, turma ou plano de outra unidade ou modalidade, turma ou plano com `available=false` (campo `targetClassId` ou `targetPlanId`), igual ao atual, modalidade já ativa, mensagem acima de 500
         caracteres): 400 `VALIDATION_ERROR` com o campo, sem gravar. Pedido igual ainda aberto (mesma modalidade e tipo; ou troca de turma e de plano com encerramento aberto):
         409 `REQUEST_ALREADY_OPEN`. Troca de turma, nova modalidade ou troca de plano com a chave do tipo desligada na unidade do pedido (a da modalidade; na nova
         modalidade, a de destino; RN-MAT-16a): 409 `PORTAL_REQUEST_DISABLED`, sem gravar. O encerramento não tem chave.
@@ -5951,6 +6163,7 @@ paths:
         unidade fica de fora e `unitId` fora do alcance devolve lista vazia). Os dias do período usam o fuso America/Sao_Paulo, com as pontas incluídas. Não leva
         antes/depois, IP nem motivo; de Sistema, Site e equipe da plataforma não sai nome. Professor e portal: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: from, in: query, required: false, description: Primeiro dia., schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: Último dia., schema: { type: string, format: date } }
@@ -5963,6 +6176,7 @@ paths:
         '200':
           description: Página de registros.
           content: { application/json: { schema: { $ref: '#/components/schemas/AuditList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -5973,6 +6187,7 @@ paths:
         Os mesmos filtros, alcance e ordem de `GET /audit`, sem página. Cada resposta 200 grava na auditoria `audit.exported`, com os filtros usados e a
         quantidade; esse registro não vem na própria resposta. Acima de 50.000 registros: 422 no campo `from`, sem gravar. O navegador monta o arquivo.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: from, in: query, required: false, description: Primeiro dia., schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: Último dia., schema: { type: string, format: date } }
@@ -5983,6 +6198,7 @@ paths:
         '200':
           description: Registros do filtro.
           content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AuditItem' } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Filtro inválido ou registros demais (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -6004,6 +6220,7 @@ paths:
         aparece. `read` é se a conta do destinatário abriu o comunicado no portal (nulo no e-mail automático). O Coordenador vê a organização; o Administrador, só os
         endereços de alunos das unidades dele e dos responsáveis deles. Professor, portal: 403. Registro guardado por 12 meses. Só lê; não audita.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: from, in: query, required: false, description: "Primeiro dia (fuso America/Sao_Paulo), inclusivo.", schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: "Último dia, inclusivo.", schema: { type: string, format: date } }
@@ -6016,6 +6233,7 @@ paths:
         '200':
           description: Página de e-mails, os mais recentes primeiro.
           content: { application/json: { schema: { $ref: '#/components/schemas/EmailHistoryList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -6025,6 +6243,7 @@ paths:
       description: |
         A mesma lista de `GET /emails`, só com os endereços atuais do aluno e, se menor, dos responsáveis. Fora do alcance do Administrador ou de outra organização: 404.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: from, in: query, required: false, description: "Primeiro dia (fuso America/Sao_Paulo), inclusivo.", schema: { type: string, format: date } }
@@ -6038,6 +6257,7 @@ paths:
         '200':
           description: Página de e-mails, os mais recentes primeiro.
           content: { application/json: { schema: { $ref: '#/components/schemas/EmailHistoryList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -6183,6 +6403,7 @@ paths:
         '200':
           description: Página de comprovantes.
           content: { application/json: { schema: { $ref: '#/components/schemas/PaymentProofList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /payment-proofs/{id}:
@@ -6216,6 +6437,7 @@ paths:
         '200':
           description: Comprovante confirmado e o pagamento criado.
           content: { application/json: { schema: { $ref: '#/components/schemas/PaymentProofConfirmed' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -6510,6 +6732,7 @@ paths:
         Só a linha de cabeçalho do tipo: CSV em UTF-8 com BOM e `;`, ou XLSX. O Administrador só nas unidades dele (fora, 403). Professor, Aluno e
         Responsável recebem 403. Não grava auditoria (não sai dado, RN-EXP-04).
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: type, in: path, required: true, schema: { type: string, enum: [STUDENTS, OLD_DEBTS, TEACHERS, CLASSES, PLANS, GRADUATIONS] } }
         - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx] } }
@@ -6520,6 +6743,7 @@ paths:
           content:
             text/csv: { schema: { type: string } }
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -6546,6 +6770,7 @@ paths:
         '201':
           description: Arquivo aceito.
           content: { application/json: { schema: { type: object, required: [id, rows], properties: { id: { type: string, format: uuid }, rows: { type: integer } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Tipo desconhecido, arquivo acima de 5 MB ou de 5.000 linhas, de outro formato, corrompido ou sem linha de dados (campo `file` ou `type`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -6591,7 +6816,7 @@ components:
       type: apiKey
       in: header
       name: X-XSRF-TOKEN
-      description: Obrigatório em operações que alteram dado.
+      description: Obrigatório em operações que alteram dado. É o valor do cookie `XSRF-TOKEN`, que só muda ao entrar e ao sair; as leituras não o trocam.
   parameters:
     Page:
       name: page
@@ -6754,6 +6979,32 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         email: { type: string, format: email, maxLength: 254 }
         role: { type: string, enum: [OWNER, SUPPORT] }
+    PlatformAccountLookup:
+      type: object
+      required: [accountId, name, email, status, twoFactor, staffRole, links]
+      properties:
+        accountId: { type: string, format: uuid }
+        name: { type: string, nullable: true }
+        email: { type: string, format: email }
+        status: { type: string, enum: [INVITED, ACTIVE, DEACTIVATED] }
+        twoFactor: { type: boolean }
+        staffRole: { type: string, enum: [OWNER, SUPPORT], nullable: true, description: "Papel na equipe da plataforma, se é membro ativo." }
+        links:
+          type: array
+          items:
+            type: object
+            required: [organization, role, status]
+            properties:
+              organization: { type: string }
+              role: { type: string, enum: [COORDINATOR, ADMINISTRATOR, TEACHER, STUDENT, GUARDIAN] }
+              status: { type: string, enum: [ACTIVE, PENDING] }
+    TwoFactorResetInput:
+      type: object
+      required: [reason, documentKind]
+      properties:
+        reason: { type: string, enum: [DEVICE_LOST, DEVICE_REPLACED, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Só com OTHER (RNF-47). Sequência de 9 ou mais dígitos é recusada: o número do documento não é guardado." }
+        documentKind: { type: string, enum: [RG, CNH, PASSPORT], description: Tipo do documento conferido. }
     ReleaseNote:
       type: object
       required: [id, publishedOn, area, title, text, createdAt]
@@ -6860,7 +7111,7 @@ components:
         seatsCents: { type: integer, format: int64 }
         discountCents: { type: integer, format: int64 }
         totalCents: { type: integer, format: int64 }
-        dueDate: { type: string, format: date }
+        dueDate: { type: string, format: date, description: 'Com o ciclo já vencido, conta de hoje.' }
     SubscriptionInvoice:
       type: object
       required: [id, cycleStart, cycleEnd, dueDate, baseCents, seats, seatUnitCents, seatsCents, discountCents, totalCents, status]
@@ -6876,7 +7127,7 @@ components:
         discountCents: { type: integer, format: int64 }
         totalCents: { type: integer, format: int64 }
         status: { type: string, enum: [OPEN, PAID, REFUNDED] }
-        paidAt: { type: string, format: date-time, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true, description: 'A data que o provedor informa (RN-PAG-10).' }
         paymentMethod: { type: string, nullable: true }
         boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true, description: 'RN-PAG-07: boleto gerado e a vencer da fatura em aberto.' }
     SubscriptionPaymentStarted:
@@ -7029,7 +7280,7 @@ components:
           type: array
           items: { type: string, format: uuid }
         unitNames: { type: array, items: { type: string }, description: "Nomes das unidades do vínculo, em ordem alfabética." }
-        lastAccessAt: { type: string, format: date-time, nullable: true, description: "Último acesso por este vínculo (grava ao escolher o vínculo em PUT /auth/session/link); vazio se nunca entrou." }
+        lastAccessAt: { type: string, format: date-time, nullable: true, description: "Último acesso por este vínculo: grava ao entrar por ele, ao escolhê-lo em PUT /auth/session/link e durante o uso, no máximo a cada 15 minutos; vazio sem registro." }
         startsOn: { type: string, format: date, nullable: true, description: "Data de início do vínculo; vazio se não registrada." }
         studentNames: { type: array, items: { type: string }, description: "Só no vínculo de Responsável: nomes dos alunos ligados à própria conta, em ordem alfabética; vazia nos demais papéis." }
     TwoFactorRequired:
@@ -7038,7 +7289,7 @@ components:
       properties:
         twoFactorRequired: { type: boolean, enum: [true] }
         ticket: { type: string, description: "Bilhete de uso único, 5 minutos, para POST /auth/login/two-factor." }
-        backupCodesRemaining: { type: integer, minimum: 0, description: "Códigos de reserva ainda não usados da conta (a senha já foi conferida)." }
+        backupCodesRemaining: { type: integer, minimum: 0, description: "Códigos de reserva ainda não usados da conta (a senha ou o link já foi conferido)." }
     TwoFactorLoginRequest:
       type: object
       required: [ticket, code]
@@ -7075,7 +7326,7 @@ components:
       type: object
       required: [action, password]
       properties:
-        action: { type: string, enum: [TRANSFER_COORDINATION, CANCEL_SUBSCRIPTION, FULL_EXPORT, DISCONNECT_MERCADO_PAGO, ANONYMIZE_STUDENT, DEACTIVATE_UNIT] }
+        action: { type: string, enum: [TRANSFER_COORDINATION, CANCEL_SUBSCRIPTION, FULL_EXPORT, DISCONNECT_MERCADO_PAGO, ANONYMIZE_STUDENT, DEACTIVATE_UNIT, RESET_TWO_FACTOR] }
         password: { type: string, format: password }
         code: { type: string, description: Obrigatório quando as duas etapas estão ligadas. }
     EmailChangeRequest:
@@ -7140,6 +7391,8 @@ components:
                   cpf: { type: string, nullable: true }
                   email: { type: string, nullable: true }
                   phone: { type: string, nullable: true }
+                  pendingGuardianName: { type: string, nullable: true }
+                  pendingGuardianPhone: { type: string, nullable: true }
                   gender: { type: string, nullable: true }
                   referral: { type: string, nullable: true }
                   postalCode: { type: string, nullable: true }
@@ -7327,7 +7580,7 @@ components:
                 required: [at, result]
                 properties:
                   at: { type: string, format: date-time }
-                  result: { type: string, enum: [SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE] }
+                  result: { type: string, enum: [SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE, SIGNED_IN, SESSION_REPLACED] }
                   ip: { type: string, nullable: true, description: "Mascarado: IPv4 sem o último número; IPv6 só com o prefixo /48." }
             sessions:
               type: array
@@ -7420,6 +7673,7 @@ components:
             - MODALITY_IN_USE
             - UNIT_MODALITY_IN_USE
             - TEACHER_MODALITY_IN_USE
+            - TEACHER_UNIT_IN_USE
             - MODALITY_NOT_ACTIVE
             - REQUEST_ALREADY_OPEN
             - REQUEST_NOT_OPEN
@@ -7448,6 +7702,7 @@ components:
             - PASSWORD_LEAKED
             - SIGNUP_DOCUMENT_EXISTS
             - SIGNUP_EMAIL_PENDING
+            - SIGNUP_ACCOUNT_UNAVAILABLE
             - PAYMENT_PENDING
             - COUPON_INVALID
             - MINOR_HAS_NO_ACCOUNT
@@ -7559,7 +7814,7 @@ components:
               name: { type: string }
     CoordinatorHomeUnit:
       type: object
-      required: [id, name, activeStudents, receivedCents, receivedPreviousCents, overdueCents, overdueCount, dueTodayCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount]
+      required: [id, name, activeStudents, receivedCents, receivedPreviousCents, overdueCents, overdueCount, dueTodayCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -7575,6 +7830,7 @@ components:
         termPendingCount: { type: integer, minimum: 0 }
         incompleteCount: { type: integer, minimum: 0 }
         emailProblemCount: { type: integer, minimum: 0 }
+        classesWithoutHeadCount: { type: integer, minimum: 0, description: 'Turmas sem professor ativo: o `total` de `GET /classes?withoutActiveHead=true` na unidade (RN-PRO-05).' }
     GettingStartedStepId:
       type: string
       enum: [UNIT_DATA, LOGO, MODALITIES, PLANS, TEACHERS, CLASSES, STUDENTS, PAYMENT_ACCOUNT, PIX_KEY, ADMINISTRATORS]
@@ -7606,7 +7862,7 @@ components:
         lessonsToday: { type: array, items: { $ref: '#/components/schemas/AdministratorHomeLesson' } }
     AdministratorHomeUnit:
       type: object
-      required: [id, name, overdueCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount]
+      required: [id, name, overdueCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -7617,6 +7873,7 @@ components:
         termPendingCount: { type: integer, minimum: 0 }
         incompleteCount: { type: integer, minimum: 0 }
         emailProblemCount: { type: integer, minimum: 0 }
+        classesWithoutHeadCount: { type: integer, minimum: 0, description: 'Turmas sem professor ativo: o `total` de `GET /classes?withoutActiveHead=true` na unidade (RN-PRO-05).' }
     AdministratorHomeLesson:
       type: object
       required: [id, date, startsAt, endsAt, cancelled, status, class, title, unit, modality, teacher, activeStudents]
@@ -7631,7 +7888,7 @@ components:
         title: { type: string, nullable: true, description: Título da aula avulsa; nulo na aula de turma. }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        teacher: { $ref: '#/components/schemas/ClassRef' }
+        teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
         activeStudents: { type: integer, minimum: 0, description: Alunos ativos da turma; 0 na aula avulsa. }
     PlatformOrganizationRow:
       type: object
@@ -7660,7 +7917,7 @@ components:
           properties:
             state: { type: string, enum: [CONNECTED, DISCONNECTED, NOT_CONNECTED] }
             since: { type: string, format: date-time, nullable: true }
-        lastAccessAt: { type: string, format: date-time, nullable: true, description: Último acesso do Coordenador ou de um Administrador. }
+        lastAccessAt: { type: string, format: date-time, nullable: true, description: Último acesso do Coordenador ou de um Administrador; vazio sem registro. }
         joinedAt: { type: string, format: date-time }
         risk:
           type: object
@@ -7819,7 +8076,7 @@ components:
             variationPercent: { type: number, nullable: true, description: Vazio quando o mês anterior é zero. }
             payingOrganizations: { type: integer, minimum: 0 }
             signups: { type: integer, minimum: 0 }
-            cancellations: { type: integer, minimum: 0 }
+            cancellations: { type: integer, minimum: 0, description: "Uma vez por organização, no mês do primeiro cancelamento: pedido do Coordenador, feito pela plataforma, por reembolso ou por dívida." }
         funnel:
           type: object
           required: [periodDays, steps]
@@ -7847,8 +8104,8 @@ components:
           properties:
             errorsPerHour: { type: number, minimum: 0 }
             emailQueue: { type: integer, minimum: 0 }
-            webhookFailuresToday: { type: integer, minimum: 0 }
-            openDivergences: { type: integer, minimum: 0 }
+            webhookFailuresToday: { type: integer, minimum: 0, description: "Avisos do provedor que falharam hoje, cada um deles; sem os do cadastro, que ainda não tem organização." }
+            openDivergences: { type: integer, minimum: 0, description: "Divergências de pagamento em aberto e faturas da plataforma pagas em dobro." }
         alerts:
           type: array
           items:
@@ -8032,7 +8289,7 @@ components:
       type: object
       required: [name, color, maxDegree, kids]
       properties:
-        name: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 2, maxLength: 40 }
         color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
         secondaryColor: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', nullable: true }
         maxDegree: { type: integer, minimum: 0, maximum: 10 }
@@ -8168,14 +8425,14 @@ components:
         chargeId: { type: string, format: uuid }
         reference: { type: string }
         unit: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
-        amountCents: { type: integer, format: int64 }
+        amountCents: { type: integer, format: int64, description: "O que falta resolver, em centavos: o recebido menos o que o provedor já devolveu (RN-PAG-19)." }
         method: { type: string }
         detectedAt: { type: string, format: date-time }
         providerId: { type: string, description: "Id do pagamento no provedor, para achá-lo no painel dele." }
         canResolve: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST, CLASS_WITHOUT_TEACHER]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
@@ -8187,7 +8444,7 @@ components:
         readAt: { type: string, format: date-time, nullable: true }
         refType: { type: string, nullable: true, description: "Objeto de origem: charge, benefit, student, guardian, invite." }
         refId: { type: string, format: uuid, nullable: true }
-        params: { type: object, additionalProperties: true, description: "Valores para o texto (studentName, personName, amountCents)." }
+        params: { type: object, additionalProperties: true, description: "Valores para o texto (studentName, personName, amountCents). Em `INVITE_PENDING`, também `role` (papel do convidado) e `recordId` (a ficha: vínculo do Administrador, professor, aluno ou, no Responsável, um aluno dele; ausente se não há)." }
         unitId: { type: string, format: uuid, nullable: true, description: "Unidade da notificação; nulo na da organização." }
         unitName: { type: string, nullable: true, description: "Nome da unidade; nulo na da organização." }
     NotificationList:
@@ -8311,7 +8568,7 @@ components:
         resendsLeft: { type: integer, minimum: 0, maximum: 3 }
     SignupFirstInvoice:
       type: object
-      required: [state, baseCents, discount, totalCents, documents, result, checkoutUrl, boleto]
+      required: [state, baseCents, discount, totalCents, couponReason, documents, result, checkoutUrl, boleto]
       properties:
         state: { type: string, enum: [AWAITING, PENDING, ACTIVE], description: "AWAITING: falta pagar; PENDING: link em aberto ou boleto a vencer; ACTIVE: a organização já foi criada (os valores vêm zerados)." }
         baseCents: { type: integer, format: int64 }
@@ -8325,6 +8582,7 @@ components:
             cyclesTotal: { type: integer, nullable: true, description: "Nulo: sem prazo." }
             cents: { type: integer, format: int64, description: "O abatimento na primeira fatura, nunca acima da base." }
         totalCents: { type: integer, format: int64 }
+        couponReason: { type: string, nullable: true, enum: [EXHAUSTED, ALREADY_USED], description: "Por que o cupom do cadastro não vale mais (RN-CAD-08); nulo quando vale ou não há cupom." }
         result: { type: string, nullable: true, enum: [PAID, WAITING, NOT_COMPLETED] }
         checkoutUrl: { type: string, nullable: true, description: 'O link que ainda vale.' }
         boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
@@ -8364,6 +8622,7 @@ components:
       type: object
       required: [accepted, versions]
       properties:
+        confirmDuplicate: { type: boolean, description: "É outra academia com o mesmo CPF ou CNPJ (RN-CAD-02)." }
         versions:
           type: object
           required: [TERMS, DPA, PRIVACY]
@@ -8580,7 +8839,7 @@ components:
         access: { type: string, enum: [NONE, PENDING, ACTIVE, ENDED], description: Estado do vínculo TEACHER da conta; NONE sem conta ou sem vínculo. }
     ClassRow:
       type: object
-      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, capacity, overCapacity, status]
+      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, capacity, overCapacity, status, withoutActiveHead]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -8612,6 +8871,7 @@ components:
         capacity: { type: integer, minimum: 1, maximum: 30, description: Turmas existentes sem capacidade ou acima de 30 passaram a 30 (#656). }
         overCapacity: { type: boolean, description: Verdadeiro quando `activeStudents` passa de `capacity`; só avisa. }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
+        withoutActiveHead: { type: boolean, description: Turma ativa cujo titular está inativo (RN-PRO-05); `head` continua com o nome dele. }
     Agenda:
       type: object
       required: [units, unit, teachers, modalities, lessons, noClassDays, events]
@@ -8663,7 +8923,7 @@ components:
         title: { type: string, nullable: true, description: Título da aula avulsa; nulo na aula de turma. }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        teacher: { $ref: '#/components/schemas/ClassRef', description: Professor da aula. }
+        teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
         substitute: { type: boolean }
         canEdit: { type: boolean }
         canCancel: { type: boolean }
@@ -8685,7 +8945,7 @@ components:
         visibilityClass: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Turma que vê a aula avulsa no portal; nula = todas as turmas da unidade. }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        teacher: { $ref: '#/components/schemas/ClassRef', description: Professor da aula. }
+        teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
         head: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Titular da turma; só na substituição. }
         substitute: { type: boolean }
         activeStudents: { type: integer, minimum: 0 }
@@ -8726,7 +8986,6 @@ components:
       properties:
         reason: { type: string, enum: [TEACHER_UNAVAILABLE, HOLIDAY, ACADEMY_EVENT, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-        channels: { type: array, items: { type: string, enum: [EMAIL] } }
         trialDecision: { type: string, enum: [REBOOK, CANCEL_TRIALS], description: Obrigatório se a aula tem experimental marcada. }
     NoClassDay:
       type: object
@@ -8817,7 +9076,7 @@ components:
                 date: { type: string, format: date }
                 startsAt: { type: string, example: '19:00' }
                 endsAt: { type: string, example: '20:00' }
-                teacher: { $ref: '#/components/schemas/ClassRef' }
+                teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
             students: { type: array, items: { $ref: '#/components/schemas/ClassStudent' } }
             deactivation:
               type: object
@@ -8863,7 +9122,7 @@ components:
         capacity: { type: integer, minimum: 1, maximum: 30 }
         headTeacherId: { type: string, format: uuid }
         assistantIds: { type: array, items: { type: string, format: uuid } }
-        notifyClass: { type: boolean, description: Só na edição; padrão verdadeiro quando os horários mudam; ignorado quando não mudam. }
+        notifyClass: { type: boolean, description: Só na edição; padrão verdadeiro quando os horários ou o titular mudam; ignorado quando nenhum dos dois muda. }
     PlanSummary:
       type: object
       required: [plans, benefits]
@@ -9387,7 +9646,7 @@ components:
               teacherId: { type: string, format: uuid }
     TeacherDetail:
       type: object
-      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access, cpf, postalCode, street, number, complement, district, city, state, management, remuneration]
+      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access, cpf, postalCode, street, number, complement, district, city, state, canChangeIdentity, management, remuneration]
       description: Painel do professor, só para a gestão com `TEACHERS`. CPF e endereço (RN-PRO-04) saem só aqui e nas respostas de `POST` e `PUT /teachers`; nunca em `TeacherRow` nem em resposta pública, do portal ou de Professor.
       properties:
         id: { type: string, format: uuid }
@@ -9404,6 +9663,7 @@ components:
         district: { type: string, nullable: true }
         city: { type: string, nullable: true }
         state: { type: string, nullable: true }
+        canChangeIdentity: { type: boolean, description: "Quem lê alcança todas as unidades do professor e pode mudar o e-mail e o CPF dele." }
         directoryConsent: { type: boolean }
         consentDeclaredByManagement: { type: boolean }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
@@ -9484,7 +9744,7 @@ components:
         unitId: { type: string, format: uuid, nullable: true, description: Unidade do professor que paga. }
     TeacherDeactivationPreview:
       type: object
-      required: [headClasses, assistantClasses, canDeactivate]
+      required: [headClasses, assistantClasses, canDeactivate, blockedBy, managementUnits, managementName, unitsWithoutAdministrator, coordinator]
       properties:
         headClasses:
           type: array
@@ -9518,6 +9778,27 @@ components:
               role: { type: string, enum: [ASSISTANT] }
               unitName: { type: string }
         canDeactivate: { type: boolean }
+        blockedBy: { type: string, nullable: true, enum: [INACTIVE, OUT_OF_REACH, MANAGEMENT, LAST_ADMINISTRATOR, null], description: O que impede; nulo quando dá para inativar. }
+        managementUnits:
+          type: array
+          description: Unidades em que ele deixa de administrar. Vazia para o Administrador.
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        managementName: { type: string, nullable: true, description: "De quem é o acesso de gestão que acaba, só quando ele foi achado pelo e-mail do cadastro, sem conta ligada. Só para o Coordenador." }
+        unitsWithoutAdministrator:
+          type: array
+          description: Unidades que ficariam sem Administrador. Vazia para o Administrador.
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        coordinator: { type: boolean, description: Ele também é Coordenador e continua sendo. }
     TeacherInput:
       type: object
       required: [name, unitIds]
@@ -9528,7 +9809,7 @@ components:
         bio: { type: string, nullable: true, maxLength: 300 }
         directoryConsent: { type: boolean }
         consentDeclaredByManagement: { type: boolean }
-        unitIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
+        unitIds: { type: array, items: { type: string, format: uuid }, description: 'Ao menos uma; vazia só no caso descrito em `PUT /teachers/{id}`.' }
         cpf: { type: string, nullable: true, description: "Opcional; CPF com dígitos verificadores, guardado só com dígitos." }
         postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos." }
         street: { type: string, nullable: true, maxLength: 120 }
@@ -9882,6 +10163,27 @@ components:
         financial: { type: boolean, description: "Em `POST /students`, exatamente um dos dois; em ligar, opcional." }
         reason: { type: string, enum: [GUARDIAN_ADDED, GUARDIAN_REPLACED, DATA_CORRECTION, OTHER], description: Obrigatório ao ligar pela rota de responsáveis; vai para a auditoria }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+    StudentGuardianDataInput:
+      type: object
+      required: [name, cpf, email, phone]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80 }
+        cpf: { type: string, description: CPF com dígitos verificadores; guardado só com dígitos. }
+        email: { type: string, format: email }
+        phone: { type: string, description: Celular com DDD. }
+    StudentGuardianData:
+      type: object
+      required: [name, cpf, email, phone, access, otherStudents, canChangeIdentity, canChangeEmail, canRemoveAccess]
+      properties:
+        name: { type: string }
+        cpf: { type: string, description: Só dígitos. }
+        email: { type: string, description: "O e-mail da conta, que é o login da pessoa." }
+        phone: { type: string }
+        access: { type: string, enum: [PENDING, ACTIVE, ENDED, EXPIRED] }
+        otherStudents: { type: integer, minimum: 0 }
+        canChangeIdentity: { type: boolean, description: "CPF e, conforme o acesso, e-mail; falso para quem não alcança todos os alunos dele." }
+        canChangeEmail: { type: boolean }
+        canRemoveAccess: { type: boolean }
     StudentInput:
       type: object
       required: [registeredUnitId, name, birthDate, postalCode, street, number, district, city, state]
@@ -10222,6 +10524,7 @@ components:
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Data até a qual o comunicado fica fixado no portal; nulo sem fixação.' }
         estimatedRecipients: { type: integer, minimum: 0, nullable: true, description: 'Só no agendado: pessoas que receberiam se fosse enviado agora; nulo no enviado.' }
         editable: { type: boolean, description: 'Agendado que quem lista pode editar (RN-COM-06): não é de dia sem aula e o perfil não é Professor.' }
+        body: { type: string, nullable: true, description: 'Texto puro com quebras de linha, sem os sinais do formato (o link vira `texto (endereço)`); só para o Professor (RN-COM-01), nulo para a gestão. Nunca HTML.' }
     AnnouncementEditable:
       type: object
       required: [targetKind, unitId, classId, modalityId, studentIds, type, title, body, channels, pinnedUntil, sendAt]
@@ -10506,12 +10809,11 @@ components:
         photoUrl: { type: string, nullable: true }
     StudentLookup:
       type: object
-      required: [id, name, photoUrl, enrollmentStatus, draftStep]
+      required: [id, name, photoUrl, draftStep]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         photoUrl: { type: string, nullable: true }
-        enrollmentStatus: { type: string, enum: [NONE, ACTIVE, INACTIVE, FORMER] }
         draftStep: { type: string, nullable: true, enum: [STUDENT, MODALITIES, SUMMARY], description: Etapa da matrícula em andamento (RN-MAT-24); nulo sem rascunho. }
     EnrollmentDraftInput:
       type: object
@@ -10708,7 +11010,7 @@ components:
         monthlyCents: { type: integer, format: int64 }
     EnrollmentPreviewUnit:
       type: object
-      required: [unitId, unitName, dueDay, firstDueOn, toleranceDays, feeCents, feeExempt, feeExemptReason, feeExemptReasonText, firstChargeCents, secondDueOn]
+      required: [unitId, unitName, dueDay, firstDueOn, toleranceDays, feeCents, feeExempt, feeExemptReason, feeExemptReasonText, firstChargeCents, secondDueOn, secondChargeCents]
       properties:
         unitId: { type: string, format: uuid }
         unitName: { type: string }
@@ -10720,7 +11022,8 @@ components:
         feeExemptReason: { type: string, nullable: true }
         feeExemptReasonText: { type: string, nullable: true }
         firstChargeCents: { type: integer, format: int64 }
-        secondDueOn: { type: string, format: date, description: 'RN-MAT-22: calculada; a matrícula não escolhe.' }
+        secondDueOn: { type: string, format: date, description: 'RN-MAT-22: o primeiro vencimento da unidade depois do mês da matrícula e a pelo menos 15 dias dela; a matrícula não escolhe.' }
+        secondChargeCents: { type: integer, format: int64, minimum: 0, description: 'Soma das mensalidades da unidade no dia 1º do mês de `secondDueOn`, com o benefício ainda válido nesse dia; 0 quando esse mês não gera mensalidade (RN-COB-04) e não há segunda cobrança a anunciar.' }
     ClassWarnings:
       type: object
       required: [studentAge, ageRange, ageOutOfRange, capacity, activeStudents, overCapacity]
@@ -10775,7 +11078,7 @@ components:
         enrollment: { $ref: '#/components/schemas/Enrollment' }
         summary: { $ref: '#/components/schemas/EnrollmentPreview' }
         termPending: { type: boolean }
-        inviteStatus: { type: string, enum: [SENT, FAILED, MINOR, EXISTING_ACCOUNT, NO_EMAIL] }
+        inviteStatus: { type: string, enum: [SENT, FAILED, MINOR, EXISTING_ACCOUNT, NO_EMAIL, EMAIL_IN_USE] }
     NewStudentInput:
       type: object
       description: Os dados de `StudentInput` sem unidade de cadastro nem "Como conheceu" (#900).
@@ -10849,7 +11152,7 @@ components:
         email: { type: string }
         phone: { type: string }
         financial: { type: boolean }
-        access: { type: string, enum: [PENDING, ACTIVE] }
+        access: { type: string, enum: [PENDING, ACTIVE, ENDED, EXPIRED], description: "ENDED, sem acesso; EXPIRED, encerrado pelo prazo do ex-aluno (RN-INA-09)." }
         emailProblem: { type: boolean }
     StudentDetail:
       type: object
@@ -10876,6 +11179,7 @@ components:
         emergencyRelationship: { type: string, nullable: true }
         emergencyPhone: { type: string, nullable: true }
         photoUrl: { type: string, nullable: true }
+        anonymizedAt: { type: string, format: date-time, nullable: true }
         emailProblem: { type: boolean }
         guardians:
           type: array
@@ -10942,6 +11246,11 @@ components:
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
+    PortalInviteResult:
+      type: object
+      required: [inviteStatus]
+      properties:
+        inviteStatus: { type: string, enum: [SENT, FAILED, EXISTING_ACCOUNT, NO_EMAIL, EMAIL_IN_USE], description: "FAILED, o convite foi criado e o e-mail não saiu; EMAIL_IN_USE, o e-mail é de outra pessoa da academia." }
     InviteLink:
       type: object
       required: [link, expiresAt]
@@ -10950,12 +11259,12 @@ components:
         expiresAt: { type: string, format: date-time }
     StudentRecord:
       type: object
-      description: Os campos `birthDate`, `seals`, `contact`, `cpf`, `address` e `emergency` podem faltar na ficha do Professor. `anonymizedAt` só vem no aluno anonimizado (RF-LGP-04).
-      required: [id, name, photoUrl, age, minor, ageRange, registeredUnit, guardians]
+      description: Os campos `birthDate`, `seals`, `contact`, `cpf`, `address` e `emergency` podem faltar na ficha do Professor. `anonymizedAt` só vem no aluno anonimizado (RF-LGP-04). `photoUrl` e `ageRange` só vêm quando existem.
+      required: [id, name, age, minor, registeredUnit, guardians]
       properties:
         id: { type: string, format: uuid }
         anonymizedAt: { type: string, format: date-time }
-        portalAccess: { type: string, enum: [PENDING, ACTIVE], description: "Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26)." }
+        portalAccess: { type: string, enum: [PENDING, ACTIVE, EXPIRED], description: "Ausente sem acesso; EXPIRED, encerrado pelo prazo do ex-aluno (RN-INA-09). Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26), pela conta ligada ao cadastro (RN-ACE-28)." }
         pendingGuardian:
           type: object
           nullable: true
@@ -11020,7 +11329,7 @@ components:
               email: { type: string }
               phone: { type: string }
               financial: { type: boolean }
-              access: { type: string, enum: [PENDING, ACTIVE] }
+              access: { type: string, enum: [PENDING, ACTIVE, ENDED, EXPIRED], description: "ENDED, sem acesso; EXPIRED, encerrado pelo prazo do ex-aluno (RN-INA-09)." }
               emailProblem: { type: boolean }
         lastChange: { $ref: '#/components/schemas/LastChange' }
     StudentHistoryEntry:
@@ -11085,7 +11394,7 @@ components:
         startsAt: { type: string, example: '19:00' }
         endsAt: { type: string, example: '20:00' }
         title: { type: string, description: 'Na aula de turma, modalidade, faixa e variação, sem dias nem hora; na avulsa, o título dela.' }
-        teacherName: { type: string, description: Só o nome (RN-POR-06a). }
+        teacherName: { type: string, nullable: true, description: 'Só o nome (RN-POR-06a); nulo enquanto ninguém foi escolhido (RN-PRO-05).' }
         status: { type: string, enum: [SCHEDULED, CANCELLED] }
         cancelReason: { type: string, nullable: true }
         changed: { type: boolean, description: Com professor substituto ou alterada à mão. }
@@ -11151,7 +11460,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, studentId, studentName, type, description, referenceLabel, referenceMonth, dueOn, situation, amountCents, planCents, benefitCents, canPay, modality, unit, boleto]
+            required: [id, studentId, studentName, type, description, referenceLabel, referenceMonth, dueOn, situation, amountCents, planCents, benefitCents, canPay, modality, unit, boleto, paymentUnderReview]
             properties:
               id: { type: string, format: uuid }
               studentId: { type: string, format: uuid }
@@ -11169,6 +11478,7 @@ components:
               modality: { allOf: [{ $ref: '#/components/schemas/PortalHomeRef' }], nullable: true }
               unit: { $ref: '#/components/schemas/PortalHomeRef' }
               boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
+              paymentUnderReview: { type: boolean, description: 'RN-PAG-19: há pagamento desta cobrança sem baixa, em conferência com a academia. Só avisa.' }
         history:
           type: array
           items:
@@ -11233,7 +11543,7 @@ components:
           type: array
           items:
             type: object
-            required: [chargeId, studentId, studentName, referenceLabel, dueOn, amountCents]
+            required: [chargeId, studentId, studentName, referenceLabel, dueOn, amountCents, paymentUnderReview]
             properties:
               chargeId: { type: string, format: uuid }
               studentId: { type: string, format: uuid }
@@ -11241,13 +11551,15 @@ components:
               referenceLabel: { type: string }
               dueOn: { type: string, format: date }
               amountCents: { type: integer, format: int64 }
+              paymentUnderReview: { type: boolean, description: 'RN-PAG-19: há pagamento desta cobrança sem baixa, em conferência com a academia. Só avisa.' }
     PendingBoleto:
       type: object
       description: 'RN-PAG-07: boleto gerado e a vencer; a dívida segue em aberto.'
-      required: [dueOn, url]
+      required: [dueOn, url, outdated]
       properties:
         dueOn: { type: string, format: date }
-        url: { type: string, description: 'Endereço do boleto no provedor.' }
+        url: { type: string, nullable: true, description: 'Endereço do boleto no provedor; nulo quando `outdated`.' }
+        outdated: { type: boolean, description: 'O boleto não quita mais: uma cobrança dele mudou de valor ou deixou de estar em aberto. Sempre falso na assinatura e no cadastro.' }
     PaymentStart:
       type: object
       required: [id, chargeIds]
@@ -11260,17 +11572,17 @@ components:
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [CREATED, APPROVED, REFUSED, EXPIRED, REFUNDED, DISPUTED, CHARGED_BACK, CANCELED] }
-        result: { type: string, enum: [PAID, WAITING, NOT_COMPLETED] }
+        result: { type: string, enum: [PAID, WAITING, NOT_COMPLETED, UNDER_REVIEW, REFUNDED] }
         method: { type: string, nullable: true, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE], description: 'Meio escolhido na página; nulo antes da confirmação.' }
         amountCents: { type: integer, format: int64 }
-        checkoutUrl: { type: string, nullable: true, description: 'Página de pagamento do provedor (no simulado, endereço relativo do ctcore).' }
+        checkoutUrl: { type: string, nullable: true, description: 'Página de pagamento do provedor (no simulado, endereço relativo do ctcore). Nulo também quando uma cobrança do link em aberto mudou.' }
         expiresAt: { type: string, format: date-time, nullable: true, description: 'Fim do link, 15 minutos depois da criação (RN-PAG-06).' }
         boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
-        paidAt: { type: string, format: date-time, nullable: true, description: 'RF-PAG-06: data e hora do pagamento. Preenchido só na tentativa aprovada que baixou alguma cobrança; nulo nas demais.' }
+        paidAt: { type: string, format: date-time, nullable: true, description: 'RF-PAG-06: data e hora do pagamento. Preenchido só na tentativa aprovada ou contestada com baixa confirmada; nulo nas demais. É a data que o provedor informa (RN-PAG-10).' }
         timezone: { type: string, nullable: true, description: 'Fuso da unidade (ex.: America/Sao_Paulo), para mostrar paidAt como no recibo. Preenchido junto com paidAt.' }
         receipts:
           type: array
-          description: 'RF-PAG-06: recibo de cada cobrança baixada por esta tentativa, na ordem da referência. Vazia fora da tentativa aprovada; na duplicidade, a cobrança já paga por outro meio não aparece.'
+          description: 'RF-PAG-06: recibo de cada cobrança baixada por esta tentativa, na ordem da referência. Vazia sem baixa confirmada (pagamento sem baixa ou devolvido); na duplicidade, a cobrança já paga por outro meio não aparece.'
           items:
             type: object
             required: [chargeId, reference, number, code, suffix]
@@ -11389,7 +11701,7 @@ components:
       required: [clazz, teacherName, schedule]
       properties:
         clazz: { $ref: '#/components/schemas/PortalHomeRef' }
-        teacherName: { type: string }
+        teacherName: { type: string, nullable: true, description: 'Nome do titular; nulo quando ele está inativo (RN-PRO-05).' }
         schedule:
           type: array
           items:
@@ -11538,7 +11850,7 @@ components:
               noticeId: { type: string, format: uuid, nullable: true }
               modality: { $ref: '#/components/schemas/PortalHomeRef' }
               unit: { $ref: '#/components/schemas/PortalHomeRef' }
-              teacherName: { type: string, description: 'Nome do professor que dá a aula (o substituto, quando há); nada mais do professor.' }
+              teacherName: { type: string, nullable: true, description: 'Nome do professor que dá a aula (o substituto, quando há); nada mais do professor. Nulo enquanto ninguém foi escolhido (RN-PRO-05).' }
         noClassDays:
           type: array
           items:
@@ -11581,7 +11893,7 @@ components:
             names: { type: array, items: { type: string }, description: 'Unidade, modalidade, turma ou turmas; vazio para a organização.' }
         author: { type: string, nullable: true, description: "Nome da conta que criou o comunicado; nulo no aviso automático do feriado (a tela escreve 'Sistema')." }
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Fim da fixação (data da unidade), se o comunicado foi fixado.' }
-        summary: { type: string, description: 'Início do texto em uma linha (espaços colapsados, até 100 caracteres); texto puro.' }
+        summary: { type: string, description: 'Início do texto em uma linha (sem os sinais do formato, espaços colapsados, até 100 caracteres); texto puro.' }
         modality: { type: string, nullable: true, description: 'Nome da modalidade do aviso (a da turma, quando o aviso é de turma); nulo para organização, unidade e várias turmas.' }
         unit: { type: string, nullable: true, description: 'Nome da unidade do aviso; nulo quando o aviso não tem unidade.' }
     PortalAnnouncementDetail:
@@ -11590,7 +11902,7 @@ components:
         - type: object
           required: [body, authorRole, timeZone]
           properties:
-            body: { type: string, description: Texto puro com quebras de linha; nunca HTML. }
+            body: { type: string, description: 'Texto puro com quebras de linha, sem os sinais do formato (o link vira `texto (endereço)`); nunca HTML.' }
             authorRole: { type: string, enum: [COORDINATOR, ADMINISTRATOR, TEACHER], nullable: true, description: 'Papel de gestão mais alto do autor na organização (Coordenador, Administrador, Professor); nulo se não houver.' }
             timeZone: { type: string, description: 'Fuso IANA da unidade do aviso (sem unidade, o da unidade de matrícula do aluno); data e hora do aviso aberto são mostradas nele (America/Sao_Paulo, por exemplo).' }
     PortalAnnouncements:
@@ -12062,7 +12374,7 @@ components:
         name: { type: string }
     PortalRequestClassChoice:
       type: object
-      required: [id, name, schedule, teacher]
+      required: [id, name, schedule, teacher, available]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -12075,7 +12387,9 @@ components:
               weekday: { type: integer, minimum: 1, maximum: 7 }
               startsAt: { type: string, example: "19:00" }
               endsAt: { type: string, example: "20:00" }
-        teacher: { type: string, description: "Nome do professor titular; nunca traz contato (RN-POR-06)." }
+        teacher: { type: string, nullable: true, description: "Nome do professor titular, nulo quando ele está inativo (RN-PRO-05); nunca traz contato (RN-POR-06)." }
+        available: { type: boolean, description: "Falso quando a turma não cabe no aluno; a troca para ela não é aceita." }
+        unavailableReason: { type: string, nullable: true, enum: [AGE], description: "AGE: fora da faixa etária da turma." }
     PortalRequestPlanChoice:
       type: object
       required: [id, name, valueCents, available]

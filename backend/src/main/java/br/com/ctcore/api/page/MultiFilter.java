@@ -1,5 +1,6 @@
 package br.com.ctcore.api.page;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiValidationException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -28,7 +29,7 @@ public final class MultiFilter {
     public static LocalDate date(String field, String value) {
         if (value == null || value.isBlank()) return null;
         try {
-            return LocalDate.parse(value);
+            return Dates.parse(value);
         } catch (DateTimeParseException e) {
             throw new ApiValidationException(field, "data inválida");
         }

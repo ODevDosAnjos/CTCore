@@ -142,8 +142,8 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
           )}
           <Block label={t("agenda.panel.teacher")}>
             <span className="flex flex-wrap items-center gap-2">
-              <PersonAvatar name={lesson.teacher.name} size="sm" />
-              {lesson.teacher.name}
+              {lesson.teacher && <PersonAvatar name={lesson.teacher.name} size="sm" />}
+              {lesson.teacher?.name ?? t("agenda.teacherPending")}
               {lesson.substitute && <Badge tone="info">{t("agenda.substitute")}</Badge>}
             </span>
           </Block>

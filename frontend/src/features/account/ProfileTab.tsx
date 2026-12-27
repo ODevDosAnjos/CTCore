@@ -17,7 +17,7 @@ const k = "account.profile.";
 /** Envia uma mudança do perfil: a sessão devolvida atualiza o topo; sucesso e erro de servidor viram aviso no canto, e o erro de nome fica no campo. */
 function useProfileSave() {
   const { t } = useTranslation();
-  const { setSession, refresh } = useSession();
+  const { setSession } = useSession();
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const [nameError, setNameError] = useState<string>();
@@ -30,7 +30,6 @@ function useProfileSave() {
       toast.success(t(`${k}${done}`));
     } catch (e) {
       const error = e instanceof ApiError ? e : undefined;
-      if (error?.status === 401) return void refresh(); // sessão expirada: volta ao login
       const field = error?.status === 422 ? error.fields[0]?.field : undefined;
       if (field === "name") return setNameError(t(`${k}nameError`));
       const key = field === "phone" ? "phoneError" : field === "file" ? "photoRejected" : error?.status === 403 ? "forbidden" : "failed";

@@ -9,9 +9,11 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +62,15 @@ public class EmailService {
         this.backoff = backoff;
     }
 
+    /** RN-ORG-02 (#1196): the row of an organization is only read and written in its context; an account e-mail has none. */
+    private <T> T inScope(UUID organizationId, Supplier<T> work) {
+        return organizationId == null ? work.get() : transactions.provision(organizationId, work);
+    }
+
+    private UUID organizationOf(UUID id) {
+        return jdbc.sql("select email_message_organization(:id)").param("id", id).query((rs, n) -> rs.getObject(1, UUID.class)).list().get(0);
+    }
+
     private OffsetDateTime now() {
         return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
@@ -92,8 +103,36 @@ public class EmailService {
      */
     public UUID sendText(UUID organizationId, String to, EmailTemplate template, String subject, String plainBody) {
         String skip = transactions.provision(organizationId, () -> skipReason(organizationId, to, template));
-        String html = EmailLayout.html(HtmlUtils.htmlEscape(plainBody, "UTF-8").replace("\n", "<br>"), null, null);
-        return insert(organizationId, skip, to, template, subject.replaceAll("[\r\n]+", " "), html);
+        return insert(organizationId, skip, to, template, oneLine(subject), plainHtml(plainBody));
+    }
+
+    private static String oneLine(String subject) {
+        return subject.replaceAll("[\r\n]+", " ");
+    }
+
+    private static String plainHtml(String text) {
+        return EmailLayout.html(HtmlUtils.htmlEscape(text, "UTF-8").replace("\n", "<br>"), null, null);
+    }
+
+    /**
+     * Issue 1183: stores one row per address, in the caller's transaction, and sends nothing: {@link EmailRetryJob} does it. What undoes the fact
+     * undoes the notice, and a run cut in the middle repeats at most the message it was sending, never the batch. Ready text and the same rules of
+     * {@link #sendText}; {@code always} ignores the opt-out (RN-COM-13: a recess is an announcement that always arrives).
+     */
+    public void enqueue(UUID organizationId, Collection<String> to, EmailTemplate template, String subject, String plainBody, UUID announcementId, boolean always) {
+        if (to.isEmpty()) return;
+        inScope(organizationId, () -> jdbc.sql("insert into email_message (to_email, template, subject, body, status, next_attempt_at, created_at, organization_id, last_error, announcement_id) "
+                + "select x.address, :t, :s, case when x.skip is null and :on then :b end, case when x.skip is not null then 'SKIPPED' when :on then 'PENDING' else 'DISABLED' end, "
+                + ":now, :now, :org, x.skip, :ann from (select a.address, case "
+                + "when :optional and lower(a.address) in (select lower(c.email) from account_link l join account c on c.id = l.account_id "
+                + "where l.organization_id = :org and not l.announcement_email) then 'OPT_OUT' "
+                + "when lower(a.address) in (select lower(email) from student where organization_id = :org and email_problem_at is not null) "
+                + "or lower(a.address) in (select lower(c.email) from guardian g join account c on c.id = g.account_id "
+                + "where g.organization_id = :org and g.email_problem_at is not null) then 'EMAIL_PROBLEM' end as skip from unnest(:to) as a(address)) x")
+                .param("t", template.name()).param("s", oneLine(subject)).param("b", plainHtml(plainBody)).param("on", sender.isEnabled()).param("now", now())
+                .param("org", organizationId).param("ann", announcementId, java.sql.Types.OTHER)
+                .param("optional", !always && template.kind == EmailTemplate.Kind.ANNOUNCEMENT).param("to", to.toArray(String[]::new)).update());
+        refreshQueue();
     }
 
     private String skipReason(UUID org, String to, EmailTemplate template) {
@@ -120,64 +159,75 @@ public class EmailService {
     private UUID insert(UUID organizationId, String skip, String to, EmailTemplate template, String subject, String body) {
         boolean on = sender.isEnabled() && skip == null;
         OffsetDateTime now = now();
-        UUID id = jdbc.sql("insert into email_message (to_email, template, subject, body, status, next_attempt_at, created_at, organization_id, last_error) "
+        UUID id = inScope(organizationId, () -> jdbc.sql("insert into email_message (to_email, template, subject, body, status, next_attempt_at, created_at, organization_id, last_error) "
                 + "values (:to, :t, :s, :b, :st, :now, :now, :org, :err) returning id")
                 .param("to", to).param("t", template.name()).param("s", subject).param("b", on ? body : null)
                 .param("st", skip != null ? "SKIPPED" : on ? "PENDING" : "DISABLED").param("now", now)
-                .param("org", organizationId, java.sql.Types.OTHER).param("err", skip).query(UUID.class).single();
+                .param("org", organizationId, java.sql.Types.OTHER).param("err", skip).query(UUID.class).single());
         if (on) {
-            attempt(id);
+            attempt(id, organizationId);
         }
         return id;
     }
 
     /** One delivery try of a PENDING message; updates the row and counts the failure. Does nothing for any other status. */
     public void attempt(UUID id) {
-        var rows = jdbc.sql("select to_email, template, subject, body, attempts from email_message where id = :id and status = 'PENDING'")
-                .param("id", id).query().listOfRows();
+        attempt(id, organizationOf(id));
+    }
+
+    /** The sending stays out of the scope, so no connection is held while the provider answers (unless the caller already has a transaction). */
+    void attempt(UUID id, UUID organizationId) {
+        var rows = inScope(organizationId, () -> jdbc.sql("select to_email, template, subject, body, attempts from email_message where id = :id and status = 'PENDING'")
+                .param("id", id).query().listOfRows());
         if (rows.isEmpty()) {
             return;
         }
         var r = rows.get(0);
         EmailTemplate template = EmailTemplate.valueOf((String) r.get("template"));
         int attempts = (Integer) r.get("attempts") + 1;
-        String error = null;
+        String error;
         try {
-            if (sender.send((String) r.get("to_email"), (String) r.get("subject"), (String) r.get("body")) != SendResult.SENT) {
-                error = "NOT_SENT";
-            }
+            error = sender.send((String) r.get("to_email"), (String) r.get("subject"), (String) r.get("body")) == SendResult.SENT ? null : "NOT_SENT";
         } catch (RuntimeException e) {
             error = e.getClass().getSimpleName();
         }
         OffsetDateTime now = now();
         if (error == null) {
-            jdbc.sql("update email_message set status = 'SENT', attempts = :n, body = null, last_error = null, next_attempt_at = null, sent_at = :now where id = :id")
-                    .param("n", attempts).param("now", now).param("id", id).update();
+            inScope(organizationId, () -> jdbc.sql("update email_message set status = 'SENT', attempts = :n, body = null, last_error = null, next_attempt_at = null, sent_at = :now where id = :id")
+                    .param("n", attempts).param("now", now).param("id", id).update());
         } else {
             boolean last = attempts >= maxAttempts;
             metrics.emailFailure();
             LOG.warn("email failed id={} template={} attempt={}", id, template, attempts);
-            jdbc.sql("update email_message set status = :st, attempts = :n, last_error = :e, next_attempt_at = :next, "
+            String reason = error;
+            inScope(organizationId, () -> jdbc.sql("update email_message set status = :st, attempts = :n, last_error = :e, next_attempt_at = :next, "
                     + "body = case when :clear then null else body end where id = :id")
-                    .param("st", last ? "FAILED" : "PENDING").param("n", attempts).param("e", error)
+                    .param("st", last ? "FAILED" : "PENDING").param("n", attempts).param("e", reason)
                     .param("next", last ? null : now.plus(backoff.get(Math.min(attempts, backoff.size()) - 1)))
-                    .param("clear", last && template.secret).param("id", id).update();
+                    .param("clear", last && template.secret).param("id", id).update());
         }
         refreshQueue();
     }
 
     /** Manual resend (R4) of a final failure that still holds its text; templates with a code were cleared (D3). */
     public void requeue(UUID id) {
-        int rows = jdbc.sql("update email_message set status = 'PENDING', attempts = 0, next_attempt_at = :now "
+        UUID organizationId = organizationOf(id);
+        int rows = inScope(organizationId, () -> jdbc.sql("update email_message set status = 'PENDING', attempts = 0, next_attempt_at = :now "
                 + "where id = :id and status = 'FAILED' and body is not null")
-                .param("now", now()).param("id", id).update();
+                .param("now", now()).param("id", id).update());
         if (rows == 0) {
             throw new IllegalStateException("Message is not a final failure that still holds its text");
         }
-        attempt(id);
+        attempt(id, organizationId);
     }
 
+    /** The current status of an organization's message, in its own scope: whoever sent it after the commit has none. */
+    public String status(UUID organizationId, UUID id) {
+        return inScope(organizationId, () -> jdbc.sql("select status from email_message where id = :id").param("id", id).query(String.class).single());
+    }
+
+    /** Counts every organization's queue, whatever the scope of the caller. */
     void refreshQueue() {
-        metrics.emailQueue(jdbc.sql("select count(*) from email_message where status = 'PENDING'").query(Long.class).single());
+        metrics.emailQueue(jdbc.sql("select email_queue_pending()").query(Long.class).single());
     }
 }

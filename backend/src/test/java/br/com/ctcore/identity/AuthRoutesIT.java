@@ -30,6 +30,11 @@ class AuthRoutesIT extends AuthBase {
         return m.group(1);
     }
 
+    /** O Set-Cookie da sessão; o do XSRF-TOKEN vem na mesma resposta. */
+    static String sessionCookie(MvcResult r) {
+        return r.getResponse().getHeaders("Set-Cookie").stream().filter(c -> c.startsWith("SESSION=")).findFirst().orElseThrow();
+    }
+
     @Test
     @DisplayName("RN-ACE-04: CA2: não existe rota que crie conta; login com e-mail desconhecido não cria conta")
     void noRegistration() throws Exception {
@@ -50,7 +55,7 @@ class AuthRoutesIT extends AuthBase {
         link(stu, org, "STUDENT", "ACTIVE");
 
         MvcResult r = login("mgr@x.com", PASSWORD);
-        String header = r.getResponse().getHeader("Set-Cookie");
+        String header = sessionCookie(r);
         assertThat(header).startsWith("SESSION=").contains("HttpOnly", "Secure", "SameSite=Lax").doesNotContain("Max-Age", "Expires");
         assertThat(body(r).path("activeLinkId").asText()).isEqualTo(mgrLink.toString());
         Cookie cookie = r.getResponse().getCookie("SESSION");
@@ -81,7 +86,7 @@ class AuthRoutesIT extends AuthBase {
         Cookie out = sessionOf("mgr@x.com");
         MvcResult logout = post("/api/v1/auth/logout", null, out).andReturn();
         assertThat(logout.getResponse().getStatus()).isEqualTo(204);
-        assertThat(logout.getResponse().getHeader("Set-Cookie")).contains("SESSION=", "Max-Age=0");
+        assertThat(sessionCookie(logout)).contains("SESSION=", "Max-Age=0");
         assertThat(get("/api/v1/auth/session", out).andReturn().getResponse().getStatus()).isEqualTo(401);
         assertThat(count("select count(*) from audit_log where action like 'session%' or action like 'login%' or action like 'logout%'")).isZero();
     }
@@ -398,6 +403,21 @@ class AuthRoutesIT extends AuthBase {
         assertThat(again).isNotEqualTo(issued.code());
         assertThat(shape(get("/api/v1/auth/invitations/" + issued.code(), null).andReturn())).startsWith("410|INVITE_INVALID").contains("CANCELED");
         assertThat(get("/api/v1/auth/invitations/" + again, null).andReturn().getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RN-ACE-14, RN-CAD-03 (issue 1175): CA7: conta ativa sem senha recebe o link de senha, não o convite de outra academia, e entra com a senha nova")
+    void activeWithoutPasswordGetsTheResetLink() throws Exception {
+        UUID org = org();
+        invites.invite(new Inviter(account("coord@x.com"), Role.COORDINATOR, Set.of()), org, "nova@x.com", "Nova", Role.ADMINISTRATOR, Set.of(), null);
+        admin.update("update account set status = 'ACTIVE' where email = 'nova@x.com'"); // como a V135 deixa quem pagou o cadastro e não conseguia entrar
+        outbox.clear();
+        post("/api/v1/auth/password-reset", Map.of("email", "nova@x.com", "challengeToken", "t"), null);
+        assertThat(outbox.list()).hasSize(1);
+        assertThat(outbox.list().get(0).content()).contains("/redefinir-senha/").doesNotContain("/convite/");
+        String code = codeIn("redefinir-senha");
+        assertThat(post("/api/v1/auth/password-reset/" + code, Map.of("password", "Novasenha1"), null).andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(login("nova@x.com", "Novasenha1").getResponse().getStatus()).isEqualTo(200);
     }
 
     @Test

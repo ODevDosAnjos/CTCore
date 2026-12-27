@@ -1,5 +1,6 @@
 package br.com.ctcore.payable;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -81,7 +82,7 @@ public class PayableSummaries {
 
     private static YearMonth parse(String month) {
         try {
-            return YearMonth.parse(month);
+            return Dates.parseMonth(month);
         } catch (DateTimeParseException e) {
             throw PayableRules.rule("month", "use AAAA-MM");
         }

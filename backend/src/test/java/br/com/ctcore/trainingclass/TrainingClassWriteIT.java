@@ -172,6 +172,40 @@ class TrainingClassWriteIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("#1182 CA13 (RN-TUR-01): com aluno ativo ou bloqueado, na principal ou em outro horário, trocar a modalidade dá 409 em modalityId e nada muda; encerrado ou sem aluno, 200")
+    void modalityLockedByStudents() throws Exception {
+        var t = tenant();
+        var coordinator = who(t, Role.COORDINATOR);
+        UUID judo = modality(t, t.unitId(), "Judô", true, true), boxe = modality(t, t.unitId(), "Boxe", true, true);
+        record Case(String status, boolean primary, int expected) {}
+        int hour = 6;
+        for (var c : List.of(new Case("ACTIVE", true, 409), new Case("ACTIVE", false, 409), new Case("BLOCKED_OVERDUE", true, 409), new Case("BLOCKED_MANAGEMENT", false, 409),
+                new Case("ENDED", true, 200), new Case(null, true, 200))) {
+            var b = valid(t, c.toString());
+            b.put("schedule", List.of(slot(3, String.format("%02d:00", hour), String.format("%02d:30", hour++))));
+            UUID id = UUID.fromString(body(post(b, coordinator)).get("id").asText());
+            UUID head = UUID.fromString(b.get("headTeacherId").toString());
+            if (c.status() != null) {
+                UUID student = br.com.ctcore.billing.BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno Fictício " + hour, "1990-01-01");
+                UUID other = br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), br.com.ctcore.billing.BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Outro " + hour, "1990-01-01"), t.unitId(), "ENDED", 0, null).klass();
+                br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, t.unitId(), c.status(), judo, c.primary() ? id : other, c.primary() ? null : id, head);
+            }
+            adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id, level_id, degree) values (?, ?, ?, null, 0)", t.orgId(), head, boxe);
+            b.put("modalityId", boxe);
+            b.put("capacity", 7);
+            var r = put(id, b, coordinator);
+            assertThat(r.getStatus()).as(c + r.getContentAsString()).isEqualTo(c.expected());
+            boolean refused = c.expected() == 409;
+            if (refused) {
+                assertThat(body(r).get("code").asText()).isEqualTo("CONFLICT");
+                assertField(r, 409, "modalityId");
+            }
+            assertThat(adminJdbc().queryForObject("select modality_id || '|' || capacity from training_class where id = ?", String.class, id))
+                    .isEqualTo(refused ? judo + "|20" : boxe + "|7");
+        }
+    }
+
+    @Test
     @DisplayName("CA1, CA10, CA11: Coordenador cria com todos os campos; aparece na lista; auditoria sem o link; sem presença")
     void create() throws Exception {
         var t = tenant();

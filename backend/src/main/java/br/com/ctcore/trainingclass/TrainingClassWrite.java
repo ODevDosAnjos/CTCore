@@ -1,5 +1,6 @@
 package br.com.ctcore.trainingclass;
 
+import br.com.ctcore.agenda.FutureLessons;
 import br.com.ctcore.agenda.Holidays;
 import br.com.ctcore.agenda.LessonGenerator;
 import br.com.ctcore.api.error.ApiError;
@@ -9,6 +10,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.communication.ClassNotices;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -67,9 +69,14 @@ public class TrainingClassWrite {
     private final AuditService audit;
     private final LessonGenerator lessons;
     private final Clock clock;
+    private final FutureLessons future;
+    private final ClassNotices notices;
 
     public TrainingClassWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, TrainingClasses classes,
-            ClassScheduleChange scheduleChange, AuditService audit, LessonGenerator lessons, Clock clock) {
+            ClassScheduleChange scheduleChange, AuditService audit, LessonGenerator lessons, Clock clock, FutureLessons future,
+            ClassNotices notices) {
+        this.notices = notices;
+        this.future = future;
         this.lessons = lessons;
         this.clock = clock;
         this.jdbc = jdbc;
@@ -125,6 +132,7 @@ public class TrainingClassWrite {
         Clean c = clean(input);
         if (c.unitId() == null) throw new ApiValidationException("unitId", "obrigatório");
         return transactions.execute(() -> {
+            future.lock(who.organizationId()); // o titular pode estar saindo da unidade ou sendo inativado
             if (who.role() == Role.ADMINISTRATOR && (who.units() == null || !who.units().contains(c.unitId()))) {
                 throw new AccessDeniedException("Unit out of reach");
             }
@@ -157,11 +165,15 @@ public class TrainingClassWrite {
         classes.requireAccess(who);
         Clean c = clean(input);
         return transactions.execute(() -> {
-            TrainingClasses.Detail before = classes.get(who, id); // permissão, alcance e 404
-            UUID unit = before.unit().id();
+            future.lock(who.organizationId());
             jdbc.sql("select id from training_class where id = :id and organization_id = :org for update")
-                    .param("id", id).param("org", who.organizationId()).query(UUID.class).single();
+                    .param("id", id).param("org", who.organizationId()).query(UUID.class).optional();
+            TrainingClasses.Detail before = classes.get(who, id); // permissão, alcance e 404; depois da trava, para comparar com o que a edição anterior gravou
+            UUID unit = before.unit().id();
             if (before.status().equals("INACTIVE")) throw new ApiStatusException(ErrorCode.CONFLICT);
+            if (!before.modality().id().equals(c.modalityId()) && classes.hasStudents(id)) { // RN-TUR-01
+                throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("modalityId", "a turma tem alunos; a modalidade não muda")));
+            }
             checkReferences(who, c, unit);
             String name = generatedName(who, c);
             refuseTakenName(who, unit, name, id);
@@ -175,14 +187,18 @@ public class TrainingClassWrite {
                 throw nameTaken();
             }
             replaceChildren(who, id, c);
+            boolean newHead = !before.head().id().equals(c.headId());
+            int toNewHead = newHead ? future.headChanged(who.organizationId(), id, c.headId()) : 0; // antes de refazer o horário
             boolean changed = !before.schedule().equals(c.schedule());
-            boolean notify = changed && !Boolean.FALSE.equals(c.notifyClass());
+            boolean notify = (changed || newHead) && !Boolean.FALSE.equals(c.notifyClass());
             if (changed) scheduleChange.changed(id, before.schedule(), c.schedule(), actor(who), ip);
+            if (notify) notices.classChanged(who.organizationId(), id, changed, toNewHead > 0); // RN-AGE-02: depois das aulas refeitas, um e-mail só
             Set<UUID> oldAssistants = new LinkedHashSet<>(before.assistants().stream().map(TrainingClasses.Ref::id).toList());
             Map<String, Object> old = snapshot(before.name(), before.variation(), before.modality().id(), before.ageRange() == null ? null : before.ageRange().id(),
                     before.schedule(), before.capacity(), before.head().id(), oldAssistants);
             Map<String, Object> next = snapshot(name, c.variation(), c.modalityId(), c.ageRangeId(), c.schedule(), c.capacity(), c.headId(), c.assistants());
-            if (changed) next.put("notifyClass", notify);
+            if (changed || newHead) next.put("notifyClass", notify);
+            if (newHead) next.put("lessonsToNewHead", toNewHead);
             audit.record(new AuditEntry(actor(who), "class.updated", "training_class", id.toString(), unit, old, next, null, ip));
             return classes.get(who, id).withScheduleChanged(changed);
         });
@@ -204,8 +220,10 @@ public class TrainingClassWrite {
                 .param("head", newHeadId).param("id", classId).param("org", who.organizationId()).update();
         jdbc.sql("delete from training_class_assistant where organization_id = :org and class_id = :id and teacher_id = :t")
                 .param("org", who.organizationId()).param("id", classId).param("t", newHeadId).update();
+        int toNewHead = future.headChanged(who.organizationId(), classId, newHeadId);
+        notices.classChanged(who.organizationId(), classId, false, toNewHead > 0);
         audit.record(new AuditEntry(actor(who), "class.updated", "training_class", classId.toString(), row.unit(),
-                Map.of("headTeacherId", row.head().toString()), Map.of("headTeacherId", newHeadId.toString()), null, ip));
+                Map.of("headTeacherId", row.head().toString()), Map.of("headTeacherId", newHeadId.toString(), "lessonsToNewHead", toNewHead), null, ip));
     }
 
     /** D8: unidades ativas do alcance, com modalidades oferecidas e professores ativos de cada uma, e as faixas da organização. */

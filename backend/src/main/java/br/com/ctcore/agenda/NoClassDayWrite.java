@@ -40,8 +40,11 @@ public class NoClassDayWrite {
     private final NoClassDays days;
     private final AuditService audit;
     private final AnnouncementWrite announcements;
+    private final FutureLessons future;
 
-    public NoClassDayWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, NoClassDays days, AuditService audit, AnnouncementWrite announcements) {
+    public NoClassDayWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, NoClassDays days, AuditService audit, AnnouncementWrite announcements,
+            FutureLessons future) {
+        this.future = future;
         this.announcements = announcements;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -85,7 +88,10 @@ public class NoClassDayWrite {
         return transactions.execute(() -> {
             Plan p = days.plan(who, in, true, null);
             UUID org = who.organizationId();
-            for (UnitCtx u : p.units()) requireFree(org, u.id(), p.start(), p.end(), null);
+            for (UnitCtx u : p.units()) {
+                future.lockClasses(org, u.id(), null); // a mudança de horário em curso termina antes, para o recesso cancelar as aulas novas
+                requireFree(org, u.id(), p.start(), p.end(), null);
+            }
             String origin = who.role() == Role.COORDINATOR ? "COORDINATOR" : "UNIT"; // R9: feriado só o sistema cria (HolidayDays)
             List<Item> out = new ArrayList<>();
             UUID batch = UUID.randomUUID();
@@ -142,6 +148,7 @@ public class NoClassDayWrite {
         return transactions.execute(() -> {
             UUID org = who.organizationId();
             Stored s = editable(who, id);
+            future.lockClasses(org, s.unitId(), null);
             Plan p = days.plan(who, in, true, List.of(s.unitId()));
             UnitCtx u = p.units().get(0);
             requireFree(org, u.id(), p.start(), p.end(), id);
@@ -169,6 +176,7 @@ public class NoClassDayWrite {
         transactions.execute(() -> {
             UUID org = who.organizationId();
             Stored s = editable(who, id);
+            future.lockClasses(org, s.unitId(), null);
             UnitCtx u = days.unit(who, s.unitId());
             Item before = days.items(who, u, "and d.id = :id", Map.of("id", id), days.today(u)).get(0);
             int released = release(org, id);

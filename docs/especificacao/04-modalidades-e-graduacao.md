@@ -21,14 +21,14 @@ Modalidades vêm de um catálogo da plataforma. A organização ativa as que ofe
 
 - **RN-MOD-01.** Catálogo inicial: Jiu-Jitsu, Judô, Muay Thai, Boxe, Karatê, Wrestling, MMA, Taekwondo, Capoeira, Kickboxing, Luta Livre, Kung Fu, Krav Magá e Defesa pessoal.
 - **RN-MOD-02.** Só o Coordenador ativa e desativa modalidades para a organização. Cada unidade marca quais oferece: o Coordenador em qualquer unidade e o Administrador nas suas. Desativar na organização guarda as marcações das unidades, que voltam se a modalidade for reativada. O Administrador só consulta o catálogo da organização.
-- **RN-MOD-03.** Modalidade não ativa não aparece em turmas, planos, aula experimental, diretório nem portal. O aluno vê só as modalidades em que está matriculado.
+- **RN-MOD-03.** Modalidade não ativa não aparece em turmas, planos, aula experimental, diretório nem portal. O plano de modalidade desativada some da lista de Planos e volta como estava se ela for reativada (issue 1198). O aluno vê só as modalidades em que está matriculado.
 - **RN-MOD-04.** "Não achei minha modalidade" envia um pedido ao painel da plataforma. A equipe inclui a modalidade no catálogo para todos, pelo painel (RF-PNL-05).
 - **RN-MOD-05.** Variações ficam no campo "variação" da turma (Gi, No-Gi, Iniciante, Intermediário, Avançado, Competição, Feminino) e na faixa etária, e entram no nome gerado (RN-TUR-01). Não existe cadastro extra. (Alterado em 20/11/2026.)
 - **RN-MOD-06.** Desativar uma modalidade exige que não haja turma ativa nem aluno com ela ativa na organização; havendo, a desativação é recusada e a tela mostra o que impede, sem "desativar assim mesmo". Desmarcar a modalidade numa unidade exige o mesmo recorte: não pode haver turma ativa dessa modalidade naquela unidade; havendo, a recusa lista as turmas que impedem e o número de alunos de cada uma. A recusa da desativação na organização lista as turmas ativas por unidade, "turma (unidade)". Aluno só impede a desativação na organização.
 
 ### Faixas etárias
 
-- **RN-MOD-07.** Lista da organização com idade mínima e máxima (a máxima é opcional; idades de 0 a 120, nome de 2 a 40 caracteres, único sem acento e sem diferença de maiúsculas; faixas podem se sobrepor). Vêm três faixas padrão: Infantil (4 a 12), Juvenil (13 a 17) e Adulto (18 ou mais). Só o Coordenador cria, edita e apaga; o Administrador consulta. Apagar é livre até que turmas, aula experimental e diretório passem a usar a faixa. Usada em turmas, aula experimental e diretório. Fora da faixa, o sistema avisa e não impede.
+- **RN-MOD-07.** Lista da organização com idade mínima e máxima (a máxima é opcional; idades de 0 a 120, nome de 2 a 40 caracteres, único sem acento e sem diferença de maiúsculas; faixas podem se sobrepor). Vêm três faixas padrão: Infantil (4 a 12), Juvenil (13 a 17) e Adulto (18 ou mais). Só o Coordenador cria, edita e apaga; o Administrador consulta. Apagar é livre até que turmas, aula experimental e diretório passem a usar a faixa. Usada em turmas, aula experimental e diretório. Fora da faixa, a turma recusa o aluno (RN-MAT-23, decisão do dono de 20/11/2026); na graduação, só avisa (RN-GRA-07).
 
 ### Graduação
 

@@ -73,6 +73,14 @@ describe("Avisos do portal x OpenAPI (RF-POR-06, #93)", () => {
     expect((await send("POST", `/portal/announcements/${id}/open?studentId=${CHILD_TWO}`)).status).toBe(200);
   });
 
+  it("RN-COM-05 (issue 1188): o resumo e o texto aberto saem sem os sinais do formato", async () => {
+    await login("familia@exemplo.com");
+    const exam = (await list()).items.find((i: { title: string }) => i.title.startsWith("Exame de faixa"));
+    expect(exam.summary).toContain("faixa de Jiu-Jitsu será");
+    const opened = await (await send("POST", `/portal/announcements/${exam.id}/open`)).json();
+    expect(opened.body).toContain("faixa de Jiu-Jitsu será");
+  });
+
   it("marcar todos limpa as duas crianças sem virar leitura, zera o sino e repetir responde 0", async () => {
     await login("familia@exemplo.com");
     expect(await (await send("POST", "/portal/announcements/read-all")).json()).toEqual({ dismissed: 4 });

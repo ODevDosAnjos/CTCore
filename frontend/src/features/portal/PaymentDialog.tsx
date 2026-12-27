@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api";
 import { goToCheckout } from "@/lib/checkout";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { BoletoNotice } from "./BoletoNotice";
+import { PaymentReviewNotice } from "./PaymentReviewNotice";
 import { PixProofDialog } from "./PixProofDialog";
 import { startPayment, usePaymentOptions, type PaymentOptions } from "./usePortalPayment";
 import { ActionError } from "@/components/errors/ActionError";
@@ -42,6 +43,7 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
   const [gone, setGone] = useState(false);
   const data: PaymentOptions | undefined = state.status === "ready" && !gone ? state.data : undefined;
   const value = formatCurrency(data?.totalCents ?? 0);
+  const held = data?.charges.filter((c) => c.paymentUnderReview) ?? [];
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -101,6 +103,7 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
             <span className="text-sm text-muted-foreground">{t("portalPayment.total")}</span>
             <span className="font-heading text-4xl font-semibold">{value}</span>
           </div>
+          {held.length > 0 && <PaymentReviewNotice of={data.charges.length > 1 ? held.map((c) => c.referenceLabel).join(", ") : undefined} />}
           {data.pendingBoleto && <BoletoNotice boleto={data.pendingBoleto} text="boleto.payAgain" />}
           {failure && (
             <div role="alert" className="text-sm text-danger-foreground">

@@ -5,6 +5,7 @@ import { SystemGate } from "@/components/errors/SystemGate";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { AcceptPaymentPage } from "@/features/signup/AcceptPaymentPage";
 import { ConfirmEmailLinkPage } from "@/features/signup/ConfirmEmailLinkPage";
+import { ConfirmEmailStep } from "@/features/signup/ConfirmEmailStep";
 import { SignupPage } from "@/features/signup/SignupPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
@@ -241,6 +242,7 @@ export function App() {
       <Route path="/entrar" element={<LoginPage />} />
       <Route path="/cadastro" element={<SignupPage />} />
       <Route path="/cadastro/confirmar-email/:code" element={<ConfirmEmailLinkPage />} />
+      <Route path="/cadastro/email/:signupId" element={<ConfirmEmailStep />} />
       <Route path="/cadastro/aceite/:signupId" element={<AcceptPaymentPage />} />
       <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
       <Route path="/redefinir-senha/:code" element={<ResetPasswordPage />} />
@@ -274,10 +276,8 @@ export function App() {
             <Route path={P("account")} element={<AccountPage />} />
             <Route path={P("portalRequests")} element={portal("portalRequests", <PortalOwnRequestsPage />)} />
             <Route path={P("portalCard")} element={portal("portalCard", <PortalCardPage />)} />
-            <Route element={<RequireFullPortal />}>
-              <Route path={P("portalAgenda")} element={portal("portalAgenda", <PortalAgendaPage />)} />
-              <Route path={P("portalAnnouncements")} element={portal("portalAnnouncements", <PortalAnnouncementsPage />)} />
-            </Route>
+            <Route path={P("portalAgenda")} element={portal("portalAgenda", <RequireFullPortal><PortalAgendaPage /></RequireFullPortal>)} />
+            <Route path={P("portalAnnouncements")} element={portal("portalAnnouncements", <RequireFullPortal><PortalAnnouncementsPage /></RequireFullPortal>)} />
             <Route path={P("portalFinance")} element={portal("portalFinance", <PortalFinancePage />)} />
             <Route path={P("portalInfo")} element={<Moved to={routeById("portalInfo").redirect!} />} />
             <Route path="*" element={<Unknown />} />

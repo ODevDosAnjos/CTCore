@@ -22,7 +22,8 @@ import org.slf4j.LoggerFactory;
 /**
  * #671: na homologação, recria o banco quando os arquivos do seed mudam. Compara o SHA-256 dos {@code *.sql}
  * (sem {@code *-local.sql}) com o gravado em {@code ctcore_seed_state}; diferente ou ausente: apaga tudo, migra e aplica o seed.
- * Roda com o usuário de migração (dono das tabelas); o usuário da API não ganha privilégio novo. Nunca em produção.
+ * Roda com o usuário de migração (dono das tabelas). As permissões da API são as que as migrações deixam, como num banco novo.
+ * Nunca em produção: só apaga banco que se declara de homologação (#1195, infra/scripts/declarar-homologacao.sql).
  */
 public class HomologationSeed {
     private static final Logger log = LoggerFactory.getLogger(HomologationSeed.class);
@@ -35,7 +36,7 @@ public class HomologationSeed {
 
     /**
      * @param flyway      com {@code cleanDisabled=false}
-     * @param runtimeUser papel da API, para devolver os privilégios exatos que tinha (pode ser vazio)
+     * @param runtimeUser papel da API, que recebe as permissões padrão antes das migrações (pode ser vazio)
      * @param envVar      valor de CTCORE_ENV
      */
     public HomologationSeed(Flyway flyway, Path dir, String runtimeUser, String envVar) {
@@ -54,19 +55,19 @@ public class HomologationSeed {
             }
             exec(lock, "select pg_advisory_lock(" + LOCK_KEY + ")");
             try {
+                String stored = exists(lock, "public.ctcore_seed_state") ? scalar(lock, "select coalesce(max(hash), '') from ctcore_seed_state") : "";
+                requireDeclared(lock, stored); // depois da trava: outra instância no meio da recriação pareceria sem histórico
                 String hash = hash();
-                String stored = "true".equals(scalar(lock, "select (to_regclass('public.ctcore_seed_state') is not null)::text"))
-                        ? scalar(lock, "select coalesce(max(hash), '') from ctcore_seed_state") : "";
                 if (hash.equals(stored)) {
                     log.info("Seed de homologação já aplicado (hash igual); nada a fazer.");
                     flyway.migrate();
                     return;
                 }
                 log.warn("Seed de homologação mudou: apagando o banco, migrando e aplicando o seed.");
-                List<String[]> grants = grants(lock);
+                defaultPrivileges(lock);
                 flyway.clean();
                 flyway.migrate();
-                apply(ds, hash, grants);
+                apply(ds, hash);
             } finally {
                 exec(lock, "select pg_advisory_unlock(" + LOCK_KEY + ")");
             }
@@ -100,12 +101,11 @@ public class HomologationSeed {
         }
     }
 
-    private void apply(DataSource ds, String hash, List<String[]> grants) throws SQLException, IOException {
+    private void apply(DataSource ds, String hash) throws SQLException, IOException {
         List<Path> files = seedFiles();
         try (Connection c = ds.getConnection()) {
             c.setAutoCommit(false);
             try (Statement st = c.createStatement()) {
-                restoreGrants(st, grants);
                 st.execute("create table if not exists ctcore_seed_state (hash text not null, applied_at timestamptz not null default now())");
                 if (!runtimeUser.isEmpty()) st.execute("revoke all on ctcore_seed_state from " + ident(runtimeUser));
                 List<String> forced = new ArrayList<>();
@@ -130,26 +130,36 @@ public class HomologationSeed {
         }
     }
 
-    /** Privilégios que a API tinha por tabela antes do clean (ex.: sem DELETE em student); o clean os leva junto. */
-    private List<String[]> grants(Connection c) throws SQLException {
-        List<String[]> out = new ArrayList<>();
-        if (runtimeUser.isEmpty()) return out;
-        try (PreparedStatement ps = c.prepareStatement(
-                "select table_name, privilege_type from information_schema.role_table_grants where grantee = ? and table_schema = 'public'")) {
-            ps.setString(1, runtimeUser);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) out.add(new String[]{rs.getString(1), rs.getString(2)});
-            }
+    /**
+     * #1195: na dúvida, recusa. Vale a declaração no banco; sem ela, o histórico do próprio seed, que só existe em banco que ele já recriou.
+     * A API nunca cria a declaração: quem cuida do banco a cria.
+     */
+    private static void requireDeclared(Connection c, String storedHash) throws SQLException {
+        boolean declared;
+        if (exists(c, "ctcore_meta.environment")) {
+            declared = "homologacao".equals(scalar(c, "select coalesce(string_agg(name, ','), '') from ctcore_meta.environment"));
+        } else {
+            declared = !storedHash.isEmpty();
+            if (declared) log.warn("Banco reconhecido como homologação só pelo histórico do seed. Declare-o com infra/scripts/declarar-homologacao.sql.");
         }
-        return out;
+        if (!declared) {
+            throw new IllegalStateException("Seed de homologação recusado: o banco não se declara de homologação. Nada foi apagado nem aplicado. "
+                    + "Se os dados dele podem ser apagados, rode infra/scripts/declarar-homologacao.sql; se é o de produção, retire CTCORE_SEED.");
+        }
     }
 
-    private void restoreGrants(Statement st, List<String[]> grants) throws SQLException {
-        if (grants.isEmpty()) return;
-        st.execute("revoke all on all tables in schema public from " + ident(runtimeUser));
-        for (String[] g : grants) {
-            st.execute("grant " + g[1] + " on " + ident(g[0]) + " to " + ident(runtimeUser));
-        }
+    /**
+     * As migrações revogam de quem já tem permissão, tabela a tabela e coluna a coluna. Com as permissões padrão certas antes delas, o papel
+     * termina como num banco novo. Mesmas permissões de infra/scripts/prepare-runtime-db.sql.
+     */
+    private void defaultPrivileges(Connection c) throws SQLException {
+        if (runtimeUser.isEmpty()) return;
+        exec(c, "alter default privileges in schema public revoke all on tables from " + ident(runtimeUser));
+        exec(c, "alter default privileges in schema public grant select, insert, update, delete on tables to " + ident(runtimeUser));
+    }
+
+    private static boolean exists(Connection c, String table) throws SQLException {
+        return "true".equals(scalar(c, "select (to_regclass('" + table + "') is not null)::text"));
     }
 
     private static String ident(String name) {

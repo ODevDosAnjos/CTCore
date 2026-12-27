@@ -17,6 +17,8 @@ function Row({ n, onOpen, showUnit }: { n: AppNotification; onOpen: (n: AppNotif
     studentName: String(p.studentName ?? ""),
     personName: String(p.personName ?? ""),
     name: String(p.name ?? ""),
+    className: String(p.className ?? ""),
+    teacherName: String(p.teacherName ?? ""),
     phone: formatPhone(String(p.phone ?? "")),
     unitName: String(p.unitName ?? n.unitName ?? ""),
     amount: typeof p.amountCents === "number" ? formatCurrency(p.amountCents) : "",

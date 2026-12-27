@@ -72,6 +72,28 @@ class PaymentCasesRouteIT extends PaymentOnlineBase {
     }
 
     @Test
+    @DisplayName("#1173 CA3: devolvido em parte no provedor, o caso segue na lista com o que falta; devolvido o resto, sai, e fechar à mão é 409")
+    void partlyRefunded() throws Exception {
+        var t = connected();
+        AccountPrincipal admin = linked(t.orgId(), Role.ADMINISTRATOR, "payon-", t.unitId());
+        UUID c = charge(t, "Maria Souza", 10000, "OPEN");
+        var a = start(t, "PIX", c);
+        payAtCounter(c);
+        sim().approve(a.providerId());
+        confirmations.apply(t.orgId(), a.id());
+        UUID id = UUID.fromString(list(admin, "").get(0).get("id").asText());
+
+        sim().refund(a.providerId(), 3000, UUID.randomUUID().toString());
+        confirmations.apply(t.orgId(), a.id());
+        assertThat(list(admin, "")).singleElement().satisfies(i -> assertThat(i.get("amountCents").asLong()).isEqualTo(7000));
+
+        sim().refund(a.providerId(), 7000, UUID.randomUUID().toString());
+        confirmations.apply(t.orgId(), a.id());
+        assertThat(list(admin, "")).isEmpty();
+        assertThat(resolve(admin, id, "REFUNDED")).isEqualTo(409);
+    }
+
+    @Test
     @DisplayName("CA8: professor, aluno e responsável: 403; outra organização ou unidade fora do alcance: 404 e nada na lista")
     void isolation() throws Exception {
         var a = connected();

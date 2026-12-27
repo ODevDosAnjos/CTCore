@@ -36,7 +36,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     expect(within(screen.getByRole("group", { name: /^Grau em Jiu-Jitsu$/i })).getByText("3º grau")).toBeInTheDocument();
     expect(screen.getByText("AS")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Salvar$/i }).parentElement!.className).toContain("sticky");
-    expect(screen.getByText("12 de 300")).toBeInTheDocument();
+    expect(screen.queryByText("Apresentação")).toBeNull();
   });
 
   it("CA8: salvar envia o PUT, mostra o aviso e volta ao painel com a consulta da lista e o nome novo", async () => {
@@ -50,6 +50,18 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     expect(screen.getByTestId("where").textContent).toBe("/professores/t1?pagina=2&status=ACTIVE");
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Dados salvos.");
     expect(sent[0]).toMatchObject({ method: "PUT", body: { name: "Ana Maria", unitIds: ["u1"], modalities: [{ modalityId: "m1", levelId: "l2", degree: 3 }] } });
+  });
+
+  it.each(["Faixa preta.", null])("#1200 CA15: salvar devolve a apresentação gravada (%j), que a tela não mostra", async (bio) => {
+    const user = userEvent.setup();
+    setup({ path: EDIT });
+    state.current = detail({ bio });
+    const name = await screen.findByLabelText("Nome Completo *");
+    await user.clear(name);
+    await user.type(name, "Ana Maria");
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ method: "PUT", body: { name: "Ana Maria", bio } });
   });
 
   it("CA8: Cancelar volta ao painel sem chamar o PUT", async () => {
@@ -215,5 +227,128 @@ describe("TeacherEditPage, endereço (R3, issue 894)", () => {
     await screen.findByLabelText("Nome Completo *");
     expect(await screen.findByLabelText("Rua")).toHaveValue("Praça da Sé");
     expect(screen.queryByRole("button", { name: "Adicionar Endereço" })).toBeNull();
+  });
+});
+
+describe("TeacherEditPage, acesso, unidades e cadastro (issue 1184)", () => {
+  const editing = async (over: Parameters<typeof detail>[0], role?: string) => {
+    const user = userEvent.setup();
+    setup({ path: EDIT, role });
+    state.current = detail(over);
+    await screen.findByLabelText("Nome Completo *");
+    return user;
+  };
+  const klass = { id: "c1", name: "Judô Adulto", role: "HEAD" as const, modalityId: "m2", unitName: "Norte", schedule: [] };
+  const both = [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }];
+  const save = () => screen.getByRole("button", { name: /^Salvar$/i });
+
+  it("CA12: tirar a unidade com turma dele avisa quais são e trava o Salvar; marcar de novo libera", async () => {
+    const user = await editing({ units: both, classes: [klass, { ...klass, id: "c2", name: "Judô Kids", role: "ASSISTANT" }] });
+    await user.click(screen.getByRole("checkbox", { name: "Norte" }));
+    expect(screen.getByText("Ana não pode sair da unidade Norte")).toBeInTheDocument();
+    expect(screen.getByText("Titular: Judô Adulto")).toBeInTheDocument();
+    expect(screen.getByText("Auxiliar: Judô Kids")).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Norte" }));
+    expect(save()).toBeEnabled();
+  });
+
+  it("CA12: o 409 do servidor lista as turmas no bloco Unidades e a tela continua aberta", async () => {
+    const user = await editing({ units: both });
+    server.use(http.put("/api/v1/teachers/t1", () => HttpResponse.json({ code: "TEACHER_UNIT_IN_USE", message: "x", fields: [{ field: "class", message: "Judô Adulto · Norte" }] }, { status: 409 })));
+    await user.click(screen.getByRole("checkbox", { name: "Norte" }));
+    await user.click(save());
+    const block = screen.getByRole("region", { name: "Unidades" });
+    expect(await within(block).findByText("Judô Adulto · Norte")).toBeInTheDocument();
+    expect(within(block).getByText(/titular ou auxiliar destas turmas/)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Modalidades e Graduação" })).queryByText("Judô Adulto · Norte")).toBeNull();
+  });
+
+  it("CA14: tirar a unidade em que ele faz gestão avisa que ela continua", async () => {
+    const user = await editing({ units: both, management: { canChange: true, units: [{ unitId: "u2", name: "Norte", enabled: true, invitePending: false }] } });
+    expect(screen.queryByText(/continua ligada/)).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Norte" }));
+    expect(screen.getByText("A gestão de Norte continua ligada. Para tirar, use Pessoas › Administradores.")).toBeInTheDocument();
+    expect(save()).toBeEnabled();
+  });
+
+  it("CA16: a modalidade desativada na academia aparece como mantida", async () => {
+    await editing({ classes: [{ ...klass, modalityId: "m9", unitName: "Centro" }], modalities: [...detail().modalities, { id: "m9", name: "Capoeira", levelId: null, level: null, degree: null, levelColor: null, levelSecondaryColor: null }] });
+    expect(screen.getByText("Desativada na academia, continua no cadastro: Capoeira.")).toBeInTheDocument();
+    expect(save()).toBeEnabled(); // a turma dela não trava o Salvar
+  });
+
+  it("CA17: o repetido (409) aparece no campo", async () => {
+    const user = await editing({});
+    server.use(http.put("/api/v1/teachers/t1", () => HttpResponse.json({ code: "CONFLICT", message: "x", fields: [{ field: "email", message: "Este e-mail já é de Bia." }, { field: "cpf", message: "Este CPF já é de Bia." }] }, { status: 409 })));
+    await user.click(save());
+    expect(await screen.findByText("Este e-mail já é de Bia.")).toBeInTheDocument();
+    expect(screen.getByText("Este CPF já é de Bia.")).toBeInTheDocument();
+  });
+
+  it("CA20: com o convite pendente, trocar o e-mail avisa que o anterior deixa de valer", async () => {
+    const user = await editing({ access: "PENDING" });
+    const field = screen.getByLabelText("E-mail *");
+    await user.clear(field);
+    await user.type(field, "ANA@alfa.test");
+    expect(screen.queryByText(/convite anterior deixa de valer/)).toBeNull();
+    await user.clear(field);
+    await user.type(field, "outra@alfa.test");
+    expect(screen.getByText("O convite anterior deixa de valer. Depois de salvar, dê o acesso de novo.")).toBeInTheDocument();
+  });
+
+  it("CA21: e-mail e CPF só de leitura quando ele também dá aula fora do alcance, e o resto salva mesmo sem e-mail", async () => {
+    const user = await editing({ canChangeIdentity: false, email: null }, "ADMINISTRATOR");
+    expect(screen.getByLabelText("E-mail *")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("CPF (Opcional)")).toHaveAttribute("readonly");
+    expect(screen.getByText("Este professor também dá aula em outra unidade. Peça ao Coordenador para mudar o e-mail ou o CPF.")).toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ method: "PUT", body: { email: null, cpf: null } });
+  });
+
+  it("#1185 CA11 (RN-PRO-05): tirar de todas as minhas unidades avisa antes, salva sem foto nem convite e volta à lista com confirmação", async () => {
+    const user = await editing({ canChangeIdentity: false, access: "ENDED" }, "ADMINISTRATOR");
+    server.use(
+      http.put("/api/v1/teachers/t1", async ({ request }) => {
+        sent.push({ method: "PUT", url: "/teachers/t1", body: await request.json() });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    expect(screen.queryByText(/deixa de ver este cadastro/)).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Centro" }));
+    expect(screen.getByText("Ao salvar, Ana sai das suas unidades e você deixa de ver este cadastro. As turmas dele nas outras unidades não mudam. Só o Coordenador pode trazê-lo de volta.")).toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/professores"));
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Ana Souza saiu das suas unidades.");
+    expect(sent).toEqual([expect.objectContaining({ method: "PUT", body: expect.objectContaining({ unitIds: [] }) })]);
+  });
+
+  it("#1185 CA11: quem alcança todas as unidades continua obrigado a escolher uma", async () => {
+    const user = await editing({});
+    await user.click(screen.getByRole("checkbox", { name: "Centro" }));
+    expect(screen.queryByText(/deixa de ver este cadastro/)).toBeNull();
+    await user.click(save());
+    expect(sent).toEqual([]);
+    expect(within(screen.getByRole("region", { name: "Unidades" })).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
+  });
+
+  it("#1185 CA9: com turma ativa na unidade, o aviso é o das turmas e o Salvar trava", async () => {
+    const user = await editing({ canChangeIdentity: false, classes: [{ ...klass, unitName: "Centro" }] }, "ADMINISTRATOR");
+    await user.click(screen.getByRole("checkbox", { name: "Centro" }));
+    expect(screen.getByText("Ana não pode sair da unidade Centro")).toBeInTheDocument();
+    expect(screen.queryByText(/deixa de ver este cadastro/)).toBeNull();
+    expect(save()).toBeDisabled();
+  });
+
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("CA24: os avisos a 360 px não têm violações no axe no tema %s", async (_n, dark) => {
+    setDevicePrefersDark(dark);
+    window.innerWidth = 360;
+    const user = await editing({ units: both, classes: [klass], canChangeIdentity: false, management: { canChange: true, units: [{ unitId: "u2", name: "Norte", enabled: true, invitePending: false }] } });
+    await user.click(screen.getByRole("checkbox", { name: "Norte" }));
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 });

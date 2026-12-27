@@ -261,7 +261,10 @@ describe("GraduationDialog", () => {
     await user.click(rowButton(dialog, "Novo Nível"));
     expect(within(dialog).queryByLabelText("Nome do nível 1")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
-    expect(within(dialog).getByLabelText("Nome do nível 1")).toHaveAccessibleDescription("Informe o nome com 1 a 40 caracteres.");
+    expect(within(dialog).getByLabelText("Nome do nível 1")).toHaveAccessibleDescription("Informe o nome com 2 a 40 caracteres.");
+    await user.type(within(dialog).getByLabelText("Nome do nível 1"), "B");
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
+    expect(within(dialog).getByLabelText("Nome do nível 1")).toHaveAccessibleDescription("Informe o nome com 2 a 40 caracteres.");
     expect(puts).toEqual([]);
   });
 
@@ -272,7 +275,7 @@ describe("GraduationDialog", () => {
     const { user, dialog } = await open();
     await ready(dialog);
     await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
-    expect(await within(dialog).findByLabelText("Nome do nível 3")).toHaveAccessibleDescription("nome repetido");
+    expect(await within(dialog).findByLabelText("Nome do nível 3")).toHaveAccessibleDescription("Nome repetido.");
   });
 
   it("issue 633 CA12: arrastar Roxa sobre Azul muda a ordem, a sequência e o PUT; pelo teclado, 'Descer nível 2' leva Azul para depois de Roxa", async () => {

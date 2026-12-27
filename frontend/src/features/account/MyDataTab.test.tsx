@@ -108,6 +108,13 @@ describe("MyDataTab (RF-POR-07)", () => {
     }
   });
 
+  it("#1185 (RN-PRO-05): turma com o titular inativo aparece com Professor a Definir", async () => {
+    const [training] = info().trainings;
+    serve(info({ trainings: [{ ...training, mainClass: { ...training.mainClass, teacherName: null } }] }));
+    setup();
+    expect(await screen.findByText(/Jiu-Jitsu Adulto · .* · Professor a Definir/)).toBeInTheDocument();
+  });
+
   it("dados: mostra o CPF mascarado, o telefone e o endereço; sem CPF completo", async () => {
     serve(info());
     setup();

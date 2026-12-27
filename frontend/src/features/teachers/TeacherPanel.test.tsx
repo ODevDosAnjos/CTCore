@@ -45,6 +45,7 @@ const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   directoryConsent: true,
   remuneration: null,
   consentDeclaredByManagement: true,
+  canChangeIdentity: true,
   status: "ACTIVE",
   modalities: [{ id: "m1", name: "Jiu-Jitsu", levelId: "l1", level: "Roxa", degree: 2, levelColor: "#7E22CE", levelSecondaryColor: null }],
   units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }],
@@ -107,12 +108,12 @@ const ready = () => screen.findByRole("heading", { name: "Ana Souza", level: 1 }
 const TURMAS = "/professores/t1?aba=turmas";
 
 describe("TeacherPanel (RF-PRO-02)", () => {
-  it("CA9: mostra cabeçalho, apresentação, contato, graduação, unidades, vazios de turmas e aulas e a situação do acesso", async () => {
+  it("CA9: mostra cabeçalho, contato, graduação, unidades, vazios de turmas e aulas e a situação do acesso", async () => {
     setup();
     await ready();
     expect(screen.queryByText(/Diretório/)).toBeNull();
     expect(screen.getByText("Ativo")).toBeInTheDocument();
-    expect(screen.getByText("Faixa preta.")).toBeInTheDocument();
+    expect(screen.queryByText("Faixa preta.")).toBeNull(); // #1200 CA15: a apresentação saiu da ficha
     expect(screen.getByText("ana@alfa.test")).toBeInTheDocument();
     expect(screen.getByText("(11) 91234-5678")).toBeInTheDocument();
     expect(screen.getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
@@ -130,7 +131,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(screen.getByTestId("where").textContent).toBe("/professores/t1?aba=turmas");
     expect(screen.getByText("Nenhuma turma ainda.")).toBeInTheDocument();
     expect(screen.getByText("Nenhuma aula agendada.")).toBeInTheDocument();
-    expect(screen.queryByText("Faixa preta.")).toBeNull();
+    expect(screen.queryByText("Contato")).toBeNull();
   });
 
   it("CA3 (issue 801): abrir com ?aba=turmas mostra Turmas e aulas; ?aba=xyz mostra o Resumo", async () => {
@@ -141,7 +142,6 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     setup(undefined, "COORDINATOR", "/professores/t1?aba=xyz");
     await ready();
     expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
-    expect(screen.getByText("Faixa preta.")).toBeInTheDocument();
   });
 
   it("CA1 (issue 801): é tela em /professores/:id, sem gaveta, com a trilha e o link da lista com a consulta", async () => {
@@ -312,6 +312,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
   });
 });
 
+const FREE = { blockedBy: null, managementUnits: [], managementName: null, unitsWithoutAdministrator: [], coordinator: false };
 describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
   let preview: () => Response | Promise<Response>;
   let deactivated: number;
@@ -321,7 +322,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
   const open = async (user: ReturnType<typeof userEvent.setup>, teacher = detail()) => {
     current = teacher;
     deactivated = 0;
-    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: true });
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: true, ...FREE });
     setup(() => HttpResponse.json(current));
     server.use(
       http.get("/api/v1/teachers/t1/deactivation", () => preview()),
@@ -343,7 +344,8 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     const dialog = await open(user);
     await loaded(dialog);
     expect(within(dialog).queryByText(/ficam? sem titular/)).toBeNull();
-    expect(within(dialog).getByText(/O acesso dele é desligado agora/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/O acesso dele como professor é desligado agora/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Se ele também é aluno ou responsável, esse acesso continua/)).toBeInTheDocument();
     await pickReason(user, within(dialog), "RESIGNED");
     await user.click(within(dialog).getByRole("button", { name: "Inativar professor" }));
     expect(await screen.findByText("Professor inativado.")).toBeInTheDocument();
@@ -366,6 +368,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
         ],
         assistantClasses: [{ id: "c3", name: "Jiu-Jitsu Adulto", role: "ASSISTANT", unitName: "Norte" }],
         canDeactivate: true,
+        ...FREE,
       });
     await pick(user, "Inativar");
     const again = await screen.findByRole("dialog");
@@ -373,7 +376,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     for (const h of ["Turma", "Papel", "Novo Titular"]) expect(within(again).getByRole("columnheader", { name: h })).toBeInTheDocument();
     expect(within(again).getByText("Jiu-Jitsu Noite (Centro)")).toBeInTheDocument();
     expect(within(again).getByText("sai da turma")).toBeInTheDocument();
-    expect(within(again).getByText(/O acesso dele é desligado agora/)).toBeInTheDocument();
+    expect(within(again).getByText(/O acesso dele como professor é desligado agora/)).toBeInTheDocument();
     // sem motivo o botão não chama a API; com motivo e um novo titular a chamada leva reason e replacements só das turmas escolhidas
     await user.click(within(again).getByRole("button", { name: "Inativar professor" }));
     expect(deactivated).toBe(0);
@@ -387,13 +390,45 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
   it("CA9: Administrador fora do alcance vê o aviso e não confirma", async () => {
     const user = userEvent.setup();
     const dialog = await open(user);
-    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false });
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false, ...FREE, blockedBy: "OUT_OF_REACH" });
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await pick(user, "Inativar");
     const again = await screen.findByRole("dialog");
     expect(await within(again).findByText(/Só o Coordenador inativa este professor/)).toBeInTheDocument();
     expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeDisabled();
     expect(deactivated).toBe(0);
+  });
+
+  const CENTRO = { id: "u1", name: "Centro" }, NORTE = { id: "u2", name: "Norte" };
+  it.each([
+    ["CA1: a gestão que acaba, por unidade, sem devolução", { managementUnits: [CENTRO, NORTE] }, /Ele também deixa de administrar: Centro e Norte\. Não há devolução/, true],
+    ["CA7: achado só pelo e-mail, de quem é o acesso", { managementUnits: [CENTRO], managementName: "Caio Lima" }, /de Caio Lima, que tem o mesmo e-mail deste professor, também acaba em: Centro\. Confira se é a mesma pessoa/, true],
+    ["CA4: o Coordenador continua", { coordinator: true }, /Ele continua Coordenador da academia\./, true],
+    ["CA3: o único Administrador", { blockedBy: "LAST_ADMINISTRATOR", managementUnits: [NORTE], unitsWithoutAdministrator: [NORTE] }, /Norte ficaria sem Administrador\. Indique outro em Pessoas › Administradores/, false],
+    ["CA6: quem também faz gestão", { blockedBy: "MANAGEMENT" }, /também faz gestão\. Só o Coordenador/, false],
+    ["quem dá aula fora do alcance", { blockedBy: "OUT_OF_REACH" }, /porque ele também dá aula em outra unidade/, false],
+    ["já inativo", { blockedBy: "INACTIVE" }, /Este professor já está inativo\./, false],
+  ])("issue 1184, %s", async (_n, extra, text, allowed) => {
+    const user = userEvent.setup();
+    const dialog = await open(user);
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: allowed, ...FREE, ...extra });
+    await pick(user, "Inativar");
+    const again = await screen.findByRole("dialog");
+    expect(await within(again).findByText(text)).toBeInTheDocument();
+    await pickReason(user, within(again), "RESIGNED");
+    if (allowed) expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeEnabled();
+    else expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeDisabled();
+  });
+
+  it("issue 1184: o 409 do único Administrador, que surgiu depois da prévia, aparece na janela", async () => {
+    const user = userEvent.setup();
+    const dialog = await open(user);
+    await loaded(dialog);
+    server.use(http.post("/api/v1/teachers/t1/deactivate", () => HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", message: "x", fields: [] }, { status: 409 })));
+    await pickReason(user, within(dialog), "RESIGNED");
+    await user.click(within(dialog).getByRole("button", { name: "Inativar professor" }));
+    expect(await within(dialog).findByText(/ficaria sem Administrador\. Indique outro/)).toBeInTheDocument();
   });
 
   it("CA9: erro da pré-visualização mostra Tentar de novo; 409 e 403 do servidor aparecem na janela", async () => {
@@ -405,7 +440,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await pick(user, "Inativar");
     const failed = await screen.findByRole("dialog");
     expect(await within(failed).findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
-    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: true });
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: true, ...FREE });
     await user.click(within(failed).getByRole("button", { name: "Tentar de Novo" }));
     await loaded(failed);
     server.use(http.post("/api/v1/teachers/t1/deactivate", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
@@ -427,6 +462,11 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     const dialog = await open(user, detail({ access: "ACTIVE" }));
     await loaded(dialog);
     expect(await axeViolations(document.body)).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false, ...FREE, blockedBy: "LAST_ADMINISTRATOR", managementUnits: [CENTRO], unitsWithoutAdministrator: [CENTRO] });
+    await pick(user, "Inativar");
+    await within(await screen.findByRole("dialog")).findByText(/ficaria sem Administrador/);
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 });
 
@@ -442,10 +482,11 @@ describe("893: ficha do professor no modelo de Ficha", () => {
     expect(await screen.findByText("Ainda sem alterações")).toBeInTheDocument();
   });
 
-  it("CA7: o Resumo é todo em cartões com título h2 (Graduação por Modalidade, Apresentação, Contato)", async () => {
+  it("CA7: o Resumo é todo em cartões com título h2 (Graduação por Modalidade, Contato)", async () => {
     setup();
     await ready();
-    for (const name of ["Graduação por Modalidade", "Apresentação", "Contato"]) expect(await screen.findByRole("heading", { level: 2, name })).toBeInTheDocument();
+    for (const name of ["Graduação por Modalidade", "Contato"]) expect(await screen.findByRole("heading", { level: 2, name })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Apresentação" })).toBeNull();
   });
 });
 

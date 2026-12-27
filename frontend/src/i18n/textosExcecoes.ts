@@ -41,3 +41,12 @@ export const textosExcecoes: Record<string, string> = {
 
 // Chaves que ainda violam a régua e que a etapa seguinte do item #664 corrige. Termina vazia.
 export const textosPendentes: Record<string, string> = {};
+
+// #1200: o código só usa a chave com mais de um item e tem outra para o singular.
+const SO_PLURAL = "usada só com mais de um; o singular é outra chave";
+export const pluraisExcecoes: Record<string, string> = {
+  "ageRanges.usedIn.many": SO_PLURAL,
+  "unitModalities.studentMany": SO_PLURAL,
+  "portalTerm.introMany": SO_PLURAL,
+  "agenda.edit.saveFollowing": SO_PLURAL,
+};

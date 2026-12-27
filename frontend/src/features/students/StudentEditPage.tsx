@@ -165,6 +165,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
   // Depois dos dados salvos: envia ou remove a foto. Falha mantém os dados e deixa tentar de novo.
   async function finish(current: StudentDetail) {
     let latest = current;
+    setPhotoFailed(false);
     try {
       if (photo) latest = await uploadStudentPhoto(current.id, photo);
       else if (removePhoto && current.photoUrl) latest = await removeStudentPhoto(current.id);
@@ -177,6 +178,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
   }
 
   async function submit(confirmDuplicate = false) {
+    setFailure(null);
     if (!saved) {
       setErrors({});
       setExisting(undefined);
@@ -195,6 +197,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
       const ref = e instanceof ApiError && e.fields.length >= 2 ? { id: e.fields[0].message, name: e.fields[1].message, photoUrl: e.fields[2]?.message || null } : null;
       if (e instanceof ApiError && ref && (e.code === "STUDENT_CPF_EXISTS" || e.code === "STUDENT_POSSIBLE_DUPLICATE")) {
         setExisting({ kind: e.code === "STUDENT_CPF_EXISTS" ? "cpf" : "name", ref });
+        if (e.code === "STUDENT_CPF_EXISTS") next.cpf = t("students.edit.cpfExists", { name: ref.name });
       } else if (e instanceof ApiError && e.status === 403) next.form = t("states.forbiddenText");
       else if (e instanceof ApiError && e.fields.length) {
         for (const f of e.fields) next[(FIELDS as readonly string[]).includes(f.field) ? (f.field as Field) : "form"] = f.message;
@@ -280,23 +283,18 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
               }} error={errors.birthDate} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <CpfField
-                required
-                label={t(`${k}cpf`)}
-                initial={cpf}
-                onChange={(v) => {
-                  setCpf(v);
-                  if (v.length === 11) form.touch("cpf");
-                }}
-                autoComplete="off"
-              />
-              {errors.cpf && <p className="text-sm text-danger-foreground">{errors.cpf}</p>}
-            </div>
-            <div>
-              <PhoneField required label={t(`${k}phone`)} initial={phone} onChange={setPhone} autoComplete="off" />
-              {errors.phone && <p className="text-sm text-danger-foreground">{errors.phone}</p>}
-            </div>
+            <CpfField
+              required
+              label={t(`${k}cpf`)}
+              initial={cpf}
+              error={errors.cpf}
+              onChange={(v) => {
+                setCpf(v);
+                if (v.length === 11) form.touch("cpf");
+              }}
+              autoComplete="off"
+            />
+            <PhoneField required label={t(`${k}phone`)} initial={phone} error={errors.phone} onChange={setPhone} autoComplete="off" />
             <Text required label={t(`${k}email`)} type="email" value={email} onChange={setEmail} error={errors.email} autoComplete="off" onBlur={() => form.touch("email")} />
           </div>
           </FormCard>
@@ -338,10 +336,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Text label={t(`${k}emergencyName`)} value={emergencyName} onChange={setEmergencyName} error={errors.emergencyName} autoComplete="off" />
               <Text label={t(`${k}emergencyRelationship`)} value={emergencyRelationship} onChange={setEmergencyRelationship} error={errors.emergencyRelationship} autoComplete="off" />
-              <div>
-                <PhoneField label={t(`${k}emergencyPhone`)} initial={emergencyPhone} onChange={setEmergencyPhone} autoComplete="off" />
-                {errors.emergencyPhone && <p className="text-sm text-danger-foreground">{errors.emergencyPhone}</p>}
-              </div>
+              <PhoneField label={t(`${k}emergencyPhone`)} initial={emergencyPhone} error={errors.emergencyPhone} onChange={setEmergencyPhone} autoComplete="off" />
             </div>
           </fieldset>
           <p className="text-sm text-muted-foreground">{t(`${k}healthNote`)}</p>

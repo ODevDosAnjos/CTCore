@@ -64,7 +64,8 @@ class ReceiptEmailIT extends OrganizationBase {
         adminJdbc().update("update student set email = ? where id = ?", "pay-aluno@example.com", adult);
         var paid = pay(admin, chargeOf(t, adult), "{\"method\":\"CASH\",\"sendReceipt\":true,\"paidAt\":\"2026-01-05T13:30:00Z\"}");
         assertThat(paid.get("receiptEmail").asText()).isEqualTo("SENT");
-        var row = adminJdbc().queryForMap("select to_email, subject from email_message where template = 'PAYMENT_CONFIRMED'");
+        var row = adminJdbc().queryForMap("select to_email, subject, organization_id, status from email_message where template = 'PAYMENT_CONFIRMED'");
+        assertThat(row).containsEntry("organization_id", t.orgId()).containsEntry("status", "SENT"); // #1196 CA5: sai depois do commit, sem contexto
         assertThat(row.get("to_email")).isEqualTo("pay-aluno@example.com");
         assertThat(row.get("subject")).isEqualTo("Pagamento confirmado");
         // Issue 102 (CA5, D3): o modelo do balcão é o mesmo do online, com valor, meio, data e hora no fuso da unidade, referência e número, sem taxa.

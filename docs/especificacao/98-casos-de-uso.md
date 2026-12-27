@@ -11,7 +11,7 @@ Os fluxos que atravessam vários módulos. Cada um é também um teste de ponta 
 3. Se for Coordenador, configura as duas etapas e guarda os códigos de reserva (RN-ACE-17, RN-ACE-18).
 4. Entra direto na sua área. Aluno ou responsável aceita o termo de matrícula antes de qualquer tela (RN-MAT-11).
 
-**Variações:** convite vencido, usado ou cancelado: a tela explica e orienta pedir outro. E-mail que já tem conta: aceita com a senha atual e ganha só o novo vínculo (RN-ACE-07).
+**Variações:** convite vencido, usado ou cancelado: a tela explica e orienta pedir outro. E-mail que já tem conta: aceita com a senha atual e ganha só o novo vínculo (RN-ACE-07); com as duas etapas ligadas, entra depois do código (RN-ACE-17).
 
 ## UC-02 · Login com vários vínculos
 
@@ -30,11 +30,11 @@ Os fluxos que atravessam vários módulos. Cada um é também um teste de ponta 
 1. "Nova matrícula". Busca pelo CPF; não existe na organização.
 2. Preenche os dados obrigatórios (RN-ALU-01).
 3. Escolhe modalidade, turma principal, outros horários, plano, benefício e graduação de origem.
-4. Escolhe o dia de vencimento; confere a taxa de matrícula (se a unidade cobra) e a data sugerida da segunda cobrança.
+4. Confere a taxa de matrícula (se a unidade cobra) e a data da segunda cobrança. O dia de vencimento é o da unidade (RN-MAT-03).
 5. Confere o resumo e conclui. O aluno fica Ativo, nasce a primeira cobrança (mês cheio, mais a taxa se a unidade cobra) e o convite do portal sai (RN-MAT-04, RN-MAT-05, RN-MAT-08).
 6. Registra o pagamento no balcão ou deixa o aluno pagar pelo portal.
 
-**Variações:** CPF já existe na organização: confirma nome e foto e só acrescenta a modalidade (RN-ALU-06). Turma acima da capacidade ou idade fora da faixa: aviso sem bloqueio.
+**Variações:** CPF já existe na organização: confirma nome e foto e só acrescenta a modalidade (RN-ALU-06). Turma acima da capacidade: aviso sem bloqueio. Idade fora da faixa: não entra na turma (RN-MAT-23).
 
 ## UC-04 · Matricular uma criança com o responsável
 
@@ -84,8 +84,8 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 1. Na agenda, abre a aula e escolhe "Cancelar aula".
 2. Escolhe o motivo e decide sobre as aulas experimentais marcadas (RN-AGE-06).
-3. Revisa o comunicado pronto e os canais. Confirma.
-4. A aula fica "Cancelada" na agenda e no portal; o comunicado sai.
+3. Confirma. Não há canal a escolher: a janela diz que os alunos e os responsáveis recebem um e-mail.
+4. A aula fica "Cancelada" na agenda e no portal, e o e-mail de aula cancelada sai sozinho (RN-AGE-05).
 
 ## UC-11 · Registrar graduações depois de um exame
 
@@ -100,21 +100,21 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 ## UC-12 · Gerar e conferir as mensalidades
 
 1. A geração automática cria, no dia 1º de cada mês, as mensalidades daquele mês, com vencimento no dia da unidade (RN-COB-01, RN-COB-02).
-2. O Administrador vê a linha "Previsto para o dia 1º" no Início e, se precisar, ajusta o benefício ou cancela a cobrança já gerada.
+2. O Coordenador vê a linha "Previsto para o dia 1º" no Início (RF-INI-01) e, se precisar, ele ou o Administrador ajusta o benefício ou cancela a cobrança já gerada.
 3. Os alunos recebem o e-mail "cobrança gerada".
 
 ## UC-13 · Mercado Pago desconecta
 
-1. O token expira. A unidade fica "Desconectada".
+1. O token expira. A conta da organização fica "Desconectada", e com ela as unidades que a usam (RN-PAG-01).
 2. Coordenador e Administrador recebem e-mail urgente; a gestão mostra a faixa vermelha com "Reconectar".
 3. O portal mostra só a chave Pix; ninguém é bloqueado por atraso nessa unidade (RN-PAG-17, RN-PAG-18).
-4. O Administrador reconecta e tudo volta ao normal.
+4. O Coordenador reconecta (RN-PAG-02) e tudo volta ao normal.
 
 ## UC-14 · Assinatura atrasa
 
 1. A fatura vence sem pagamento: aviso na gestão e por e-mail ao Coordenador; Administradores veem a faixa.
 2. Do 8º dia: somente leitura. Do 31º: suspensa.
-3. O Coordenador paga. O acesso volta na hora (RN-ASS-08).
+3. O Coordenador paga. O acesso volta na hora (RN-ASS-08); se estava suspensa, o ciclo recomeça nesse dia (RN-ASS-26).
 
 ## UC-15 · Pessoa encontra uma academia no diretório
 
@@ -133,6 +133,6 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 ## UC-17 · Organização nova se cadastra
 
-1. Preenche o cadastro, confirma telefone e e-mail, aceita os termos e paga a primeira fatura.
+1. Preenche o cadastro, confirma o e-mail (o telefone, só com a conexão real de SMS, #177), aceita os termos e paga a primeira fatura.
 2. Configura as duas etapas e passa pelo assistente, pulando o que quiser.
 3. O que faltou fica nos "Primeiros passos"; os e-mails dos dias 2 e 5 lembram dos passos pendentes.

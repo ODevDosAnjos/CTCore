@@ -65,9 +65,8 @@ public class FirstCharges {
             if (value.amountCents() > 0) {
                 out.add(insert(who, studentId, u, payer, "MONTHLY", rowId, null, value, firstRef, null, ip));
             }
-            // RN-MAT-22: a segunda cobrança é a mensalidade do mês calculado na conclusão; no mesmo mês da primeira, vai para o mês seguinte (RN-COB-05).
+            // RN-MAT-22: a segunda cobrança é a mensalidade do mês calculado na conclusão, sempre depois do da primeira.
             LocalDate ref = u.secondDueOn().withDayOfMonth(1);
-            if (!ref.isAfter(firstRef)) ref = firstRef.plusMonths(1);
             jdbc.sql("update enrollment_modality set next_charge_ref = :ref where id = :id").param("ref", ref).param("id", rowId).update();
         }
         for (UnitTerms u : units.values()) {

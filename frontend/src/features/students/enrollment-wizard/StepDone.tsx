@@ -30,6 +30,8 @@ export function StepDone({
   const { status, permissions, retry } = usePermissions();
   const [paying, setPaying] = useState<EnrollmentCharge>();
   const [paid, setPaid] = useState<Record<string, number>>({});
+  const guardianPays = detail?.guardians?.some((g) => g.financial) ?? false;
+  const portalTitle = t(guardianPays ? `${k}portalGuardian` : `${k}portal`);
   const canPay = permissions?.COLLECTIONS === "FULL";
   const label = (c: EnrollmentCharge) => (c.type === "ENROLLMENT_FEE" ? t(`${k}fee`) : t(`${k}monthly`));
   const open = result.charges.filter((c) => paid[c.id] === undefined);
@@ -67,7 +69,7 @@ export function StepDone({
           </h3>
           <p className="text-sm text-muted-foreground">{t(`${k}payNowText`)}</p>
           {lastReceipt !== undefined && <p className="text-sm font-medium">{t(`${k}receipt`, { number: lastReceipt })}</p>}
-          {status === "ready" && !canPay && result.charges.length > 0 && <p className="text-sm text-muted-foreground">{t(`${k}forbidden`)}</p>}
+          {status === "ready" && !canPay && result.charges.length > 0 && <p className="text-sm text-muted-foreground">{t(guardianPays ? `${k}forbiddenGuardian` : `${k}forbidden`)}</p>}
           {result.charges.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noCharges`)}</p>}
           {next && (
             <>
@@ -81,10 +83,10 @@ export function StepDone({
           )}
           {!next && result.charges.length > 0 && <p className="text-sm text-muted-foreground">{t(`${k}allPaid`)}</p>}
         </section>
-        <section aria-label={t(`${k}portal`)} className="flex flex-col gap-2 rounded-lg border p-4">
+        <section aria-label={portalTitle} className="flex flex-col gap-2 rounded-lg border p-4">
           <h3 className="flex items-center gap-2 font-medium">
             <Smartphone aria-hidden="true" />
-            {t(`${k}portal`)}
+            {portalTitle}
           </h3>
           <p className="text-sm text-muted-foreground">
             {result.charges.length === 0 ? t(`${k}noCharges`) : t(`${k}portalText`, { value: formatMoney(open.reduce((s, c) => s + c.amountCents, 0)) })}

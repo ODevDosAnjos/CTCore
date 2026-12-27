@@ -284,6 +284,26 @@ describe("ChargePanel (RF-COB-02)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Estornar" })).toBeNull());
   });
 
+  it("#1187 CA11: o estorno feito no provedor e o do banco têm linha própria, sem pessoa nem motivo", async () => {
+    const system = { reason: null, reasonText: null, refundedBy: null };
+    setup({
+      detail: () =>
+        HttpResponse.json({
+          ...paidDetail,
+          refunds: [
+            { ...system, amountCents: 5000, kind: "PARTIAL", origin: "PROVIDER", refundedAt: "2026-03-06T15:00:00Z" },
+            { ...system, amountCents: 7000, kind: "TOTAL", origin: "PROVIDER", refundedAt: "2026-03-07T15:00:00Z" },
+            { ...system, amountCents: 7000, kind: "TOTAL", origin: "CHARGEBACK", refundedAt: "2026-03-08T15:00:00Z" },
+          ],
+        }),
+    });
+    const panel = await openPanel();
+    expect(await within(panel).findByText("Estorno parcial de R$ 50,00 feito no provedor de pagamento em 06/03/2026 12h00")).toBeInTheDocument();
+    expect(within(panel).getByText("Estorno total de R$ 70,00 feito no provedor de pagamento em 07/03/2026 12h00")).toBeInTheDocument();
+    expect(within(panel).getByText("Estorno pelo banco (contestação aceita) de R$ 70,00 em 08/03/2026 12h00")).toBeInTheDocument();
+    expect(panel.textContent).not.toMatch(/motivo:/);
+  });
+
   it("RF-PAG-08 CA12: os estornos entram no histórico e o recibo traz sufixo e Cancelado", async () => {
     const refunded = {
       ...paidDetail,
@@ -406,7 +426,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     const dialog = await screen.findByRole("dialog", { name: /^Cancelar Cobrança$/i });
     await pickReason(user, within(dialog), "OTHER", "xyz");
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
-    expect(await within(dialog).findByText("de 3 a 200 caracteres")).toBeInTheDocument();
+    expect(await within(dialog).findByText("De 3 a 200 caracteres.")).toBeInTheDocument();
     status = 409;
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar Cobrança$/i }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("já foi alterada por outra pessoa");

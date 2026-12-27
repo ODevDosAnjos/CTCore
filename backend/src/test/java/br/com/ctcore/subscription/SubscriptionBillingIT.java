@@ -8,7 +8,9 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.integration.PaymentMethod;
 import br.com.ctcore.integration.PaymentStatus;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -227,5 +229,64 @@ class SubscriptionBillingIT extends SubscriptionBase {
         assertThat(create(t, "2026-07-01", "2026-08-01", 1).totalCents()).isEqualTo(20000L);
         clock.day("2026-07-15");
         assertThat(create(t, "2026-07-15", "2026-08-01", 1).totalCents()).isEqualTo(26000L);
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA12 (RF-ASS-01, RN-ASS-26): em Suspensa a previsão vence em hoje mais 10 dias, nunca no passado, e traz o total da fatura que nasce ao pagar no mesmo dia")
+    void forecastWhileSuspended() {
+        var who = new AccountPrincipal[1];
+        var t = owingSinceJuly(who, "2026-08-25");
+        seatsAt(t, 2, "2026-08-18T12:00:00Z"); // depois do fim do ciclo
+        seatsAt(t, 0, "2026-08-20T12:00:00Z");
+        discounts.grant(t.orgId(), new Discounts.Spec(Discounts.Kind.PERCENT, 10, 3, "PANEL", null), PANEL);
+        clock.day("2026-10-10");
+        var forecast = subs.view(who[0]).nextInvoice();
+        assertThat(forecast.dueDate()).isEqualTo(LocalDate.parse("2026-10-20"));
+        paid(who[0], invoice(t, 1));
+        assertThat(column(invoice(t, 2), "total_cents")).isEqualTo(forecast.totalCents()).isEqualTo(22500L);
+        assertThat(column(invoice(t, 2), "due_date").toString()).isEqualTo("2026-10-20");
+        assertThat(subs.view(who[0]).nextInvoice().dueDate()).isEqualTo(LocalDate.parse("2026-11-20"));
+    }
+
+    /** Paga na página no dia 20/06, com o link criado em {@code linkCreatedAt} (nulo: na mesma hora), e só processa em 23/06. */
+    private Tenant paidOnThe20th(AccountPrincipal[] who, String linkCreatedAt) {
+        var t = opened();
+        who[0] = coordinator(t);
+        clock.day("2026-06-20");
+        var p = onPage(who[0], invoice(t, 0), PaymentMethod.PIX, PaymentStatus.APPROVED);
+        if (linkCreatedAt != null) adminJdbc().update("update invoice_attempt set created_at = ?::timestamptz where id = ?", linkCreatedAt, UUID.fromString(p.reference()));
+        clock.day("2026-06-23");
+        pay.apply(t.orgId(), UUID.fromString(p.reference()));
+        return t;
+    }
+
+    private Instant instant(String sql, Tenant t) {
+        return adminJdbc().queryForObject(sql + " where organization_id = ?", OffsetDateTime.class, t.orgId()).toInstant();
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA18 (RN-ASS-11, RN-PAG-10): paga em 20/06 e processada em 23/06, a fatura guarda 20/06, na volta da página e na lista, e o reembolso vale até 27/06; a ativação é do dia 23")
+    void paidAtIsTheProviderDate() {
+        var who = new AccountPrincipal[1];
+        var t = paidOnThe20th(who, null);
+        Instant on20 = Instant.parse("2026-06-20T15:00:00Z");
+        assertThat(instant("select paid_at from subscription_invoice", t)).isEqualTo(on20);
+        assertThat(instant("select activated_at from subscription", t)).isEqualTo(Instant.parse("2026-06-23T15:00:00Z"));
+        UUID attempt = adminJdbc().queryForObject("select id from invoice_attempt where organization_id = ?", UUID.class, t.orgId());
+        assertThat(pay.status(who[0], attempt).paidAt().toInstant()).isEqualTo(on20);
+        assertThat(subs.invoices(who[0])).singleElement().satisfies(i -> assertThat(i.paidAt().toInstant()).isEqualTo(on20));
+
+        adminJdbc().update("update organization set holder_document = '11222333000181' where id = ?", t.orgId());
+        clock.day("2026-06-28");
+        assertThatThrownBy(() -> refunds.register(t.orgId(), PANEL)).isInstanceOf(ApiStatusException.class);
+        clock.day("2026-06-27");
+        refunds.register(t.orgId(), PANEL);
+        assertThat(column(invoice(t, 0), "status")).isEqualTo("REFUNDED");
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA18 (RN-PAG-10): data do provedor anterior ao link vale a criação do link")
+    void paidAtIsNeverBeforeTheLink() {
+        assertThat(instant("select paid_at from subscription_invoice", paidOnThe20th(new AccountPrincipal[1], "2026-06-21T12:00:00Z"))).isEqualTo(Instant.parse("2026-06-21T12:00:00Z"));
     }
 }

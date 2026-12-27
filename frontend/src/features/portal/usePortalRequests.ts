@@ -12,7 +12,10 @@ export interface PortalStudentCard {
 }
 export interface ClassOption extends Choice {
   schedule: Slot[];
-  teacher: string;
+  // Nulo: o titular está inativo (RN-PRO-05).
+  teacher: string | null;
+  available: boolean;
+  unavailableReason: "AGE" | null;
 }
 export interface PlanOption extends Choice {
   valueCents: number;

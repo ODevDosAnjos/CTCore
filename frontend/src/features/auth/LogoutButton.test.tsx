@@ -52,6 +52,15 @@ describe("LogoutButton", () => {
     expect(calls).toEqual(["logout"]);
   });
 
+  it("issue 1192, CA10: com a sessão já vencida vai a /entrar, sem pedir senha", async () => {
+    server.use(http.post("/api/v1/auth/logout", () => HttpResponse.json({ code: "UNAUTHENTICATED" }, { status: 401 })));
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "Sair da Conta" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/entrar$/));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("CA4: com erro mantém a rota e o 'Tentar de novo' repete a chamada", async () => {
     let n = 0;
     server.use(

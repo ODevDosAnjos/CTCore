@@ -10,6 +10,7 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.benefit.BenefitWrite;
 import br.com.ctcore.billing.ChargeActions;
+import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.deactivation.RetentionAccessJob;
 import br.com.ctcore.deactivation.SituationNotice;
@@ -124,11 +125,28 @@ public class Enrollments {
     /** O que {@link #addLocked} gravou: as linhas de modalidade na ordem do pedido e se a matrícula é nova ou reaberta. */
     record Added(UUID enrollmentId, boolean created, boolean reopened, List<UUID> rowIds) {}
 
-    /** Dentro de uma transação da organização: trava o aluno (o limite de 10 e a matrícula única valem sob concorrência) e grava as modalidades. */
+    /**
+     * RN-ALU-06: na matrícula o alcance é o das unidades do pedido, não o do aluno. Vem antes de qualquer resposta que dependa do aluno, para ninguém
+     * descobrir nada dele citando a unidade de outro. Unidade de outra organização não existe para quem chama (404).
+     */
+    void requireUnits(AccountPrincipal who, List<ModalityInput> inputs) {
+        for (ModalityInput m : inputs) {
+            jdbc.sql("select id from unit where organization_id = :org and id = :id").param("org", who.organizationId()).param("id", m.unitId()).query(UUID.class)
+                    .optional().orElseThrow(Enrollments::missing);
+            if (permissions.grant(who, Permission.STUDENT_MANAGE, m.unitId()) == Access.NONE) {
+                throw new org.springframework.security.access.AccessDeniedException("Permission denied");
+            }
+        }
+    }
+
+    /**
+     * Dentro de uma transação da organização: trava o aluno (o limite de 10 e a matrícula única valem sob concorrência) e grava as modalidades. O alcance é
+     * conferido antes, pelas unidades do pedido.
+     */
     Added addLocked(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, String ip) {
+        requireUnits(who, inputs);
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", who.organizationId()).param("id", studentId)
                 .query(UUID.class).optional().orElseThrow(Enrollments::missing);
-        students.detail(who, studentId);
         students.requireNotAnonymized(who.organizationId(), studentId);
         return doAdd(who, studentId, inputs, ip);
     }
@@ -151,12 +169,7 @@ public class Enrollments {
 
         List<Resolved> resolved = new ArrayList<>();
         LocalDate birth = birthDate(org, studentId);
-        for (ModalityInput m : inputs) {
-            if (permissions.grant(who, Permission.STUDENT_MANAGE, m.unitId()) == Access.NONE) {
-                throw new org.springframework.security.access.AccessDeniedException("Permission denied");
-            }
-            resolved.add(validate(org, m, birth));
-        }
+        for (ModalityInput m : inputs) resolved.add(validate(org, m, birth));
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         boolean reopened = false;
@@ -546,7 +559,8 @@ public class Enrollments {
 
     /**
      * Dentro da transação, com o aluno travado: encerra a modalidade em {@code endedAt}. Havendo pedido de encerramento aberto, as cobranças em aberto com
-     * vencimento depois dele são canceladas (a decisão da gestão não vale para elas) e o pedido passa a Encerrado. Devolve o pedido fechado, ou {@code null}.
+     * vencimento depois dele são canceladas (a decisão da gestão não vale para elas) e o pedido passa a Encerrado, assim como os outros pedidos abertos da
+     * modalidade. Devolve o pedido de encerramento fechado, ou {@code null}.
      */
     PortalRequests.Saved endLocked(UUID org, AuditActor actor, UUID studentId, UUID rowId, UUID unitId, Clean reason, String note, Map<UUID, Clean> decisions,
             OffsetDateTime endedAt, String ip) {
@@ -562,6 +576,7 @@ public class Enrollments {
         jdbc.sql("update enrollment_modality set status = 'ENDED', ended_at = :now, end_reason = :why, end_reason_text = :text, end_note = :note where organization_id = :org and id = :id")
                 .param("now", endedAt).param("why", reason.code()).param("text", reason.text()).param("note", note).param("org", org).param("id", rowId).update();
         benefitWrite.endModalityBenefits(org, actor, rowId, ip);
+        ChargeLocks.lock(jdbc, org, cancels.entrySet().stream().filter(c -> c.getValue() != null).map(Map.Entry::getKey).toList());
         cancels.forEach((id, why) -> {
             if (why != null) chargeActions.cancelLocked(org, actor, id, why, ip);
         });
@@ -573,7 +588,9 @@ public class Enrollments {
         after.put("reason", reason.code());
         after.put("hasNote", note != null);
         audit.record(AuditEntry.coded(actor, "student.modality_ended", "student", studentId.toString(), unitId, before, after, reason, ip));
-        return closing == null ? null : requests.finish(org, closing, "CLOSED", actor, "portal_request.closed", ip);
+        PortalRequests.Saved closed = closing == null ? null : requests.finish(org, closing, "CLOSED", actor, "portal_request.closed", ip);
+        requests.closeOpen(org, rowId, actor, ip);
+        return closed;
     }
 
     /** RN-MAT-17 (R6): leitura do que a janela de encerramento mostra; não grava nem audita. */

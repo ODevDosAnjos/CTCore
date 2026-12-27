@@ -6,18 +6,35 @@ import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { CodeField } from "./CodeField";
 import type { SessionView } from "./SessionProvider";
+import { platformContact } from "./SupportContact";
 import { ActionError } from "@/components/errors/ActionError";
+
+/** 200 do login, da nova senha e do aceite de convite em conta com as duas etapas ligadas (RN-ACE-17). */
+export interface TwoFactorRequired {
+  twoFactorRequired: true;
+  ticket: string;
+  /** Códigos de reserva que restam (D3); sem o número, a caixa informativa fala só de gerar códigos novos. */
+  backupCodesRemaining?: number;
+}
+
+/** Estado do roteador com que a nova senha e o convite chegam a /entrar: recarregar a página mantém o passo do código. */
+export interface SecondStepState {
+  secondStep: TwoFactorRequired;
+  after: "reset" | "invite";
+}
 
 // RF-ACE-01 (canvas LoginDuasEtapas e LoginCodigoReserva): segundo passo do login com o bilhete devolvido pela senha certa.
 export function TwoFactorStep({
   ticket,
   backupCodesRemaining,
+  after,
   onDone,
   onExpired,
 }: {
   ticket: string;
-  /** Códigos de reserva que restam (D3); sem o número, a caixa informativa fala só de gerar códigos novos. */
   backupCodesRemaining?: number;
+  /** De onde a pessoa veio, quando não foi do login: a frase diz o que já valeu e o foco vai ao título da tela nova. */
+  after?: SecondStepState["after"];
   onDone: (session: SessionView) => void;
   onExpired: () => void;
 }) {
@@ -28,6 +45,7 @@ export function TwoFactorStep({
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
   const ref = useRef<HTMLInputElement>(null);
+  const support = platformContact().email;
 
   async function submit(value = code, e?: FormEvent) {
     e?.preventDefault();
@@ -64,7 +82,8 @@ export function TwoFactorStep({
   return (
     <AuthShell
       title={t(backup ? "twoFactor.login.backupTitle" : "twoFactor.login.title")}
-      subtitle={t(backup ? "twoFactor.login.introBackup" : "twoFactor.login.intro")}
+      subtitle={t(backup ? "twoFactor.login.introBackup" : after ? `twoFactor.login.introAfter.${after}` : "twoFactor.login.intro")}
+      focusTitle={after !== undefined}
     >
         <form noValidate onSubmit={(e) => void submit(code, e)} className="space-y-4" aria-busy={sending}>
           {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
@@ -95,6 +114,14 @@ export function TwoFactorStep({
           ) : (
             <p className="text-sm text-muted-foreground">{t("twoFactor.login.note")}</p>
           )}
+          {/* RN-ACE-18: quem não tem o celular nem os códigos só volta pelo suporte. */}
+          <p className="text-sm text-muted-foreground">
+            {t("twoFactor.login.lost")}{" "}
+            <a className="break-words underline" href={`mailto:${support}`}>
+              {support}
+            </a>
+            {t("twoFactor.login.lostAfter")}
+          </p>
         </form>
     </AuthShell>
   );

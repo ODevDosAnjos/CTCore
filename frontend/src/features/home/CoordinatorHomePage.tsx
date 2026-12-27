@@ -31,6 +31,7 @@ export interface CoordinatorHomeUnit {
   termPendingCount: number;
   incompleteCount: number;
   emailProblemCount: number;
+  classesWithoutHeadCount: number;
 }
 export interface CoordinatorHomeData {
   activeStudents: number;

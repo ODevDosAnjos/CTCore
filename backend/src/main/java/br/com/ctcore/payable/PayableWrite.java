@@ -127,8 +127,9 @@ public class PayableWrite {
             if ((row.amountCents() == null) != (in.amountCents() == null)) throw PayableRules.rule("amountCents", "use a confirmação do valor");
             requireTeacher(who, row.unitId(), in.teacherId());
             Map<String, Object> before = snapshot(jdbc, id);
+            // RN-CPG-03 (issue 1198): sem mudar a data, o dia da recorrência fica; a conta do dia 31 que caiu em 28/02 volta ao 31.
             jdbc.sql("update payable set description = :description, category = :category, category_text = :categoryText, teacher_id = :teacher, amount_cents = :amount, "
-                    + "due_on = :due, due_day = :day, observation = :observation, updated_at = now() where id = :id")
+                    + "due_on = :due, due_day = case when due_on = :due then due_day else :day end, observation = :observation, updated_at = now() where id = :id")
                     .param("description", in.description()).param("category", in.category()).param("categoryText", in.categoryText()).param("teacher", in.teacherId())
                     .param("amount", in.amountCents()).param("due", in.dueOn()).param("day", in.dueOn().getDayOfMonth()).param("observation", in.observation()).param("id", id).update();
             audit.record(new AuditEntry(actor(who), "payable.updated", "payable", id.toString(), row.unitId(), before, snapshot(jdbc, id), null, ip));

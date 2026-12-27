@@ -26,7 +26,7 @@ export function BellButton() {
           variant="ghost"
           size="icon"
           className="relative min-h-11 min-w-11"
-          aria-label={count > 0 ? t("notifications.bell.withCount", { count: shown }) : t("notifications.bell.label")}
+          aria-label={count > 0 ? t("notifications.bell.withCount", { count, shown }) : t("notifications.bell.label")}
         >
           <Bell aria-hidden="true" />
           {count > 0 && (

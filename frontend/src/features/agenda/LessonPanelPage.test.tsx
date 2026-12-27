@@ -149,6 +149,18 @@ describe("LessonPanelPage", () => {
     expect(items[2]).toHaveClass("text-danger-foreground");
   });
 
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("CA17 (#1182): aula sem professor mostra Professor a Definir, sem avatar, sem violação no axe no tema %s", async (_n, dark) => {
+    setDevicePrefersDark(dark);
+    setup({ lesson: detail({ teacher: null }) });
+    await ready();
+    const line = within(screen.getByRole("dialog")).getByText("Professor da Aula").nextElementSibling!;
+    expect(line.textContent).toBe("Professor a Definir");
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
   it("CA32: o painel mostra a lista simples dos alunos da aula, pedida pelo id da aula", async () => {
     setup({ role: "TEACHER" });
     await ready();
@@ -535,7 +547,7 @@ describe("LessonPanelPage", () => {
       ]);
     });
 
-    it("CA11, D4: cancelar pede o texto em Outro, envia os canais e o painel mostra Cancelada, o motivo e o aviso pronto", async () => {
+    it("CA11, D4: cancelar diz que a turma é avisada por e-mail, pede o texto em Outro e o painel mostra Cancelada, o motivo e o aviso pronto", async () => {
       const user = userEvent.setup();
       setup();
       const sent = stateful(
@@ -544,18 +556,18 @@ describe("LessonPanelPage", () => {
       await ready();
       await pick(user, /^Cancelar Aula$/i);
       const dialog = await screen.findByRole("dialog", { name: /^Cancelar Aula$/i });
-      expect(within(dialog).getByRole("checkbox", { name: /^Portal$/i })).toBeDisabled();
+      expect(within(dialog).getByText(/recebem um e-mail avisando do cancelamento/)).toBeInTheDocument();
+      expect(within(dialog).queryByRole("checkbox")).toBeNull();
       await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
       expect(await within(dialog).findByText("Escolha o motivo.")).toBeInTheDocument();
       await pickReason(user, within(dialog), "OTHER");
       await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
       expect(await within(dialog).findByText("Descreva o motivo em 3 a 200 caracteres.")).toBeInTheDocument();
       await user.type(within(dialog).getByLabelText(/Descreva o Motivo/), "Chuva forte");
-      await user.click(within(dialog).getByRole("checkbox", { name: /^E-mail$/i }));
       await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
       expect(await screen.findByText("Aviso Pronto")).toBeInTheDocument();
       expect(screen.getByTestId("toast-live")).toHaveTextContent("Aula cancelada.");
-      expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte", channels: ["EMAIL"] }]);
+      expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte" }]);
       expect(screen.getAllByText("Cancelada").length).toBeGreaterThan(0);
       expect(
         screen.getByText("A aula de Jiu-Jitsu Adulto de 10/03/2026, das 19:00 às 20:00, foi cancelada. Motivo: Chuva forte."),

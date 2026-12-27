@@ -33,7 +33,7 @@ export interface AdministratorHomeLesson {
   title: string | null;
   unit: Ref;
   modality: Ref;
-  teacher: Ref;
+  teacher: Ref | null;
   activeStudents: number;
 }
 export interface AdministratorHomeUnit extends Ref {
@@ -44,6 +44,7 @@ export interface AdministratorHomeUnit extends Ref {
   termPendingCount: number;
   incompleteCount: number;
   emailProblemCount: number;
+  classesWithoutHeadCount: number;
 }
 export interface AdministratorHomeData {
   receivedTodayCents: number;
@@ -139,7 +140,7 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     <ModalityDot name={l.modality.name} />
-                    <span>{l.teacher.name}</span>
+                    <span>{l.teacher?.name ?? t("agenda.teacherPending")}</span>
                     <span>{t("home.administrator.students", { count: l.activeStudents })}</span>
                     {showUnit && <span>{l.unit.name}</span>}
                   </div>

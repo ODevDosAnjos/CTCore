@@ -269,6 +269,11 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
 });
 
 describe("Outros horários em popover", () => {
+  it("#1200 CA12: a turma aparece só com o nome, que já traz o horário", () => {
+    render(<OtherClasses options={[{ id: "a", name: "A" }, { id: "b", name: "Judô · Ter 19h", schedule: slot(2) }]} primary="a" value={[]} onChange={() => {}} />);
+    expect(screen.getByRole("checkbox", { name: "Judô · Ter 19h" })).toBeInTheDocument();
+  });
+
   it("abre o bloco com as demais turmas e conta as marcadas", async () => {
     const user = userEvent.setup();
     const Wrap = () => {

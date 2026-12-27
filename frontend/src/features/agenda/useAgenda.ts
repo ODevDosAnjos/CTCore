@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/lib/useApiQuery";
 import type { AgendaEvent } from "./useAgendaEvents";
 
-interface Choice {
+export interface Choice {
   id: string;
   name: string;
 }
@@ -19,7 +19,8 @@ export interface AgendaLesson {
   title: string | null;
   unit: Choice;
   modality: Choice;
-  teacher: Choice;
+  /** Nulo enquanto ninguém foi escolhido (RN-PRO-05): a tela escreve "Professor a Definir". */
+  teacher: Choice | null;
   substitute: boolean;
   canEdit: boolean;
   canCancel: boolean;

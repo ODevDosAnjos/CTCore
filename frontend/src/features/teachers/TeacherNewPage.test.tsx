@@ -123,13 +123,12 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     for (const name of ["Dados", "Modalidades e Graduação", "Unidades", "Acesso"]) expect(within(dialog).getByRole("region", { name })).toBeInTheDocument();
   });
 
-  it("a apresentação mostra o contador n/300", async () => {
-    const user = userEvent.setup();
+  it("#1200 CA15: o cadastro não pede a apresentação", async () => {
     setup();
     const dialog = await openNew();
-    expect(await within(dialog).findByText("0 de 300")).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("Apresentação"), "Olá!");
-    expect(within(dialog).getByText("4 de 300")).toBeInTheDocument();
+    expect(await within(dialog).findByLabelText("Nome Completo *")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Apresentação")).toBeNull();
+    expect(within(dialog).queryByText("0 de 300")).toBeNull();
   });
 
   it("erro 400 do servidor aparece no campo; o formulário continua aberto", async () => {
@@ -139,8 +138,20 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     const dialog = await openNew();
     await fillNew(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
-    expect(await within(dialog).findByText("e-mail inválido")).toBeInTheDocument();
+    expect(await within(dialog).findByText("E-mail inválido.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("E-mail *")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("issue 1200 CA2: sem unidade, o foco vai à primeira opção de Unidades", async () => {
+    const user = userEvent.setup();
+    setup();
+    const dialog = await openNew();
+    await fillNew(user, dialog);
+    await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
+    await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
+    expect(within(dialog).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
+    expect(within(within(dialog).getByRole("group", { name: "Unidades" })).getAllByRole("checkbox")[0]).toHaveFocus();
+    expect(sent).toEqual([]);
   });
 
   it("falha geral mostra a mensagem do formulário", async () => {
@@ -207,6 +218,38 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
     expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
     expect(sent.map((c) => c.url)).toEqual(["/teachers"]);
+  });
+
+  it.each(["ALREADY_LINKED", "FORBIDDEN"])("issue 1184: convite que não tem como sair (%s) deixa corrigir o e-mail no mesmo cadastro", async (code) => {
+    const user = userEvent.setup();
+    setup();
+    let calls = 0;
+    server.use(
+      http.post("/api/v1/teachers/n1/access", () => {
+        calls += 1;
+        return calls === 1 ? HttpResponse.json({ code }, { status: 409 }) : HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa", access: "PENDING" }));
+      }),
+      http.put("/api/v1/teachers/n1", async ({ request }) => {
+        sent.push({ method: "PUT", url: "/teachers/n1", body: await request.json() });
+        return HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa" }));
+      }),
+    );
+    const dialog = await openNew();
+    await fillNew(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
+    expect(await within(dialog).findByText("O cadastro foi salvo, mas o convite não foi enviado.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Tentar de Novo" })).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Corrigir o E-mail" }));
+    const field = within(dialog).getByLabelText("E-mail *");
+    expect(field).toBeEnabled();
+    expect(field).toHaveFocus();
+    await user.clear(field);
+    await user.type(field, "certo@alfa.test");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
+    expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
+    expect(sent.map((c) => `${c.method} ${c.url}`)).toEqual(["POST /teachers", "PUT /teachers/n1"]);
+    expect(sent[1]).toMatchObject({ body: { email: "certo@alfa.test", bio: "Faixa preta." } }); // #1200 CA15: devolve a apresentação que o servidor respondeu
+    expect(calls).toBe(2);
   });
 
   it("convite que falha (409): o cadastro fica salvo e Tentar de novo repete só o convite", async () => {

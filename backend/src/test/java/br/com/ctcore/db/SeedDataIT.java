@@ -46,10 +46,10 @@ public class SeedDataIT extends PostgresIT {
         truncateAll();
     }
 
-    // Os professores do seed referenciam contas: sem apagar, os testes seguintes não conseguem limpar account.
+    // Nada do seed fica para a classe seguinte: nem contas, nem cupons (issue 1193).
     @org.junit.jupiter.api.AfterEach
-    void cleanTeachers() {
-        truncateCascade(jdbc, "account");
+    void cleanSeed() {
+        truncateAll();
     }
 
     /** Aplica os .sql do diretório em ordem do nome, como o seed.sh. */
@@ -412,6 +412,11 @@ public class SeedDataIT extends PostgresIT {
         assertThat(count("select count(*) from announcement where sent_at is null and scheduled_for > now()")).isEqualTo(2);
         assertThat(count("select count(*) from announcement_class")).isEqualTo(2);
         assertThat(count("select count(*) from announcement_read")).isEqualTo(12);
+        // #1194: destino CLASSES só existe ligado ao dia sem aula das mesmas turmas, com o aviso agendado (RN-AGE-10).
+        assertThat(count("select count(*) from announcement a where a.target_kind = 'CLASSES' and not exists (select 1 from no_class_day d where d.id = a.no_class_day_id "
+                + "and d.unit_id = a.unit_id and d.notice_status = 'Agendado' and d.notice_mode = 'SCHEDULED' and d.notice_at = a.scheduled_for)")).isZero();
+        assertThat(count("select count(*) from announcement_class ac join announcement a on a.id = ac.announcement_id "
+                + "join no_class_day_class dc on dc.no_class_day_id = a.no_class_day_id and dc.class_id = ac.class_id")).isEqualTo(2);
     }
 
     @Test

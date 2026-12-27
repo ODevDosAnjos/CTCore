@@ -20,7 +20,7 @@ const session: SessionView = {
 const notification = (id: string, over: Partial<AppNotification> = {}): AppNotification => ({
   id, type: "PORTAL_REQUEST", group: "TODAY", createdAt: "2026-12-07T09:00:00Z", readAt: null, refType: null, refId: null, params: { studentName: "Aluno Teste" }, unitId: null, unitName: null, ...over,
 });
-const announcement = { id: "c1", date: "2026-12-01T12:00:00Z", target: { kind: "CLASS", id: "t1", name: "Judô Infantil" }, title: "Aula especial", type: "GENERAL", author: "Paulo", status: "SENT", recipients: 4, reads: 1, pinnedUntil: null, estimatedRecipients: null };
+const announcement = { id: "c1", date: "2026-12-01T12:00:00Z", target: { kind: "CLASS", id: "t1", name: "Judô Infantil" }, title: "Aula especial", type: "GENERAL", author: "Paulo", status: "SENT", recipients: 4, reads: 1, pinnedUntil: null, estimatedRecipients: null, editable: false, body: "Não haverá aula.\n\n- Tragam o quimono\n<img src=x onerror=alert(1)>" };
 
 interface Over {
   items?: AppNotification[];
@@ -95,6 +95,25 @@ describe("TeacherNoticesPage: Avisos do Professor (#789)", () => {
     expect(screen.queryByRole("link", { name: /enviar/i })).toBeNull();
   });
 
+  it("CA5 e CA6 (issue 1188): tocar no comunicado mostra o texto com as quebras, sempre como texto, e tocar de novo fecha", async () => {
+    const user = userEvent.setup();
+    const { container } = setup();
+    const row = await screen.findByRole("button", { name: /Aula especial/ });
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(/Não haverá aula/)).toBeNull();
+    expect(screen.queryByText("Enviado")).toBeNull();
+    await user.click(row);
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    const text = screen.getByText(/Não haverá aula/);
+    expect(text.textContent).toBe(announcement.body);
+    expect(text).toHaveClass("whitespace-pre-wrap");
+    expect(container.querySelector("img[src='x']")).toBeNull();
+    row.focus();
+    await user.keyboard("{Enter}");
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(/Não haverá aula/)).toBeNull();
+  });
+
   it("CA6: sem nada, estados vazios das duas partes", async () => {
     setup({ announcements: () => HttpResponse.json({ items: [], total: 0 }) });
     expect(await screen.findByText("Nenhuma Notificação")).toBeInTheDocument();
@@ -123,7 +142,7 @@ describe("TeacherNoticesPage: Avisos do Professor (#789)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     setup({ items: [notification("n1")] });
-    await screen.findByText("Aula especial");
+    await userEvent.click(await screen.findByRole("button", { name: /Aula especial/ }));
     await screen.findByText("Hoje");
     expect(await axeViolations(document.body)).toEqual([]);
   });

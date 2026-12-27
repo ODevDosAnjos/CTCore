@@ -1,5 +1,7 @@
 # Imagem do back-end (#11). Contexto = raiz do repositório: docker build -f backend/Dockerfile -t ctcore-backend . Configuração só por variável de ambiente (DB_HOST, POSTGRES_*, ...).
-FROM public.ecr.aws/docker/library/eclipse-temurin:21-jdk AS build
+# Registro das imagens base; image-build.sh troca por um espelho quando ele recusa (#1193).
+ARG BASE_REGISTRY=public.ecr.aws/docker/library
+FROM ${BASE_REGISTRY}/eclipse-temurin:21-jdk AS build
 WORKDIR /src
 COPY backend/.mvn .mvn
 COPY backend/mvnw backend/pom.xml ./
@@ -8,7 +10,7 @@ RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw -B -q dependency:go-offline
 COPY backend/src src
 RUN ./mvnw -B -q package -DskipTests && mv target/ctcore-backend-*.jar app.jar
 
-FROM public.ecr.aws/docker/library/eclipse-temurin:21-jre
+FROM ${BASE_REGISTRY}/eclipse-temurin:21-jre
 RUN useradd --system --uid 10001 --no-create-home ctcore && mkdir /logs && chown ctcore /logs
 COPY --from=build /src/app.jar /tmp/app.jar
 # #956: jar extraído (app.jar + lib/) em /app, o formato que o CDS (Class Data Sharing) exige.

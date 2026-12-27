@@ -150,11 +150,16 @@ public class TwoFactorService {
         }
         requireEnabled(accountId);
         confirm(accountId, password, code, ip);
+        erase(accountId);
+        audit.record(accountId, actor(accountId), ip, "account.two_factor_disabled");
+    }
+
+    /** Secret (also the pending one) and backup codes. No check and no audit: the caller has decided (RN-ACE-18). */
+    public void erase(UUID accountId) {
         accountTx.forAccount(accountId, () -> {
             jdbc.sql("delete from account_backup_code where account_id = :a").param("a", accountId).update();
             return jdbc.sql("delete from account_two_factor where account_id = :a").param("a", accountId).update();
         });
-        audit.record(accountId, actor(accountId), ip, "account.two_factor_disabled");
     }
 
     /** Session only, no password or code (not a critical action); the previous codes stop working and 10 new ones come back (RN-ACE-18). */
