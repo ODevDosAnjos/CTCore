@@ -13,9 +13,11 @@ import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import br.com.ctcore.student.Students;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
@@ -48,7 +50,20 @@ public class Charges {
     /** {@code paidCents}: só PAID e PAID_LATE; {@code openCents}: PENDING, DUE_TODAY, OVERDUE e IN_REVIEW (cancelada, renegociada e estornada não somam). */
     public record Totals(long count, long amountCents, long paidCents, long openCents, long overdueCents) {}
 
-    public record ChargeList(List<Row> items, int page, int size, long total, Counts counts, Totals totals) {}
+    public record Sum(long count, long cents) {}
+
+    /** {@code days}: o maior atraso; {@code oldestDueOn}: o vencimento mais antigo em atraso. */
+    public record OverdueSum(long count, long cents, int days, LocalDate oldestDueOn) {}
+
+    public record PaidSum(long count, long cents, String year) {}
+
+    public record DueSum(LocalDate dueOn, long count, long cents) {}
+
+    /** Issue 112: resumo de todas as cobranças do aluno, não só da página; as mesmas regras de {@code studentFinancialSummary.ts} no front. */
+    public record StudentSummary(Sum open, OverdueSum overdue, PaidSum paid, DueSum nextDue) {}
+
+    /** {@code studentSummary}: só com {@code studentId}. */
+    public record ChargeList(List<Row> items, int page, int size, long total, Counts counts, Totals totals, @JsonInclude(JsonInclude.Include.NON_NULL) StudentSummary studentSummary) {}
 
     /** R5: filtros; {@code from} e {@code to} chegam como texto para a data inválida virar 400 com o nome do campo. */
     public record Filter(String q, List<UUID> unitId, String quick, String from, String to, List<String> status, List<String> type, List<UUID> modalityId,
@@ -211,7 +226,7 @@ public class Charges {
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
             if (admin && (reach.isEmpty() || unitIds != null && !reach.containsAll(unitIds))) {
-                return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0), new Totals(0, 0, 0, 0, 0));
+                return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0), new Totals(0, 0, 0, 0, 0), null);
             }
             Map<String, Object> params = new HashMap<>();
             params.put("org", org);
@@ -229,6 +244,8 @@ public class Charges {
             Counts counts = jdbc.sql("select count(*) filter (where " + SITUATION + " = 'OVERDUE'), count(*) filter (where " + SITUATION + " = 'DUE_TODAY'), "
                     + "count(*) filter (where c.status = 'IN_REVIEW'), count(*) filter (where " + PAID_MONTH + "), count(*)" + FROM + "where " + scope).params(params)
                     .query((rs, n) -> new Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5))).single();
+
+            StudentSummary summary = f.studentId() == null ? null : summary(scope + " and c.student_id = :student", params, f.studentId());
 
             StringBuilder where = new StringBuilder(scope);
             if (f.q() != null && !f.q().isBlank()) {
@@ -258,7 +275,6 @@ public class Charges {
             }
             if (f.studentId() != null) {
                 where.append(" and c.student_id = :student");
-                params.put("student", f.studentId());
             }
             if (classIds != null) {
                 where.append(" and (em.primary_class_id in (:class) or exists (select 1 from enrollment_modality_class o where o.organization_id = em.organization_id "
@@ -278,8 +294,29 @@ public class Charges {
             // Issue 112: pagina pelos ids; no offset o PostgreSQL calcularia as colunas (situação e subconsultas) de cada linha pulada.
             List<Row> rows = jdbc.sql("select " + COLUMNS + FROM + "where c.id in (select c.id" + FROM + "where " + where + order + " limit :limit offset :offset)"
                     + order).params(params).query(this::map).list();
-            return new ChargeList(rows, page.page(), page.size(), totals.count(), counts, totals);
+            return new ChargeList(rows, page.page(), page.size(), totals.count(), counts, totals, summary);
         });
+    }
+
+    /** Preenche {@code :student} em {@code params}. O "ano" do pago é o de America/Sao_Paulo, o mesmo da tela. */
+    private StudentSummary summary(String scope, Map<String, Object> params, UUID student) {
+        params.put("student", student);
+        String year = String.valueOf(clock.instant().atZone(ZoneId.of("America/Sao_Paulo")).getYear());
+        params.put("year", year);
+        return jdbc.sql("with x as (select c.amount_cents as cents, c.due_on, " + SITUATION + " as s, " + today("u") + " as today, "
+                + "to_char(p.paid_at at time zone 'America/Sao_Paulo', 'YYYY') as paid_year" + FROM + "where " + scope + "), "
+                + "n as (select min(due_on) as d from x where s in ('PENDING', 'DUE_TODAY', 'OVERDUE')) "
+                + "select count(*) filter (where s in ('PENDING', 'DUE_TODAY', 'OVERDUE', 'IN_REVIEW')), "
+                + "coalesce(sum(cents) filter (where s in ('PENDING', 'DUE_TODAY', 'OVERDUE', 'IN_REVIEW')), 0), "
+                + "count(*) filter (where s = 'OVERDUE'), coalesce(sum(cents) filter (where s = 'OVERDUE'), 0), "
+                + "coalesce(max(today - due_on) filter (where s = 'OVERDUE'), 0), min(due_on) filter (where s = 'OVERDUE'), "
+                + "count(*) filter (where s in ('PAID', 'PAID_LATE') and paid_year = :year), coalesce(sum(cents) filter (where s in ('PAID', 'PAID_LATE') and paid_year = :year), 0), "
+                + "n.d, count(*) filter (where due_on = n.d and s in ('PENDING', 'DUE_TODAY', 'OVERDUE')), "
+                + "coalesce(sum(cents) filter (where due_on = n.d and s in ('PENDING', 'DUE_TODAY', 'OVERDUE')), 0) from x cross join n group by n.d")
+                .params(params).query((rs, i) -> new StudentSummary(new Sum(rs.getLong(1), rs.getLong(2)),
+                        new OverdueSum(rs.getLong(3), rs.getLong(4), rs.getInt(5), rs.getObject(6, LocalDate.class)), new PaidSum(rs.getLong(7), rs.getLong(8), year),
+                        rs.getObject(9, LocalDate.class) == null ? null : new DueSum(rs.getObject(9, LocalDate.class), rs.getLong(10), rs.getLong(11))))
+                .optional().orElse(new StudentSummary(new Sum(0, 0), new OverdueSum(0, 0, 0, null), new PaidSum(0, 0, year), null));
     }
 
     static final String COLUMNS = "c.id, s.id, s.name, s.photo, u.id, u.name, c.type, md.id, md.name, c.reference_month, c.description, c.amount_cents, c.due_on, "

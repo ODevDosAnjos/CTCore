@@ -14,8 +14,9 @@ describe("resumo financeiro do aluno (CA7)", () => {
     const items = [row({ id: "a", status: "OVERDUE", dueOn: "2026-10-10" }), row({ id: "b", amountCents: 18000, dueOn: "2026-11-10" }), row({ id: "c", dueOn: "2026-12-10" }), ...paid(17, "2026-09-09T12:00:00Z"), ...paid(1, "2025-12-31T12:00:00Z")];
     expect(summarize(items, now)).toEqual({
       open: { count: 3, cents: 50000 },
-      overdue: { count: 1, cents: 16000, days: 25 },
+      overdue: { count: 1, cents: 16000, days: 25, oldestDueOn: "2026-10-10" },
       paid: { count: 17, cents: 289000, year: "2026" },
+      nextDue: { dueOn: "2026-10-10", count: 1, cents: 16000 },
     });
   });
 

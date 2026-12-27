@@ -151,8 +151,9 @@ class StudentController {
 
     @GetMapping("/{id}/history")
     PageResponse<StudentRecords.HistoryEntry> history(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
+            @RequestParam(required = false) String area, @RequestParam(required = false) String period,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return records.history(who, id, PageRequest.of(page, size, null, Set.of()));
+        return records.history(who, id, area, period, PageRequest.of(page, size, null, Set.of()));
     }
 
     @PostMapping("/{id}/modalities")

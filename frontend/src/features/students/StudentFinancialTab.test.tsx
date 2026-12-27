@@ -11,6 +11,7 @@ import { PermissionsFrame } from "@/test/PermissionsFrame";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { summarize } from "./studentFinancialSummary";
 import { StudentRecordPage } from "./StudentRecordPanel";
 import type { StudentRecord } from "./types";
 
@@ -30,7 +31,7 @@ const charge = (over: Partial<ChargeRow> = {}): ChargeRow => ({
   referenceMonth: "2026-03-01", description: null, amountCents: 12000, dueOn: "2026-03-05", status: "OVERDUE", payment: null, daysLate: null, ...over,
 });
 const paid = charge({ id: "c2", referenceMonth: "2026-02-01", dueOn: "2026-02-05", status: "PAID", payment: { method: "PIX_MP", paidAt: "2026-02-04T12:00:00Z", amountCents: 12000 } });
-const list = (items: ChargeRow[]) => ({ items, page: 1, size: 100, total: items.length, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: items.length, amountCents: 0, paidCents: 0, openCents: 0 } });
+const list = (items: ChargeRow[]) => ({ studentSummary: summarize(items), items, page: 1, size: 100, total: items.length, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: items.length, amountCents: 0, paidCents: 0, openCents: 0 } });
 
 let queries: string[];
 let benefitQueries: string[];
@@ -92,7 +93,23 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     expect(within(dialog).getByRole("button", { name: /Recibo: Jiu-Jitsu · 02\/2026/ })).toBeInTheDocument();
     expect(within(dialog).getAllByText("Em Atraso").length).toBeGreaterThanOrEqual(2);
     expect(within(dialog).getByText("Paga")).toBeInTheDocument();
-    expect(queries).toEqual(["?studentId=s1&size=100"]);
+    expect(queries[0]).toBe("?studentId=s1&page=1&size=25");
+  });
+
+  it("issue 112 (CA13, CA14): os cartões vêm do resumo de todas as cobranças, e a página fica no endereço sem ir para outra aba", async () => {
+    const user = userEvent.setup();
+    // A vencida não está na primeira página; só o resumo do servidor a conhece.
+    const studentSummary = summarize([charge({ id: "old", dueOn: "2021-01-05", amountCents: 7000 })]);
+    setup({ charges: () => HttpResponse.json({ ...list([paid]), size: 25, total: 130, studentSummary }) });
+    const dialog = await openTab(user);
+    expect(await within(dialog).findByText("1–25 de 130")).toBeInTheDocument();
+    expect(within(dialog).getAllByText("R$ 70,00", { selector: "[data-stat-value]" })).toHaveLength(2);
+    expect(within(dialog).getAllByText("Em Atraso").length).toBeGreaterThanOrEqual(2);
+    await user.click(within(dialog).getByRole("button", { name: "Próxima Página" }));
+    await waitFor(() => expect(queries).toContain("?studentId=s1&page=2&size=25"));
+    expect(currentLocation().search).toBe("?aba=financeiro&financeiro.pagina=2");
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+    expect(currentLocation().search).not.toContain("historico.pagina");
   });
 
   it("CA9: Registrar pagamento abre o registro da cobrança e, concluído, a lista recarrega", async () => {

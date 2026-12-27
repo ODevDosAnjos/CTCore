@@ -194,6 +194,31 @@ class StudentRecordIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("issue 112 (CA11, CA12): 130 ações paginam com total; área e período filtram no servidor; valor desconhecido é 400")
+    void historyFilters() throws Exception {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID id = student(t, t.unitId(), "Muito Historico", 30);
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        for (int i = 0; i < 128; i++) {
+            audit(t, id, "student.updated", now.minusHours(i + 1), null);
+        }
+        audit(t, id, "charge.canceled", now.minusDays(200), null);
+        audit(t, id, "student.created", now.minusDays(400), null);
+        assertThat(ok(get("/" + id + "/history", c)).get("total").asLong()).isEqualTo(129);
+        JsonNode all = ok(get("/" + id + "/history?period=all", c));
+        assertThat(all.get("total").asLong()).isEqualTo(130);
+        assertThat(all.get("items")).hasSize(25);
+        JsonNode last = ok(get("/" + id + "/history?period=all&page=6", c)).get("items");
+        assertThat(last).hasSize(5);
+        assertThat(last.get(4).get("action").asText()).isEqualTo("student.created");
+        assertThat(ok(get("/" + id + "/history?area=FINANCIAL", c)).get("total").asLong()).isEqualTo(1);
+        assertThat(ok(get("/" + id + "/history?area=STUDENTS&period=all", c)).get("total").asLong()).isEqualTo(129);
+        assertThat(get("/" + id + "/history?area=OUTRA", c).getStatus()).isEqualTo(400);
+        assertThat(get("/" + id + "/history?period=1m", c).getStatus()).isEqualTo(400);
+    }
+
+    @Test
     @DisplayName("CA8: histórico da mais recente para a mais antiga, com ator, perfil e motivo, sem before/after, paginado e isolado")
     void history() throws Exception {
         Tenant t = tenant();

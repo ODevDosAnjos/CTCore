@@ -369,6 +369,34 @@ class ChargesIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("issue 112 (CA13): com 130 cobranças o resumo do aluno conta a vencida mais antiga, que fica fora da primeira página; sem aluno não há resumo")
+    void studentSummary() {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID s = student(t, t.unitId(), "Longa");
+        open(t, s, "antiga", "2021-01-05", 0);
+        for (int i = 0; i < 128; i++) {
+            charge(t, t.unitId(), s, "paga " + i, "ONE_OFF", "2025-03-10", 0, 100, "CANCELED", null, null);
+        }
+        charge(t, t.unitId(), s, "paga", "ONE_OFF", "2026-09-10", 0, 500, "PAID", "2026-09-10T15:00:00Z", null);
+        var mine = new Charges.Filter(null, null, null, null, null, null, null, null, null, s);
+
+        var l = list(c, mine, PageRequest.of(1, 25, null, Charges.SORT_FIELDS));
+
+        assertThat(l.total()).isEqualTo(130);
+        assertThat(l.items()).hasSize(25);
+        assertThat(l.studentSummary().open()).isEqualTo(new Charges.Sum(1, 10000));
+        assertThat(l.studentSummary().overdue().count()).isEqualTo(1);
+        assertThat(l.studentSummary().overdue().oldestDueOn()).isEqualTo(java.time.LocalDate.parse("2021-01-05"));
+        assertThat(l.studentSummary().paid()).isEqualTo(new Charges.PaidSum(1, 500, "2026"));
+        assertThat(l.studentSummary().nextDue()).isEqualTo(new Charges.DueSum(java.time.LocalDate.parse("2021-01-05"), 1, 10000));
+        assertThat(list(c, none()).studentSummary()).isNull();
+        var empty = list(c, new Charges.Filter(null, null, null, null, null, null, null, null, null, student(t, t.unitId(), "Sem")));
+        assertThat(empty.studentSummary().open().count()).isZero();
+        assertThat(empty.studentSummary().nextDue()).isNull();
+    }
+
+    @Test
     @DisplayName("CA5, CA9 pela rota: Professor, Aluno e Responsável recebem 403, anônimo 401; Coordenador 200; erros 400")
     void route() throws Exception {
         Tenant t = tenant();

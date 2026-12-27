@@ -4713,10 +4713,12 @@ paths:
   /students/{id}/history:
     get:
       summary: Histórico do aluno, da ação mais recente para a mais antiga (RF-ALU-03). Coordenador e Administrador.
-      description: "Registros de auditoria do aluno sem os valores antes e depois. Mesmo alcance da ficha; Professor 403. Eventos internos (student.enrollment_draft_saved e student.enrollment_draft_discarded) ficam só na auditoria: não vêm na lista nem no total."
+      description: "Registros de auditoria do aluno sem os valores antes e depois. Mesmo alcance da ficha; Professor 403. Eventos internos (student.enrollment_draft_saved e student.enrollment_draft_discarded) ficam só na auditoria: não vêm na lista nem no total. `area` (sem ela, todas) e `period` filtram no servidor e o `total` acompanha: FINANCIAL são as ações `charge.`, `payment.` e `reminder.`; as demais são STUDENTS."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: area, in: query, required: false, schema: { type: string, enum: [FINANCIAL, STUDENTS] } }
+        - { name: period, in: query, required: false, description: "12m: os últimos 365 dias.", schema: { type: string, enum: [12m, all], default: 12m } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
@@ -10822,6 +10824,43 @@ components:
           required: [counts, totals]
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/ChargeRow' } }
+            studentSummary:
+              type: object
+              description: "Só com `studentId`: todas as cobranças do aluno no alcance, sem os demais filtros nem a paginação."
+              required: [open, overdue, paid, nextDue]
+              properties:
+                open:
+                  type: object
+                  description: PENDING, DUE_TODAY, OVERDUE e IN_REVIEW.
+                  required: [count, cents]
+                  properties:
+                    count: { type: integer, minimum: 0 }
+                    cents: { type: integer, format: int64, minimum: 0 }
+                overdue:
+                  type: object
+                  required: [count, cents, days, oldestDueOn]
+                  properties:
+                    count: { type: integer, minimum: 0 }
+                    cents: { type: integer, format: int64, minimum: 0 }
+                    days: { type: integer, minimum: 0, description: Maior atraso em dias. }
+                    oldestDueOn: { type: string, format: date, nullable: true }
+                paid:
+                  type: object
+                  description: Pagas com pagamento no ano corrente (America/Sao_Paulo).
+                  required: [count, cents, year]
+                  properties:
+                    count: { type: integer, minimum: 0 }
+                    cents: { type: integer, format: int64, minimum: 0 }
+                    year: { type: string }
+                nextDue:
+                  type: object
+                  nullable: true
+                  description: Menor vencimento entre PENDING, DUE_TODAY e OVERDUE, com as cobranças daquele dia.
+                  required: [dueOn, count, cents]
+                  properties:
+                    dueOn: { type: string, format: date }
+                    count: { type: integer, minimum: 1 }
+                    cents: { type: integer, format: int64, minimum: 0 }
             counts:
               type: object
               required: [overdue, dueToday, inReview, paidMonth, all]

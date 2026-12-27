@@ -36,6 +36,8 @@ import { portalCenario } from "./cenarios/portal";
 import { listasCenario } from "./cenarios/listas";
 import type { StudentSeal, StudentDetail, StudentGuardianData, StudentGuardianDataInput, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate, QuickRegistrationInput, QuickRegistrationRow, QuickRowCheck } from "@/features/students/types";
 import { plainAnnouncement } from "@/features/announcements/announcementText";
+import type { ChargeRow } from "@/features/charges/types";
+import { summarize } from "@/features/students/studentFinancialSummary";
 
 export type Method = "get" | "post" | "put" | "patch" | "delete";
 
@@ -6766,7 +6768,8 @@ export const routes: Route[] = [
         openCents: sumOf(["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW"]),
         overdueCents: sumOf(["OVERDUE"]),
       };
-      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size).map((r) => r.view), page, size, total: found.length, counts, totals });
+      const studentSummary = studentId ? summarize(inScope.filter((r) => r.c.studentId === studentId).map((r) => r.view as unknown as ChargeRow)) : undefined;
+      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size).map((r) => r.view), page, size, total: found.length, counts, totals, studentSummary });
     },
   },
   {
@@ -7501,7 +7504,16 @@ export const routes: Route[] = [
       if (!Number.isInteger(page) || page < 1) return studentBad("page", "deve ser 1 ou maior");
       if (![25, 50, 100].includes(size)) return studentBad("size", "deve ser 25, 50 ou 100");
       const base = (action: string, at: string) => ({ action, at, actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: null, reasonText: null });
-      const all = [base("student.created", "2026-01-10T12:00:00Z"), base("student.enrolled", "2026-01-10T12:05:00Z"), base("student.modality_added", "2026-01-11T09:00:00Z"), ...(studentLog[s.id] ?? [])].reverse();
+      const area = p.get("area");
+      const period = p.get("period") ?? "12m";
+      if (area !== null && area !== "FINANCIAL" && area !== "STUDENTS") return studentBad("area", "FINANCIAL ou STUDENTS");
+      if (period !== "12m" && period !== "all") return studentBad("period", "12m ou all");
+      // Datas relativas: o padrão de 12 meses não pode esvaziar o simulado com o passar do tempo.
+      const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+      const financial = (action: string) => ["charge", "payment", "reminder"].includes(action.split(".")[0]);
+      const all = [base("student.created", ago(32)), base("student.enrolled", ago(31)), base("student.modality_added", ago(30)), ...(studentLog[s.id] ?? [])]
+        .reverse()
+        .filter((e) => (area === null || financial(e.action) === (area === "FINANCIAL")) && (period === "all" || e.at >= ago(365)));
       return HttpResponse.json({ items: all.slice((page - 1) * size, page * size), page, size, total: all.length });
     },
   },

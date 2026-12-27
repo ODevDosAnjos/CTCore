@@ -4,6 +4,8 @@ import { http, HttpResponse } from "msw";
 import { vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { App } from "@/App";
+import type { ChargeRow } from "@/features/charges/types";
+import { summarize } from "./studentFinancialSummary";
 import { StudentRecordPage } from "./StudentRecordPanel";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
@@ -242,7 +244,8 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     server.use(
       http.get("/api/v1/charges", () => {
         const c = (id: string, dueOn: string, amountCents: number, status: string) => ({ id, student: { id: "s1", name: "Ana Souza", photoUrl: null }, unit: { id: "u1", name: "Centro" }, type: "MONTHLY", modality: null, referenceMonth: null, description: null, amountCents, dueOn, status, payment: null });
-        return HttpResponse.json({ items: [c("c1", "2026-10-10", 17000, "PENDING"), c("c2", "2026-10-10", 17000, "OVERDUE"), c("c3", "2026-11-10", 100, "PENDING"), c("c4", "2026-09-01", 999, "PAID")], page: 1, size: 100, total: 4, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0 }, totals: { count: 4, amountCents: 0 } });
+        const items = [c("c1", "2026-10-10", 17000, "PENDING"), c("c2", "2026-10-10", 17000, "OVERDUE"), c("c3", "2026-11-10", 100, "PENDING"), c("c4", "2026-09-01", 999, "PAID")];
+        return HttpResponse.json({ items, studentSummary: summarize(items as unknown as ChargeRow[]), page: 1, size: 100, total: 4, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0 }, totals: { count: 4, amountCents: 0 } });
       }),
       http.post("/api/v1/students/:id/charges", async ({ request, params }) => {
         posts.push({ url: String(params.id), method: "POST", body: await request.json() });

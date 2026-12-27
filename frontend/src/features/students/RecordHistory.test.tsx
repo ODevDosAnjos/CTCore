@@ -1,16 +1,33 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { server } from "@/mocks/server";
-import { RecordHistory } from "./RecordHistory";
+import { historyArea, RecordHistory } from "./RecordHistory";
 
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const entry = (action: string, at: string, actor: string | null = "Carla Mendes", reason: string | null = null) => ({ action, at, actor, actorProfile: actor ? "ADMINISTRATOR" : null, reason: null, reasonText: reason });
 
-function serve(items: unknown[] | Response) {
-  server.use(http.get("/api/v1/students/:id/history", () => (items instanceof Response ? items : HttpResponse.json({ items, page: 1, size: 100, total: items.length }))));
-  render(<RecordHistory id="s1" />);
+// Simula o servidor: área, período e página vêm da consulta.
+let asked: URLSearchParams[] = [];
+function serve(items: ReturnType<typeof entry>[] | Response, url = "/") {
+  asked = [];
+  server.use(
+    http.get("/api/v1/students/:id/history", ({ request }) => {
+      if (items instanceof Response) return items;
+      const p = new URL(request.url).searchParams;
+      asked.push(p);
+      const page = Number(p.get("page")), size = Number(p.get("size"));
+      const found = items.filter((e) => (!p.get("area") || historyArea(e.action) === p.get("area")) && (p.get("period") === "all" || e.at >= ago(365)));
+      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length });
+    }),
+  );
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <RecordHistory id="s1" />
+    </MemoryRouter>,
+  );
 }
 async function pick(user: ReturnType<typeof userEvent.setup>, filter: string, option: string) {
   await user.click(screen.getByRole("button", { name: new RegExp(filter) }));
@@ -38,12 +55,12 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
     expect(screen.queryByText("Cadastro do Aluno")).toBeNull();
     expect(screen.queryByText("Ver na auditoria")).toBeNull();
     await pick(user, "Área", "Financeiro");
-    expect(screen.queryByText("Dados Pessoais Alterados")).toBeNull();
-    expect(screen.getByText("Alteração Registrada")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Dados Pessoais Alterados")).toBeNull());
+    expect(await screen.findByText("Alteração Registrada")).toBeInTheDocument();
     expect(screen.queryByText("charge.reminder_sent")).toBeNull();
     await pick(user, "Área", "Todas");
     await pick(user, "Período", "Todo o Período");
-    expect(screen.getByText("Cadastro do Aluno")).toBeInTheDocument();
+    expect(await screen.findByText("Cadastro do Aluno")).toBeInTheDocument();
   });
 
   it("CA12: sem registros, filtro sem resultado, 403 e erro com Tentar de novo", async () => {
@@ -51,7 +68,7 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
     serve([entry("student.updated", ago(1))]);
     await screen.findByText("Dados Pessoais Alterados");
     await pick(user, "Área", "Financeiro");
-    expect(screen.getByText("Nenhuma ação neste filtro.")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma ação neste filtro.")).toBeInTheDocument();
   });
 
   it("CA12: lista vazia", async () => {
@@ -81,13 +98,25 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
     }
   });
 
-  it("pagina no front: 30 registros, 25 por página", async () => {
+  it("issue 112 (CA11): 130 ações mostram 1–25 de 130, e a página e o tamanho vão ao servidor", async () => {
     const user = userEvent.setup();
-    serve(Array.from({ length: 30 }, (_, i) => entry("student.updated", ago(1 + i * 0.01))));
+    serve(Array.from({ length: 130 }, (_, i) => entry("student.updated", ago(1 + i * 0.01))));
     const table = await screen.findByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(26);
-    expect(screen.getByText("1–25 de 30")).toBeInTheDocument();
+    expect(screen.getByText("1–25 de 130")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Próxima Página" }));
-    expect(within(table).getAllByRole("row")).toHaveLength(6);
+    expect(await screen.findByText("26–50 de 130")).toBeInTheDocument();
+    expect(asked.at(-1)!.get("page")).toBe("2");
+  });
+
+  it("issue 112 (CA11): o endereço traz de volta a página e os filtros", async () => {
+    serve(Array.from({ length: 30 }, (_, i) => entry("student.updated", ago(400 + i))), "/?aba=historico&historico.periodo=all&historico.area=STUDENTS&historico.pagina=2");
+    expect(await screen.findByText("26–30 de 30")).toBeInTheDocument();
+    expect(Object.fromEntries(asked[0])).toEqual({ area: "STUDENTS", period: "all", page: "2", size: "25" });
+  });
+
+  it("issue 112: só ações de mais de 12 meses mostram o filtro sem resultado, não a ficha vazia", async () => {
+    serve([entry("student.created", ago(500))]);
+    expect(await screen.findByText("Nenhuma ação neste filtro.")).toBeInTheDocument();
   });
 });

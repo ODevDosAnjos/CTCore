@@ -213,7 +213,7 @@ class ChargeRefundIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA10, CA11: depois do parcial, a página pública e o PDF do 1-A mostram sufixo, líquido e observação; o original diz 'Recibo cancelado'; Recebimentos do dia tem uma linha só, com o recibo vigente")
+    @DisplayName("CA10, CA11: depois do parcial, a página pública e o PDF do 1-A mostram sufixo, líquido e observação; o original diz 'Recibo cancelado'; Recebimentos do dia conta um pagamento só (issue 112: sem lista)")
     void receiptsAfterPartial() throws Exception {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
@@ -244,10 +244,8 @@ class ChargeRefundIT extends ChargeActionsBase {
                 .contains("Recibo nº 1 ", "Recibo cancelado em 08/12/2026", "Valor: R$ 150,00");
 
         JsonNode day = ok(send(HttpMethod.GET, "/billing/daily-receipts?unitId=" + t.unitId() + "&from=2026-12-08", null, admin), 200);
-        assertThat(day.get("payments")).hasSize(1);
-        assertThat(day.get("payments").get(0).get("receiptNumber").asInt()).isEqualTo(1);
-        assertThat(day.get("payments").get(0).get("receiptSuffix").asText()).isEqualTo("A");
-        assertThat(day.get("payments").get(0).get("amountCents").asLong()).isEqualTo(15000); // D13: sem descontar o estorno
+        assertThat(day.get("count").asInt()).isEqualTo(1); // um pagamento só, mesmo com o recibo trocado
+        assertThat(day.get("totalCents").asLong()).isEqualTo(15000); // D13: sem descontar o estorno
         JsonNode panel = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200);
         assertThat(panel.get("payments")).hasSize(1);
         assertThat(panel.get("payments").get(0).get("receipt").get("code").asText()).isEqualTo(suffixed);
