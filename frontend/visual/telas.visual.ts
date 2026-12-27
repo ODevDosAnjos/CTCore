@@ -487,7 +487,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const tijuca = { id: "00000000-0000-0000-0000-000000000021", name: "Tijuca" };
         const student = { id: "00000000-0000-0000-0000-000000000701", name: "Bruno Carvalho", self: true };
         const aberta = (n: string, referenceLabel: string, dueOn: string, situation: string, amountCents: number, modality: object) => ({
-          id: "00000000-0000-0000-0000-0000000007e" + n, studentId: student.id, studentName: student.name, type: "MONTHLY", description: null, referenceLabel, referenceMonth: dueOn.slice(0, 7), dueOn, situation, amountCents, planCents: amountCents, benefitCents: 0, canPay: true, modality, unit: tijuca,
+          id: "00000000-0000-0000-0000-0000000007e" + n, studentId: student.id, studentName: student.name, type: "MONTHLY", description: null, referenceLabel, referenceMonth: dueOn.slice(0, 7), dueOn, situation, amountCents, planCents: amountCents, benefitCents: 0, canPay: true, modality, unit: tijuca, boleto: null, paymentUnderReview: false,
         });
         const paga = (n: string, referenceLabel: string, dueOn: string, amountCents: number, paidAt: string, method: string, code: string) => ({ id: "00000000-0000-0000-0000-0000000007f" + n, referenceLabel, dueOn, amountCents, status: "PAID", paidAt, method, receipt: { number: Number(n), code } });
         const open = [
@@ -625,7 +625,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             open: [
               {
                 id: "00000000-0000-0000-0000-0000000007e1", studentId: student.id, studentName: student.name, type: "MONTHLY", description: null, referenceLabel: "Muay Thai · ago/2026", referenceMonth: "2026-08-01",
-                dueOn: "2026-08-10", situation: "OVERDUE", amountCents: 16000, planCents: 16000, benefitCents: 0, canPay: true, modality: muay, unit: tijuca,
+                dueOn: "2026-08-10", situation: "OVERDUE", amountCents: 16000, planCents: 16000, benefitCents: 0, canPay: true, modality: muay, unit: tijuca, boleto: null, paymentUnderReview: false,
               },
             ],
             history: [{ id: "00000000-0000-0000-0000-0000000007f1", referenceLabel: "Muay Thai · jul/2026", dueOn: "2026-07-10", amountCents: 16560, status: "PAID", paidAt: "2026-07-15T15:00:00Z", method: "CREDIT_CARD", receipt: { number: 1, code: "RC-MOCK-2026-1" } }],

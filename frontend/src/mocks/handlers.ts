@@ -355,6 +355,8 @@ export const resetMockSession = () => {
   financeReview.clear();
   financePaid.clear();
   mockBoletos.clear();
+  mockUnderReview.clear();
+  attemptCharges.clear();
   portalAttempts.clear();
   mockPortalRequests = [];
   mockProofsSent = [];
@@ -1862,7 +1864,7 @@ const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; f
 export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
 let mockCharges: MockCharge[] = [];
 // RF-PAG-08 (issue 104): um MockReceipt por pagamento; `code`, `suffix` e `note` são do recibo vigente e `canceled` guarda os recibos que os estornos parciais cancelaram.
-export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } };
+export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } | null; /** Feito no provedor, sem pessoa nem motivo (RN-PAG-14). */ origin?: "PROVIDER" };
 export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; observation?: string | null; by?: { id: string; name: string }; suffix?: string; note?: string; refunds?: MockRefund[]; canceled?: { code: string; suffix: string; amountCents: number; note?: string; canceledAt: string }[] };
 let mockReceipts: MockReceipt[] = [];
 const refundedOf = (r: MockReceipt) => (r.refunds ?? []).reduce((t, f) => t + f.amountCents, 0);
@@ -1927,7 +1929,7 @@ const chargeDetail = (c: MockCharge) => {
           observation: receipt.observation ?? null, status: c.status === "REFUNDED" ? "REFUNDED" : "CONFIRMED", receipt: { number: receipt.number, code: receipt.code, suffix: receipt.suffix ?? "", canceled: !!totalRefund(receipt) }, refundedCents: refundedOf(receipt),
         }]
       : [],
-    refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
+    refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: f.origin ?? "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
     reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, refund: c.status === "PAID" },
   };
 };
@@ -2666,8 +2668,18 @@ const financeRaw = (studentId: string) =>
     ...(studentId === CHILD_TWO ? [{ id: THIRD_CHARGE, studentId, description: "Kimono", referenceMonth: null, dueOn: dayShift(20), amountCents: 3000, status: "OPEN", unitId: CENTRO, modality: null as { id: string; name: string } | null }] : []),
   ].filter((c) => !financePaid.has(c.id)).map((c) => (financeReview.has(c.id) ? { ...c, status: "IN_REVIEW" } : c));
 // RN-PAG-07: boleto gerado na página simulada, por cobrança.
-const mockBoletos = new Map<string, { dueOn: string; url: string }>();
-const financeOpen = () => homeCards().flatMap((card) => financeRaw(card.id).map((c) => ({ ...c, studentName: card.name, boleto: mockBoletos.get(c.id) ?? null })));
+type BilledCharge = { id: string; amountCents: number };
+const mockBoletos = new Map<string, { dueOn: string; url: string; charges: BilledCharge[] }>();
+// RN-PAG-19: cobranças com pagamento aprovado que não deu baixa.
+const mockUnderReview = new Set<string>();
+// RN-PAG-07: a cobrança mudou de valor ou deixou de estar em aberto (em conferência de comprovante ainda pode voltar), então o link e o boleto dela não valem mais.
+const chargeChanged = (c: BilledCharge) => !homeCards().some((card) => financeRaw(card.id).some((x) => x.id === c.id && x.amountCents === c.amountCents));
+const boletoView = (b?: { dueOn: string; url: string; charges: BilledCharge[] }) => {
+  if (!b) return null;
+  const outdated = b.charges.some(chargeChanged);
+  return { dueOn: b.dueOn, url: outdated ? null : b.url, outdated };
+};
+const financeOpen = () => homeCards().flatMap((card) => financeRaw(card.id).map((c) => ({ ...c, studentName: card.name, boleto: boletoView(mockBoletos.get(c.id)), paymentUnderReview: mockUnderReview.has(c.id) })));
 const financeHistory = (studentId: string, year: number) => {
   if (studentId === STUDENT_MINOR) return [];
   const cy = new Date().getFullYear();
@@ -2700,7 +2712,7 @@ const portalFinance = (url: URL) => {
       const benefitCents = c.id === SECOND_CHARGE ? 1000 : 0;
       return {
         id: c.id, studentId: c.studentId, studentName: c.studentName, type: c.referenceMonth ? "MONTHLY" : "ONE_OFF", description: c.description, referenceLabel: c.description || "Cobrança", referenceMonth: c.referenceMonth, dueOn: c.dueOn,
-        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId), boleto: c.boleto,
+        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId), boleto: c.boleto, paymentUnderReview: c.paymentUnderReview,
       };
     });
   return HttpResponse.json({
@@ -2739,12 +2751,19 @@ const portalMethods = (unitId: string) => {
   return s.paymentAccount === "CONNECTED" && on.length > 0 ? [...on, "MP_BALANCE" as const] : [];
 };
 // Tentativas criadas pelo portal, pela chave de idempotência.
-// RF-PAG-06 (issue 102): `paidAt`, `timezone` e `receipts` só na aprovada; nulos e lista vazia nas demais.
+// RF-PAG-06 (issue 102): `paidAt`, `timezone` e `receipts` só com baixa; nulos e lista vazia nas demais.
 type PortalAttempt = {
-  id: string; status: "CREATED" | "APPROVED"; result: "PAID" | "WAITING" | "NOT_COMPLETED"; method: string | null; amountCents: number; checkoutUrl: string; expiresAt: string;
-  boleto: { dueOn: string; url: string } | null; paidAt: string | null; timezone: string | null; receipts: { chargeId: string; reference: string; number: number; code: string; suffix: string }[];
+  id: string; status: "CREATED" | "APPROVED" | "REFUNDED" | "DISPUTED" | "CHARGED_BACK"; result: "PAID" | "WAITING" | "NOT_COMPLETED" | "UNDER_REVIEW" | "REFUNDED"; method: string | null; amountCents: number; checkoutUrl: string | null; expiresAt: string;
+  boleto: { dueOn: string; url: string | null; outdated: boolean } | null; paidAt: string | null; timezone: string | null; receipts: { chargeId: string; reference: string; number: number; code: string; suffix: string }[];
 };
 const portalAttempts = new Map<string, PortalAttempt>();
+const attemptCharges = new Map<string, BilledCharge[]>();
+// Issue 1187: link em aberto de cobrança que mudou não é reaberto, e o boleto dele não é oferecido.
+const attemptView = (a: PortalAttempt): PortalAttempt => {
+  const charges = attemptCharges.get(a.id) ?? [];
+  if (a.status !== "CREATED" || !charges.some(chargeChanged)) return a;
+  return { ...a, checkoutUrl: null, boleto: a.boleto && { ...a.boleto, url: null, outdated: true } };
+};
 // RN-PAG-06: o link vale 15 minutos.
 const LINK_VALIDITY_MS = 15 * 60_000;
 // RN-INA-05 (issue 111): o pagamento aprovado dá a baixa; sem outra cobrança vencida (avulsas não contam), a modalidade bloqueada por atraso volta a Ativa.
@@ -2755,6 +2774,16 @@ const settleMock = (ids: string[]) => {
     if (mockCharges.some((x) => x.studentId === c.studentId && overdueCharge(x))) continue;
     for (const m of mockEnrollments[c.studentId]?.modalities ?? []) if (m.status === "BLOCKED_OVERDUE") m.status = "ACTIVE";
   }
+};
+// RN-PAG-14, RN-PAG-16: o dinheiro voltou. Na devolução a cobrança fica estornada, com a linha do provedor no painel da gestão; na contestação perdida, volta a ficar em aberto.
+const giveBackMock = (r: { chargeId: string; number: number; code: string }, refunded: boolean) => {
+  const c = mockCharges.find((x) => x.id === r.chargeId);
+  if (!refunded) financePaid.delete(r.chargeId);
+  if (!c) return;
+  c.status = refunded ? "REFUNDED" : "OPEN";
+  if (!refunded) return;
+  const now = new Date().toISOString();
+  mockReceipts.push({ code: r.code, unitId: c.unitId, number: r.number, chargeId: c.id, amountCents: c.amountCents, paidAt: now, studentName: mockStudents.find((s) => s.id === c.studentId)?.name ?? "", method: "PIX_MP", refunds: [{ key: r.code, kind: "TOTAL", amountCents: c.amountCents, reason: null, reasonText: null, refundedAt: now, by: null, origin: "PROVIDER" }] });
 };
 // Gancho do e2e (issue 111): faz o papel da tarefa diária sobre as mensalidades em atraso; o prazo é provado no servidor.
 export const blockMockOverdue = () => {
@@ -2769,7 +2798,7 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown }) => {
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
   if (typeof b.id !== "string" || !/^[0-9a-f-]{36}$/i.test(b.id)) return studentBad("id", "obrigatório");
   const known = portalAttempts.get(b.id);
-  if (known) return HttpResponse.json(known, { status: 201 });
+  if (known) return HttpResponse.json(attemptView(known), { status: 201 });
   const charges = financeBatch(Array.isArray(b.chargeIds) ? b.chargeIds.map(String) : [], "chargeIds", false);
   if (charges instanceof Response) return charges;
   const unitId = charges[0].unitId;
@@ -2790,23 +2819,42 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown }) => {
     receipts: [],
   };
   portalAttempts.set(b.id, attempt);
+  attemptCharges.set(b.id, charges.map((c) => ({ id: c.id, amountCents: c.amountCents })));
+  let settledBy: string | undefined;
   openSimulatedCheckout({ amountCents: attempt.amountCents, methods, returnUrl: `/portal/financeiro?pagamento=${attempt.id}&resultado=` }, (payment) => {
-    if (payment.status === "APPROVED") {
-      settleMock(charges.map((c) => c.id));
-      for (const c of charges) {
+    if (payment.id === settledBy) {
+      // O pagamento que já deu baixa: contestação ganha, contestação aberta ou dinheiro devolvido (RN-PAG-14, RN-PAG-16). O parcial não muda a volta no mock.
+      if (payment.status === "APPROVED" || payment.status === "DISPUTED") attempt.status = payment.status;
+      if (payment.status !== "REFUNDED" && payment.status !== "CHARGED_BACK") return;
+      const paid = attempt.receipts;
+      Object.assign(attempt, { status: payment.status, result: attempt.result === "UNDER_REVIEW" ? "UNDER_REVIEW" : "REFUNDED", paidAt: null, timezone: null, receipts: [] });
+      for (const r of paid) giveBackMock(r, payment.status === "REFUNDED");
+    } else if (payment.status === "APPROVED") {
+      // RN-PAG-19: só dá baixa na cobrança ainda aberta e com o mesmo valor; o resto fica com a academia para conferir.
+      const open = financeOpen();
+      const settled = charges.filter((c) => open.some((x) => x.id === c.id && x.status === "OPEN" && x.amountCents === c.amountCents));
+      for (const c of charges) if (!settled.includes(c) && !financePaid.has(c.id)) mockUnderReview.add(c.id);
+      settleMock(settled.map((c) => c.id));
+      if (payment.boletoDueOn) for (const c of charges) mockBoletos.delete(c.id);
+      for (const c of settled) {
         financePaid.add(c.id);
         mockBoletos.delete(c.id);
       }
+      if (settled.length === 0) {
+        Object.assign(attempt, { status: "APPROVED", result: "UNDER_REVIEW", method: attempt.method ?? payment.method, boleto: null });
+        return;
+      }
+      settledBy = payment.id;
       // Recibo simulado de cada cobrança, na ordem da seleção; o código RC-MOCK- abre o PDF do portal.
       Object.assign(attempt, {
-        status: "APPROVED", result: "PAID", method: payment.method, boleto: null, paidAt: new Date().toISOString(), timezone: unitDetail(unitId).timezone,
-        receipts: charges.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${attempt.id}-${i + 1}`, suffix: "" })),
+        status: "APPROVED", result: settled.length < charges.length ? "UNDER_REVIEW" : "PAID", method: payment.method, boleto: null, paidAt: new Date().toISOString(), timezone: unitDetail(unitId).timezone,
+        receipts: settled.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${attempt.id}-${i + 1}`, suffix: "" })),
       });
     } else if (payment.status === "REFUSED") attempt.result = "NOT_COMPLETED";
     else if (payment.status === "PENDING" && payment.boletoDueOn) {
       const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" };
-      Object.assign(attempt, { result: "WAITING", boleto });
-      for (const c of charges) mockBoletos.set(c.id, boleto);
+      Object.assign(attempt, { result: "WAITING", boleto: { ...boleto, outdated: false } });
+      for (const c of charges) mockBoletos.set(c.id, { ...boleto, charges });
     }
   });
   return HttpResponse.json(attempt, { status: 201 });
@@ -2818,7 +2866,7 @@ const portalAttempt = (id: string) => {
   if (denied) return denied;
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
   const known = portalAttempts.get(id);
-  return known ? HttpResponse.json(known) : error(404, "NOT_FOUND", "Não encontrado.");
+  return known ? HttpResponse.json(attemptView(known)) : error(404, "NOT_FOUND", "Não encontrado.");
 };
 // RN-COB-21 (issue 98): situação da cobrança do link do e-mail; o histórico fixo vale como paga, com o recibo dele.
 const portalChargeLink = (id: string) => {
@@ -4514,7 +4562,7 @@ export const routes: Route[] = [
           Object.assign(state, { status: "APPROVED", result: "PAID", method: payment.method, paidAt, boleto: null });
         } else if (payment.status === "REFUSED") state.result = "NOT_COMPLETED";
         else if (payment.status === "PENDING" && payment.boletoDueOn) {
-          const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" };
+          const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo", outdated: false };
           Object.assign(invoice, { boleto });
           Object.assign(state, { result: "WAITING", boleto });
         }
@@ -7781,8 +7829,8 @@ export const routes: Route[] = [
         online: portalMethods(charges[0].unitId).length > 0,
         unit: homeUnit(charges[0].unitId),
         totalCents: charges.reduce((n, c) => n + c.amountCents, 0),
-        pendingBoleto: charges.map((c) => mockBoletos.get(c.id)).find(Boolean) ?? null,
-        charges: charges.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.description || "Cobrança", dueOn: c.dueOn, amountCents: c.amountCents })),
+        pendingBoleto: charges.map((c) => c.boleto).sort((a, b) => Number(a?.outdated) - Number(b?.outdated)).find(Boolean) ?? null,
+        charges: charges.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.description || "Cobrança", dueOn: c.dueOn, amountCents: c.amountCents, paymentUnderReview: c.paymentUnderReview })),
       });
     },
   },

@@ -135,7 +135,7 @@ export const FIRST_INVOICE_IDS = {
   error: "00000000-0000-0000-0000-0000000005b6",
 };
 type Result = "PAID" | "WAITING" | "NOT_COMPLETED" | null;
-export const firstInvoiceMock = { activated: false, payments: 0, result: null as Result, boleto: null as { dueOn: string; url: string } | null };
+export const firstInvoiceMock = { activated: false, payments: 0, result: null as Result, boleto: null as { dueOn: string; url: string; outdated: boolean } | null };
 export function resetFirstInvoiceMock() {
   Object.assign(firstInvoiceMock, { activated: false, payments: 0, result: null, boleto: null });
 }
@@ -192,7 +192,7 @@ signupRoutes.push(
       openSimulatedCheckout({ amountCents: total, methods: ["PIX", "CREDIT_CARD", "DEBIT_CARD", "BOLETO", "MP_BALANCE"], returnUrl: `/cadastro/aceite/${id}?retorno=` }, (payment) => {
         if (payment.status === "APPROVED") Object.assign(firstInvoiceMock, { activated: true, result: "PAID", boleto: null });
         else if (payment.status === "REFUSED") firstInvoiceMock.result = "NOT_COMPLETED";
-        else if (payment.status === "PENDING" && payment.boletoDueOn) Object.assign(firstInvoiceMock, { result: "WAITING", boleto: { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" } });
+        else if (payment.status === "PENDING" && payment.boletoDueOn) Object.assign(firstInvoiceMock, { result: "WAITING", boleto: { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo", outdated: false } });
       });
       return HttpResponse.json({ status: "PENDING", checkoutUrl: "/simulador/pagamento/demo" });
     },

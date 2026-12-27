@@ -5662,8 +5662,9 @@ paths:
     get:
       summary: Situação de uma tentativa de pagamento online (RF-PAG-03, RN-PAG-06, RN-PAG-10). Aluno adulto e responsável financeiro.
       description: |
-        Situação da tentativa para a volta da página do provedor. `result` é o que a tela mostra: `PAID`, `WAITING` (em confirmação ou boleto a vencer) ou
-        `NOT_COMPLETED` (recusado, cancelado ou link vencido). Vem só do nosso registro, atualizado pelo aviso do provedor e pela conciliação; os parâmetros da
+        Situação da tentativa para a volta da página do provedor. `result` é o que a tela mostra: `PAID` (houve baixa e nada do pagamento está
+        em conferência), `WAITING` (em confirmação ou boleto a vencer), `NOT_COMPLETED` (recusado, cancelado ou link vencido), `UNDER_REVIEW` (o dinheiro entrou e não
+        deu baixa, no todo ou em parte, RN-PAG-19; `receipts` traz o que foi quitado) ou `REFUNDED` (devolução total ou contestação perdida). Vem só do nosso registro, atualizado pelo aviso do provedor e pela conciliação; os parâmetros da
         volta nunca mudam o estado. A consulta não chama o provedor, não grava e não audita. Tentativa inexistente, de outra organização ou com cobrança de aluno
         não ligado à conta: 404; responsável não financeiro: 403. Termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403.
       security: [{ sessionCookie: [] }]
@@ -11443,7 +11444,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, studentId, studentName, type, description, referenceLabel, referenceMonth, dueOn, situation, amountCents, planCents, benefitCents, canPay, modality, unit, boleto]
+            required: [id, studentId, studentName, type, description, referenceLabel, referenceMonth, dueOn, situation, amountCents, planCents, benefitCents, canPay, modality, unit, boleto, paymentUnderReview]
             properties:
               id: { type: string, format: uuid }
               studentId: { type: string, format: uuid }
@@ -11461,6 +11462,7 @@ components:
               modality: { allOf: [{ $ref: '#/components/schemas/PortalHomeRef' }], nullable: true }
               unit: { $ref: '#/components/schemas/PortalHomeRef' }
               boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
+              paymentUnderReview: { type: boolean, description: 'RN-PAG-19: há pagamento desta cobrança sem baixa, em conferência com a academia. Só avisa.' }
         history:
           type: array
           items:
@@ -11525,7 +11527,7 @@ components:
           type: array
           items:
             type: object
-            required: [chargeId, studentId, studentName, referenceLabel, dueOn, amountCents]
+            required: [chargeId, studentId, studentName, referenceLabel, dueOn, amountCents, paymentUnderReview]
             properties:
               chargeId: { type: string, format: uuid }
               studentId: { type: string, format: uuid }
@@ -11533,13 +11535,15 @@ components:
               referenceLabel: { type: string }
               dueOn: { type: string, format: date }
               amountCents: { type: integer, format: int64 }
+              paymentUnderReview: { type: boolean, description: 'RN-PAG-19: há pagamento desta cobrança sem baixa, em conferência com a academia. Só avisa.' }
     PendingBoleto:
       type: object
       description: 'RN-PAG-07: boleto gerado e a vencer; a dívida segue em aberto.'
-      required: [dueOn, url]
+      required: [dueOn, url, outdated]
       properties:
         dueOn: { type: string, format: date }
-        url: { type: string, description: 'Endereço do boleto no provedor.' }
+        url: { type: string, nullable: true, description: 'Endereço do boleto no provedor; nulo quando `outdated`.' }
+        outdated: { type: boolean, description: 'O boleto não quita mais: uma cobrança dele mudou de valor ou deixou de estar em aberto. Sempre falso na assinatura e no cadastro.' }
     PaymentStart:
       type: object
       required: [id, chargeIds]
@@ -11552,17 +11556,17 @@ components:
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [CREATED, APPROVED, REFUSED, EXPIRED, REFUNDED, DISPUTED, CHARGED_BACK, CANCELED] }
-        result: { type: string, enum: [PAID, WAITING, NOT_COMPLETED] }
+        result: { type: string, enum: [PAID, WAITING, NOT_COMPLETED, UNDER_REVIEW, REFUNDED] }
         method: { type: string, nullable: true, enum: [PIX, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE], description: 'Meio escolhido na página; nulo antes da confirmação.' }
         amountCents: { type: integer, format: int64 }
-        checkoutUrl: { type: string, nullable: true, description: 'Página de pagamento do provedor (no simulado, endereço relativo do ctcore).' }
+        checkoutUrl: { type: string, nullable: true, description: 'Página de pagamento do provedor (no simulado, endereço relativo do ctcore). Nulo também quando uma cobrança do link em aberto mudou.' }
         expiresAt: { type: string, format: date-time, nullable: true, description: 'Fim do link, 15 minutos depois da criação (RN-PAG-06).' }
         boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
-        paidAt: { type: string, format: date-time, nullable: true, description: 'RF-PAG-06: data e hora do pagamento. Preenchido só na tentativa aprovada que baixou alguma cobrança; nulo nas demais. É a data que o provedor informa (RN-PAG-10).' }
+        paidAt: { type: string, format: date-time, nullable: true, description: 'RF-PAG-06: data e hora do pagamento. Preenchido só na tentativa aprovada ou contestada com baixa confirmada; nulo nas demais. É a data que o provedor informa (RN-PAG-10).' }
         timezone: { type: string, nullable: true, description: 'Fuso da unidade (ex.: America/Sao_Paulo), para mostrar paidAt como no recibo. Preenchido junto com paidAt.' }
         receipts:
           type: array
-          description: 'RF-PAG-06: recibo de cada cobrança baixada por esta tentativa, na ordem da referência. Vazia fora da tentativa aprovada; na duplicidade, a cobrança já paga por outro meio não aparece.'
+          description: 'RF-PAG-06: recibo de cada cobrança baixada por esta tentativa, na ordem da referência. Vazia sem baixa confirmada (pagamento sem baixa ou devolvido); na duplicidade, a cobrança já paga por outro meio não aparece.'
           items:
             type: object
             required: [chargeId, reference, number, code, suffix]

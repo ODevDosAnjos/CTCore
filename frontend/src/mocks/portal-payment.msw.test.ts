@@ -100,6 +100,75 @@ describe("pagamento pelo portal x OpenAPI", () => {
     expect((await send("GET", `/portal/payments/options?ids=${SECOND}`)).status).toBe(409);
   });
 
+  // Issue 1187: os três casos do contrato que a volta e a lista precisam conhecer.
+  describe("dinheiro que não deu baixa, voltou ou não vale mais", () => {
+    const read = async (id: string) => (await send("GET", `/portal/payments/${id}`)).json();
+    const listed = async (id: string) => ((await (await send("GET", "/portal/finance?scope=FAMILY")).json()).open as { id: string }[]).find((c) => c.id === id);
+    const start = async (ids: string[]) => {
+      const id = crypto.randomUUID();
+      expect((await pay(id, ids)).status).toBe(201);
+      return id;
+    };
+    const proof = (id: string) =>
+      fetch("/api/v1/portal/charges/proof", {
+        method: "POST",
+        headers: { "Content-Type": "multipart/form-data; boundary=x" },
+        body: `--x\nContent-Disposition: form-data; name="chargeIds"\n\n${id}\n--x\nContent-Disposition: form-data; name="file"; filename="c"\nContent-Type: image/png\n\nabc\n--x--\n`,
+      });
+    beforeEach(async () => {
+      await login("ana@exemplo.com");
+      expect((await send("POST", "/payment-accounts", { nickname: "Matriz" })).status).toBe(201);
+      await login("familia@exemplo.com");
+    });
+
+    it("uma das cobranças deixa de estar aberta antes da aprovação: UNDER_REVIEW com o recibo da outra, e a lista avisa", async () => {
+      const id = await start([SECOND, THIRD]);
+      expect(await listed(SECOND)).toMatchObject({ paymentUnderReview: false });
+      expect((await proof(SECOND)).status).toBe(201);
+      await action({ action: "APPROVE", method: "PIX" });
+      const got = await read(id);
+      expect(keys(got)).toEqual(required("PaymentStarted"));
+      expect(openapi.components.schemas.PaymentStarted.properties.result.enum).toContain(got.result);
+      expect(got).toMatchObject({ status: "APPROVED", result: "UNDER_REVIEW", receipts: [{ chargeId: THIRD }] });
+      expect(await listed(SECOND)).toMatchObject({ situation: "IN_REVIEW", paymentUnderReview: true });
+    });
+
+    it("nenhuma recebe baixa: UNDER_REVIEW sem recibo; pago em dobro no mesmo link, com o recibo do primeiro", async () => {
+      const none = await start([SECOND]);
+      expect((await proof(SECOND)).status).toBe(201);
+      await action({ action: "APPROVE", method: "PIX" });
+      expect(await read(none)).toMatchObject({ result: "UNDER_REVIEW", paidAt: null, receipts: [] });
+
+      const twice = await start([THIRD]);
+      await action({ action: "APPROVE", method: "PIX" });
+      expect(await read(twice)).toMatchObject({ result: "PAID" });
+      await action({ action: "APPROVE", method: "CREDIT_CARD" });
+      expect(await read(twice)).toMatchObject({ result: "UNDER_REVIEW", receipts: [{ chargeId: THIRD }] });
+    });
+
+    it("devolvido no provedor: REFUNDED, sem recibo", async () => {
+      const id = await start([THIRD]);
+      await action({ action: "APPROVE", method: "PIX" });
+      const { payments } = (await (await send("GET", "/simulator/checkouts/demo")).json()) as { payments: { id: string }[] };
+      await action({ action: "REFUND", paymentId: payments[0].id });
+      expect(await read(id)).toMatchObject({ status: "REFUNDED", result: "REFUNDED", paidAt: null, receipts: [] });
+    });
+
+    it("boleto de duas cobranças em que uma foi paga por outro link: outdated e sem endereço nas três leituras", async () => {
+      const id = await start([SECOND, THIRD]);
+      await action({ action: "BOLETO" });
+      expect(await listed(THIRD)).toMatchObject({ boleto: { outdated: false } });
+      await start([SECOND]);
+      await action({ action: "APPROVE", method: "PIX" });
+      const outdated = { dueOn: "2026-12-11", url: null, outdated: true };
+      expect(await listed(THIRD)).toMatchObject({ boleto: outdated });
+      const { pendingBoleto } = await (await send("GET", `/portal/payments/options?ids=${THIRD}`)).json();
+      expect(pendingBoleto).toEqual(outdated);
+      expect(keys(pendingBoleto)).toEqual(required("PendingBoleto"));
+      expect(await read(id)).toMatchObject({ status: "CREATED", checkoutUrl: null, boleto: outdated });
+    });
+  });
+
   it("entradas inválidas 400 e 422; desconhecida 404; em conferência 409", async () => {
     await login("ana@exemplo.com");
     expect((await send("POST", "/payment-accounts", { nickname: "Matriz" })).status).toBe(201);

@@ -5,6 +5,7 @@ import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
+import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -28,21 +29,29 @@ import org.springframework.stereotype.Service;
 public class PortalPayments {
     public record Unit(UUID id, String name) {}
 
-    public record Item(UUID chargeId, UUID studentId, String studentName, String referenceLabel, LocalDate dueOn, long amountCents) {}
+    public record Item(UUID chargeId, UUID studentId, String studentName, String referenceLabel, LocalDate dueOn, long amountCents,
+            boolean paymentUnderReview) {}
 
     /** {@code pendingBoleto}: já há boleto gerado e a vencer para alguma das cobranças (R9: avisar para não pagar duas vezes). */
     public record Options(boolean online, Unit unit, long totalCents, List<Item> charges, PortalFinance.Boleto pendingBoleto) {}
 
-    /** O que a tela mostra na volta da página do provedor (R14). */
-    public enum Outcome { PAID, WAITING, NOT_COMPLETED }
+    /**
+     * O que a tela mostra na volta da página do provedor (R14). Issue 1187, só no portal: {@code UNDER_REVIEW}, dinheiro que entrou e não deu baixa, no todo ou em parte
+     * (RN-PAG-19); {@code REFUNDED}, dinheiro que voltou a quem pagou.
+     */
+    public enum Outcome { PAID, WAITING, NOT_COMPLETED, UNDER_REVIEW, REFUNDED }
 
     /**
      * {@code method}: o meio escolhido na página, só depois de confirmado ou recusado. {@code boleto}: só com boleto gerado e a vencer. {@code paidAt},
-     * {@code timezone} (da unidade) e {@code receipts} (RF-PAG-06, issue 102): só na tentativa aprovada, com as cobranças baixadas por ela; nulos e lista vazia nas
-     * demais.
+     * {@code timezone} (da unidade) e {@code receipts} (RF-PAG-06, issue 102): só com baixa confirmada da tentativa, com as cobranças baixadas por ela; nulos e lista
+     * vazia nas demais.
      */
     public record Started(UUID id, String status, Outcome result, String method, long amountCents, String checkoutUrl, OffsetDateTime expiresAt,
-            PortalFinance.Boleto boleto, OffsetDateTime paidAt, String timezone, List<Receipt> receipts) {}
+            PortalFinance.Boleto boleto, OffsetDateTime paidAt, String timezone, List<Receipt> receipts) {
+        private Started as(Outcome other) {
+            return new Started(id, status, other, method, amountCents, checkoutUrl, expiresAt, boleto, paidAt, timezone, receipts);
+        }
+    }
 
     public record Receipt(UUID chargeId, String reference, int number, String code, String suffix) {}
 
@@ -108,24 +117,25 @@ public class PortalPayments {
             OffsetDateTime now = OffsetDateTime.now(clock);
             Started s = jdbc.sql("select a.id, a.status, a.method, a.amount_cents, a.checkout_url, a.expires_at, "
                     + "exists (select 1 from provider_payment pp where pp.reference = a.id and pp.status = 'PENDING'), "
-                    + "exists (select 1 from provider_payment pp where pp.reference = a.id and pp.status = 'REFUSED') "
+                    + "exists (select 1 from provider_payment pp where pp.reference = a.id and pp.status = 'REFUSED'), "
+                    + "a.status = 'CREATED' and " + PortalFinance.outdated("a.id") + " "
                     + "from payment_attempt a where a.id = :id and a.organization_id = :org")
                     .param("id", id).param("org", org)
                     .query((rs, n) -> new Started(rs.getObject(1, UUID.class), rs.getString(2), outcome(rs.getString(2), rs.getBoolean(7), rs.getBoolean(8)), rs.getString(3),
-                            rs.getLong(4), rs.getString(5), rs.getObject(6, OffsetDateTime.class), null, null, null, List.of()))
+                            rs.getLong(4), rs.getBoolean(9) ? null : rs.getString(5), rs.getObject(6, OffsetDateTime.class), null, null, null, List.of()))
                     .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             List<UUID> students = jdbc.sql("select distinct c.student_id from payment_attempt_charge pc join charge c on c.organization_id = pc.organization_id "
                     + "and c.id = pc.charge_id where pc.organization_id = :org and pc.attempt_id = :id").param("org", org).param("id", id).query(UUID.class).list();
             for (UUID student : students) terms.requirePayer(who, student);
             if ("CREATED".equals(s.status())) {
-                PortalFinance.Boleto boleto = jdbc.sql("select pp.boleto_due_on, pp.boleto_url from provider_payment pp join unit u on u.id = pp.unit_id "
+                PortalFinance.Boleto boleto = jdbc.sql("select pp.boleto_due_on, pp.boleto_url, " + PortalFinance.outdated("pp.reference") + " from provider_payment pp join unit u on u.id = pp.unit_id "
                         + "where pp.reference = :id and pp.organization_id = :org and pp.status = 'PENDING' "
                         + "and pp.boleto_due_on >= (cast(:now as timestamptz) at time zone u.timezone)::date order by pp.boleto_due_on desc, pp.provider_payment_id limit 1")
-                        .param("id", id).param("org", org).param("now", now).query((rs, n) -> new PortalFinance.Boleto(rs.getObject(1, LocalDate.class), rs.getString(2)))
+                        .param("id", id).param("org", org).param("now", now).query((rs, n) -> PortalFinance.Boleto.of(rs.getObject(1, LocalDate.class), rs.getString(2), rs.getBoolean(3)))
                         .optional().orElse(null);
-                return new Started(s.id(), s.status(), s.result(), s.method(), s.amountCents(), s.checkoutUrl(), s.expiresAt(), boleto, null, null, List.of());
+                return new Started(s.id(), s.status(), result(org, s, false), s.method(), s.amountCents(), s.checkoutUrl(), s.expiresAt(), boleto, null, null, List.of());
             }
-            if (!"APPROVED".equals(s.status())) return s;
+            if (!"APPROVED".equals(s.status()) && !"DISPUTED".equals(s.status())) return s.as(result(org, s, false));
             // RF-PAG-06 (issue 102, D5): só os pagamentos desta tentativa (external_id), então a cobrança paga por outro meio (duplicidade) não aparece.
             List<Paid> paid = jdbc.sql("select p.charge_id, " + PortalFinance.REFERENCE + ", r.number, r.code, p.paid_at, u.timezone, r.suffix from payment_attempt pa "
                     + "join payment_attempt_charge pc on pc.organization_id = pa.organization_id and pc.attempt_id = pa.id "
@@ -133,12 +143,12 @@ public class PortalPayments {
                     + "join payment p on p.organization_id = pa.organization_id and p.charge_id = pc.charge_id and p.external_id = pp.provider_payment_id || ':' || pc.charge_id "
                     + "join payment_latest_receipt r on r.organization_id = p.organization_id and r.payment_id = p.id "
                     + "join charge c on c.organization_id = p.organization_id and c.id = p.charge_id" + PortalFinance.JOIN
-                    + "join unit u on u.organization_id = pa.organization_id and u.id = pa.unit_id where pa.organization_id = :org and pa.id = :id order by 2, r.number")
+                    + "join unit u on u.organization_id = pa.organization_id and u.id = pa.unit_id where pa.organization_id = :org and pa.id = :id and p.status = 'CONFIRMED' order by 2, r.number")
                     .param("org", org).param("id", id)
                     .query((rs, n) -> new Paid(new Receipt(rs.getObject(1, UUID.class), rs.getString(2), rs.getInt(3), rs.getString(4), rs.getString(7)), rs.getObject(5, OffsetDateTime.class),
                             rs.getString(6))).list();
-            if (paid.isEmpty()) return s;
-            return new Started(s.id(), s.status(), s.result(), s.method(), s.amountCents(), s.checkoutUrl(), s.expiresAt(), null, paid.get(0).paidAt(), paid.get(0).timezone(),
+            if (paid.isEmpty()) return s.as(result(org, s, false));
+            return new Started(s.id(), s.status(), result(org, s, true), s.method(), s.amountCents(), s.checkoutUrl(), s.expiresAt(), null, paid.get(0).paidAt(), paid.get(0).timezone(),
                     paid.stream().map(Paid::receipt).toList());
         });
     }
@@ -178,28 +188,43 @@ public class PortalPayments {
     }
 
     private Charge charge(UUID org, UUID id) {
-        return jdbc.sql("select c.id, c.student_id, s.name, " + PortalFinance.REFERENCE + ", c.due_on, c.amount_cents, c.unit_id, u.name, c.status from charge c "
+        return jdbc.sql("select c.id, c.student_id, s.name, " + PortalFinance.REFERENCE + ", c.due_on, c.amount_cents, c.unit_id, u.name, c.status, " + Charges.heldByPayment("c") + " from charge c "
                 + "join student s on s.organization_id = c.organization_id and s.id = c.student_id join unit u on u.organization_id = c.organization_id and u.id = c.unit_id"
                 + PortalFinance.JOIN + "where c.id = :id and c.organization_id = :org")
                 .param("id", id).param("org", org)
                 .query((rs, n) -> new Charge(new Item(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getObject(5, LocalDate.class),
-                        rs.getLong(6)), rs.getObject(7, UUID.class), rs.getString(8), rs.getString(9)))
+                        rs.getLong(6), rs.getBoolean(10)), rs.getObject(7, UUID.class), rs.getString(8), rs.getString(9)))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
+    /**
+     * RF-PAG-04, RN-PAG-19 (issue 1187): aprovado pelo provedor não quer dizer baixado. O caso aberto vem primeiro, porque vale em qualquer estado da tentativa: a de valor
+     * diferente e a da baixa que falhou nem chegam a aprovada. {@code settled}: há baixa confirmada desta tentativa.
+     */
+    private Outcome result(UUID org, Started s, boolean settled) {
+        int[] cases = jdbc.sql("select count(*), count(*) filter (where status = 'OPEN'), count(*) filter (where status = 'REFUNDED') from payment_duplicate "
+                + "where organization_id = :org and attempt_id = :id").param("org", org).param("id", s.id())
+                .query((rs, n) -> new int[] {rs.getInt(1), rs.getInt(2), rs.getInt(3)}).single();
+        if (cases[1] > 0) return Outcome.UNDER_REVIEW;
+        if ("REFUNDED".equals(s.status()) || "CHARGED_BACK".equals(s.status())) return Outcome.REFUNDED;
+        if (settled) return Outcome.PAID;
+        if (cases[0] > 0) return cases[2] == cases[0] ? Outcome.REFUNDED : Outcome.UNDER_REVIEW;
+        return "APPROVED".equals(s.status()) || "DISPUTED".equals(s.status()) ? Outcome.UNDER_REVIEW : s.result();
+    }
+
+    /** Sem dinheiro que entrou: o que se sabe só pela tentativa e pelos pagamentos dela. */
     private static Outcome outcome(String status, boolean pending, boolean refused) {
         return switch (status) {
-            case "APPROVED", "DISPUTED", "REFUNDED" -> Outcome.PAID;
             case "CREATED" -> refused && !pending ? Outcome.NOT_COMPLETED : Outcome.WAITING;
             default -> Outcome.NOT_COMPLETED;
         };
     }
 
     private PortalFinance.Boleto pendingBoleto(UUID org, List<UUID> charges) {
-        return jdbc.sql("select b.due_on, b.url from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id " + PortalFinance.BOLETO_JOIN
-                + "where c.organization_id = :org and c.id in (:ids) and b.due_on is not null order by b.due_on limit 1")
+        return jdbc.sql("select b.due_on, b.url, b.outdated from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id " + PortalFinance.BOLETO_JOIN
+                + "where c.organization_id = :org and c.id in (:ids) and b.due_on is not null order by b.outdated, b.due_on limit 1")
                 .param("org", org).param("ids", charges).param("now", OffsetDateTime.now(clock))
-                .query((rs, n) -> new PortalFinance.Boleto(rs.getObject(1, LocalDate.class), rs.getString(2))).optional().orElse(null);
+                .query((rs, n) -> PortalFinance.Boleto.of(rs.getObject(1, LocalDate.class), rs.getString(2), rs.getBoolean(3))).optional().orElse(null);
     }
 
     /** RN-PAG-17: falso com o provedor desligado, a unidade não conectada ou nenhum meio ligado. */

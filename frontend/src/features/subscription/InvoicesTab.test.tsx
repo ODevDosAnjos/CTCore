@@ -55,7 +55,7 @@ describe("InvoicesTab", () => {
   });
 
   it("CA11: fatura com boleto mostra o aviso, o vencimento e o link", async () => {
-    setup("COORDINATOR", at, { invoices: [{ ...invoices[1]!, boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } }] });
+    setup("COORDINATOR", at, { invoices: [{ ...invoices[1]!, boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1", outdated: false } }] });
     expect(await screen.findByText(/Boleto gerado, aguardando confirmação, com vencimento em 11\/12\/2026\. Não pague duas vezes/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir boleto" })).toHaveAttribute("href", "https://boleto.test/1");
   });
@@ -101,7 +101,7 @@ describe("InvoicesTab", () => {
     const user = userEvent.setup();
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
-    setup("COORDINATOR", at, { invoices: [{ ...invoices[1]!, boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } }, invoices[0]!] });
+    setup("COORDINATOR", at, { invoices: [{ ...invoices[1]!, boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1", outdated: false } }, invoices[0]!] });
     await screen.findByRole("button", { name: /Pagar a fatura/ });
     expect(await axeViolations(document.body)).toEqual([]);
     await user.click((await screen.findAllByRole("button", { name: /Recibo da fatura/ }))[0]!);

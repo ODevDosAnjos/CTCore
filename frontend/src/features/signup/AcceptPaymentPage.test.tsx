@@ -97,7 +97,7 @@ describe("AcceptPaymentPage (RF-CAD-03)", () => {
   });
 
   it("CA11: boleto pendente mostra o vencimento e o link, e Pagar avisa", async () => {
-    Object.assign(firstInvoiceMock, { result: "WAITING", boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } });
+    Object.assign(firstInvoiceMock, { result: "WAITING", boleto: { dueOn: "2026-12-11", url: "https://boleto.test/1", outdated: false } });
     open(SIGNUP_ID, "?retorno=pendente");
     expect(await screen.findByRole("heading", { name: "Ainda Não Confirmado" })).toBeInTheDocument();
     expect(screen.getByText(/Vence em 11\/12\/2026/)).toBeInTheDocument();

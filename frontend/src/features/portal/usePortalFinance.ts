@@ -24,6 +24,8 @@ export interface FinanceCharge {
   unit: HomeRef;
   /** RN-PAG-07: boleto gerado e a vencer; a cobrança segue em aberto. */
   boleto: PendingBoleto | null;
+  /** RN-PAG-19: há pagamento desta cobrança em conferência com a academia. */
+  paymentUnderReview: boolean;
 }
 export interface FinanceHistoryItem {
   id: string;
