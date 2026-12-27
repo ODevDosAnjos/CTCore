@@ -4667,8 +4667,10 @@ paths:
         e o token não é gasto. Aluno já anonimizado: 409 `STUDENT_ANONYMIZED`, o mesmo código de toda alteração da ficha dele (dados, foto, responsáveis,
         matrícula, rascunho, cobrança avulsa). Troca nome, CPF, e-mail, telefone, endereço, contato de emergência e foto por valores sem identificação, o
         nascimento por 1º de janeiro do mesmo ano, e desfaz o vínculo com a conta e com os responsáveis; matrícula, cobranças, pagamentos e graduações ficam.
-        Conclui o pedido de exclusão do portal quando a conta não tem mais ficha por anonimizar. Grava `student.anonymized` (e `deletion_request.completed`),
-        sem dado pessoal.
+        Encerra o acesso do aluno e o do responsável que fica sem nenhum aluno na organização, e fecha os pedidos do portal abertos, sem e-mail. O login que não
+        é usado em mais nada é apagado e o e-mail fica livre (RN-LGP-05); a resposta não informa se isso aconteceu. O cadastro do responsável não muda.
+        Conclui o pedido de exclusão do portal quando a conta não tem mais ficha por anonimizar. Grava `student.anonymized` (e `link.ended`,
+        `portal_request.closed` e `deletion_request.completed`, quando for o caso), sem dado pessoal.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
