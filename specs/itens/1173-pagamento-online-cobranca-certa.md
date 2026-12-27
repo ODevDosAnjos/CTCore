@@ -1,7 +1,7 @@
 # 1173 — Pagamento online: a devolução e a confirmação atingem a cobrança certa
 
 Origem: issue #1173 (épico #1170, achados PAG-01, PAG-02, PAG-04, PAG-09 e PAG-10). Branch: `item/1173-pagamento-online-cobranca-certa`.
-Tempos: especificar não registrado · construir 64 (duas sessões; o computador caiu entre elas) · verificar — · entregar —
+Tempos: especificar não registrado · construir 64 (duas sessões; o computador caiu entre elas) · verificar 15 (regressão 4) · entregar 3
 
 Tamanho: cabe num PR revisável. São 3 etapas, um commit cada (seção 5): devolução, travas e data do pagamento. Uma migração de uma coluna e uma linha de texto no front.
 As linhas citadas são da `dev` em `e269cdf0`. Caminhos curtos (`payment/…`, `billing/…`) ficam em `backend/src/main/java/br/com/ctcore/`.
@@ -414,3 +414,12 @@ Decisões da construção:
 - Na descrição do PR, por mudarem o que se vê: D1, D2, D4, D5 e D10.
 - A auditoria ganhou o campo `refundedCents`; rótulo sugerido: "Valor Devolvido".
 - Fica de fora, sem correção: pagamento cuja aprovação nunca vimos, com contestação vista primeiro e ganha depois, não gera baixa nem caso; devolução parcial de pagamento com valor diferente do da tentativa, ou aprovado depois de recusado ou vencido, não abate o caso (a total fecha); contestação perdida que nunca vimos abrir não avisa no sino.
+
+## Verificação
+
+### Rodada 1 — OK
+
+- Leitura do diff de produção inteiro: a devolução nunca abate mais do que o provedor devolveu, a ordem das travas é a mesma em todos os caminhos e a data fica entre a criação do link e agora.
+- Com a branch do épico trazida (#1175 e #1177): 285 testes rápidos e 129 de integração (`ProviderRefundIT`, `PaymentLockOrderIT`, `PaymentDateIT`, `PaymentConfirmationsIT`, migrações, fatura e cadastro), 0 falhas. `numeracao.sh` sem repetição.
+- A D10 foi conferida e aceita: é o 4º critério da issue. A suíte completa roda no PR do épico para a `dev`.
+- A V135 (#1175) já está na branch do épico, então as migrações chegam em ordem.
