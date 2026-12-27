@@ -128,7 +128,7 @@ public class GlobalSearch {
                 String from = " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                         + "join student st on st.organization_id = c.organization_id and st.id = c.student_id "
                         + "left join payment p on p.organization_id = c.organization_id and p.charge_id = c.id and p.status = 'CONFIRMED' "
-                        + "left join guardian g on g.organization_id = c.organization_id and g.id = c.payer_guardian_id left join account ga on ga.id = g.account_id "
+                        + "left join guardian g on g.organization_id = c.organization_id and g.id = c.payer_guardian_id left join account ga on ga.id = g.account_id and ga.status <> 'DEACTIVATED' "
                         + "where c.organization_id = :org and (st.name_key like :name escape '\\' or st.cpf like :cpf or g.cpf like :cpf "
                         + "or lower(st.email) like :name escape '\\' or lower(ga.email) like :name escape '\\' "
                         + "or regexp_replace(coalesce(st.phone, ''), '\\D', '', 'g') like :phone or regexp_replace(coalesce(g.phone, ''), '\\D', '', 'g') like :phone)"
