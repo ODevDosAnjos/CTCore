@@ -22,7 +22,7 @@ import javax.xml.stream.XMLStreamReader;
 /** RN-IMP-01: modelos em CSV e XLSX e contagem das linhas do arquivo enviado, só com o JDK. */
 final class Spreadsheets {
     static final int MAX_DATA_ROWS = 5000;
-    /** Teto do que se descompacta de um XLSX: 5.000 linhas de 23 colunas ficam muito abaixo disso (zip bomb). */
+    /** Teto do que se descompacta de um XLSX: 5.000 linhas de 22 colunas ficam muito abaixo disso (zip bomb). */
     static final int MAX_UNZIPPED = 50 * 1024 * 1024;
 
     /** Arquivo que não é CSV nem XLSX legível; a mensagem é o motivo mostrado a quem enviou. */
@@ -103,7 +103,7 @@ final class Spreadsheets {
             if (c < ' ' && c != '\t' && c != '\r' && c != '\n') throw format();
             if (c == '"') {
                 quoted = !quoted;
-            } else if (c == '\n' && !quoted) {
+            } else if ((c == '\n' || c == '\r') && !quoted) { // no CRLF, o LF encontra a linha já contada
                 if (filled) rows++;
                 filled = false;
             } else if (c != ';' && c != ',' && !Character.isWhitespace(c)) {

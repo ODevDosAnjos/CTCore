@@ -261,7 +261,10 @@ describe("GraduationDialog", () => {
     await user.click(rowButton(dialog, "Novo Nível"));
     expect(within(dialog).queryByLabelText("Nome do nível 1")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
-    expect(within(dialog).getByLabelText("Nome do nível 1")).toHaveAccessibleDescription("Informe o nome com 1 a 40 caracteres.");
+    expect(within(dialog).getByLabelText("Nome do nível 1")).toHaveAccessibleDescription("Informe o nome com 2 a 40 caracteres.");
+    await user.type(within(dialog).getByLabelText("Nome do nível 1"), "B");
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
+    expect(within(dialog).getByLabelText("Nome do nível 1")).toHaveAccessibleDescription("Informe o nome com 2 a 40 caracteres.");
     expect(puts).toEqual([]);
   });
 

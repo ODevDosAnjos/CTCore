@@ -64,7 +64,7 @@ function badLevel(levels: CatalogLevel[]): [string, string] | null {
   for (const [i, l] of levels.entries()) {
     const at = `levels[${i}].`;
     const name = l.name?.trim() ?? "";
-    if (name.length < 1 || name.length > 40) return [`${at}name`, "de 1 a 40 caracteres"];
+    if (name.length < 2 || name.length > 40) return [`${at}name`, "de 2 a 40 caracteres"];
     if (seen.has(key(name))) return [`${at}name`, "nome repetido"];
     seen.add(key(name));
     if (!/^#[0-9A-Fa-f]{6}$/.test(l.color ?? "")) return [`${at}color`, "use o formato #RRGGBB"];

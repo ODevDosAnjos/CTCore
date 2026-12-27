@@ -1977,7 +1977,7 @@ paths:
       summary: Grava o sistema de graduação inteiro (RF-MOD-02, RN-GRA-01). Só o Coordenador.
       description: |
         Grava de uma vez `enabled`, `requireOriginProof` e a lista completa de níveis na ordem enviada: nível com `id` é atualizado, sem
-        `id` é criado e o que ficou de fora é removido; tudo ou nada. Nome de 1 a 40 caracteres e único na modalidade (sem diferenciar
+        `id` é criado e o que ficou de fora é removido; tudo ou nada. Nome de 2 a 40 caracteres e único na modalidade (sem diferenciar
         maiúsculas nem acentos), cores `#RRGGBB`, grau de 0 a 10, idades de 0 a 120 com mínima menor ou igual à máxima, até 30 níveis; ligar
         exige ao menos um nível. Nível usado por graduação de aluno não pode ficar de fora: 400 no campo `levels`, com o nome do nível e o número
         de alunos, e nada é gravado. Erro de campo responde 400 com o campo (ex.: `levels[2].name`); `id` de nível que não é desta modalidade
@@ -4186,7 +4186,8 @@ paths:
       summary: Tabela de planos da organização do vínculo ativo (RF-PLA-02). Coordenador e Administrador.
       description: |
         Ordenada pela criação, mais recente primeiro (RNF-51); o id desempata. O Coordenador vê todas as unidades; o Administrador, as dele (`unitId` fora do alcance devolve lista
-        vazia). Professor, Aluno e Responsável recebem 403. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e maiúsculas; os filtros
+        vazia). Professor, Aluno e Responsável recebem 403. O plano de modalidade desativada pela organização
+        não aparece (RN-MOD-03) e volta se ela for reativada. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e maiúsculas; os filtros
         combinam (E). `valueCents` em centavos inteiros; `weeklyFrequency` nulo é livre e só informa (RN-PLA-02). `studentsUsing` vale 0 até a
         Sprint 07. Só leitura: não grava auditoria.
       security: [{ sessionCookie: [] }]
@@ -4232,7 +4233,7 @@ paths:
         `plans` traz `active`, `inactive`, `studentsUsing` e a faixa de valores (`minValueCents`, `maxValueCents`, só dos planos ativos; nulos sem plano
         ativo); `benefits` traz `active`. `studentsUsing` vale 0 até a matrícula alimentar a contagem; `benefits` conta os benefícios ativos não vencidos (RF-BEN-01). O Coordenador vê todas as unidades ou a de
         `unitId`; o Administrador, as dele (`unitId` fora do alcance devolve resumo zerado). Professor, Aluno e Responsável recebem 403. Só leitura:
-        não grava auditoria. A tela de planos deixou de usar esta rota (#653).
+        não grava auditoria. O plano de modalidade desativada não conta (RN-MOD-03). A tela de planos deixou de usar esta rota (#653).
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -8273,7 +8274,7 @@ components:
       type: object
       required: [name, color, maxDegree, kids]
       properties:
-        name: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 2, maxLength: 40 }
         color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
         secondaryColor: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', nullable: true }
         maxDegree: { type: integer, minimum: 0, maximum: 10 }

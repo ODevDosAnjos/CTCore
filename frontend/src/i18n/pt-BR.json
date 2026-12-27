@@ -3054,7 +3054,7 @@
       "add": "Adicionar Nível",
       "save": "Salvar",
       "saving": "Salvando…",
-      "nameInvalid": "Informe o nome com 1 a 40 caracteres.",
+      "nameInvalid": "Informe o nome com 2 a 40 caracteres.",
       "needLevel": "Inclua ao menos um nível para ligar a graduação.",
       "saveError": "Não foi possível salvar o sistema de graduação. Nada foi salvo. Tente de novo."
     },
