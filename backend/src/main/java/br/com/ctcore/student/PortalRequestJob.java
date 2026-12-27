@@ -104,7 +104,7 @@ public class PortalRequestJob {
 
     private PortalRequests.Saved close(UUID org, Due d) {
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", org).param("id", d.studentId()).query(UUID.class).single();
-        if (!stillOpen(org, d.id())) return null;
+        if (!d.id().equals(requests.openClosure(org, d.rowId()))) return null; // trava os pedidos da modalidade na mesma ordem dos outros caminhos
         return enrollments.endLocked(org, SYSTEM, d.studentId(), d.rowId(), d.unitId(), new Reasons.Clean(d.reason(), d.reasonText()), null, Map.of(), d.createdAt(), null);
     }
 

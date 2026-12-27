@@ -7035,6 +7035,7 @@
       "modality": "Modalidade",
       "modalityLine": "{{modality}} · {{unit}}",
       "note": "Mensagem para a Academia (Opcional)",
+      "unavailable": "Fora da Faixa Etária",
       "submit": "Enviar Pedido",
       "cancel": "Cancelar",
       "CLASS_CHANGE": {
@@ -7047,7 +7048,6 @@
         "title": "Pedir Troca de Plano",
         "current": "Plano Atual",
         "field": "Novo Plano",
-        "unavailable": "Não Disponível para a Sua Idade",
         "help": "A troca vale a partir da próxima cobrança gerada, depois que a academia aprovar."
       },
       "NEW_MODALITY": {

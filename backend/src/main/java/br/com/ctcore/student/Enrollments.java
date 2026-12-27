@@ -559,7 +559,8 @@ public class Enrollments {
 
     /**
      * Dentro da transação, com o aluno travado: encerra a modalidade em {@code endedAt}. Havendo pedido de encerramento aberto, as cobranças em aberto com
-     * vencimento depois dele são canceladas (a decisão da gestão não vale para elas) e o pedido passa a Encerrado. Devolve o pedido fechado, ou {@code null}.
+     * vencimento depois dele são canceladas (a decisão da gestão não vale para elas) e o pedido passa a Encerrado, assim como os outros pedidos abertos da
+     * modalidade. Devolve o pedido de encerramento fechado, ou {@code null}.
      */
     PortalRequests.Saved endLocked(UUID org, AuditActor actor, UUID studentId, UUID rowId, UUID unitId, Clean reason, String note, Map<UUID, Clean> decisions,
             OffsetDateTime endedAt, String ip) {
@@ -587,7 +588,9 @@ public class Enrollments {
         after.put("reason", reason.code());
         after.put("hasNote", note != null);
         audit.record(AuditEntry.coded(actor, "student.modality_ended", "student", studentId.toString(), unitId, before, after, reason, ip));
-        return closing == null ? null : requests.finish(org, closing, "CLOSED", actor, "portal_request.closed", ip);
+        PortalRequests.Saved closed = closing == null ? null : requests.finish(org, closing, "CLOSED", actor, "portal_request.closed", ip);
+        requests.closeOpen(org, rowId, actor, ip);
+        return closed;
     }
 
     /** RN-MAT-17 (R6): leitura do que a janela de encerramento mostra; não grava nem audita. */
