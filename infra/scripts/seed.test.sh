@@ -4,7 +4,7 @@ set -euo pipefail
 script="$(cd "$(dirname "$0")" && pwd)/seed.sh"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
-# psql simulado: registra a chamada; responde às consultas conforme FAKE_ENV.
+# psql simulado: registra a chamada; responde conforme FAKE_ENV, FAKE_DECL (nomes declarados; 'sem' = sem a tabela) e FAKE_HIST (t, f ou 'sem').
 cat > "$tmp/bin/psql" <<'F'
 #!/usr/bin/env bash
 echo "psql $*" >> "$LOG"
@@ -13,6 +13,10 @@ case "$*" in *"-f -"*) cat >> "$LOG" ;; esac
 case "$*" in
   *"-c select 1"*) ;;
   *current_setting*) echo "${FAKE_ENV:-}" ;;
+  *"to_regclass('ctcore_meta.environment')"*) [ "$FAKE_DECL" = sem ] && echo f || echo t ;;
+  *"from ctcore_meta.environment"*) echo "$FAKE_DECL" ;;
+  *"to_regclass('public.ctcore_seed_state')"*) [ "$FAKE_HIST" = sem ] && echo f || echo t ;;
+  *"from public.ctcore_seed_state"*) echo "$FAKE_HIST" ;;
   *to_regclass*) echo t ;;
   *"-c select count"*) echo 2 ;;
 esac
@@ -23,6 +27,8 @@ echo "docker $*" >> "$LOG"
 case "$*" in *to_regclass*) echo t ;; *"select count"*) echo 2 ;; esac
 F
 chmod +x "$tmp/bin/psql" "$tmp/bin/docker"
+
+export FAKE_DECL=homologacao FAKE_HIST=sem
 
 run() { # nome, código esperado, FAKE_ENV, args...
   nome="$1"; esperado="$2"; export FAKE_ENV="$3"; shift 3
@@ -42,6 +48,21 @@ echo "ok  banco com prod recusado"
 run "marcador" 1 production --url "postgres://u:p@h.example.test/ctcore"
 [ "$(grep -c -e '^.i seed/' "$LOG" || true)" = 0 ] || { echo "FALHOU: aplicou arquivo em banco marcado"; exit 1; }
 echo "ok  marcador ctcore.env=production recusado"
+
+# #1195: sem declaração, nada é apagado, mesmo que o endereço não diga "prod".
+recusa() { # nome, FAKE_DECL, FAKE_HIST
+  FAKE_DECL="$2" FAKE_HIST="$3" run "$1" 1 "" --url "postgres://u:p@h.example.test/postgres"
+  ! grep -q -e 'truncate' -e '^.i seed/' "$LOG" || { echo "FALHOU $1: mexeu no banco"; cat "$LOG"; exit 1; }
+  grep -q 'não se declara de homologação' "$tmp/out" || { echo "FALHOU $1: sem o motivo"; cat "$tmp/out"; exit 1; }
+  echo "ok  $1 recusado"
+}
+recusa "banco sem declaração nem histórico" sem sem
+recusa "histórico do seed vazio" sem f
+recusa "declaração vazia" "" t
+recusa "declaração de outro ambiente" producao t
+recusa "duas declarações" homologacao,producao t
+FAKE_DECL=sem FAKE_HIST=t run "só histórico" 0 "" --url "postgres://u:p@h.example.test/postgres"
+echo "ok  banco já recriado pelo seed da API é aceito"
 
 pw=produtor
 run "senha com prod" 0 "" --url "postgres://u:${pw}@h.example.test/ctcore_hml"
