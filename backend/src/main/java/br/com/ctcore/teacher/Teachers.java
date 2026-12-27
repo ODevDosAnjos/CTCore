@@ -69,7 +69,7 @@ public class Teachers {
             String status, List<ModalityRef> modalities, List<UnitRef> units, List<ClassRef> classes,
             List<UpcomingClass> upcomingClasses, List<UpcomingClass> substitutions, java.time.OffsetDateTime lastAccessAt, String access,
             String cpf, String postalCode, String street, String number, String complement, String district, String city, String state,
-            Management management, br.com.ctcore.payable.TeacherPay.Remuneration remuneration, @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) br.com.ctcore.organization.LastChange lastChange) {}
+            boolean canChangeIdentity, Management management, br.com.ctcore.payable.TeacherPay.Remuneration remuneration, @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) br.com.ctcore.organization.LastChange lastChange) {}
 
     /** RN-ACE-27: a chave "Também faz gestão nesta unidade" de cada unidade do professor ao alcance de quem lê. */
     public record ManagementUnit(UUID unitId, String name, boolean enabled, boolean invitePending) {}
@@ -215,6 +215,20 @@ public class Teachers {
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
+    /** Coordenador alcança todos; Administrador só se todas as unidades do professor (ativas ou não) forem dele. Dentro da transação da organização. */
+    boolean inReach(AccountPrincipal who, UUID id) {
+        if (who.role() != Role.ADMINISTRATOR) return true;
+        Set<UUID> reach = who.units() == null ? Set.of() : who.units();
+        return reach.containsAll(jdbc.sql("select unit_id from teacher_unit where organization_id = :org and teacher_id = :id")
+                .param("org", who.organizationId()).param("id", id).query(UUID.class).list());
+    }
+
+    List<UnitRef> unitRefs(Set<UUID> ids) {
+        if (ids.isEmpty()) return List.of();
+        return jdbc.sql("select id, name from unit where id in (:ids) order by name, id").param("ids", ids)
+                .query((rs, n) -> new UnitRef(rs.getObject(1, UUID.class), rs.getString(2))).list();
+    }
+
     /** RF-ORG-08: ações de auditoria que alteram o cadastro do professor. */
     static final List<String> LAST_CHANGE_ACTIONS = List.of("teacher.created", "teacher.updated", "teacher.deactivated", "teacher.photo_updated",
             "teacher.photo_removed", "teacher.access_granted", "teacher.access_removed", "teacher.invite_resent", "teacher.management_enabled",
@@ -230,7 +244,7 @@ public class Teachers {
                 modalities.getOrDefault(id, List.of()), units.getOrDefault(id, List.of()), classes(id), upcoming(id), substitutions(id),
                 lastAccess(who.organizationId(), b.accountId()), b.access(), b.cpf(), a == null ? null : a.postalCode(), a == null ? null : a.street(),
                 a == null ? null : a.number(), a == null ? null : a.complement(), a == null ? null : a.district(), a == null ? null : a.city(),
-                a == null ? null : a.state(), management(who, id, b.accountId()),
+                a == null ? null : a.state(), inReach(who, id), management(who, id, b.accountId()),
                 who.role() == Role.COORDINATOR ? pay.read(who.organizationId(), id) : null,
                 br.com.ctcore.organization.LastChange.find(jdbc, who.organizationId(), "teacher", id, LAST_CHANGE_ACTIONS));
     }

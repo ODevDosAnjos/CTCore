@@ -120,6 +120,48 @@ test("@critical Coordenador inativa um professor", async ({ page }) => {
   await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();
 });
 
+async function signIn(page: Page) {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+}
+
+// Issue 1184 (RN-PRO-05): inativar quem também faz gestão avisa o que acaba e tira a pessoa de Pessoas › Administradores.
+test("@critical Coordenador inativa um professor que também faz gestão", async ({ page }) => {
+  await signIn(page);
+  await open(page, `/professores/${ANA_SOUZA}`);
+  await page.getByRole("switch", { name: "Unidade Centro: também faz gestão nesta unidade" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ligar" }).click();
+  await expect(page.getByTestId("toast-live").getByText("Gestão atualizada.")).toBeVisible();
+  await pick(page, "Inativar");
+  const dialog = page.getByRole("dialog", { name: "Inativar Ana Souza" });
+  await expect(dialog.getByText(/também deixa de administrar: Unidade Centro/)).toBeVisible();
+  await dialog.getByLabel("Motivo *").selectOption("RESIGNED");
+  await dialog.getByRole("button", { name: "Inativar professor" }).click();
+  await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();
+  await open(page, "/administradores");
+  await expect(page.getByText("Bruno").first()).toBeVisible();
+  await expect(page.getByText("ana.souza@alfa.test")).toHaveCount(0);
+});
+
+// Issue 1184 (RN-PRO-01): e-mail que já é de outro professor aparece no campo; corrigido, o cadastro segue.
+test("@critical E-mail repetido no cadastro do professor é corrigido no campo", async ({ page }) => {
+  await signIn(page);
+  await open(page, "/professores/novo");
+  const form = page.locator("#teacher-form");
+  await form.getByLabel("Nome Completo *").fill("Paula Nogueira");
+  await form.getByLabel("E-mail *").fill("ana.souza@alfa.test");
+  await form.getByLabel("Celular *").fill("11999990000");
+  await form.getByText("Unidade Centro", { exact: true }).click();
+  await page.getByRole("button", { name: "Salvar e Enviar Convite" }).click();
+  await expect(form.getByText("Este e-mail já é de Ana Souza. Edite o cadastro que já existe.")).toBeVisible();
+  await form.getByLabel("E-mail *").fill("paula@exemplo.test");
+  await page.getByRole("button", { name: "Salvar e Enviar Convite" }).click();
+  await expect(page.getByRole("heading", { name: "Paula Nogueira", level: 1 })).toBeVisible();
+});
+
 // #458 CA6: a 360 px a lista vira cartões e não há rolagem lateral.
 test("Professores em cartões a 360 px sem rolagem lateral", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

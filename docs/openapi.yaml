@@ -3455,6 +3455,8 @@ paths:
         `remuneration` (RN-PRO-10) é opcional e só do Coordenador (outro perfil que a envie: 403). Tipo desconhecido, fixo sem valor, variável
         com valor, dia fora de 1 a 31 ou unidade que não seja uma unidade ativa do professor: 400 em `remuneration.kind|amountCents|dueDay|unitId`,
         e nada muda. Com remuneração, nasce a conta a pagar do mês.
+        `cpf` ou `email` que já é de outro professor ativo da organização: 409 `CONFLICT` em `cpf` ou `email` (RN-PRO-01); o nome do outro só vem
+        na mensagem para quem o alcança. Professor inativo não conta.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -3466,6 +3468,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /teachers/options:
     get:
       summary: Opções do formulário de professor (RF-PRO-03). Coordenador e Administrador.
@@ -3485,7 +3488,12 @@ paths:
         professor inativo. O Administrador troca só as unidades dele e as de fora do alcance dele permanecem; sem alcance sobre o professor,
         404. Mesmas validações de `POST /teachers`. Grava `teacher.updated`, sem e-mail nem telefone. Tirar uma modalidade em que o
         professor é titular ou auxiliar de turma ativa responde 409 `TEACHER_MODALITY_IN_USE` (RN-PRO-09), `fields` com um item `class`
-        por turma que impede (o nome em `message`), e nada muda; turma desativada não impede.
+        por turma que impede (o nome em `message`), e nada muda; turma desativada não impede. Tirar uma unidade em que ele é titular ou
+        auxiliar de turma ativa responde 409 `TEACHER_UNIT_IN_USE` (RN-TUR-05), do mesmo jeito, com "turma · unidade" em `message`.
+        O vínculo de Professor aberto acompanha as unidades que saem e entram e acaba quando fica sem nenhuma (RN-PRO-02). Modalidade desativada
+        na organização que o professor já tinha continua no cadastro, venha ou não no pedido. CPF ou e-mail de outro professor ativo: 409 como em
+        `POST /teachers`, só para o campo que mudou. Mudar `email` ou `cpf` exige alcançar todas as unidades do professor (`canChangeIdentity`;
+        senão 403). E-mail novo cancela o convite pendente de Professor, com o de Administrador ainda não aceito, e o próximo vai ao endereço novo.
         `remuneration` (RN-PRO-10): como em `POST /teachers` (403 fora do Coordenador, 400 nos campos; professor inativo não passa a receber);
         ausente, não muda, salvo se a unidade que paga deixar de ser do professor, o que encerra a geração. Alterar vale para a conta em aberto
         ainda não vencida e para as seguintes; paga, cancelada ou vencida não muda.
@@ -3567,7 +3575,7 @@ paths:
         Envia o convite ao e-mail do cadastro, cria o vínculo `TEACHER` pendente nas unidades escolhidas e liga o cadastro à conta. Sem
         `unitIds`, usa as unidades ativas do professor que quem chama alcança. Administrador com unidade fora do alcance: 403; unidade fora
         das unidades do professor ou inativa: 400; sem e-mail: 400. Professor inativo, acesso já pendente ou ativo, conta já ligada a outro
-        cadastro (`ALREADY_LINKED`) e limite de usuários de gestão (`STAFF_LIMIT_REACHED`): 409. Grava `teacher.access_granted`, sem código.
+        cadastro ativo (`ALREADY_LINKED`) e limite de usuários de gestão (`STAFF_LIMIT_REACHED`): 409. Grava `teacher.access_granted`, sem código.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3700,8 +3708,9 @@ paths:
       description: |
         Não altera nada. `headClasses` lista as turmas ativas em que o professor é titular e que ficarão sem titular, cada uma com a unidade e os
         `candidates` a novo titular (professores ativos da unidade que ensinam a modalidade da turma, menos o próprio); `assistantClasses` lista as
-        turmas ativas em que ele é auxiliar e das quais sai. `canDeactivate` é falso se o professor já está inativo ou, para o Administrador, se alguma unidade do professor (ativa ou não)
-        está fora do alcance dele. Administrador sem alcance sobre o professor: 404.
+        turmas ativas em que ele é auxiliar e das quais sai. `canDeactivate` é falso quando há `blockedBy`: já inativo (`INACTIVE`); para o Administrador,
+        alguma unidade do professor (ativa ou não) fora do alcance dele (`OUT_OF_REACH`) ou professor que também faz gestão (`MANAGEMENT`); ou
+        unidade que ficaria sem Administrador (`LAST_ADMINISTRATOR`). `managementUnits` são as unidades que ele deixa de administrar. Administrador sem alcance sobre o professor: 404.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3716,14 +3725,16 @@ paths:
     post:
       summary: Inativa o professor (RF-PRO-04, RN-PRO-05). Coordenador e Administrador.
       description: |
-        Muda a situação para `INACTIVE`, encerra o vínculo de Professor na organização (convite pendente é cancelado) e as sessões que
-        dependiam dele; a conta e o cadastro continuam. O corpo traz `reason` (obrigatório, um código de RESIGNED, DISMISSED, CONTRACT_ENDED, LEAVE ou OTHER, com `reasonText` de 3 a 200 só no OTHER; só na auditoria) e `replacements`
+        Muda a situação para `INACTIVE`, encerra os vínculos de Professor e de Administrador na organização (convite pendente é cancelado) e as
+        sessões que dependiam deles; a conta, o cadastro e os vínculos de Aluno e Responsável continuam, e o de Coordenador também, com a
+        administração que ele se deu. O corpo traz `reason` (obrigatório, um código de RESIGNED, DISMISSED, CONTRACT_ENDED, LEAVE ou OTHER, com `reasonText` de 3 a 200 só no OTHER; só na auditoria) e `replacements`
         (opcional): para cada item, a turma tem o titular trocado por `teacherId` (ativo, da unidade da turma, que ensina a modalidade) e deixa de
         ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05). As aulas que ainda não começaram passam ao novo titular ou,
         sem ele, ficam com `teacher` nulo, como as substituições e os Eventos do tipo Aula do inativado. O professor sai das turmas em que era auxiliar. Tudo na
         mesma transação. `reason` ausente ou fora da lista: 400 em `reason`; `reasonText` fora de 3 a 200 com OTHER: 400 em `reasonText`; `teacherId` inválido: 400 em `replacements`; `classId` que não é
         turma ativa dele como titular (ou é de outra organização): 400 em `replacements`, sem revelar a existência. O Coordenador inativa qualquer
-        professor; o Administrador só quem tem todas as unidades entre as dele (senão 403). Professor já inativo: 409. Grava `teacher.deactivated`
+        professor; o Administrador só quem tem todas as unidades entre as dele e não faz gestão (senão 403). Professor já inativo: 409. Unidade que
+        ficaria sem Administrador: 409 `LAST_UNIT_ADMINISTRATOR`. Grava `teacher.deactivated`
         (com o motivo e as turmas afetadas) e `class.updated` por turma trocada, sem e-mail nem telefone. Encerra a geração da remuneração
         (RN-PRO-10); as contas já criadas ficam.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -7551,6 +7562,7 @@ components:
             - MODALITY_IN_USE
             - UNIT_MODALITY_IN_USE
             - TEACHER_MODALITY_IN_USE
+            - TEACHER_UNIT_IN_USE
             - MODALITY_NOT_ACTIVE
             - REQUEST_ALREADY_OPEN
             - REQUEST_NOT_OPEN
@@ -9521,7 +9533,7 @@ components:
               teacherId: { type: string, format: uuid }
     TeacherDetail:
       type: object
-      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access, cpf, postalCode, street, number, complement, district, city, state, management, remuneration]
+      required: [id, name, photoUrl, bio, email, phone, directoryConsent, consentDeclaredByManagement, status, modalities, units, classes, upcomingClasses, substitutions, lastAccessAt, access, cpf, postalCode, street, number, complement, district, city, state, canChangeIdentity, management, remuneration]
       description: Painel do professor, só para a gestão com `TEACHERS`. CPF e endereço (RN-PRO-04) saem só aqui e nas respostas de `POST` e `PUT /teachers`; nunca em `TeacherRow` nem em resposta pública, do portal ou de Professor.
       properties:
         id: { type: string, format: uuid }
@@ -9538,6 +9550,7 @@ components:
         district: { type: string, nullable: true }
         city: { type: string, nullable: true }
         state: { type: string, nullable: true }
+        canChangeIdentity: { type: boolean, description: "Quem lê alcança todas as unidades do professor e pode mudar o e-mail e o CPF dele." }
         directoryConsent: { type: boolean }
         consentDeclaredByManagement: { type: boolean }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
@@ -9618,7 +9631,7 @@ components:
         unitId: { type: string, format: uuid, nullable: true, description: Unidade do professor que paga. }
     TeacherDeactivationPreview:
       type: object
-      required: [headClasses, assistantClasses, canDeactivate]
+      required: [headClasses, assistantClasses, canDeactivate, blockedBy, managementUnits, managementName, unitsWithoutAdministrator, coordinator]
       properties:
         headClasses:
           type: array
@@ -9652,6 +9665,27 @@ components:
               role: { type: string, enum: [ASSISTANT] }
               unitName: { type: string }
         canDeactivate: { type: boolean }
+        blockedBy: { type: string, nullable: true, enum: [INACTIVE, OUT_OF_REACH, MANAGEMENT, LAST_ADMINISTRATOR, null], description: O que impede; nulo quando dá para inativar. }
+        managementUnits:
+          type: array
+          description: Unidades em que ele deixa de administrar. Vazia para o Administrador.
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        managementName: { type: string, nullable: true, description: "De quem é o acesso de gestão que acaba, só quando ele foi achado pelo e-mail do cadastro, sem conta ligada. Só para o Coordenador." }
+        unitsWithoutAdministrator:
+          type: array
+          description: Unidades que ficariam sem Administrador. Vazia para o Administrador.
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        coordinator: { type: boolean, description: Ele também é Coordenador e continua sendo. }
     TeacherInput:
       type: object
       required: [name, unitIds]
