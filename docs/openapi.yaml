@@ -10,6 +10,7 @@ info:
     - Valores em dinheiro: inteiros em centavos, campo com sufixo `Cents` (`amountCents`).
     - Instante: `date-time` ISO-8601 em UTC com `Z`. Data de calendário: `date` (AAAA-MM-DD). O fuso da unidade só vale na exibição.
     - Paginação: `page` (a partir de 1, padrão 1) e `size` (25, 50 ou 100, padrão 25). Valor inválido responde 400 VALIDATION_ERROR, sem ajuste silencioso. A lista responde com o envelope `Page`; cada rota declara `items` por composição (allOf com `Page`).
+    - Consulta inválida: identificador ou número malformado, no caminho ou na consulta, responde 400 VALIDATION_ERROR em qualquer rota. Valor fora da regra (lista de valores, data, faixa, ordem, quantidade) responde 400, ou o status de `x-invalid-query-status` da operação.
     - Ordenação: `sort=campo,asc|desc`; cada rota declara a lista de campos permitidos e a ordem estável padrão.
     - Erros: todo erro usa o schema `Error`.
 servers:
@@ -230,6 +231,7 @@ paths:
         '204': { description: Senha trocada. }
         '400': { description: "Senha atual incorreta, senha nova fraca ou conhecida demais, ou dados inválidos.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: "Muitas tentativas (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/login/two-factor:
     post:
       summary: Segundo passo do login com duas etapas (RN-ACE-17). Rota pública.
@@ -584,6 +586,7 @@ paths:
         '200':
           description: Resumo da organização ou da unidade.
           content: { application/json: { schema: { $ref: '#/components/schemas/CoordinatorHome' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -604,6 +607,7 @@ paths:
         '200':
           description: Resumo das unidades do vínculo ou da unidade.
           content: { application/json: { schema: { $ref: '#/components/schemas/AdministratorHome' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -623,6 +627,7 @@ paths:
         '200':
           description: Os passos do perfil, feitos e pendentes.
           content: { application/json: { schema: { $ref: '#/components/schemas/GettingStarted' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -678,7 +683,7 @@ paths:
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
         - { name: filter, in: query, required: false, schema: { type: string, enum: [OVERDUE, COURTESY, NO_ACCESS, INCOMPLETE, AT_RISK] } }
-        - { name: sort, in: query, required: false, schema: { type: string, example: "name,asc" } }
+        - { name: sort, in: query, required: false, schema: { type: string, pattern: '^(name|joinedAt|lastAccessAt|invoiceCents|seatsNow),(asc|desc)$', example: "name,asc" } }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -2040,7 +2045,7 @@ paths:
         - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Modalidade do destino ou da turma do destino. Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `date`, `title` ou `type`; desempate por id.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `date`, `title` ou `type`; desempate por id.", schema: { type: string, pattern: '^(createdAt|date|title|type),(asc|desc)$' } }
       responses:
         '200':
           description: Página de comunicados.
@@ -2231,7 +2236,7 @@ paths:
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(daysLate|amount|student),(asc|desc)$' } }
         - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela ou diferença de reajuste, de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
       responses:
         '200':
@@ -2500,7 +2505,7 @@ paths:
         - { name: studentId, in: query, required: false, description: "Cobranças de um aluno (aba Financeiro da ficha); aluno inexistente na organização: 404.", schema: { type: string, format: uuid } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `dueOn`, `amount` ou `student`; desempate por id.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `createdAt`, `dueOn`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(createdAt|dueOn|amount|student),(asc|desc)$' } }
       responses:
         '200':
           description: Página de cobranças.
@@ -3275,7 +3280,7 @@ paths:
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string, pattern: '^(name|(name|createdAt),(asc|desc))$' } }
       responses:
         '200':
           description: Página de turmas.
@@ -3418,7 +3423,7 @@ paths:
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
-        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string, pattern: '^(name|(name|createdAt),(asc|desc))$' } }
       responses:
         '200':
           description: Página de professores.
@@ -3987,6 +3992,7 @@ paths:
         '200':
           description: Modalidades, níveis e turmas.
           content: { application/json: { schema: { $ref: '#/components/schemas/GraduationOptions' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /benefits:
@@ -4166,6 +4172,7 @@ paths:
         '200':
           description: Resumo.
           content: { application/json: { schema: { $ref: '#/components/schemas/PlanSummary' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /plans/options:
@@ -4289,6 +4296,7 @@ paths:
         '200':
           description: Resultados por grupo.
           content: { application/json: { schema: { $ref: '#/components/schemas/SearchResult' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -4317,7 +4325,7 @@ paths:
         - { $ref: '#/components/parameters/Size' }
         - { name: from, in: query, required: false, description: "Cadastro a partir de (data no fuso da unidade de cadastro); fim antes do início ou intervalo maior que 366 dias, 400.", schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: Cadastro até., schema: { type: string, format: date } }
-        - { name: sort, in: query, required: false, description: "`name` (ou `name,asc|desc`) ou `createdAt,asc|desc`. Padrão: criação, mais recente primeiro; o id desempata.", schema: { type: string } }
+        - { name: sort, in: query, required: false, description: "`name` (ou `name,asc|desc`) ou `createdAt,asc|desc`. Padrão: criação, mais recente primeiro; o id desempata.", schema: { type: string, pattern: '^(name|(name|createdAt),(asc|desc))$' } }
       responses:
         '200':
           description: Página de alunos.
@@ -5326,6 +5334,7 @@ paths:
         '200':
           description: Início.
           content: { application/json: { schema: { $ref: '#/components/schemas/PortalHome' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5380,12 +5389,14 @@ paths:
         Cobrança de aluno não ligado à conta, de outra organização ou inexistente: 404; responsável não financeiro do menor: 403; fora de aberta (paga, cancelada,
         renegociada ou em conferência): 409 `CHARGE_NOT_PAYABLE`. Com termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: ids, in: query, required: true, style: form, explode: false, schema: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid } } }
       responses:
         '200':
           description: Instruções.
           content: { application/json: { schema: { $ref: '#/components/schemas/PixBatchInstructions' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5415,6 +5426,7 @@ paths:
         '201':
           description: Comprovantes enviados, pendentes (um por cobrança).
           content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PaymentProofSent' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5431,12 +5443,14 @@ paths:
         inexistente: 404; responsável não financeiro do menor: 403; fora de aberta (paga, cancelada, renegociada ou em conferência): 409 `CHARGE_NOT_PAYABLE`. Com
         termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: ids, in: query, required: true, style: form, explode: false, schema: { type: array, minItems: 1, maxItems: 20, items: { type: string, format: uuid } } }
       responses:
         '200':
           description: Opções.
           content: { application/json: { schema: { $ref: '#/components/schemas/PaymentOptions' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5521,6 +5535,7 @@ paths:
         '200':
           description: Carteirinha.
           content: { application/json: { schema: { $ref: '#/components/schemas/PortalCard' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5544,6 +5559,7 @@ paths:
         '200':
           description: Minhas informações.
           content: { application/json: { schema: { $ref: '#/components/schemas/PortalInfo' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -5665,8 +5681,8 @@ paths:
         - { name: studentId, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: filter, in: query, required: false, schema: { type: string, enum: [ALL, UNREAD, MODALITY], default: ALL } }
         - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: page, in: query, required: false, description: Abaixo de 1 vale 1., schema: { type: integer, default: 1 } }
+        - { name: size, in: query, required: false, description: Fora de 1 a 50 é ajustado para o limite mais próximo., schema: { type: integer, default: 20 } }
       responses:
         '200':
           description: Página de avisos.
@@ -5731,6 +5747,7 @@ paths:
         '200':
           description: Moldura.
           content: { application/json: { schema: { $ref: '#/components/schemas/PortalShell' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /portal/account-deletion:
@@ -5958,6 +5975,7 @@ paths:
         unidade fica de fora e `unitId` fora do alcance devolve lista vazia). Os dias do período usam o fuso America/Sao_Paulo, com as pontas incluídas. Não leva
         antes/depois, IP nem motivo; de Sistema, Site e equipe da plataforma não sai nome. Professor e portal: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: from, in: query, required: false, description: Primeiro dia., schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: Último dia., schema: { type: string, format: date } }
@@ -5970,6 +5988,7 @@ paths:
         '200':
           description: Página de registros.
           content: { application/json: { schema: { $ref: '#/components/schemas/AuditList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -5980,6 +5999,7 @@ paths:
         Os mesmos filtros, alcance e ordem de `GET /audit`, sem página. Cada resposta 200 grava na auditoria `audit.exported`, com os filtros usados e a
         quantidade; esse registro não vem na própria resposta. Acima de 50.000 registros: 422 no campo `from`, sem gravar. O navegador monta o arquivo.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: from, in: query, required: false, description: Primeiro dia., schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: Último dia., schema: { type: string, format: date } }
@@ -5990,6 +6010,7 @@ paths:
         '200':
           description: Registros do filtro.
           content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AuditItem' } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Filtro inválido ou registros demais (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -6011,6 +6032,7 @@ paths:
         aparece. `read` é se a conta do destinatário abriu o comunicado no portal (nulo no e-mail automático). O Coordenador vê a organização; o Administrador, só os
         endereços de alunos das unidades dele e dos responsáveis deles. Professor, portal: 403. Registro guardado por 12 meses. Só lê; não audita.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: from, in: query, required: false, description: "Primeiro dia (fuso America/Sao_Paulo), inclusivo.", schema: { type: string, format: date } }
         - { name: to, in: query, required: false, description: "Último dia, inclusivo.", schema: { type: string, format: date } }
@@ -6023,6 +6045,7 @@ paths:
         '200':
           description: Página de e-mails, os mais recentes primeiro.
           content: { application/json: { schema: { $ref: '#/components/schemas/EmailHistoryList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -6032,6 +6055,7 @@ paths:
       description: |
         A mesma lista de `GET /emails`, só com os endereços atuais do aluno e, se menor, dos responsáveis. Fora do alcance do Administrador ou de outra organização: 404.
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: from, in: query, required: false, description: "Primeiro dia (fuso America/Sao_Paulo), inclusivo.", schema: { type: string, format: date } }
@@ -6045,6 +6069,7 @@ paths:
         '200':
           description: Página de e-mails, os mais recentes primeiro.
           content: { application/json: { schema: { $ref: '#/components/schemas/EmailHistoryList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Filtro ou página inválidos (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -6190,6 +6215,7 @@ paths:
         '200':
           description: Página de comprovantes.
           content: { application/json: { schema: { $ref: '#/components/schemas/PaymentProofList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /payment-proofs/{id}:
@@ -6223,6 +6249,7 @@ paths:
         '200':
           description: Comprovante confirmado e o pagamento criado.
           content: { application/json: { schema: { $ref: '#/components/schemas/PaymentProofConfirmed' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -6517,6 +6544,7 @@ paths:
         Só a linha de cabeçalho do tipo: CSV em UTF-8 com BOM e `;`, ou XLSX. O Administrador só nas unidades dele (fora, 403). Professor, Aluno e
         Responsável recebem 403. Não grava auditoria (não sai dado, RN-EXP-04).
       security: [{ sessionCookie: [] }]
+      x-invalid-query-status: 422
       parameters:
         - { name: type, in: path, required: true, schema: { type: string, enum: [STUDENTS, OLD_DEBTS, TEACHERS, CLASSES, PLANS, GRADUATIONS] } }
         - { name: format, in: query, required: true, schema: { type: string, enum: [csv, xlsx] } }
@@ -6527,6 +6555,7 @@ paths:
           content:
             text/csv: { schema: { type: string } }
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -6553,6 +6582,7 @@ paths:
         '201':
           description: Arquivo aceito.
           content: { application/json: { schema: { type: object, required: [id, rows], properties: { id: { type: string, format: uuid }, rows: { type: integer } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Tipo desconhecido, arquivo acima de 5 MB ou de 5.000 linhas, de outro formato, corrompido ou sem linha de dados (campo `file` ou `type`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -7147,6 +7177,8 @@ components:
                   cpf: { type: string, nullable: true }
                   email: { type: string, nullable: true }
                   phone: { type: string, nullable: true }
+                  pendingGuardianName: { type: string, nullable: true }
+                  pendingGuardianPhone: { type: string, nullable: true }
                   gender: { type: string, nullable: true }
                   referral: { type: string, nullable: true }
                   postalCode: { type: string, nullable: true }
@@ -7334,7 +7366,7 @@ components:
                 required: [at, result]
                 properties:
                   at: { type: string, format: date-time }
-                  result: { type: string, enum: [SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE] }
+                  result: { type: string, enum: [SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE, SIGNED_IN, SESSION_REPLACED] }
                   ip: { type: string, nullable: true, description: "Mascarado: IPv4 sem o último número; IPv6 só com o prefixo /48." }
             sessions:
               type: array
@@ -8183,7 +8215,7 @@ components:
         canResolve: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
@@ -10887,6 +10919,7 @@ components:
         emergencyRelationship: { type: string, nullable: true }
         emergencyPhone: { type: string, nullable: true }
         photoUrl: { type: string, nullable: true }
+        anonymizedAt: { type: string, format: date-time, nullable: true }
         emailProblem: { type: boolean }
         guardians:
           type: array
@@ -10961,8 +10994,8 @@ components:
         expiresAt: { type: string, format: date-time }
     StudentRecord:
       type: object
-      description: Os campos `birthDate`, `seals`, `contact`, `cpf`, `address` e `emergency` podem faltar na ficha do Professor. `anonymizedAt` só vem no aluno anonimizado (RF-LGP-04).
-      required: [id, name, photoUrl, age, minor, ageRange, registeredUnit, guardians]
+      description: Os campos `birthDate`, `seals`, `contact`, `cpf`, `address` e `emergency` podem faltar na ficha do Professor. `anonymizedAt` só vem no aluno anonimizado (RF-LGP-04). `photoUrl` e `ageRange` só vêm quando existem.
+      required: [id, name, age, minor, registeredUnit, guardians]
       properties:
         id: { type: string, format: uuid }
         anonymizedAt: { type: string, format: date-time }
