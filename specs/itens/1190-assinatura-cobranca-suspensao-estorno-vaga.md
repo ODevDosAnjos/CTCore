@@ -1,7 +1,7 @@
 # 1190 — Assinatura: cobrança depois de cancelar, suspensão, estorno e vaga de unidade desativada
 
 Origem: issue #1190 (épico #1170, achados PLA-06, PLA-07, PLA-09, PLA-18 e ACA-12). Branch: `item/1190-assinatura-cobranca-suspensao-estorno-vaga`, a partir de `epico/1170-correcoes`.
-Tempos: especificar não registrado · construir 20 nas etapas 1 a 3; a etapa 4 e o ajuste não foram cronometrados · verificar — · entregar —
+Tempos: especificar não registrado · construir 20 nas etapas 1 a 3; a etapa 4 e o ajuste não foram cronometrados · verificar 45, com a espera da fila (regressão 4) · entregar 3
 
 Tamanho: cabe num PR revisável. Quatro etapas, um commit cada (seção 5). As etapas 1 a 3 não dependem da #1173; a 4 (PLA-18) começa quando ela estiver na branch do épico.
 Telas que este item pode mudar: nenhuma. Só back-end, uma migração, especificação, texto do contrato e testes.
@@ -357,3 +357,10 @@ As quatro etapas estão feitas. A 4 (T9 e T10, CA18 e CA19) veio depois do merge
 - A tarefa diária usa `row.oldestOpenDue()` no lugar de uma consulta igual, que já estava na linha lida.
 - "Na data que o provedor informa" (RN-ASS-11) e a descrição de `SubscriptionInvoice.paidAt` entraram só na etapa 4, quando passaram a ser verdade.
 - `AnnouncementSendJobIT`: os comunicados com 3 e 4 dias de atraso passaram a ter menos de 24 horas, porque o envio atrasado deixou de existir; o que eles provam não mudou.
+
+## Verificação
+
+### Rodada 1 — OK
+
+- Leitura do diff de produção inteiro: o recomeço do ciclo fica num `if` só, em `Subscriptions.refresh`; as sete tarefas usam a mesma lista de academias; a V137 devolve o `force` da RLS nas três tabelas.
+- Com a branch do épico trazida (#1173, #1179, #1186 e #1193): 318 testes rápidos e 184 de integração em 22 classes, 0 falhas. Inclui os testes em comum com a #1186 (`ReminderJobIT`, `BlockWarningIT`, `ProofBlockDateIT`, `MinorRecipientIT`). `numeracao.sh` sem repetição.
