@@ -1,7 +1,7 @@
 # 1172 — Aluno adulto: aceitar o convite liga a conta do portal ao cadastro
 
 Origem: issue #1172 (épico #1170, achados ALU-01 e COM-07). Branch: `item/1172-aluno-adulto-convite-portal`.
-Tempos: especificar não registrado · construir não registrado (o relógio inclui a espera da fila de testes) · verificar · entregar
+Tempos: especificar não registrado · construir não registrado (o relógio inclui a espera da fila de testes) · verificar 5 (regressão contada na construção) · entregar 3
 
 Tamanho: cabe num PR revisável. No back-end, 1 classe nova, 5 alteradas e 1 migração; mais especificação, contrato, 2 arquivos do front (textos e um tipo) e testes. Sem divisão em etapas.
 As linhas citadas são da `dev` em `e269cdf0`, anterior à branch do épico; o que mudou desde então está em "Construção". Plano aprovado pela coordenação do épico em 26/12/2026, com D1 a D10 nas opções recomendadas. Caminhos curtos (`student/…`) ficam em `backend/src/main/java/br/com/ctcore/`; os de teste, em `backend/src/test/java/br/com/ctcore/`.
@@ -312,3 +312,10 @@ Comando de prova dos ITs, trocando `<Classes>`: `./backend/mvnw -f backend/pom.x
 - **Prova final, com a #1190 e a #1196 na base:** os testes da seção 5, mais `EnrollmentOtherUnitIT`, `StudentGuardiansIT`, `StudentRecordIT`, `StudentSchemaIT`, `OrganizationScopeCatalogIT` e `EmailScopeIT`: 212 testes de integração e 47 rápidos, 0 falhas. No front, `lint`, `typecheck` e 1850 testes, 0 falhas.
 - **Não conferido:** dois pedidos ao mesmo tempo para o mesmo e-mail (o índice está provado, a corrida não tem teste) e os textos novos num navegador.
 - **Desvios do plano:** `copiesStudentLink` e `recordShowsPortalAccess` foram consertados junto com os testes novos e, por usarem o caminho real, já passavam antes da correção.
+
+## Verificação
+
+### Rodada 1 — OK
+
+- Leitura do diff de produção: a conferência de e-mail vem antes de emitir o convite, que cancelaria o de outra pessoa; toda consulta filtra a organização; a V139 devolve o `force` da RLS nas três tabelas.
+- Prova aceita: a rodada final da construção, feita sobre a branch do épico atual. `numeracao.sh` sem repetição.
