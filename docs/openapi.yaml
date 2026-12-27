@@ -3136,8 +3136,8 @@ paths:
       summary: Cancela a aula (RF-AGE-03). Coordenador, Administrador e Professor com `AGENDA_EDIT`.
       description: |
         Só aula agendada ou em andamento (concluída ou já cancelada: 409). `reason` é um dos quatro códigos (TEACHER_UNAVAILABLE, HOLIDAY, ACADEMY_EVENT ou OTHER); `reasonText` (3 a 200) é obrigatório
-        só em `OTHER` e ignorado nos demais. `channels` escolhe os canais do comunicado (o portal é sempre incluído); o envio é da Sprint 09, aqui
-        só vão para a auditoria. Com aula experimental marcada e sem `trialDecision`, 422 em `trialDecision`. Grava `lesson.cancelled`.
+        só em `OTHER` e ignorado nos demais. Os alunos da turma e os responsáveis recebem sozinhos o e-mail de aula cancelada (RN-AGE-05), que entra na
+        fila na mesma transação; no Evento do tipo Aula, a turma que o vê ou, sem ela, a unidade. Com aula experimental marcada e sem `trialDecision`, 422 em `trialDecision`. Grava `lesson.cancelled`.
         Cancela só a aula do id.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -8758,7 +8758,6 @@ components:
       properties:
         reason: { type: string, enum: [TEACHER_UNAVAILABLE, HOLIDAY, ACADEMY_EVENT, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-        channels: { type: array, items: { type: string, enum: [EMAIL] } }
         trialDecision: { type: string, enum: [REBOOK, CANCEL_TRIALS], description: Obrigatório se a aula tem experimental marcada. }
     NoClassDay:
       type: object

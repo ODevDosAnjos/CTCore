@@ -5478,7 +5478,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-AGE-03: cancela a aula; o portal é sempre canal (o mock não tem experimentais, então não pede a decisão).
+    // RF-AGE-03: cancela a aula; o e-mail aos alunos sai no servidor (o mock não tem experimentais, então não pede a decisão).
     method: "post",
     path: "/agenda/lessons/{id}/cancel",
     resolver: async ({ request, params }) => {
@@ -5486,11 +5486,10 @@ export const routes: Route[] = [
       if (found instanceof Response) return found;
       const { detail } = found;
       if (!detail.canCancel) return detail.status === "SCHEDULED" || detail.status === "IN_PROGRESS" ? error(403, "FORBIDDEN", "Sem permissão.") : error(409, "CONFLICT", "Não é possível cancelar a aula.");
-      const b = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; channels?: string[]; trialDecision?: string };
+      const b = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; trialDecision?: string };
       const badCancel = reasonCheck("CANCEL_LESSON", b.reason, b.reasonText);
       if (badCancel) return classBad(badCancel.field, badCancel.message);
       const text = reasonStored(b.reason, b.reasonText).reasonText;
-      if ((b.channels ?? []).some((c) => c !== "EMAIL")) return classBad("channels", "use EMAIL");
       lessonEdits.set(detail.id, { ...lessonEdits.get(detail.id), cancelCode: b.reason, cancelText: text });
       return HttpResponse.json((lessonView(detail.id) as { detail: object }).detail);
     },

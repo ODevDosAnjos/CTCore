@@ -563,11 +563,10 @@ describe("LessonPanelPage", () => {
       await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
       expect(await within(dialog).findByText("Descreva o motivo em 3 a 200 caracteres.")).toBeInTheDocument();
       await user.type(within(dialog).getByLabelText(/Descreva o Motivo/), "Chuva forte");
-      await user.click(within(dialog).getByRole("checkbox", { name: /^E-mail$/i }));
       await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
       expect(await screen.findByText("Aviso Pronto")).toBeInTheDocument();
       expect(screen.getByTestId("toast-live")).toHaveTextContent("Aula cancelada.");
-      expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte", channels: ["EMAIL"] }]);
+      expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte" }]);
       expect(screen.getAllByText("Cancelada").length).toBeGreaterThan(0);
       expect(
         screen.getByText("A aula de Jiu-Jitsu Adulto de 10/03/2026, das 19:00 às 20:00, foi cancelada. Motivo: Chuva forte."),

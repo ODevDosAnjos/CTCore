@@ -51,7 +51,7 @@ describe("CancelLessonDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(onClose).toHaveBeenCalled();
-    expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte", channels: [] }]);
+    expect(sent).toEqual([{ reason: "OTHER", reasonText: "Chuva forte" }]);
   });
 
   it("CA2: com experimental mostra o aviso, sem as opções futuras (RNF-57)", () => {
@@ -65,17 +65,20 @@ describe("CancelLessonDialog", () => {
     expect(within(dialog).queryByText(/aula experimental marcada/)).toBeNull();
   });
 
-  it("CA3: Portal fixo, E-mail vai em channels; sem Push (RNF-57); nota de RN-AGE-05; sem 'chega em breve'", async () => {
+  it("#1183 CA8: não há escolha de canal; a janela diz que o e-mail sai sozinho e o pedido leva só o motivo", async () => {
     const user = userEvent.setup();
     const { dialog } = open();
-    expect(within(dialog).getByRole("checkbox", { name: "Portal" })).toBeDisabled();
-    expect(within(dialog).queryByRole("switch", { name: "Push" })).toBeNull();
-    expect(within(dialog).getByText('Cancelar não avisa ninguém sozinho. Depois, use “Avisar turma” para mandar o aviso já preenchido.')).toBeInTheDocument();
-    expect(within(dialog).queryByText(/chega em breve/)).toBeNull();
+    expect(within(dialog).queryByText("Avisar por")).toBeNull();
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    expect(within(dialog).getByText("Os alunos da turma e os responsáveis recebem um e-mail avisando do cancelamento.")).toBeInTheDocument();
     await pickReason(user, within(dialog), "HOLIDAY");
-    await user.click(within(dialog).getByRole("checkbox", { name: "E-mail" }));
     await user.click(within(dialog).getByRole("button", { name: "Cancelar aula" }));
-    await vi.waitFor(() => expect(sent).toEqual([{ reason: "HOLIDAY", channels: ["EMAIL"] }]));
+    await vi.waitFor(() => expect(sent).toEqual([{ reason: "HOLIDAY" }]));
+  });
+
+  it("#1183 CA8: no Evento, o texto fala da turma que o vê ou da unidade", () => {
+    const { dialog } = open(lessonFixture({ class: null, visibilityClass: null }));
+    expect(within(dialog).getByText("Os alunos da unidade e os responsáveis recebem um e-mail avisando do cancelamento.")).toBeInTheDocument();
   });
 
   it("CA4: não há canal WhatsApp na janela (RNF-42)", () => {

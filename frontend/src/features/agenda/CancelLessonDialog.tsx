@@ -6,7 +6,6 @@ import { ReasonSelect } from "@/components/ReasonSelect";
 import { EMPTY_REASON, reasonValid } from "@/features/reasons/reasons";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError } from "@/lib/api";
 import { br, weekday } from "./agendaDates";
 import { LessonSummaryCard } from "./LessonSummaryCard";
@@ -16,7 +15,7 @@ import { cancelLesson, type CancelCode } from "./useLessonActions";
 import { ActionError } from "@/components/errors/ActionError";
 
 
-// RF-AGE-03: cancelar com motivo e canais do comunicado. Cancelar não envia comunicado (RN-AGE-05); o aviso sai por "Avisar turma". O servidor reconfere.
+// RF-AGE-03: cancelar com motivo. O e-mail de aula cancelada sai sozinho, sem escolha de canal (RN-AGE-05). O servidor reconfere.
 export function CancelLessonDialog({ lesson, onClose, onSaved }: { lesson: LessonDetail | null; onClose: () => void; onSaved: () => void }) {
   if (!lesson) return null;
   return <Body key={lesson.id} lesson={lesson} onClose={onClose} onSaved={onSaved} />;
@@ -26,7 +25,6 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const { t } = useTranslation();
   const formId = useId();
   const [reason, setReason] = useState(EMPTY_REASON);
-  const [email, setEmail] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -58,7 +56,6 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
       await cancelLesson(lesson.id, {
         reason: reason.code as CancelCode,
         ...(reason.code === "OTHER" ? { reasonText: reason.text.trim() } : {}),
-        channels: email ? ["EMAIL"] : [],
       });
       onClose();
       onSaved();
@@ -104,15 +101,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
         <LessonSummaryCard label={t("agenda.cancel.cardLabel")} text={summary} />
         {lesson.trialClasses > 0 && <Banner tone="warn">{t("agenda.cancel.trials", { count: lesson.trialClasses })}</Banner>}
         <ReasonSelect context="CANCEL_LESSON" label={t("agenda.cancel.reason")} value={reason} onChange={setReason} error={errors.reason} textError={errors.reasonText} />
-        <fieldset className="flex flex-col">
-          <legend className="mb-1 text-sm font-medium">{t("agenda.cancel.channels")}</legend>
-          <div className="flex flex-wrap gap-x-4">
-            <Checkbox label={t("agenda.cancel.portal")} checked disabled readOnly />
-            <Checkbox label={t("agenda.cancel.email")} checked={email} onChange={(e) => setEmail(e.target.checked)} />
-          </div>
-          <p className="text-sm text-muted-foreground">{t("agenda.cancel.channelsHelp")}</p>
-          {errors.channels && <p className="text-sm text-danger-foreground">{errors.channels}</p>}
-        </fieldset>
+        <p className="text-sm text-muted-foreground">{t((lesson.class ?? lesson.visibilityClass) ? "agenda.cancel.noticeClass" : "agenda.cancel.noticeUnit")}</p>
         {failure != null && <ActionError error={failure} />}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>
