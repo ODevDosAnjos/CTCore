@@ -18,7 +18,6 @@ export interface LessonEditInput {
 export interface LessonCancelInput {
   reason: CancelCode;
   reasonText?: string;
-  channels: "EMAIL"[];
   trialDecision?: "REBOOK" | "CANCEL_TRIALS";
 }
 

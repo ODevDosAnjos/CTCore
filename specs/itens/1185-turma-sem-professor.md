@@ -3,7 +3,7 @@
 Origem: issue #1185 (épico #1170). Branch: `item/1185-turma-sem-professor`.
 Tempos: especificar não registrado · construir não medido · verificar não executado (roda no PR final) · entregar não se aplica (entra pela branch do épico)
 
-Código de referência: `epico/1170-correcoes` em `987db6b0`; construído sobre `278df30a`. Plano aprovado pela coordenação, com D1 a D7 como propostas. Achados SPEC-02, ACA-15 e COM-05. Caminhos curtos (`teacher/…`) são de `backend/src/main/java/br/com/ctcore/`; os de tela, de `frontend/src/`. Migração: V145, só a lista de tipos de notificação.
+Código de referência: `epico/1170-correcoes` em `987db6b0`; construído sobre `278df30a`, com a #1183 (`9b387f42`) trazida no fim. Plano aprovado pela coordenação, com D1 a D7 como propostas. Achados SPEC-02, ACA-15 e COM-05. Caminhos curtos (`teacher/…`) são de `backend/src/main/java/br/com/ctcore/`; os de tela, de `frontend/src/`. Migração: V145, só a lista de tipos de notificação.
 
 ## O que muda para quem usa
 
@@ -210,3 +210,4 @@ Por decisão do dono em 27/12/2026, os testes não rodam por item: rodam todos n
 - O simulado de "Meus dados" tem nome de professor fixo, sem ligação com o cadastro; o caso nulo é provado no teste da tela e no contrato.
 - O sino só agrupa por data, então a inativação de quem tem muitas turmas gera uma linha por turma; nenhum agrupamento foi criado.
 - As duas etapas entraram num commit só: contrato, simulado, textos e especificação são os mesmos arquivos nas duas.
+- Com a #1183, escolher o novo titular avisa a turma por e-mail, com a opção marcada. A inativação sem troca não avisa os alunos; o portal mostra "Professor a Definir" até alguém escolher.

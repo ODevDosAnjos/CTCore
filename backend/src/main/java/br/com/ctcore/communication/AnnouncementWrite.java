@@ -382,7 +382,7 @@ public class AnnouncementWrite {
         OffsetDateTime now = now();
         Created created = insert(org, author, dest, "GENERAL", messages.getMessage("announcement.classesBack.title", null, PT_BR),
                 messages.getMessage("announcement.classesBack.body", null, PT_BR), List.of("PORTAL", "EMAIL"), null, null, now, null);
-        sender.dispatch(org, created.id(), now);
+        sender.dispatch(org, created.id(), now, true); // RN-COM-13: quem soube do Recesso sabe que as aulas voltaram
     }
 
     /**
