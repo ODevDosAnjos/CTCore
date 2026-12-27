@@ -432,17 +432,30 @@ public class Students {
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         if (admin && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+        return one(who.organizationId(), id, admin ? reach : null);
+    }
+
+    /**
+     * RN-ALU-06: o aluno da organização, sem o alcance sobre ele. Só para a matrícula, depois de conferida cada unidade do pedido, e nunca para devolver
+     * a ficha. Roda dentro da transação da organização; 404 se não existe nela.
+     */
+    Detail inOrganization(UUID organizationId, UUID id) {
+        return one(organizationId, id, null);
+    }
+
+    /** {@code reach} nulo: sem filtro de alcance. */
+    private Detail one(UUID organizationId, UUID id, Set<UUID> reach) {
         var query = jdbc.sql("select id, registered_unit_id, name, birth_date, postal_code, street, number, complement, district, city, state, cpf, email, "
                 + "phone, gender, referral, emergency_name, emergency_relationship, emergency_phone, photo, email_problem_at is not null, "
                 + "(select u.timezone from unit u where u.id = registered_unit_id), anonymized_at from student s "
-                + "where s.organization_id = :org and s.id = :id" + (admin ? " and " + inUnits(":reach") : ""))
-                .param("org", who.organizationId()).param("id", id);
-        if (admin) query = query.param("reach", reach);
+                + "where s.organization_id = :org and s.id = :id" + (reach == null ? "" : " and " + inUnits(":reach")))
+                .param("org", organizationId).param("id", id);
+        if (reach != null) query = query.param("reach", reach);
         return query.query((rs, n) -> new Detail(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                 rs.getObject(4, LocalDate.class), !InviteRules.adult(rs.getObject(4, LocalDate.class), today(rs.getString(22))), rs.getString(5), rs.getString(6),
                 rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13),
                 rs.getString(14), rs.getString(15), rs.getString(16), rs.getString(17), rs.getString(18), rs.getString(19), photoUrl(rs.getString(20)),
-                rs.getBoolean(21), rs.getObject(23, OffsetDateTime.class), guardians(who.organizationId(), id))).optional()
+                rs.getBoolean(21), rs.getObject(23, OffsetDateTime.class), guardians(organizationId, id))).optional()
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 

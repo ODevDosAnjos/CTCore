@@ -35,8 +35,8 @@ class PlatformCouponsIT extends PlatformNoticesBase {
     private static final String COUPONS = "/api/v1/platform/coupons";
 
     @BeforeEach
-    void attempts() {
-        admin.execute("truncate signup_attempt");
+    void cleanStart() { // a base só limpa depois: sem isto, o primeiro caso herda os cupons da classe anterior (issue 1193)
+        truncateAll();
     }
 
     private static Map<String, Object> coupon(String code, String kind, long value) {

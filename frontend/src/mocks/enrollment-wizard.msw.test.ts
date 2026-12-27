@@ -12,6 +12,7 @@ const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${p
 const ADULT = "00000000-0000-0000-0000-000000000701";
 const MINOR = "00000000-0000-0000-0000-000000000702";
 const CENTRO = "00000000-0000-0000-0000-000000000021";
+const NORTE_CLASS = "00000000-0000-0000-0000-000000000603";
 const BJJ_CLASS = "00000000-0000-0000-0000-000000000601";
 const BJJ_PLAN = "00000000-0000-0000-0000-000000000602";
 const JUDO_KIDS = "00000000-0000-0000-0000-000000000602"; // turma Judô Infantil (4 a 12 anos)
@@ -73,6 +74,50 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("#1179 CA13, CA15: a segunda cobrança nunca é do mês da matrícula; bolsa de 100% dá 0, ou o valor do plano se vencer antes do dia 1º", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await login("ana@exemplo.com");
+      const second = async (benefit?: Record<string, unknown>) =>
+        (await (await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj(benefit ? { benefit } : {})], units: [] })).json()).units[0];
+      vi.setSystemTime(new Date("2027-02-01T15:00:00Z"));
+      const unit = await (await send("GET", `/units/${CENTRO}`)).json();
+      const changed = await fetch(`/api/v1/units/${CENTRO}`, { method: "PUT", headers: { ...json, "If-Match": String(unit.version) }, body: JSON.stringify({ ...unit, settings: { ...unit.settings, dueDay: 16 } }) });
+      expect(changed.status).toBe(200);
+      expect(await second()).toMatchObject({ secondDueOn: "2027-03-16", secondChargeCents: 20000 });
+      const free = { type: "PERCENT", value: 100, reason: "FAMILY" };
+      expect((await second(free)).secondChargeCents).toBe(0);
+      expect((await second({ ...free, validUntil: "2027-03-01" })).secondChargeCents).toBe(0);
+      expect((await second({ ...free, validUntil: "2027-02-28" })).secondChargeCents).toBe(20000);
+      vi.setSystemTime(new Date("2027-12-31T15:00:00Z"));
+      expect((await second()).secondDueOn).toBe("2028-01-16");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("#1179: o Administrador matricula aluno de outra unidade na dele; a ficha é 404 até concluir e unidade alheia é 403, nunca 409", async () => {
+    await login("ana@exemplo.com");
+    const other = (await (await send("POST", "/units", { name: "Unidade Oeste Fictícia" })).json()).unit.id;
+    const person = { registeredUnitId: other, name: "Aluno do Norte Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: "24681357928", email: "norte@ficticia.example", phone: "11987654321" };
+    const { id } = await (await send("POST", "/students", person)).json();
+    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
+    expect((await send("GET", `/students/${id}/enrollment`)).status).toBe(404);
+    const body = { modalities: [bjj()], units: [{ unitId: CENTRO }] };
+    expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${BJJ_CLASS}`)).status).toBe(200);
+    expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${NORTE_CLASS}`)).status).toBe(403);
+    expect((await send("POST", `/students/${id}/enrollment/preview`, body)).status).toBe(200);
+    for (const path of ["enrollment/preview", "enrollment/conclude", "modalities"]) {
+      expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: other })] })).status).toBe(403);
+    }
+    expect((await send("GET", `/students/${id}/record`)).status).toBe(404);
+    expect((await send("POST", `/students/${id}/enrollment/conclude`, body)).status).toBe(201);
+    expect((await (await send("GET", `/students/${id}/enrollment`)).json()).modalities).toHaveLength(1);
+    // já ativo na Centro: a unidade alheia continua 403, antes do 409 da modalidade repetida
+    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: other })] })).status).toBe(403);
+    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj()] })).status).toBe(409);
   });
 
   it("recusas da prévia: isenção sem motivo e sem modalidade", async () => {
