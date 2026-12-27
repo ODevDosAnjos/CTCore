@@ -74,6 +74,23 @@ class PortalInfoIT extends PortalTermBase {
     }
 
     @Test
+    @DisplayName("#1185 (RN-PRO-05): turma com titular inativo aparece em Meus dados com teacherName nulo; a de titular ativo mantém o nome")
+    void inactiveHead() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("titular@portal.example");
+        UUID s = student(t, "Aluno Dois", "1990-01-01", acc);
+        var gone = enroll(t, s, "ACTIVE", 0);
+        var stays = enroll(t, s, "ACTIVE", 1);
+        adminJdbc().update("update teacher set status = 'INACTIVE' where id = ?", gone.teacher());
+        adminJdbc().update("update teacher set status = 'ACTIVE', name = 'Prof. Y' where id = ?", stays.teacher());
+        for (JsonNode tr : info(t, acc, Role.STUDENT, "").get("trainings")) {
+            JsonNode main = tr.get("mainClass");
+            assertThat(main.has("teacherName")).isTrue();
+            assertThat(main.get("teacherName").asText(null)).isEqualTo(main.get("clazz").get("id").asText().equals(gone.klass().toString()) ? null : "Prof. Y");
+        }
+    }
+
+    @Test
     @DisplayName("CA1, CA7, CA8, CA9, CA10: dados com CPF mascarado, treinos com unidade e professor, mensalidade com benefício, faixa e histórico, termos e preferência")
     void info() throws Exception {
         Tenant t = tenant();

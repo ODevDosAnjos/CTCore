@@ -8,6 +8,7 @@ import type { TFunction } from "i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
@@ -54,8 +55,9 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
   const inactive = klass.status !== "ACTIVE";
   const canNotify = !!permissions && permissions.ANNOUNCEMENTS !== "NONE" && !inactive;
 
+  const openEdit = () => void navigate(hrefOf("classEdit", { id: klass.id }) + listSearch(search));
   const edit = (
-    <Button writes key="edit" variant="secondary" className={narrow ? "w-full min-h-11" : "min-h-11"} disabled={!canManage || inactive} onClick={() => void navigate(hrefOf("classEdit", { id: klass.id }) + listSearch(search))} aria-label={narrow ? t("classes.panel.editNarrowLabel") : undefined}>
+    <Button writes key="edit" variant="secondary" className={narrow ? "w-full min-h-11" : "min-h-11"} disabled={!canManage || inactive} onClick={openEdit} aria-label={narrow ? t("classes.panel.editNarrowLabel") : undefined}>
       {t(narrow ? "classes.panel.editNarrow" : "classes.panel.edit")}
     </Button>
   );
@@ -148,6 +150,18 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
           {inactive && <StatusBadge status={klass.status} label={t(`classes.statuses.${klass.status}`)} />}
         </div>
       </div>
+      {klass.withoutActiveHead && (
+        <Banner tone="warn">
+          <div className="flex flex-col items-start gap-2">
+            <p>{t("classes.panel.withoutHead", { name: klass.head.name })}</p>
+            {canManage && (
+              <Button writes variant="secondary" className="min-h-11" onClick={openEdit}>
+                {t("classes.panel.chooseHead")}
+              </Button>
+            )}
+          </div>
+        </Banner>
+      )}
       {actions}
       <Tabs
         label={t("classes.record.tabsLabel")}

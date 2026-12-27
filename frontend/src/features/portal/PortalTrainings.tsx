@@ -70,7 +70,7 @@ export function PortalTrainings({ items, plans }: { items: InfoTraining[]; plans
     for (const s of c.schedule) groups.set(s.startsAt, [...(groups.get(s.startsAt) ?? []), t(`agenda.weekdays.${s.weekday}`)]);
     return [...groups].map(([from, days]) => t(`${k}slot`, { days: days.length > 1 ? `${days.slice(0, -1).join(", ")} e ${days[days.length - 1]}` : days[0], from })).join(", ");
   };
-  const main = (r: Row) => t(`${k}mainLine`, { name: r.training.mainClass.clazz.name, slots: slots(r.training.mainClass), teacher: r.training.mainClass.teacherName });
+  const main = (r: Row) => t(`${k}mainLine`, { name: r.training.mainClass.clazz.name, slots: slots(r.training.mainClass), teacher: r.training.mainClass.teacherName ?? t("agenda.teacherPending") });
   const others = (r: Row) => (r.training.otherClasses.length === 0 ? dash : r.training.otherClasses.map((c) => t(`${k}otherLine`, { name: c.clazz.name, slots: slots(c) })).join("; "));
   const benefit = (p: InfoPlan) =>
     p.benefit

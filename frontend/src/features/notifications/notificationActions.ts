@@ -43,6 +43,8 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
     MODALITY_REACTIVATED: student,
     // ponytail: a lista de aulas experimentais chega na issue 156, que troca este destino (D6).
     TRIAL_REQUEST: hrefOf("home"),
+    // RN-PRO-05: sem refId, para a mesma turma poder avisar de novo; o id dela vem nos parâmetros.
+    CLASS_WITHOUT_TEACHER: typeof n.params?.classId === "string" ? hrefOf("classPanel", { id: n.params.classId }) : `${hrefOf("classes")}?withoutActiveHead=true`,
   };
   return routes[n.type];
 }
@@ -80,4 +82,5 @@ export const NOTIFICATION_LOOK: Record<NotificationType, { icon: LucideIcon; ton
   PLATFORM_NOTICE: { icon: FileText, tone: "warn" },
   MODALITY_REACTIVATED: { icon: Users, tone: "ok" },
   TRIAL_REQUEST: { icon: UserPlus, tone: "warn" },
+  CLASS_WITHOUT_TEACHER: { icon: Users, tone: "warn" },
 };

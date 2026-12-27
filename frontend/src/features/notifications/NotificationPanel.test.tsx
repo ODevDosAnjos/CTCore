@@ -143,6 +143,16 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     expect(link).toHaveAttribute("href", "/");
   });
 
+  it("#1185 CA6 (RN-PRO-05): turma sem professor ativo mostra a turma e quem saiu, e leva à ficha dela", async () => {
+    const user = userEvent.setup();
+    const orphan = { ...note("13", "CLASS_WITHOUT_TEACHER", "TODAY", false, { classId: "c1", className: "Judô Noite", teacherName: "Rafael Duarte" }), createdAt: "2026-10-24T10:00:00Z", refType: "training_class", refId: null };
+    setup("ADMINISTRATOR", { list: () => HttpResponse.json({ items: [orphan], unreadCount: 1 }) });
+    const panel = await openPanel(user);
+    const link = await within(panel).findByRole("link", { name: /Turma sem Professor Ativo.*Judô Noite ficou sem titular: Rafael Duarte foi inativado\./i });
+    expect(link).toHaveAttribute("href", "/turmas/c1");
+    expect(notificationTarget({ ...orphan, params: {} })).toBe("/turmas?withoutActiveHead=true");
+  });
+
   it("RF-LGP-02 (issue 118): o pedido de exclusão de dados mostra título e texto e leva ao Início", async () => {
     const user = userEvent.setup();
     const asked = { ...note("11", "DATA_DELETION_REQUEST", "TODAY", false, {}), createdAt: "2026-10-24T10:00:00Z", refType: "deletion_request" };

@@ -178,7 +178,7 @@ Os testes estão escritos e **não foram executados**, por decisão do usuário 
 | Alcance do destino | `InvitePendingJobIT.recordKeepsItsReach`: 200 a quem alcança; 404 a outra unidade e a outra organização, igual ao de id inexistente |
 | Portal sem os sinais (RN-COM-05) | `PortalAnnouncementsIT.plainText`, `AnnouncementTextTest.summary`, `portal-announcements.msw.test.ts`, `announcementText.test.ts` |
 
-**Conferido antes do commit final:** `mvnw test-compile`, `npm run lint`, `npm run typecheck`, `numeracao.sh` e gitleaks, sem erro, na árvore já com a #1191. A #1185, que também mexe em `notificationActions.ts`, `handlers.ts`, `openapi.yaml` e na especificação 13, ainda não tinha entrado.
+**Conferido antes do commit final:** `mvnw test-compile`, `npm run lint`, `npm run typecheck`, `numeracao.sh` e gitleaks, sem erro, na árvore já com a #1191 e a #1185. A #1185 mexe em `notificationActions.ts`, `handlers.ts`, `openapi.yaml` e na especificação 13; os dois lados ficaram, sem conflito.
 
 ### Desvios e decisões da construção
 

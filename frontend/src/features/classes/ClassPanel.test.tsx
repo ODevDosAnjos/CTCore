@@ -35,6 +35,7 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
   capacity: 30,
   overCapacity: false,
   status: "ACTIVE",
+  withoutActiveHead: false,
   nextClass: null,
   lastChange: null,
   students: [],
@@ -93,6 +94,35 @@ describe("ClassPanel (RF-TUR-02)", () => {
     expect(screen.queryByText(/Grupo/)).toBeNull();
     expect(screen.getByRole("link", { name: "Avisar Turma" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
+  });
+
+  it("#1185 CA5 (RN-PRO-05): com o titular inativo o aviso diz o que falta e Escolher Titular abre a edição com a consulta da lista", async () => {
+    const user = userEvent.setup();
+    setup(() => HttpResponse.json(detail({ withoutActiveHead: true })), "COORDINATOR", "/turmas/c1?withoutActiveHead=true&aba=alunos");
+    await ready();
+    expect(screen.getByText("Rafael Duarte está inativo. As próximas aulas desta turma estão sem professor.")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Escolher Titular" }));
+    expect(screen.getByTestId("where").textContent).toBe("/turmas/c1/editar?withoutActiveHead=true");
+  });
+
+  it("#1185 CA5: sem o problema não há aviso", async () => {
+    setup();
+    await ready();
+    await enabled();
+    expect(screen.queryByRole("button", { name: "Escolher Titular" })).toBeNull();
+    expect(screen.queryByText(/está inativo/)).toBeNull();
+  });
+
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("#1185: o aviso a 360 px não tem violações no axe no tema %s", async (_n, dark) => {
+    setDevicePrefersDark(dark);
+    window.innerWidth = 360;
+    setup(() => HttpResponse.json(detail({ withoutActiveHead: true })));
+    await ready();
+    await screen.findByRole("button", { name: "Escolher Titular" });
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 
   it("CA7 (issue 801): Alunos é a segunda aba, com o vazio e o endereço; abrir com ?aba=alunos mostra a aba; ?aba=xyz mostra o Resumo", async () => {
