@@ -9,7 +9,10 @@ async function login(page: Page, email: string) {
 }
 const open = (page: Page, path: string) => page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 // O servidor simulado vive na página: encerrar a sessão por fora da tela é o mesmo que ela vencer.
-const expire = (page: Page) => page.evaluate('fetch("/api/v1/auth/logout", { method: "POST" })');
+async function expire(page: Page) {
+  await page.waitForLoadState("networkidle"); // um pedido da tela ainda em andamento descobriria a sessão vencida antes do clique
+  await page.evaluate('fetch("/api/v1/auth/logout", { method: "POST" })');
+}
 const overlay = (page: Page) => page.getByRole("dialog", { name: "Sua Sessão Venceu" });
 
 async function comeBack(page: Page, email: string) {
