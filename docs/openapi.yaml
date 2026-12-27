@@ -4362,10 +4362,10 @@ paths:
         convite); adulto com campo de responsável, erro. `modalityId`, `classId` e `planId` são tudo ou nada: preenchidos, a linha vira matrícula pelo mesmo caminho de
         `POST /students/{id}/enrollment/conclude` (inclusive a faixa etária da turma, a primeira cobrança e a taxa da unidade); vazios, o aluno é só cadastrado. O aluno nasce
         sem CPF e sem endereço, com o selo `INCOMPLETE_REGISTRATION`; adulto com e-mail recebe convite do portal pendente, sem e-mail enviado (o link sai pela ficha); sem
-        e-mail, sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
+        e-mail, ou com e-mail que já é de outra pessoa da academia no portal (RN-ACE-28), sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
         em `fields`, repetível com `confirmDuplicate` igual a `true` na linha. Erro de regra de uma linha: 422 com `fields` no formato `rows[i].<campo>` (todos de uma vez).
         Com `dryRun` igual a `true` nada é gravado (nem aluno, conta, convite, cobrança ou auditoria) e a resposta é 200 com os erros e a duplicidade de cada linha.
-        Grava `student.created` por aluno e `student.modality_added` por matrícula, sem CPF, e-mail, telefone nem dados do responsável.
+        Grava `student.created` por aluno, `student.modality_added` por matrícula e `student.access_granted` por conta ligada, sem CPF, e-mail, telefone nem dados do responsável.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -4457,6 +4457,7 @@ paths:
         precisa de ao menos um responsável já vinculado (400 em `birthDate`). CPF de outro aluno: 409 `STUDENT_CPF_EXISTS`; sem CPF, nome ou
         nascimento mudados para os de outro aluno: 409 `STUDENT_POSSIBLE_DUPLICATE`, repetível com `confirmDuplicate` igual a `true`; os dois
         trazem em `fields` só `id`, `name` e `photoUrl` do existente. Campo fora do contrato é ignorado. Fora do alcance do Administrador, 404.
+        Trocar o e-mail do adulto que ainda não aceitou o convite desfaz a ligação com a conta convidada (RN-ACE-28).
         Grava `student.updated` com antes e depois só dos campos não pessoais; sem mudança, nada é gravado.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4840,10 +4841,10 @@ paths:
         ligada, `origin.proofKey` é obrigatório, 422; nível de outra modalidade, grau acima do máximo ou data futura, 422), e por unidade a taxa
         a cobrar ou a isenção com motivo e a data da segunda cobrança (`enrollment_start`, para a Sprint 08; nenhuma cobrança nasce aqui). Ao concluir
         o aluno está Ativo. O aluno adulto com e-mail e sem conta ativa recebe o convite do portal depois do commit (`inviteStatus` `SENT`, ou
-        `FAILED` se o envio falhou, sem desfazer a matrícula); menor não recebe convite próprio (`MINOR`); conta ativa (`EXISTING_ACCOUNT`) e sem
-        e-mail (`NO_EMAIL`) também não. `termPending` é sempre `true`: o aceite do termo é da #85. Repetir a conclusão: 409 pela modalidade já ativa,
+        `FAILED` se o envio falhou, sem desfazer a matrícula); menor não recebe convite próprio (`MINOR`); conta ativa (`EXISTING_ACCOUNT`), sem
+        e-mail (`NO_EMAIL`) e e-mail que já é da conta de outra pessoa da academia (`EMAIL_IN_USE`, RN-ACE-28, sem dizer de quem) também não. `termPending` é sempre `true`: o aceite do termo é da #85. Repetir a conclusão: 409 pela modalidade já ativa,
         sem mudar nada. Grava `student.enrolled` (ou `student.enrollment_reopened`), `student.modality_added`, `benefit.granted`,
-        `student.origin_graduation_registered` e `enrollment.fee_exempted`, sem CPF, e-mail nem chave de arquivo. A conclusão apaga o rascunho da
+        `student.origin_graduation_registered`, `enrollment.fee_exempted` e, ao ligar a conta do adulto, `student.access_granted`, sem CPF, e-mail nem chave de arquivo. A conclusão apaga o rascunho da
         matrícula do aluno na mesma transação (RN-MAT-24).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -10786,7 +10787,7 @@ components:
         enrollment: { $ref: '#/components/schemas/Enrollment' }
         summary: { $ref: '#/components/schemas/EnrollmentPreview' }
         termPending: { type: boolean }
-        inviteStatus: { type: string, enum: [SENT, FAILED, MINOR, EXISTING_ACCOUNT, NO_EMAIL] }
+        inviteStatus: { type: string, enum: [SENT, FAILED, MINOR, EXISTING_ACCOUNT, NO_EMAIL, EMAIL_IN_USE] }
     NewStudentInput:
       type: object
       description: Os dados de `StudentInput` sem unidade de cadastro nem "Como conheceu" (#900).
@@ -10966,7 +10967,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         anonymizedAt: { type: string, format: date-time }
-        portalAccess: { type: string, enum: [PENDING, ACTIVE], description: "Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26)." }
+        portalAccess: { type: string, enum: [PENDING, ACTIVE], description: "Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26), pela conta ligada ao cadastro (RN-ACE-28)." }
         pendingGuardian:
           type: object
           nullable: true

@@ -59,11 +59,21 @@ class StudentInviteLinkIT extends OrganizationBase {
                 String.class, studentId);
     }
 
-    /** Aluno adulto com acesso próprio pendente, como a conclusão da matrícula deixa. */
-    private void adultAccess(Tenant t, String status) {
-        UUID account = UUID.randomUUID();
-        adminJdbc().update("insert into account (id, email, status) values (?, ?, 'INVITED')", account, ADULT_EMAIL);
-        adminJdbc().update("insert into account_link (account_id, organization_id, role, status) values (?, ?, 'STUDENT', ?)", account, t.orgId(), status);
+    /** Aluno adulto com convite pendente, pelo caminho real: o cadastro rápido liga a conta e não envia e-mail (RN-ACE-28). */
+    private String invitedAdult(Tenant t, AccountPrincipal who) throws Exception {
+        ObjectNode b = json.createObjectNode().put("unitId", t.unitId().toString());
+        b.putArray("rows").addObject().put("name", "Adulto Ficticio").put("birthDate", LocalDate.now().minusYears(30).toString()).put("email", ADULT_EMAIL);
+        var r = call(MockMvcRequestBuilders.post("/api/v1/students/quick-registration").contentType("application/json").content(b.toString()), who).getResponse();
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        return json.readTree(r.getContentAsString()).at("/students/0/id").asText();
+    }
+
+    /** O aluno aceita pela rota pública, com o link copiado da ficha. */
+    private void accept(String studentId, AccountPrincipal who) throws Exception {
+        String code = copied(post("/" + studentId + "/portal-invite/link", who)).get("link").asText().replaceAll(".*/convite/", "");
+        var r = call(MockMvcRequestBuilders.post("/api/v1/auth/invitations/" + code + "/accept").contentType("application/json")
+                .content("{\"password\":\"Senha-Forte-123\"}"), null).getResponse();
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
     }
 
     private long count(String sql, Object... args) {
@@ -110,8 +120,7 @@ class StudentInviteLinkIT extends OrganizationBase {
     void copiesStudentLink() throws Exception {
         Tenant t = tenant();
         AccountPrincipal who = coordinator(t);
-        String id = create(t, who, 30);
-        adultAccess(t, "PENDING");
+        String id = invitedAdult(t, who);
         JsonNode body = copied(post("/" + id + "/portal-invite/link", who));
         String code = body.get("link").asText().replaceAll(".*/convite/", "");
         assertThat(invitationStatus(code)).isEqualTo(200);
@@ -139,15 +148,16 @@ class StudentInviteLinkIT extends OrganizationBase {
     void rejectsActiveAndMinor() throws Exception {
         Tenant t = tenant();
         AccountPrincipal who = coordinator(t);
-        String minor = create(t, who, 8), g = guardianId(minor);
+        String minor = create(t, who, 8), g = guardianId(minor), noAccess = create(t, who, 31), adult = invitedAdult(t, who);
+        accept(adult, who);
         long invites = count("select count(*) from account_invite");
         adminJdbc().update("update account_link set status = 'ACTIVE' where account_id in (select id from account where email = 'r1@ficticia.example')");
         assertThat(post("/" + minor + "/guardians/" + g + "/invite/link", who).getStatus()).isEqualTo(409);
         assertThat(post("/" + minor + "/portal-invite/link", who).getStatus()).isEqualTo(409);
-        String adult = create(t, who, 30);
-        assertThat(post("/" + adult + "/portal-invite/link", who).getStatus()).isEqualTo(409);
-        adultAccess(t, "ACTIVE");
-        assertThat(post("/" + adult + "/portal-invite/link", who).getStatus()).isEqualTo(409);
+        assertThat(post("/" + noAccess + "/portal-invite/link", who).getContentAsString()).contains("\"CONFLICT\"");
+        var active = post("/" + adult + "/portal-invite/link", who);
+        assertThat(active.getStatus()).isEqualTo(409);
+        assertThat(active.getContentAsString()).contains("ALREADY_LINKED");
         assertThat(count("select count(*) from account_invite")).isEqualTo(invites);
     }
 
@@ -157,8 +167,7 @@ class StudentInviteLinkIT extends OrganizationBase {
         Tenant t = tenant();
         AccountPrincipal who = coordinator(t);
         String id = create(t, who, 8), g = guardianId(id);
-        String adult = create(t, who, 30);
-        adultAccess(t, "PENDING");
+        String adult = invitedAdult(t, who);
         UUID other = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", other, t.orgId(), "u" + other.toString().substring(0, 12));
         Tenant outside = tenant();
@@ -182,8 +191,8 @@ class StudentInviteLinkIT extends OrganizationBase {
         String adult = create(t, who, 30), minor = create(t, who, 8);
         JsonNode none = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/students/" + adult + "/record"), who).getResponse().getContentAsString());
         assertThat(none.has("portalAccess")).isFalse();
-        adultAccess(t, "PENDING");
-        JsonNode pending = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/students/" + adult + "/record"), who).getResponse().getContentAsString());
+        String invited = invitedAdult(t, who);
+        JsonNode pending = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/students/" + invited + "/record"), who).getResponse().getContentAsString());
         assertThat(pending.get("portalAccess").asText()).isEqualTo("PENDING");
         JsonNode child = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/students/" + minor + "/record"), who).getResponse().getContentAsString());
         assertThat(child.has("portalAccess")).isFalse();
