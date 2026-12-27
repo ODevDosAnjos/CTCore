@@ -28,6 +28,7 @@ import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
 import { nextOf, stepKind } from "@/features/graduations/graduationStep";
 import type { ReasonContext } from "@/features/reasons/reasons";
 import { comEstadoForcado } from "./cenarios/estado";
+import { consultaInvalida } from "./consultaInvalida";
 import { alunosCenario } from "./cenarios/alunos";
 import { cobrancasCenario } from "./cenarios/cobrancas";
 import { portalCenario } from "./cenarios/portal";
@@ -8382,6 +8383,22 @@ const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
     ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")
     : r.resolver(info);
 
+// #1194: a rota responde primeiro, para 401, 403, 404 e as mensagens dela valerem; só o que ela aceitaria passa pela conferência do contrato.
+const comConsultaDoContrato = (r: Route): Route => ({
+  ...r,
+  resolver: async (info) => {
+    const ruim = r.method === "get" ? consultaInvalida(r.path, new URL(info.request.url).searchParams) : null;
+    if (!ruim) return r.resolver(info);
+    try {
+      const res = await r.resolver(info);
+      if (res instanceof Response && res.status >= 400) return res;
+    } catch {
+      // o valor inválido quebrou a rota do mock: vale a recusa do contrato
+    }
+    return error(ruim.status, ruim.status === 422 ? "UNPROCESSABLE" : "VALIDATION_ERROR", "Dados inválidos.", [{ field: ruim.field, message: ruim.message }]);
+  },
+});
+
 export const handlers = routes.map((r) =>
-  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(comSomenteLeitura(r))),
+  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(comSomenteLeitura(comConsultaDoContrato(r)))),
 );

@@ -15,6 +15,8 @@
     "test:cov": "vitest run --coverage",
     "e2e": "node ../infra/scripts/fila.mjs e2e -- node node_modules/@playwright/test/cli.js test --grep @critical",
     "e2e:full": "node ../infra/scripts/fila.mjs e2e -- node node_modules/@playwright/test/cli.js test",
+    "fumaca": "node ../infra/scripts/fila.mjs fumaca -- node fumaca/rodar.mjs",
+    "contrato:mock": "vitest run src/mocks/contratoConsultas.test.ts -u",
     "test:visual": "playwright test -c playwright.visual.config.ts",
     "test:visual:docker": "node ../infra/scripts/fila.mjs visual -- bash scripts/visual-docker.sh",
     "audit": "npm audit --audit-level=high"
