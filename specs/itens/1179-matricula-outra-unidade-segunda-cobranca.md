@@ -319,3 +319,9 @@ Desvios e decisões da etapa 2:
 - Com a branch do épico trazida (#1173): 317 testes rápidos e 78 de integração em 11 classes, 0 falhas; `lint`, `typecheck`, `build`, testes de estrutura e o do mock de matrícula, verdes. `numeracao.sh` sem repetição.
 - Não repetidos depois do último ajuste: `ClassWarningsIT`, `EnrollmentAgeRangeIT`, `EnrollmentDraftIT`, `OriginProofCleanupJobIT` e `StudentReachIT`, que passaram antes dele. Rodam na suíte do PR do épico para a `dev`.
 - D1, D2 e D4 registradas na issue. A etapa 2 (tela) continua por fazer.
+
+### Etapa 2 (tela) — OK
+
+- Leitura do diff: na janela de Pedidos o nome vem do pedido e a ficha não é lida; 403 e 500 continuam como erro, e só o 404 da matrícula deixa seguir; o cartão "Segunda Cobrança" some só com valor 0 vindo do servidor.
+- R1 a R15: nenhum componente, texto ou espaçamento novo; e2e a 360 px com axe nos dois temas; visual de "matricula-" sem mudança.
+- Prova aceita: a rodada final da construção. A #1171 e a #1182 entraram no épico durante ela; não há conflito.
