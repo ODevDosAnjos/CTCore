@@ -222,7 +222,10 @@ public class Students {
             var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
             String dir = sort.desc() ? " desc" : " asc";
             String order = "name".equals(sort.field()) ? "s.name_key" + dir + ", s.name" + dir : "s.created_at" + dir;
-            List<Row> rows = rows(where.toString(), params, "order by " + order + ", s.id limit :limit offset :offset");
+            // Issue 112: pagina pelos ids; no offset o PostgreSQL calcularia os selos e a situação de cada aluno pulado.
+            String ids = "s.id in (select s.id from student s join unit u on u.id = s.registered_unit_id " + PAYER + " where " + where
+                    + " order by " + order + ", s.id limit :limit offset :offset)";
+            List<Row> rows = rows(ids, params, "order by " + order + ", s.id");
             return new StudentList(rows, page.page(), page.size(), total, counts);
         });
     }
