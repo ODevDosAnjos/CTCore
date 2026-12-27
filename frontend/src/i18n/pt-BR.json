@@ -1625,6 +1625,7 @@
           "student_guardian_financial_changed": "Responsável Financeiro Alterado",
           "student_guardian_invite_resent": "Convite de Responsável Reenviado",
           "student_invite_resent": "Convite do Aluno Reenviado",
+          "student_access_granted": "Acesso ao Portal Liberado",
           "student_enrolled": "Matrícula Realizada",
           "student_enrollment_reopened": "Matrícula Reaberta",
           "student_graduation_registered": "Graduação Registrada",
@@ -4768,7 +4769,8 @@
         "FAILED": "Matrícula salva, mas o convite não saiu. Reenvie pela ficha do aluno.",
         "MINOR": "Sem convite: o aluno é menor e os responsáveis já foram convidados.",
         "EXISTING_ACCOUNT": "Sem convite novo: o aluno já tem acesso ao portal.",
-        "NO_EMAIL": "Sem convite: o aluno não tem e-mail cadastrado."
+        "NO_EMAIL": "Sem convite: o aluno não tem e-mail cadastrado.",
+        "EMAIL_IN_USE": "Sem convite: este e-mail já é de outra pessoa da academia no portal. Troque o e-mail na ficha do aluno."
       },
       "inviteSentTo": "O convite do portal foi enviado para {{email}} (vale 7 dias).",
       "payNowText": "Pago no balcão: dinheiro, Pix, maquininha ou transferência.",

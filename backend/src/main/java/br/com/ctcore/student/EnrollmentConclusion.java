@@ -11,7 +11,6 @@ import br.com.ctcore.benefit.BenefitWrite;
 import br.com.ctcore.benefit.Benefits;
 import br.com.ctcore.billing.FirstCharges;
 import br.com.ctcore.identity.AccountPrincipal;
-import br.com.ctcore.identity.InviteRules.Inviter;
 import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.reason.Reasons;
@@ -82,7 +81,7 @@ public class EnrollmentConclusion {
 
     public record Preview(List<ModalitySummary> modalities, List<UnitSummary> units, OpenDebt openDebt) {}
 
-    /** {@code inviteStatus}: SENT, FAILED, MINOR (sem convite próprio), EXISTING_ACCOUNT (conta ativa) ou NO_EMAIL. */
+    /** {@code inviteStatus}: SENT, FAILED, MINOR (sem convite próprio), EXISTING_ACCOUNT (conta ativa), NO_EMAIL ou EMAIL_IN_USE (de outra pessoa da academia, RN-ACE-28). */
     public record Concluded(UUID studentId, Enrollments.Enrollment enrollment, Preview summary, boolean termPending, String inviteStatus,
             List<FirstCharges.Charge> charges) {}
 
@@ -116,11 +115,13 @@ public class EnrollmentConclusion {
     private final PortalRequests requests;
     private final StudentRegistration registration;
     private final StudentGuardians guardians;
+    private final StudentAccess access;
 
     public EnrollmentConclusion(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Enrollments enrollments,
             BenefitWrite benefits, Permissions permissions, AuditService audit, InviteService invites, OriginProof proofs, Clock clock,
             TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome, EnrollmentDrafts drafts, PortalRequests requests,
-            StudentRegistration registration, StudentGuardians guardians) {
+            StudentRegistration registration, StudentGuardians guardians, StudentAccess access) {
+        this.access = access;
         this.registration = registration;
         this.guardians = guardians;
         this.requests = requests;
@@ -338,26 +339,19 @@ public class EnrollmentConclusion {
         }
         List<FirstCharges.Charge> charges = firstCharges.create(who, studentId, added.rowIds(), terms, ip);
         drafts.deleteFor(org, student.cpf()); // RN-MAT-24: a matrícula concluída não tem mais rascunho
-        String invite = invite(who, student, mail);
+        StudentAccess.Invite invite = access.invite(who, student, ip); // RN-MAT-08, RN-ACE-28
+        if (invite.code() != null) {
+            mail[0] = student.email();
+            mail[1] = invite.code();
+        }
         seen[0] = student;
         boolean termPending = students.row(org, studentId).map(r -> r.seals().contains(StudentSeal.TERM_PENDING)).orElse(true); // mesmo cálculo do selo (RN-MAT-11)
-        return new Concluded(studentId, enrollments.get(who, studentId), summary, termPending, invite, charges);
+        return new Concluded(studentId, enrollments.get(who, studentId), summary, termPending, invite.status(), charges);
     }
 
     private void requireUnit(UUID org, UUID unitId) {
         jdbc.sql("select id from unit where organization_id = :org and id = :id").param("org", org).param("id", unitId).query(UUID.class)
                 .optional().orElseThrow(EnrollmentConclusion::missing);
-    }
-
-    /** RN-MAT-08: só o aluno adulto com e-mail e sem conta ativa na organização recebe convite próprio (D6). */
-    private String invite(AccountPrincipal who, Students.Detail student, String[] mail) {
-        if (student.minor()) return "MINOR";
-        if (student.email() == null || student.email().isBlank()) return "NO_EMAIL";
-        var issued = invites.inviteStudent(new Inviter(who.accountId(), who.role(), who.units()), who.organizationId(), student.email(), student.name());
-        if (issued.code() == null) return "EXISTING_ACCOUNT";
-        mail[0] = student.email();
-        mail[1] = issued.code();
-        return "SENT";
     }
 
     private Facts facts(UUID org, UUID studentId) {

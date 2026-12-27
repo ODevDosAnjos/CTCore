@@ -75,7 +75,7 @@ export interface EnrollmentCharge {
   toleranceDays: number;
   amountCents: number;
 }
-export type InviteStatus = "SENT" | "FAILED" | "MINOR" | "EXISTING_ACCOUNT" | "NO_EMAIL";
+export type InviteStatus = "SENT" | "FAILED" | "MINOR" | "EXISTING_ACCOUNT" | "NO_EMAIL" | "EMAIL_IN_USE";
 export interface EnrollmentConcluded {
   studentId: string;
   enrollment: Enrollment;

@@ -6,8 +6,6 @@ import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.InviteRules;
-import br.com.ctcore.identity.InviteRules.Inviter;
-import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
@@ -67,18 +65,18 @@ public class StudentQuickRegistration {
     private final Students students;
     private final StudentRegistration registration;
     private final EnrollmentConclusion conclusion;
-    private final InviteService invites;
+    private final StudentAccess access;
     private final Permissions permissions;
     private final Clock clock;
 
     public StudentQuickRegistration(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, StudentRegistration registration,
-            EnrollmentConclusion conclusion, InviteService invites, Permissions permissions, Clock clock) {
+            EnrollmentConclusion conclusion, StudentAccess access, Permissions permissions, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.students = students;
         this.registration = registration;
         this.conclusion = conclusion;
-        this.invites = invites;
+        this.access = access;
         this.permissions = permissions;
         this.clock = clock;
     }
@@ -226,7 +224,8 @@ public class StudentQuickRegistration {
         // confirm = true: a duplicidade já foi decidida na conferência (marca "É outra pessoa").
         var clean = new StudentRegistration.Clean(unitId, name, r.birthDate(), adult, null, null, null, null, null, null, null, null, email,
                 NewUnit.phone("phone", r.phone()), null, null, null, null, null, true, List.of());
-        UUID id = registration.insert(who, clean, ip, new ArrayList<>()).id();
+        Students.Detail student = registration.insert(who, clean, ip, new ArrayList<>());
+        UUID id = student.id();
         if (!adult) { // D3: responsável provisório, sem conta nem convite
             jdbc.sql("update student set pending_guardian_name = :n, pending_guardian_phone = :p where organization_id = :org and id = :id")
                     .param("n", PersonalData.blank(r.guardianName())).param("p", NewUnit.phone("guardianPhone", r.guardianPhone())).param("org", who.organizationId())
@@ -237,8 +236,8 @@ public class StudentQuickRegistration {
             var request = new EnrollmentConclusion.Request(List.of(modality), List.of());
             var inputs = List.of(new Enrollments.ModalityInput(unitId, r.modalityId(), r.classId(), List.of(), r.planId()));
             conclusion.concludeInside(who, id, request, inputs, ip, new String[2], new Students.Detail[1], false);
-        } else if (adult && email != null) {
-            invites.inviteStudent(new Inviter(who.accountId(), who.role(), who.units()), who.organizationId(), email, name);
+        } else {
+            access.invite(who, student, ip);
         }
         return new Item(id, name);
     }
