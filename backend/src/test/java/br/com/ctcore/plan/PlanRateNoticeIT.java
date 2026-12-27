@@ -86,6 +86,17 @@ class PlanRateNoticeIT extends OrganizationBase {
                 + "', 15000, ?, ?, ?, ?, ?)", s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), b.get("id"), b.get("type"), b.get("value"), 15000 - amount, amount);
     }
 
+    /** Boleto a vencer da mensalidade, com o valor de hoje dela (o vencimento fica longe, porque a aplicação usa o relógio de verdade). */
+    private void boleto(Setup s, UUID row) {
+        UUID attempt = UUID.randomUUID();
+        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, expires_at) values (?, ?, ?, 'BOLETO', 15000, ?, now())",
+                attempt, s.t().orgId(), s.t().unitId(), attempt.toString());
+        adminJdbc().update("insert into payment_attempt_charge (organization_id, attempt_id, charge_id, amount_cents) select organization_id, ?, id, amount_cents from charge "
+                + "where enrollment_modality_id = ?", attempt, row);
+        adminJdbc().update("insert into provider_payment (provider_payment_id, reference, organization_id, unit_id, method, status, amount_cents, boleto_due_on, boleto_url) "
+                + "values (?, ?, ?, ?, 'BOLETO', 'PENDING', 15000, date '2100-01-05', '/boleto')", "pay-" + attempt, attempt, s.t().orgId(), s.t().unitId());
+    }
+
     /** O único aviso que chegou ao endereço, com espaço comum no lugar do não separável de "R$". */
     private String mail(String to) {
         var all = outbox.list().stream().filter(m -> m.type() == Outbox.Type.EMAIL && m.recipient().equalsIgnoreCase(to)).toList();
@@ -213,6 +224,25 @@ class PlanRateNoticeIT extends OrganizationBase {
         assertThat(mail(address(s.rows()[0]))).containsSubsequence("O valor do plano ", " passou a ser R$ 40,00.",
                 "A mensalidade 01/2100 de Aluno, com vencimento em 10/01/2100, foi cancelada: com o novo valor e o desconto do aluno, não há nada a pagar.", UPCOMING)
                 .doesNotContain(NEXT, "ainda não foi paga");
+    }
+
+    @Test
+    @DisplayName("#1187 CA12: quem tem boleto da mensalidade que mudou ou foi cancelada é avisado de que ele não vale; quem não tem, não")
+    void oldBoleto() throws Exception {
+        var s = setup();
+        charge(s, s.rows()[0]);
+        charge(s, s.rows()[1]);
+        BillingFixtures.benefit(adminJdbc(), s.t().orgId(), s.t().unitId(), student(s.rows()[2]), s.rows()[2], "AMOUNT", 5000, null, "ACTIVE");
+        charge(s, s.rows()[2]);
+        boleto(s, s.rows()[0]);
+        boleto(s, s.rows()[2]);
+        outbox.clear();
+
+        assertThat(put(s, 2, 4000, "ADJUST")).isEqualTo(200);
+        String warning = "O boleto que você gerou com o valor antigo não vale mais. Não o pague: entre no portal e use Pagar. Se já pagou, não pague de novo: a academia vai conferir.";
+        assertThat(mail(address(s.rows()[0]))).containsSubsequence("de R$ 150,00 para R$ 40,00.", warning, UPCOMING);
+        assertThat(mail(address(s.rows()[1]))).contains("de R$ 150,00 para R$ 40,00.").doesNotContain("boleto");
+        assertThat(mail(guardianAddress(s))).containsSubsequence("foi cancelada", warning);
     }
 
     @Test

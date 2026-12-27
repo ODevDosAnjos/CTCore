@@ -5290,6 +5290,7 @@
       "receiptCode": "Código de conferência: {{code}}",
       "receiptCanceled": "Cancelado",
       "refundLine": "Estorno {{kind}} de {{amount}} por {{by}} em {{at}} · motivo: {{reason}}",
+      "providerRefundLine": "Estorno {{kind}} de {{amount}} feito no provedor de pagamento em {{at}}",
       "chargebackLine": "Estorno pelo banco (contestação aceita) de {{amount}} em {{at}}",
       "refundKind": {
         "TOTAL": "total",
@@ -6891,6 +6892,7 @@
     }
   },
   "portalPayment": {
+    "underReview": "Já há um pagamento desta cobrança em conferência com a academia. Fale com ela antes de pagar de novo.",
     "title": "Pagar",
     "loading": "Carregando as opções de pagamento…",
     "charges": "Cobranças Deste Pagamento",
@@ -6920,14 +6922,28 @@
     }
   },
   "portalPaymentConfirmed": {
-    "title": "Pagamento Confirmado",
+    "paid": {
+      "title": "Pagamento Confirmado",
+      "text": "A lista do Financeiro foi atualizada."
+    },
+    "review": {
+      "title": "Pagamento Recebido, Sem Baixa",
+      "text": "A academia recebeu o pagamento, mas ele não deu baixa sozinho na cobrança. A conferência é feita por ela: fale com ela antes de pagar de novo."
+    },
+    "reviewPart": {
+      "title": "Pagamento Recebido, Parte Sem Baixa",
+      "text": "A academia recebeu o pagamento, mas uma parte dele não deu baixa sozinha. O que foi quitado tem recibo abaixo. A conferência do restante é feita por ela: fale com ela antes de pagar de novo."
+    },
+    "refunded": {
+      "title": "Pagamento Devolvido",
+      "text": "O valor deste pagamento foi devolvido. Confira no Financeiro se ficou alguma cobrança em aberto."
+    },
     "amount": "Valor",
     "method": "Meio",
     "paidAt": "Data e hora",
     "reference": "Referência",
     "receipts": "Recibos",
-    "download": "Baixar Recibo Nº {{number}}",
-    "updated": "A lista do Financeiro foi atualizada."
+    "download": "Baixar Recibo Nº {{number}}"
   },
   "portalChargeLink": {
     "title": "Cobrança",
@@ -7498,6 +7514,7 @@
   "boleto": {
     "pending": "Boleto gerado, aguardando confirmação. Vence em {{date}}.",
     "payAgain": "Boleto gerado, aguardando confirmação, com vencimento em {{date}}. Não pague duas vezes.",
+    "outdated": "O boleto com vencimento em {{date}} não vale mais, porque uma cobrança dele mudou. Não o pague: use Pagar para o valor de agora. Se já pagou, não pague de novo: a academia vai conferir.",
     "open": "Abrir boleto"
   },
   "paymentReturn": {

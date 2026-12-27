@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { BoletoNotice } from "./BoletoNotice";
 import { PaymentDialog } from "./PaymentDialog";
+import { PaymentReviewNotice } from "./PaymentReviewNotice";
 import { PixProofDialog } from "./PixProofDialog";
 import type { FinanceCharge } from "./usePortalFinance";
 
@@ -76,10 +77,11 @@ function Group({ items, showStudent, onChanged }: Props) {
       )}
       {items.map(
         (c) =>
-          c.boleto && (
-            <div key={c.id}>
+          (c.boleto || c.paymentUnderReview) && (
+            <div key={c.id} className="flex flex-col gap-2">
               <p className="text-sm font-medium">{what(c)}</p>
-              <BoletoNotice boleto={c.boleto} />
+              {c.paymentUnderReview && <PaymentReviewNotice />}
+              {c.boleto && <BoletoNotice boleto={c.boleto} />}
             </div>
           ),
       )}

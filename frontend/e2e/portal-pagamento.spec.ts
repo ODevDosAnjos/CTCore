@@ -65,13 +65,13 @@ test.describe("pagamento pelo portal a 360 px", () => {
         const open = [
           { id: "00000000-0000-0000-0000-0000000007a1", student: one, referenceLabel: "Judô · out/2026", amountCents: 9000 },
           { id: "00000000-0000-0000-0000-0000000007a2", student: two, referenceLabel: "Jiu-Jitsu · out/2026", amountCents: 5000 },
-        ].map((c) => ({ id: c.id, studentId: c.student.id, studentName: c.student.name, type: "MONTHLY", description: null, referenceLabel: c.referenceLabel, referenceMonth: "2026-10", dueOn: "2026-10-10", situation: "DUE_SOON", amountCents: c.amountCents, planCents: c.amountCents, benefitCents: 0, canPay: true, modality: null, unit: centro }));
+        ].map((c) => ({ id: c.id, studentId: c.student.id, studentName: c.student.name, type: "MONTHLY", description: null, referenceLabel: c.referenceLabel, referenceMonth: "2026-10", dueOn: "2026-10-10", situation: "DUE_SOON", amountCents: c.amountCents, planCents: c.amountCents, benefitCents: 0, canPay: true, modality: null, unit: centro, boleto: null, paymentUnderReview: false }));
         override({ method: "get", path: "/portal/finance", status: 200, body: { ...base, scope: "FAMILY", familyOpenCents: 14000, open, history: [] } });
         override({
           method: "get",
           path: "/portal/payments/options",
           status: 200,
-          body: { online: true, unit: centro, totalCents: 14000, pendingBoleto: null, charges: open.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.referenceLabel, dueOn: c.dueOn, amountCents: c.amountCents })) },
+          body: { online: true, unit: centro, totalCents: 14000, pendingBoleto: null, charges: open.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.referenceLabel, dueOn: c.dueOn, amountCents: c.amountCents, paymentUnderReview: false })) },
         });
       });
       await go(page, "/portal/financeiro?visao=familia");
@@ -130,6 +130,25 @@ test.describe("pagamento pelo portal a 360 px", () => {
     await dialog.getByRole("button", { name: "Fechar" }).last().click();
     await openChildTwo(page);
     await expect(page.getByRole("region", { name: "Em Aberto" }).getByText(/Boleto gerado, aguardando confirmação/)).toBeVisible();
+  });
+
+  // Issue 1187: a volta com a cobrança mudada enquanto o link estava aberto. O MSW não deixa a gestão mudá-la, então a situação vem pelo override.
+  test("@critical pagamento que não deu baixa volta sem dizer confirmado, dentro da moldura", async ({ page }) => {
+    await payOnProvider(page);
+    await page.getByRole("button", { name: "Aprovar" }).click();
+    const id = await page.getByRole("link", { name: "Voltar ao Sistema" }).getAttribute("href").then((h) => new URL(h!, "http://x").searchParams.get("pagamento"));
+    await page.evaluate(async (path) => {
+      const body = (await (await fetch(`/api/v1${path}`)).json()) as Record<string, unknown>;
+      (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride({ method: "get", path, status: 200, body: { ...body, result: "UNDER_REVIEW", paidAt: null, timezone: null, receipts: [] } });
+    }, `/portal/payments/${id}`);
+    await page.getByRole("link", { name: "Voltar ao Sistema" }).click();
+    const dialog = page.getByRole("dialog", { name: "Pagamento" });
+    await expect(dialog.getByText("Pagamento Recebido, Sem Baixa")).toBeVisible();
+    await expect(dialog).not.toContainText(/Confirmado|lista do Financeiro/);
+    await expect(dialog.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Portal" })).toHaveCount(1);
+    expect(await noOverflow(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
   });
 
   test("@critical recusado ou abandonado volta como não concluído e nada é baixado", async ({ page }) => {
