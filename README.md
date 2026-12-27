@@ -149,13 +149,29 @@ Endereços e chaves da hospedagem ficam só nos painéis da Vercel, do Render e 
 
 **Primeiro Dono da plataforma (RN-PNL-11).** A produção nasce sem equipe e sem seed: informe o e-mail da pessoa em `PLATFORM_OWNER_EMAIL` na hospedagem da API. Na subida, sem Dono ativo, a conta desse e-mail vira Dono; ela define a senha em "Esqueci minha senha" (em produção, depende do e-mail real, #176) e configura as duas etapas no primeiro acesso. Com um Dono ativo, a variável é ignorada.
 
+### Endereço de quem acessa
+
+Os limites por IP e o IP gravado em sessões, auditoria e aceites usam o endereço que a hospedagem informa, nunca o que o visitante escreve (RNF-10). Para isso a API precisa saber quantos proxies ficam na frente dela:
+
+| Ambiente | `TRUSTED_PROXY_HOPS` (API) | `FRONT_PROXY_SECRET` (mesmo valor na API e no aplicativo) |
+| --- | --- | --- |
+| Local e CI | não definir | não definir |
+| Staging | `3`, no Render (confirmar com a medição abaixo) | no Render e no projeto do aplicativo na Vercel (tipo Secret, em Production e Preview) |
+| Produção (#192) | medir na hospedagem escolhida | valor novo, se o front repassar `/api` por outra hospedagem |
+
+- **Gerar o segredo:** `openssl rand -hex 32`. Fica só nos painéis. O front o põe em cada chamada de `/api` (`frontend/vercel.ts`); com ele, a API conta um proxy a mais.
+- **Medir:** ponha `LOGGING_LEVEL_BR_COM_CTCORE_CONFIG=DEBUG` na API e faça duas chamadas, uma direto no endereço da API e outra pelo aplicativo. O log mostra `X-Forwarded-For: N endereço(s), C de confiança`. `TRUSTED_PROXY_HOPS` é o N da chamada direta. Com tudo certo, N e C são iguais nas duas. Depois tire a variável de log.
+- **Conferir:** entre pelo aplicativo e abra Minha conta › Segurança, "Atividade recente": o começo do endereço tem de ser o do seu IP.
+- **Na dúvida, o número menor.** Menor que o real, ou sem o segredo, junta visitantes num endereço só, e eles dividem os limites. Maior que o real volta a aceitar o que o visitante escreve. Mudou de hospedagem ou entrou outro proxy na frente: meça de novo.
+- **Trocar o segredo:** mude nos dois painéis e publique de novo os dois. Enquanto os valores diferem, quem entra pelo aplicativo conta como um endereço só.
+
 ### Site e aplicativo
 
 O site e o aplicativo saem do mesmo repositório (Root Directory `frontend`) em dois projetos da Vercel; `frontend/vercel.ts` escolhe a configuração. As branches `item/`, `infra/` e `claude/` não publicam (`git.deploymentEnabled`, no mesmo arquivo): as prévias dos PRs gastavam o limite diário do plano gratuito e a `dev` deixava de publicar.
 
 | Projeto | Variáveis | Staging | Produção (#192) |
 | --- | --- | --- | --- |
-| Aplicativo (`dist`; sempre `noindex`) | nenhuma para a configuração | `app.stg.ctcore.com.br` | `app.ctcore.com.br` |
+| Aplicativo (`dist`; sempre `noindex`) | nenhuma para a configuração; `FRONT_PROXY_SECRET` ("Endereço de quem acessa", acima) | `app.stg.ctcore.com.br` | `app.ctcore.com.br` |
 | Site (`dist-site`) | `CTCORE_PUBLICACAO=site`, `VITE_SITE_URL`, `VITE_APP_URL` (sem as duas URLs o build falha); `CTCORE_SITE_INDEXAVEL` | `stg.ctcore.com.br`; `VITE_SITE_URL=https://stg.ctcore.com.br`, `VITE_APP_URL=https://app.stg.ctcore.com.br`; sem `CTCORE_SITE_INDEXAVEL` | `ctcore.com.br`; `VITE_SITE_URL=https://ctcore.com.br`, `VITE_APP_URL=https://app.ctcore.com.br`; `CTCORE_SITE_INDEXAVEL=true`, só no projeto do site |
 
 No endereço do site, `/cadastro`, `/recibo/<código>`, `/api` e os demais caminhos do aplicativo redirecionam (307) para `VITE_APP_URL`; o resto é a 404 do site.

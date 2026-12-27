@@ -205,7 +205,7 @@ Monorepo `ODevDosAnjos/ctcore`, com as pastas `backend/`, `frontend/`, `infra/` 
 - **RNF-07.** Sessão em cookie protegido (HttpOnly, Secure, SameSite), com proteção contra envio forjado.
 - **RNF-08.** Credenciais de integração criptografadas no banco e nunca devolvidas à tela.
 - **RNF-09.** Dados de cartão vão direto do navegador ao Mercado Pago. O sistema guarda só o código do cartão e os 4 últimos dígitos.
-- **RNF-10.** Formulários públicos com limite por IP e desafio invisível (Cloudflare Turnstile).
+- **RNF-10.** Formulários públicos com limite por IP e desafio invisível (Cloudflare Turnstile). Em todo limite e registro do sistema, o IP é o que a hospedagem informa, nunca o que o visitante escreve na requisição (#1177).
 - **RNF-11.** Logs sem dado sensível (senha, token, CPF completo, dados de cartão), guardados por 30 dias. Até o lançamento, nos ambientes publicados (staging e a produção da piloto), vale a retenção que a hospedagem oferece; os 30 dias voltam a ser exigidos no lançamento (decisão do dono, 14/12/2026, #962).
 
 ### Confiabilidade

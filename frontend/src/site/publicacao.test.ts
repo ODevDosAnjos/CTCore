@@ -20,6 +20,7 @@ type Config = {
   outputDirectory?: string;
   rewrites?: Regra[];
   redirects?: Regra[];
+  routes?: unknown[];
   headers: unknown[];
 };
 
@@ -59,11 +60,22 @@ describe("publicação (issue 1007)", () => {
     const c = await configuracao(doSite);
     expect(c).toMatchObject({ framework: null, buildCommand: "npm run build:site", outputDirectory: "dist-site" });
     expect(c.rewrites).toBeUndefined();
+    expect(c.routes).toBeUndefined();
   });
 
-  it("CA2, CA8: sem CTCORE_PUBLICACAO, o aplicativo fica como antes e é noindex", async () => {
+  it("CA2, CA8: sem CTCORE_PUBLICACAO, o aplicativo fica como antes, é noindex e se identifica para a API (#1177)", async () => {
     expect(await configuracao({ CTCORE_SITE_INDEXAVEL: "true" })).toEqual({
       git: { deploymentEnabled: SEM_PREVIA },
+      // O segredo vai pelo nome da variável: o valor nunca aparece no repositório nem no build.
+      routes: [
+        {
+          src: "/api/(.*)",
+          continue: true,
+          transforms: [
+            { type: "request.headers", op: "set", target: { key: "X-Front-Proxy-Secret" }, args: "$FRONT_PROXY_SECRET", env: ["FRONT_PROXY_SECRET"] },
+          ],
+        },
+      ],
       rewrites: [
         { source: "/api/:path*", destination: "https://ctcore.onrender.com/api/:path*" },
         { source: "/(.*)", destination: "/index.html" },
