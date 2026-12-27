@@ -144,7 +144,7 @@ Texto em volta, curto:
 - **D3 · RNF-40 promete uma tela que não existe.** (a) corrigir o texto aqui; (b) deixar para a #1203. **Escolhida: a.** Muda uma regra escrita: marcar `decidido pelo agente`. O dono pode querer a tela no futuro.
 - **D4 · Armazenamento dos testes (`OrganizationBase`).** (a) mudar junto; (b) deixar. **Escolhida: b.** O espaço volta ao fim do teste.
 - **D5 · `npm run dev` continua com o mock.** (a) sim, e o README avisa; (b) inverter o padrão. **Escolhida: a.** Inverter mudaria e2e, visual e o hábito de quem só faz tela.
-- **D6 · `seed.sh --url` falha (achado da prova).** (a) corrigir aqui; (b) avisar no README e tratar à parte. **Escolhida: b.** Ele esbarra em mais de um ponto (abaixo) e mexe na proteção da auditoria, o que pede decisão própria.
+- **D6 · `seed.sh --url` falha (achado da prova).** (a) corrigir aqui; (b) avisar no README e tratar à parte. **Escolhida: b.** Ele esbarra em mais de um ponto (abaixo) e mexe na proteção da auditoria, o que pede decisão própria. Issue: #1243.
 
 ## Construção
 

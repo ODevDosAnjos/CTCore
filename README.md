@@ -91,7 +91,7 @@ O seed cria 2 organizações (a principal com 3 unidades), 6 professores, cerca 
 3. Entre com as contas da tabela. O Coordenador configura as duas etapas no primeiro acesso (RN-ACE-17).
 4. Rodar de novo é seguro: recria sempre do zero.
 
-**Hoje este caminho falha** (conferido na #1201): a auditoria recusa ser esvaziada, a transação é desfeita e nada muda no banco. Use a homologação automática.
+**Hoje este caminho falha** (issue 1243): a auditoria recusa ser esvaziada, a transação é desfeita e nada muda no banco. Use a homologação automática.
 
 **Aulas na Agenda (RN-AGE-01).** O seed cria turmas, mas nenhuma aula: as aulas nascem pela tarefa diária do back-end, que roda às 03:00 UTC e mantém 8 semanas à frente, e também na hora quando uma turma é criada ou tem os horários alterados pela tela (só as aulas dessa turma). O back-end faz a rodada do dia ao subir, e o seed a libera de novo: para ver a Agenda com aulas logo depois do seed, reinicie o back-end. A Agenda mostra as 8 semanas a partir de hoje. Dia sem aula do seed (daqui a 10 dias) cancela as aulas do dia quando elas são geradas.
 
