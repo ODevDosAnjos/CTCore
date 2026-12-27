@@ -94,6 +94,7 @@ export const casos: Caso[] = [
   { nome: "inicio-administrador", rota: "/", perfil: admin }, // issue 123 (RF-INI-02)
   { nome: "plataforma-inicio", rota: "/plataforma", perfil: "plataforma@exemplo.com" }, // issue 135 (RF-PNL-01): a equipe da plataforma entra com as duas etapas e cai no painel
   { nome: "plataforma-organizacoes", rota: "/plataforma/organizacoes", perfil: "plataforma@exemplo.com" }, // issue 136 (RF-PNL-02): lista de organizações da plataforma
+  { nome: "plataforma-recuperar-acesso", rota: "/plataforma/organizacoes", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Recuperar Acesso" }, { preencher: ["E-mail da Conta *", "duas@exemplo.com"] }, { clicar: "Buscar" }] }, // issue 1176 (RF-PNL-14): conta achada, com motivo, documento e o que acontece
   { nome: "plataforma-organizacao", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", fullPage: true }, // issue 137 (RF-PNL-03): ficha da organização (Team Rocha: CNPJ, cupom, convite pendente, faturas)
   { nome: "plataforma-organizacao-acoes", rota: "/plataforma/organizacoes/00000000-0000-0000-0000-0000000e0001", perfil: "plataforma@exemplo.com", passos: [{ clicar: "Suspender" }] }, // issue 138 (RF-PNL-04): janela de suspensão aberta na ficha
   { nome: "plataforma-sugestoes", rota: "/plataforma/sugestoes", perfil: "plataforma@exemplo.com" }, // issue 800 (RF-PNL-13): sugestões das gestões com a situação em seletor

@@ -72,3 +72,31 @@ test("@critical plataforma: a equipe entra, abre o Início na moldura própria e
   await expect(page.getByRole("heading", { name: "Página Não Encontrada" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu Principal" }).first()).toBeVisible();
 });
+
+// RF-PNL-14 (issue 1176, RNF-56): o Dono recupera o acesso de uma conta dentro da moldura, também a 360 px.
+test("plataforma: o Dono desliga as duas etapas de quem perdeu o celular e os códigos", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("plataforma@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByLabel("Código").fill("123456");
+  await page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Organizações" }).click();
+  await expect(page.getByRole("heading", { name: "Plataforma › Organizações", level: 1 })).toBeVisible();
+  await expect(page.locator("header").first()).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole("button", { name: "Recuperar Acesso de uma Conta" }).click();
+  const dialog = page.getByRole("dialog", { name: "Recuperar Acesso de uma Conta" });
+  await dialog.getByLabel("E-mail da Conta").fill("duas@exemplo.com");
+  await dialog.getByRole("button", { name: "Buscar" }).click();
+  await expect(dialog.getByText("Coordenador · Academia Alfa")).toBeVisible();
+  await dialog.getByLabel("Motivo").selectOption("DEVICE_LOST");
+  await dialog.getByLabel("Documento Conferido").selectOption("CNH");
+  expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBeLessThanOrEqual(0);
+  await dialog.getByRole("button", { name: "Continuar" }).click();
+  const confirm = page.getByRole("dialog", { name: "Confirme que É Você" });
+  await confirm.getByLabel("Senha").fill("segredo123");
+  await confirm.getByLabel("Código do App ou de Reserva").fill("123456");
+  await confirm.getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByText("Duas etapas desligadas. Ana Lima recebeu um e-mail para criar a senha nova.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

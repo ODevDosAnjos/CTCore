@@ -14,6 +14,7 @@ import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
 import { platformPrices, resetPlatformPrices } from "./platformPrices";
 import { platformDocuments, platformTerms, publicDocument, resetPlatformDocuments } from "./platformDocuments";
 import { trialPage, trialRequest } from "./trial";
+import { platformAccounts, resetPlatformAccounts } from "./platformAccounts";
 import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
@@ -290,6 +291,7 @@ export const resetMockSession = () => {
   resetPlatformPrices();
   resetPlatformDocuments();
   resetPlatformTeam();
+  resetPlatformAccounts();
   resetPlatformCatalog();
   resetSuggestions();
   resetImports();
@@ -3757,6 +3759,18 @@ export const routes: Route[] = [
       const role = loggedIn ? (current as { platform?: { role: string } | null }).platform?.role : undefined;
       const body = method === "get" ? {} : ((await request.json().catch(() => ({}))) as Record<string, unknown>);
       const r = platformTeam(role, method.toUpperCase(), params.id ? String(params.id) : null, body);
+      return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
+    },
+  })),
+  // RF-PNL-14: recuperar o acesso de uma conta (só o Dono; as regras estão em platformAccounts.ts).
+  ...(["/platform/accounts/lookup", "/platform/accounts/{id}/two-factor/reset"] as const).map((path) => ({
+    method: "post" as const,
+    path,
+    resolver: async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = (current as { platform?: { role: string } | null }).platform?.role;
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const r = platformAccounts(role, params.id ? String(params.id) : null, body, request.headers.get("X-Reauth-Token"));
       return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
     },
   })),

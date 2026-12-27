@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
@@ -141,6 +141,28 @@ describe("login com duas etapas (CA21)", () => {
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
     await screen.findByRole("alert");
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("sem o celular e sem os códigos (#1176, RN-ACE-18)", () => {
+  it.each(["/entrar", "/redefinir-senha/duas-etapas", "/convite/duas-etapas"])("CA14: %s diz para escrever ao suporte, no código do app e no de reserva", async (path) => {
+    const user = userEvent.setup();
+    open(path);
+    if (path === "/entrar") await toSecondStep(user);
+    else if (path.startsWith("/redefinir")) {
+      await user.type(await screen.findByLabelText("Nova Senha"), "Senhaforte1");
+      await user.type(screen.getByLabelText("Repita a Nova Senha"), "Senhaforte1");
+      await user.click(screen.getByRole("button", { name: "Criar Senha e Entrar" }));
+    } else {
+      await user.type(await screen.findByLabelText("Sua Senha Atual"), "segredo123");
+      await user.click(screen.getByRole("button", { name: "Aceitar e Entrar" }));
+    }
+    await screen.findByLabelText("Código");
+    const help = () => screen.getByText(/Sem o celular e sem os códigos de reserva\?/);
+    expect(help()).toHaveTextContent("O suporte confirma a sua identidade antes de desligar as duas etapas.");
+    expect(within(help()).getByRole("link", { name: "suporte@ctcore.com.br" })).toHaveAttribute("href", "mailto:suporte@ctcore.com.br");
+    await user.click(screen.getByRole("button", { name: "Usar um Código de Reserva" }));
+    expect(within(help()).getByRole("link", { name: "suporte@ctcore.com.br" })).toBeInTheDocument();
   });
 });
 

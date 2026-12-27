@@ -10,7 +10,7 @@ Entrega 1 · Fase 17 · Depende de: 16 · Código: PNL, SUP
 
 | Papel | Pode |
 | --- | --- |
-| Dono | Tudo: preços, cupons, descontos, catálogo, modelos, recursos por organização, cortesia, suspender, reativar, cancelar organização, reembolso, ocultar unidade do diretório, gerir a equipe |
+| Dono | Tudo: preços, cupons, descontos, catálogo, modelos, recursos por organização, cortesia, suspender, reativar, cancelar organização, reembolso, ocultar unidade do diretório, gerir a equipe, recuperar o acesso de uma conta |
 | Suporte | Ver organizações, indicadores e chamados; consultar uma organização; alterar dados só com liberação do Coordenador; transferir coordenação mediante comprovação |
 
 Duas etapas obrigatória para os dois.
@@ -22,7 +22,7 @@ Duas etapas obrigatória para os dois.
 
 ## Regras
 
-- **RN-PNL-01.** Listas e indicadores mostram só números e dados da organização. Dados pessoais de alunos aparecem apenas dentro do acesso de suporte.
+- **RN-PNL-01.** Listas e indicadores mostram só números e dados da organização. Dados pessoais de alunos aparecem apenas dentro do acesso de suporte. Exceção: a busca da RF-PNL-14 mostra o nome da conta e, por vínculo, a academia e o perfil, só para o e-mail exato informado.
 - **RN-PNL-02.** Acesso de suporte: consultar uma organização não precisa de liberação; a tela mostra a faixa "Modo suporte" e tudo vai para a auditoria que o Coordenador vê.
 - **RN-PNL-03.** Alterar algo dentro de uma organização exige que o Coordenador libere o acesso de suporte em Configurações › Dados e segurança › Acesso do suporte (vale 24 horas) e um motivo por ação. Sem liberação, o suporte só consulta.
 - **RN-PNL-04.** Selo "Em risco", com o motivo, quando: a gestão está sem acesso há 14 dias, a fatura está em atraso, o Mercado Pago está desconectado há 7 dias, ou os alunos ativos caíram 20% em 2 ciclos.
@@ -55,6 +55,7 @@ Duas etapas obrigatória para os dois.
 - **RF-PNL-11.** Equipe da plataforma: convidar e desativar (Dono). Só o Dono vê a lista, com os membros ativos: nome, e-mail, papel, duas etapas (ativa ou pendente) e último acesso; desativados saem da lista e a história fica na auditoria. O convite leva nome, e-mail e papel (Dono ou Suporte): a pessoa passa a fazer parte da equipe na hora e recebe um e-mail. Conta nova define a senha pelo link, válido por 7 dias e de uso único (vencido, serve "Esqueci minha senha"); conta que já tem senha entra com ela. Em todos os casos as duas etapas são exigidas antes de qualquer tela do painel (RN-ACE-17). Não entra conta desativada, com vínculo ativo ou pendente com organização (RN-PNL-10), nem quem já é membro ativo; quem foi desativado pode ser convidado de novo, com o papel escolhido, e trocar o papel é desativar e convidar. Desativar tira o acesso na hora (encerra as sessões e cancela os links de senha abertos); ninguém desativa a si mesmo, então sempre sobra um Dono ativo. Convidar e desativar vão para a auditoria. (Issue 145.)
 - **RF-PNL-12.** Cupons (Dono): criar, editar e desativar cupom com código (letras e números, único, sem diferença entre maiúsculas e minúsculas), tipo (percentual ou valor fixo em reais), valor, número de ciclos ou sem prazo, validade (data de fim) e limite de usos (opcional). A lista mostra os usos e as organizações que usaram. Um cupom vale uma vez por organização e só no cadastro (`18`). Depois que um cadastro usou o cupom (mesmo pendente), código, tipo, valor e número de ciclos não mudam; a validade e o limite de usos continuam editáveis. Desativar não tem volta (não há reativação) e não tira o desconto de quem já informou o cupom. O limite de usos é conferido de novo no pagamento (RN-CAD-08). Criar, editar e desativar vai para a auditoria. (Issue 1011.)
 - **RF-PNL-13.** Sugestões (Dono e Suporte): lista de todas as sugestões enviadas pelas gestões (RF-AJU-06), da mais nova para a mais antiga, com a organização, a área, o texto e a data, filtro por situação e por área e paginação. A situação (Recebida, Em análise, Planejada, Feita, Não vai entrar) é trocada na própria linha, de qualquer uma para qualquer outra; a pessoa que sugeriu vê a nova situação na aba Sugestões de Novidades. O painel mostra a organização e nunca a pessoa que sugeriu (RN-PNL-01). Trocar a situação vai para a auditoria da plataforma (`suggestion.status_changed`, com a situação anterior e a nova, sem o texto); trocar para a mesma situação não grava nada. (Issue 800.)
+- **RF-PNL-14.** Recuperar o acesso de uma conta (só o Dono): acha a conta pelo e-mail exato e desliga as duas etapas dela (RN-ACE-18), com motivo da lista (RNF-47), tipo do documento conferido (RG, CNH ou passaporte) e nova confirmação de senha e código (RN-ACE-21). O número e a imagem do documento não são guardados. Não vale para a própria conta, para conta desativada nem para conta sem duas etapas; vale para outro membro da equipe. A busca e o desligamento vão para a auditoria da plataforma; cada academia com vínculo ativo vê na dela só que aconteceu. (Issue 1176.)
 
 ## Pronto quando
 
