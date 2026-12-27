@@ -14,6 +14,7 @@ import br.com.ctcore.student.PortalRequestJob;
 import br.com.ctcore.student.TermNoticeJob;
 import br.com.ctcore.subscription.SubscriptionDailyJob;
 import br.com.ctcore.storage.ImportFileRetentionJob;
+import br.com.ctcore.trial.TrialRetentionJob;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -57,7 +58,7 @@ public class DailyCatchUp {
             InvitePendingJob invites, MajorityNoticeJob majority, PortalRequestJob portal, PaymentReconciliation reconciliation,
             AuditRetentionJob auditRetention, ImportFileRetentionJob importFileRetention, SubscriptionDailyJob subscriptions, PayableGenerationJob payables,
             RetentionAccessJob retentionAccess, SignupDailyJob signups,
-            TermNoticeJob terms,
+            TermNoticeJob terms, TrialRetentionJob trials,
             LockProvider lockProvider, JdbcClient jdbc, Clock clock) {
         this(List.of(
                 new Task("lesson-generation", UTC, lessons::runOnce),
@@ -73,7 +74,8 @@ public class DailyCatchUp {
                 new Task("payable-monthly-generation", SAO_PAULO, payables::runOnce),
                 new Task("student-retention-access", UTC, retentionAccess::runOnce),
                 new Task("signup-daily", SAO_PAULO, signups::runOnce),
-                new Task("student-term-notice", UTC, terms::runOnce)),
+                new Task("student-term-notice", UTC, terms::runOnce),
+                new Task("trial-retention", UTC, trials::runOnce)),
                 lockProvider, jdbc, clock);
     }
 
