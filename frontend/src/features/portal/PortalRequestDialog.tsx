@@ -119,7 +119,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
             value={pick}
             onChange={setPick}
             required
-            options={mod.classes.map((c) => ({ id: c.id, name: t(`${k}CLASS_CHANGE.option`, { name: c.name, schedule: scheduleText(t, c.schedule), teacher: c.teacher ?? t("agenda.teacherPending") }) }))}
+            options={mod.classes.map((c) => ({ id: c.id, name: t(`${k}CLASS_CHANGE.option`, { name: c.name, schedule: scheduleText(t, c.schedule), teacher: c.teacher ?? t("agenda.teacherPending") }), disabled: !c.available, hint: c.available ? undefined : t(`${k}unavailable`) }))}
             error={e.targetClassId}
           />
         )}
@@ -139,7 +139,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
                 required
                 value={pick}
                 onChange={setPick}
-                options={mod.plans.map((p) => ({ value: p.id, label: p.name, aside: p.available ? formatCurrency(p.valueCents) : t("format.empty"), description: p.available ? undefined : t(`${k}PLAN_CHANGE.unavailable`), disabled: !p.available }))}
+                options={mod.plans.map((p) => ({ value: p.id, label: p.name, aside: p.available ? formatCurrency(p.valueCents) : t("format.empty"), description: p.available ? undefined : t(`${k}unavailable`), disabled: !p.available }))}
               />
               {e.targetPlanId && <p className="text-sm text-danger-foreground">{e.targetPlanId}</p>}
             </div>

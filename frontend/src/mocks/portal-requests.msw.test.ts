@@ -75,8 +75,10 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     expect(options.offers).toEqual([expect.objectContaining({ unitId: CENTRO, modalityId: BOXE })]);
     // #500: a turma traz dias, horário e professor; o plano diz se cabe no aluno (contrato)
     const choice = options.modalities[0].classes[1]; // a turma nova (a [0] é a Judô Infantil)
-    expect(Object.keys(choice).sort()).toEqual(required("PortalRequestClassChoice"));
-    expect(choice).toMatchObject({ schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], teacher: expect.any(String) });
+    expect(Object.keys(choice).sort()).toEqual([...required("PortalRequestClassChoice"), "unavailableReason"].sort());
+    expect(choice).toMatchObject({ schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], teacher: expect.any(String), available: true, unavailableReason: null });
+    // #1181: o adulto não cabe na Judô Infantil (RN-MAT-23)
+    expect(options.modalities[0].classes[0]).toMatchObject({ id: JUDO_CLASS, available: false, unavailableReason: "AGE" });
     expect(openapi.components.schemas.PortalRequestClassChoice.properties.teacher).toMatchObject({ type: "string", nullable: true }); // RN-PRO-05 (#1185)
     expect(Object.keys(options.modalities[0].plans[0]).sort()).toEqual([...required("PortalRequestPlanChoice"), "unavailableReason"].sort());
     expect(options.modalities[0].plans[0]).toMatchObject({ available: true, unavailableReason: null });
@@ -155,6 +157,32 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
 
     expect((await send("POST", `/students/${ADULT}/modalities/${row}/end`, { reason: "FINANCIAL" })).status).toBe(200);
     expect((await (await send("GET", `/portal-requests/${closure.id}`)).json()).status).toBe("CLOSED");
+  });
+
+  it("#1181: turma e plano fora da faixa etária são recusados com 400 no campo; encerrar fecha os outros pedidos da modalidade", async () => {
+    const { row, klass, plan } = await setup();
+    await login("ana@exemplo.com");
+    const kids = (await (await send("GET", "/plans/options")).json()).ageRanges.find((r: { name: string }) => r.name === "Infantil");
+    const kidsPlan = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: JUDO, ageRangeId: kids.id, valueCents: 12000, weeklyFrequency: null, validOtherUnits: false })).json();
+    await login("varios@exemplo.com", STUDENT_LINK);
+    const options = await (await send("GET", `/portal/students/${ADULT}/request-options`)).json();
+    expect(options.modalities[0].plans.find((p: { id: string }) => p.id === kidsPlan.id)).toMatchObject({ available: false, unavailableReason: "AGE" });
+    for (const [body, field] of [
+      [{ kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: JUDO_CLASS }, "targetClassId"],
+      [{ kind: "PLAN_CHANGE", modalityRowId: row, targetPlanId: kidsPlan.id }, "targetPlanId"],
+    ] as const) {
+      const refused = await send("POST", `/portal/students/${ADULT}/requests`, body);
+      expect(refused.status).toBe(400);
+      expect((await refused.json()).fields[0].field).toBe(field);
+    }
+    expect((await send("POST", `/portal/students/${ADULT}/requests`, { kind: "CLASS_CHANGE", modalityRowId: row, targetClassId: klass })).status).toBe(201);
+    expect((await send("POST", `/portal/students/${ADULT}/requests`, { kind: "PLAN_CHANGE", modalityRowId: row, targetPlanId: plan })).status).toBe(201);
+    expect((await send("POST", `/portal/students/${ADULT}/requests`, { kind: "NEW_MODALITY", targetUnitId: CENTRO, targetModalityId: BOXE })).status).toBe(201);
+
+    await login("ana@exemplo.com");
+    expect((await send("POST", `/students/${ADULT}/modalities/${row}/end`, { reason: "FINANCIAL" })).status).toBe(200);
+    const all = (await (await send("GET", "/portal-requests?status=ALL")).json()).items as { kind: string; status: string }[];
+    expect(Object.fromEntries(all.map((r) => [r.kind, r.status]))).toEqual({ CLASS_CHANGE: "CLOSED", PLAN_CHANGE: "CLOSED", NEW_MODALITY: "OPEN" });
   });
 
   it("a gestão lista os abertos com filtros, aprova, recusa e responde 409 ao decidir de novo", async () => {
