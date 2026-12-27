@@ -1,5 +1,6 @@
 package br.com.ctcore.api.error;
 
+import br.com.ctcore.api.DatesJson;
 import br.com.ctcore.identity.IdentityException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -34,7 +35,15 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiError> malformed(HttpServletRequest req) {
+    ResponseEntity<ApiError> malformed(HttpMessageNotReadableException e, HttpServletRequest req) {
+        if (e.getCause() instanceof DatesJson.DateOutOfRange date) {
+            StringBuilder field = new StringBuilder();
+            for (var step : date.getPath()) {
+                if (step.getFieldName() == null) field.append('[').append(step.getIndex()).append(']');
+                else field.append(field.isEmpty() ? "" : ".").append(step.getFieldName());
+            }
+            return build(ErrorCode.VALIDATION_ERROR, req, List.of(new ApiError.Field(field.toString(), "data fora do intervalo aceito (1900 a 2199)")));
+        }
         return build(ErrorCode.MALFORMED_REQUEST, req, List.of());
     }
 

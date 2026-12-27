@@ -8,7 +8,7 @@ info:
     Convenções
     - Caminhos em plural e kebab-case (`/class-groups`); JSON em camelCase; enums em UPPER_SNAKE_CASE; ids uuid.
     - Valores em dinheiro: inteiros em centavos, campo com sufixo `Cents` (`amountCents`).
-    - Instante: `date-time` ISO-8601 em UTC com `Z`. Data de calendário: `date` (AAAA-MM-DD). O fuso da unidade só vale na exibição.
+    - Instante: `date-time` ISO-8601 em UTC com `Z`. Data de calendário: `date` (AAAA-MM-DD). O fuso da unidade só vale na exibição. Data recebida fora de 01/01/1900 a 31/12/2199 é erro no campo.
     - Paginação: `page` (a partir de 1, padrão 1) e `size` (25, 50 ou 100, padrão 25). Valor inválido responde 400 VALIDATION_ERROR, sem ajuste silencioso. A lista responde com o envelope `Page`; cada rota declara `items` por composição (allOf com `Page`).
     - Ordenação: `sort=campo,asc|desc`; cada rota declara a lista de campos permitidos e a ordem estável padrão.
     - Erros: todo erro usa o schema `Error`.

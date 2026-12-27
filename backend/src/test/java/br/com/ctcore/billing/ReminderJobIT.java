@@ -188,4 +188,22 @@ class ReminderJobIT extends ReminderBase {
         assertThat(history(good)).hasSize(1);
         assertThat(logs.list).anyMatch(e -> e.getFormattedMessage().contains("IllegalStateException")).noneMatch(e -> e.getFormattedMessage().contains("rem-erro"));
     }
+
+    @Test
+    @DisplayName("#1196 CA13: data que o banco não sabe calcular numa organização vai ao log só com a classe e não para os lembretes das outras")
+    void searchErrorIsolated() {
+        var broken = tenant();
+        var fine = tenant();
+        charge(broken, adult(broken, "rem-infinita@example.com"), "infinity", "OPEN");
+        UUID good = charge(fine, adult(fine, "rem-vizinha@example.com"), "2026-10-08", "OPEN");
+        var logs = captureLogs();
+        try {
+            assertThat(job().runOnce()).isEqualTo(1);
+        } finally {
+            release(logs);
+        }
+        assertThat(history(good)).hasSize(1);
+        assertThat(logs.list).filteredOn(e -> e.getFormattedMessage().contains(broken.orgId().toString())).singleElement()
+                .satisfies(e -> assertThat(e.getFormattedMessage()).startsWith("charge reminders failed").doesNotContain("infinit", "@"));
+    }
 }

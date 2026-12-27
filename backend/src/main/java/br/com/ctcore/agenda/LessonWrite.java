@@ -2,6 +2,7 @@ package br.com.ctcore.agenda;
 
 import br.com.ctcore.agenda.Agenda.Loaded;
 import br.com.ctcore.agenda.Agenda.Status;
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
@@ -85,7 +86,7 @@ public class LessonWrite {
     private static LocalDate date(String raw) {
         try {
             if (raw == null || raw.isBlank()) throw new ApiValidationException("date", "obrigatório");
-            return LocalDate.parse(raw);
+            return Dates.parse(raw);
         } catch (DateTimeParseException e) {
             throw new ApiValidationException("date", "data inválida, use yyyy-MM-dd");
         }

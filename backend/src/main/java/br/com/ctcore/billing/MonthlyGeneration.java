@@ -1,5 +1,6 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -239,7 +240,7 @@ public class MonthlyGeneration {
         LocalDate wanted = null;
         if (in.referenceMonth() != null) {
             try {
-                wanted = LocalDate.parse(in.referenceMonth()).withDayOfMonth(1);
+                wanted = Dates.parse(in.referenceMonth()).withDayOfMonth(1);
             } catch (java.time.format.DateTimeParseException e) {
                 throw new ApiValidationException("referenceMonth", "data inválida");
             }
