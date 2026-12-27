@@ -186,6 +186,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
 
   async function submit() {
     setErrors({});
+    setFailure(null);
     if (form.touchAll()) return;
     const input: ClassInput = {
       variation: variation || null,

@@ -169,6 +169,9 @@ describe("StudentEditPage (RF-ALU-04, CA14, CA15)", () => {
     fireEvent.change(within(dialog).getByLabelText(/^Data de nascimento/i), { target: { value: "1990-01-01" } });
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
     expect(within(dialog).getAllByText("Preencha este campo.")).toHaveLength(3);
+    // issue 1200 CA4: CPF e celular vazios marcam o próprio campo, e o CPF, o primeiro, recebe o foco.
+    expect(within(dialog).getByLabelText(/^CPF/)).toHaveFocus();
+    expect(within(dialog).getByLabelText(/^Celular/)).toHaveAttribute("aria-invalid", "true");
     expect(puts).toEqual([]);
     fireEvent.change(within(dialog).getByLabelText(/^Data de nascimento/i), { target: { value: "2014-05-02" } });
     const names = [within(dialog).getByLabelText(/^Nome completo/i), within(dialog).getByLabelText("Nome do Contato")];
@@ -197,7 +200,11 @@ describe("StudentEditPage (RF-ALU-04, CA14, CA15)", () => {
     await user.clear(within(dialog).getByLabelText(/^Nome completo/i));
     await user.type(within(dialog).getByLabelText(/^Nome completo/i), "Nome Digitado");
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    expect(await within(dialog).findByText("Este CPF já está cadastrado para Bia Lima.")).toBeInTheDocument();
+    // issue 1200 CA1: o texto sai no cartão e no próprio campo, que recebe o foco.
+    expect(await within(dialog).findAllByText("Este CPF já está cadastrado para Bia Lima.")).toHaveLength(2);
+    expect(within(dialog).getByLabelText(/^CPF/)).toHaveAttribute("aria-invalid", "true");
+    expect(within(dialog).getByLabelText(/^CPF/)).toHaveAccessibleDescription("Este CPF já está cadastrado para Bia Lima.");
+    expect(within(dialog).getByLabelText(/^CPF/)).toHaveFocus();
     expect(within(dialog).queryByRole("button", { name: "É Outra Pessoa, Salvar Mesmo Assim" })).toBeNull();
     expect(within(dialog).getByLabelText(/^Nome completo/i)).toHaveValue("Nome Digitado");
     await user.click(within(dialog).getByRole("button", { name: "Abrir Ficha" }));

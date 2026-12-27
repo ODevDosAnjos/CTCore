@@ -260,6 +260,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   }
 
   async function submit() {
+    setFailure(null);
     if (!saved) {
       setErrors({});
       if (form.touchAll()) return;
@@ -363,25 +364,20 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Text label={t(`${k}name`)} required value={name} onChange={setName} error={errors.name} autoComplete="off" />
                 <Text label={t(`${k}email`)} required type="email" value={email} onChange={setEmail} error={errors.email} help={t(identityLocked ? `${k}identityLocked` : inviteDropped ? `${k}inviteDropped` : `${k}emailHelp`)} readOnly={identityLocked} autoComplete="off" onBlur={() => form.touch("email")} />
-                <div>
-                  <PhoneField label={t(`${k}phone`)} required initial={phone} onChange={setPhone} autoComplete="off" />
-                  {errors.phone && <p className="text-xs text-danger-foreground">{errors.phone}</p>}
-                </div>
+                <PhoneField label={t(`${k}phone`)} required initial={phone} error={errors.phone} onChange={setPhone} autoComplete="off" />
               </div>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <div>
-                  <CpfField
-                    label={t(`${k}cpf`)}
-                    initial={cpf}
-                    onChange={(v) => {
-                      setCpf(v);
-                      if (v.length === 11) form.touch("cpf");
-                    }}
-                    autoComplete="off"
-                    readOnly={identityLocked}
-                  />
-                  {errors.cpf && <p className="text-xs text-danger-foreground">{errors.cpf}</p>}
-                </div>
+                <CpfField
+                  label={t(`${k}cpf`)}
+                  initial={cpf}
+                  error={errors.cpf}
+                  onChange={(v) => {
+                    setCpf(v);
+                    if (v.length === 11) form.touch("cpf");
+                  }}
+                  autoComplete="off"
+                  readOnly={identityLocked}
+                />
               </div>
               <OptionalBlock label={t("address.add")} defaultOpen={hasAddress}>
                 <fieldset className="flex flex-col gap-4">

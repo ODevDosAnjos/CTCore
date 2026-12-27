@@ -309,3 +309,21 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.getByText("1 selecionado")).toHaveCount(0);
   });
 }
+
+// Issue 1200 (CA1): o CPF de outro aluno marca o campo, leva o foco a ele e o erro fica à vista, no computador e no celular.
+for (const width of [1440, 390]) {
+  test(`CPF repetido ao editar o aluno fica à vista (${width} px)`, async ({ page }) => {
+    await loginAna(page);
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, `/alunos/${MENOR}/editar`);
+    const cpf = page.getByRole("textbox", { name: "CPF" });
+    await cpf.fill("529.982.247-25");
+    await page.getByRole("textbox", { name: "Nome do Contato" }).scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Salvar" }).click();
+    await expect(cpf).toHaveAttribute("aria-invalid", "true");
+    await expect(cpf).toBeFocused();
+    await expect(cpf).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("Este CPF já está cadastrado para Aluno Adulto Fictício.").first()).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Abrir Ficha" })).toBeAttached();
+  });
+}

@@ -143,6 +143,18 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     expect(within(dialog).getByLabelText("E-mail *")).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("issue 1200 CA2: sem unidade, o foco vai à primeira opção de Unidades", async () => {
+    const user = userEvent.setup();
+    setup();
+    const dialog = await openNew();
+    await fillNew(user, dialog);
+    await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
+    await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
+    expect(within(dialog).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
+    expect(within(within(dialog).getByRole("group", { name: "Unidades" })).getAllByRole("checkbox")[0]).toHaveFocus();
+    expect(sent).toEqual([]);
+  });
+
   it("falha geral mostra a mensagem do formulário", async () => {
     const user = userEvent.setup();
     setup();
