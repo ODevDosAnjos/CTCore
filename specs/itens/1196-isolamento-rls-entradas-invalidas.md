@@ -299,3 +299,5 @@ Diferenças para o plano:
 - CA9: `admin_seat_log` tem RLS ativa, mas não forçada, desde a #127: quem grava é um gatilho do dono, e o papel da aplicação só lê, pela política. O teste a cita à parte, em vez de mudar a tabela.
 - O CA17 e a varredura do prefixo ficaram numa classe nova (`PublicRoutesIT`), em vez de `PublicReceiptIT` e `SignupIT`.
 - O CA12 é provado por rota no nascimento; para graduação antiga, só pelo `DatesTest`, porque a leitura da data é a mesma.
+
+Rodada final, com a #1186 e a #1190 trazidas da branch do épico: 18 testes rápidos e 552 de banco, nenhuma falha. No `ReminderJob` ficaram as duas mudanças: a lista de organizações em serviço (#1190) e a falha isolada por organização (CA13).
