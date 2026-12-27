@@ -279,6 +279,17 @@ class StudentController {
         return noStore(guardians.copyStudentInviteLink(who, id, request.getRemoteAddr()));
     }
 
+    /** RN-ACE-29: 200 também quando não convida; {@code inviteStatus} diz por quê, como na matrícula. */
+    @PostMapping("/{id}/portal-invite")
+    StudentGuardians.InviteResult inviteStudent(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        return guardians.inviteStudent(who, id, request.getRemoteAddr());
+    }
+
+    @PostMapping("/{id}/portal-access/remove")
+    Students.Detail removeStudentAccess(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        return guardians.removeStudentAccess(who, id, request.getRemoteAddr());
+    }
+
     private static ResponseEntity<StudentGuardians.InviteLink> noStore(StudentGuardians.InviteLink body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }

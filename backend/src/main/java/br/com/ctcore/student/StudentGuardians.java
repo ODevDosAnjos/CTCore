@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -32,6 +34,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class StudentGuardians {
+    private static final Logger LOG = LoggerFactory.getLogger(StudentGuardians.class);
+
     /** Corpo de um responsável; {@code financial} e {@code reason} só valem em ligar e trocar. */
     public record Input(String name, String cpf, String email, String phone, Boolean financial, String reason, String reasonText) {}
 
@@ -309,6 +313,40 @@ public class StudentGuardians {
         });
         var issued = invites.copyStudentLink(inviter(who), who.organizationId(), accountId);
         return linkResponse(who, studentId, null, issued, ip);
+    }
+
+    /** RN-ACE-29: o resultado do convite do aluno adulto pela ficha, com as mesmas palavras da matrícula ({@link StudentAccess.Invite}, mais FAILED). */
+    public record InviteResult(String inviteStatus) {}
+
+    /** RN-ACE-29: convida o aluno adulto sem acesso para o e-mail atual. Menor, acesso pendente, ativo ou encerrado pelo prazo: 409. */
+    public InviteResult inviteStudent(AccountPrincipal who, UUID studentId, String ip) {
+        students.requireAccess(who);
+        String[] to = new String[1];
+        StudentAccess.Invite invite = transactions.execute(() -> {
+            Students.Detail d = lock(who, studentId);
+            String status = access.of(who.organizationId(), studentId).map(StudentAccess.Linked::status).orElse("NONE");
+            if (d.minor() || !(status.equals("NONE") || status.equals("ENDED"))) throw new ApiStatusException(ErrorCode.CONFLICT);
+            to[0] = d.email();
+            if (d.email() != null && !d.email().isBlank()) access.accountOf(d.email()).ifPresent(a -> access.requireInviteQuota(who.organizationId(), a));
+            return access.invite(who, d, ip);
+        });
+        if (invite.code() == null) return new InviteResult(invite.status());
+        try {
+            invites.sendInvite(who.organizationId(), to[0], invite.code());
+            return new InviteResult(invite.status());
+        } catch (RuntimeException e) { // o convite já está gravado; a falha fica no log (sem e-mail nem código)
+            LOG.warn("Student invite e-mail was not sent from the record: {}", e.getClass().getSimpleName());
+            return new InviteResult("FAILED");
+        }
+    }
+
+    /** RN-ACE-29: tira o acesso do aluno adulto, pendente ou ativo; vale na hora, também para a sessão aberta. */
+    public Students.Detail removeStudentAccess(AccountPrincipal who, UUID studentId, String ip) {
+        students.requireAccess(who);
+        return transactions.execute(() -> {
+            access.remove(who, lock(who, studentId), ip);
+            return students.detail(who, studentId);
+        });
     }
 
     private UUID guardianAccount(AccountPrincipal who, UUID studentId, UUID guardianId) {

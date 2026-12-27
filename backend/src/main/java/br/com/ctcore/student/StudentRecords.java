@@ -146,10 +146,10 @@ public class StudentRecords {
                 .param("org", org).param("id", id).query((rs, n) -> new PendingGuardian(rs.getString(1), rs.getString(2))).optional().orElse(null);
     }
 
-    /** RN-ACE-26, RN-ACE-28: situação do acesso próprio do aluno adulto, pela conta ligada ao cadastro; nulo sem acesso pendente ou ativo. */
+    /** RN-ACE-26, RN-ACE-28: situação do acesso próprio do aluno adulto, pela conta ligada ao cadastro; nulo sem acesso. {@code EXPIRED}: encerrado pelo prazo do ex-aluno. */
     private String portalAccess(UUID org, Students.Detail d) {
         if (d.minor()) return null;
-        return access.of(org, d.id()).map(StudentAccess.Linked::status).filter(s -> s.equals("PENDING") || s.equals("ACTIVE")).orElse(null);
+        return access.of(org, d.id()).map(StudentAccess.Linked::status).filter(s -> !s.equals("NONE") && !s.equals("ENDED")).orElse(null);
     }
 
     /** Eventos internos (rascunho da matrícula e limpeza de arquivos pelo sistema): ficam na auditoria e não aparecem no histórico da ficha. */

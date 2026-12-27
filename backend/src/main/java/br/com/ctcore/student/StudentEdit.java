@@ -102,17 +102,18 @@ public class StudentEdit {
         if (!Objects.equals(tuple(old.emergencyName(), old.emergencyRelationship(), old.emergencyPhone()),
                 tuple(c.emergencyName(), c.emergencyRelationship(), c.emergencyPhone()))) after.put("emergencyContact", "alterado");
         if (after.isEmpty()) return old;
+        boolean emailChanged = !Objects.equals(login(old.email()), login(c.email()));
         jdbc.sql("update student set name = :name, name_key = :key, birth_date = :birth, cpf = :cpf, email = :email, phone = :phone, postal_code = :postal, "
                 + "street = :street, number = :number, complement = :complement, district = :district, city = :city, state = :state, gender = :gender, "
-                + "referral = :referral, emergency_name = :eName, emergency_relationship = :eRel, emergency_phone = :ePhone "
-                + "where organization_id = :org and id = :id")
+                + "referral = :referral, emergency_name = :eName, emergency_relationship = :eRel, emergency_phone = :ePhone, "
+                + "email_problem_at = case when :emailChanged then null else email_problem_at end where organization_id = :org and id = :id")
                 .param("name", c.name()).param("key", Modalities.normalize(c.name())).param("birth", c.birthDate()).param("cpf", c.cpf())
                 .param("email", c.email()).param("phone", c.phone()).param("postal", c.postalCode()).param("street", c.street())
                 .param("number", c.number()).param("complement", c.complement()).param("district", c.district()).param("city", c.city())
                 .param("state", c.state()).param("gender", c.gender()).param("referral", c.referral()).param("eName", c.emergencyName())
-                .param("eRel", c.emergencyRelationship()).param("ePhone", c.emergencyPhone()).param("org", who.organizationId()).param("id", id).update();
-        if (!c.adult() || !Objects.equals(login(old.email()), login(c.email()))) { // RN-ACE-28: o convite ainda não aceito era do e-mail anterior
-            access.dropPending(who.organizationId(), id).ifPresent(account -> {
+                .param("eRel", c.emergencyRelationship()).param("ePhone", c.emergencyPhone()).param("emailChanged", emailChanged).param("org", who.organizationId()).param("id", id).update();
+        if (!c.adult() || emailChanged) { // RN-ACE-28: o convite ainda não aceito era do e-mail anterior
+            access.dropPending(who, id).ifPresent(account -> {
                 before.put("accountId", account.toString());
                 after.put("accountId", null);
             });
