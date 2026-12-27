@@ -87,9 +87,9 @@ public class GlobalSearch {
             p.put("org", who.organizationId());
             p.put("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
             p.put("name", like(term));
-            String digits = term.replaceAll("\\D", "");
-            p.put("cpf", digits.isEmpty() ? "-" : digits + "%");
-            p.put("phone", digits.isEmpty() ? "-" : like(digits));
+            String digits = Students.contactDigits(q);
+            p.put("cpf", digits == null ? "-" : digits + "%");
+            p.put("phone", digits == null ? "-" : like(digits));
             if (admin) p.put("reach", reach);
             if (unitId != null) p.put("unit", unitId);
 
