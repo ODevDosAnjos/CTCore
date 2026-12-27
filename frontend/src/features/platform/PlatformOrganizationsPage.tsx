@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 import type { TFunction } from "i18next";
@@ -5,9 +6,12 @@ import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
 import { RowCard } from "@/components/query/RowCard";
 import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { useSession } from "@/features/auth/SessionProvider";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { hrefOf } from "@/routes";
+import { PlatformAccountRecoveryDialog } from "./PlatformAccountRecoveryDialog";
 import { fetchPlatformOrganizations, type PlatformOrganizationRow } from "./usePlatformOrganizations";
 
 const QUICK = ["OVERDUE", "COURTESY", "NO_ACCESS", "INCOMPLETE", "AT_RISK"] as const;
@@ -100,11 +104,26 @@ const card = (t: TFunction, search: string) => (r: PlatformOrganizationRow) => (
 export function PlatformOrganizationsPage() {
   const { t } = useTranslation();
   const { search } = useLocation();
+  const { state } = useSession();
+  // RF-PNL-14: só o Dono recupera o acesso de uma conta (o servidor é a barreira).
+  const owner = state.status === "ready" && state.session.platform?.role === "OWNER";
+  const [recovering, setRecovering] = useState(false);
   return (
     <div className="flex flex-col gap-4">
       <ListPage
         cacheKey="platform-organizations"
-        header={() => <PageHeader title={t("platform.organizations.title")} />}
+        header={() => (
+          <PageHeader
+            title={t("platform.organizations.title")}
+            actions={
+              owner && (
+                <Button variant="secondary" onClick={() => setRecovering(true)}>
+                  {t("platform.recovery.open")}
+                </Button>
+              )
+            }
+          />
+        )}
         searchPlaceholder={t("platform.organizations.search")}
         cards={card(t, search)}
         columns={columns(t, search)}
@@ -120,6 +139,7 @@ export function PlatformOrganizationsPage() {
           onClear: () => set("filter", ""),
         })}
       />
+      {recovering && <PlatformAccountRecoveryDialog onClose={() => setRecovering(false)} />}
     </div>
   );
 }
