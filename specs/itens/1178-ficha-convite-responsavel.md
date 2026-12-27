@@ -287,9 +287,10 @@ Não executado; roda no PR final:
 - os dois casos de banco e o de tela acima, depois da correção;
 - `e2e/ficha.spec.ts`, inclusive o caso novo (360 px e axe da ficha e da janela);
 - o teste visual;
+- o teste de fumaça (`npm run fumaca`), que agora lê a rota nova;
 - qualquer teste depois de trazer a branch do épico para esta.
 
-Depois da mescla da branch do épico (com a #1171, a #1179, a #1180, a #1182 e a #1184), só foram conferidos a compilação do servidor e dos testes, o lint, os tipos, a numeração e o gitleaks. No `InviteService.accept` da #1171 a ordem continua convite e depois vínculo, de que dependem o CA3 e a troca de e-mail do responsável; as duas etapas entram depois do aceite. A #1194 ainda não tinha entrado: quem vier depois inclui as cinco rotas novas no que ela exigir.
+Depois da mescla da branch do épico (com a #1171, a #1179, a #1180, a #1182, a #1184 e a #1194), só foram conferidos a compilação do servidor e dos testes, o lint, os tipos, a numeração e o gitleaks. No `InviteService.accept` da #1171 a ordem continua convite e depois vínculo, de que dependem o CA3 e a troca de e-mail do responsável; as duas etapas entram depois do aceite. Para a #1194, `fumaca/contrato.fumaca.ts` ganhou o `GET …/data`, com os responsáveis que o seed já tem. O `npm run contrato:mock` não foi rodado, porque ele executa o Vitest e a tabela só guarda parâmetros de consulta: nenhuma rota nova tem.
 
 ### A gerar no PR final
 

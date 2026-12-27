@@ -5153,6 +5153,9 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Aluno anonimizado (STUDENT_ANONYMIZED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     put:
       summary: Corrige os dados do responsável, para todos os alunos dele (RN-RSP-08). Coordenador e Administrador.
       description: |
