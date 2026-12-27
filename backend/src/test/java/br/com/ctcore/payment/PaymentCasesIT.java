@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doReturn;
 
+import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.billing.ReminderJob;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -196,6 +197,7 @@ class PaymentCasesIT extends PaymentOnlineBase {
         var a = start(t, "PIX", c);
         // Vencida há 10 dias (dia do lembrete) e, com o prazo de bloqueio em 15, no dia do aviso de bloqueio.
         adminJdbc().update("update organization_settings set deactivation_days = 15 where organization_id = ?", t.orgId());
+        BillingFixtures.monthly(adminJdbc(), c); // parcela de mensalidade: a de avulsa não tem aviso de bloqueio (#1186)
         adminJdbc().update("update charge set due_on = date '2026-11-28', tolerance_days = 0, notified_at = now(), type = 'INSTALLMENT', status = 'CANCELED' where id = ?", c);
         sim().approve(a.providerId());
         apply(t, a);

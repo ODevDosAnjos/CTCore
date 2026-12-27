@@ -7,6 +7,7 @@ import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.ScopedAudit;
 import br.com.ctcore.isolation.OrganizationContext;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.subscription.OrganizationsInService;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -41,13 +42,15 @@ public class OverdueBlockJob {
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
+    private final OrganizationsInService organizations;
     private final AuditService audit;
     private final SituationNotice notice;
     private final Clock clock;
 
-    public OverdueBlockJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, AuditService audit, SituationNotice notice, Clock clock) {
+    public OverdueBlockJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, AuditService audit, SituationNotice notice, Clock clock) {
         this.transactions = transactions;
         this.jdbc = jdbc;
+        this.organizations = organizations;
         this.audit = audit;
         this.notice = notice;
         this.clock = clock;
@@ -62,7 +65,7 @@ public class OverdueBlockJob {
     /** Devolve quantas modalidades foram bloqueadas; uma organização com falha não impede as demais. */
     public int runOnce() {
         int total = 0;
-        for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
+        for (UUID org : organizations.ids()) {
             try (var ignored = OrganizationContext.open(ScopedAudit.system(org))) {
                 OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
                 List<UUID> students = transactions.execute(() -> jdbc.sql("select distinct m.student_id from enrollment_modality m where m.organization_id = :org "
