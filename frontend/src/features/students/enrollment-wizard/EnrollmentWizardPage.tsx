@@ -32,7 +32,8 @@ const STUDENT_FIELDS = new Set(["name", "birthDate", "cpf", "email", "phone", "p
 const emptyUnit = (): UnitDraft => ({ feeExempt: false, feeExemptReason: EMPTY_REASON });
 
 // RNF-52: o assistente embutido numa janela (Pedidos > Aprovar nova modalidade): aluno, unidade e modalidade vêm das props, não do endereço, e sair devolve o controle a quem abriu.
-export type EmbeddedWizard = { studentId: string; unitId: string; modalityId: string; onExit: (result?: EnrollmentConcluded) => void; requestId?: string; onStale?: () => void };
+// RN-ALU-06: o nome vem do pedido, porque a ficha de quem treina em outra unidade não abre antes da matrícula.
+export type EmbeddedWizard = { studentId: string; studentName: string; unitId: string; modalityId: string; onExit: (result?: EnrollmentConcluded) => void; requestId?: string; onStale?: () => void };
 
 function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard }) {
   const { t } = useTranslation();
@@ -40,7 +41,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   const k = "enrollmentWizard.";
   const [params] = useSearchParams();
   const presetId = embedded?.studentId ?? params.get("aluno");
-  const preset = useResource<{ id: string; name: string; photoUrl: string | null }>(presetId ? `/students/${presetId}/record` : null);
+  const preset = useResource<{ id: string; name: string; photoUrl: string | null }>(presetId && !embedded ? `/students/${presetId}/record` : null);
   const [chosen, setChosen] = useState<WizardStudent>();
   const [draft, setDraft] = useState(emptyStudentDraft);
   const [cleared, setCleared] = useState(""); // CPF sem aluno nem matrícula em andamento (ou com a escolha feita): o rascunho pode ser gravado
@@ -61,10 +62,11 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   const [result, setResult] = useState<EnrollmentConcluded>();
   const [payNow, setPayNow] = useState(false); // D9: só a intenção; o pagamento acontece na etapa 5
   const concluding = useRef(false); // duplo clique não conclui duas vezes (R12)
-  const student: WizardStudent | undefined = chosen ?? (preset.data ? { id: preset.data.id, name: preset.data.name, photoUrl: preset.data.photoUrl, enrollmentStatus: "NONE" } : undefined);
+  const known = embedded ? { id: embedded.studentId, name: embedded.studentName, photoUrl: null } : preset.data;
+  const student: WizardStudent | undefined = chosen ?? (known ? { id: known.id, name: known.name, photoUrl: known.photoUrl, enrollmentStatus: "NONE" } : undefined);
   const enrollment = useEnrollment(student?.id ?? "", Boolean(student));
   const reachable = useResource<{ units: { id: string; name: string }[] }>("/units/reachable");
-  // Ficha do aluno que já existe: CPF do rascunho, idade e os dados do Resumo; quem não a lê (403) só perde isso.
+  // Ficha do aluno que já existe: CPF do rascunho, idade e os dados do Resumo; quem não a lê (403, ou 404 do aluno de outra unidade) só perde isso.
   const detail = useResource<StudentDetail>(student ? `/students/${student.id}` : null);
   const cpf = student ? detail.data?.cpf || draft.cpf || undefined : draft.cpf || undefined;
   // RN-MAT-24: só há o que retomar sem modalidade em aberto; quem já a tem e ganha modalidade nova não guarda rascunho (o servidor recusa com 409).
@@ -97,7 +99,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
     }
   }
 
-  const presetReady = Boolean(presetId && preset.data && !chosen && detail.status !== "idle" && detail.status !== "loading");
+  const presetReady = Boolean(presetId && known && !chosen && detail.status !== "idle" && detail.status !== "loading");
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga do rascunho do aluno vindo da ficha (?aluno=)
     if (presetReady && !loaded && !resuming) void resume(detail.data?.cpf ?? undefined);
@@ -152,12 +154,13 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   if (presetId && !chosen) {
     if (preset.status === "forbidden") return <ForbiddenState />;
     if (preset.status === "error" || preset.status === "notFound") return <ErrorState onRetry={preset.reload} />;
-    if (preset.status === "loading" || preset.status === "idle" || !loaded) return <LoadingState />;
+    if (!known || !loaded) return <LoadingState />;
   }
   if (step > 0) {
     if ((student && (enrollment.status === "loading" || enrollment.status === "idle")) || reachable.status === "loading") return <LoadingState />;
     if (enrollment.status === "forbidden" || reachable.status === "forbidden") return <ForbiddenState />;
-    if (enrollment.status === "error" || enrollment.status === "notFound" || reachable.status === "error") {
+    // RN-ALU-06: 404 é o aluno que treina em outra unidade; a matrícula segue, e o servidor recusa na conclusão a modalidade repetida e o limite de 10.
+    if (enrollment.status === "error" || reachable.status === "error") {
       return <ErrorState onRetry={() => { enrollment.reload(); reachable.reload(); }} />;
     }
   }

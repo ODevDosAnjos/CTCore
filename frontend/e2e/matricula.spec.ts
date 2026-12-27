@@ -306,3 +306,54 @@ test("@critical Começar de Novo apaga o rascunho uma vez só", async ({ page })
   expect(deletes).toBe(1);
   expect(await draftOf(page, cpf)).toBeNull();
 });
+
+// #1179 (RN-ALU-06): o Administrador do Centro matricula quem é de outra unidade; a ficha dele só abre depois de concluir.
+for (const scheme of ["light", "dark"] as const) test(`@critical Administrador matricula aluno de outra unidade (${scheme})`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.clock.install({ time: AGORA });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("varios@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
+  await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
+  // Outra unidade e o aluno dela são do Coordenador; a conta volta a ser a do login da tela.
+  await call(page, "POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
+  await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
+  await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
+  const { unit } = (await call(page, "POST", "/units", { name: "Unidade Oeste Fictícia" })) as { unit: { id: string } };
+  const { id } = (await call(page, "POST", "/students", { registeredUnitId: unit.id, name: "Aluno do Oeste Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: CPF_NOVO, email: "oeste@ficticia.example", phone: "11987654321" })) as { id: string };
+  await call(page, "POST", "/auth/login", { email: "varios@exemplo.com", password: "segredo123" });
+  await call(page, "PUT", "/auth/session/link", { linkId: "00000000-0000-0000-0000-000000000011" });
+  const record = () => page.evaluate(async (s) => (await fetch(`/api/v1/students/${s}/record`)).status, id);
+  const check = async () => {
+    expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+    await page.mouse.move(0, 0); // o axe mede os botões em repouso
+    await page.addScriptTag({ path: axePath });
+    expect(await page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations)).toEqual([]);
+  };
+  expect(await record()).toBe(404);
+
+  await open(page, "/alunos/nova-matricula");
+  await expect(page.getByRole("banner")).toBeVisible();
+  await page.getByLabel("CPF do Aluno").fill(CPF_NOVO);
+  await page.getByRole("button", { name: "É Este Aluno, Continuar" }).click();
+  await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
+  await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
+  await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
+  await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
+  await check();
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(page.getByText(/Etapa 3 de 4 · Resumo/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Segunda Cobrança" })).toBeVisible();
+  await expect(page.getByText("Rascunho não salvo")).toHaveCount(0);
+  await check();
+  expect(await record()).toBe(404);
+  await page.getByRole("button", { name: "Concluir Matrícula" }).click();
+  await expect(page.getByRole("heading", { name: /Aluno do Oeste Fictício está matriculado/i })).toBeVisible();
+  await page.getByRole("button", { name: "Abrir Ficha" }).click();
+  await expect(page).toHaveURL(new RegExp(`/alunos/${id}`));
+  await expect(page.getByRole("tab", { name: "Resumo" })).toBeVisible();
+});
