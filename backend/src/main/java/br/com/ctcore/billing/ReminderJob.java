@@ -2,6 +2,7 @@ package br.com.ctcore.billing;
 
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.subscription.OrganizationsInService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -44,13 +45,15 @@ public class ReminderJob {
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
+    private final OrganizationsInService organizations;
     private final ReminderSender sender;
     private final BlockWarningSms sms;
     private final Clock clock;
 
-    public ReminderJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, ReminderSender sender, BlockWarningSms sms, Clock clock) {
+    public ReminderJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, ReminderSender sender, BlockWarningSms sms, Clock clock) {
         this.transactions = transactions;
         this.jdbc = jdbc;
+        this.organizations = organizations;
         this.sender = sender;
         this.sms = sms;
         this.clock = clock;
@@ -66,7 +69,7 @@ public class ReminderJob {
     public int runOnce() {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         int done = 0;
-        for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
+        for (UUID org : organizations.ids()) {
             List<Candidate> due = transactions.provision(org, () -> candidates(org, now));
             for (Candidate c : due) {
                 try {

@@ -9,6 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -327,5 +329,33 @@ class SignupCheckoutIT extends SignupBase {
         clock.now = clock.now.plus(Duration.ofDays(8));
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(count("signup")).isZero();
+    }
+
+    private Instant instant(String column, String table) {
+        return admin.queryForObject("select " + column + " from " + table, OffsetDateTime.class).toInstant();
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA19 (RN-ASS-11, RN-PAG-10): paga em 16/12 e processada em 19/12, a primeira fatura guarda 16/12; a ativação e o início do ciclo são do dia 19")
+    void paidAtIsTheProviderDate() throws Exception {
+        UUID id = confirmedSignup(null);
+        String payment = onPage(id, "k1", PIX, APPROVED);
+        clock.now = clock.now.plus(Duration.ofDays(3));
+        notices.receive(payment);
+        assertThat(instant("paid_at", "subscription_invoice")).isEqualTo(Instant.parse("2026-12-16T15:00:00Z"));
+        assertThat(instant("activated_at", "signup")).isEqualTo(clock.now);
+        assertThat(instant("activated_at", "subscription")).isEqualTo(clock.now);
+        assertThat(admin.queryForObject("select cycle_start::text from subscription", String.class)).isEqualTo("2026-12-19");
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA19 (RN-PAG-10): data do provedor anterior ao link vale a criação do link")
+    void paidAtIsNeverBeforeTheLink() throws Exception {
+        UUID id = confirmedSignup(null);
+        String payment = onPage(id, "k1", PIX, APPROVED);
+        admin.update("update signup_charge set created_at = '2026-12-17T12:00:00Z'");
+        clock.now = clock.now.plus(Duration.ofDays(3));
+        notices.receive(payment);
+        assertThat(instant("paid_at", "subscription_invoice")).isEqualTo(Instant.parse("2026-12-17T12:00:00Z"));
     }
 }

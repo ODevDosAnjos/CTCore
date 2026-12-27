@@ -100,4 +100,35 @@ class SeatPeaksIT extends SubscriptionBase {
         assertThat(seatsNow(other)).isEqualTo(1);
         assertThat(Scope.run(tx, t.orgId(), () -> jdbc.sql("select count(*) from admin_seat_log").query(Integer.class).single())).isZero();
     }
+
+    @Test
+    @DisplayName("Issue 1190 CA16 (RN-ASS-21 a 23): desativar a unidade tira a vaga dela na hora e grava o novo total; o pico do ciclo corrente fica e a fatura do ciclo seguinte cobra a menos")
+    void deactivatedUnitFreesTheSeat() {
+        var t = opened();
+        var other = tenant();
+        admin(other, "ADMINISTRATOR", "ACTIVE", other.unitId());
+        paid(coordinator(t), invoice(t, 0));
+        UUID second = unit(t, "segunda");
+        admin(t, "ADMINISTRATOR", "ACTIVE", t.unitId(), second);
+        assertThat(seatsNow(t)).isEqualTo(2);
+        adminJdbc().update("update admin_seat_log set occurred_at = '2026-06-20T12:00:00Z' where organization_id = ?", t.orgId());
+
+        adminJdbc().update("update unit set phone = '1133334444' where id = ?", second); // outra mudança não grava nada
+        assertThat(log(t)).containsExactly(1, 2);
+        adminJdbc().update("update unit set active = false where id = ?", second);
+        assertThat(seatsNow(t)).isEqualTo(1);
+        assertThat(log(t)).containsExactly(1, 2, 1);
+        assertThat(log(other)).containsExactly(1);
+        assertThat(Scope.run(tx, t.orgId(), () -> seats.list(t.orgId()))).extracting(SeatPeaks.Seat::unitId).containsExactly(t.unitId());
+        adminJdbc().update("update admin_seat_log set occurred_at = '2026-07-01T12:00:00Z' where organization_id = ? and occurred_at > '2026-06-21'", t.orgId());
+
+        on("2026-07-15");
+        assertThat(adminJdbc().queryForObject("select seats from subscription_invoice where id = ?", Integer.class, invoice(t, 1))).isEqualTo(2);
+        adminJdbc().update("update subscription_invoice set status = 'PAID', paid_at = now() where id = ?", invoice(t, 1));
+        on("2026-08-15");
+        assertThat(adminJdbc().queryForObject("select seats from subscription_invoice where id = ?", Integer.class, invoice(t, 2))).isEqualTo(1);
+
+        adminJdbc().update("update unit set active = true where id = ?", second);
+        assertThat(log(t)).containsExactly(1, 2, 1, 2);
+    }
 }

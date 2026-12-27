@@ -2,6 +2,8 @@ package br.com.ctcore.integration;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 /**
  * Um pagamento do provedor e, ao mesmo tempo, o evento do aviso: id, estado, valor em centavos, a referência externa do link, o meio escolhido na página,
@@ -16,5 +18,12 @@ public record PaymentCharge(String id, long amountCents, PaymentStatus status, S
 
     public PaymentCharge with(PaymentStatus newStatus, long refunded) {
         return new PaymentCharge(id, amountCents, newStatus, reference, method, refunded, boletoDueOn, boletoUrl, paidAt);
+    }
+
+    /** RN-PAG-10: a data que o provedor informa, entre a criação do link e agora; sem ela, ou no futuro, vale agora. */
+    public OffsetDateTime paidBetween(OffsetDateTime linkCreatedAt, OffsetDateTime now) {
+        if (paidAt == null || paidAt.isAfter(now.toInstant())) return now;
+        OffsetDateTime said = paidAt.atOffset(ZoneOffset.UTC);
+        return said.isBefore(linkCreatedAt) ? linkCreatedAt : said;
     }
 }

@@ -16,7 +16,6 @@ import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.student.PortalFinance;
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -282,10 +281,7 @@ public class PaymentConfirmations {
 
     /** RN-PAG-10 (issue 1173): a data que o provedor informa, entre a criação do link e agora; sem ela, ou no futuro, vale a hora da baixa. */
     private OffsetDateTime paidAt(Attempt a, PaymentCharge p) {
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        if (p.paidAt() == null || p.paidAt().isAfter(now.toInstant())) return now;
-        OffsetDateTime said = p.paidAt().atOffset(ZoneOffset.UTC);
-        return said.isBefore(a.createdAt()) ? a.createdAt() : said;
+        return p.paidBetween(a.createdAt(), OffsetDateTime.now(clock));
     }
 
     /** O meio gravado na baixa: o Pix pela página é o do provedor, não o da chave. */

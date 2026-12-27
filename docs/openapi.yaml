@@ -829,7 +829,7 @@ paths:
   /platform/organizations/{id}/refund:
     post:
       summary: Registra o reembolso integral (RF-PNL-04, RN-ASS-11).
-      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Até 7 dias do primeiro pagamento e uma vez por documento: a fatura vira `REFUNDED` e a assinatura `CANCELED`; grava `subscription.refund_registered`. O estorno no provedor é feito fora do sistema. Fora do prazo, sem pagamento ou documento repetido, 409; sem documento, 422."
+      description: "Só o Dono; Suporte, Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403. Grava na auditoria da organização com o ator `PLATFORM_OWNER` e a conta (RN-ASS-17, RN-ASS-24); nunca senha, token ou dado de cartão. Até 7 dias do primeiro pagamento maior que zero e uma vez por documento: a fatura vira `REFUNDED` e a assinatura `CANCELED`; grava `subscription.refund_registered`. O estorno no provedor é feito fora do sistema. Fora do prazo, sem pagamento ou documento repetido, 409; sem documento, 422."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1738,7 +1738,8 @@ paths:
       description: |
         Exige `Idempotency-Key` (400 sem ela). A mesma chave devolve a mesma tentativa; um link ainda válido (15 minutos) da mesma fatura é reaproveitado (RN-PAG-06).
         Não há corpo: o meio é escolhido na página do provedor e nenhum dado de cartão passa pelo ctcore (RN-PAG-08). A fatura só é quitada pela consulta ao provedor
-        (aviso e conciliação), o que devolve o acesso completo na hora. Fatura de outra organização: 404; paga ou reembolsada: 409 `CHARGE_NOT_PAYABLE`.
+        (aviso e conciliação), o que devolve o acesso completo na hora. Se a assinatura estava sem acesso, o ciclo recomeça e a fatura dele nasce na hora (RN-ASS-26).
+        Fatura de outra organização: 404; paga ou reembolsada: 409 `CHARGE_NOT_PAYABLE`.
         Provedor desligado ou falhando: 503 `PAYMENT_UNAVAILABLE`. Esta rota nunca é barrada pela situação da assinatura.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -6867,7 +6868,7 @@ components:
         seatsCents: { type: integer, format: int64 }
         discountCents: { type: integer, format: int64 }
         totalCents: { type: integer, format: int64 }
-        dueDate: { type: string, format: date }
+        dueDate: { type: string, format: date, description: 'Com o ciclo já vencido, conta de hoje.' }
     SubscriptionInvoice:
       type: object
       required: [id, cycleStart, cycleEnd, dueDate, baseCents, seats, seatUnitCents, seatsCents, discountCents, totalCents, status]
@@ -6883,7 +6884,7 @@ components:
         discountCents: { type: integer, format: int64 }
         totalCents: { type: integer, format: int64 }
         status: { type: string, enum: [OPEN, PAID, REFUNDED] }
-        paidAt: { type: string, format: date-time, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true, description: 'A data que o provedor informa (RN-PAG-10).' }
         paymentMethod: { type: string, nullable: true }
         boleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true, description: 'RN-PAG-07: boleto gerado e a vencer da fatura em aberto.' }
     SubscriptionPaymentStarted:
