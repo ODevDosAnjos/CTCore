@@ -232,8 +232,8 @@ Prova de back-end, trocando `<Classes>`:
 
 **Etapa 2 · tela (depois da #133)**
 
-- [ ] **T6** (CA15 a CA18): `EnrollmentWizardPage`, `ApprovedFlow`, `StepSummary`, `types`. Prova: `npm run lint && npm run typecheck && npx vitest related src/features/students/enrollment-wizard/EnrollmentWizardPage.tsx src/features/portal-requests/ApprovedFlow.tsx src/features/students/enrollment-wizard/StepSummary.tsx --run`.
-- [ ] **T7** (verificação): `npm run e2e:full -- pedidos-aprovar.spec.ts` e `npm run test:visual:docker -- -g "matricula-" --workers=2`, sem atualizar referências.
+- [x] **T6** (CA15 a CA18): `EnrollmentWizardPage`, `ApprovedFlow`, `StepSummary`, `types`. Prova: `npm run lint && npm run typecheck && npx vitest related src/features/students/enrollment-wizard/EnrollmentWizardPage.tsx src/features/portal-requests/ApprovedFlow.tsx src/features/students/enrollment-wizard/StepSummary.tsx --run`.
+- [x] **T7** (verificação): `npm run e2e:full -- pedidos-aprovar.spec.ts` e `npm run test:visual:docker -- -g "matricula-" --workers=2`, sem atualizar referências.
 
 **Telas que este item pode mudar:** Nova matrícula (Modalidades e Resumo) e Pedidos › Aprovar nova modalidade.
 
@@ -278,7 +278,29 @@ Desvios do plano:
 
 Conferido em `concludeNew` (pedido da aprovação): unidade fora do alcance, sozinha ou como segunda modalidade, continua 403 e não grava o aluno (`EnrollmentOtherUnitIT.newStudentOutOfReach`, que já passava antes).
 
-Não feito: etapa 2 (T6 e T7), que espera a #133. Até lá, o Administrador ainda não conclui essa matrícula pela tela, e o cartão "Segunda Cobrança" ainda aparece na bolsa de 100%.
+### Etapa 2 · tela (T6 e T7)
+
+Feita antes da #133, com as telas liberadas pelo dono na branch do épico (26/12/2026). Branch: `item/1179-matricula-outra-unidade-tela`.
+
+- **T6:** `EnrollmentWizardPage` recebe `studentName` na janela e não lê `/record`; 404 em `/enrollment` deixa de ser erro. `ApprovedFlow` passa o nome do pedido. `StepSummary` esconde "Segunda Cobrança" quando `secondChargeCents` é 0. Nenhum texto, componente ou endereço novo.
+- **T7:** e2e e visual, uma rodada; nenhuma referência visual mudou.
+
+| Critério | Prova |
+| --- | --- |
+| CA15 (tela) | `StepSummary.test.tsx`: valor 0 esconde o cartão, valor do plano o mostra |
+| CA16 | `EnrollmentWizardPage.test.tsx`: CPF até a conclusão com as três leituras em 404, sem "Rascunho não salvo"; `matricula.spec.ts`: Administrador matricula aluno de outra unidade até abrir a ficha, a 360 px, axe nos dois temas |
+| CA17 | `EnrollmentWizardPage.test.tsx`, janela com as três leituras em 404 até concluir; `ApprovedFlow.test.tsx`, nome vindo do pedido |
+| CA18 | `EnrollmentWizardPage.test.tsx`: `?aluno=` com 404 (novo), 403 e 500 (já existiam) |
+
+Também provado: modalidade repetida, que a tela não vê antes, volta a Modalidades com a mensagem do 409.
+
+@@FIM@@
+
+Desvios e decisões da etapa 2:
+
+- O e2e do Administrador ficou em `matricula.spec.ts`, que já tem os auxiliares da matrícula; não pediu cenário novo no simulado.
+- Na janela de Pedidos, a foto do aluno não é mais lida; ela não aparecia em nenhuma etapa da janela.
+- CA17 não tem e2e com aluno de outra unidade: é provado no teste do assistente e no da janela.
 
 ## Verificação
 
