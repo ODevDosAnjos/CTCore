@@ -154,7 +154,7 @@ class LinkLastAccessIT extends AuthBase {
     @Test
     @DisplayName("RF-ACE-07: CA5: com o vínculo travado por outra transação, entrar, usar e escolher respondem sem esperar; o uso seguinte grava")
     void neverWaitsForTheLink() throws Exception {
-        UUID link = link(account(EMAIL), org(), "COORDINATOR", "ACTIVE");
+        UUID link = link(account(EMAIL), org(), "TEACHER", "ACTIVE"); // Coordenador sem duas etapas não escolhe vínculo (403)
         Instant entered;
         Cookie session;
         var pool = Executors.newSingleThreadExecutor();

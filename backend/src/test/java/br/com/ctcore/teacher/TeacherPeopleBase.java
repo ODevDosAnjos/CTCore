@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.HashMap;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -48,8 +49,11 @@ abstract class TeacherPeopleBase extends OrganizationBase {
         return id;
     }
 
+    private final Map<UUID, AccountPrincipal> coordinators = new HashMap<>();
+
+    /** Um por organização: o banco só aceita um Coordenador ativo. */
     AccountPrincipal coordinator(Tenant t) {
-        return linked(t.orgId(), Role.COORDINATOR, "coord-");
+        return coordinators.computeIfAbsent(t.orgId(), org -> linked(org, Role.COORDINATOR, "coord-"));
     }
 
     AccountPrincipal administrator(Tenant t, UUID... units) {

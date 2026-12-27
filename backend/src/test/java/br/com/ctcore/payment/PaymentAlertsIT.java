@@ -49,7 +49,7 @@ class PaymentAlertsIT extends PaymentOnlineBase {
     private void failingNotice(Paying a) throws Exception {
         adminJdbc().execute("alter table payment add constraint payment_broken check (false) not valid");
         try {
-            assertThat(notice(a)).isEqualTo(500);
+            assertThat(notice(a)).isEqualTo(409); // recusa do banco: fora do 2xx, o provedor repete o aviso
         } finally {
             adminJdbc().execute("alter table payment drop constraint payment_broken");
         }
@@ -126,7 +126,7 @@ class PaymentAlertsIT extends PaymentOnlineBase {
         sim().refund(a.providerId());
         adminJdbc().execute("alter table payment_refund add constraint refund_broken check (false) not valid");
         try {
-            assertThat(notice(a)).isEqualTo(500);
+            assertThat(notice(a)).isEqualTo(409); // recusa do banco: fora do 2xx, o provedor repete o aviso
         } finally {
             adminJdbc().execute("alter table payment_refund drop constraint refund_broken");
         }

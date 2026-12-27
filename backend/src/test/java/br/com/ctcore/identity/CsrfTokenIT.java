@@ -2,6 +2,7 @@ package br.com.ctcore.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
@@ -9,13 +10,17 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.test.web.support.WebTestUtils;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
@@ -25,6 +30,14 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @Import({AuthBase.Config.class, AuthBase.OrgProbe.class})
 class CsrfTokenIT extends AuthBase {
     @Autowired InviteService invites;
+    @Autowired CsrfTokenRepository csrfTokens;
+    @Autowired ServletContext servlets;
+
+    /** O {@code csrf()} das outras classes deixa o repositório trocado no filtro do contexto compartilhado: devolve o da produção. */
+    @BeforeEach
+    void productionRepository() {
+        WebTestUtils.setCsrfTokenRepository(new MockHttpServletRequest(servlets), csrfTokens);
+    }
 
     /** {@code token}: o cookie; {@code header}: o cabeçalho, que o SPA copia do cookie. */
     private MockHttpServletResponse browser(HttpMethod method, String url, Object body, Cookie session, String token, String header) throws Exception {

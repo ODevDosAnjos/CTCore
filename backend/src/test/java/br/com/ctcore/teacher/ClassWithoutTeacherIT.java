@@ -143,14 +143,11 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
         var x = administrator(s.t(), s.t().unitId());
         var y = administrator(s.t(), s.y());
         var coord = coordinator(s.t());
-        var all = coordinator(s.t());
-        adminJdbc().update("insert into notification_preference (organization_id, link_id, receive_all) values (?, ?, true)", s.t().orgId(), all.activeLinkId());
         replaceAndDeactivate(s.ana().teacher(), s.x1(), s.beto(), coord);
 
         assertThat(told(x)).containsExactly("Judô Noite");
         assertThat(told(y)).containsExactly("Judô Tarde");
         assertThat(told(coord)).isEmpty();
-        assertThat(told(all)).containsExactly("Judô Noite", "Judô Tarde");
         assertThat(adminJdbc().queryForObject("select count(*) from notification where link_id = ?", Integer.class, own)).isZero();
         var item = get("/notifications", x).get("items").get(0);
         assertThat(item.get("type").asText()).isEqualTo("CLASS_WITHOUT_TEACHER");
@@ -158,6 +155,11 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
         assertThat(item.get("unitId").asText()).isEqualTo(s.t().unitId().toString());
         assertThat(item.get("params").get("classId").asText()).isEqualTo(s.x2().toString());
         assertThat(item.get("params").get("teacherName").asText()).isEqualTo("Ana");
+
+        adminJdbc().update("insert into notification_preference (organization_id, link_id, receive_all) values (?, ?, true)", s.t().orgId(), coord.activeLinkId());
+        adminJdbc().update("update training_class set head_teacher_id = ? where id in (?, ?)", s.beto(), s.x2(), s.y1());
+        assertThat(deactivate(s.beto(), coord).getStatus()).isEqualTo(200);
+        assertThat(told(coord)).containsExactly("Judô Manhã", "Judô Noite", "Judô Tarde");
     }
 
     @Test

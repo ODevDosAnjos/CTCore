@@ -68,9 +68,12 @@ class TeacherIT extends OrganizationBase {
 
     private UUID teacher(Tenant t, String name, String status, UUID account, UUID... units) {
         UUID id = UUID.randomUUID();
+        // V142: um e-mail por professor na organização
+        boolean first = adminJdbc().queryForObject("select count(*) from teacher where organization_id = ?", Integer.class, t.orgId()) == 0;
+        String email = first ? "prof.secreto@synthetic.example" : "prof.secreto." + id + "@synthetic.example";
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key, email, phone, directory_consent, status, account_id) "
-                + "values (?, ?, ?, ?, 'prof.secreto@synthetic.example', '+55 11 98888-7777', true, ?, ?)",
-                id, t.orgId(), name, Modalities.normalize(name), status, account);
+                + "values (?, ?, ?, ?, ?, '+55 11 98888-7777', true, ?, ?)",
+                id, t.orgId(), name, Modalities.normalize(name), email, status, account);
         for (UUID unit : units) {
             adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), id, unit);
         }

@@ -45,13 +45,14 @@ class StudentAnonymizationAccessIT extends AdultPortalBase {
 
     private void anonymize(AccountPrincipal who, UUID student) throws Exception {
         var r = anonymizing(who, student);
-        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(204);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         assertThat(r.getContentAsString()).isEmpty();
     }
 
-    /** Aluno adulto do cadastro rápido, convidado pela ficha: sem modalidade nem cobrança, já pode ser anonimizado. */
+    /** Aluno adulto do cadastro rápido, com o e-mail completado depois (com e-mail, o cadastro já deixa um convite pendente) e convidado pela ficha: sem modalidade nem cobrança, já pode ser anonimizado. */
     private UUID invited(AccountPrincipal who, Tenant t, String name, String email) throws Exception {
-        UUID s = quick(who, t.unitId(), quickRow(name, email)).get(0);
+        UUID s = quick(who, t.unitId(), quickRow(name, null)).get(0);
+        edit(who, s, "email", email);
         assertThat(invite(api(who, "POST", "/students/" + s + "/portal-invite", null, 200))).isEqualTo("SENT");
         return s;
     }
@@ -293,8 +294,8 @@ class StudentAnonymizationAccessIT extends AdultPortalBase {
             Future<Integer> two = flows.submit(() -> anonymizing(cb, second).getStatus());
             queued(2, two);
             holder.rollback();
-            assertThat(one.get(30, TimeUnit.SECONDS)).isEqualTo(204);
-            assertThat(two.get(30, TimeUnit.SECONDS)).isEqualTo(204);
+            assertThat(one.get(30, TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(two.get(30, TimeUnit.SECONDS)).isEqualTo(200);
         } finally {
             pool.getHikariConfigMXBean().setMaximumPoolSize(1);
             pool.getHikariPoolMXBean().softEvictConnections();
