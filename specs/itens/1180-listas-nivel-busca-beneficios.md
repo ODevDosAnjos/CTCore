@@ -1,7 +1,7 @@
 # 1180 — Listas: filtro de nível, busca por CPF e telefone e filtro de Benefícios
 
 Origem: issue #1180 (épico #1170). Branch: `item/1180-listas-nivel-busca-beneficios`.
-Tempos: especificar não registrado · construir 117 (quase todo na fila de testes da máquina) · verificar não registrado · entregar não registrado
+Tempos: especificar não registrado · construir 117 (quase todo na fila de testes da máquina) · verificar 12 (regressão 4) · entregar 3
 
 Código de referência: `epico/1170-correcoes` em `2b5e8e9e`. Aprovado pela coordenação em 26/12/2026, com D1 a D4 como propostas; D5 fica fora deste item e vai para a #1200.
 
@@ -180,3 +180,10 @@ Rodada final, com a branch do épico até a #1190: back-end 48 testes em 8 class
 **CPF em log, conferido por leitura.** O servidor não grava a query string: não há log de acesso do Tomcat nem filtro que registre a requisição, o tratador de erros registra só a exceção, e a métrica HTTP usa o modelo da rota. O log em JSON ainda mascara CPF (`SensitiveDataMasker`), mas não telefone nem e-mail. Duas ressalvas fora do código da API: o log de acesso padrão do nginx da imagem do front registra o endereço da página ao recarregar, com `?q=` (parte da D5, na #1200), e o proxy da hospedagem pode registrar o endereço da chamada.
 
 Desvios do plano: `listsMulti.msw.test.ts` não mudou, porque os casos de tipo couberam em `benefits.msw.test.ts`. A #1194 não tinha entrado: quem vier depois roda `npm run contrato:mock` e tira as três exceções da #1180 na fumaça.
+
+## Verificação
+
+### Rodada 1 — OK
+
+- Leitura do diff: os parênteses do `or` mantêm organização e alcance valendo para nome, e-mail, CPF e telefone; `CURRENT_GRADUATION` é a mesma consulta na linha e no filtro.
+- Com a #1196 e a #1172 trazidas: 324 testes rápidos e 40 de integração em 7 classes; lint, tipos, build, 1.020 de estrutura e 444 do front (alunos, benefícios e mocks). 0 falhas.
