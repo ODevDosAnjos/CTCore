@@ -59,11 +59,11 @@ export interface ChargePayment {
   /** Soma dos estornos deste pagamento (o líquido é amountCents menos isto). */
   refundedCents: number;
 }
-// Espelha os itens de `ChargeDetail.refunds` (RF-PAG-08): estornos em ordem; `CHARGEBACK` vem do banco, sem motivo nem pessoa.
+// Espelha os itens de `ChargeDetail.refunds` (RF-PAG-08): estornos em ordem; `CHARGEBACK` vem do banco e `PROVIDER`, do provedor, os dois sem motivo nem pessoa.
 export interface ChargeRefund {
   amountCents: number;
   kind: "TOTAL" | "PARTIAL";
-  origin: "MANAGEMENT" | "CHARGEBACK";
+  origin: "MANAGEMENT" | "CHARGEBACK" | "PROVIDER";
   reason: string | null;
   reasonText: string | null;
   refundedAt: string;

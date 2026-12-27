@@ -5282,6 +5282,7 @@
       "receiptCode": "Código de conferência: {{code}}",
       "receiptCanceled": "Cancelado",
       "refundLine": "Estorno {{kind}} de {{amount}} por {{by}} em {{at}} · motivo: {{reason}}",
+      "providerRefundLine": "Estorno {{kind}} de {{amount}} feito no provedor de pagamento em {{at}}",
       "chargebackLine": "Estorno pelo banco (contestação aceita) de {{amount}} em {{at}}",
       "refundKind": {
         "TOTAL": "total",
