@@ -70,7 +70,13 @@ public class ReminderJob {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         int done = 0;
         for (UUID org : organizations.ids()) {
-            List<Candidate> due = transactions.provision(org, () -> candidates(org, now));
+            List<Candidate> due;
+            try {
+                due = transactions.provision(org, () -> candidates(org, now));
+            } catch (RuntimeException e) { // #1196: dado ruim de uma organização não para os lembretes das outras
+                LOG.error("charge reminders failed org={} error={}", org, e.getClass().getSimpleName());
+                continue;
+            }
             for (Candidate c : due) {
                 try {
                     done += transactions.provision(org, () -> remind(org, c, now));

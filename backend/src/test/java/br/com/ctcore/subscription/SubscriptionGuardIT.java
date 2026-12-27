@@ -28,6 +28,21 @@ class SubscriptionGuardIT extends SubscriptionBase {
         assertThat(call(request, who(t, Role.COORDINATOR)).getResponse().getContentAsString()).contains("SUBSCRIPTION_SUSPENDED");
     }
 
+    @Test
+    @DisplayName("RN-ASS-14 (#1196): o prefixo público só libera rota pública; endereço que começa por ele e aponta para outra rota não passa")
+    void publicPrefixReachesOnlyPublicRoutes() throws Exception {
+        var t = opened();
+        var who = coordinator(t);
+        set(t, "SUSPENDED");
+        assertThat(call(MockMvcRequestBuilders.get("/api/v1/public/signup/options"), who).getResponse().getStatus()).isEqualTo(200);
+        for (String path : new String[] {"/api/v1/public/../organization", "/api/v1/public/%2e%2e/organization", "/api/v1/public/..;/organization",
+                "/api/v1/public/..%2forganization", "/api/v1/public//../organization", "/api/v1/public/organization"}) {
+            var r = call(MockMvcRequestBuilders.get(java.net.URI.create(path)), who).getResponse();
+            assertThat(r.getStatus()).as(path).isIn(400, 404);
+            assertThat(r.getContentAsString()).as(path).doesNotContain(t.orgId().toString(), "Synthetic");
+        }
+    }
+
     private void set(Tenant t, String status) {
         adminJdbc().update("update subscription set status = ? where organization_id = ?", status, t.orgId());
     }

@@ -1,5 +1,6 @@
 package br.com.ctcore.agenda;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
@@ -94,7 +95,7 @@ public class NoClassDays {
     private static LocalDate date(String field, String raw) {
         if (raw == null || raw.isBlank()) throw new ApiValidationException(field, "obrigatório");
         try {
-            return LocalDate.parse(raw);
+            return Dates.parse(raw);
         } catch (DateTimeParseException e) {
             throw new ApiValidationException(field, "data inválida, use yyyy-MM-dd");
         }

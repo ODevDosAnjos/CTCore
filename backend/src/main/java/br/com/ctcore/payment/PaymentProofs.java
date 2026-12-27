@@ -171,7 +171,7 @@ public class PaymentProofs {
 
     /** RN-COB-13: 1 a 20 cobranças sem repetição, em ordem de id (a da resposta; a das travas é a de {@link ChargeLocks}). */
     static List<UUID> selection(List<UUID> ids, String field) {
-        if (ids == null || ids.isEmpty() || ids.size() > MAX_BATCH || new HashSet<>(ids).size() != ids.size()) throw rule(field, "de 1 a " + MAX_BATCH + " cobranças, sem repetir");
+        if (ids == null || ids.isEmpty() || ids.size() > MAX_BATCH || ids.stream().anyMatch(java.util.Objects::isNull) || new HashSet<>(ids).size() != ids.size()) throw rule(field, "de 1 a " + MAX_BATCH + " cobranças, sem repetir");
         return ids.stream().sorted().toList();
     }
 

@@ -1,5 +1,6 @@
 package br.com.ctcore.payment;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -108,7 +109,7 @@ public class DailyReceipts {
 
     private static LocalDate parse(String field, String text) {
         try {
-            return text == null || text.isBlank() ? null : LocalDate.parse(text);
+            return text == null || text.isBlank() ? null : Dates.parse(text);
         } catch (DateTimeParseException e) {
             throw new ApiValidationException(field, "use AAAA-MM-DD");
         }
