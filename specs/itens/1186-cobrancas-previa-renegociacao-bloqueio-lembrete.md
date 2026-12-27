@@ -199,3 +199,10 @@ Aprovadas pela coordenação do épico em 26/12/2026: D1 (a), D2 e D3 como propo
 - **T4:** seed, OpenAPI, mock e teste do mock. Prova: `lint`, `typecheck` e os três arquivos do mock, mais `RenegotiatePage.test.tsx`, sem falha.
 - **Nível de isolamento (4.4):** `OrganizationTransactions` usa `TransactionTemplate` sem nível próprio e nenhuma configuração o muda; vale o padrão do PostgreSQL, READ COMMITTED.
 - **Desvios:** nenhum no comportamento.
+
+## Verificação
+
+### Rodada 1 — OK
+
+- Leitura do diff de produção inteiro: a mesma condição (`Charges.BLOCKING_TYPE`) vale nos três lugares que falam de bloqueio; a consulta do lembrete recente vem depois da trava.
+- Vale a rodada da construção, feita sobre a #1179: 148 testes de integração e 7 de contrato, 0 falhas; no front, `lint`, `typecheck` e 32 testes. Depois dela só entrou a #1193, sem código de produção.
