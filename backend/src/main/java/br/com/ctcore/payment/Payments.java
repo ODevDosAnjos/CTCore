@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.deactivation.Reactivation;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -81,6 +82,7 @@ public class Payments {
      */
     Done settle(AccountPrincipal who, UUID chargeId, String from, String method, String origin, OffsetDateTime paidAt, String observation, Long expectedCents, boolean send,
             String ip) {
+        ChargeLocks.lock(jdbc, who.organizationId(), List.of(chargeId));
         // A trava da linha faz a segunda chamada esperar e ver a cobrança já paga (RNF-12).
         var charge = jdbc.sql("select unit_id, student_id, amount_cents, status from charge where id = :id and organization_id = :org for update")
                 .param("id", chargeId).param("org", who.organizationId())

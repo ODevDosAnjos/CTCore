@@ -40,6 +40,31 @@ class SimulatedPaymentGatewayTest {
         assertThatThrownBy(() -> sim.pay(late.id(), PaymentMethod.BOLETO, PaymentStatus.PENDING)).hasMessageContaining("expired");
     }
 
+    @Test
+    void approvalKeepsWhenItWasPaid() {
+        var now = new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.parse("2026-12-10T12:00:00Z"));
+        var paid = now.get();
+        var sim = new SimulatedPaymentGateway(new java.time.Clock() {
+            @Override public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            @Override public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
+            @Override public java.time.Instant instant() { return now.get(); }
+        });
+        var link = sim.createCheckout(A, "ref", 500, java.util.Set.of(PaymentMethod.PIX), null);
+        assertThat(sim.pay(link.id(), PaymentMethod.PIX, PaymentStatus.REFUSED).paidAt()).isNull();
+        var direct = sim.pay(link.id(), PaymentMethod.PIX, PaymentStatus.APPROVED);
+        var later = sim.pay(link.id(), PaymentMethod.PIX, PaymentStatus.PENDING);
+        assertThat(direct.paidAt()).isEqualTo(paid);
+        assertThat(later.paidAt()).isNull();
+
+        now.set(paid.plusSeconds(3600));
+        assertThat(sim.approve(later.id()).paidAt()).isEqualTo(now.get());
+        // Devolver e contestar depois não mudam quando foi pago.
+        assertThat(sim.refund(direct.id(), 200, "r1").paidAt()).isEqualTo(paid);
+        assertThat(sim.refund(direct.id(), 300, "r2").paidAt()).isEqualTo(paid);
+        assertThat(sim.dispute(later.id()).paidAt()).isEqualTo(now.get());
+        assertThat(sim.resolveDispute(later.id(), true).paidAt()).isEqualTo(now.get());
+    }
+
     private static final br.com.ctcore.integration.PaymentGateway.Account A = br.com.ctcore.integration.PaymentGateway.Account.PLATFORM;
 
     @Test

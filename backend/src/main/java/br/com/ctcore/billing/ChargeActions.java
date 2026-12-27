@@ -258,6 +258,7 @@ public class ChargeActions {
         }
         return transactions.execute(() -> {
             UUID org = who.organizationId();
+            ChargeLocks.lock(jdbc, org, in.chargeIds());
             List<Locked> found = lock(org, in.chargeIds());
             if (found.size() != in.chargeIds().size()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             for (Locked c : found) requireFull(who, c.unit());

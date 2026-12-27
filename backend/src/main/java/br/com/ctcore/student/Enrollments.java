@@ -10,6 +10,7 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.benefit.BenefitWrite;
 import br.com.ctcore.billing.ChargeActions;
+import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.deactivation.RetentionAccessJob;
 import br.com.ctcore.deactivation.SituationNotice;
@@ -574,6 +575,7 @@ public class Enrollments {
         jdbc.sql("update enrollment_modality set status = 'ENDED', ended_at = :now, end_reason = :why, end_reason_text = :text, end_note = :note where organization_id = :org and id = :id")
                 .param("now", endedAt).param("why", reason.code()).param("text", reason.text()).param("note", note).param("org", org).param("id", rowId).update();
         benefitWrite.endModalityBenefits(org, actor, rowId, ip);
+        ChargeLocks.lock(jdbc, org, cancels.entrySet().stream().filter(c -> c.getValue() != null).map(Map.Entry::getKey).toList());
         cancels.forEach((id, why) -> {
             if (why != null) chargeActions.cancelLocked(org, actor, id, why, ip);
         });

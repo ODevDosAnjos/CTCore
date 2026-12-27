@@ -106,7 +106,7 @@ public class Refunds {
         for (UUID chargeId : jdbc.sql("select charge_id from payment_attempt_charge where attempt_id = :a order by charge_id").param("a", attemptId).query(UUID.class).list()) {
             UUID unit = jdbc.sql("select unit_id from charge where id = :id and organization_id = :org for update").param("id", chargeId).param("org", org)
                     .query(UUID.class).single();
-            var p = paid(org, chargeId).filter(x -> providerId.equals(x.providerId()));
+            var p = paid(org, chargeId).filter(x -> providerId.equals(x.providerId()) && x.net() > 0);
             if (p.isEmpty()) continue;
             apply(org, chargeId, unit, p.get(), p.get().net(), true, "CHARGEBACK", UUID.randomUUID(), null, null, SYSTEM, "payment.charged_back", null);
             jdbc.sql("update charge set status = 'OPEN' where id = :id").param("id", chargeId).update();
@@ -114,8 +114,8 @@ public class Refunds {
     }
 
     /**
-     * RN-PAG-14 (D8 da issue 1005): o provedor devolveu {@code delta} centavos do pagamento. Dentro da transação do aviso, com a tentativa travada: abate o líquido das
-     * cobranças dele em ordem de vencimento. Total deixa a cobrança Estornada; parcial mantém Paga com recibo novo no líquido.
+     * RN-PAG-14 (D8 da issue 1005): o provedor devolveu {@code delta} centavos do pagamento, fora o que saiu dos casos dele (issue 1173). Dentro da transação do aviso, com a
+     * tentativa travada: abate o líquido das cobranças dele em ordem de vencimento. Total deixa a cobrança Estornada; parcial mantém Paga com recibo novo no líquido.
      */
     void reflect(UUID org, UUID attemptId, String providerPaymentId, long delta) {
         for (UUID chargeId : jdbc.sql("select c.id from payment_attempt_charge pc join charge c on c.id = pc.charge_id where pc.attempt_id = :a order by c.due_on, c.id")
@@ -124,7 +124,7 @@ public class Refunds {
             UUID unit = jdbc.sql("select unit_id from charge where id = :id and organization_id = :org for update").param("id", chargeId).param("org", org)
                     .query(UUID.class).single();
             var p = paid(org, chargeId).filter(x -> providerPaymentId.equals(x.providerId())).orElse(null);
-            if (p == null) continue;
+            if (p == null || p.net() == 0) continue; // a cobrança de valor zero não tem o que devolver
             long amount = Math.min(delta, p.net());
             boolean total = amount == p.net();
             if (!total && "Z".equals(p.suffix())) continue; // ponytail: 26 estornos parciais por pagamento, como na gestão

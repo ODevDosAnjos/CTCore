@@ -61,7 +61,7 @@ public class PaymentCases {
         if (!coordinator && who.units().isEmpty()) return new Listing(List.of());
         return transactions.execute(() -> {
             // REFERENCE usa a modalidade trazida por PortalFinance.JOIN, sobre o alias c.
-            var query = jdbc.sql("select d.id, d.kind, s.id, s.name, c.id, " + PortalFinance.REFERENCE + ", u.id, u.name, d.amount_cents, d.method, d.detected_at, "
+            var query = jdbc.sql("select d.id, d.kind, s.id, s.name, c.id, " + PortalFinance.REFERENCE + ", u.id, u.name, d.amount_cents - d.refunded_cents, d.method, d.detected_at, "
                     + "d.provider_id from payment_duplicate d join charge c on c.id = d.charge_id join student s on s.id = c.student_id join unit u on u.id = d.unit_id "
                     + PortalFinance.JOIN + "where d.organization_id = :org and d.status = 'OPEN' and (cast(:unit as uuid) is null or d.unit_id = cast(:unit as uuid)) "
                     + (coordinator ? "" : "and d.unit_id in (:reach) ") + "order by d.detected_at, d.id")

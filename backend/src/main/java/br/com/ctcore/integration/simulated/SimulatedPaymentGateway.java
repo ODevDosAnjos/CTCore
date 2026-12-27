@@ -114,7 +114,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         String id = UUID.randomUUID().toString();
         boolean boleto = method == PaymentMethod.BOLETO;
         PaymentCharge c = new PaymentCharge(id, link.amountCents, outcome, link.reference, method, 0, boleto ? boletoDueOn() : null,
-                boleto ? "/simulador/pagamento/" + checkoutId + "?boleto=" + id : null);
+                boleto ? "/simulador/pagamento/" + checkoutId + "?boleto=" + id : null, outcome == PaymentStatus.APPROVED ? clock.instant() : null);
         byId.put(id, c);
         paymentIdsByReference.computeIfAbsent(link.reference, r -> new ArrayList<>()).add(id);
         return c;
@@ -146,7 +146,14 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         return link;
     }
 
-    @Override public PaymentCharge approve(String id) { return move(id, PaymentStatus.PENDING, PaymentStatus.APPROVED); }
+    @Override
+    public synchronized PaymentCharge approve(String id) {
+        PaymentCharge c = move(id, PaymentStatus.PENDING, PaymentStatus.APPROVED);
+        PaymentCharge n = new PaymentCharge(c.id(), c.amountCents(), c.status(), c.reference(), c.method(), c.refundedCents(), c.boletoDueOn(), c.boletoUrl(), clock.instant());
+        byId.put(id, n);
+        return n;
+    }
+
     @Override public PaymentCharge refuse(String id) { return move(id, PaymentStatus.PENDING, PaymentStatus.REFUSED); }
     @Override public PaymentCharge expire(String id) { return move(id, PaymentStatus.PENDING, PaymentStatus.EXPIRED); }
     @Override public PaymentCharge refund(String id) { return move(id, PaymentStatus.APPROVED, PaymentStatus.REFUNDED); }
