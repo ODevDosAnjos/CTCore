@@ -1317,6 +1317,12 @@ const classRow = (c: MockClass) => {
 };
 // RF-TUR-02: painel; alunos e próxima aula vazios até a matrícula e a agenda (D1). Faixa e graus por aluno: o quinto de cada cinco não tem graduação.
 const classBlockers = (c: MockClass) => (c.blockers ?? []).slice(0, 5).map(({ id, name, modality }) => ({ id, name, modality }));
+// RN-PRO-05 (#1182): a aula que ainda não começou não fica com professor inativo (nulo: "Professor a Definir"); a passada mantém o nome.
+type LessonTeacher = { id: string; name: string } | null;
+const lessonTeacher = (id: string, ahead: boolean): LessonTeacher => {
+  const teacher = mockTeachers.find((t) => t.id === id)!;
+  return ahead && teacher.status === "INACTIVE" ? null : { id: teacher.id, name: teacher.name };
+};
 // Próxima aula pela grade da turma, a partir de agora (só turma ativa); o professor é o titular.
 const nextClassOf = (c: MockClass) => {
   if (c.status !== "ACTIVE") return null;
@@ -1327,7 +1333,7 @@ const nextClassOf = (c: MockClass) => {
     const date = addDays(today, i);
     const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
     const slot = c.schedule.find(([d, from]) => d === weekday && (i > 0 || from > clock));
-    if (slot) return { date, startsAt: slot[1], endsAt: slot[2], teacher: { id: c.head, name: mockTeachers.find((t) => t.id === c.head)!.name } };
+    if (slot) return { date, startsAt: slot[1], endsAt: slot[2], teacher: lessonTeacher(c.head, true) };
   }
   return null;
 };
@@ -1394,7 +1400,6 @@ const holidayById = (id: string) => {
 const adhocTitle = (modalityId: string, date: string) => `${modalityCatalog.find((m) => m.id === modalityId)?.name ?? ""} · ${date.slice(8, 10)}/${date.slice(5, 7)}`;
 const adhocLesson = (a: MockAdhoc, today: string) => {
   const unit = units.find((u) => u.id === a.unitId)!;
-  const teacher = mockTeachers.find((t) => t.id === a.teacherId)!;
   const future = a.date >= today;
   const day = coveringDay(a.unitId, a.date, null, today);
   return {
@@ -1409,7 +1414,7 @@ const adhocLesson = (a: MockAdhoc, today: string) => {
     title: a.title as string | null,
     unit: { id: unit.id, name: unit.name },
     modality: { id: a.modalityId, name: modalityCatalog.find((m) => m.id === a.modalityId)!.name },
-    teacher: { id: teacher.id, name: teacher.name },
+    teacher: lessonTeacher(a.teacherId, future),
     substitute: false,
     canEdit: !day,
     canCancel: future && !day,
@@ -1417,16 +1422,15 @@ const adhocLesson = (a: MockAdhoc, today: string) => {
     trialClasses: 0,
   };
 };
-const applyEdit = <T extends { id: string; date: string; startsAt: string; endsAt: string; teacher: { id: string; name: string }; substitute: boolean; status: string; cancelReason: string | null; cancelReasonCode: string | null; canEdit: boolean; canCancel: boolean }>(l: T): T => {
+const applyEdit = <T extends { id: string; date: string; startsAt: string; endsAt: string; teacher: LessonTeacher; substitute: boolean; status: string; cancelReason: string | null; cancelReasonCode: string | null; canEdit: boolean; canCancel: boolean }>(l: T): T => {
   const e = lessonEdits.get(l.id);
   if (!e) return l;
-  const teacher = e.teacherId ? mockTeachers.find((x) => x.id === e.teacherId) : undefined;
   return {
     ...l,
     date: e.date ?? l.date,
     startsAt: e.startsAt ?? l.startsAt,
     endsAt: e.endsAt ?? l.endsAt,
-    teacher: teacher ? { id: teacher.id, name: teacher.name } : l.teacher,
+    teacher: e.teacherId ? lessonTeacher(e.teacherId, l.status === "SCHEDULED" || l.date > todayLocal()) : l.teacher,
     substitute: e.substitute ?? l.substitute,
     ...(e.cancelCode ? { status: "CANCELLED", cancelReason: e.cancelText ?? null, cancelReasonCode: e.cancelCode, canEdit: false, canCancel: false } : {}),
   };
@@ -1434,7 +1438,6 @@ const applyEdit = <T extends { id: string; date: string; startsAt: string; endsA
 const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: string, wd: number, startsAt: string, endsAt: string, today: string) => {
   const row = classRow(c);
   const substitute = c.id.endsWith("601") && wd === 3;
-  const teacher = substitute ? { id: TEACHER_JOAO, name: mockTeachers.find((x) => x.id === TEACHER_JOAO)!.name } : row.head;
   const id = `${c.id}-${date}-${startsAt}`;
   const holiday = holidayCancels(id, date, today) ? holidayOn(date, today) : undefined;
   const day = holiday ? undefined : coveringDay(unit.id, date, c.id, today);
@@ -1452,7 +1455,7 @@ const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: stri
     title: null as string | null,
     unit: { id: unit.id, name: unit.name },
     modality: row.modality,
-    teacher,
+    teacher: lessonTeacher(substitute ? TEACHER_JOAO : c.head, future),
     substitute,
     canEdit: !cancelled,
     canCancel: !cancelled && future,
@@ -1461,7 +1464,7 @@ const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: stri
   };
 };
 // RN-AGE-07: o Professor só alcança a aula em que é o professor, ou da turma da qual é titular ou auxiliar (o do mock é sempre o TEACHER_ANA).
-const teachesLesson = (klass: MockClass | null, teacherId: string) =>
+const teachesLesson = (klass: MockClass | null, teacherId: string | undefined) =>
   teacherId === TEACHER_ANA || (!!klass && (klass.head === TEACHER_ANA || klass.assistants.includes(TEACHER_ANA)));
 const classFor = (id: string) => {
   if (!loggedIn) return unauthenticated();
@@ -1478,7 +1481,7 @@ const lessonView = (id: string) => {
   if (adhoc) {
     const today = todayLocal();
     const { canEdit, canCancel, ...lesson } = applyEdit(adhocLesson(adhoc, today));
-    if (role === "TEACHER" && !teachesLesson(null, lesson.teacher.id)) return error(404, "NOT_FOUND", "Não encontrado.");
+    if (role === "TEACHER" && !teachesLesson(null, lesson.teacher?.id)) return error(404, "NOT_FOUND", "Não encontrado.");
     const visible = adhoc.visibilityClassId ? mockClasses.find((k) => k.id === adhoc.visibilityClassId) : undefined;
     const detail = {
       ...lesson,
@@ -1504,7 +1507,7 @@ const lessonView = (id: string) => {
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const { canEdit, canCancel, ...lesson } = applyEdit(mockLesson(c, unit, m[2], slot[0], slot[1], slot[2], today));
-  if (role === "TEACHER" && !teachesLesson(c, lesson.teacher.id)) return error(404, "NOT_FOUND", "Não encontrado.");
+  if (role === "TEACHER" && !teachesLesson(c, lesson.teacher?.id)) return error(404, "NOT_FOUND", "Não encontrado.");
   // RF-AGE-02: aulas da série nas próximas 12 semanas (a atual conta 1) e a data da última.
   const following: string[] = [];
   for (let i = 1; i <= 84; i++) {
@@ -5289,6 +5292,10 @@ export const routes: Route[] = [
       if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       const made = classFromInput(body, found.unitId, found);
       if (made instanceof Response) return made;
+      // RN-TUR-01 (#1182): turma com aluno não troca de modalidade.
+      if (made.modalityId !== found.modalityId && (found.blocking || found.scenario?.activeStudents)) {
+        return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "modalityId", message: "a turma tem alunos; a modalidade não muda" }]);
+      }
       const changed = JSON.stringify(found.schedule) !== JSON.stringify(made.schedule);
       Object.assign(found, made, { lastChange: changedNow() });
       return HttpResponse.json({ ...classDetail(found), scheduleChanged: changed });
@@ -5339,16 +5346,16 @@ export const routes: Route[] = [
         for (const c of mockClasses.filter((k) => k.status === "ACTIVE" && k.unitId === unit.id)) {
           for (const [wd, startsAt, endsAt] of c.schedule.filter(([d]) => d === weekday)) {
             const lesson = applyEdit(mockLesson(c, unit, date, wd, startsAt, endsAt, today));
-            if ((teacherId && !teacherId.includes(lesson.teacher.id)) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
-            if (role === "TEACHER" && !teachesLesson(c, lesson.teacher.id)) continue;
+            if ((teacherId && !teacherId.includes(lesson.teacher?.id ?? "")) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
+            if (role === "TEACHER" && !teachesLesson(c, lesson.teacher?.id)) continue;
             lessons.push(lesson);
           }
         }
       }
       for (const a of mockAdhoc.filter((x) => x.unitId === unit.id && x.date >= from && x.date <= to)) {
         const lesson = applyEdit(adhocLesson(a, today));
-        if ((teacherId && !teacherId.includes(lesson.teacher.id)) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
-        if (role === "TEACHER" && !teachesLesson(null, lesson.teacher.id)) continue;
+        if ((teacherId && !teacherId.includes(lesson.teacher?.id ?? "")) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
+        if (role === "TEACHER" && !teachesLesson(null, lesson.teacher?.id)) continue;
         lessons.push(lesson);
       }
       const holiday = syntheticHoliday();

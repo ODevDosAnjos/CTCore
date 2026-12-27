@@ -220,6 +220,18 @@ class PortalScheduleIT extends PortalTermBase {
     }
 
     @Test
+    @DisplayName("#1182 CA4 (RN-PRO-05): aula sem professor aparece na agenda do portal, com teacherName nulo")
+    void withoutTeacher() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        var e = enroll(t, student(t, "Aluno Um", "1990-01-01", acc), "ACTIVE", 0);
+        UUID waiting = lesson(t, e.klass(), null, "2026-11-03", "19:00", "20:00");
+        JsonNode l = byId(schedule(t, acc, Role.STUDENT, "?week=" + WEEK).get("lessons"), waiting);
+        assertThat(l.has("teacherName")).isTrue();
+        assertThat(l.get("teacherName").isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("CA5: aula cancelada por dia sem aula leva o comunicado do dia")
     void noClassDayNotice() throws Exception {
         Tenant t = tenant();

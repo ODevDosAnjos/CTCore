@@ -252,7 +252,7 @@ public class LessonWrite {
                 jdbc.sql("update lesson set title = :t where id = :id and organization_id = :org").param("t", adhocTitle(before.modality().name(), e.date()))
                         .param("id", id).param("org", org).update();
             }
-            Map<String, Object> old = snapshot(before.date(), before.startsAt(), before.endsAt(), before.teacher().id(), before.substitute());
+            Map<String, Object> old = snapshot(before.date(), before.startsAt(), before.endsAt(), before.teacher() == null ? null : before.teacher().id(), before.substitute());
             Map<String, Object> next = snapshot(e.date().toString(), e.start().toString(), e.end().toString(), e.teacherId(), substitute);
             next.put("scope", e.following() ? "FOLLOWING" : "THIS");
             next.put("lessons", rows.size());
@@ -266,7 +266,7 @@ public class LessonWrite {
         m.put("date", date);
         m.put("startsAt", start);
         m.put("endsAt", end);
-        m.put("teacherId", teacher.toString());
+        m.put("teacherId", teacher == null ? null : teacher.toString());
         m.put("substitute", substitute);
         return m;
     }

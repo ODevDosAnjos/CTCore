@@ -1,5 +1,6 @@
 package br.com.ctcore.teacher;
 
+import br.com.ctcore.agenda.FutureLessons;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
@@ -48,9 +49,11 @@ public class TeacherDeactivation {
     private final InviteService invites;
     private final AuditService audit;
     private final TeacherPay pay;
+    private final FutureLessons future;
 
     public TeacherDeactivation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, LinkService links,
-            InviteService invites, AuditService audit, TrainingClassWrite classWrite, TeacherPay pay) {
+            InviteService invites, AuditService audit, TrainingClassWrite classWrite, TeacherPay pay, FutureLessons future) {
+        this.future = future;
         this.pay = pay;
         this.classWrite = classWrite;
         this.jdbc = jdbc;
@@ -115,8 +118,10 @@ public class TeacherDeactivation {
             }
             pay.stop(who, id, ip);
             jdbc.sql("update teacher set status = 'INACTIVE' where id = :id").param("id", id).update();
+            int withoutTeacher = future.teacherLeft(who.organizationId(), id);
             audit.record(AuditEntry.coded(actor(who), "teacher.deactivated", "teacher", id.toString(), null,
                     Map.of("status", "ACTIVE"), Map.of("status", "INACTIVE", "reasonCode", reason.code(), "classesWithoutHead", heads.size() - replaced.size(),
+                            "lessonsWithoutTeacher", withoutTeacher,
                             "replacedClassIds", replaced.stream().map(UUID::toString).toList(),
                             "assistantClassIds", assistants.stream().map(a -> a.id().toString()).toList(),
                             "accessEnded", !t.access().equals("NONE") && !t.access().equals("ENDED")), reason, ip));

@@ -62,6 +62,15 @@ public class FutureLessons {
                 .param("head", headId).param("org", org).param("class", classId).param("now", now()).update();
     }
 
+    /**
+     * RN-PRO-05: o professor foi inativado. A aula fica sem professor até alguém escolher; a substituição continua substituição. Quem ganhou novo
+     * titular já passou por {@link #headChanged}: aqui sobram as turmas sem titular, as substituições e os Eventos do tipo Aula.
+     */
+    public int teacherLeft(UUID org, UUID teacherId) {
+        return jdbc.sql("update lesson l set teacher_id = null from unit u where l.organization_id = :org and l.teacher_id = :teacher and " + AHEAD)
+                .param("org", org).param("teacher", teacherId).param("now", now()).update();
+    }
+
     /** RN-TUR-03: a turma foi desativada. Sai tudo o que não começou, e a turma sai do aviso de feriado ainda não enviado. */
     public int classDeactivated(UUID org, UUID unitId, UUID classId) {
         int removed = jdbc.sql("delete from lesson l using unit u where l.organization_id = :org and l.class_id = :class and " + AHEAD)

@@ -32,7 +32,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const [busy, setBusy] = useState(false);
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
   const summary = [
-    t("agenda.cancel.summary", { name: lessonName(lesson), day, date: br(lesson.date), from: lesson.startsAt, to: lesson.endsAt, teacher: lesson.teacher.name }),
+    t("agenda.cancel.summary", { name: lessonName(lesson), day, date: br(lesson.date), from: lesson.startsAt, to: lesson.endsAt, teacher: lesson.teacher?.name ?? t("agenda.teacherPending") }),
     ...(lesson.class ? [t("agenda.cancel.students", { count: lesson.activeStudents })] : []),
   ].join(" · ");
 

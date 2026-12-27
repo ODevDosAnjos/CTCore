@@ -132,7 +132,7 @@ public class PortalHome {
                 + "from lesson l join unit u on u.organization_id = l.organization_id and u.id = l.unit_id "
                 + "left join training_class tc on tc.organization_id = l.organization_id and tc.id = l.class_id "
                 + "join modality md on md.id = coalesce(tc.modality_id, l.modality_id) "
-                + "join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id left join age_range r on r.id = tc.age_range_id "
+                + "left join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id left join age_range r on r.id = tc.age_range_id "
                 + "where l.organization_id = :org and (l.lesson_date + l.ends_at) > (cast(:now as timestamptz) at time zone u.timezone) and exists ("
                 + "select 1 from enrollment_modality em where " + ACTIVE_ROW + " and em.unit_id = l.unit_id and ("
                 + "(l.class_id is not null and " + ROW_CLASS.formatted("l.class_id") + ") or (l.class_id is null and (l.visibility_class_id is null or "

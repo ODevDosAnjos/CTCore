@@ -3329,7 +3329,9 @@ paths:
         `startsAt` e `endsAt` são iguais em todos os itens de `schedule` (senão 400 em `schedule`).
         Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Capacidade abaixo dos alunos ativos salva
         (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro e `notifyClass` (padrão verdadeiro) vai para a
-        auditoria; as aulas futuras e o comunicado são de outros itens. Grava `class.updated`, sem o link do grupo.
+        auditoria. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário, são refeitas, menos as canceladas à mão,
+        as alteradas e as com substituto (RN-AGE-02); mudou o titular, passam a ele, menos as com substituto. O comunicado é de outro item.
+        Trocar `modalityId` de turma com aluno (matrícula não encerrada, na turma principal ou em outro horário) dá 409 em `modalityId` (RN-TUR-01). Grava `class.updated`, sem o link do grupo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3345,7 +3347,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Turma desativada, ou o nome gerado já é de outra turma ativa da unidade (sem `fields`). O nome é recalculado a cada edição.
+          description: Turma desativada, ou o nome gerado já é de outra turma ativa da unidade (sem `fields`); ou troca da modalidade de turma com aluno (`fields[0].field` = `modalityId`). O nome é recalculado a cada edição.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     get:
       summary: Painel da turma (RF-TUR-02). Coordenador e Administrador.
@@ -3368,7 +3370,7 @@ paths:
     post:
       summary: Desativa a turma (RN-TUR-03). Coordenador e Administrador.
       description: |
-        Só muda `status` para `INACTIVE`; nada é apagado e a turma continua na lista e no painel. Com aluno que a tem como turma principal,
+        Muda `status` para `INACTIVE` e apaga, na mesma transação, as aulas da turma que ainda não começaram (RN-TUR-03); as demais ficam e a turma continua na lista e no painel. Com aluno que a tem como turma principal,
         409 `HAS_PRIMARY_STUDENTS` com `primaryStudents` em `fields` e até 5 campos `student` (`message` = "Nome · Modalidade", por nome); turma já desativada, 409. Sem corpo. Mesmo alcance do painel.
         Grava `class.deactivated`, sem dado pessoal.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -3701,7 +3703,8 @@ paths:
         Muda a situação para `INACTIVE`, encerra o vínculo de Professor na organização (convite pendente é cancelado) e as sessões que
         dependiam dele; a conta e o cadastro continuam. O corpo traz `reason` (obrigatório, um código de RESIGNED, DISMISSED, CONTRACT_ENDED, LEAVE ou OTHER, com `reasonText` de 3 a 200 só no OTHER; só na auditoria) e `replacements`
         (opcional): para cada item, a turma tem o titular trocado por `teacherId` (ativo, da unidade da turma, que ensina a modalidade) e deixa de
-        ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05). O professor sai das turmas em que era auxiliar. Tudo na
+        ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05). As aulas que ainda não começaram passam ao novo titular ou,
+        sem ele, ficam com `teacher` nulo, como as substituições e os Eventos do tipo Aula do inativado. O professor sai das turmas em que era auxiliar. Tudo na
         mesma transação. `reason` ausente ou fora da lista: 400 em `reason`; `reasonText` fora de 3 a 200 com OTHER: 400 em `reasonText`; `teacherId` inválido: 400 em `replacements`; `classId` que não é
         turma ativa dele como titular (ou é de outra organização): 400 em `replacements`, sem revelar a existência. O Coordenador inativa qualquer
         professor; o Administrador só quem tem todas as unidades entre as dele (senão 403). Professor já inativo: 409. Grava `teacher.deactivated`
@@ -7641,7 +7644,7 @@ components:
         title: { type: string, nullable: true, description: Título da aula avulsa; nulo na aula de turma. }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        teacher: { $ref: '#/components/schemas/ClassRef' }
+        teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
         activeStudents: { type: integer, minimum: 0, description: Alunos ativos da turma; 0 na aula avulsa. }
     PlatformOrganizationRow:
       type: object
@@ -8675,7 +8678,7 @@ components:
         title: { type: string, nullable: true, description: Título da aula avulsa; nulo na aula de turma. }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        teacher: { $ref: '#/components/schemas/ClassRef', description: Professor da aula. }
+        teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
         substitute: { type: boolean }
         canEdit: { type: boolean }
         canCancel: { type: boolean }
@@ -8697,7 +8700,7 @@ components:
         visibilityClass: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Turma que vê a aula avulsa no portal; nula = todas as turmas da unidade. }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        teacher: { $ref: '#/components/schemas/ClassRef', description: Professor da aula. }
+        teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
         head: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Titular da turma; só na substituição. }
         substitute: { type: boolean }
         activeStudents: { type: integer, minimum: 0 }
@@ -8829,7 +8832,7 @@ components:
                 date: { type: string, format: date }
                 startsAt: { type: string, example: '19:00' }
                 endsAt: { type: string, example: '20:00' }
-                teacher: { $ref: '#/components/schemas/ClassRef' }
+                teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
             students: { type: array, items: { $ref: '#/components/schemas/ClassStudent' } }
             deactivation:
               type: object
@@ -11098,7 +11101,7 @@ components:
         startsAt: { type: string, example: '19:00' }
         endsAt: { type: string, example: '20:00' }
         title: { type: string, description: 'Na aula de turma, modalidade, faixa e variação, sem dias nem hora; na avulsa, o título dela.' }
-        teacherName: { type: string, description: Só o nome (RN-POR-06a). }
+        teacherName: { type: string, nullable: true, description: 'Só o nome (RN-POR-06a); nulo enquanto ninguém foi escolhido (RN-PRO-05).' }
         status: { type: string, enum: [SCHEDULED, CANCELLED] }
         cancelReason: { type: string, nullable: true }
         changed: { type: boolean, description: Com professor substituto ou alterada à mão. }
@@ -11551,7 +11554,7 @@ components:
               noticeId: { type: string, format: uuid, nullable: true }
               modality: { $ref: '#/components/schemas/PortalHomeRef' }
               unit: { $ref: '#/components/schemas/PortalHomeRef' }
-              teacherName: { type: string, description: 'Nome do professor que dá a aula (o substituto, quando há); nada mais do professor.' }
+              teacherName: { type: string, nullable: true, description: 'Nome do professor que dá a aula (o substituto, quando há); nada mais do professor. Nulo enquanto ninguém foi escolhido (RN-PRO-05).' }
         noClassDays:
           type: array
           items:

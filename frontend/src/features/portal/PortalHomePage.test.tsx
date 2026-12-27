@@ -73,6 +73,13 @@ describe("PortalHomePage (RF-POR-02)", () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it("CA17 (#1182): próxima aula sem professor mostra Professor a Definir", async () => {
+    serve(home({ lessons: [lesson({ teacherName: null })] }));
+    view();
+    await screen.findByRole("region", { name: "Sua Próxima Aula" });
+    expect(within(next()).getByText(/^Professor a Definir · /)).toBeInTheDocument();
+  });
+
   it("CA1: cabeçalho com o nome e a data; primeiro o que pede ação", async () => {
     serve(home({ lessons: [lesson(), lesson({ id: "l2", title: "Jiu-Jitsu Livre", date: "2026-10-30" })] }));
     view();

@@ -112,6 +112,35 @@ class FutureLessonsConcurrencyIT extends FutureLessonsBase {
     }
 
     @Test
+    @DisplayName("CA14d: editar uma aula enquanto o professor dela é inativado: os dois terminam, e nenhuma fica com ele")
+    void lessonEditAndTeacherDeactivation() throws Exception {
+        Setup s = generated(MONDAY, FRIDAY);
+        var coord = who(s.t(), Role.COORDINATOR);
+        LocalDate day = next(FRIDAY, 0);
+        Map<String, Object> edit = Map.of("scope", "FOLLOWING", "date", day.toString(), "startsAt", "18:00", "endsAt", "19:00", "teacherId", s.ana());
+        var r = crossing(LESSON, at(s.klass(), next(MONDAY, 0)),
+                () -> send(MockMvcRequestBuilders.put("/api/v1/agenda/lessons/" + at(s.klass(), day)), edit, coord).getStatus(),
+                () -> deactivateTeacher(s.ana(), null, coord).getStatus());
+        assertThat(List.of(r.first(), r.second())).containsExactly(200, 200);
+        assertThat(ahead(s.klass(), "teacher_id is null and starts_at = '18:00'")).isEqualTo(16);
+    }
+
+    @Test
+    @DisplayName("CA14d: editar um Recesso enquanto o professor das aulas dele é inativado: os dois terminam")
+    void recessEditAndTeacherDeactivation() throws Exception {
+        Setup s = generated(MONDAY, FRIDAY);
+        var coord = who(s.t(), Role.COORDINATOR);
+        LocalDate day = next(FRIDAY, 1), other = next(MONDAY, 1);
+        UUID recess = recess(s.t(), day, coord);
+        var r = crossing("select 1 from no_class_day where id = ? for update", recess,
+                () -> put(recess, body(other.toString(), other.toString(), "Recesso", s.t().unitId()), coord).getStatus(),
+                () -> deactivateTeacher(s.ana(), null, coord).getStatus());
+        assertThat(List.of(r.first(), r.second())).containsExactly(200, 200);
+        assertThat(row(at(s.klass(), day))).isEqualTo("-|" + day + "|19:00|SCHEDULED|false");
+        assertThat(row(at(s.klass(), other))).isEqualTo("-|" + other + "|19:00|CANCELLED|false");
+    }
+
+    @Test
     @DisplayName("CA14 (R6): Recesso criado durante a mudança de horário cancela a aula do horário novo")
     void recessDuringTheEdit() throws Exception {
         Setup s = generated(MONDAY, FRIDAY);
@@ -120,5 +149,18 @@ class FutureLessonsConcurrencyIT extends FutureLessonsBase {
         crossing(LESSON, at(s.klass(), day), () -> newTime(s, "20:00", "21:00", coord, MONDAY, FRIDAY), () -> recess(s.t(), day, coord));
         assertThat(row(at(s.klass(), day))).isEqualTo("Ana|" + day + "|20:00|CANCELLED|false");
         assertOnePerDay(s.klass());
+    }
+
+    @Test
+    @DisplayName("CA14 (R2, R6): Evento do tipo Aula criado durante a inativação do professor é recusado")
+    void eventDuringTeacherDeactivation() throws Exception {
+        Setup s = generated(MONDAY, FRIDAY);
+        var coord = who(s.t(), Role.COORDINATOR);
+        Map<String, Object> event = Map.of("unitId", s.t().unitId(), "modalityId", s.judo(), "date", next(FRIDAY, 0).toString(), "startsAt", "10:00", "endsAt", "11:00",
+                "teacherId", s.ana());
+        var r = crossing(LESSON, at(s.klass(), next(FRIDAY, 0)), () -> deactivateTeacher(s.ana(), null, coord).getStatus(),
+                () -> send(MockMvcRequestBuilders.post("/api/v1/agenda/lessons"), event, coord).getStatus());
+        assertThat(List.of(r.first(), r.second())).containsExactly(200, 422);
+        assertThat(count("organization_id = ? and class_id is null", s.t().orgId())).isZero();
     }
 }

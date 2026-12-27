@@ -121,6 +121,12 @@ describe("AgendaPage", () => {
     expect(calls[0].get("to")).toBe(addDays(sunday(), 6));
   });
 
+  it.each([1280, 360])("CA17 (#1182): o cartão da aula sem professor mostra Professor a Definir (%i px)", async (width) => {
+    setup({ width, view: data({ lessons: Array.from({ length: 7 }, (_, i) => lesson({ id: `p${i}`, date: addDays(sunday(), i), teacher: null })) }) });
+    await ready();
+    expect((await screen.findAllByText("Professor a Definir")).length).toBeGreaterThan(0);
+  });
+
   it("CA5, CA6: com mais de uma unidade em Todas o cartão mostra a unidade; o link leva à gaveta mantendo ?semana=", async () => {
     const user = userEvent.setup();
     setup({ view: data({ units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }], lessons: [lesson({}), lesson({ id: "l1b", date: addDays(sunday(), 7) })] }) });

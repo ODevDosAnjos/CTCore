@@ -243,6 +243,19 @@ class PortalHomeIT extends PortalTermBase {
         assertThat(home(t, acc, Role.STUDENT, "").get("lessons")).isEmpty();
     }
 
+    @Test
+    @DisplayName("#1182 CA4 (RN-PRO-05): aula sem professor aparece no Início do portal, com teacherName nulo")
+    void lessonWithoutTeacher() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        var e = enroll(t, student(t, "Aluno Um", "1990-01-01", acc), "ACTIVE", 0);
+        UUID waiting = lesson(t, e.klass(), null, 1, "18:00", "19:00", false, false);
+        JsonNode list = home(t, acc, Role.STUDENT, "").get("lessons");
+        assertThat(ids(list)).containsExactly(waiting.toString());
+        assertThat(list.get(0).has("teacherName")).isTrue();
+        assertThat(list.get(0).get("teacherName").isNull()).isTrue();
+    }
+
     private UUID announcement(Tenant t, String kind, UUID unit, UUID klass, UUID modality, LocalDate pinnedUntil) {
         return announcement(t, kind, unit, klass, modality, pinnedUntil, true);
     }

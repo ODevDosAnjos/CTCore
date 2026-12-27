@@ -149,6 +149,18 @@ describe("LessonPanelPage", () => {
     expect(items[2]).toHaveClass("text-danger-foreground");
   });
 
+  it.each([
+    ["claro", false],
+    ["escuro", true],
+  ])("CA17 (#1182): aula sem professor mostra Professor a Definir, sem avatar, sem violação no axe no tema %s", async (_n, dark) => {
+    setDevicePrefersDark(dark);
+    setup({ lesson: detail({ teacher: null }) });
+    await ready();
+    const line = within(screen.getByRole("dialog")).getByText("Professor da Aula").nextElementSibling!;
+    expect(line.textContent).toBe("Professor a Definir");
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
   it("CA32: o painel mostra a lista simples dos alunos da aula, pedida pelo id da aula", async () => {
     setup({ role: "TEACHER" });
     await ready();

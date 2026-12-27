@@ -31,7 +31,7 @@ function toBoard(data: AgendaData, days: string[], search: string, showUnit: boo
     startsAt: l.startsAt,
     endsAt: l.endsAt,
     name: lessonName(l),
-    teacher: l.teacher.name,
+    teacher: l.teacher?.name ?? t("agenda.teacherPending"),
     unit: showUnit ? l.unit.name : undefined,
     color: modalityColor(l.modality.id),
     cancelled: l.status === "CANCELLED",

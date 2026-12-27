@@ -37,7 +37,7 @@ export interface HomeLesson {
   adhoc: boolean;
   modality: HomeRef;
   unit: HomeRef;
-  teacherName: string;
+  teacherName: string | null;
 }
 export interface HomeNotice {
   id: string;
