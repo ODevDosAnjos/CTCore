@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -102,8 +103,36 @@ public class EmailService {
      */
     public UUID sendText(UUID organizationId, String to, EmailTemplate template, String subject, String plainBody) {
         String skip = transactions.provision(organizationId, () -> skipReason(organizationId, to, template));
-        String html = EmailLayout.html(HtmlUtils.htmlEscape(plainBody, "UTF-8").replace("\n", "<br>"), null, null);
-        return insert(organizationId, skip, to, template, subject.replaceAll("[\r\n]+", " "), html);
+        return insert(organizationId, skip, to, template, oneLine(subject), plainHtml(plainBody));
+    }
+
+    private static String oneLine(String subject) {
+        return subject.replaceAll("[\r\n]+", " ");
+    }
+
+    private static String plainHtml(String text) {
+        return EmailLayout.html(HtmlUtils.htmlEscape(text, "UTF-8").replace("\n", "<br>"), null, null);
+    }
+
+    /**
+     * Issue 1183: stores one row per address, in the caller's transaction, and sends nothing: {@link EmailRetryJob} does it. What undoes the fact
+     * undoes the notice, and a run cut in the middle repeats at most the message it was sending, never the batch. Ready text and the same rules of
+     * {@link #sendText}; {@code always} ignores the opt-out (RN-COM-13: a recess is an announcement that always arrives).
+     */
+    public void enqueue(UUID organizationId, Collection<String> to, EmailTemplate template, String subject, String plainBody, UUID announcementId, boolean always) {
+        if (to.isEmpty()) return;
+        inScope(organizationId, () -> jdbc.sql("insert into email_message (to_email, template, subject, body, status, next_attempt_at, created_at, organization_id, last_error, announcement_id) "
+                + "select x.address, :t, :s, case when x.skip is null and :on then :b end, case when x.skip is not null then 'SKIPPED' when :on then 'PENDING' else 'DISABLED' end, "
+                + ":now, :now, :org, x.skip, :ann from (select a.address, case "
+                + "when :optional and lower(a.address) in (select lower(c.email) from account_link l join account c on c.id = l.account_id "
+                + "where l.organization_id = :org and not l.announcement_email) then 'OPT_OUT' "
+                + "when lower(a.address) in (select lower(email) from student where organization_id = :org and email_problem_at is not null) "
+                + "or lower(a.address) in (select lower(c.email) from guardian g join account c on c.id = g.account_id "
+                + "where g.organization_id = :org and g.email_problem_at is not null) then 'EMAIL_PROBLEM' end as skip from unnest(:to) as a(address)) x")
+                .param("t", template.name()).param("s", oneLine(subject)).param("b", plainHtml(plainBody)).param("on", sender.isEnabled()).param("now", now())
+                .param("org", organizationId).param("ann", announcementId, java.sql.Types.OTHER)
+                .param("optional", !always && template.kind == EmailTemplate.Kind.ANNOUNCEMENT).param("to", to.toArray(String[]::new)).update());
+        refreshQueue();
     }
 
     private String skipReason(UUID org, String to, EmailTemplate template) {

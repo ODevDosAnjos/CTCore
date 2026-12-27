@@ -7,6 +7,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.communication.ClassNotices;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import java.util.ArrayList;
@@ -25,9 +26,11 @@ public class TrainingClassDeactivation {
     private final TrainingClasses classes;
     private final AuditService audit;
     private final FutureLessons future;
+    private final ClassNotices notices;
 
     public TrainingClassDeactivation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, TrainingClasses classes, AuditService audit,
-            FutureLessons future) {
+            FutureLessons future, ClassNotices notices) {
+        this.notices = notices;
         this.future = future;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -52,6 +55,7 @@ public class TrainingClassDeactivation {
             jdbc.sql("update training_class set status = 'INACTIVE' where id = :id and organization_id = :org")
                     .param("id", id).param("org", who.organizationId()).update();
             int removed = future.classDeactivated(who.organizationId(), unit, id);
+            if (removed > 0) notices.classClosed(who.organizationId(), id); // RN-TUR-03: um e-mail só, não um por aula
             audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "class.deactivated",
                     "training_class", id.toString(), unit, Map.of("status", "ACTIVE"), Map.of("status", "INACTIVE", "removedLessons", removed), null, ip));
             return classes.get(who, id);
