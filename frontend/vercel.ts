@@ -1,5 +1,5 @@
 // Publicação na Vercel. Dois projetos usam esta pasta: o do aplicativo (sem CTCORE_PUBLICACAO) e o do site
-// (CTCORE_PUBLICACAO=site, com VITE_SITE_URL e VITE_APP_URL). Ver "Ambientes" no README da raiz.
+// (CTCORE_PUBLICACAO=site, com VITE_SITE_URL e VITE_APP_URL). O do aplicativo exige CTCORE_API_URL na produção. Ver "Ambientes" no README da raiz.
 
 // Primeiro trecho de cada caminho do aplicativo: no endereço do site, redirecionam para ele.
 // Caminho novo no App entra aqui (o teste src/site/publicacao.test.ts reprova o que faltar).
@@ -14,7 +14,7 @@ const noindex = [{ source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noi
 
 function obrigatoria(nome: string) {
   const valor = process.env[nome];
-  if (!valor) throw new Error(`publicação do site: falta a variável ${nome}`);
+  if (!valor) throw new Error(`publicação: falta a variável ${nome}`);
   return valor.replace(/\/$/, "");
 }
 
@@ -35,6 +35,19 @@ function site() {
   };
 }
 
+// #1195: para onde vai o /api. Só o staging dispensa a variável: a `dev` e a prévia de branch conhecida que não seja a `main`.
+// `main`, produção de outra branch e branch desconhecida falham, para nunca gravar dado real no staging.
+// VERCEL_ENV e VERCEL_GIT_COMMIT_REF só existem com "Enable access to System Environment Variables" ligado no projeto.
+function destinoDaApi(env: Record<string, string | undefined>) {
+  const branch = env.VERCEL_GIT_COMMIT_REF;
+  const staging = branch === "dev" || (!!branch && branch !== "main" && env.VERCEL_ENV === "preview");
+  const url = env.CTCORE_API_URL?.replace(/\/$/, "");
+  if (!url && staging) return "https://ctcore.onrender.com";
+  if (!url) throw new Error("publicação: falta a variável CTCORE_API_URL");
+  if (!/^https:\/\/[^/?#\s]+$/.test(url)) throw new Error("publicação: CTCORE_API_URL precisa ser https://<endereço da API>, sem caminho");
+  return url;
+}
+
 function aplicativo() {
   return {
     // #1177: a API só conta o endereço do visitante quando sabe que a chamada passou por aqui. O valor fica só no painel.
@@ -48,7 +61,7 @@ function aplicativo() {
       },
     ],
     rewrites: [
-      { source: "/api/:path*", destination: "https://ctcore.onrender.com/api/:path*" },
+      { source: "/api/:path*", destination: `${destinoDaApi(process.env)}/api/:path*` },
       { source: "/(.*)", destination: "/index.html" },
     ],
     headers: noindex,
