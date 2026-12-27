@@ -325,7 +325,7 @@ Em cada etapa: especificação, teste, ver falhar pelo motivo certo, corrigir. `
 - D9 (visível): o prazo do reembolso conta da data do provedor, inclusive no cadastro. Motivo: texto da RN-ASS-11 e da issue.
 - D10 (técnica): conciliação, recibos e tarefas internas continuam em toda situação. Motivo: dinheiro já pago não pode ficar sem baixa (RN-PAG-12).
 
-Aprovação (26/12/2026): D1 a D10 nas opções recomendadas. A D1 foi perguntada ao dono e está sem resposta; o recomeço fica num ponto só (4.2), para a troca continuar sendo de uma linha.
+Aprovação (26/12/2026): D1 a D10 nas opções recomendadas, inclusive a D1, decidida pelo agente; o recomeço fica num ponto só (4.2), para a troca continuar sendo de uma linha.
 
 ## Construção
 
