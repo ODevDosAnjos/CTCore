@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { abrir, chamar } from "./sessao";
-import { excecao, quieta, vigiar } from "./vigia";
+import { quieta, vigiar } from "./vigia";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** Abre a tela e devolve o que o servidor respondeu à consulta que ela fez. */

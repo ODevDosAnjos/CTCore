@@ -179,10 +179,12 @@ Antes de cada commit: `mvnw test-compile`, `npm run lint`, `npm run typecheck` (
 
 ## Construção
 
-Feito como no plano, sobre a branch do épico já com #1176, #1178 e #1192. Conferências pedidas na aprovação:
+Feito como no plano, sobre a branch do épico já com #1176, #1178 e #1192; a #1183 e a #1191 entraram depois, sem conflito. Conferências pedidas na aprovação:
 
-- **Portas que abrem sessão:** `account_session` só recebe linha em `SessionService.createAfterCode`; só o `AuthService` a chama, e o cookie só sai de `AuthController.started`. A volta de quem perdeu o celular (#1176) apaga as duas etapas e manda o link de senha nova: entra por `/password-reset/{code}`, que passa por `started`. Nenhuma porta ficou de fora.
+- **Portas que abrem sessão:** `account_session` só recebe linha em `SessionService.createAfterCode`; só o `AuthService` a chama, e o cookie só sai de `AuthController.started`. A volta de quem perdeu o celular (#1176) apaga as duas etapas e manda a pessoa pedir senha nova: ela entra por `/password-reset/{code}`, que passa por `started`. Nenhuma porta ficou de fora.
 - **Login por cima (#1192):** `lib/api.ts` lê o cookie em cada gravação (`csrf()`), então a escolha do vínculo e o Salvar depois do login já levam o token novo. `peekSession` é leitura e não leva token.
+- **Último acesso do vínculo (#1191):** é gravado dentro da renovação da sessão; a consulta automática, que não renova, também não conta como acesso. `SessionUseIT` confere.
+- **Fumaça:** com a #1191 e esta, não sobra exceção; a função `excecao`, de `vigia.ts`, fica sem uso, para o próximo defeito conhecido.
 
 | Tarefa | Prova escrita |
 | --- | --- |

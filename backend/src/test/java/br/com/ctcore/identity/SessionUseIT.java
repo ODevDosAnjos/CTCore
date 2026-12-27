@@ -27,6 +27,10 @@ class SessionUseIT extends AuthBase {
         return admin.queryForObject("select " + column + " from account_session where token_hash = ?", OffsetDateTime.class, Codes.hash(session.getValue())).toInstant();
     }
 
+    private Instant linkAccess() {
+        return admin.queryForObject("select last_access_at from account_link", OffsetDateTime.class).toInstant();
+    }
+
     private Cookie manager() throws Exception {
         link(account("mgr@x.com"), org(), "ADMINISTRATOR", "ACTIVE");
         return sessionOf("mgr@x.com");
@@ -64,12 +68,13 @@ class SessionUseIT extends AuthBase {
     @DisplayName("RN-ACE-19 #1198 CA8: só as quatro rotas da lista não renovam, mesmo com o caminho codificado; as vizinhas renovam")
     void whatCounts() throws Exception {
         Cookie session = manager();
-        Instant used = at("last_used_at", session), expires = at("expires_at", session);
+        Instant used = at("last_used_at", session), expires = at("expires_at", session), access = linkAccess();
         clock.now = clock.now.plus(Duration.ofHours(1));
         for (String url : List.of(BELL, BELL + "?x=1", SHELL, "/api/v1/subscription/payments/" + UUID.randomUUID(), "/api/v1/portal/payments/" + UUID.randomUUID())) {
             assertThat(status(url, session)).as(url).isNotEqualTo(401);
             assertThat(at("last_used_at", session)).as(url).isEqualTo(used);
             assertThat(at("expires_at", session)).as(url).isEqualTo(expires);
+            assertThat(linkAccess()).as(url).isEqualTo(access); // nem o último acesso do vínculo (RF-ACE-07)
         }
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(java.net.URI.create("/api/v1/notifications/%75nread-count"))
                 .secure(true).cookie(session));
@@ -78,6 +83,7 @@ class SessionUseIT extends AuthBase {
             clock.now = clock.now.plus(Duration.ofHours(1));
             assertThat(status(url, session)).as(url).isNotEqualTo(401);
             assertThat(at("last_used_at", session)).as(url).isEqualTo(clock.now);
+            assertThat(linkAccess()).as(url).isEqualTo(clock.now);
             assertThat(at("expires_at", session)).as(url).isEqualTo(clock.now.plus(Duration.ofHours(12)));
         }
     }
