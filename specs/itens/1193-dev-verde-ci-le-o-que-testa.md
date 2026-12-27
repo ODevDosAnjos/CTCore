@@ -158,3 +158,11 @@ Nenhuma muda o que o usuário do sistema vê.
 - CA1 a CA3: a execução no push, uma só por commit, e a espera entre dois merges.
 - O `ci-gate` do push aparecer verde no PR de `dev` para `main` e nenhuma execução `pull_request` nele. Se não valer, desfazer como na D1.
 - R2 continua aberto até o dono ligar as duas opções na proteção da `dev`.
+
+## Verificação
+
+### Rodada 1 — OK
+
+- Leitura do diff inteiro. No push, a seleção por pasta recebe o alvo `main` e roda tudo, e o gitleaks varre `origin/main..<commit>`; no PR, os dois ficam como eram.
+- Repetidas as cinco provas de script (`image-build`, `changed-areas`, `seed`, `aguardar-ci`, `suggestion-status`): passam. `numeracao.sh` e gitleaks sem apontamento.
+- NÃO CONFERIDO (só no GitHub, depois que o `ci.yml` chegar à `dev`): CA1 a CA3.
