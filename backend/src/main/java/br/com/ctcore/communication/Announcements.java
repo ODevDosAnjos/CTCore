@@ -34,17 +34,18 @@ import org.springframework.stereotype.Service;
 
 /**
  * RF-COM-01: a lista de comunicados da gestão e o cancelamento do agendado. Quem vê (D2): Coordenador tudo; Administrador as unidades dele (sem "todas as
- * unidades"); Professor o que enviou e o destinado às suas turmas. O comunicado enviado não se apaga nem se edita (RN-COM-06). Só contagens de destinatários
+ * unidades"); Professor o que enviou e o destinado às suas turmas, já enviado e com o texto. O comunicado enviado não se apaga nem se edita (RN-COM-06). Só contagens de destinatários
  * e leituras na resposta, nunca dados de pessoa.
  */
 @Service
 public class Announcements {
     public record Target(String kind, UUID id, String name) {}
 
+    /** {@code body}: texto sem os sinais, só para o Professor, que não tem outra rota para lê-lo (RN-COM-01); nulo para a gestão. */
     public record Item(UUID id, OffsetDateTime date, Target target, String title, String type, String author, String status, Integer recipients, long reads,
-            LocalDate pinnedUntil, Integer estimatedRecipients, boolean editable) {
+            LocalDate pinnedUntil, Integer estimatedRecipients, boolean editable, String body) {
         Item withEstimate(int n) {
-            return new Item(id, date, target, title, type, author, status, recipients, reads, pinnedUntil, n, editable);
+            return new Item(id, date, target, title, type, author, status, recipients, reads, pinnedUntil, n, editable, body);
         }
     }
 
@@ -180,13 +181,13 @@ public class Announcements {
             List<Item> items = jdbc.sql("select a.id, coalesce(a.sent_at, a.scheduled_for), a.target_kind, case when a.target_kind in ('CLASSES', 'STUDENTS') then null else coalesce(c.id, m.id, u.id) end, " + NAME + ", a.title, a.type, "
                     + "coalesce(nullif(btrim(au.name), ''), au.email), a.sent_at is null, a.recipient_count, "
                     + "(select count(*) from announcement_read r where r.announcement_id = a.id and r.organization_id = a.organization_id), a.pinned_until, "
-                    + "a.sent_at is null and a.no_class_day_id is null" + from_
+                    + "a.sent_at is null and a.no_class_day_id is null, a.body" + from_
                     + " order by " + order + ", a.id limit :limit offset :offset").params(params)
                     .query((rs, n) -> new Item(rs.getObject(1, UUID.class), rs.getObject(2, OffsetDateTime.class),
                             new Target(rs.getString(3), rs.getObject(4, UUID.class), rs.getString(5)), rs.getString(6), rs.getString(7), rs.getString(8),
                             rs.getBoolean(9) ? "SCHEDULED" : "SENT", rs.getObject(10) == null ? null : rs.getInt(10), rs.getLong(11), rs.getObject(12, LocalDate.class), null,
                             // RN-COM-06 (issue 1112): o Professor não edita.
-                            rs.getBoolean(13) && who.role() != Role.TEACHER)).list();
+                            rs.getBoolean(13) && who.role() != Role.TEACHER, who.role() == Role.TEACHER ? AnnouncementText.plain(rs.getString(14)) : null)).list();
             // Estimativa só das linhas agendadas da página (no máximo size consultas).
             items = items.stream().map(i -> "SCHEDULED".equals(i.status()) ? i.withEstimate(estimate(org, i.id())) : i).toList();
             return new AnnouncementList(items, page.page(), page.size(), total);
@@ -201,7 +202,8 @@ public class Announcements {
             where.append(" and a.unit_id in (:reach)");
             params.put("reach", reach);
         } else if (who.role() == Role.TEACHER) {
-            where.append(" and (a.author_account_id = :acc or a.class_id in (" + AnnouncementTargets.TEACHER_CLASSES + ") or exists (select 1 from announcement_class ac where ac.organization_id = a.organization_id "
+            // RN-COM-01: o agendado ainda pode mudar ou ser cancelado; o Professor só o vê depois do envio.
+            where.append(" and a.sent_at is not null and (a.author_account_id = :acc or a.class_id in (" + AnnouncementTargets.TEACHER_CLASSES + ") or exists (select 1 from announcement_class ac where ac.organization_id = a.organization_id "
                     + "and ac.announcement_id = a.id and ac.class_id in (" + AnnouncementTargets.TEACHER_CLASSES + ")))");
             params.put("acc", who.accountId());
         }

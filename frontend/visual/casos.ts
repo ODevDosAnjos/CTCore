@@ -417,6 +417,7 @@ export const casos: Caso[] = [
   { nome: "ficha-professor", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-02-19:00/alunos/00000000-0000-0000-0000-000000000701", perfil: prof, matricula: true },
   // Issue 789: Avisos do Professor, na moldura do portal (a tela de envio saiu na issue 904). Sem canvas (a tela nasceu da decisão do dono); segue a vitrine.
   { nome: "professor-avisos", rota: "/avisos", perfil: prof },
+  { nome: "professor-aviso-aberto", rota: "/avisos", perfil: prof, passos: [{ clicar: ".*Aula de sexta cancelada" }] }, // issue 1188: o texto do comunicado, na própria linha
   // Ficha do aluno e Editar dados pessoais (#466), como telas desde a RNF-59 (issue 788). GMFicha e GMAlunoEditar têm 360 px: a comparação a 390 px é pelas capturas (D5 da #435).
   { nome: "ficha-aluno", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana },
   // Issue 893: o "⋯" aberto (Nova cobrança avulsa, Adicionar modalidade) e o menor, com a aba e o cartão Responsáveis (o adulto, acima, não os tem).

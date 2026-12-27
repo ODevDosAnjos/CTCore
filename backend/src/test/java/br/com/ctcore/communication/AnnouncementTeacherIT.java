@@ -47,4 +47,70 @@ class AnnouncementTeacherIT extends AnnouncementBase {
         assertThat(titles("", foreignTeacher)).isEmpty();
         assertThat(titles("", accountIn(a, Role.TEACHER, a.unitId()))).isEmpty();
     }
+
+    private void body(UUID id, String text) {
+        adminJdbc().update("update announcement set body = ? where id = ?", text, id);
+    }
+
+    @Test
+    @DisplayName("Issue 1188 CA1/CA4: o Professor recebe o texto sem os sinais, como titular, auxiliar e no de várias turmas; a gestão recebe body nulo")
+    void teacherReadsTheText() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR), teacher = account(t, Role.TEACHER);
+        UUID me = teacher(t, teacher), another = teacher(t, null);
+        UUID mine = klass(t, "Minha", me), assisted = klass(t, "Auxiliar", another);
+        adminJdbc().update("insert into training_class_assistant (organization_id, class_id, teacher_id) values (?, ?, ?)", t.orgId(), assisted, me);
+        body(announcement(t, coordinator, "CLASS", t.unitId(), mine, "GENERAL", "Titular", null, "2026-10-05T15:00:00Z"),
+                "**Atenção** <b>\n\n- item 1\nVeja [o site](https://exemplo.test/x)");
+        body(announcement(t, coordinator, "CLASS", t.unitId(), assisted, "GENERAL", "Auxiliar", null, "2026-10-05T14:00:00Z"), "Texto da auxiliar");
+        UUID classes = announcement(t, coordinator, "CLASSES", t.unitId(), null, "NO_CLASS_DAY", "Recesso", null, "2026-10-05T13:00:00Z");
+        body(classes, "Texto do recesso");
+        adminJdbc().update("insert into announcement_class (organization_id, announcement_id, class_id) values (?, ?, ?)", t.orgId(), classes, mine);
+
+        assertThat(ok(send(HttpMethod.GET, "/announcements?sort=date,desc", teacher), 200).get("items").findValuesAsText("body"))
+                .containsExactly("Atenção <b>\n\n- item 1\nVeja o site (https://exemplo.test/x)", "Texto da auxiliar", "Texto do recesso");
+        for (AccountPrincipal who : new AccountPrincipal[] {coordinator, accountIn(t, Role.ADMINISTRATOR, t.unitId())}) {
+            assertThat(ok(send(HttpMethod.GET, "/announcements", who), 200).get("items")).as(who.role().name()).hasSize(3).allMatch(i -> i.get("body").isNull());
+        }
+    }
+
+    @Test
+    @DisplayName("Issue 1188 CA2: agendado para a turma dele ou criado por ele não aparece nem conta no total; depois do envio, aparece. A gestão continua vendo")
+    void scheduledIsHidden() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = account(t, Role.COORDINATOR), teacher = account(t, Role.TEACHER);
+        UUID klass = klass(t, "Minha", teacher(t, teacher));
+        UUID toClass = announcement(t, coordinator, "CLASS", t.unitId(), klass, "GENERAL", "Agendado para a turma", "2099-01-01T12:00:00Z", null);
+        scheduledToUnit(t, teacher, "Agendado por ele");
+        assertThat(ok(send(HttpMethod.GET, "/announcements", teacher), 200).get("total").asInt()).isZero();
+        assertThat(titles("", teacher)).isEmpty();
+        assertThat(ok(send(HttpMethod.GET, "/announcements", coordinator), 200).get("items")).hasSize(2).allMatch(i -> i.get("editable").asBoolean());
+        adminJdbc().update("update announcement set sent_at = '2026-10-05T15:00:00Z', recipient_count = 1 where id = ?", toClass);
+        assertThat(titles("", teacher)).containsExactly("Agendado para a turma");
+    }
+
+    @Test
+    @DisplayName("Issue 1188 CA3: o texto não chega ao Professor de outra organização ou de outra turma, nem por filtro; Aluno e Responsável 403, anônimo 401; a leitura para editar segue 403")
+    void textStaysInReach() throws Exception {
+        Tenant a = tenant(), b = tenant();
+        AccountPrincipal coordinator = account(a, Role.COORDINATOR), teacher = account(a, Role.TEACHER), otherClass = account(a, Role.TEACHER), foreign = account(b, Role.TEACHER);
+        UUID klass = klass(a, "Minha", teacher(a, teacher));
+        klass(a, "Outra", teacher(a, otherClass));
+        klass(b, "Da B", teacher(b, foreign));
+        UUID id = announcement(a, coordinator, "CLASS", a.unitId(), klass, "GENERAL", "Reservado", null, "2026-10-05T15:00:00Z");
+        body(id, "Segredo da turma");
+        for (String flags : new String[] {"{true,true,true,true,true}", "{false,false,false,false,false}"}) {
+            adminJdbc().update("update unit_settings set teacher_permissions = '" + flags + "'");
+            for (AccountPrincipal who : new AccountPrincipal[] {otherClass, foreign}) {
+                for (String query : new String[] {"", "?classId=" + klass}) {
+                    var response = send(HttpMethod.GET, "/announcements" + query, who);
+                    assertThat(ok(response, 200).get("total").asInt()).as(query + flags).isZero();
+                    assertThat(response.getContentAsString()).doesNotContain("Segredo da turma");
+                }
+            }
+            assertThat(send(HttpMethod.GET, "/announcements/" + id, teacher).getStatus()).isEqualTo(403);
+        }
+        for (Role role : new Role[] {Role.STUDENT, Role.GUARDIAN}) assertThat(send(HttpMethod.GET, "/announcements", account(a, role)).getStatus()).isEqualTo(403);
+        assertThat(send(HttpMethod.GET, "/announcements", null).getStatus()).isEqualTo(401);
+    }
 }

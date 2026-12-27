@@ -436,4 +436,20 @@ class PortalAnnouncementsIT extends PortalTermBase {
         assertThat(body(postTo(portal(t, acc, Role.STUDENT), "/read-all")).get("dismissed").asInt()).isZero();
         assertThat(count("announcement_read") + count("announcement_dismissal")).isZero();
     }
+
+    @Test
+    @DisplayName("Issue 1188 (RN-COM-05): o aviso aberto e o resumo da lista saem sem os sinais do formato, com o link como texto e as quebras no texto aberto")
+    void plainText() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno-texto@portal.example");
+        enroll(t, student(t, "Aluno Texto", "1990-01-01", acc), "ACTIVE", 0);
+        UUID id = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z");
+        adminJdbc().update("update announcement set body = ? where id = ?", "**Atenção** <b>\n\n- item 1\nVeja [o site](https://exemplo.test/x)", id);
+
+        assertThat(list(t, acc, Role.STUDENT, "").get("items").get(0).get("summary").asText()).isEqualTo("Atenção <b> - item 1 Veja o site (https://exemplo.test/x)");
+        JsonNode opened = open(t, acc, Role.STUDENT, id, null);
+        assertThat(opened.get("body").asText()).isEqualTo("Atenção <b>\n\n- item 1\nVeja o site (https://exemplo.test/x)");
+        assertThat(opened.get("summary").asText()).isEqualTo("Atenção <b> - item 1 Veja o site (https://exemplo.test/x)");
+        assertThat(opened.get("timeZone").asText()).isNotBlank();
+    }
 }
