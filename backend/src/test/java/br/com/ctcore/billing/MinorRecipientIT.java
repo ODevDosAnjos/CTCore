@@ -43,7 +43,7 @@ class MinorRecipientIT extends ReminderBase {
         adminJdbc().update("update charge set notified_at = null where id = ?", notice);
         UUID due = charge(t, student, "2026-10-05", "OPEN");
         UUID block = charge(t, student, "2026-09-10", "OPEN");
-        adminJdbc().update("update charge set type = 'MONTHLY' where id = ?", block);
+        BillingFixtures.monthly(adminJdbc(), block);
         UUID manual = charge(t, student, "2026-10-20", "OPEN");
         new ChargeNoticeJob(transactions, jdbc, organizations, email, CLOCK, "https://app.test/").runOnce();
         job().runOnce();

@@ -73,6 +73,15 @@ public final class BillingFixtures {
         return charge(db, org, unit, student, null, null, "Kimono", amount, status);
     }
 
+    /** Vira mensalidade presa a uma modalidade do aluno na unidade (a que ele já tem, ou uma nova): só assim a cobrança conta para o bloqueio (#1186). */
+    public static void monthly(JdbcTemplate db, UUID charge) {
+        var c = db.queryForMap("select organization_id, unit_id, student_id from charge where id = ?", charge);
+        UUID org = (UUID) c.get("organization_id"), unit = (UUID) c.get("unit_id"), student = (UUID) c.get("student_id");
+        UUID row = db.queryForList("select id from enrollment_modality where student_id = ? and unit_id = ? order by id", UUID.class, student, unit).stream().findFirst()
+                .orElseGet(() -> br.com.ctcore.student.EnrollmentFixtures.enroll(db, org, student, unit, "ACTIVE", 0, null).row());
+        db.update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where id = ?", row, charge);
+    }
+
     /** Apaga o que os testes criaram (as tabelas não têm DELETE para o papel de execução; aqui é o administrador). */
     public static void clean(JdbcTemplate db) {
         br.com.ctcore.db.PostgresIT.truncateCascade(db, "charge_reminder", "sms_log", "payment_refund", "receipt", "payment_proof", "payment", "receipt_counter", "charge");

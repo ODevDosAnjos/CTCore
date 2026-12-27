@@ -29,7 +29,8 @@ class ProofBlockDateIT extends ChargeActionsBase {
     private UUID monthly(Tenant t, UUID student, int daysAgo, String status, int paused) {
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
         UUID c = charge(t, t.unitId(), student, today().minusDays(daysAgo), 15000, status);
-        adminJdbc().update("update charge set type = 'MONTHLY', notified_at = now(), block_pause_days = ? where id = ?", paused, c);
+        BillingFixtures.monthly(adminJdbc(), c);
+        adminJdbc().update("update charge set notified_at = now(), block_pause_days = ? where id = ?", paused, c);
         return c;
     }
 

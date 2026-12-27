@@ -2223,7 +2223,7 @@ paths:
         As cobranças em atraso (mesma regra de "Em atraso" de `GET /charges`, RN-COB-07: abertas e passadas do vencimento mais a tolerância), do alcance de quem chama
         (o Coordenador vê todas; o Administrador só as das unidades dele, e `unitId` fora do alcance devolve lista vazia). Cada linha traz aluno, unidade, tipo,
         referência, vencimento, valor gravado em centavos (sem juros), `daysLate` (hoje na unidade menos o vencimento), `lastReminder` (data e canal do último lembrete
-        enviado, ou nulo), `daysToBlock` (dias até o bloqueio, nunca negativo, ou nulo para avulsa, taxa de matrícula e unidade sem conta conectada) e o pagador
+        enviado, ou nulo), `daysToBlock` (dias até o bloqueio, nunca negativo, ou nulo para avulsa, taxa de matrícula, parcela de uma delas e unidade sem conta conectada) e o pagador
         (responsável financeiro do menor; nome e telefone). `unitId` de outra organização: 404. `sort` fora de `daysLate`, `amount`, `student`: 400. Padrão
         `sort=daysLate,desc`. Professor, Aluno e Responsável: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -2233,7 +2233,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string } }
-        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela ou diferença de reajuste, de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela de mensalidade ou diferença de reajuste, de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -2431,7 +2431,7 @@ paths:
     post:
       summary: Renegocia cobranças em aberto do mesmo aluno em parcelas mensais (RN-COB-09). Coordenador e Administrador da unidade.
       description: |
-        As cobranças de `chargeIds` (uma ou mais, em aberto, do mesmo aluno e da mesma unidade, sem repetir) viram `RENEGOTIATED` com o motivo e nascem
+        As cobranças de `chargeIds` (uma ou mais, em aberto, do mesmo aluno, da mesma unidade e da mesma modalidade, sem misturar mensalidade com avulsa ou taxa, sem repetir) viram `RENEGOTIATED` com o motivo e nascem
         `installments` (1 a 6) cobranças do tipo `INSTALLMENT`, mensais a partir de `firstDueOn` (dia mantido, limitado ao último dia do mês), que somam
         exatamente o total; o resto dos centavos vai para a primeira. `amountCents` só pode diferir da soma das originais quando há uma só original. Total maior
         que zero e ao menos 1 centavo por parcela; `firstDueOn` não anterior a hoje no fuso da unidade; `reason` da lista de renegociar (FINANCIAL_DIFFICULTY, INSTALLMENT_AGREEMENT, VALUE_CORRECTION, DUE_DATE_CHANGE ou OTHER) e `reasonText` como no cancelamento; as originais e as parcelas novas guardam o mesmo código. Violação: 400 com o campo e
@@ -2515,7 +2515,7 @@ paths:
       summary: Prévia da geração de mensalidades (RF-COB-03, RN-COB-02). Coordenador e Administrador da unidade.
       description: |
         Devolve, sem gravar nada, as mensalidades que nascem no próximo dia 1º (`referenceMonth`: o mês seguinte ao corrente, no fuso da unidade),
-        todas com vencimento no dia da unidade (RN-COB-01): a quantidade e o total, cada linha com aluno, modalidade, plano, desconto e valor final;
+        todas com vencimento no dia da unidade (RN-COB-01): a quantidade e o total, cada linha com aluno, modalidade, plano, desconto (do benefício válido nesse dia 1º) e valor final;
         o total das mensalidades (não canceladas) do mês corrente, para a diferença; e quem não será cobrado, com o motivo (`reason`): benefício
         integral, encerramento solicitado ou modalidade encerrada no mês corrente sem nova matrícula ativa nela. Sem escolha de período. Sem `unitId`:
         todas as unidades ativas ao alcance, com os dias de vencimento iguais somados. Unidade fora do alcance: prévia vazia.

@@ -229,4 +229,15 @@ class NextChargeAdjustIT extends OrganizationBase {
         assertThat(charges(row)).isZero();
         assertThat(pointer(row)).isEqualTo(REF);
     }
+
+    @Test
+    @DisplayName("#1186 CA2: bolsa de 100% que vence em 31/03: abril nasceria com o valor cheio, e a prévia consegue cancelar")
+    void cancelsWhenTheFullBenefitEndsBefore() {
+        var t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID row = modality(t);
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(row), row, "PERCENT", 100, "2027-03-31", "ACTIVE");
+        assertThat(cancelAt(row, admin, "DUPLICATE", null, REF.toString()).referenceMonth()).isEqualTo(REF);
+        assertThat(adminJdbc().queryForObject("select status || ':' || amount_cents from charge where enrollment_modality_id = ?", String.class, row)).isEqualTo("CANCELED:20000");
+    }
 }
