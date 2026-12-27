@@ -70,7 +70,7 @@ const card = (t: TFunction, search: string) => (r: TrainingClass) => (
       <>
         <ModalityDot name={r.modality.name} />
         <span>{t("classes.cardLine", { days: scheduleText(t, r.schedule), teacher: r.head.name })}</span>
-        {withoutHead(t, r)}
+        <span className="empty:hidden">{withoutHead(t, r)}</span>
         <StudentsCell r={r} compact />
       </>
     }

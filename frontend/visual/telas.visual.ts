@@ -839,7 +839,15 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const abridor = anterior;
         // issue 856: o menu "⋯" fecha com rolagem ou redimensionamento atrasado; reabre e clica de novo (com o item visível não clica no "⋯", que o fecharia)
         if (p.papel === "menuitem" && abridor) await expect(async () => { if (!(await botao.isVisible())) await abridor.click({ timeout: 2000 }); await botao.click({ timeout: 2000 }); }).toPass();
-        else await botao.click({ force: p.papel === "radio" || p.papel === "checkbox" });
+        else {
+          const forcado = p.papel === "radio" || p.papel === "checkbox";
+          // o clique forçado não vê o rodapé fixo por cima: só nesse caso, traz a opção para o meio da tela
+          if (forcado) await botao.evaluate((alvo) => {
+            const { left, top, width, height } = alvo.getBoundingClientRect();
+            if (document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".sticky.bottom-14")) alvo.scrollIntoView({ block: "center" });
+          });
+          await botao.click({ force: forcado });
+        }
         anterior = botao;
         // issue 707: a troca de aba vai em startTransition; sem esperar, o print pode pegar a aba anterior
         if (p.papel === "tab") await expect(botao).toHaveAttribute("aria-selected", "true");

@@ -232,7 +232,16 @@ for (const scheme of ["light", "dark"] as const) {
     await page.getByLabel("Senha").fill("segredo123");
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-    for (const [path, title, inactive] of [["/turmas", "Turmas", "Boxe Noturno"], ["/planos", "Planos", "Judô Antigo"]]) {
+    // a turma desativada do mock é da Unidade Norte, também desativada, e a lista já entra na única unidade ativa: desativa uma na Centro
+    const closed = await page.evaluate(async () => {
+      const send = async (path: string, body?: object) => (await fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json() as Promise<{ id: string; name: string }>;
+      const made = await send("/classes", {
+        unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:30" }],
+        capacity: 20, headTeacherId: "00000000-0000-0000-0000-000000000501", assistantIds: [],
+      });
+      return (await send(`/classes/${made.id}/deactivate`)).name;
+    });
+    for (const [path, title, inactive] of [["/turmas", "Turmas", closed], ["/planos", "Planos", "Judô Antigo"]]) {
       await open(page, path);
       await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
       await expect(page.getByText(inactive, { exact: true }).first()).toBeVisible();

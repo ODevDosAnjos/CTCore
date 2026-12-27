@@ -6,8 +6,12 @@ async function open(page: Page, path: string) {
 
 // Issue 893: "Editar" é a única ação visível da ficha; o resto fica no "⋯" ("Ações de <nome>").
 async function pick(page: Page, name: string) {
-  await page.getByRole("button", { name: /^Ações de / }).click();
-  await page.getByRole("menuitem", { name }).click();
+  const item = page.getByRole("menuitem", { name });
+  // issue 856: o menu "⋯" fecha com rolagem atrasada; reabre e clica de novo
+  await expect(async () => {
+    if (!(await item.isVisible())) await page.getByRole("button", { name: /^Ações de / }).click({ timeout: 2000 });
+    await item.click({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 // RF-PRO-01: o Coordenador abre Pessoas › Professores, vê a lista e filtra pelo nome.
