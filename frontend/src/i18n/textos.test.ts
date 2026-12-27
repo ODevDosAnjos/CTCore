@@ -39,7 +39,7 @@ describe("régua de textos (R9)", () => {
   it("#1200 CA11: contagem no plural tem o par do singular (fora das exceções, que ainda valem)", () => {
     expect(semSingular(todos, pluraisExcecoes)).toEqual([]);
     expect(semSingular(todos).sort()).toEqual(Object.keys(pluraisExcecoes).sort());
-    expect(semSingular({ "a.x": "{{count}} alunos ativos", "a.y": "há {{count}} dias", "a.z_other": "{{count}} dias", "a.w": "em {{count}} s", "a.v": "{{count}} de {{total}}" })).toEqual(["a.x", "a.y"]);
+    expect(semSingular({ "a.x": "{{count}} alunos ativos", "a.y": "há {{count}} dias", "a.z_other": "{{count}} dias", "a.z_zero": "{{count}} dias", "a.w": "em {{count}} s", "a.v": "{{count}} de {{total}}" })).toEqual(["a.x", "a.y"]);
   });
 
   it.each([

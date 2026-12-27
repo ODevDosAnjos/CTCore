@@ -157,6 +157,8 @@ Código e testes escritos nas cinco etapas, um commit por etapa. **Nenhum teste 
 - A apresentação do professor não aparece mais, mas o servidor grava nulo quando `bio` não vem. A tela devolve o valor recebido, também ao corrigir o e-mail de um cadastro recém-criado.
 - `FirstUnit`, no assistente, mostra o estado de erro para unidade inexistente: ali não há endereço digitado.
 
+**Junção com a branch do épico** (`b226e15d`, com #1189, #1195, #1197, #1199 e #1202): sem conflito; `typecheck` e `lint` passaram de novo no resultado.
+
 ### Limitações
 
 - Nome próprio gravado em minúscula que venha numa mensagem geral, fora dos campos acima, ganha maiúscula e ponto na tela. O dado não muda.

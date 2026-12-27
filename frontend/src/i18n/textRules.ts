@@ -96,6 +96,6 @@ export function violations(textos: Flat, excecoes: Record<string, string> = {}):
 /** #1200: `{{count}}` (ou `{{shown}}`) seguido de plural exige o par `_one`/`_other`; sem ele, a tela mostra "1 alunos". */
 export function semSingular(textos: Flat, excecoes: Record<string, string> = {}): string[] {
   return Object.entries(textos)
-    .filter(([chave, texto]) => !/_(one|other)$/.test(chave) && /\{\{(count|shown)\}\}\s+\p{L}+s(?!\p{L})/u.test(texto) && !(chave in excecoes))
+    .filter(([chave, texto]) => !/_(zero|one|other)$/.test(chave) && /\{\{(count|shown)\}\}\s+\p{L}+s(?!\p{L})/u.test(texto) && !(chave in excecoes))
     .map(([chave]) => chave);
 }
