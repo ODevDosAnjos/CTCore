@@ -262,8 +262,8 @@ O teste vermelho foi o CA5: o defeito 3, abaixo. O fluxo passou a sair da linha 
 | Issue | O que a fumaça vê hoje |
 | --- | --- |
 | #1191 | o último acesso da academia não é gravado no login |
-| sem issue (defeito 1) | cada leitura troca o `XSRF-TOKEN` |
-| sem issue (defeito 2), duas | Minha conta do Dono e do Suporte: Notificações e Privacidade |
+| #1198 (defeito 1) | cada leitura troca o `XSRF-TOKEN` |
+| #1200 (defeito 2), duas | Minha conta do Dono e do Suporte: Notificações e Privacidade |
 
 As da #1196, #1172 e #1180 foram apagadas, porque elas já entraram na branch do épico, e viraram conferência direta. Quem corrigir a #1191 apaga a dela.
 

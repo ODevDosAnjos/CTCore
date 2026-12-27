@@ -8,7 +8,7 @@ const REGRAS: { metodo: string; caminho: RegExp; status: number }[] = [
 ];
 
 /**
- * Defeito sem issue ainda: o servidor troca o XSRF-TOKEN a cada resposta, e a escrita feita junto com leituras leva um token já trocado e recebe 403, ao acaso.
+ * Defeito da #1198: o servidor troca o XSRF-TOKEN a cada resposta, e a escrita feita junto com leituras leva um token já trocado e recebe 403, ao acaso.
  * Só esse caso é tolerado (cookie e cabeçalho diferentes no mesmo pedido); a exceção em fluxos.fumaca.ts reprova quando o servidor parar de trocar. Apagar junto.
  */
 async function tokenTrocado(r: Response) {

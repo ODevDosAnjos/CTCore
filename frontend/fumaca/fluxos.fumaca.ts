@@ -28,7 +28,7 @@ test("CA5 e CA12: cadastra um aluno pela tela, copia o convite, e ele cria a sen
     await page.getByLabel(`${coluna} da linha 1`, { exact: true }).fill(valor);
   }
   // Sair da linha antes de salvar: o clique direto em Salvar manda a conferência da linha e a gravação juntas, e às vezes a conferência
-  // responde 409 porque a gravação chegou antes (defeito sem issue ainda, ao acaso; por isso não vira exceção medida).
+  // responde 409 porque a gravação chegou antes (defeito da #1200, ao acaso; por isso não vira exceção medida).
   await page.getByRole("heading", { level: 1 }).click();
   await quieta(page);
   await page.getByRole("button", { name: "Salvar 1 aluno" }).click();
@@ -86,7 +86,7 @@ test("escrita junto com leituras: o servidor mantém o token que o navegador usa
   const { context, page } = await abrir(browser, "admin");
   await quieta(page);
   const token = async () => (await context.cookies()).find((c) => c.name === "XSRF-TOKEN")?.value;
-  await excecao("sem issue ainda", "cada leitura troca o XSRF-TOKEN, e a escrita simultânea recebe 403 ao acaso", {
+  await excecao("#1198", "cada leitura troca o XSRF-TOKEN, e a escrita simultânea recebe 403 ao acaso", {
     hoje: true,
     certo: false,
     medir: async () => {
