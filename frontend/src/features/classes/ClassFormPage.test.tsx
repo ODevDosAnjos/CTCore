@@ -197,7 +197,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const dialog = await openNew(user);
     await fill(dialog);
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(await within(dialog).findByText("professor inativo")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Professor inativo.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Professor Titular")).toHaveAttribute("aria-invalid", "true");
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));

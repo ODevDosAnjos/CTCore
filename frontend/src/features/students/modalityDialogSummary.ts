@@ -29,20 +29,6 @@ export interface PlanChoice {
   weeklyFrequency?: 2 | 3 | null;
 }
 
-const list = (items: string[]) => new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(items);
-
-/** "Ter e Qui 7h": dias com o mesmo horário juntos; "19:30" vira "19h30". */
-export function scheduleText(t: TFunction, schedule: Slot[] = []): string {
-  const byStart = new Map<string, number[]>();
-  for (const s of [...schedule].sort((a, b) => a.weekday - b.weekday)) byStart.set(s.startsAt, [...(byStart.get(s.startsAt) ?? []), s.weekday]);
-  return [...byStart]
-    .map(([start, days]) => {
-      const [h, m] = start.split(":");
-      return `${list(days.map((d) => t(`classes.weekdays.${d}`)))} ${t(`${k}slotTime`, { h: Number(h), m: m === "00" ? "" : m })}`;
-    })
-    .join(", ");
-}
-
 /** "Jiu-Jitsu Adulto · Ter e Qui 7h · 18 de 25": o nome da turma já traz o horário (RN-TUR-01), então ele não se repete entre parênteses (issue 954). */
 export function classLabel(t: TFunction, c: ClassChoice): string {
   const filled = c.activeStudents === undefined ? "" : ` · ${c.capacity != null ? t(`${k}occupancy`, { count: c.activeStudents, max: c.capacity }) : t(`${k}enrolled`, { count: c.activeStudents })}`;

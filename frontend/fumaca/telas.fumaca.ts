@@ -39,20 +39,7 @@ const SEM_VISITA: Record<string, string> = {
 };
 
 /** Defeitos conhecidos vistos ao abrir a tela. Cada um precisa aparecer no perfil dele: corrigido o defeito, a fumaça reprova até a linha ser apagada. */
-const EXCECOES: { issue: string; motivo: string; perfis: Perfil[]; achado: RegExp }[] = [
-  {
-    issue: "#1200",
-    motivo: "Minha conta › Notificações mostra à equipe da plataforma a preferência do portal, que o servidor recusa a quem não é aluno nem responsável",
-    perfis: ["dono", "suporte"],
-    achado: /^\/conta › Notificações: (a tela mostra "Você Não Tem Acesso"|GET \/auth\/email-preferences respondeu 403)$/,
-  },
-  {
-    issue: "#1200",
-    motivo: "Minha conta › Privacidade mostra à equipe da plataforma a exclusão de conta do portal, que o servidor recusa a quem não é aluno nem responsável",
-    perfis: ["dono", "suporte"],
-    achado: /^\/conta › Privacidade: (a tela mostra "Você Não Tem Acesso"|GET \/portal\/(students|account-deletion) respondeu 403)$/,
-  },
-];
+const EXCECOES: { issue: string; motivo: string; perfis: Perfil[]; achado: RegExp }[] = [];
 
 async function conferirTela(page: Page) {
   await quieta(page);

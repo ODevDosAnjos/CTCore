@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, endExpired, setSessionReplacedHandler } from "@/lib/api";
 import { clearQueries } from "@/lib/queryClient";
+import { forgetTerms } from "@/components/query/searchTerms";
 
 export interface SessionView {
   account: { id: string; email: string; name?: string | null; passwordChangedAt?: string | null; phone?: string | null; photoUrl?: string | null; newsSeenUntil?: string | null };
@@ -44,7 +45,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // Com a conta na chave: duas contas do painel, as duas sem vínculo, não dividem o cache.
       const link = next.status === "ready" ? `${next.session.account.id}:${next.session.activeLinkId ?? ""}` : null;
       endExpired(link !== null && link === linkRef.current);
-      if (link !== linkRef.current && linkRef.current !== null) clearQueries();
+      if (link !== linkRef.current && linkRef.current !== null) {
+        clearQueries();
+        forgetTerms();
+      }
       linkRef.current = link;
     }
     setStateRaw(next);

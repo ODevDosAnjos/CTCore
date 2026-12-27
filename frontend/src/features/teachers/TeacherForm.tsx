@@ -28,13 +28,12 @@ import {
   type TeacherOptions,
   type TeacherRemuneration,
 } from "./useTeachers";
-import { Field, Select, Input, Textarea } from "@/components/ui/field";
+import { Field, Select, Input } from "@/components/ui/field";
 import { Banner } from "@/components/ui/banner";
 import { DegreeCounter } from "@/components/ui/degree-counter";
 import { ActionError } from "@/components/errors/ActionError";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const BIO_MAX = 300;
 type Errors = Record<string, string | undefined>;
 type Picked = Record<string, { levelId: string; degree: string }>;
 const KNOWN_INVITE = ["ALREADY_LINKED", "STAFF_LIMIT_REACHED", "FORBIDDEN", "CONFLICT"];
@@ -43,7 +42,7 @@ const EMAIL_INVITE = ["ALREADY_LINKED", "FORBIDDEN"];
 const list = (items: string[]) => new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(items);
 // Campo do servidor -> campo da tela.
 const FIELD: Record<string, string> = {
-  name: "name", email: "email", phone: "phone", bio: "bio", unitIds: "units", modalities: "modalities", consentDeclaredByManagement: "declared",
+  name: "name", email: "email", phone: "phone", unitIds: "units", modalities: "modalities", consentDeclaredByManagement: "declared",
   cpf: "cpf", postalCode: "postalCode", street: "street", number: "number", complement: "complement", district: "district", city: "city", state: "state",
   "remuneration.kind": "payKind", "remuneration.amountCents": "payAmount", "remuneration.dueDay": "payDay", "remuneration.unitId": "payUnit",
 };
@@ -60,7 +59,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   const [name, setName] = useState(teacher?.name ?? "");
   const [email, setEmail] = useState(teacher?.email ?? "");
   const [phone, setPhone] = useState(teacher?.phone ?? "");
-  const [bio, setBio] = useState(teacher?.bio ?? "");
   const [cpf, setCpf] = useState(teacher?.cpf ?? "");
   const [address, setAddress] = useState<AddressValue>({
     postalCode: formatCep(teacher?.postalCode ?? ""), street: teacher?.street ?? "", number: teacher?.number ?? "", complement: teacher?.complement ?? "",
@@ -194,7 +192,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       name: name.trim(),
       email: email.trim() || null,
       phone: phone || null,
-      bio: bio.trim() || null,
+      bio: (teacher ?? correcting)?.bio ?? null, // fora da tela (RF-PRO-03), mas o PUT grava o que recebe: devolve o que já existe
       cpf: cpf || null,
       postalCode: onlyDigits(postalCode) || null,
       street: street.trim() || null,
@@ -260,6 +258,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   }
 
   async function submit() {
+    setFailure(null);
     if (!saved) {
       setErrors({});
       if (form.touchAll()) return;
@@ -363,25 +362,20 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Text label={t(`${k}name`)} required value={name} onChange={setName} error={errors.name} autoComplete="off" />
                 <Text label={t(`${k}email`)} required type="email" value={email} onChange={setEmail} error={errors.email} help={t(identityLocked ? `${k}identityLocked` : inviteDropped ? `${k}inviteDropped` : `${k}emailHelp`)} readOnly={identityLocked} autoComplete="off" onBlur={() => form.touch("email")} />
-                <div>
-                  <PhoneField label={t(`${k}phone`)} required initial={phone} onChange={setPhone} autoComplete="off" />
-                  {errors.phone && <p className="text-xs text-danger-foreground">{errors.phone}</p>}
-                </div>
+                <PhoneField label={t(`${k}phone`)} required initial={phone} error={errors.phone} onChange={setPhone} autoComplete="off" />
               </div>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <div>
-                  <CpfField
-                    label={t(`${k}cpf`)}
-                    initial={cpf}
-                    onChange={(v) => {
-                      setCpf(v);
-                      if (v.length === 11) form.touch("cpf");
-                    }}
-                    autoComplete="off"
-                    readOnly={identityLocked}
-                  />
-                  {errors.cpf && <p className="text-xs text-danger-foreground">{errors.cpf}</p>}
-                </div>
+                <CpfField
+                  label={t(`${k}cpf`)}
+                  initial={cpf}
+                  error={errors.cpf}
+                  onChange={(v) => {
+                    setCpf(v);
+                    if (v.length === 11) form.touch("cpf");
+                  }}
+                  autoComplete="off"
+                  readOnly={identityLocked}
+                />
               </div>
               <OptionalBlock label={t("address.add")} defaultOpen={hasAddress}>
                 <fieldset className="flex flex-col gap-4">
@@ -435,21 +429,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                   </div>
                   {photoNotice && <Banner tone="danger">{photoNotice}</Banner>}
                 </div>
-              </div>
-              <div>
-                <label htmlFor="teacher-bio" className="block text-sm font-medium">
-                  {t(`${k}bio`)}
-                </label>
-                <Textarea
-                  id="teacher-bio"
-                  rows={3}
-                  className="mt-1"
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))}
-                  aria-invalid={errors.bio ? true : undefined}
-                />
-                <p className="text-right text-xs text-muted-foreground">{t(`${k}bioCount`, { used: bio.length, max: BIO_MAX })}</p>
-                {errors.bio && <p className="text-xs text-danger-foreground">{errors.bio}</p>}
               </div>
             </div>
           </FormCard>

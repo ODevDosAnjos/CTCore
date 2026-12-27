@@ -33,7 +33,7 @@ type Load = { status: "loading" } | { status: "error" } | { status: "invalid" } 
 export function InvitePage() {
   const { t } = useTranslation();
   const { code = "" } = useParams();
-  const { setSession } = useSession();
+  const { state, setSession } = useSession();
   const navigate = useNavigate();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -131,6 +131,9 @@ export function InvitePage() {
     );
   }
   const { info } = load;
+  // RN-ACE-07: aceitar troca a conta aberta neste navegador; quem está em outra precisa saber antes.
+  const current = state.status === "ready" ? state.session.account.email : "";
+  const switches = current !== "" && current.toLowerCase() !== info.email.toLowerCase();
   const title = t(existing ? "invite.titleExisting" : "invite.title");
   const units = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(info.unitNames);
   const cardDetail = [
@@ -146,6 +149,7 @@ export function InvitePage() {
   return (
     <AuthShell title={title} subtitle={subtitle}>
       <form noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
+        {switches && <Banner tone="warn">{t("invite.otherAccount", { current, invited: info.email })}</Banner>}
         <div className="flex items-start gap-3 rounded-md border border-border bg-card px-4 py-3 text-sm">
           <Users aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <div>

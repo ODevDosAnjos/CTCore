@@ -243,10 +243,10 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
     <div className="flex flex-col gap-4">
       <WindowSteps steps={STEP_KEYS.map((k) => t(`units.new.steps.${k}`))} current={step + 1} />
       {busy && <LoadingState />}
-      {failure && <Banner tone="danger">{failure}</Banner>}
       <form
         noValidate
         className="flex flex-col gap-4"
+        aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault();
           if (!valid[step]) return;
@@ -254,6 +254,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
           else setStep(step + 1);
         }}
       >
+        {failure && <Banner tone="danger">{failure}</Banner>}
         <FormCard title={t(`units.new.steps.${STEP_KEYS[step]}`)}>{contents[step]}</FormCard>
         {/* RNF-59 (issue 788): formulário longo, com os botões do assistente fixos embaixo. */}
         <FormFooter>

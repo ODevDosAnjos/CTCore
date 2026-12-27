@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
-import { ApiError, api, endExpired, getConnection, peekSession, reportClientError, retryPolicy, setReadOnlyHandler, setSessionExpiredHandler } from "./api";
+import { ApiError, api, endExpired, getConnection, peekSession, reportClientError, retryPolicy, sentence, setReadOnlyHandler, setSessionExpiredHandler } from "./api";
 
 describe("api", () => {
   afterEach(() => {
@@ -14,6 +14,34 @@ describe("api", () => {
     await expect(api("/x", { method: "POST" })).rejects.toMatchObject({ status: 403, code: "SUBSCRIPTION_READ_ONLY" });
     expect(seen).toHaveBeenCalledOnce();
     setReadOnlyHandler(undefined);
+  });
+
+  // #1200 CA13: a mensagem do servidor chega à tela como frase; o que é dado chega como veio.
+  it.each([
+    ["startsOn", "já existe recesso neste período", "Já existe recesso neste período."],
+    ["file", "obrigatório", "Campo obrigatório."],
+    ["email", "inválido", "Valor inválido."],
+    ["name", "de 2 a 80 caracteres", "De 2 a 80 caracteres."],
+    ["note", "tente de novo!", "Tente de novo!"],
+    ["email", "Este e-mail já é de Bia.", "Este e-mail já é de Bia."],
+    ["class", "jiu-jitsu kids", "jiu-jitsu kids"],
+    ["student", "ana souza · Judô", "ana souza · Judô"],
+    ["items[0]", "ana souza: já está no último nível", "ana souza: já está no último nível"],
+    ["activeStudents", "12", "12"],
+    ["unitId", "a3f1c2d4-0000-4000-8000-000000000001", "a3f1c2d4-0000-4000-8000-000000000001"],
+    ["reason", "NOT_FOUND", "NOT_FOUND"],
+  ])("CA13: campo %s, %j vira %j", (field, message, shown) => {
+    expect(sentence({ field, message })).toBe(shown);
+  });
+
+  it("CA13: só os códigos de regra geral passam pela frase; código próprio leva dado", async () => {
+    const answer = (code: string) => server.use(http.post("/api/v1/x", () => HttpResponse.json({ code, fields: [{ field: "name", message: "bia lima" }] }, { status: 409 })));
+    for (const code of ["VALIDATION_ERROR", "UNPROCESSABLE", "CONFLICT"]) {
+      answer(code);
+      await expect(api("/x", { method: "POST" })).rejects.toMatchObject({ fields: [{ field: "name", message: "Bia lima." }] });
+    }
+    answer("STUDENT_CPF_EXISTS");
+    await expect(api("/x", { method: "POST" })).rejects.toMatchObject({ fields: [{ field: "name", message: "bia lima" }] });
   });
 
   it("202 sem corpo é sucesso", async () => {

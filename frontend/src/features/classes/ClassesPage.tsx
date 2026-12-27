@@ -115,7 +115,7 @@ function Content() {
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         onRowClick={(r) => void navigate({ pathname: `/turmas/${r.id}`, search })}
-        rowClassName={(r) => (r.status === "INACTIVE" ? "opacity-60" : undefined)}
+        rowClassName={(r) => (r.status === "INACTIVE" ? "text-muted-foreground" : undefined)}
         filterKeys={["modalityId", "teacherId", "ageRangeId", "weekday", "status", "withoutActiveHead"]}
         sections={sections}
         quick={(p) => classQuick(t, p)}

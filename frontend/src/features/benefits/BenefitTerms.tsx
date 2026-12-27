@@ -99,12 +99,19 @@ export function BenefitSummary({ preview, draft }: { preview: ReturnType<typeof 
   let items = preview.status === "loading" ? last : [];
   if (preview.status === "ready") {
     const value = draftValue(draft, preview.data.plan.valueCents);
+    const month = preview.data.effectiveFrom;
+    // A mensalidade é do dia 1º do mês (RN-COB-03): validade anterior a ele nunca alcança a próxima.
+    const never = draft.validUntil !== "" && draft.validUntil < `${month}-01`;
     items = [
       t(`${k}summary.plan`, { plan: preview.data.plan.name, value: formatMoney(preview.data.plan.valueCents) }),
       draftType(draft) === "PERCENT" ? t(`${k}summary.percent`, { value }) : t(`${k}summary.amount`, { value: formatMoney(value) }),
-      t(`${k}summary.monthly`, { value: formatMoney(preview.data.newMonthlyValueCents) }),
-      t(`${k}summary.from`, { month: monthLabel(preview.data.effectiveFrom), previous: previousMonthLabel(preview.data.effectiveFrom) }),
-      ...(preview.data.newMonthlyValueCents === 0 ? [t(`${k}summary.zero`)] : []),
+      ...(never
+        ? [t(`${k}summary.never`, { month: monthLabel(month) })]
+        : [
+            t(`${k}summary.monthly`, { value: formatMoney(preview.data.newMonthlyValueCents) }),
+            t(`${k}summary.from`, { month: monthLabel(month), previous: previousMonthLabel(month) }),
+            ...(preview.data.newMonthlyValueCents === 0 ? [t(`${k}summary.zero`)] : []),
+          ]),
     ];
   }
   if (items.join("\n") !== last.join("\n")) setLast(items);

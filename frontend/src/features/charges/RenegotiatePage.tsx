@@ -179,8 +179,8 @@ function Form({ charge, onClose }: { charge: ChargeRow; onClose: () => void }) {
               {noAmount && <p className="text-xs text-danger-foreground">{t(`${k}errors.amount`)}</p>}
             </div>
           )}
-          {err.fields.amountCents && <p className="text-xs text-danger-foreground">{err.fields.amountCents}</p>}
-          {err.fields.installments && <p className="text-xs text-danger-foreground">{err.fields.installments}</p>}
+          {err.fields.amountCents && <p id="renegotiate-amount-erro" className="text-xs text-danger-foreground">{err.fields.amountCents}</p>}
+          {err.fields.installments && <p id="renegotiate-installments-erro" className="text-xs text-danger-foreground">{err.fields.installments}</p>}
           {rows.length > 0 && (
             <div className="overflow-x-auto rounded-md border bg-card">
               <table className="w-full text-sm" aria-label={t(`${k}preview`)}>

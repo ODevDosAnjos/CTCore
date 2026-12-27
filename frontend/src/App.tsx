@@ -276,10 +276,8 @@ export function App() {
             <Route path={P("account")} element={<AccountPage />} />
             <Route path={P("portalRequests")} element={portal("portalRequests", <PortalOwnRequestsPage />)} />
             <Route path={P("portalCard")} element={portal("portalCard", <PortalCardPage />)} />
-            <Route element={<RequireFullPortal />}>
-              <Route path={P("portalAgenda")} element={portal("portalAgenda", <PortalAgendaPage />)} />
-              <Route path={P("portalAnnouncements")} element={portal("portalAnnouncements", <PortalAnnouncementsPage />)} />
-            </Route>
+            <Route path={P("portalAgenda")} element={portal("portalAgenda", <RequireFullPortal><PortalAgendaPage /></RequireFullPortal>)} />
+            <Route path={P("portalAnnouncements")} element={portal("portalAnnouncements", <RequireFullPortal><PortalAnnouncementsPage /></RequireFullPortal>)} />
             <Route path={P("portalFinance")} element={portal("portalFinance", <PortalFinancePage />)} />
             <Route path={P("portalInfo")} element={<Moved to={routeById("portalInfo").redirect!} />} />
             <Route path="*" element={<Unknown />} />

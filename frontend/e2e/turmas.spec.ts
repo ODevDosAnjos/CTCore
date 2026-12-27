@@ -1,5 +1,8 @@
+import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
 import { openAllSections } from "./support/filtros";
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -217,3 +220,23 @@ test("@critical Coordenador resolve uma turma sem professor ativo a partir do In
   await expect(page.getByRole("button", { name: /^Cobranças em atraso: / })).toBeVisible();
   await expect(pendencia).toHaveCount(0);
 });
+
+// Issue 1200 (CA14, TEL-14): a turma desativada e o cartão de plano passam no axe a 390 px, nos dois temas.
+for (const scheme of ["light", "dark"] as const) {
+  test(`Turmas e Planos sem falha no axe a 390 px (${scheme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("ana@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+    for (const [path, title, inactive] of [["/turmas", "Turmas", "Boxe Noturno"], ["/planos", "Planos", "Judô Antigo"]]) {
+      await open(page, path);
+      await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+      await expect(page.getByText(inactive, { exact: true }).first()).toBeVisible();
+      await page.addScriptTag({ path: axePath });
+      expect(await page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations), path).toEqual([]);
+    }
+  });
+}

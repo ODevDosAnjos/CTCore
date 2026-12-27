@@ -212,7 +212,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       ),
     );
     await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
-    expect(await screen.findByText("o aluno já tem esta modalidade ativa")).toBeInTheDocument();
+    expect(await screen.findByText("O aluno já tem esta modalidade ativa.")).toBeInTheDocument();
     expect(screen.getByText(/Etapa 2 de 4/)).toBeInTheDocument();
   });
 
@@ -531,7 +531,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       ),
     );
     await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
-    expect(await screen.findByText("unidade recusada pelo servidor")).toBeInTheDocument();
+    expect(await screen.findByText("Unidade recusada pelo servidor.")).toBeInTheDocument();
     expect(screen.getByText(/Etapa 3 de 4/)).toBeInTheDocument();
     expect(await firstChargeShown()).toBeInTheDocument();
   });

@@ -186,6 +186,13 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     expect(current()).toEqual(["Financeiro"]);
   });
 
+  it.each(["/portal/agenda", "/portal/avisos"])("issue 1200 CA5: a gestão em %s vê que a área não é do perfil dela, sem erro do servidor", async (path) => {
+    let calls = 0;
+    setup(path, { role: "COORDINATOR", shell: () => (calls += 1, HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })) });
+    expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
+    expect(calls).toBe(0);
+  });
+
   it("CA8: portal completo abre Agenda e Avisos", async () => {
     setup("/portal/agenda");
     await screen.findByRole("heading", { name: /^Agenda$/i, level: 1 });

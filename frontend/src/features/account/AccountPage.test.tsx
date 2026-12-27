@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
@@ -95,6 +95,33 @@ const CONTENT = {
 };
 
 describe("AccountPage: abas (#762 CA1, CA2)", () => {
+  it.each(["OWNER", "SUPPORT"] as const)("issue 1200 CA9: a equipe da plataforma (%s) só tem Segurança, também em ?aba=notificacoes, e nada responde 403", async (platformRole) => {
+    const refused: string[] = [];
+    const refuse = ({ request }: { request: Request }) => (refused.push(request.url), HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
+    const person: SessionView = { ...session("COORDINATOR"), links: [], activeLinkId: null, platform: { role: platformRole } };
+    await setup("COORDINATOR", OFF, "/conta?aba=notificacoes");
+    cleanup();
+    queryClient.clear();
+    server.use(
+      http.get("/api/v1/auth/session", () => HttpResponse.json(person)),
+      http.get("/api/v1/auth/email-preferences", refuse),
+      http.get("/api/v1/portal/*", refuse),
+    );
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={["/conta?aba=notificacoes"]}>
+          <SessionProvider>
+            <App />
+          </SessionProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    await ready();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Segurança"]);
+    expect(await screen.findByRole("heading", { name: "Sessões Ativas" })).toBeInTheDocument();
+    expect(refused).toEqual([]);
+  });
+
   it.each((["ADMINISTRATOR", "STUDENT"] as const).flatMap((role) => IDS[role].map((id, i) => [role, id, i] as const)))("%s abre ?aba=%s com as abas em ordem e a pedida ativa", async (role, id, i) => {
     await setup(role, OFF, `/conta?aba=${id}`);
     await ready();

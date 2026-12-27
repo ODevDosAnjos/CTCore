@@ -92,7 +92,7 @@ describe("RefundDialog (RF-PAG-08)", () => {
     const user = userEvent.setup();
     await pickReason(user, dialog, "OTHER", "abc");
     await user.click(dialog.getByRole("button", { name: "Estornar R$ 150,00" }));
-    expect(await dialog.findByText("de 3 a 200 caracteres")).toBeInTheDocument();
+    expect(await dialog.findByText("De 3 a 200 caracteres.")).toBeInTheDocument();
     status = 409;
     await user.click(dialog.getByRole("button", { name: "Estornar R$ 150,00" }));
     expect(await dialog.findByRole("alert")).toHaveTextContent("já foi alterada por outra pessoa");

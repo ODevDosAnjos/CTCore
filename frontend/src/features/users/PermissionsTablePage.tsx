@@ -2,7 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { useBelowSm } from "@/components/query/useBelowSm";
-import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -48,6 +48,7 @@ export function PermissionsTablePage() {
   const body = () => {
     if (unit.status === "loading") return <LoadingState />;
     if (unit.status === "forbidden") return <ForbiddenState />;
+    if (unit.status === "notFound") return <EmptyState title={t("unitSettings.notFoundTitle")} text={t("unitSettings.notFoundText")} />;
     if (unit.status === "error" || !unit.detail) return <ErrorState onRetry={unit.retry} />;
     const keys = unit.detail.settings.teacherPermissions;
     const cell = (r: MatrixRow, p: Profile) => <Cell row={r} profile={p} keys={keys} teacherTab={teacherTab} />;

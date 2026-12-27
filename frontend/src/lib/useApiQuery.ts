@@ -21,14 +21,17 @@ export function useScopedQuery<T>(parts: readonly unknown[], fn: () => Promise<T
 
 export type ApiQueryStatus = "idle" | "loading" | "ready" | "forbidden" | "notFound" | "error";
 
-/** GET de `path` guardado em cache; 403 vira "forbidden", 404 "notFound", o resto "error". `path` nulo não faz pedido. */
+/** O servidor recusa com 400 no campo `id` o endereço cujo identificador não tem a forma de um id. Filtro ou outro campo inválido não entra. */
+const badPathId = (e: unknown, path: string | null) => e instanceof ApiError && e.status === 400 && e.code === "VALIDATION_ERROR" && e.fields.some((f) => f.field === "id") && !/[?&]id=/.test(path ?? "");
+
+/** GET de `path` guardado em cache; 403 vira "forbidden", 404 e identificador malformado no caminho "notFound", o resto "error". `path` nulo não faz pedido. */
 /** quiet: a escrita marca a consulta como velha mas nao a refaz na hora. merge: decide o que fica quando a busca nova chega (old e o dado guardado). */
 export function useApiQuery<T>(path: string | null, keep = false, opts: { quiet?: boolean; merge?: (old: T | undefined, next: T) => T } = {}) {
   const scope = useQueryScope();
   const q = useScopedQuery<T>(["get", path], () => api<T>(path!), path !== null, keep, { meta: { quiet: opts.quiet }, structuralSharing: opts.merge as ((o: unknown, n: unknown) => unknown) | undefined });
   const code = q.error instanceof ApiError ? q.error.status : 0;
   const status: ApiQueryStatus =
-    path === null ? "idle" : q.data !== undefined && !q.isPlaceholderData ? "ready" : q.isError ? (code === 403 ? "forbidden" : code === 404 ? "notFound" : "error") : "loading";
+    path === null ? "idle" : q.data !== undefined && !q.isPlaceholderData ? "ready" : q.isError ? (code === 403 ? "forbidden" : code === 404 || badPathId(q.error, path) ? "notFound" : "error") : "loading";
   const { refetch } = q;
   const reload = useCallback(() => void refetch(), [refetch]);
   const refresh = useCallback(async () => void (await refetch()), [refetch]);

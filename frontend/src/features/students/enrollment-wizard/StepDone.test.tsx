@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SessionProvider } from "@/features/auth/SessionProvider";
@@ -22,7 +22,7 @@ const result = (inviteStatus: EnrollmentConcluded["inviteStatus"], charges = [ch
   charges,
 });
 
-function setup(r: EnrollmentConcluded, payNow = false, collections = "FULL") {
+function setup(r: EnrollmentConcluded, payNow = false, collections = "FULL", guardians: { financial: boolean }[] = []) {
   perms.value = collections;
   const onBack = vi.fn();
   const onRecord = vi.fn();
@@ -30,7 +30,7 @@ function setup(r: EnrollmentConcluded, payNow = false, collections = "FULL") {
     <ThemeProvider>
 <ToastProvider>
       <SessionProvider>
-        <StepDone name="Ana Souza" detail={{ email: "ana@aluno.example" } as never} result={r} payNow={payNow} onBack={onBack} onRecord={onRecord} />
+        <StepDone name="Ana Souza" detail={{ email: "ana@aluno.example", guardians } as never} result={r} payNow={payNow} onBack={onBack} onRecord={onRecord} />
       </SessionProvider>
     </ToastProvider>
 </ThemeProvider>,
@@ -78,6 +78,17 @@ describe("StepDone (CA19, CA20)", () => {
     expect(await screen.findByText(/Sem permissão para registrar pagamentos/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("#1200 CA10: com responsável financeiro, quem paga pelo portal é o responsável; sem ele, o aluno", async () => {
+    setup(result("SENT"), false, "NONE", [{ financial: false }, { financial: true }]);
+    expect(screen.getByRole("region", { name: "Responsável Paga pelo Portal" })).toBeInTheDocument();
+    expect(await screen.findByText("Sem permissão para registrar pagamentos. O responsável paga pelo portal.")).toBeInTheDocument();
+    expect(screen.queryByText(/Aluno Paga|O aluno paga/)).toBeNull();
+    cleanup();
+    setup(result("SENT"), false, "NONE", [{ financial: false }]);
+    expect(screen.getByRole("region", { name: "Aluno Paga pelo Portal" })).toBeInTheDocument();
+    expect(await screen.findByText("Sem permissão para registrar pagamentos. O aluno paga pelo portal.")).toBeInTheDocument();
   });
 
   it("sem cobranças diz que nenhuma foi criada", () => {

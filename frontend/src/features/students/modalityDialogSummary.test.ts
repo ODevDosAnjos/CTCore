@@ -1,16 +1,9 @@
 import i18n from "@/i18n";
-import { chargeName, classLabel, monthLabel, planDescription, scheduleText } from "./modalityDialogSummary";
+import { chargeName, classLabel, monthLabel, planDescription } from "./modalityDialogSummary";
 
 const t = i18n.t.bind(i18n);
 
 describe("textos das janelas de ação do aluno", () => {
-  it("horário: dias com o mesmo horário juntos, 7h e 19h30", () => {
-    expect(scheduleText(t, [{ weekday: 4, startsAt: "07:00", endsAt: "08:00" }, { weekday: 2, startsAt: "07:00", endsAt: "08:00" }])).toBe("Ter e Qui 7h");
-    expect(scheduleText(t, [1, 3, 5].map((weekday) => ({ weekday, startsAt: "19:30", endsAt: "20:30" })))).toBe("Seg, Qua e Sex 19h30");
-    expect(scheduleText(t, [{ weekday: 6, startsAt: "10:00", endsAt: "11:00" }, { weekday: 1, startsAt: "19:00", endsAt: "20:00" }])).toBe("Seg 19h, Sáb 10h");
-    expect(scheduleText(t)).toBe("");
-  });
-
   it("issue 954 CA8: turma com nome e ocupação (sem o horário repetido entre parênteses), só com alunos (sem limite) ou só o nome", () => {
     const schedule = [2, 4].map((weekday) => ({ weekday, startsAt: "07:00", endsAt: "08:00" }));
     expect(classLabel(t, { id: "k", name: "Jiu-Jitsu Adulto · Manhã", schedule, activeStudents: 18, capacity: 25 })).toBe("Jiu-Jitsu Adulto · Manhã · 18 de 25");

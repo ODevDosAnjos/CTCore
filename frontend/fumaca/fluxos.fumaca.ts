@@ -27,10 +27,6 @@ test("CA5 e CA12: cadastra um aluno pela tela, copia o convite, e ele cria a sen
   for (const [coluna, valor] of [["Nome", nome], ["Nascimento", "10/05/1990"], ["Telefone", "21987654321"], ["E-mail", email]]) {
     await page.getByLabel(`${coluna} da linha 1`, { exact: true }).fill(valor);
   }
-  // Sair da linha antes de salvar: o clique direto em Salvar manda a conferência da linha e a gravação juntas, e às vezes a conferência
-  // responde 409 porque a gravação chegou antes (defeito da #1200, ao acaso; por isso não vira exceção medida).
-  await page.getByRole("heading", { level: 1 }).click();
-  await quieta(page);
   await page.getByRole("button", { name: "Salvar 1 aluno" }).click();
   await expect(page.getByText("1 aluno cadastrado")).toBeVisible();
   const lista = await aoAbrir(page, `/alunos?q=${encodeURIComponent(nome)}`, "/students");

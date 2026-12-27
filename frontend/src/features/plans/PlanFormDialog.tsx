@@ -31,7 +31,7 @@ export function PlanFormDialog({ open, plan, onClose, onSaved, onDeactivate }: {
   if (!open) return null;
   const title = t(plan ? "plans.form.editTitle" : "plans.form.newTitle");
   const statuses = [options.status, plan ? detail.status : "ready"];
-  const status = statuses.includes("forbidden") ? "forbidden" : statuses.includes("error") ? "error" : statuses.includes("loading") ? "loading" : "ready";
+  const status = statuses.includes("forbidden") ? "forbidden" : statuses.includes("error") || statuses.includes("notFound") ? "error" : statuses.includes("loading") ? "loading" : "ready";
   if (status !== "ready" || !options.options)
     return (
       <Modal open size="lg" onOpenChange={(o) => !o && onClose()} title={title}>

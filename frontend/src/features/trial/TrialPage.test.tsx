@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
@@ -60,6 +60,26 @@ describe("TrialPage (RF-AEX-01)", () => {
     first.unmount();
     open("nunca-existiu");
     expect(await screen.findByText("Página Não Encontrada")).toBeInTheDocument();
+  });
+
+  it("#1200 CA17: no endereço antigo o formulário aparece uma vez e guarda o que foi digitado enquanto a página lê de novo", async () => {
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    server.use(
+      http.get("/api/v1/public/trial/:shortName", async ({ params }) => {
+        if (params.shortName === "unidade-centro") await held;
+        return HttpResponse.json(trialPage("unidade-centro").body);
+      }),
+    );
+    const user = userEvent.setup();
+    open("centro-antigo");
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/aula/unidade-centro"));
+    const name = screen.getByLabelText(/^Seu nome/);
+    await user.type(name, "Visitante Sintético");
+    release();
+    await act(() => delay(50));
+    expect(screen.getByLabelText(/^Seu nome/)).toBe(name);
+    expect(name).toHaveValue("Visitante Sintético");
   });
 
   it("CA3, CA4: erros no campo sem enviar; a política de privacidade abre o texto vigente", async () => {

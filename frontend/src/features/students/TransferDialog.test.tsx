@@ -76,7 +76,7 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     await fill(user);
     await pickReason(user, screen, "OTHER", "Mudou de bairro");
     await user.click(screen.getByRole("button", { name: "Transferir" }));
-    expect(await screen.findByText("plano inativo")).toBeInTheDocument();
+    expect(await screen.findByText("Plano inativo.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
