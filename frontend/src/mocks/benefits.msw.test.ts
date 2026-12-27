@@ -33,6 +33,13 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
     expect((await (await benefits("?status=EXPIRED&type=PERCENT")).json()).total).toBe(1);
     expect((await (await benefits("?q=bruno")).json()).items[0].monthlyValueCents).toBe(8000);
     expect((await benefits("?type=X")).status).toBe(400);
+    // #1180 (RNF-51): os dois tipos juntos, como no contrato.
+    expect(openapi.paths["/benefits"].get.parameters.find((p: { name?: string }) => p.name === "type")).toMatchObject({
+      style: "form", explode: false, schema: { type: "array", maxItems: 50, items: { enum: ["PERCENT", "AMOUNT"] } },
+    });
+    expect((await (await benefits("?type=PERCENT,AMOUNT")).json()).total).toBe(5);
+    expect((await (await benefits("?type=AMOUNT")).json()).total).toBeLessThan(5);
+    expect((await benefits("?type=PERCENT,X")).status).toBe(400);
     expect((await benefits("?status=XYZ")).status).toBe(400);
     expect((await benefits("?size=10")).status).toBe(400);
   });

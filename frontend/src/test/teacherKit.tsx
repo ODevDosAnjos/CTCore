@@ -34,6 +34,7 @@ export const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   directoryConsent: true,
   consentDeclaredByManagement: true,
   status: "ACTIVE",
+  canChangeIdentity: true,
   modalities: [{ id: "m1", name: "Jiu-Jitsu", levelId: "l2", level: "Azul", degree: 3, levelColor: "#1E40AF", levelSecondaryColor: null }],
   units: [{ id: "u1", name: "Centro" }],
   classes: [],

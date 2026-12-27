@@ -31,7 +31,7 @@ class BenefitController {
 
     @GetMapping
     Benefits.BenefitList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) String type, @RequestParam(required = false) java.util.List<UUID> modalityId,
+            @RequestParam(required = false) java.util.List<String> type, @RequestParam(required = false) java.util.List<UUID> modalityId,
             @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) String status,
             @RequestParam(required = false) String from, @RequestParam(required = false) String to, @RequestParam(required = false) UUID studentId,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {

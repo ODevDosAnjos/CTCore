@@ -28,6 +28,7 @@ import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
 import { nextOf, stepKind } from "@/features/graduations/graduationStep";
 import type { ReasonContext } from "@/features/reasons/reasons";
 import { comEstadoForcado } from "./cenarios/estado";
+import { consultaInvalida } from "./consultaInvalida";
 import { alunosCenario } from "./cenarios/alunos";
 import { cobrancasCenario } from "./cenarios/cobrancas";
 import { portalCenario } from "./cenarios/portal";
@@ -1210,7 +1211,7 @@ const teacherDetail = (t: MockTeacher) => {
     .filter((c) => c.status === "ACTIVE" && (c.head === id || c.assistants.includes(id)))
     .map((c) => ({ id: c.id, name: c.name, role: c.head === id ? "HEAD" : "ASSISTANT", modalityId: c.modalityId, unitName: units.find((u) => u.id === c.unitId)?.name ?? "", schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })) }));
   // Último acesso fixo para quem tem conta ativa; o simulado não gera aulas, então substituições e próximas aulas vêm vazias.
-  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
+  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, canChangeIdentity: teacherInReach(t), management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
 };
 // RN-ACE-27: o vínculo de Administrador da mesma conta é a linha de /users com o e-mail do cadastro (aberta: PENDING ou ACTIVE).
 const adminRowOf = (t: MockTeacher) => {
@@ -1237,6 +1238,35 @@ const teacherFor = (id: string) => {
 const teacherInReach = (t: MockTeacher) => activeRole() === "COORDINATOR" || t.units.every((u) => u.id === ADMIN_UNIT);
 // Unidades já tiradas do vínculo de Professor por remoção parcial (Administrador); o vínculo tem as unidades do cadastro menos estas.
 let teacherRemoved: Record<string, string[]> = {};
+// RN-PRO-05: o que a inativação encerra na gestão e o que a impede. A administração que o Coordenador se deu (self) fica.
+const teacherEnding = (t: MockTeacher) => {
+  const row = adminRowOf(t);
+  const admin = row && !row.self ? row : undefined;
+  const without = admin?.status === "ACTIVE" ? orphans(admin, admin.unitIds) : [];
+  const blockedBy = t.status === "INACTIVE" ? "INACTIVE" : !teacherInReach(t) ? "OUT_OF_REACH" : admin && activeRole() === "ADMINISTRATOR" ? "MANAGEMENT" : without.length ? "LAST_ADMINISTRATOR" : null;
+  return { admin, without, blockedBy, coordinator: !!row?.self };
+};
+// RN-PRO-02: o vínculo de Professor perde as unidades que saem do cadastro, ganha as que entram e acaba sem nenhuma.
+const syncTeacherUnits = (t: MockTeacher, next: MockTeacher["units"]) => {
+  const linked = t.units.map((u) => u.id).filter((id) => !(teacherRemoved[t.id] ?? []).includes(id));
+  const left = next.map((u) => u.id).filter((id) => linked.includes(id) || !t.units.some((u) => u.id === id));
+  if ((t.access === "PENDING" || t.access === "ACTIVE") && left.length === 0) t.access = "ENDED";
+  teacherRemoved[t.id] = next.map((u) => u.id).filter((id) => !left.includes(id));
+};
+// RN-PRO-01: CPF ou e-mail de outro professor ativo; o nome só para quem o alcança. Na edição, só o campo que mudou.
+const teacherTaken = (contact: { cpf: string | null; email: string | null }, current: MockTeacher | null) => {
+  const old = current ? teacherContacts[current.id] : undefined;
+  const same = (a?: string | null, b?: string | null) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
+  const fields = ([["cpf", "Este CPF"], ["email", "Este e-mail"]] as const).flatMap(([field, what]) => {
+    const value = contact[field];
+    if (!value || (current && same(value, old?.[field]))) return [];
+    const other = mockTeachers.find((t) => t !== current && t.status === "ACTIVE" && same(teacherContacts[t.id]?.[field], value));
+    if (!other) return [];
+    const reached = activeRole() === "COORDINATOR" || other.units.some((u) => u.id === ADMIN_UNIT);
+    return [{ field, message: reached ? `${what} já é de ${other.name}. Edite o cadastro que já existe.` : `${what} já é de outro professor da academia. Peça ao Coordenador para incluir a sua unidade no cadastro dele.` }];
+  });
+  return fields.length ? error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", fields) : undefined;
+};
 const teacherRemovalPlan = (t: MockTeacher) => {
   if (t.access !== "ACTIVE" && t.access !== "PENDING") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
   const linked = t.units.filter((u) => !(teacherRemoved[t.id] ?? []).includes(u.id));
@@ -1717,8 +1747,11 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
   if (asked.some((id) => !units.some((u) => u.id === id && u.active))) return teacherBad("unitIds", "escolha unidades ativas da organização");
   const options = teacherOptions();
   const seen = new Set<string>();
-  const modalities: MockModality[] = [];
+  // A modalidade desativada na organização que ele já tinha fica como estava.
+  const keptModalities = (current?.modalities ?? []).filter((m) => !options.some((o) => o.id === m.id));
+  const modalities: MockModality[] = [...keptModalities];
   for (const m of b.modalities ?? []) {
+    if (keptModalities.some((x) => x.id === m.modalityId)) continue;
     const option = options.find((o) => o.id === m.modalityId);
     if (!option || seen.has(option.id)) return teacherBad("modalities", option ? "modalidade repetida" : "modalidade inativa ou inexistente");
     seen.add(option.id);
@@ -2952,6 +2985,11 @@ const rowBelt = (studentId: string, modalityId: string) => {
   const now = currentGraduation(studentId, modalityId) ?? (extra && { levelId: levels.find((l) => l.name === extra.level)?.id ?? "", degree: extra.degree });
   const level = now && levels.find((l) => l.id === now.levelId);
   return now && level ? { id: level.id, name: level.name, color: level.color, secondaryColor: level.secondaryColor, degree: now.degree } : null;
+};
+// RF-ALU-01: a busca da lista, como no servidor: nome e e-mail por trecho; CPF (pelo início) e telefone só com termo de 3 dígitos ou mais e pontuação.
+const studentMatches = (s: StudentDetail, q: string) => {
+  const digits = /^[\d\s().+/-]+$/.test(q) ? q.replace(/\D/g, "").replace(/^55(?=\d{10,})/, "") : "";
+  return teacherKey(s.name).includes(q) || (s.email ?? "").toLowerCase().includes(q) || (digits.length >= 3 && ((s.cpf ?? "").startsWith(digits) || (s.phone ?? "").includes(digits)));
 };
 const studentRowOf = (s: StudentDetail): StudentRow => {
   const age = ageOf(s.birthDate);
@@ -4949,18 +4987,18 @@ export const routes: Route[] = [
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
       const p = new URL(request.url).searchParams;
-      const type = p.get("type");
+      const type = multi(p, "type");
       const status = p.get("status");
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
       const bad: { field: string; message: string }[] = [];
-      if (type !== null && !["PERCENT", "AMOUNT"].includes(type)) bad.push({ field: "type", message: "valor inválido" });
+      if (type?.some((v) => !["PERCENT", "AMOUNT"].includes(v))) bad.push({ field: "type", message: "valor inválido" });
       if (status !== null && !["ACTIVE", "EXPIRED", "ENDED", "CLOSED"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       const studentId = p.get("studentId");
       if (studentId !== null && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(studentId)) bad.push({ field: "studentId", message: "valor inválido" });
-      bad.push(...multiBad(p, ["modalityId", "unitId"]), ...periodBad(p));
+      bad.push(...multiBad(p, ["type", "modalityId", "unitId"]), ...periodBad(p));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
@@ -4968,7 +5006,7 @@ export const routes: Route[] = [
       const from = p.get("from"), to = p.get("to");
       // RF-BEN-01: as contagens das abas usam busca, tipo, modalidade e unidade, sem a situação.
       const scoped = visibleBenefits(role, studentId)
-        .filter((b) => teacherKey(b.student.name).includes(q) && (!type || b.type === type))
+        .filter((b) => teacherKey(b.student.name).includes(q) && (!type || type.includes(b.type)))
         .filter((b) => !modalityId || modalityId.includes(b.modality.id))
         .filter((b) => !unitId || unitId.includes(b.unit.id));
       const counts = { active: scoped.filter((b) => b.status === "ACTIVE").length, closed: scoped.filter((b) => b.status !== "ACTIVE").length };
@@ -5696,7 +5734,7 @@ export const routes: Route[] = [
       const body = (await request.json().catch(() => ({}))) as TeacherInput;
       const made = teacherFromInput(body, null);
       if (made instanceof Response) return made;
-      const refused = payBad(body.remuneration, made.units.map((u) => u.id), true);
+      const refused = payBad(body.remuneration, made.units.map((u) => u.id), true) ?? teacherTaken(made.contact, null);
       if (refused) return refused;
       const { contact, ...fields } = made;
       const created: MockTeacher = { id: crypto.randomUUID(), photoUrl: null, classCount: 0, status: "ACTIVE", access: "NONE", ...fields };
@@ -5718,6 +5756,19 @@ export const routes: Route[] = [
       if (made instanceof Response) return made;
       const refused = payBad(body.remuneration, made.units.map((u) => u.id), found.status === "ACTIVE");
       if (refused) return refused;
+      const old = teacherContacts[found.id];
+      const newEmail = (made.contact.email ?? "").toLowerCase() !== (old?.email ?? "").toLowerCase();
+      if ((newEmail || made.contact.cpf !== (old?.cpf ?? null)) && !teacherInReach(found)) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (found.status === "ACTIVE") {
+        // RN-TUR-05: sair da unidade em que é titular ou auxiliar de turma ativa é recusado, listando as turmas.
+        const inUnit = mockClasses
+          .filter((c) => c.status === "ACTIVE" && (c.head === found.id || c.assistants.includes(found.id)) && !made.units.some((u) => u.id === c.unitId))
+          .map((c) => `${c.name} · ${units.find((u) => u.id === c.unitId)?.name ?? ""}`)
+          .sort((a, b) => a.localeCompare(b));
+        if (inUnit.length > 0) return error(409, "TEACHER_UNIT_IN_USE", "Há turmas ativas na unidade.", inUnit.map((message) => ({ field: "class", message })));
+        const taken = teacherTaken(made.contact, found);
+        if (taken) return taken;
+      }
       // RN-PRO-09: tirar uma modalidade em que é titular ou auxiliar de turma ativa é recusado, listando as turmas.
       const kept = new Set(made.modalities.map((m) => m.id));
       const blocking = mockClasses
@@ -5726,6 +5777,15 @@ export const routes: Route[] = [
         .sort((a, b) => a.localeCompare(b));
       if (blocking.length > 0) return error(409, "TEACHER_MODALITY_IN_USE", "Há turmas ativas.", blocking.map((name) => ({ field: "class", message: name })));
       const { contact, ...fields } = made;
+      if (found.status === "ACTIVE") {
+        syncTeacherUnits(found, made.units);
+        // E-mail novo: o convite que ainda não foi aceito deixa de valer, com o de gestão.
+        if (newEmail && found.access !== "ACTIVE") {
+          const row = adminRowOf(found);
+          if (found.access === "PENDING" && row?.status === "PENDING") row.status = "ENDED";
+          found.access = "NONE";
+        }
+      }
       Object.assign(found, fields);
       savePay(found.id, body.remuneration, found.units.map((u) => u.id));
       teacherContacts[found.id] = contact;
@@ -5783,7 +5843,8 @@ export const routes: Route[] = [
       if (found.status === "INACTIVE" || found.access === "PENDING" || found.access === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       if ((asked.length ? asked : mine).length === 0) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha ao menos uma unidade" }]);
       found.access = "PENDING";
-      delete teacherRemoved[found.id];
+      const given = asked.length ? asked : mine;
+      teacherRemoved[found.id] = found.units.map((u) => u.id).filter((id) => !given.includes(id));
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -5873,10 +5934,18 @@ export const routes: Route[] = [
       const unitName = (c: MockClass) => units.find((u) => u.id === c.unitId)?.name ?? "";
       const candidates = (c: MockClass) =>
         mockTeachers.filter((t) => t.id !== found.id && t.status === "ACTIVE" && t.units.some((u) => u.id === c.unitId) && t.modalities.some((m) => m.id === c.modalityId)).map(({ id, name }) => ({ id, name }));
+      const ending = teacherEnding(found);
+      const shows = activeRole() === "COORDINATOR" && found.status === "ACTIVE";
+      const named = (ids: string[]) => (shows ? units.filter((u) => ids.includes(u.id)).map(({ id, name }) => ({ id, name })) : []);
       return HttpResponse.json({
         headClasses: mine.filter((c) => c.head === found.id).map((c) => ({ id: c.id, name: c.name, role: "HEAD", unitName: unitName(c), candidates: candidates(c) })),
         assistantClasses: mine.filter((c) => c.head !== found.id).map((c) => ({ id: c.id, name: c.name, role: "ASSISTANT", unitName: unitName(c) })),
-        canDeactivate: found.status === "ACTIVE" && teacherInReach(found),
+        canDeactivate: ending.blockedBy === null,
+        blockedBy: ending.blockedBy,
+        managementUnits: named(ending.admin?.unitIds ?? []),
+        managementName: shows && found.access === "NONE" ? (ending.admin?.name ?? null) : null,
+        unitsWithoutAdministrator: named(ending.without),
+        coordinator: ending.coordinator,
       });
     },
   },
@@ -5887,8 +5956,10 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = teacherFor(params.id as string);
       if (found instanceof HttpResponse) return found;
-      if (!teacherInReach(found)) return error(403, "FORBIDDEN", "Sem permissão.");
-      if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      const ending = teacherEnding(found);
+      if (ending.blockedBy === "OUT_OF_REACH" || ending.blockedBy === "MANAGEMENT") return error(403, "FORBIDDEN", "Sem permissão.");
+      if (ending.blockedBy === "LAST_ADMINISTRATOR") return lastAdministrator(ending.without);
+      if (ending.blockedBy === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       // Corpo validado antes de gravar: motivo de 3 a 200 e, por troca, turma ativa dele como titular e novo titular ativo da unidade que ensina a modalidade.
       const body = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; replacements?: { classId?: string; teacherId?: string }[] };
       const badDeactivation = reasonCheck("DEACTIVATE_TEACHER", body.reason, body.reasonText);
@@ -5905,6 +5976,7 @@ export const routes: Route[] = [
       found.status = "INACTIVE";
       delete teacherPays[found.id];
       if (found.access === "PENDING" || found.access === "ACTIVE") found.access = "ENDED";
+      if (ending.admin) ending.admin.status = "ENDED";
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -6120,18 +6192,18 @@ export const routes: Route[] = [
       const q = teacherKey((p.get("q") ?? "").trim());
       const inScope = mockStudents.filter((s) => (role === "COORDINATOR" || studentInUnit(s, ADMIN_UNIT)) && (!unitIds || unitIds.some((id) => studentInUnit(s, id))));
       const counts = { active: inScope.filter((s) => enrollmentStatus(s.id) === "ACTIVE").length, former: inScope.filter((s) => enrollmentStatus(s.id) === "FORMER").length, overdue: inScope.filter((s) => studentOverdue(s.id)).length, blocked: inScope.filter((s) => blockedStudent(s.id)).length };
-      // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário); o nível não existe até a graduação (D13).
+      // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário), e o nível é a faixa atual dela.
+      const levelId = p.get("levelId");
       const sameRow = (s: StudentDetail) =>
-        (mockEnrollments[s.id]?.modalities ?? []).some((m) => (classIds ? m.status === "ACTIVE" : openRow(m)) && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))));
+        (mockEnrollments[s.id]?.modalities ?? []).some((m) => (classIds ? m.status === "ACTIVE" : openRow(m)) && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))) && (!levelId || rowBelt(s.id, m.modalityId)?.id === levelId));
       const from = p.get("from"), to = p.get("to");
       const byName = sort === "name" || sort?.startsWith("name,");
       const dir = sort?.endsWith(",asc") || sort === "name" ? 1 : -1;
       const found = inScope
-        .filter((s) => teacherKey(s.name).includes(q))
+        .filter((s) => studentMatches(s, q))
         .filter((s) => !rangesPicked.length || rangesPicked.some((r) => covers(r!, ageOf(s.birthDate))))
         .filter((s) => !seal || sealsOf(s).includes(seal as StudentSeal))
-        .filter((s) => (!modalityIds && !classIds) || sameRow(s))
-        .filter(() => !p.get("levelId"))
+        .filter((s) => (!modalityIds && !classIds && !levelId) || sameRow(s))
         .filter((s) => !quick || (quick === "BLOCKED" ? blockedStudent(s.id) : enrollmentStatus(s.id) === quick))
         .filter((s) => !financial || studentOverdue(s.id))
         .filter((s) => (!from || studentRowOf(s).createdAt.slice(0, 10) >= from) && (!to || studentRowOf(s).createdAt.slice(0, 10) <= to))
@@ -8310,6 +8382,22 @@ const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
     ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")
     : r.resolver(info);
 
+// #1194: a rota responde primeiro, para 401, 403, 404 e as mensagens dela valerem; só o que ela aceitaria passa pela conferência do contrato.
+const comConsultaDoContrato = (r: Route): Route => ({
+  ...r,
+  resolver: async (info) => {
+    const ruim = r.method === "get" ? consultaInvalida(r.path, new URL(info.request.url).searchParams) : null;
+    if (!ruim) return r.resolver(info);
+    try {
+      const res = await r.resolver(info);
+      if (res instanceof Response && res.status >= 400) return res;
+    } catch {
+      // o valor inválido quebrou a rota do mock: vale a recusa do contrato
+    }
+    return error(ruim.status, ruim.status === 422 ? "UNPROCESSABLE" : "VALIDATION_ERROR", "Dados inválidos.", [{ field: ruim.field, message: ruim.message }]);
+  },
+});
+
 export const handlers = routes.map((r) =>
-  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(comSomenteLeitura(r))),
+  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(comSomenteLeitura(comConsultaDoContrato(r)))),
 );

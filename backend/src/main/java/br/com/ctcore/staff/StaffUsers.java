@@ -218,7 +218,16 @@ public class StaffUsers {
 
     /** RN-ORG-07: losing these units may not leave an active unit without an active Administrator. Inside the organization transaction (also used by the teacher switch, RN-ACE-27). */
     public void requireOtherAdministrators(AccountPrincipal who, UUID linkId, Set<UUID> losing) {
-        if (losing.isEmpty()) return;
+        Set<UUID> left = leftWithoutAdministrator(who, linkId, losing);
+        if (!left.isEmpty()) {
+            throw new ApiStatusException(ErrorCode.LAST_UNIT_ADMINISTRATOR,
+                    List.of(new ApiError.Field("unitIds", String.join(",", sorted(left)))));
+        }
+    }
+
+    /** The active units, among those losing this link, where no other active Administrator remains; for who only wants to warn. */
+    public Set<UUID> leftWithoutAdministrator(AccountPrincipal who, UUID linkId, Set<UUID> losing) {
+        if (losing.isEmpty()) return Set.of();
         Set<UUID> active = new LinkedHashSet<>(jdbc.sql("select id from unit where organization_id = :org and active and id in (:u)")
                 .param("org", who.organizationId()).param("u", losing).query(UUID.class).list());
         Map<UUID, Integer> others = new HashMap<>();
@@ -228,11 +237,7 @@ public class StaffUsers {
                     + "group by lu.unit_id").param("org", who.organizationId()).param("id", linkId).param("u", active)
                     .query((rs, n) -> others.put(rs.getObject(1, UUID.class), rs.getInt(2))).list();
         }
-        Set<UUID> left = StaffRules.leftWithoutAdministrator(active, others);
-        if (!left.isEmpty()) {
-            throw new ApiStatusException(ErrorCode.LAST_UNIT_ADMINISTRATOR,
-                    List.of(new ApiError.Field("unitIds", String.join(",", sorted(left)))));
-        }
+        return StaffRules.leftWithoutAdministrator(active, others);
     }
 
     // ---- deactivating
