@@ -1,15 +1,17 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { currentLocation, history, LocationProbe } from "@/test/location";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import type { ChargeRow } from "@/features/charges/types";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { PermissionsFrame } from "@/test/PermissionsFrame";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
-import { StudentRecordPanel } from "./StudentRecordPanel";
+import { StudentRecordPage } from "./StudentRecordPanel";
 import type { StudentRecord } from "./types";
 
 const session = (role: string): SessionView => ({
@@ -25,19 +27,25 @@ const record: StudentRecord = {
 };
 const charge = (over: Partial<ChargeRow> = {}): ChargeRow => ({
   id: "c1", student: { id: "s1", name: "Ana Souza", photoUrl: null }, unit: { id: "u1", name: "Centro" }, type: "MONTHLY", modality: { id: "m1", name: "Jiu-Jitsu" },
-  referenceMonth: "2026-03-01", description: null, amountCents: 12000, dueOn: "2026-03-05", status: "OVERDUE", payment: null, ...over,
+  referenceMonth: "2026-03-01", description: null, amountCents: 12000, dueOn: "2026-03-05", status: "OVERDUE", payment: null, daysLate: null, ...over,
 });
-const paid = charge({ id: "c2", referenceMonth: "2026-02-01", dueOn: "2026-02-05", status: "PAID", payment: { method: "PIX_MP", paidAt: "2026-02-04T12:00:00Z" } });
-const list = (items: ChargeRow[]) => ({ items, page: 1, size: 100, total: items.length, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0 }, totals: { count: items.length, amountCents: 0 } });
+const paid = charge({ id: "c2", referenceMonth: "2026-02-01", dueOn: "2026-02-05", status: "PAID", payment: { method: "PIX_MP", paidAt: "2026-02-04T12:00:00Z", amountCents: 12000 } });
+const list = (items: ChargeRow[]) => ({ items, page: 1, size: 100, total: items.length, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: items.length, amountCents: 0, paidCents: 0, openCents: 0 } });
 
 let queries: string[];
+let benefitQueries: string[];
 
-function setup(opts: { role?: string; charges?: () => Response | Promise<Response> } = {}) {
+function setup(opts: { role?: string; noBenefits?: boolean; charges?: () => Response | Promise<Response> } = {}) {
   queries = [];
+  benefitQueries = [];
   const role = opts.role ?? "COORDINATOR";
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...(opts.noBenefits && { BENEFITS: "NONE" }) } })),
+    http.get("/api/v1/benefits", ({ request }) => {
+      benefitQueries.push(new URL(request.url).search);
+      return HttpResponse.json({ items: [{ id: "b1", type: "PERCENT", value: 30, modality: { id: "m1", name: "Jiu-Jitsu" }, reason: null, reasonText: "Atleta", validUntil: null, grantedBy: "Gestora" }] });
+    }),
     http.get("/api/v1/students/s1/record", () => HttpResponse.json(record)),
     http.get("/api/v1/students/s1/enrollment", () => HttpResponse.json({ id: null, status: "NONE", enrolledAt: null, reopenedAt: null, modalities: [] })),
     http.get("/api/v1/charges", ({ request }) => {
@@ -47,58 +55,135 @@ function setup(opts: { role?: string; charges?: () => Response | Promise<Respons
     http.get("/api/v1/charges/c1", () =>
       HttpResponse.json({
         charge: charge(), toleranceDays: 5, composition: { plan: null, planCents: 12000, benefitType: null, benefitCents: 0, amountCents: 12000 },
-        payer: { id: "s1", name: "Ana Souza", kind: "STUDENT" }, origin: null, replacedBy: [], reason: null, canceledAt: null, canceledBy: null, payments: [], reminders: [],
-        actions: { cancel: true, renegotiate: true, registerPayment: false, sendReminder: false, refund: false },
+        payer: { id: "s1", name: "Ana Souza", kind: "STUDENT" }, origin: null, replacedBy: [], reason: null, canceledAt: null, canceledBy: null, payments: [], reminders: [], refunds: [],
+        actions: { cancel: true, renegotiate: true, registerPayment: false, refund: false },
       }),
     ),
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/alunos/s1"]}>
+        <LocationProbe />
         <SessionProvider>
-          <StudentRecordPanel id="s1" onClose={() => {}} />
+          {/* A ficha é tela: no App ela fica na área central (main) da moldura. */}
+          <main><Routes><Route path="/alunos/:id" element={<PermissionsFrame><StudentRecordPage /></PermissionsFrame>} /></Routes></main>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
   );
 }
 
-const panel = () => screen.findByRole("dialog", { name: "Ficha do aluno" });
+// A ficha é tela na moldura (RNF-59, issue 788): o conteúdo fica na área central.
 async function openTab(user = userEvent.setup()) {
-  const dialog = await panel();
-  await user.click(await within(dialog).findByRole("tab", { name: "Financeiro" }));
-  return dialog;
+  await user.click(await screen.findByRole("tab", { name: "Financeiro" }));
+  return document.body;
 }
 
 describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
-  it("CA18: lista as cobranças com situação em texto, vencimento, valor e meio da paga; o cabeçalho mostra Em atraso; o clique abre o painel", async () => {
+  it("CA7, CA9: mostra os cartões e a tabela, sem a frase das taxas, com a ação certa por linha; o cabeçalho mostra Em atraso", async () => {
+    setup();
+    const dialog = await openTab();
+    expect(await within(dialog).findByText("Jiu-Jitsu · 03/2026")).toBeInTheDocument();
+    expect(within(dialog).getAllByText("R$ 120,00", { selector: "[data-stat-value]" })).toHaveLength(3);
+    expect(within(dialog).getByText("Pago em 2026")).toBeInTheDocument();
+    expect(within(dialog).getByText("1 pagamento")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/taxas do meio de pagamento/i)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Registrar pagamento: Jiu-Jitsu · 03\/2026/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Recibo: Jiu-Jitsu · 02\/2026/ })).toBeInTheDocument();
+    expect(within(dialog).getAllByText("Em Atraso").length).toBeGreaterThanOrEqual(2);
+    expect(within(dialog).getByText("Paga")).toBeInTheDocument();
+    expect(queries).toEqual(["?studentId=s1&size=100"]);
+  });
+
+  it("CA9: Registrar pagamento abre o registro da cobrança e, concluído, a lista recarrega", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post("/api/v1/charges/c1/payments", () => HttpResponse.json({ receipt: { number: 7, code: "ABC" }, receiptEmail: "NOT_REQUESTED" }, { status: 201 })),
+    );
+    setup();
+    const dialog = await openTab(user);
+    await user.click(await within(dialog).findByRole("button", { name: /Registrar pagamento: Jiu-Jitsu · 03\/2026/i }));
+    const pay = await screen.findByRole("dialog", { name: "Registrar Pagamento" });
+    await user.click(within(pay).getByRole("button", { name: "Registrar pagamento" }));
+    expect(await within(pay).findByText("Recibo Número 7")).toBeInTheDocument();
+    expect(within(screen.getByTestId("toast-live")).getByText("Pagamento registrado.")).toBeInTheDocument();
+    await user.click(within(pay).getAllByRole("button", { name: "Fechar" }).at(-1)!);
+    // D2: a escrita invalida o que está na tela e o fechamento recarrega; basta a lista ter sido buscada de novo.
+    await waitFor(() => expect(queries.length).toBeGreaterThanOrEqual(2));
+  });
+
+  it("CA9: cobrança em conferência tem Abrir e abre o painel da cobrança", async () => {
+    const user = userEvent.setup();
+    setup({ charges: () => HttpResponse.json(list([charge({ status: "IN_REVIEW" })])) });
+    const dialog = await openTab(user);
+    await user.click(await within(dialog).findByRole("button", { name: /Abrir: Jiu-Jitsu · 03\/2026/ }));
+    const panelCharge = await screen.findByRole("dialog", { name: /Jiu-Jitsu · 03\/2026/i });
+    expect(within(panelCharge).queryByRole("link", { name: /Ana|Bruno|Souza|Lima/ })).toBeNull();
+    expect(currentLocation().search).toBe("?aba=financeiro&cobranca=c1");
+    act(() => history(-1));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Jiu-Jitsu · 03\/2026/i })).toBeNull());
+    expect(currentLocation().search).toBe("?aba=financeiro");
+  });
+
+  it("CA9: Paga com atraso aparece com selo próprio", async () => {
+    setup({ charges: () => HttpResponse.json(list([{ ...paid, status: "PAID_LATE" }])) });
+    expect(await within(await openTab()).findByText("Paga com Atraso")).toBeInTheDocument();
+  });
+
+  it("CA8: Nova cobrança avulsa abre a cobrança com o aluno; Professor nem tem a aba", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await openTab(user);
-    expect(await within(dialog).findByText("Vence em 05/03/2026 · R$ 120,00")).toBeInTheDocument();
-    expect(within(dialog).getByText("Vence em 05/02/2026 · R$ 120,00 · Pix")).toBeInTheDocument();
-    expect(within(dialog).getAllByText("Em atraso").length).toBeGreaterThanOrEqual(2);
-    expect(within(dialog).getByText("Paga")).toBeInTheDocument();
-    expect(queries).toEqual(["?studentId=s1&size=100"]);
-    await user.click(within(dialog).getByRole("button", { name: /Abrir cobrança de Ana Souza: Jiu-Jitsu · 03\/2026/ }));
-    const charge = await screen.findByRole("dialog", { name: "Cobrança" });
-    expect(await within(charge).findByRole("button", { name: "Renegociar" })).toBeEnabled();
-    expect(within(charge).queryByRole("link", { name: "Ver aluno" })).toBeNull();
+    await user.click(await within(dialog).findByRole("button", { name: "Nova Cobrança Avulsa" }));
+    expect(await screen.findByRole("dialog", { name: "Nova Cobrança Avulsa" })).toBeInTheDocument();
+  });
+
+  it("CA10: a 390 px as cobranças viram cartões em Em aberto e Pagos", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+    try {
+      setup();
+      const dialog = await openTab();
+      expect(await within(dialog).findByRole("heading", { name: "Em Aberto" })).toBeInTheDocument();
+      expect(within(dialog).getByRole("heading", { name: "Pagos" })).toBeInTheDocument();
+      expect(within(dialog).queryByRole("table")).toBeNull();
+      expect(within(dialog).getByText(/^Pix · 04\/02$/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/^venceu 05\/03 · \d+ dias$/)).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it("CA18: sem cobrança em atraso o cabeçalho mostra Em dia", async () => {
     setup({ charges: () => HttpResponse.json(list([paid])) });
-    const dialog = await panel();
-    expect(await within(dialog).findByText("Em dia")).toBeInTheDocument();
+    const dialog = document.body;
+    expect((await within(dialog).findAllByText("Em Dia")).length).toBeGreaterThan(0);
   });
 
   it("CA18: Professor não vê a aba nem o selo, e a chamada de cobranças nem é feita", async () => {
     setup({ role: "TEACHER" });
-    const dialog = await panel();
+    const dialog = document.body;
     await within(dialog).findByText("Ana Souza");
     expect(within(dialog).queryByRole("tab", { name: "Financeiro" })).toBeNull();
-    expect(within(dialog).queryByText("Em dia")).toBeNull();
+    expect(within(dialog).queryByText("Em Dia")).toBeNull();
     expect(queries).toEqual([]);
+    expect(benefitQueries).toEqual([]);
+  });
+
+  it("901 CA1: a aba mostra os benefícios ativos num cartão", async () => {
+    setup();
+    const dialog = await openTab();
+    expect(await within(dialog).findByRole("heading", { name: "Benefícios Ativos", level: 2 })).toBeInTheDocument();
+    expect(await within(dialog).findByText("Bolsa 30%")).toBeInTheDocument();
+    expect(benefitQueries).toEqual(["?studentId=s1&status=ACTIVE&size=25"]);
+  });
+
+  it("901 CA5: sem a permissão de Benefícios não há trecho nem pedido", async () => {
+    setup({ noBenefits: true });
+    const without = await openTab();
+    await within(without).findByText("Jiu-Jitsu · 03/2026");
+    expect(within(without).queryByRole("heading", { name: "Benefícios Ativos" })).toBeNull();
+    expect(benefitQueries).toEqual([]);
   });
 
   it("CA20: sem cobranças mostra o estado vazio", async () => {
@@ -114,17 +199,17 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     const gate = new Promise<void>((r) => { release = r; });
     setup({ charges: async () => (await gate, fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : HttpResponse.json(list([charge()]))) });
     const dialog = await openTab(user);
-    expect(await within(dialog).findByText("Carregando...")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Carregando…")).toBeInTheDocument();
     release();
-    const retry = await within(dialog).findByRole("button", { name: "Tentar de novo" });
+    const retry = await within(dialog).findByRole("button", { name: "Tentar de Novo" });
     fail = false;
     await user.click(retry);
-    expect(await within(dialog).findByText("Vence em 05/03/2026 · R$ 120,00")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Jiu-Jitsu · 03/2026")).toBeInTheDocument();
   });
 
   it("CA20: 403 mostra sem permissão", async () => {
     setup({ charges: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
-    expect(await within(await openTab()).findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await within(await openTab()).findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
   it("CA20: a 360 px a aba passa no axe nos dois temas", async () => {
@@ -133,7 +218,7 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
       window.innerWidth = 360;
       const { unmount } = setup();
       const dialog = await openTab();
-      await within(dialog).findByText("Vence em 05/03/2026 · R$ 120,00");
+      await within(dialog).findByText("Jiu-Jitsu · 03/2026");
       await waitFor(async () => expect(await axeViolations(dialog)).toEqual([]));
       unmount();
     }

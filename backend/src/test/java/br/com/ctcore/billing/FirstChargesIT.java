@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,13 +30,6 @@ class FirstChargesIT extends OrganizationBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired Permissions permissions;
     @Autowired ScopedAudit scopedAudit;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from enrollment_start");
-        BillingFixtures.cleanAll(adminJdbc());
-    }
 
     private AccountPrincipal admin(Tenant t) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(t.unitId()));
@@ -85,36 +77,50 @@ class FirstChargesIT extends OrganizationBase {
         assertThat(charges).extracting(FirstCharges.Charge::type).containsExactly("MONTHLY", "ENROLLMENT_FEE");
         var monthly = adminJdbc().queryForMap("select * from charge where type = 'MONTHLY' and enrollment_modality_id = ?", row);
         assertThat(monthly).containsEntry("plan_cents", 20000L).containsEntry("benefit_cents", 5000L).containsEntry("amount_cents", 15000L)
-                .containsEntry("tolerance_days", 5).containsEntry("origin", "ENROLLMENT").containsEntry("status", "OPEN");
+                .containsEntry("tolerance_days", 5).containsEntry("origin", "ENROLLMENT").containsEntry("status", "OPEN")
+                .containsEntry("benefit_type", "PERCENT").containsEntry("benefit_value", 25L); // #1174 CA4
         assertThat(monthly.get("reference_month").toString()).isEqualTo("2026-10-01");
         assertThat(monthly.get("due_on").toString()).isEqualTo("2026-10-21");
         assertThat(monthly.get("payer_guardian_id")).isNull();
         var fee = adminJdbc().queryForMap("select * from charge where type = 'ENROLLMENT_FEE'");
-        assertThat(fee).containsEntry("amount_cents", 5000L).containsEntry("tolerance_days", 5).containsEntry("enrollment_start_id", start);
+        assertThat(fee).containsEntry("amount_cents", 5000L).containsEntry("tolerance_days", 5).containsEntry("enrollment_start_id", start)
+                .containsEntry("benefit_type", null).containsEntry("benefit_value", null);
         assertThat(fee.get("due_on").toString()).isEqualTo("2026-10-21");
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'charge.created' and organization_id = ? and after_data::text not like '%Aluno%'",
                 Long.class, t.orgId())).isEqualTo(2);
         // nunca duas taxas do mesmo início
         assertThatThrownBy(() -> create(t, row, start, "2026-10-21", 5000, "2026-11-25")).isInstanceOf(RuntimeException.class);
 
-        // CA20: a geração diária cria a segunda 10 dias antes, com referência de novembro
-        assertThat(generate(t, "2026-11-14T12:00:00Z").created()).isZero();
-        assertThat(generate(t, "2026-11-15T12:00:00Z").created()).isEqualTo(1);
+        // RN-COB-02 (#651): a geração de 1º de novembro cria a segunda, com referência de novembro e o dia da unidade; antes disso, nada
+        assertThat(generate(t, "2026-10-31T12:00:00Z").created()).isZero();
+        assertThat(generate(t, "2026-11-01T05:00:00Z").created()).isEqualTo(1);
         var second = adminJdbc().queryForMap("select reference_month, due_on from charge where type = 'MONTHLY' and reference_month = date '2026-11-01'");
         assertThat(second.get("due_on").toString()).isEqualTo("2026-11-25");
     }
 
     @Test
-    @DisplayName("CA20: vencimento no mesmo mês da primeira cobrança usa o mês seguinte como referência, sem colidir")
-    void sameMonthReference() {
+    @DisplayName("CA20 (#1179): matrícula no dia 1º com vencimento 25: a referência da segunda é o mês da data recebida, sem outra conta; vence no dia da unidade")
+    void secondReferenceIsDueMonth() {
         var t = tenant();
         UUID row = row(t, "1990-01-01");
-        create(t, row, start(row, 0, "2026-10-28"), "2026-10-01", 0, "2026-10-28");
-        var pointer = adminJdbc().queryForMap("select next_charge_ref, next_charge_due_on from enrollment_modality where id = ?", row);
-        assertThat(pointer.get("next_charge_ref").toString()).isEqualTo("2026-11-01");
-        assertThat(pointer.get("next_charge_due_on").toString()).isEqualTo("2026-10-28");
-        assertThat(generate(t, "2026-10-18T12:00:00Z").created()).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject("select count(*) from charge where reference_month = date '2026-11-01' and due_on = date '2026-10-28'", Long.class)).isEqualTo(1);
+        create(t, row, start(row, 0, "2026-11-25"), "2026-10-01", 0, "2026-11-25");
+        assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(LocalDate.parse("2026-11-01"));
+        assertThat(generate(t, "2026-10-18T12:00:00Z").created()).isZero();
+        assertThat(generate(t, "2026-11-01T05:00:00Z").created()).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select count(*) from charge where reference_month = date '2026-11-01' and due_on = date '2026-11-25'", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#651 CA12: segunda cobrança em março (matrícula em 27/01/2027, unidade com dia 10): a tarefa não cria fevereiro e cria março no dia 1º")
+    void secondChargeSkipsMonth() {
+        var t = tenant();
+        UUID row = row(t, "1990-01-01");
+        adminJdbc().update("update unit_settings set due_day = 10 where unit_id = ?", t.unitId());
+        create(t, row, start(row, 0, "2027-03-10"), "2027-01-27", 0, "2027-03-10");
+        assertThat(generate(t, "2027-02-01T05:00:00Z").created()).isZero();
+        assertThat(generate(t, "2027-03-01T05:00:00Z").created()).isEqualTo(1);
+        assertThat(adminJdbc().queryForList("select reference_month || ' ' || due_on from charge where enrollment_modality_id = ? order by reference_month", String.class, row))
+                .containsExactly("2027-01-01 2027-01-27", "2027-03-01 2027-03-10");
     }
 
     @Test
@@ -124,7 +130,7 @@ class FirstChargesIT extends OrganizationBase {
         UUID full = row(t, "1990-01-01");
         BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(full), full, "PERCENT", 100, null, "ACTIVE");
         assertThat(create(t, full, start(full, 0, "2026-11-25"), "2026-10-21", 0, "2026-11-25")).isEmpty();
-        assertThat(adminJdbc().queryForObject("select next_charge_due_on from enrollment_modality where id = ?", LocalDate.class, full)).isEqualTo(LocalDate.parse("2026-11-25"));
+        assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, full)).isEqualTo(LocalDate.parse("2026-11-01"));
 
         UUID minor = row(t, "2020-01-01");
         UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), student(minor), true);

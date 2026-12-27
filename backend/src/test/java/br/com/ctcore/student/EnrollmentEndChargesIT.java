@@ -26,7 +26,7 @@ class EnrollmentEndChargesIT extends ChargeActionsBase {
     }
 
     private static String decision(UUID id, String action, String reason) {
-        return "{\"chargeId\":\"" + id + "\",\"action\":\"" + action + "\"" + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}";
+        return "{\"chargeId\":\"" + id + "\",\"action\":\"" + action + "\"" + (reason == null ? "" : ",\"reason\":\"" + reason.split("[|]")[0] + "\"" + (reason.contains("|") ? ",\"reasonText\":\"" + reason.split("[|]")[1] + "\"" : "")) + "}";
     }
 
     @Test
@@ -46,7 +46,7 @@ class EnrollmentEndChargesIT extends ChargeActionsBase {
         assertThat(preview.get("openCharges").get(0).get("referenceMonth").asText()).isEqualTo("2026-11-01");
         assertThat(preview.get("openCharges").get(0).get("status").asText()).isNotBlank();
 
-        end(s, row, "[" + decision(one, "CANCEL", "Saiu da academia") + "," + decision(two, "KEEP", null) + "]", coordinator, 200);
+        end(s, row, "[" + decision(one, "CANCEL", "OTHER|Saiu da academia") + "," + decision(two, "KEEP", null) + "]", coordinator, 200);
         assertThat(count("select count(*) from enrollment_modality where id = ? and status = 'ENDED'", row)).isEqualTo(1);
         assertThat(status(one)).isEqualTo("CANCELED");
         assertThat(status(two)).isEqualTo("OPEN");
@@ -64,8 +64,8 @@ class EnrollmentEndChargesIT extends ChargeActionsBase {
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 10, 15000);
         UUID otherRow = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), other, 10, 15000);
         UUID mine = charge(t, s, row, "2026-11-01", "OPEN"), paid = charge(t, s, row, "2026-10-01", "PAID"), foreign = charge(t, other, otherRow, "2026-11-01", "OPEN");
-        for (String body : new String[] {"[" + decision(mine, "CANCEL", null) + "]", "[" + decision(mine, "CANCEL", " ") + "]", "[" + decision(foreign, "CANCEL", "x") + "]",
-                "[" + decision(paid, "KEEP", null) + "]", "[" + decision(mine, "KEEP", null) + "," + decision(mine, "KEEP", null) + "]", "[" + decision(mine, "DROP", "x") + "]",
+        for (String body : new String[] {"[" + decision(mine, "CANCEL", null) + "]", "[" + decision(mine, "CANCEL", " ") + "]", "[" + decision(foreign, "CANCEL", "DUPLICATE") + "]",
+                "[" + decision(paid, "KEEP", null) + "]", "[" + decision(mine, "KEEP", null) + "," + decision(mine, "KEEP", null) + "]", "[" + decision(mine, "DROP", "DUPLICATE") + "]",
                 "[null]", "[{\"action\":\"KEEP\"}]"}) {
             assertThat(end(s, row, body, coordinator, 400)).as(body).contains("\"fields\"");
         }
@@ -83,7 +83,7 @@ class EnrollmentEndChargesIT extends ChargeActionsBase {
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 10, 15000);
         UUID mine = charge(t, s, row, "2026-11-01", "OPEN");
         adminJdbc().update("update charge set status = 'IN_REVIEW' where id = ?", mine);
-        end(s, row, "[" + decision(mine, "CANCEL", "x") + "]", coordinator, 400);
+        end(s, row, "[" + decision(mine, "CANCEL", "DUPLICATE") + "]", coordinator, 400);
         assertThat(count("select count(*) from enrollment_modality where id = ? and status = 'ACTIVE'", row)).isEqualTo(1);
     }
 

@@ -2,6 +2,8 @@ import { formatMoney, formatPhone, isValidPhone } from "@/components/fields/mask
 
 // Formatadores de exibição (RNF-23). Datas no fuso da unidade, nunca no do navegador.
 export const DEFAULT_TZ = "America/Sao_Paulo";
+/** Hoje como aaaa-mm-dd no fuso de Brasília. */
+export const todayIso = () => new Date().toLocaleDateString("sv-SE", { timeZone: DEFAULT_TZ });
 
 type Input = Date | string | number;
 

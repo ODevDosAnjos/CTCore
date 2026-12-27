@@ -1,5 +1,7 @@
-import { useId, useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
+import { useToast } from "@/components/ui/toast";
 import { ModalityDialog } from "@/features/students/ModalityPickers";
 import { formatCurrency } from "@/lib/format";
 import type { PaymentProof } from "./types";
@@ -10,7 +12,9 @@ type Props = { proof: PaymentProof; onClose: () => void; onDone: () => void };
 // RN-COB-13: Confirmar vira pagamento com recibo; o e-mail do recibo é opção da gestão (padrão marcado, como no balcão).
 export function ConfirmProofDialog({ proof, onClose, onDone }: Props) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [sendReceipt, setSendReceipt] = useState(true);
+  const number = useRef(0);
   return (
     <ModalityDialog
       title={t("paymentProofs.confirm.title")}
@@ -18,9 +22,14 @@ export function ConfirmProofDialog({ proof, onClose, onDone }: Props) {
       state="ready"
       submitLabel={t("paymentProofs.confirm.submit")}
       canSubmit
-      work={() => confirmProof(proof.id, sendReceipt)}
+      work={async () => {
+        number.current = (await confirmProof(proof.id, sendReceipt)).payment.receipt.number;
+      }}
       onClose={onClose}
-      onDone={onDone}
+      onDone={() => {
+        toast.success(t("paymentProofs.confirm.done", { number: number.current }));
+        onDone();
+      }}
       errorPrefix="paymentProofs.errors."
     >
       {() => (
@@ -39,46 +48,26 @@ export function ConfirmProofDialog({ proof, onClose, onDone }: Props) {
 // RN-COB-13: Recusar exige motivo (3 a 200); o aluno recebe o motivo por e-mail e a cobrança volta a aberta.
 export function RefuseProofDialog({ proof, onClose, onDone }: Props) {
   const { t } = useTranslation();
-  const id = useId();
-  const [reason, setReason] = useState("");
-  const trimmed = reason.trim();
+  const toast = useToast();
+  const [reason, setReason] = useState(EMPTY_REASON);
   return (
     <ModalityDialog
       title={t("paymentProofs.refuse.title")}
       effect={t("paymentProofs.refuse.effect")}
       state="ready"
       submitLabel={t("paymentProofs.refuse.submit")}
-      canSubmit={trimmed.length >= 3}
-      work={() => refuseProof(proof.id, trimmed)}
+      submitAriaLabel={t("paymentProofs.refuse.submitLabel")}
+      canSubmit={reasonValid(reason)}
+      reason={{ label: t("paymentProofs.refuse.reason"), value: reason, onChange: setReason, context: "REFUSE_PROOF" }}
+      work={() => refuseProof(proof.id, reasonBody(reason))}
       onClose={onClose}
-      onDone={onDone}
+      onDone={() => {
+        toast.success(t("paymentProofs.refuse.done"));
+        onDone();
+      }}
       errorPrefix="paymentProofs.errors."
     >
-      {(errors) => (
-        <>
-          <p className="break-words text-sm font-medium">{t("paymentProofs.confirm.who", { student: proof.studentName, reference: proof.reference, amount: formatCurrency(proof.amountCents) })}</p>
-          <div>
-            <label htmlFor={id} className="block text-sm font-medium">
-              {t("paymentProofs.refuse.reason")}
-            </label>
-            <textarea
-              id={id}
-              className="w-full rounded-md border bg-background p-2"
-              rows={3}
-              maxLength={200}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              aria-invalid={errors.reason ? true : undefined}
-              aria-describedby={errors.reason ? `${id}-erro` : undefined}
-            />
-            {errors.reason && (
-              <p id={`${id}-erro`} className="text-sm text-destructive">
-                {errors.reason}
-              </p>
-            )}
-          </div>
-        </>
-      )}
+      {() => <p className="break-words text-sm font-medium">{t("paymentProofs.confirm.who", { student: proof.studentName, reference: proof.reference, amount: formatCurrency(proof.amountCents) })}</p>}
     </ModalityDialog>
   );
 }

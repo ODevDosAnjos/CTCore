@@ -56,6 +56,22 @@ class LogoImageTest {
     }
 
     @Test
+    @DisplayName("#627 CA7 / CA8: foto da unidade aceita 4:3 de 800 a 4000 px nos três formatos; outra proporção ou largura é recusada")
+    void photo() throws Exception {
+        assertThat(LogoImage.photo(image("jpg", 1200, 900)).extension()).isEqualTo("jpg");
+        assertThat(LogoImage.photo(image("png", 800, 600)).extension()).isEqualTo("png");
+        assertThat(LogoImage.photo(webp("X", 4000, 3000)).extension()).isEqualTo("webp");
+        assertThatThrownBy(() -> LogoImage.photo(image("jpg", 1000, 1000))).hasMessageContaining("4:3");
+        assertThatThrownBy(() -> LogoImage.photo(image("jpg", 1200, 901))).hasMessageContaining("4:3");
+        assertThatThrownBy(() -> LogoImage.photo(image("jpg", 600, 450))).hasMessageContaining("800");
+        assertThatThrownBy(() -> LogoImage.photo(webp("X", 4004, 3003))).hasMessageContaining("4000");
+        byte[] jpg = image("jpg", 1200, 900);
+        assertThatThrownBy(() -> LogoImage.photo(Arrays.copyOf(jpg, jpg.length / 2))).hasMessageContaining("corrompida");
+        assertThatThrownBy(() -> LogoImage.photo("%PDF-1.4".getBytes(StandardCharsets.US_ASCII))).hasMessageContaining("PNG");
+        assertThat(LogoImage.parse(image("png", 512, 512)).extension()).isEqualTo("png");
+    }
+
+    @Test
     @DisplayName("CA9: texto com nome .png, GIF, vazio, acima de 5 MB e arquivo cortado são recusados")
     void notAnImage() throws Exception {
         assertThatThrownBy(() -> LogoImage.parse("hello".getBytes(StandardCharsets.UTF_8))).isInstanceOf(IllegalArgumentException.class);
@@ -65,5 +81,25 @@ class LogoImageTest {
         byte[] png = image("png", 512, 512);
         assertThatThrownBy(() -> LogoImage.parse(Arrays.copyOf(png, png.length / 2))).hasMessageContaining("corrompida");
         assertThatThrownBy(() -> LogoImage.parse("<svg/>".getBytes(StandardCharsets.UTF_8))).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** PNG só com o cabeçalho, sem nenhum pixel: decodificar daria "imagem corrompida". */
+    private static byte[] pngHeader(int w, int h) {
+        var ihdr = java.nio.ByteBuffer.allocate(17).put("IHDR".getBytes(StandardCharsets.US_ASCII)).putInt(w).putInt(h).put(new byte[] {8, 2, 0, 0, 0}).array();
+        var crc = new java.util.zip.CRC32();
+        crc.update(ihdr);
+        return java.nio.ByteBuffer.allocate(33).put(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}).putInt(13).put(ihdr).putInt((int) crc.getValue()).array();
+    }
+
+    @Test
+    @DisplayName("#1196 CA14: imagem com mais pixels que o máximo é recusada pela regra, sem decodificar")
+    void tooManyPixels() {
+        byte[] huge = pngHeader(10000, 10000);
+        assertThatThrownBy(() -> LogoImage.parse(huge)).hasMessageContaining("512 x 512");
+        assertThatThrownBy(() -> LogoImage.photo(huge)).hasMessageContaining("4:3");
+        assertThatThrownBy(() -> LogoImage.photo(pngHeader(8000, 6000))).hasMessageContaining("4000");
+        // Dentro do limite a imagem é decodificada: sem pixels, está corrompida.
+        assertThatThrownBy(() -> LogoImage.parse(pngHeader(512, 512))).hasMessageContaining("corrompida");
+        assertThatThrownBy(() -> LogoImage.photo(pngHeader(4000, 3000))).hasMessageContaining("corrompida");
     }
 }

@@ -36,12 +36,12 @@ class BlockWarningSms {
 
     void send(UUID org, UUID chargeId, String zone, int days) {
         boolean opened = jdbc.sql("select exists (select 1 from charge_reminder r join email_message m on m.id = r.email_message_id "
-                + "where r.charge_id = :c and r.channel = 'EMAIL' and m.opened_at is not null)").param("c", chargeId).query(Boolean.class).single();
+                + "where r.charge_id = :c and r.kind <> 'CHARGE_CREATED' and r.channel = 'EMAIL' and m.opened_at is not null)").param("c", chargeId).query(Boolean.class).single();
         if (opened) return;
-        var row = jdbc.sql("select s.id as student, case when c.payer_guardian_id is null then s.phone else g.phone end as phone, c.amount_cents, c.due_on, "
+        var row = jdbc.sql("select s.id as student, " + Charges.payerPhone("c", "s", "g") + " as phone, c.amount_cents, c.due_on, "
                 + "c.reference_month, c.description from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
-                + "left join guardian g on g.organization_id = c.organization_id and g.id = c.payer_guardian_id where c.id = :id and c.organization_id = :org")
-                .param("id", chargeId).param("org", org).query().singleRow();
+                + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " where c.id = :id and c.organization_id = :org")
+                .param("now", OffsetDateTime.now(clock)).param("id", chargeId).param("org", org).query().singleRow();
         UUID student = (UUID) row.get("student");
         String phone = (String) row.get("phone");
         OffsetDateTime now = OffsetDateTime.now(clock);

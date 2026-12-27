@@ -1,6 +1,7 @@
 package br.com.ctcore.identity;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,9 +45,13 @@ class AuthController {
     private final EmailChangeService emailChanges;
     private final MessageSource messages;
     private final EmailPreferences preferences;
+    private final AccountActivity activity;
+    private final CsrfTokenRepository csrf;
 
     AuthController(AuthService auth, SessionService sessions, InviteService invites, EmailChangeService emailChanges,
-            MessageSource messages, EmailPreferences preferences) {
+            MessageSource messages, EmailPreferences preferences, AccountActivity activity, CsrfTokenRepository csrf) {
+        this.csrf = csrf;
+        this.activity = activity;
         this.preferences = preferences;
         this.auth = auth;
         this.sessions = sessions;
@@ -66,30 +72,44 @@ class AuthController {
         return principal;
     }
 
-    /** 200 with the session view and the SESSION cookie. */
-    private ResponseEntity<SessionService.SessionView> started(SessionService.Created created) {
+    /**
+     * A new XSRF-TOKEN when a session starts and when it ends: one planted before the login is worth nothing after it. Never in between (issue
+     * 1198): a write sent together with a read would carry the old one and get a 403.
+     */
+    private void renewCsrf(HttpServletRequest request, HttpServletResponse response) {
+        csrf.saveToken(csrf.generateToken(request), request, response);
+    }
+
+    /** 200 with the session view, the SESSION cookie and a new XSRF-TOKEN. */
+    private ResponseEntity<SessionService.SessionView> started(SessionService.Created created, HttpServletRequest request, HttpServletResponse response) {
+        renewCsrf(request, response);
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, SessionCookie.create(created.token()).toString())
                 .body(sessions.view(created.accountId(), created.activeLinkId()));
     }
 
     /** 200 with the session, or 200 {twoFactorRequired, ticket} when the account has two-step on (RN-ACE-17). */
-    @PostMapping("/login")
-    ResponseEntity<?> login(@Valid @RequestBody LoginRequest r, HttpServletRequest request) {
-        var outcome = auth.login(r.email(), r.password(), r.challengeToken(), request.getRemoteAddr(), device(request));
+    private ResponseEntity<?> answer(AuthService.LoginOutcome outcome, HttpServletRequest request, HttpServletResponse response) {
         if (outcome.ticket() != null) {
-            return ResponseEntity.ok(Map.of("twoFactorRequired", true, "ticket", outcome.ticket()));
+            return ResponseEntity.ok(Map.of("twoFactorRequired", true, "ticket", outcome.ticket(), "backupCodesRemaining", outcome.backupCodesRemaining()));
         }
-        return started(outcome.session());
+        return started(outcome.session(), request, response);
+    }
+
+    @PostMapping("/login")
+    ResponseEntity<?> login(@Valid @RequestBody LoginRequest r, HttpServletRequest request, HttpServletResponse response) {
+        return answer(auth.login(r.email(), r.password(), r.challengeToken(), request.getRemoteAddr(), device(request)), request, response);
     }
 
     @PostMapping("/login/two-factor")
-    ResponseEntity<SessionService.SessionView> loginTwoFactor(@Valid @RequestBody TwoFactorLoginRequest r, HttpServletRequest request) {
-        return started(auth.loginSecondFactor(r.ticket(), r.code(), request.getRemoteAddr(), device(request)));
+    ResponseEntity<SessionService.SessionView> loginTwoFactor(@Valid @RequestBody TwoFactorLoginRequest r, HttpServletRequest request,
+            HttpServletResponse response) {
+        return started(auth.loginSecondFactor(r.ticket(), r.code(), request.getRemoteAddr(), device(request)), request, response);
     }
 
     @PostMapping("/logout")
-    ResponseEntity<Void> logout(@AuthenticationPrincipal AccountPrincipal principal) {
+    ResponseEntity<Void> logout(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request, HttpServletResponse response) {
         sessions.end(require(principal).sessionId());
+        renewCsrf(request, response); // new, not cleared: the login that comes next needs one
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, SessionCookie.clear().toString()).build();
     }
 
@@ -99,8 +119,9 @@ class AuthController {
     }
 
     @PutMapping("/session/link")
-    SessionService.SessionView selectLink(@AuthenticationPrincipal AccountPrincipal principal, @Valid @RequestBody LinkRequest r) {
-        sessions.selectLink(require(principal).accountId(), principal.sessionId(), r.linkId());
+    SessionService.SessionView selectLink(@AuthenticationPrincipal AccountPrincipal principal, @Valid @RequestBody LinkRequest r,
+            HttpServletRequest request) {
+        sessions.selectLink(require(principal).accountId(), principal.sessionId(), r.linkId(), request.getRemoteAddr());
         return sessions.view(principal.accountId(), r.linkId());
     }
 
@@ -110,10 +131,9 @@ class AuthController {
     }
 
     @PostMapping("/invitations/{code}/accept")
-    ResponseEntity<SessionService.SessionView> accept(@PathVariable String code, @Valid @RequestBody AcceptRequest r,
-            HttpServletRequest request) {
-        var accepted = invites.accept(code, r.password(), request.getRemoteAddr());
-        return started(sessions.create(accepted.accountId(), request.getRemoteAddr(), device(request)));
+    ResponseEntity<?> accept(@PathVariable String code, @Valid @RequestBody AcceptRequest r, HttpServletRequest request,
+            HttpServletResponse response) {
+        return answer(auth.acceptInvite(code, r.password(), request.getRemoteAddr(), device(request)), request, response);
     }
 
     @PostMapping("/password-reset")
@@ -123,10 +143,9 @@ class AuthController {
     }
 
     @PostMapping("/password-reset/{code}")
-    ResponseEntity<SessionService.SessionView> reset(@PathVariable String code, @Valid @RequestBody ResetBody r,
-            HttpServletRequest request) {
-        var created = auth.reset(code, r.password(), request.getRemoteAddr(), device(request));
-        return started(created);
+    ResponseEntity<?> reset(@PathVariable String code, @Valid @RequestBody ResetBody r, HttpServletRequest request,
+            HttpServletResponse response) {
+        return answer(auth.reset(code, r.password(), request.getRemoteAddr(), device(request)), request, response);
     }
 
     @PostMapping("/password")
@@ -154,6 +173,12 @@ class AuthController {
     @GetMapping("/sessions")
     List<SessionService.SessionItem> listSessions(@AuthenticationPrincipal AccountPrincipal principal) {
         return sessions.list(require(principal).accountId(), principal.sessionId());
+    }
+
+    /** RN-ACE-25: the account's own accesses of the last 30 days; read only, no audit. */
+    @GetMapping("/activity")
+    List<AccountActivity.Item> listActivity(@AuthenticationPrincipal AccountPrincipal principal) {
+        return activity.list(require(principal).accountId());
     }
 
     @DeleteMapping("/sessions/{id}")

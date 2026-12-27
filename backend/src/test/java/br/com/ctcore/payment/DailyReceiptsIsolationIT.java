@@ -2,14 +2,12 @@ package br.com.ctcore.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.DriverManager;
 import java.time.Instant;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,13 +17,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class DailyReceiptsIsolationIT extends OrganizationBase {
     @Autowired ObjectMapper json;
 
-    @AfterEach
-    void clean() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from student");
-        adminJdbc().update("delete from account where email like 'day-%@example.com'");
-    }
-
     private AccountPrincipal admin(Tenant t) {
         AccountPrincipal p = who(t, Role.ADMINISTRATOR);
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Caixa Sintética', 'ACTIVE')", p.accountId(), "day-" + p.accountId() + "@example.com");
@@ -33,7 +24,7 @@ class DailyReceiptsIsolationIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7: a organização B não vê o dia da unidade da A, e o papel de execução da B não lê pagamento da A mesmo sem filtro")
+    @DisplayName("CA7 / #652 CA11: a organização B não vê o dia da unidade da A nem a data de criação dela, e o papel de execução da B não lê pagamento da A mesmo sem filtro")
     void otherOrganizationSeesNothing() throws Exception {
         var a = tenant();
         var b = tenant();
@@ -46,6 +37,8 @@ class DailyReceiptsIsolationIT extends OrganizationBase {
         var foreign = json.readTree(call(MockMvcRequestBuilders.get(url), adminB).getResponse().getContentAsString());
         assertThat(foreign.get("count").asInt()).isZero();
         assertThat(foreign.get("payments")).isEmpty();
+        // #652 CA11: a data de criação da unidade da A não vaza para a B.
+        assertThat(foreign.get("since").asText()).isEqualTo(foreign.get("today").asText());
 
         try (var app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); var sql = app.createStatement()) {
             app.setAutoCommit(false);

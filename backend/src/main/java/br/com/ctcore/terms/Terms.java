@@ -6,8 +6,10 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.documents.PlatformDocuments;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.organization.UnitScope;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -31,22 +33,17 @@ public class Terms {
     static final int MIN_BODY = 20;
     static final int MAX_BODY = 20000;
 
-    // ponytail: modelo fixo no servidor (versão 0, sem linha no banco); o modelo editável é do painel da plataforma (RF-PNL-07).
-    static final String ENROLLMENT_TEMPLATE = "TERMO DE MATRÍCULA\n\nAo matricular-se, o aluno (ou o seu responsável legal) declara conhecer e aceitar o regulamento da academia, "
+    /** Versão 1 dos modelos do painel (RF-PNL-07); para a organização sem termo próprio, o modelo atual é a versão 0. */
+    public static final String ENROLLMENT_TEMPLATE = "TERMO DE MATRÍCULA\n\n"
+            + "Ao matricular-se, o aluno (ou o seu responsável legal) declara conhecer e aceitar o regulamento da academia, "
             + "as condições de pagamento das mensalidades, as regras de frequência e as normas de uso das instalações e dos equipamentos.\n\n"
             + "O aluno declara estar apto à prática das modalidades contratadas e se compromete a informar à academia qualquer mudança em sua saúde.";
-    static final String IMAGE_USE_TEMPLATE = "TERMO DE USO DE IMAGEM\n\nO aluno (ou o seu responsável legal) autoriza a academia a registrar e usar fotos e vídeos das aulas, "
+    public static final String IMAGE_USE_TEMPLATE = "TERMO DE USO DE IMAGEM\n\nO aluno (ou o seu responsável legal) autoriza a academia a registrar e usar fotos e vídeos das aulas, "
             + "dos eventos e das graduações em seus canais de divulgação, sem fins comerciais de terceiros.\n\n"
             + "A autorização pode ser revogada a qualquer momento pelo portal do aluno, sem prejuízo da matrícula.";
 
     public enum Kind {
-        ENROLLMENT(ENROLLMENT_TEMPLATE), IMAGE_USE(IMAGE_USE_TEMPLATE);
-
-        final String template;
-
-        Kind(String template) {
-            this.template = template;
-        }
+        ENROLLMENT, IMAGE_USE;
 
         static Kind parse(String value) {
             try {
@@ -57,16 +54,23 @@ public class Terms {
         }
     }
 
-    public record Version(int version, String body, boolean reaccept, Instant publishedAt, String publishedBy) {}
+    public record Version(int version, String body, boolean reaccept, Instant publishedAt, String publishedBy, int acceptances) {}
 
-    public record View(boolean canManage, Version current, List<Version> versions) {}
+    /** {@code units}: o cabeçalho de cada unidade ao alcance (RN-MAT-21); vazia no uso de imagem. {@code current.body} vem sem chaves. */
+    public record View(boolean canManage, Version current, List<Version> versions, List<TermFields.UnitPreview> units) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
     private final AuditService audit;
 
-    public Terms(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit) {
+    private final UnitScope unitScope;
+    private final PlatformDocuments documents;
+
+    public Terms(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit, UnitScope unitScope,
+            PlatformDocuments documents) {
+        this.documents = documents;
+        this.unitScope = unitScope;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -76,9 +80,12 @@ public class Terms {
     public View view(AccountPrincipal who, String kindName) {
         boolean manage = access(who) == Access.FULL;
         Kind kind = Kind.parse(kindName);
+        List<UUID> reachable = kind == Kind.ENROLLMENT ? unitScope.reachable(who).units().stream().map(UnitScope.Reachable::id).toList() : List.of();
         return transactions.execute(() -> {
             var versions = versions(who.organizationId(), kind);
-            return new View(manage, versions.isEmpty() ? model(kind) : versions.get(0), versions);
+            Version current = versions.isEmpty() ? model(kind) : versions.get(0);
+            var shown = new Version(current.version(), TermFields.plain(current.body()), current.reaccept(), current.publishedAt(), current.publishedBy(), current.acceptances());
+            return new View(manage, shown, versions, TermFields.values(jdbc, who.organizationId(), reachable).stream().map(TermFields::preview).toList());
         });
     }
 
@@ -93,10 +100,11 @@ public class Terms {
         Kind kind = Kind.parse(kindName);
         String text = body == null ? "" : body.strip();
         if (text.length() < MIN_BODY || text.length() > MAX_BODY) throw new ApiValidationException("body", "de 20 a 20000 caracteres");
+        if (text.indexOf('{') >= 0 || text.indexOf('}') >= 0) throw new ApiValidationException("body", "não use chaves { }");
         if (reaccept == null) throw new ApiValidationException("reaccept", "obrigatório");
         return transactions.execute(() -> {
             Version current = current(who.organizationId(), kind);
-            if (text.equals(current.body().strip())) throw new ApiValidationException("body", "igual ao texto atual");
+            if (text.equals(TermFields.plain(current.body()).strip())) throw new ApiValidationException("body", "igual ao texto atual");
             int next = current.version() + 1;
             try {
                 jdbc.sql("insert into terms_version (id, organization_id, kind, version, body, reaccept, published_by_account_id) "
@@ -117,17 +125,19 @@ public class Terms {
     }
 
     private List<Version> versions(UUID organizationId, Kind kind) {
-        return jdbc.sql("select t.version, t.body, t.reaccept, t.published_at, a.name from terms_version t "
+        return jdbc.sql("select t.version, t.body, t.reaccept, t.published_at, a.name, "
+                + "(select count(distinct s.student_id) from term_acceptance s where s.organization_id = t.organization_id and s.kind = t.kind "
+                + "and s.version = t.version and s.event = 'ACCEPTED') from terms_version t "
                 + "left join account a on a.id = t.published_by_account_id where t.organization_id = :org and t.kind = :kind order by t.version desc")
                 .param("org", organizationId).param("kind", kind.name()).query(Terms::map).list();
     }
 
-    private static Version model(Kind kind) {
-        return new Version(0, kind.template, false, null, null);
+    private Version model(Kind kind) {
+        return new Version(0, documents.current(PlatformDocuments.Kind.valueOf(kind.name())).body(), false, null, null, 0);
     }
 
     private static Version map(ResultSet rs, int row) throws SQLException {
-        return new Version(rs.getInt(1), rs.getString(2), rs.getBoolean(3), rs.getObject(4, OffsetDateTime.class).toInstant(), rs.getString(5));
+        return new Version(rs.getInt(1), rs.getString(2), rs.getBoolean(3), rs.getObject(4, OffsetDateTime.class).toInstant(), rs.getString(5), rs.getInt(6));
     }
 
     private Access access(AccountPrincipal who) {

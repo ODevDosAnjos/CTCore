@@ -1,21 +1,41 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ErrorState } from "@/components/states";
+import { AuthShell } from "@/components/layout/AuthShell";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { CodeField } from "./CodeField";
 import type { SessionView } from "./SessionProvider";
+import { platformContact } from "./SupportContact";
+import { ActionError } from "@/components/errors/ActionError";
 
-// RF-ACE-01 (canvas LoginDuasEtapas): segundo passo do login com o bilhete devolvido pela senha certa.
+/** 200 do login, da nova senha e do aceite de convite em conta com as duas etapas ligadas (RN-ACE-17). */
+export interface TwoFactorRequired {
+  twoFactorRequired: true;
+  ticket: string;
+  /** Códigos de reserva que restam (D3); sem o número, a caixa informativa fala só de gerar códigos novos. */
+  backupCodesRemaining?: number;
+}
+
+/** Estado do roteador com que a nova senha e o convite chegam a /entrar: recarregar a página mantém o passo do código. */
+export interface SecondStepState {
+  secondStep: TwoFactorRequired;
+  after: "reset" | "invite";
+}
+
+// RF-ACE-01 (canvas LoginDuasEtapas e LoginCodigoReserva): segundo passo do login com o bilhete devolvido pela senha certa.
 export function TwoFactorStep({
   ticket,
+  backupCodesRemaining,
+  after,
   onDone,
-  onBack,
   onExpired,
 }: {
   ticket: string;
+  backupCodesRemaining?: number;
+  /** De onde a pessoa veio, quando não foi do login: a frase diz o que já valeu e o foco vai ao título da tela nova. */
+  after?: SecondStepState["after"];
   onDone: (session: SessionView) => void;
-  onBack: () => void;
   onExpired: () => void;
 }) {
   const { t } = useTranslation();
@@ -23,21 +43,22 @@ export function TwoFactorStep({
   const [backup, setBackup] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const ref = useRef<HTMLInputElement>(null);
+  const support = platformContact().email;
 
-  async function submit(e?: FormEvent) {
+  async function submit(value = code, e?: FormEvent) {
     e?.preventDefault();
     if (sending) return;
-    if (!code) {
+    if (!value) {
       setError(t("twoFactor.login.required"));
       return;
     }
     setError(null);
-    setFailed(false);
+    setFailed(null);
     setSending(true);
     try {
-      onDone(await api<SessionView>("/auth/login/two-factor", { method: "POST", body: { ticket, code } }));
+      onDone(await api<SessionView>("/auth/login/two-factor", { method: "POST", body: { ticket, code: value } }));
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
       const apiCode = err instanceof ApiError ? err.code : "";
@@ -46,47 +67,62 @@ export function TwoFactorStep({
         setError(t("twoFactor.login.invalid"));
         ref.current?.focus();
       } else if (status === 429) setError(t("twoFactor.errors.tooMany"));
-      else setFailed(true);
+      else setFailed(err);
     } finally {
       setSending(false);
     }
   }
 
-  if (failed) return <ErrorState onRetry={() => void submit()} />;
+  function swap() {
+    setBackup((b) => !b);
+    setCode("");
+    setError(null);
+  }
+
   return (
-    <form noValidate onSubmit={submit} className="space-y-4" aria-busy={sending}>
-      <h2 className="text-lg font-semibold">{t("twoFactor.login.title")}</h2>
-      <p className="text-sm text-muted-foreground">{t(backup ? "twoFactor.login.introBackup" : "twoFactor.login.intro")}</p>
-      <CodeField
-        id="login-code"
-        key={backup ? "backup" : "totp"}
-        inputRef={ref}
-        label={t(backup ? "twoFactor.login.backupLabel" : "twoFactor.login.codeLabel")}
-        kind={backup ? "any" : "totp"}
-        value={code}
-        onChange={setCode}
-        error={error}
-      />
-      <Button type="submit" className="w-full" disabled={sending}>
-        {sending ? t("twoFactor.login.sending") : t("twoFactor.login.submit")}
-      </Button>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setBackup((b) => !b);
-            setCode("");
-            setError(null);
-          }}
-        >
-          {t(backup ? "twoFactor.login.useApp" : "twoFactor.login.useBackup")}
-        </Button>
-        <Button type="button" variant="ghost" onClick={onBack}>
-          {t("twoFactor.login.back")}
-        </Button>
-      </div>
-      <p className="text-sm text-muted-foreground">{t("twoFactor.login.lost")}</p>
-    </form>
+    <AuthShell
+      title={t(backup ? "twoFactor.login.backupTitle" : "twoFactor.login.title")}
+      subtitle={t(backup ? "twoFactor.login.introBackup" : after ? `twoFactor.login.introAfter.${after}` : "twoFactor.login.intro")}
+      focusTitle={after !== undefined}
+    >
+        <form noValidate onSubmit={(e) => void submit(code, e)} className="space-y-4" aria-busy={sending}>
+          {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
+          <CodeField
+            key={backup ? "backup" : "totp"}
+            inputRef={ref}
+            label={t(backup ? "twoFactor.login.backupLabel" : "twoFactor.login.codeLabel")}
+            hideLabel={!backup}
+            hint={backup ? t("twoFactor.login.backupHint") : undefined}
+            kind={backup ? "any" : "totp"}
+            value={code}
+            onChange={setCode}
+            onComplete={(v) => void submit(v)}
+            error={error}
+          />
+          <Button type="submit" size="lg" className="w-full" loading={sending}>
+            {sending ? t("twoFactor.login.sending") : t("twoFactor.login.submit")}
+          </Button>
+          <button type="button" className="text-sm font-medium underline" onClick={swap}>
+            {t(backup ? "twoFactor.login.useApp" : "twoFactor.login.useBackup")}
+          </button>
+          {backup ? (
+            <Banner tone="info">
+              {backupCodesRemaining === undefined
+                ? t("twoFactor.login.backupInfoNoCount")
+                : t("twoFactor.login.backupInfo", { n: backupCodesRemaining })}
+            </Banner>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("twoFactor.login.note")}</p>
+          )}
+          {/* RN-ACE-18: quem não tem o celular nem os códigos só volta pelo suporte. */}
+          <p className="text-sm text-muted-foreground">
+            {t("twoFactor.login.lost")}{" "}
+            <a className="break-words underline" href={`mailto:${support}`}>
+              {support}
+            </a>
+            {t("twoFactor.login.lostAfter")}
+          </p>
+        </form>
+    </AuthShell>
   );
 }

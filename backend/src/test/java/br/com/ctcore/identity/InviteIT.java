@@ -45,7 +45,7 @@ class InviteIT extends PostgresIT {
     @BeforeEach
     void data() {
         AccountMailer mailer = new AccountMailer() {
-            public void invite(String to, String code) { mails.add(to); }
+            public void invite(java.util.UUID org, String to, String code) { mails.add(to); }
             public void passwordReset(String to, String code) {}
             public void passwordChanged(String to) {}
         };
@@ -61,15 +61,7 @@ class InviteIT extends PostgresIT {
 
     @AfterEach
     void clean() {
-        for (String t : new String[]{"login_attempt", "account_session", "password_reset", "account_invite", "account_link_unit", "account_link"}) {
-            admin.update("delete from " + t);
-        }
-        admin.update("delete from account");
-        admin.execute("alter table audit_log disable trigger user");
-        admin.update("delete from audit_log where organization_id in (?, ?)", org, org2);
-        admin.execute("alter table audit_log enable trigger user");
-        admin.update("delete from unit where organization_id = ?", org);
-        admin.update("delete from organization where id in (?, ?)", org, org2);
+        truncateAll();
     }
 
     String one(String sql, Object... args) {
@@ -181,6 +173,22 @@ class InviteIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("CA16: convite pendente mostra organização, quem convidou e unidades; vencido ou inexistente não mostra nada")
+    void describeShowsNamesOnlyWhenPending() {
+        admin.update("update account set name = 'Carla Coord' where id = ?", coordinatorAccount);
+        var issued = invites.invite(coordinator, org, "d@x.com", "D", Role.ADMINISTRATOR, Set.of(unit, unit2), null);
+        var info = invites.describe(issued.code());
+        assertThat(info.organizationName()).isEqualTo("Org");
+        assertThat(info.invitedByName()).isEqualTo("Carla Coord");
+        assertThat(info.unitNames()).containsExactly("U", "U2");
+        clock.now = clock.now.plus(Duration.ofDays(7)).plusSeconds(1);
+        assertThatThrownBy(() -> invites.describe(issued.code()))
+                .isInstanceOfSatisfying(IdentityException.class, e -> assertThat(e.code()).isEqualTo(Code.INVITE_INVALID));
+        assertThatThrownBy(() -> invites.describe("nope"))
+                .isInstanceOfSatisfying(IdentityException.class, e -> assertThat(e.code()).isEqualTo(Code.INVITE_INVALID));
+    }
+
+    @Test
     @DisplayName("CA17: cancelar convite, encerrar vínculo e desativar conta auditam; desativar grava uma linha por organização")
     void cancelEndDeactivateAudit() {
         var staff = new AuditActor(AuditActor.Type.ACCOUNT, coordinatorAccount, "COORDINATOR");
@@ -238,7 +246,7 @@ class InviteIT extends PostgresIT {
         assertThat(one("select status from account where id = ?", issued.accountId())).isEqualTo("INVITED");
         assertThat(one("select role || status from account_link where id = ?", issued.linkId())).isEqualTo("GUARDIANPENDING");
         assertThat(one("select code_hash from account_invite where id = ?", issued.inviteId())).isEqualTo(Codes.hash(issued.code()));
-        invites.sendInvite("resp@x.com", issued.code());
+        invites.sendInvite(org, "resp@x.com", issued.code());
         assertThat(mails).containsExactly("resp@x.com");
 
         // Account that already exists elsewhere keeps its data; only the link and the invite are new.
@@ -281,6 +289,44 @@ class InviteIT extends PostgresIT {
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> invites.resendGuardian(administrator, org, UUID.randomUUID())).isInstanceOf(AccessDeniedException.class);
     }
+
+    @Test
+    @DisplayName("RN-PNL-10: CA1, CA2, CA3: nenhum convite de organização aceita e-mail de Dono ou Suporte ativo, sem vínculo, convite nem e-mail")
+    void platformStaffIsNotInvited() {
+        for (String role : List.of("OWNER", "SUPPORT")) {
+            String email = role.toLowerCase() + "@x.com";
+            UUID staff = platformStaff(email, role, true);
+            String upper = email.toUpperCase();
+            List<org.assertj.core.api.ThrowableAssert.ThrowingCallable> calls = List.of(
+                    () -> invites.invite(coordinator, org, upper, "E", Role.ADMINISTRATOR, Set.of(), null),
+                    () -> invites.inviteTeacher(coordinator, org, upper, "E", Set.of(unit)),
+                    () -> orgTx.provision(org, () -> invites.inviteStudent(coordinator, org, upper, "E")),
+                    () -> orgTx.provision(org, () -> invites.inviteGuardian(coordinator, org, upper, "E")));
+            for (var call : calls) {
+                assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class).hasMessage("Account is deactivated");
+            }
+            assertThat(admin.queryForObject("select count(*) from account_link where account_id = ?", Long.class, staff)).isZero();
+            assertThat(admin.queryForObject("select count(*) from account_invite where account_id = ?", Long.class, staff)).isZero();
+        }
+        assertThat(mails).isEmpty();
+    }
+
+    @Test
+    @DisplayName("RN-PNL-10: CA4: quem foi desativado da equipe da plataforma pode ser convidado")
+    void formerPlatformStaffIsInvited() {
+        UUID former = platformStaff("ex@x.com", "SUPPORT", false);
+        var issued = invites.invite(coordinator, org, "ex@x.com", "Ex", Role.ADMINISTRATOR, Set.of(), null);
+        assertThat(issued.accountId()).isEqualTo(former);
+        assertThat(one("select status from account_link where id = ?", issued.linkId())).isEqualTo("PENDING");
+        assertThat(one("select account_id::text from account_invite where id = ?", issued.inviteId())).isEqualTo(former.toString());
+    }
+
+    UUID platformStaff(String email, String role, boolean active) {
+        UUID id = accounts.provision(email, "Equipe", null, "Abcdefg1");
+        admin.update("insert into platform_staff (account_id, role, active) values (?, ?, ?)", id, role, active);
+        return id;
+    }
+
     UUID activeLink(UUID account, UUID organization, String role) {
         return admin.queryForObject("insert into account_link (account_id, organization_id, role, status) values (?, ?, ?, 'ACTIVE') returning id",
                 UUID.class, account, organization, role);

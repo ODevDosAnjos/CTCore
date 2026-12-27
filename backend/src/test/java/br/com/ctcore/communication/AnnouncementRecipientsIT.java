@@ -13,7 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** RF-COM-02 (#82, R2, R5, R6): a prévia conta pessoas distintas, e-mails e o WhatsApp, sem gravar nada. */
+/** RF-COM-02 (#82, R2, R5, R6): a prévia conta pessoas distintas, e-mails e sem gravar nada. */
 class AnnouncementRecipientsIT extends AnnouncementBase {
     private JsonNode preview(AccountPrincipal who, Map<String, Object> body) throws Exception {
         return ok(post("/announcements/preview", body, who), 200);
@@ -45,10 +45,13 @@ class AnnouncementRecipientsIT extends AnnouncementBase {
 
         JsonNode p = preview(coordinator, toClass(klass, "EMAIL"));
         assertThat(p.get("recipients").asInt()).isEqualTo(4);
+        assertThat(p.get("students").asInt()).isEqualTo(3);
+        assertThat(p.get("adults").asInt()).isEqualTo(2);
+        assertThat(p.get("guardians").asInt()).isEqualTo(2);
         assertThat(p.get("portal").asInt()).isEqualTo(4);
         assertThat(p.get("email").asInt()).isEqualTo(3);
         assertThat(p.get("channels")).extracting(JsonNode::asText).containsExactly("PORTAL", "EMAIL");
-        assertThat(p.get("whatsapp").isNull()).isTrue();
+        assertThat(p.has("whatsapp")).isFalse();
         assertThat(count("select count(*) from announcement")).isZero();
         assertThat(count("select count(*) from email_message where organization_id = ?", t.orgId())).isZero();
         assertThat(count("select count(*) from audit_log where organization_id = ? and action like 'announcement%'", t.orgId())).isZero();
@@ -74,22 +77,13 @@ class AnnouncementRecipientsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA4: WhatsApp na turma com link é GROUP; sem link, CONVERSATION; sem o canal, nulo; PUSH e canal desconhecido são 400")
-    void whatsapp() throws Exception {
+    @DisplayName("CA4 (#898): WHATSAPP, PUSH e canal desconhecido são 400 com o campo channels")
+    void refusedChannels() throws Exception {
         Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
-        UUID teacher = teacher(t, null), withLink = klass(t, "Com link", teacher), without = klass(t, "Sem link", teacher);
-        adminJdbc().update("update training_class set group_link = 'https://chat.example.test/grupo' where id = ?", withLink);
-
-        JsonNode group = preview(coordinator, toClass(withLink, "WHATSAPP")).get("whatsapp");
-        assertThat(group.get("mode").asText()).isEqualTo("GROUP");
-        assertThat(group.get("groupLink").asText()).isEqualTo("https://chat.example.test/grupo");
-        assertThat(preview(coordinator, toClass(without, "WHATSAPP")).get("whatsapp").get("mode").asText()).isEqualTo("CONVERSATION");
-        assertThat(preview(coordinator, Map.of("targetKind", "UNIT", "unitId", t.unitId(), "channels", List.of("WHATSAPP"))).get("whatsapp").get("mode").asText())
-                .isEqualTo("CONVERSATION");
-        assertThat(preview(coordinator, toClass(withLink)).get("whatsapp").isNull()).isTrue();
-        for (String bad : new String[] {"PUSH", "SMS"}) {
-            var r = post("/announcements/preview", toClass(withLink, bad), coordinator);
+        UUID klass = klass(t, "Turma", teacher(t, null));
+        for (String bad : new String[] {"WHATSAPP", "PUSH", "SMS"}) {
+            var r = post("/announcements/preview", toClass(klass, bad), coordinator);
             assertThat(r.getStatus()).as(bad).isEqualTo(400);
             assertThat(r.getContentAsString()).contains("channels");
         }
@@ -117,5 +111,8 @@ class AnnouncementRecipientsIT extends AnnouncementBase {
         assertThat(preview(coordinator, Map.of("targetKind", "UNIT", "unitId", t.unitId(), "channels", List.of())).get("recipients").asInt()).isEqualTo(3);
         assertThat(preview(coordinator, Map.of("targetKind", "ORGANIZATION", "channels", List.of())).get("recipients").asInt()).isEqualTo(4);
         assertThat(preview(coordinator, toClass(classA)).get("recipients").asInt()).isEqualTo(2);
+        // CA7: alunos distintos (o aluno com dois horários conta uma vez).
+        assertThat(preview(coordinator, Map.of("targetKind", "UNIT", "unitId", t.unitId(), "channels", List.of())).get("students").asInt()).isEqualTo(3);
+        assertThat(preview(coordinator, Map.of("targetKind", "ORGANIZATION", "channels", List.of())).get("students").asInt()).isEqualTo(4);
     }
 }

@@ -90,34 +90,49 @@ public class AuthService {
     /** One answer for every failure: wrong password, unknown e-mail, pending invite, deactivated account. */
     public LoginOutcome login(String email, String password, String challengeToken, String ip, String device) {
         requireChallenge(email, ip, challengeToken);
-        switch (attempts.check(email, ip)) {
-            case EMAIL_LOCKED -> {
-                attempts.record(email, ip, Result.LOCKED);
-                throw new IdentityException(Code.TOO_MANY_REQUESTS, null);
-            }
-            case IP_LIMITED -> {
-                attempts.record(email, ip, Result.IP_LIMITED);
-                throw new IdentityException(Code.TOO_MANY_REQUESTS, null);
-            }
-            default -> { }
+        var status = attempts.check(email, ip);
+        if (status != LoginAttempts.Status.OPEN) {
+            String retryAt = attempts.releaseAt(status, email, ip).toString();
+            attempts.record(email, ip, device, status == LoginAttempts.Status.EMAIL_LOCKED ? Result.LOCKED : Result.IP_LIMITED);
+            throw new IdentityException(Code.TOO_MANY_REQUESTS, retryAt);
         }
         Found account = find(email);
         boolean usable = account != null && account.hash() != null && account.status().equals("ACTIVE");
         boolean matches = encoder.matches(password, usable ? account.hash() : fakeHash);
         if (!usable || !matches) {
-            attempts.record(email, ip, Result.WRONG_PASSWORD);
+            attempts.record(email, ip, device, Result.WRONG_PASSWORD);
             throw new IdentityException(Code.INVALID_CREDENTIALS, null);
         }
-        if (twoFactor.enabled(account.id())) {
-            // Password right, but no session yet and no SUCCESS (it would reset the failure streak the code attempts feed).
-            return new LoginOutcome(null, newTicket(account.id()));
+        return open(account.id(), email, account.hash(), ip, device);
+    }
+
+    /**
+     * RN-ACE-17: the one door to a session once the password or the link was right. With two-step on it opens nothing: only the
+     * ticket of the second step, and no SUCCESS (it would reset the failure streak the code attempts feed).
+     * {@code provenHash}: the hash the password matched; null when the caller has just set or checked it.
+     */
+    private LoginOutcome open(UUID accountId, String email, String provenHash, String ip, String device) {
+        if (twoFactor.enabled(accountId)) {
+            return new LoginOutcome(null, newTicket(accountId), twoFactor.backupCodesRemaining(accountId));
+        }
+        // The two-step may have been turned off, and the password with it, while this one was being checked (RN-ACE-18): create() has the last word.
+        if (provenHash != null && jdbc.sql("select count(*) from account where id = :a and password_hash = :h").param("a", accountId).param("h", provenHash)
+                .query(Integer.class).single() == 0) {
+            attempts.record(email, ip, device, Result.WRONG_PASSWORD);
+            throw new IdentityException(Code.INVALID_CREDENTIALS, null);
         }
         attempts.record(email, ip, Result.SUCCESS);
-        return new LoginOutcome(sessions.create(account.id(), ip, device), null);
+        return new LoginOutcome(sessions.create(accountId, provenHash, ip, device), null, 0);
+    }
+
+    /** Accepts the invite (RN-ACE-07) and enters through the same door as the login. */
+    public LoginOutcome acceptInvite(String code, String password, String ip, String device) {
+        var accepted = invites.accept(code, password, ip);
+        return open(accepted.accountId(), accepted.email(), null, ip, device);
     }
 
     /** Either a session or, when the account has two-step on, a ticket for the second step (RN-ACE-17). */
-    public record LoginOutcome(SessionService.Created session, String ticket) {}
+    public record LoginOutcome(SessionService.Created session, String ticket, int backupCodesRemaining) {}
 
     private String newTicket(UUID accountId) {
         String ticket = Codes.random();
@@ -143,11 +158,11 @@ public class AuthService {
         String email = ticket == null ? "" : ticket.email();
         switch (attempts.check(email, ip)) {
             case EMAIL_LOCKED -> {
-                attempts.record(email, ip, Result.LOCKED);
+                attempts.record(email, ip, device, Result.LOCKED);
                 throw new IdentityException(Code.TOO_MANY_REQUESTS, null);
             }
             case IP_LIMITED -> {
-                attempts.record(email, ip, Result.IP_LIMITED);
+                attempts.record(email, ip, device, Result.IP_LIMITED);
                 throw new IdentityException(Code.TOO_MANY_REQUESTS, null);
             }
             default -> { }
@@ -156,7 +171,7 @@ public class AuthService {
             throw new IdentityException(Code.TWO_FACTOR_TICKET_INVALID, null);
         }
         if (!twoFactor.verify(ticket.accountId(), code, ip)) {
-            attempts.record(email, ip, Result.WRONG_CODE);
+            attempts.record(email, ip, device, Result.WRONG_CODE);
             accountTx.forAccount(ticket.accountId(), () -> jdbc.sql(
                     "update login_ticket set failed_attempts = failed_attempts + 1, "
                     + "used_at = case when failed_attempts + 1 >= :max then :now else used_at end where id = :id")
@@ -170,7 +185,7 @@ public class AuthService {
             throw new IdentityException(Code.TWO_FACTOR_TICKET_INVALID, null);
         }
         attempts.record(email, ip, Result.SUCCESS);
-        return sessions.create(ticket.accountId(), ip, device);
+        return sessions.createAfterCode(ticket.accountId(), null, ip, device);
     }
 
     /** Same silent outcome for any e-mail (RN-ACE-11); only the work behind differs. */
@@ -200,8 +215,8 @@ public class AuthService {
         mailer.passwordReset(account.email(), code);
     }
 
-    /** Uses the link: weak password does not consume it; success ends every session and starts a new one. */
-    public SessionService.Created reset(String code, String password, String ip, String device) {
+    /** Uses the link: weak password does not consume it; success ends every session. Entering still goes through {@link #open} (RN-ACE-14). */
+    public LoginOutcome reset(String code, String password, String ip, String device) {
         var row = jdbc.sql("select r.id, r.account_id, a.email, a.status, r.expires_at, r.used_at, r.canceled_at "
                 + "from password_reset r join account a on a.id = r.account_id where r.code_hash = :h").param("h", Codes.hash(code))
                 .query((rs, n) -> new Object[]{rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
@@ -221,14 +236,19 @@ public class AuthService {
             }
             jdbc.sql("update password_reset set canceled_at = :now where account_id = :a and used_at is null and canceled_at is null")
                     .param("now", now()).param("a", accountId).update();
-            jdbc.sql("update account set password_hash = :h where id = :a").param("h", hash).param("a", accountId).update();
+            jdbc.sql("update account set password_hash = :h, password_changed_at = now() where id = :a").param("h", hash).param("a", accountId).update();
             sessions.endAll(accountId, null);
             return null;
         });
         audit.record(accountId, new AuditActor(AuditActor.Type.ACCOUNT, accountId, null), ip,
                 "account.password_reset", "account.sessions_ended");
-        mailer.passwordChanged((String) row[2]);
-        return sessions.create(accountId, ip, device);
+        String email = (String) row[2];
+        mailer.passwordChanged(email);
+        LoginOutcome outcome = open(accountId, email, null, ip, device);
+        if (outcome.ticket() != null) {
+            attempts.passwordReplaced(email, ip);
+        }
+        return outcome;
     }
 
     /** Logged-in change: needs the current password, keeps this session and ends the others. */
@@ -257,7 +277,7 @@ public class AuthService {
         requireStrong(policy, next);
         String hash = encoder.encode(next);
         accountTx.forAccount(accountId, () -> {
-            jdbc.sql("update account set password_hash = :h where id = :a").param("h", hash).param("a", accountId).update();
+            jdbc.sql("update account set password_hash = :h, password_changed_at = now() where id = :a").param("h", hash).param("a", accountId).update();
             sessions.endAll(accountId, keepSession);
             return null;
         });

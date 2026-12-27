@@ -5,9 +5,10 @@ import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
-import { setDevicePrefersDark } from "@/test/device";
+import { setDeviceNarrow } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { DailyReceipts } from "./types";
 
@@ -18,36 +19,44 @@ const session: SessionView = {
   twoFactor: { enabled: false, required: false },
 };
 const ana = { id: "p1", name: "Ana Admin" };
+// Hoje da unidade 20/10/2026, criada em 15/10/2026 (issue 652): os limites vêm do servidor, sem ler o relógio do navegador.
+const TODAY = "2026-10-20";
+const SINCE = "2026-10-15";
 const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
-  date: "2026-10-20",
-  totalCents: 35000,
-  count: 3,
+  from: TODAY,
+  to: TODAY,
+  today: TODAY,
+  since: SINCE,
+  totalCents: 41000,
+  count: 6,
   byMethod: [
-    { method: "CASH", count: 2, totalCents: 15000 },
-    { method: "PIX_KEY", count: 1, totalCents: 20000 },
+    { method: "PIX_MP", count: 1, totalCents: 10000 },
+    { method: "CREDIT_CARD", count: 1, totalCents: 8000 },
+    { method: "DEBIT_CARD", count: 1, totalCents: 3000 },
+    { method: "BOLETO", count: 1, totalCents: 1800 },
+    { method: "CASH", count: 2, totalCents: 18200 },
   ],
   byRegistrar: [
-    { registeredBy: ana, count: 2, totalCents: 15000 },
-    { registeredBy: null, count: 1, totalCents: 20000 },
+    { registeredBy: ana, count: 2, totalCents: 18200 },
+    { registeredBy: null, count: 4, totalCents: 22800 },
   ],
-  payments: [
-    { id: "a", paidAt: "2026-10-20T17:30:00Z", student: { id: "s3", name: "Carla" }, reference: "Kimono", method: "PIX_KEY", registeredBy: null, amountCents: 20000, receiptNumber: 3 },
-    { id: "b", paidAt: "2026-10-20T16:00:00Z", student: { id: "s2", name: "Bruno" }, reference: "Jiu-Jitsu · nov/2026", method: "CASH", registeredBy: ana, amountCents: 5000, receiptNumber: 2 },
-    { id: "c", paidAt: "2026-10-20T15:00:00Z", student: { id: "s1", name: "Aline" }, reference: "Kimono", method: "CASH", registeredBy: ana, amountCents: 10000, receiptNumber: 1 },
-  ],
+  payments: [],
   ...over,
 });
 
 let calls: URLSearchParams[];
 
-function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?: boolean } = {}) {
+function setup(opts: { receipts?: () => Response | Promise<Response>; units?: () => Response | Promise<Response> | undefined; allUnits?: boolean; query?: string } = {}) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-20T15:00:00Z"));
+  queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls = [];
   window.history.replaceState(null, "", "/cobrancas/recebimentos");
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), COLLECTIONS: "FULL" } })),
     http.get("/api/v1/units/reachable", () =>
-      HttpResponse.json({ allUnits: opts.allUnits ?? false, units: [{ id: "u1", name: "Centro", shortName: "c" }, ...(opts.allUnits ? [{ id: "u2", name: "Norte", shortName: "n" }] : [])] }),
+      opts.units?.() ?? HttpResponse.json({ allUnits: opts.allUnits ?? false, units: [{ id: "u1", name: "Centro", shortName: "c" }, ...(opts.allUnits ? [{ id: "u2", name: "Norte", shortName: "n" }] : [])] }),
     ),
     http.get("/api/v1/billing/daily-receipts", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
@@ -57,7 +66,7 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?:
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/cobrancas/recebimentos"]}>
+      <MemoryRouter initialEntries={[`/cobrancas/recebimentos${opts.query ?? ""}`]}>
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -66,70 +75,178 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; allUnits?:
   );
 }
 
-const ready = () => screen.findByRole("heading", { name: "Recebimentos do dia", level: 1 });
+const ready = () => screen.findByRole("heading", { name: "Recebimentos", level: 1 });
 
-describe("DailyReceiptsPage (RF-COB-08)", () => {
-  it("CA9: total, quantidade, tabela por meio, por lançador (com Pagamento online) e a lista do mais recente ao mais antigo", async () => {
-    setup();
-    await ready();
-    await screen.findByText("Total recebido");
-    expect(screen.getByText("Total recebido").nextElementSibling).toHaveTextContent(/350,00/);
-    expect(screen.getByText("Pagamentos").nextElementSibling).toHaveTextContent("3");
-    const [byMethod, byRegistrar, list] = screen.getAllByRole("table");
-    expect(within(byMethod).getByText("Dinheiro").closest("tr")).toHaveTextContent(/2.*150,00/);
-    expect(within(byMethod).getByText("Pix pela chave").closest("tr")).toHaveTextContent(/1.*200,00/);
-    expect(within(byRegistrar).getByText("Ana Admin").closest("tr")).toHaveTextContent(/2.*150,00/);
-    expect(within(byRegistrar).getByText("Pagamento online").closest("tr")).toHaveTextContent(/1.*200,00/);
-    const rows = within(list).getAllByRole("row").slice(1);
-    expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual(["Carla", "Bruno", "Aline"]);
-    expect(rows[0]).toHaveTextContent("14h30");
-    expect(rows[1]).toHaveTextContent("Jiu-Jitsu · nov/2026");
-    expect(rows[1]).toHaveTextContent("Ana Admin");
-    expect(calls.at(-1)!.get("unitId")).toBe("u1");
-    expect(calls.at(-1)!.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(screen.getByRole("link", { name: "Voltar às cobranças" })).toHaveAttribute("href", "/cobrancas");
+describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    setDeviceNarrow(false);
   });
 
-  it("CA9: trocar a data recarrega; com todas as unidades pede a unidade antes", async () => {
+  it("#912 CA9: o padrão é Hoje, com a data por extenso; o primeiro pedido vai sem datas; sem setas de dia, sem Exportar CSV nem Voltar", async () => {
+    setup();
+    await ready();
+    await screen.findAllByText("Total");
+    expect(await screen.findByText("Terça, 20 de outubro de 2026")).toBeInTheDocument();
+    expect(calls[0].has("from")).toBe(false);
+    expect(screen.getByRole("button", { name: "Hoje" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Dia Anterior" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Exportar CSV/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Voltar às cobranças" })).toBeNull();
+    await screen.findAllByText("Total");
+  });
+
+  it("#912 CA9: datas escolhidas mandam from e to ao servidor e o subtítulo mostra o período; Ontem vale um dia", async () => {
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    await screen.findAllByText("Total");
+    await user.click(screen.getByRole("button", { name: "Escolher Datas" }));
+    fireEvent.change(screen.getByLabelText("Início"), { target: { value: "2026-10-16" } });
+    fireEvent.change(screen.getByLabelText("Fim"), { target: { value: TODAY } });
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-10-16"));
+    expect(calls.at(-1)!.get("to")).toBe(TODAY);
+    expect(await screen.findByText("De 16/10/2026 a 20/10/2026")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ontem" }));
+    await waitFor(() => expect(calls.at(-1)!.get("from")).toBe("2026-10-19"));
+    expect(calls.at(-1)!.get("to")).toBe("2026-10-19");
+  });
+
+  it.each([["2026-10-14", "2026-10-21"], ["2026-10-01", "2026-10-20"]])("#912 CA9: período %s a %s fora do que o servidor aceita mostra o aviso e não faz o pedido", async (from, to) => {
+    const user = userEvent.setup();
+    setup();
+    await ready();
+    await screen.findAllByText("Total");
+    await user.click(screen.getByRole("button", { name: "Escolher Datas" }));
+    const before = calls.length;
+    fireEvent.change(screen.getByLabelText("Início"), { target: { value: from } });
+    fireEvent.change(screen.getByLabelText("Fim"), { target: { value: to } });
+    expect(await screen.findByText("Escolha um período entre 15/10/2026 e hoje, de até 366 dias.")).toBeInTheDocument();
+    expect(calls.slice(before).some((c) => c.get("from") === from && c.get("to") === to)).toBe(false);
+  });
+
+  it.each(["?from=abc", "?from=2026-02-30&to=x"])("#912 RNF-27: data inválida no endereço (%s) vale o padrão Hoje", async (query) => {
+    setup({ query });
+    await ready();
+    await screen.findAllByText("Total");
+    expect(await screen.findByText("Terça, 20 de outubro de 2026")).toBeInTheDocument();
+    expect(calls[0].has("from")).toBe(false);
+    expect(calls[0].has("to")).toBe(false);
+  });
+
+  it("#912 CA8: um cartão por meio e o total com a barra; clicar em Pix deixa os blocos só com Pix e marca o cartão; de novo, volta tudo", async () => {
+    const user = userEvent.setup();
+    setup({ receipts: () => HttpResponse.json(data({ payments: [
+      { id: "p1", paidAt: "2026-10-20T12:00:00Z", student: { id: "s", name: "Aluno" }, reference: "x", method: "PIX_MP", registeredBy: null, amountCents: 10000, receiptNumber: 1, receiptSuffix: "" },
+      { id: "p2", paidAt: "2026-10-20T13:00:00Z", student: { id: "s", name: "Aluno" }, reference: "x", method: "CASH", registeredBy: ana, amountCents: 18200, receiptNumber: 2, receiptSuffix: "" },
+    ] })) });
+    await ready();
+    const pix = await screen.findByRole("button", { name: /Pix pelo Portal/ });
+    expect(screen.getByText("Recebido no período")).toBeInTheDocument();
+    expect(screen.getByText("6 pagamentos")).toBeInTheDocument();
+    await user.click(pix);
+    expect(pix).toHaveAttribute("aria-pressed", "true");
+    const [byMethod, byRegistrar] = screen.getAllByRole("table");
+    expect(within(byMethod).getAllByRole("row")).toHaveLength(3);
+    expect(within(byRegistrar).queryByText("Ana Admin")).toBeNull();
+    expect(within(byRegistrar).getByText("Sistema").closest("tr")).toHaveTextContent(/1.*100,00/);
+    await user.click(pix);
+    expect(pix).toHaveAttribute("aria-pressed", "false");
+    expect(within(screen.getAllByRole("table")[0]).getAllByRole("row")).toHaveLength(6);
+  });
+
+  it("CA4, CA5, CA6: por meio com cartão somado, sem taxa, e Total; por quem criou com o sistema; sem lista nem cartões de total", async () => {
+    setup();
+    await ready();
+    await screen.findAllByText("Total");
+    const [byMethod, byRegistrar] = screen.getAllByRole("table");
+    expect(screen.getAllByRole("table")).toHaveLength(2);
+    expect(within(byMethod).getAllByRole("row").slice(1, -1).map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["Pix pelo Portal", "Cartão pelo Portal", "Boleto", "Dinheiro"]);
+    expect(within(byMethod).getByText("Cartão pelo Portal").closest("tr")).toHaveTextContent(/2.*110,00$/);
+    expect(screen.queryByText("Taxa Repassada")).toBeNull();
+    expect(within(byMethod).getByText("Dinheiro").closest("tr")).toHaveTextContent(/2.*182,00$/);
+    expect(within(byMethod).getByText("Total").closest("tr")).toHaveTextContent(/6.*410,00$/);
+    expect(within(byRegistrar).getByText("Sistema").closest("tr")).toHaveTextContent(/4.*228,00/);
+    expect(within(byRegistrar).getByText("Ana Admin").closest("tr")).toHaveTextContent(/2.*182,00/);
+    expect(screen.queryByText("Pagamentos do dia")).toBeNull();
+    expect(screen.queryByText("Total recebido")).toBeNull();
+  });
+
+  it("CA7: com todas as unidades pede a unidade; dia vazio, erro com nova tentativa e 403", async () => {
     const user = userEvent.setup();
     setup({ allUnits: true });
     await ready();
-    expect(await screen.findByText("Escolha uma unidade", { selector: "p, h2, h3" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Escolha uma Unidade", { selector: "p, h2, h3" })).toBeInTheDocument());
     expect(calls).toHaveLength(0);
-    await user.selectOptions(screen.getByRole("combobox", { name: "Unidade" }), "u2");
-    await screen.findByText("Total recebido");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Unidade" }), "u2");
+    await screen.findAllByText("Total");
     expect(calls.at(-1)!.get("unitId")).toBe("u2");
-    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-01-10" } });
-    await waitFor(() => expect(calls.at(-1)!.get("date")).toBe("2026-01-10"));
   });
 
-  it("CA10: carregando, erro com tentar de novo e dia sem pagamento", async () => {
+  it("CA7: carregando, erro com tentar de novo e dia sem pagamento", async () => {
     const user = userEvent.setup();
     let mode: "error" | "empty" = "error";
     setup({ receipts: () => (mode === "error" ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(data({ count: 0, totalCents: 0, byMethod: [], byRegistrar: [], payments: [] }))) });
     await ready();
-    expect(screen.getByRole("status")).toBeInTheDocument();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     mode = "empty";
     await user.click(retry);
-    expect(await screen.findByText("Nenhum recebimento neste dia")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum Recebimento Neste Dia")).toBeInTheDocument();
   });
 
-  it("CA10: 403 da rota vira sem permissão", async () => {
+  it("CA7: 403 da rota vira sem permissão", async () => {
     setup({ receipts: () => HttpResponse.json({}, { status: 403 }) });
     await ready();
-    expect(await screen.findByText("Você não tem acesso")).toBeInTheDocument();
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
-  it("CA11: a 360 px com dados o axe não acusa violação nos dois temas", async () => {
-    for (const dark of [false, true]) {
-      setDevicePrefersDark(dark);
-      window.innerWidth = 360;
-      const { container, unmount } = setup();
-      await ready();
-      await screen.findByText("Total recebido");
-      expect(await axeViolations(container)).toEqual([]);
-      unmount();
-    }
+  // O seletor de unidade da barra também tem "Tentar de Novo": as buscas ficam na área central.
+  const noUnitContent = () => {
+    const main = within(screen.getByRole("main"));
+    expect(main.queryByText("Escolha uma Unidade")).toBeNull();
+    expect(main.queryByRole("combobox", { name: "Unidade" })).toBeNull();
+    expect(main.queryByRole("button", { name: "Hoje" })).toBeNull();
+    expect(calls).toHaveLength(0);
+  };
+
+  it("#1096 CA1: com as unidades ainda carregando, a área central mostra carregando", async () => {
+    setup({ units: () => new Promise<Response>(() => {}) });
+    await ready();
+    expect(within(screen.getByRole("main")).getByRole("status")).toBeInTheDocument();
+    noUnitContent();
+  });
+
+  it("#1096 CA2: falha nas unidades mostra o erro, e tentar de novo traz os recebimentos", async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    setup({ units: () => (fail ? HttpResponse.json({}, { status: 500 }) : undefined) });
+    await ready();
+    const retry = await within(screen.getByRole("main")).findByRole("button", { name: "Tentar de Novo" });
+    noUnitContent();
+    fail = false;
+    await user.click(retry);
+    expect((await screen.findAllByText("Total")).length).toBeGreaterThan(0);
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it("#1096 CA3: 403 nas unidades vira sem permissão", async () => {
+    setup({ units: () => HttpResponse.json({}, { status: 403 }) });
+    await ready();
+    const main = within(screen.getByRole("main"));
+    expect(await main.findByText("Você Não Tem Acesso")).toBeInTheDocument();
+    expect(main.queryByRole("button", { name: "Tentar de Novo" })).toBeNull();
+    noUnitContent();
+  });
+
+  it.each([["claro", false], ["escuro", true]] as const)("CA13: a 360 px vira cartões, sem tabela, e o axe não acusa violação no tema %s", async (_n, dark) => {
+    setDeviceNarrow(true, dark);
+    window.innerWidth = 360;
+    const { container } = setup();
+    await ready();
+    await screen.findAllByText("Total");
+    expect(screen.queryAllByRole("table")).toHaveLength(0);
+    expect(await screen.findByText("Sistema")).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
   });
 });

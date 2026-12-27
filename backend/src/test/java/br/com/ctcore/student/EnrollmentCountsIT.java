@@ -9,7 +9,6 @@ import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,14 +20,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  */
 class EnrollmentCountsIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        for (String table : new String[] {"enrollment_modality_class", "enrollment_modality", "enrollment", "student", "plan", "training_class_schedule",
-                "training_class", "teacher", "unit_modality", "organization_modality"}) {
-            adminJdbc().update("delete from " + table);
-        }
-    }
 
     private UUID modality(Tenant t) {
         UUID id = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(0);
@@ -52,8 +43,8 @@ class EnrollmentCountsIT extends OrganizationBase {
         adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) values (?, ?, ?, ?, ?, date '1990-01-01', '01001000', 'Rua', '1', 'Centro', 'Cidade', 'SP')",
                 student, t.orgId(), t.unitId(), name, Modalities.normalize(name));
         adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
-        adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, due_day, "
-                + "status, started_at) values (?, ?, ?, ?, ?, ?, ?, ?, 5, 'ACTIVE', now())", row, t.orgId(), enrollment, student, t.unitId(), modality, primary, plan);
+        adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, "
+                + "status, started_at) values (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', now())", row, t.orgId(), enrollment, student, t.unitId(), modality, primary, plan);
         if (other != null) adminJdbc().update("insert into enrollment_modality_class (organization_id, modality_row_id, class_id) values (?, ?, ?)", t.orgId(), row, other);
         return row;
     }

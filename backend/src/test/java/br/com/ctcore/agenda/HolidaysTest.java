@@ -25,4 +25,23 @@ class HolidaysTest {
                 .doesNotContain(LocalDate.of(2026, 10, 12), LocalDate.of(2027, 10, 19));
         assertThat(next.get(0).date()).isEqualTo(LocalDate.of(2026, 11, 2));
     }
+
+    @Test
+    @DisplayName("#656 CA11: as próximas 8 semanas vão de hoje (inclusive) a 56 dias depois (exclusive), atravessando o ano")
+    void eightWeeks() {
+        var today = LocalDate.of(2026, 12, 25);
+        assertThat(Holidays.between(today, today.plusDays(56))).containsExactly(
+                new Holidays.Holiday("CHRISTMAS", today), new Holidays.Holiday("NEW_YEAR", LocalDate.of(2027, 1, 1)));
+        var april = LocalDate.of(2027, 2, 24);
+        assertThat(Holidays.between(april, april.plusDays(56))).extracting(Holidays.Holiday::code).containsExactly("GOOD_FRIDAY");
+        assertThat(Holidays.between(april.plusDays(1), april.plusDays(57))).extracting(Holidays.Holiday::code).containsExactly("GOOD_FRIDAY", "TIRADENTES");
+    }
+
+    @Test
+    @DisplayName("CA3 (#582): a janela inclui o feriado de hoje; a partir de amanhã ele sai")
+    void windowIncludesToday() {
+        var today = LocalDate.of(2026, 11, 20);
+        assertThat(Holidays.next12Months(today).get(0)).isEqualTo(new Holidays.Holiday("BLACK_AWARENESS", today));
+        assertThat(Holidays.next12Months(today.plusDays(1)).get(0).date()).isAfter(today);
+    }
 }

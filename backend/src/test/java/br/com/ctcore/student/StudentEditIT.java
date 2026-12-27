@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -19,7 +20,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import javax.imageio.ImageIO;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,19 +35,6 @@ class StudentEditIT extends OrganizationBase {
     static final String OTHER_CPF = "11144477735";
     @Autowired ObjectMapper json;
     @Autowired FileStorage storage;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private ObjectNode body(String name, String cpf) {
         return json.createObjectNode().put("name", name).put("birthDate", "1990-05-20").put("postalCode", "01001-000").put("street", "Rua Fictícia")
@@ -263,6 +250,19 @@ class StudentEditIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("Issue 659 CA5: o aluno recém-cadastrado pela matrícula, ainda sem modalidade, recebe a foto do Administrador e do Coordenador e a ficha a mostra")
+    void photoOfNewStudent() throws Exception {
+        Tenant t = tenant();
+        for (AccountPrincipal who : new AccountPrincipal[] {admin(t, t.unitId()), coordinator(t)}) {
+            ObjectNode in = body("Aluno Novo " + who.role(), who.role() == Role.ADMINISTRATOR ? CPF : OTHER_CPF).put("registeredUnitId", t.unitId().toString());
+            String id = ok(send(HttpMethod.POST, "", in, who), 201).get("id").asText();
+            ok(call(photo(id, image("png", 512, 512)), who).getResponse(), 200);
+            JsonNode record = ok(send(HttpMethod.GET, "/" + id + "/record", null, who), 200);
+            assertThat(record.get("photoUrl").asText()).as(who.role().name()).isNotBlank();
+        }
+    }
+
+    @Test
     @DisplayName("CA12: auditoria com ator, aluno e unidade, sem dado pessoal; PUT idêntico não grava")
     void audit() throws Exception {
         Tenant t = tenant();
@@ -272,7 +272,7 @@ class StudentEditIT extends OrganizationBase {
         edit(t, id, body("Aluno Renomeado", OTHER_CPF).put("street", "Rua Secreta").put("email", "outro@ficticia.example").put("phone", "11999990000"), 200);
         var rows = audits(t, "student.updated");
         assertThat(rows).hasSize(1);
-        assertThat(rows.get(0)).contains("Aluno Auditado").contains("Aluno Renomeado").contains("alterado").doesNotContain(CPF).doesNotContain(OTHER_CPF)
+        assertThat(withoutRandom(rows.get(0))).contains("Aluno Auditado").contains("Aluno Renomeado").contains("alterado").doesNotContain(CPF).doesNotContain(OTHER_CPF)
                 .doesNotContain("ficticia.example").doesNotContain("91234").doesNotContain("99999").doesNotContain("Rua Secreta").doesNotContain("01001");
         var meta = adminJdbc().queryForMap("select actor_id, entity_id, unit_id from audit_log where organization_id = ? and action = 'student.updated'", t.orgId());
         assertThat(meta.get("entity_id")).isEqualTo(id);

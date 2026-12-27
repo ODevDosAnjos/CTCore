@@ -16,14 +16,14 @@ Todos a partir da raiz do repositório.
 | Compilar | `./backend/mvnw -f backend/pom.xml compile` |
 | Testes rápidos (`*Test`, sem Docker) | `./backend/mvnw -f backend/pom.xml test` |
 | Tudo: testes rápidos e de integração | `./backend/mvnw -f backend/pom.xml verify` |
-| Cobertura (JaCoCo): relatório em `backend/target/site/jacoco/index.html`; o `verify` falha abaixo de 80% de linhas, ou de 100% nos pacotes `billing`, `payment`, `subscription`, `deactivation` e `isolation` | `./backend/mvnw -f backend/pom.xml verify` |
-| Rodar com o perfil `local` | `docker compose -f infra/docker-compose.yml up -d --wait` e depois `./backend/mvnw -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=local` |
+| Cobertura (JaCoCo): relatório em `backend/target/site/jacoco/index.html`; o `verify` falha abaixo de 80% de linhas, ou de 100% nos pacotes `billing`, `payment`, `subscription`, `deactivation`, `isolation` e `payable` | `./backend/mvnw -f backend/pom.xml verify` |
+| Rodar com o perfil `local` | `./backend/mvnw -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=local`, depois dos passos 1 e 2 de "Sistema inteiro" (README da raiz) |
 
-O perfil `local` só desliga o redirecionamento para HTTPS; fora dele a aplicação exige HTTPS (confia em `X-Forwarded-Proto`).
+O perfil `local` desliga o redirecionamento para HTTPS, traz a chave de desenvolvimento das duas etapas, entrega os e-mails na caixa falsa e dispensa a conferência das variáveis; fora dele a aplicação exige HTTPS (confia em `X-Forwarded-Proto`). O endereço de quem acessa segue outra regra: README da raiz, "Endereço de quem acessa".
 
 ## Variáveis de ambiente
 
-Os padrões servem ao ambiente local de `../infra/` (valores de desenvolvimento, não são segredo). Em qualquer outro ambiente, defina por variável de ambiente.
+Os padrões servem ao ambiente local de `../infra/` (valores de desenvolvimento, não são segredo). Em qualquer outro ambiente, defina por variável de ambiente: fora do perfil `local`, `config/EnvironmentGuard` impede a subida com valor de desenvolvimento (README da raiz, "Variáveis obrigatórias").
 
 | Variável | Padrão |
 | --- | --- |
@@ -36,21 +36,35 @@ Os padrões servem ao ambiente local de `../infra/` (valores de desenvolvimento,
 | `DB_RUNTIME_PASSWORD` | `ctcore_app_dev` |
 | `DB_MIGRATION_USER` | valor de `POSTGRES_USER` |
 | `DB_MIGRATION_PASSWORD` | valor de `POSTGRES_PASSWORD` |
+| `APP_BASE_URL` | `http://localhost:5173`; base dos links dos e-mails |
+| `POSTAL_CODE_MODE` | `simulated`; aceita também `off` e `real` ("Conexões externas", abaixo) |
+| `CTCORE_SEED` | vazio; ver "Homologação" no README da raiz |
+| `CTCORE_SEED_DIR` | `/app/seed`; ver "Homologação" no README da raiz |
+| `CTCORE_ENV` | vazio; ver "Homologação" no README da raiz |
+| `TRUSTED_PROXY_HOPS` | `0`; quantos proxies da hospedagem acrescentam endereço ao `X-Forwarded-For` (README da raiz) |
+| `FRONT_PROXY_SECRET` | vazio; segredo que o front manda para a API reconhecer que a chamada passou por ele (README da raiz) |
 | `TWO_FACTOR_ENCRYPTION_KEY` | sem padrão; só o perfil `local` traz uma chave fixa de desenvolvimento |
+| `MAILBOX_URL` | só no perfil `local`: `http://localhost:${MAILPIT_WEB_PORT:8025}`, a caixa de e-mail falsa; vazia, os e-mails ficam só na memória. Só aceita `localhost`, `127.0.0.1` ou `[::1]`; fora do perfil `local` é ignorada |
+| `PLATFORM_SUGGESTIONS_EMAIL` | `sugestoes@ctcore.example`; caixa da equipe da plataforma que recebe as sugestões da gestão (issue 797) |
+| `PLATFORM_OWNER_EMAIL` | vazio; sem Dono ativo, na subida a conta deste e-mail vira o primeiro Dono da plataforma (RN-PNL-11). A senha é definida em "Esqueci minha senha", que em produção depende do e-mail real (#176) |
 
-Antes de iniciar a aplicação ou sua imagem, execute `bash infra/scripts/prepare-runtime-db.sh` da raiz, com PostgreSQL do compose ativo. O script é idempotente e funciona com volumes existentes, sem apagá-los; cria runtime sem superusuário/BYPASSRLS, propriedade ou associação administrativa, e prepara grants existentes e futuros. Ao personalizar credenciais, exporte as variáveis para o script e o Java; este não carrega `infra/.env`. Para a imagem, passe as mesmas variáveis com `docker run -e`. O seed continua administrativo e idempotente. Os volumes do compose (`ctcore_postgres-data`, `ctcore_storage-data`) são compartilhados por todo clone com o nome de projeto `ctcore`: em clones e provas use `docker compose -p <outro-nome>` antes de qualquer `down -v` (ver o README da raiz).
+Antes de iniciar a aplicação ou sua imagem, execute `bash infra/scripts/prepare-runtime-db.sh` da raiz, com PostgreSQL do compose ativo. Precisa rodar antes da primeira migração. Funciona com volumes existentes, sem apagá-los, e rodar de novo não muda permissão nenhuma. Cria runtime sem superusuário/BYPASSRLS, propriedade ou associação administrativa, e só define as permissões padrão das tabelas novas; o resto é das migrações, que revogam de quem já tem permissão (`RuntimeRoleIT`). Ao personalizar credenciais, exporte as variáveis para o script e o Java; este não carrega `infra/.env`. Para a imagem, passe as mesmas variáveis com `docker run -e`. O seed continua administrativo e idempotente. Os volumes do compose (`ctcore_postgres-data`, `ctcore_storage-data`) são compartilhados por todo clone com o nome de projeto `ctcore`: em clones e provas use `docker compose -p <outro-nome>` antes de qualquer `down -v` (ver o README da raiz).
 
-`isolation/OrganizationPrincipal` é o contrato da autenticação futura: organização, unidade selecionada e unidades autorizadas são verificadas pelo servidor. Headers não concedem escopo. Recursos autenticados em `/api/v1/` sem esse principal recebem 403; infraestrutura pública permanece disponível. `OrganizationContext` dura a requisição; `OrganizationTransactions` usa contexto local à transação e impede troca dentro dela. Sem escopo, leituras ficam vazias e escritas são negadas. Provisionamento interno continua sem HTTP; exposição de escritas depende da auditoria da #15.
+`isolation/OrganizationPrincipal` é o contrato de quem está autenticado: organização, unidade selecionada e unidades autorizadas são verificadas pelo servidor. Headers não concedem escopo. Recursos autenticados em `/api/v1/` sem esse principal recebem 403; infraestrutura pública permanece disponível. `OrganizationContext` dura a requisição; `OrganizationTransactions` usa contexto local à transação e impede troca dentro dela. Sem escopo, leituras ficam vazias e escritas são negadas.
 
 ## Teste-modelo de isolamento e permissão (RNF-05, RNF-31)
 
-Toda rota nova tem teste de isolamento entre organizações e entre perfis. O molde é `isolation/RouteIsolationModelIT` (classe base, banco real, papel restrito com RLS ativa); `RouteIsolationModelExampleIT` é o exemplo funcional. Para uma rota nova:
+Toda rota nova tem teste de isolamento entre organizações e entre perfis. Siga um `*IsolationIT` do mesmo módulo; exemplo: `payable/PayableIsolationIT`. A permissão é conferida no serviço com `Permissions.require(who, Permission.X, unidade)` e vem de `PermissionTable`. Para rodar só ele: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=<Rota>IsolationIT -Djacoco.skip=true`.
 
-1. Crie `<Rota>IsolationIT extends RouteIsolationModelIT` e traga o controller (ou o contexto real) com `@Import`.
-2. Implemente os pontos de extensão: `read(alvo)` e `write(alvo)` (requisições com os ids do alvo na URL), `readMissing()` (ids inexistentes), `allowedRoles()` e `deniedRoles()`, `state(alvo)` (estado do recurso lido com `adminJdbc()`) e, se preciso, `secret(alvo)`. `tenant()` cria organização e unidade; `login(alvo, papel)` autentica com o principal da organização.
-3. Rode `./backend/mvnw -f backend/pom.xml verify -Dit.test=<Rota>IsolationIT`.
+O que provar:
 
-O que cada cenário prova: leitura cruzada (A lê id da B: mesma resposta de id inexistente e nenhum dado da B); alteração cruzada (A altera B: negado e B inalterada); anônimo 401 e sem organização 403, sem efeito; perfil negado 403 sem gravação; perfil permitido grava só na própria organização; `X-Organization-Id` e `organizationId` forjados não mudam o resultado. Os papéis do exemplo são sintéticos até as permissões reais (#27): então só o ponto de extensão dos papéis muda. Retirar o `@PreAuthorize`, o filtro ou a RLS deve fazer um cenário falhar (o exemplo mostra o caso sem `@PreAuthorize`).
+- leitura cruzada: a organização A pede um id da B e recebe a mesma resposta de id inexistente, sem nenhum dado da B;
+- alteração cruzada: A tenta alterar B, é negada e B fica como estava;
+- anônimo recebe 401 e quem não tem organização recebe 403, sem efeito;
+- perfil negado recebe 403 e nada é gravado; perfil permitido grava só na própria organização;
+- ids e cabeçalhos forjados (`organizationId`, `X-Organization-Id`) não mudam o resultado.
+
+`isolation/RouteIsolationModelIT` é uma base opcional que já traz esses cenários: estenda a classe, traga o controller com `@Import` e implemente os pontos de extensão (`PermissionRouteIT` é um exemplo).
 
 ## Padrões que todo item segue
 
@@ -62,11 +76,11 @@ O que cada cenário prova: leitura cruzada (A lê id da B: mesma resposta de id 
 
 ## Contas e sessões (RN-ACE-01 a RN-ACE-20)
 
-Pacote `identity`. Uma conta por pessoa (e-mail único sem diferenciar maiúsculas), vários vínculos (`account_link`) com organização e papel. Nenhuma rota cria conta: ela nasce de convite (`InviteService`) ou do provisionamento interno (`AccountService.provision`).
+Pacote `identity`. Uma conta por pessoa (e-mail único sem diferenciar maiúsculas), vários vínculos (`account_link`) com organização e papel. A conta nasce do cadastro público da academia (`SignupActivation`), de convite (`InviteService`), da equipe da plataforma (`PlatformTeam`; o primeiro Dono, em `FirstOwnerBootstrap`) ou do provisionamento interno (`AccountService.provision`).
 
-- **Rotas** (`/api/v1/auth`, contrato em `docs/openapi.yaml`): `POST /login`, `POST /logout`, `GET /session`, `PUT /session/link`, `GET /invitations/{code}`, `POST /invitations/{code}/accept`, `POST /password-reset`, `POST /password-reset/{code}`, `POST /password`. São públicas só: login, pedido e uso do reset, consulta e aceite de convite. As rotas `/auth` não abrem o contexto de organização (`OrganizationScopeFilter`); cada uma usa a conta da sessão.
+- **Rotas** em `/api/v1/auth` (lista em `docs/openapi.yaml`). Públicas: `login`, `login/two-factor`, pedido e uso de `password-reset`, consulta e aceite de `invitations`; a lista que vale é a de `config/SecurityConfig`. As rotas `/auth` não abrem o contexto de organização (`OrganizationScopeFilter`); cada uma usa a conta da sessão.
 - **Sessão no servidor**: cookie `SESSION` (HttpOnly, Secure, SameSite=Lax, sem Max-Age) com valor aleatório; no banco (`account_session`) só o SHA-256. Vale 30 dias sem uso se todos os vínculos ativos são Aluno/Responsável e 12 horas nos demais casos; cada uso renova (gravação no máximo a cada minuto). A cadeia é sem estado (`SessionAuthenticationFilter` + `AccountPrincipal`); a organização do contexto vem do vínculo ativo, e sem vínculo ativo as rotas de organização dão 403.
-- **Serviços sem rota** (usados pelos itens seguintes): `InviteService.invite/resend/cancel`, `LinkService.end`, `AccountService.deactivate/provision`. Desativar a conta e remover o último vínculo de gestão encerram todas as sessões; trocar a senha encerra as outras.
+- **Serviços usados pelas rotas de equipe, unidades e alunos**: `InviteService.invite/resend/cancel`, `LinkService.end`, `AccountService.deactivate/provision`. Desativar a conta e remover o último vínculo de gestão encerram todas as sessões; trocar a senha encerra as outras.
 - **Códigos**: convite, link de nova senha e sessão usam 32 bytes aleatórios em base64url e só o hash fica no banco. Convite vale 7 dias, link de senha 1 hora, ambos de uso único.
 - **Banco**: `account_link`, `account_link_unit` e `account_invite` têm RLS com três escopos (organização do contexto, conta `app.account_id`, código do convite `app.invite_code_hash`), abertos por `OrganizationTransactions` e `AccountTransactions`. Banco local que já aplicou uma V6 antiga precisa de `docker compose down -v`.
 - **Propriedades**: `ctcore.security.login.max-failures` (5), `lockout` (15m), `ip-max-failures` (20); `ctcore.app.base-url` (base dos links dos e-mails). Lista de senhas conhecidas: `src/main/resources/passwords/common-passwords.txt`.
@@ -74,21 +88,23 @@ Pacote `identity`. Uma conta por pessoa (e-mail único sem diferenciar maiúscul
 
 ## E-mail (RNF-14, RN-ACE-22)
 
-Pacote `mail`. Todo e-mail passa por `EmailService.send(para, EmailTemplate, args...)`: grava em `email_message`, envia na hora pelo `EmailSender` e, se falhar, a linha fica `PENDING` com o erro (só o nome da exceção, sem endereço) e `EmailRetryJob` (a cada 30 s, com trava do agendador e `for update skip locked`) reenvia com espera crescente. Quem chama nunca recebe exceção do envio.
+Pacote `mail`. Todo e-mail passa por `EmailService.send(para, EmailTemplate, args...)`: grava em `email_message`, envia na hora pelo `EmailSender` e, se falhar, a linha fica `PENDING` com o erro (só o nome da exceção, sem endereço) e `EmailRetryJob` (a cada 30 s, com trava do agendador e `for update skip locked`) reenvia com espera crescente. Quem chama nunca recebe exceção do envio. A linha de uma organização só é lida e gravada no contexto dela (#1196): o `EmailService` o abre por mensagem, e o que percorre todas as organizações usa as funções da V138.
 
 - **Estados**: `PENDING`, `SENT`, `FAILED` (esgotou as tentativas), `DISABLED` (conexão `email` desligada: nada é enviado nem contado como falha). `SENT` e `DISABLED` com mais de 30 dias são apagadas.
 - **Texto**: apagado ao enviar; nos modelos com código (`INVITE`, `PASSWORD_RESET`) também na falha definitiva. `EmailService.requeue(id)` recoloca na fila uma `FAILED` que ainda tem texto; as demais lançam `IllegalStateException`. Convite perdido: reenviar o convite (gera código novo).
 - **Alerta**: `WARN` a cada falha (id, modelo, tentativa), contador `ctcore.email.failures` e medidor `ctcore.email.queue.pending`.
 - **Propriedades**: `ctcore.email.max-attempts` (5) e `ctcore.email.backoff` (`1m,5m,30m,2h`, espera após a 1ª, 2ª, 3ª e 4ª falha).
 - **Novo modelo**: um valor em `EmailTemplate` (prefixo da chave e se leva código) e `<prefixo>.subject` / `<prefixo>.body` em `messages.properties`; `{0}`, `{1}`... são os argumentos de `send`.
-- **Registro e categorias (#78)**: `EmailTemplate` declara a categoria: `ALWAYS` (sempre enviado) ou `ANNOUNCEMENT` (o aluno ou responsável desliga por organização em `PUT /api/v1/auth/email-preferences`). `EmailService.send(organizacao, para, modelo, args...)` grava `organization_id` e registra `SKIPPED` sem enviar (motivo em `last_error`: `OPT_OUT` ou `EMAIL_PROBLEM`, endereço "Com problema"). `EmailBounces.register(idDaMensagem)` marca a mensagem `BOUNCED` (nunca reenviada) e o endereço "Com problema"; o provedor real o chama na Sprint 22. `ChargeNoticeJob` (a cada 15 min) avisa uma vez cada cobrança em aberto a até 10 dias do vencimento (`charge.notified_at`); `PlanWrite.update` avisa o reajuste de valor. `SKIPPED` e `BOUNCED` antigos são apagados como `SENT`.
-- **Lembretes de cobrança (#79)**: `ReminderJob` (a cada 15 min, com `SchedulerLock`) envia ao pagador o lembrete da RN-COB-17 nos dias de `unit_settings.reminder_days` (padrão -3, 0, 3 e 10 em relação ao vencimento), a partir de `reminders_hour` na hora da unidade e só com `reminders_enabled`; o aviso de bloqueio (5 dias antes) é fixo, também por SMS quando nenhum e-mail de lembrete da cobrança foi aberto (`email_message.opened_at`, preenchido por `EmailOpens.register`, que o provedor real chama na Sprint 22; até lá o SMS sai sempre que há telefone, só na Caixa de saída) e no máximo 3 SMS por aluno e mês (`sms_log`). Cada lembrete fica em `charge_reminder` (histórico, sem endereço nem texto); `POST /api/v1/charges/reminders` é o envio manual e `GET /api/v1/charges/overdue` a lista de atrasados.
-- **Novo acesso** (`identity/NewAccessNotifier`): login em aparelho (hash do `User-Agent`) ainda não visto na conta, e a conta já tinha outro, envia `NEW_ACCESS`. O primeiro aparelho não avisa. A cidade vem de `IpLocator`; até a Sprint 22 o único é `NoIpLocator` ("local não identificado").
+- **Registro e categorias (#78)**: `EmailTemplate` declara a categoria: `ALWAYS` (sempre enviado) ou `ANNOUNCEMENT` (o aluno ou responsável desliga por organização em `PUT /api/v1/auth/email-preferences`). `EmailService.send(organizacao, para, modelo, args...)` grava `organization_id` e registra `SKIPPED` sem enviar (motivo em `last_error`: `OPT_OUT` ou `EMAIL_PROBLEM`, endereço "Com problema"). `EmailBounces.register(idDaMensagem)` marca a mensagem `BOUNCED` (nunca reenviada) e o endereço "Com problema"; o provedor real o chama na conexão real. `ChargeNoticeJob` (a cada 15 min) avisa uma vez cada cobrança em aberto a até 10 dias do vencimento (`charge.notified_at`); `PlanWrite.update` avisa o reajuste de valor. `SKIPPED` e `BOUNCED` antigos são apagados como `SENT`.
+- **Lembretes de cobrança (#79)**: `ReminderJob` (a cada 15 min, com `SchedulerLock`) envia ao pagador os lembretes ligados da RN-COB-17, cada um no seu dia (colunas `reminder_*_enabled` e `reminder_*_days` de `unit_settings`; padrão 3 dias antes, no dia, 3 e 10 dias depois, todos ligados), a partir de `reminders_hour` na hora da unidade e só com `reminders_enabled`; o aviso de bloqueio (5 dias antes) é fixo, também por SMS quando nenhum e-mail de lembrete da cobrança foi aberto (`email_message.opened_at`, preenchido por `EmailOpens.register`, que o provedor real chama na conexão real; até lá o SMS sai sempre que há telefone, só na Caixa de saída) e no máximo 3 SMS por aluno e mês (`sms_log`). Cada lembrete fica em `charge_reminder` (histórico, sem endereço nem texto); `POST /api/v1/charges/reminders` é o envio manual e `GET /api/v1/charges/overdue` a lista de atrasados.
+- **Novo acesso** (`identity/NewAccessNotifier`): login em aparelho (hash do `User-Agent`) ainda não visto na conta, e a conta já tinha outro, envia `NEW_ACCESS`. O primeiro aparelho não avisa. A cidade vem de `IpLocator`; até a conexão real o único é `NoIpLocator` ("local não identificado").
 - **Testes**: `EmailServiceIT`, `NewAccessIT` (Docker) e `DeviceLabelTest`.
 
 ## Tarefas agendadas e recursos
 
 **Agendador.** `@Scheduled` do Spring, com trava no PostgreSQL (ShedLock, tabela `shedlock`, relógio do banco): com vários servidores, só um executa cada tarefa por disparo. A trava expira sozinha (`lockAtMostFor`, padrão 10 min) se o servidor cair. Propriedade `ctcore.scheduler.enabled` (padrão `true`): em `false` não há agendamento nem trava (testes sem banco, ou servidor que não deve rodar tarefas).
+
+**Rodada na partida (#890).** O plano gratuito dorme e perde o horário das tarefas diárias, então `DailyCatchUp` (pacote `scheduling`), ao subir o servidor (`ApplicationReadyEvent`), roda todas as tarefas de cron diário (a lista está na classe, e o `DailyCatchUpIT` reprova a que faltar) cuja data de última rodada em `daily_task_run`, no fuso da tarefa, é anterior a hoje. Usa a mesma trava do agendador (mesmo nome de trava), uma falha vai para o log e não registra a rodada (tenta de novo na próxima partida), e subir de novo no mesmo dia não repete. O agendador das horas marcadas não grava em `daily_task_run`, então uma partida depois do horário repete a tarefa uma vez, sem duplicar (cada tarefa é idempotente). Propriedade `ctcore.scheduler.catch-up-on-start` (padrão `true`; `false` no perfil de teste, onde o teste chama `run()` com `Clock` fixo); vale só com `ctcore.scheduler.enabled=true`. O seed `31-aulas.sql` apaga o registro da tarefa de aulas, então a partida seguinte ao seed gera as aulas das turmas do seed.
 
 Criar uma tarefa com trava (o `name` é único por tarefa; use fuso explícito no cron):
 
@@ -101,9 +117,9 @@ class DailyJob {
 }
 ```
 
-O agendador padrão tem um thread: ao ter mais de uma tarefa real, ajuste `spring.task.scheduling.pool.size`.
+O agendador usa um thread só: uma tarefa longa atrasa as outras. `spring.task.scheduling.pool.size` muda isso e hoje não está definida.
 
-**Aulas da agenda (RN-AGE-01).** `LessonGenerationJob` (pacote `agenda`) roda às 03:00 UTC e mantém 8 semanas de aulas das turmas ativas, uma organização por vez. Em ambiente local o seed não cria aulas: elas aparecem no próximo disparo das 03:00 UTC ou na hora, ao criar uma turma ou mudar os horários dela pela tela (`ClassScheduleChange`). `runOnce()` dispara a geração de todas as organizações ativas e é o que os testes usam (`LessonGenerationIT`); não há rota para chamá-lo. Ver o README da raiz, "Aulas na Agenda".
+**Aulas da agenda (RN-AGE-01).** `LessonGenerationJob` (pacote `agenda`) roda às 03:00 UTC e mantém 8 semanas de aulas das turmas ativas, uma organização por vez. O seed não cria aulas: elas vêm da rodada na partida (`DailyCatchUp`, acima), do próximo disparo das 03:00 UTC ou da hora ao criar uma turma ou mudar os horários dela pela tela (`ClassScheduleChange`). `runOnce()` dispara a geração de todas as organizações ativas e é o que os testes usam (`LessonGenerationIT`); não há rota para chamá-lo. Ver o README da raiz, "Aulas na Agenda".
 
 **Recursos por organização** (`features/FeatureFlags`, tabela `organization_feature`). Sem linha, o recurso está desligado (RN-PNL-07). Cada recurso tem uma constante de chave (`[a-z][a-z0-9-]*`, até 64) no item que o cria; não há cache, a mudança vale na próxima consulta.
 
@@ -116,7 +132,7 @@ featureFlags.setEnabled(organizationId, ONLINE_PAYMENT, true); // só a rota do 
 
 ## Logs e monitoramento
 
-**Formato e retenção (RNF-11).** Os logs saem em JSON (formato `logstash` do Spring Boot), uma linha por evento, no console e no arquivo `logs/ctcore.log` (pasta pela variável `LOG_DIR`; ignorada pelo git). O arquivo gira todo dia (`ctcore-AAAA-MM-DD.N.log.gz`) e guarda 30 dias. Cada linha traz `@timestamp`, `level`, `logger_name`, `message` e `traceId`, o mesmo do cabeçalho `X-Trace-Id` e do corpo do erro. Para ler no terminal: `jq . logs/ctcore.log`.
+**Formato e retenção (RNF-11).** Os logs saem em JSON (formato `logstash` do Spring Boot), uma linha por evento, no console e no arquivo `logs/ctcore.log` (pasta pela variável `LOG_DIR`; ignorada pelo git). O arquivo gira todo dia (`ctcore-AAAA-MM-DD.N.log.gz`) e guarda 30 dias. Nos ambientes publicados o disco do container é apagado a cada deploy ou reinício, então lá vale o log do console guardado pelo painel da hospedagem, até o lançamento (RNF-11, #962). Cada linha traz `@timestamp`, `level`, `logger_name`, `message` e `traceId`, o mesmo do cabeçalho `X-Trace-Id` e do corpo do erro. Para ler no terminal: `jq . logs/ctcore.log`. O **código de rastreio** que o usuário vê na tela (RNF-61) são os 8 primeiros caracteres do `traceId`: `grep <código> logs/ctcore.log` acha a requisição. A tela que quebra no front é registrada por `POST /api/v1/client-errors` (rota e classe do erro, sem texto livre).
 
 **Dado sensível nunca vai para o log.** `logging/SensitiveDataMasker` troca por `[REDACTED]`, na mensagem, nos argumentos, no MDC e na pilha de exceção: senha, token (`token=`, `Bearer ...`), CPF completo e número de cartão. A aplicação também nunca loga cabeçalhos, corpo nem query string de requisição. Ao logar um dado novo e sensível, acrescente a regra em `SensitiveDataMasker` e o teste em `SensitiveDataMaskerTest`.
 
@@ -129,7 +145,7 @@ featureFlags.setEnabled(organizationId, ONLINE_PAYMENT, true); // só a rota do 
 | `/actuator/health/readiness` | pronta para atender (inclui o banco; 503 se cair) |
 | `/actuator/prometheus` | métricas em formato Prometheus: `http_server_requests_seconds_*` (erros por `status`, lentidão por `_bucket`), JVM e pool de conexões |
 
-**Métricas de negócio** (`monitoring/OperationalMetrics`, valem 0 até alguém chamar). Injete o bean e chame: `emailQueue(long pendentes)` informa a fila de e-mail (`ctcore_email_queue_pending`); `webhookFailed()` conta uma falha de webhook (`ctcore_webhook_failures_total`). Nunca ponha dado pessoal em nome ou rótulo de métrica.
+**Métricas de negócio** (`monitoring/OperationalMetrics`). Injete o bean e chame: `emailQueue(long pendentes)` informa a fila de e-mail (`ctcore_email_queue_pending`); `webhookFailed()` conta cada aviso do provedor de pagamento que falhou ao ser processado, inclusive o de cadastro (`ctcore_webhook_failures_total`; quem chama é `payment/PaymentNotices`). Nunca ponha dado pessoal em nome ou rótulo de métrica.
 
 ## Auditoria (RN-AUD-01 a RN-AUD-03)
 
@@ -158,29 +174,32 @@ O bucket é criado ao subir; se o armazenamento estiver fora do ar, a aplicaçã
 
 ## Conexões externas (portas e versões simuladas)
 
-Cada conexão externa é uma interface em `br.com.ctcore.integration`; nenhuma regra cita fornecedor (RNF-39). Hoje só existem a versão simulada e a desligada; os adaptadores reais (únicos que podem citar fornecedor, em `integration/real/`) vêm nas Sprints 22 e 23.
+Cada conexão externa é uma interface em `br.com.ctcore.integration`; nenhuma regra cita fornecedor (RNF-39). Todas têm a versão simulada e a desligada; só o CEP tem adaptador real (`POSTAL_CODE_MODE=real`). Os demais adaptadores reais (únicos que podem citar fornecedor, em `integration/real/`) vêm nas issues de conexão real (etiqueta `entrega 2 · conexões`).
 
 | Porta | Simulada | Desligada (`isEnabled()` falso) |
 | --- | --- | --- |
-| `PaymentGateway` | cobrança em memória, idempotente | operações lançam `IllegalStateException`: consulte `isEnabled()` antes |
-| `EmailSender`, `SmsSender`, `PushSender` | grava na Caixa de saída, devolve `SENT` | devolve `NOT_SENT`, nada é gravado |
+| `PaymentGateway` | link de pagamento e pagamentos em memória; link idempotente pela referência | operações lançam `IllegalStateException`: consulte `isEnabled()` antes |
+| `EmailSender`, `SmsSender`, `PushSender` | grava na Caixa de saída, devolve `SENT`; no perfil `local`, o e-mail vai também para a caixa falsa (`LocalMailboxEmailSender`) e, com ela parada, espera na fila | devolve `NOT_SENT`, nada é gravado |
 | `ChallengeVerifier` | sempre aprova | aprova |
 | `MapLocator` | coordenadas fixas para alguns CEPs, vazio para os demais | vazio |
+| `PostalCodeLookup` | endereço fixo para alguns CEPs, vazio para os demais; a real consulta o serviço de CEP e, em falha ou após 3 s, devolve vazio | vazio |
 | `UsageMetrics` | não envia nada | não faz nada |
 
-**Configuração.** Uma chave por conexão, `ctcore.integrations.<conexão>.mode` (ou a variável de ambiente `CTCORE_INTEGRATIONS_<CONEXÃO>_MODE`), com `simulated` (padrão) ou `off`:
+**Configuração.** Uma chave por conexão, `ctcore.integrations.<conexão>.mode` (ou a variável de ambiente `CTCORE_INTEGRATIONS_<CONEXÃO>_MODE`), com `simulated` (padrão) ou `off`; o CEP aceita também `real` e tem a variável `POSTAL_CODE_MODE`:
 
-`ctcore.integrations.payment.mode`, `.email.mode`, `.sms.mode`, `.push.mode`, `.challenge.mode`, `.map.mode`, `.metrics.mode`.
+`ctcore.integrations.payment.mode`, `.email.mode`, `.sms.mode`, `.push.mode`, `.challenge.mode`, `.map.mode`, `.metrics.mode`, `.postal-code.mode`.
 
-`real` e qualquer outro valor derrubam a subida com mensagem que cita a chave e os valores aceitos; não há troca silenciosa para a simulada. Quem usa uma conexão consulta `isEnabled()` e segue o "Sem esta conexão" da própria funcionalidade.
+`real` só é aceito em `postal-code`; nas demais, ele e qualquer outro valor derrubam a subida com mensagem que cita a chave e os valores aceitos; não há troca silenciosa para a simulada. Quem usa uma conexão consulta `isEnabled()` e segue o "Sem esta conexão" da própria funcionalidade.
 
 **Caixa de saída** (`Outbox`). Guarda e-mail, SMS e push simulados (tipo, destinatário, assunto ou texto, data/hora do `Clock`; o SMS traz o código de confirmação). Em memória: some no reinício, não é compartilhada entre instâncias, guarda no máximo 1000 mensagens (as mais antigas saem) e só é preenchida no modo simulado. O log registra só tipo e id, nunca o texto.
 
-**Simulador de pagamento.** `createCharge(chave, centavos)` é idempotente (mesma chave, mesma cobrança; outra quantia com a mesma chave lança `IllegalArgumentException`). Estados: `PENDING`, `APPROVED`, `REFUSED`, `EXPIRED`, `REFUNDED`, `DISPUTED`. `approve`, `refuse` e `expire` saem de `PENDING`; `refund` e `dispute` saem de `APPROVED`; outra transição lança `IllegalStateException` sem mudar o estado; cobrança inexistente lança `NoSuchElementException`. `resendNotice` repete o evento atual (id, estado, valor) sem alterá-lo.
+**Simulador de pagamento.** `createCheckout(conta, referência, centavos, meios, validade)` cria o link da página de pagamento e é idempotente pela referência: a mesma devolve o mesmo link; com outro valor ou outra conta, lança `IllegalArgumentException`. O pagamento nasce quando alguém paga o link na página simulada, já `APPROVED`, `REFUSED` ou `PENDING`; link cancelado ou vencido, ou meio que ele não oferece, lança `IllegalStateException`.
+
+Estados do pagamento: `PENDING`, `APPROVED`, `REFUSED`, `EXPIRED`, `REFUNDED`, `DISPUTED`, `CHARGED_BACK`. `approve`, `refuse` e `expire` saem de `PENDING`; `refund` e `dispute` saem de `APPROVED`; `resolveDispute` sai de `DISPUTED` e leva a `CHARGED_BACK` (quem pagou ganhou) ou de volta a `APPROVED`. Outra transição lança `IllegalStateException` sem mudar o estado; pagamento inexistente lança `NoSuchElementException`. `resendNotice` devolve o pagamento como está, sem alterá-lo.
 
 ## Imagem Docker
 
-`docker build -t ctcore-backend backend` (Dockerfile multi-stage, jar sem testes, JRE 21, usuário sem privilégio). Sobe só com variáveis de ambiente: `docker run --rm -e DB_HOST=host.docker.internal -p 8080:8080 -p 8081:8081 ctcore-backend` com o PostgreSQL do compose no ar. A API fica em `8080`; `/actuator/health` e `/actuator/health/readiness` ficam na porta de gestão `8081` (D8), que não deve ser publicada para a internet. O CI constrói esta imagem quando a etapa `backend` roda. Publicação: README da raiz.
+`docker build -f backend/Dockerfile -t ctcore-backend .`, na raiz do repositório (Dockerfile multi-stage, jar sem testes, JRE 21, usuário sem privilégio). Sobe só com variáveis de ambiente; o comando está no README da raiz, "Imagens e Publicação", e o papel do banco vem antes. A API fica em `8080`; `/actuator/health` e `/actuator/health/readiness` ficam na porta de gestão `8081` (D8), que não deve ser publicada para a internet. O CI constrói esta imagem no job `image-backend`, quando a etapa `backend` roda. Publicação: README da raiz.
 
 ### Chave das duas etapas
 

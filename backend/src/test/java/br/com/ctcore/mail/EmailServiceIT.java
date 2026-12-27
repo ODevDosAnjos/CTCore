@@ -11,6 +11,7 @@ import br.com.ctcore.integration.EmailSender;
 import br.com.ctcore.integration.Outbox;
 import br.com.ctcore.integration.SendResult;
 import br.com.ctcore.integration.simulated.SimulatedEmailSender;
+import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.monitoring.OperationalMetrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
@@ -32,7 +33,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.PlatformTransactionManager;
 
 class EmailServiceIT extends PostgresIT {
     static final List<Duration> BACKOFF = List.of(Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofHours(2));
@@ -76,7 +76,7 @@ class EmailServiceIT extends PostgresIT {
 
     @Autowired JdbcClient jdbc;
     @Autowired MessageSource messages;
-    @Autowired PlatformTransactionManager manager;
+    @Autowired OrganizationTransactions transactions;
     JdbcTemplate admin = adminJdbc();
     TestClock clock = new TestClock();
     Outbox outbox = new Outbox(clock);
@@ -90,18 +90,18 @@ class EmailServiceIT extends PostgresIT {
 
     @BeforeEach
     void setup() {
-        admin.update("delete from email_message");
+        truncateAll();
         metrics = new OperationalMetrics(registry);
         service = new EmailService(jdbc, sender, messages, clock, metrics, 5, BACKOFF);
-        job = new EmailRetryJob(service, jdbc, manager, clock);
+        job = new EmailRetryJob(service, jdbc, transactions, clock);
         logs.start();
         root.addAppender(logs);
     }
 
     @AfterEach
     void clean() {
+        truncateAll();
         root.detachAppender(logs);
-        admin.update("delete from email_message");
     }
 
     Map<String, Object> row(UUID id) {

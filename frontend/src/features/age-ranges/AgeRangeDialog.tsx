@@ -4,6 +4,8 @@ import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import type { AgeRange, AgeRangeInput } from "./useAgeRanges";
+import { Input } from "@/components/ui/field";
+import { ActionError } from "@/components/errors/ActionError";
 
 const MIN_NAME = 2;
 const MAX_NAME = 40;
@@ -11,7 +13,7 @@ const MAX_AGE = 120;
 
 type Field = "name" | "minAge" | "maxAge";
 
-const inputClass = "min-h-11 w-full rounded-md border bg-background px-2";
+const inputClass = "min-h-11";
 
 function FieldInput({ id, label, value, error, numeric, onChange }: { id: Field; label: string; value: string; error?: string; numeric?: boolean; onChange: (v: string) => void }) {
   return (
@@ -19,9 +21,9 @@ function FieldInput({ id, label, value, error, numeric, onChange }: { id: Field;
       <label htmlFor={`age-range-${id}`} className="block text-sm font-medium">
         {label}
       </label>
-      <input
+      <Input
         id={`age-range-${id}`}
-        className={inputClass}
+        className={numeric ? `${inputClass} text-center` : inputClass}
         value={value}
         autoComplete="off"
         inputMode={numeric ? "numeric" : undefined}
@@ -30,7 +32,7 @@ function FieldInput({ id, label, value, error, numeric, onChange }: { id: Field;
         onChange={(e) => onChange(e.target.value)}
       />
       {error && (
-        <p id={`age-range-${id}-error`} role="alert" className="mt-1 text-sm text-destructive">
+        <p id={`age-range-${id}-error`} role="alert" className="mt-1 text-sm text-danger-foreground">
           {error}
         </p>
       )}
@@ -44,11 +46,14 @@ export function AgeRangeDialog({
   open,
   onClose,
   onSave,
+  onDelete,
 }: {
   range: AgeRange | null;
   open: boolean;
   onClose: () => void;
   onSave: (input: AgeRangeInput) => Promise<unknown>;
+  /** Só na edição: "Apagar" no rodapé, que abre a confirmação (RN-ORG-17). */
+  onDelete?: () => void;
 }) {
   const { t } = useTranslation();
   // A janela é montada de novo a cada abertura (key no chamador): o estado inicial vem da faixa.
@@ -57,6 +62,7 @@ export function AgeRangeDialog({
   const [max, setMax] = useState(range?.maxAge != null ? String(range.maxAge) : "");
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const [server, setServer] = useState<{ field: Field; message: string }>();
 
   const trimmed = name.trim();
@@ -81,6 +87,7 @@ export function AgeRangeDialog({
     if (Object.keys(errors).length > 0) return;
     setBusy(true);
     setServer(undefined);
+    setFailure(null);
     try {
       await onSave({ name: trimmed, minAge: minNum, maxAge: max.trim() === "" ? null : Number(max) });
       onClose();
@@ -89,16 +96,39 @@ export function AgeRangeDialog({
         setServer({ field: "name", message: t("ageRanges.dialog.taken") });
       } else {
         const bad = e instanceof ApiError && e.status === 400 ? e.fields.find((f) => ["name", "minAge", "maxAge"].includes(f.field)) : undefined;
-        setServer({ field: (bad?.field as Field | undefined) ?? "name", message: t("ageRanges.dialog.error") });
+        if (bad) setServer({ field: bad.field as Field, message: t("ageRanges.dialog.error") });
+        else setFailure(e);
       }
     } finally {
       setBusy(false);
     }
   }
 
+  const formId = "age-range-form";
   return (
-    <Modal open={open} onOpenChange={(o) => !o && onClose()} title={range ? t("ageRanges.dialog.editTitle") : t("ageRanges.dialog.createTitle")}>
+    <Modal
+      open={open}
+      scrim="canvas"
+      onOpenChange={(o) => !o && onClose()}
+      title={range ? t("ageRanges.dialog.editTitle") : t("ageRanges.dialog.createTitle")}
+      footer={
+        <>
+          {onDelete && (
+            <Button writes type="button" variant="dangerSolid" className="mr-auto" disabled={busy} onClick={onDelete}>
+              {t("ageRanges.delete")}
+            </Button>
+          )}
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" form={formId} loading={busy}>
+            {t("ageRanges.dialog.save")}
+          </Button>
+        </>
+      }
+    >
       <form
+        id={formId}
         className="flex flex-col gap-3"
         noValidate
         onSubmit={(e) => {
@@ -106,18 +136,11 @@ export function AgeRangeDialog({
           void submit();
         }}
       >
+        {failure != null && <ActionError error={failure} />}
         <FieldInput id="name" label={t("ageRanges.dialog.name")} value={name} error={error("name")} onChange={(v) => change(setName, v)} />
         <FieldInput id="minAge" label={t("ageRanges.dialog.minAge")} value={min} error={error("minAge")} numeric onChange={(v) => change(setMin, v)} />
         <FieldInput id="maxAge" label={t("ageRanges.dialog.maxAge")} value={max} error={error("maxAge")} numeric onChange={(v) => change(setMax, v)} />
         <p className="text-sm text-muted-foreground">{t("ageRanges.dialog.hint")}</p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" disabled={busy}>
-            {busy ? t("ageRanges.dialog.saving") : t("ageRanges.dialog.save")}
-          </Button>
-        </div>
       </form>
     </Modal>
   );

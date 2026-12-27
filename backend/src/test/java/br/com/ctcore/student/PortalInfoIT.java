@@ -9,7 +9,6 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,12 +18,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class PortalInfoIT extends PortalTermBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired JdbcClient jdbc;
-
-    @AfterEach
-    void cleanInfo() {
-        adminJdbc().update("delete from student_graduation");
-        adminJdbc().update("delete from graduation_level");
-    }
 
     /** Sessão de portal com vínculo real (a preferência de e-mail lê o vínculo ativo). */
     private AccountPrincipal session(Tenant t, UUID account, Role role) {
@@ -71,13 +64,30 @@ class PortalInfoIT extends PortalTermBase {
     }
 
     private void benefit(Tenant t, UUID student, UUID row, String type, long value, String validUntil, String status) {
-        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, valid_until, status, ended_at) "
-                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo de teste', 'Decisão', ?, ?::date, ?, case when ? = 'ENDED' then now() end)",
+        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'Motivo de teste', ?, ?::date, ?, case when ? = 'ENDED' then now() end)",
                 UUID.randomUUID(), t.orgId(), row, student, t.unitId(), type, value, author(), validUntil, status, status);
     }
 
     private void slot(Tenant t, UUID klass, int weekday, String from, String to) {
         adminJdbc().update("insert into training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at) values (?, ?, ?, ?::time, ?::time)", t.orgId(), klass, weekday, from, to);
+    }
+
+    @Test
+    @DisplayName("#1185 (RN-PRO-05): turma com titular inativo aparece em Meus dados com teacherName nulo; a de titular ativo mantém o nome")
+    void inactiveHead() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("titular@portal.example");
+        UUID s = student(t, "Aluno Dois", "1990-01-01", acc);
+        var gone = enroll(t, s, "ACTIVE", 0);
+        var stays = enroll(t, s, "ACTIVE", 1);
+        adminJdbc().update("update teacher set status = 'INACTIVE' where id = ?", gone.teacher());
+        adminJdbc().update("update teacher set status = 'ACTIVE', name = 'Prof. Y' where id = ?", stays.teacher());
+        for (JsonNode tr : info(t, acc, Role.STUDENT, "").get("trainings")) {
+            JsonNode main = tr.get("mainClass");
+            assertThat(main.has("teacherName")).isTrue();
+            assertThat(main.get("teacherName").asText(null)).isEqualTo(main.get("clazz").get("id").asText().equals(gone.klass().toString()) ? null : "Prof. Y");
+        }
     }
 
     @Test
@@ -87,7 +97,7 @@ class PortalInfoIT extends PortalTermBase {
         UUID acc = account("aluno@portal.example");
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         adminJdbc().update("update student set cpf = '52998224725', phone = '11987654321', email = 'aluno@portal.example', emergency_name = 'Mãe', emergency_relationship = 'Mãe', emergency_phone = '11911112222' where id = ?", s);
-        adminJdbc().update("update unit set phone = '1133334444', whatsapp = null, email = 'unidade@portal.example' where id = ?", t.unitId());
+        adminJdbc().update("update unit set phone = '1133334444', email = 'unidade@portal.example' where id = ?", t.unitId());
 
         var jiu = enroll(t, s, "ACTIVE", 0);
         var judo = enroll(t, s, "ACTIVE", 1);
@@ -129,7 +139,7 @@ class PortalInfoIT extends PortalTermBase {
         JsonNode jt = null;
         for (JsonNode tr : i.get("trainings")) if (tr.get("modality").get("id").asText().equals(jm.toString())) jt = tr;
         assertThat(jt.get("unit").get("phone").asText()).isEqualTo("1133334444");
-        assertThat(jt.get("unit").get("whatsapp").isNull()).isTrue();
+        assertThat(jt.get("unit").has("whatsapp")).isFalse();
         assertThat(jt.get("mainClass").get("teacherName").asText()).isEqualTo("Prof. X");
         assertThat(jt.get("mainClass").get("schedule")).hasSize(2);
         assertThat(jt.get("mainClass").get("schedule").get(0).get("weekday").asInt()).isEqualTo(1);
@@ -143,7 +153,7 @@ class PortalInfoIT extends PortalTermBase {
         assertThat(plan.get("benefitCents").asLong()).isEqualTo(2000);
         assertThat(plan.get("monthlyCents").asLong()).isEqualTo(18000);
         assertThat(plan.get("benefit").get("type").asText()).isEqualTo("PERCENT");
-        assertThat(plan.get("dueDay").asInt()).isEqualTo(5);
+        assertThat(plan.get("dueDay").asInt()).isEqualTo(10); // RN-COB-01: o dia da unidade (padrão)
         assertThat(plan.get("nextPlan").get("valueCents").asLong()).isEqualTo(25000);
         adminJdbc().update("update plan set value_cents = 22000 where id = ?", jiu.plan());
         assertThat(info(t, acc, Role.STUDENT, "").get("plans").toString()).contains("\"monthlyCents\":19800");
@@ -154,6 +164,12 @@ class PortalInfoIT extends PortalTermBase {
         assertThat(g.get("history")).hasSize(3);
         assertThat(g.get("history").get(0).get("degree").asInt()).isEqualTo(2);
         assertThat(g.get("history").get(2).get("origin").asBoolean()).isTrue();
+        // RN-GRA-12 (issue 108): o registro corrigido sai da faixa e do histórico.
+        adminJdbc().update("update student_graduation set corrected = true where degree = 2");
+        JsonNode after = null;
+        for (JsonNode x : info(t, acc, Role.STUDENT, "").get("graduation")) if (x.get("modality").get("id").asText().equals(jm.toString())) after = x;
+        assertThat(after.get("belt").get("degree").asInt()).isEqualTo(1);
+        assertThat(after.get("history")).hasSize(2);
         for (JsonNode x : i.get("graduation")) if (!x.get("modality").get("id").asText().equals(jm.toString())) {
             assertThat(x.get("belt").isNull()).isTrue();
             assertThat(x.get("history")).isEmpty();

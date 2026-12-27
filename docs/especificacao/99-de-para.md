@@ -1,5 +1,7 @@
 # 99 · De-para dos documentos antigos
 
+> **Histórico, só para achar a origem de um código.** Não vale como regra: a que vale é a do arquivo do módulo. Há linhas que citam o que já saiu (WhatsApp, cor da academia, horário por dia, dias de vencimento 1, 5, 10 e 15).
+
 Liga cada fase e código dos documentos antigos ao arquivo novo. Os códigos foram renumerados: um código antigo não tem o mesmo significado que o novo de mesmo prefixo. Ao citar um código antigo (em issues, por exemplo), use o prefixo do documento: `G:` Gestão, `P:` Portal, `S:` Site e acesso, `E:` Evolução para SaaS. Exemplo: `G:RN-ALU-04` é a regra antiga dos dias de vencimento 1, 5, 10 e 15, hoje coberta por `RN-MAT-03` e pela configuração da unidade.
 
 ## Guia da Gestão (G)
@@ -19,7 +21,7 @@ Liga cada fase e código dos documentos antigos ao arquivo novo. Os códigos for
 | 11 Agenda | AGE | 06 | Grade semanal; 8 semanas geradas |
 | 12 Aulas experimentais | EXP | 20 | Situações novas; "Registrar como aluno" existe |
 | 13 Benefícios | BEN | 07 | Um por modalidade; percentual livre |
-| 14 Mensalidades | MEN | 10, 11 | Geração automática com prévia |
+| 14 Mensalidades | MEN | 10, 11 | Geração automática; RF-COB-03 é a tela Próximas mensalidades (13/12/2026) |
 | 15 Despesas | DES | — | **Retirado** da v1 |
 | 16 Visão geral financeira | FIN | 15, 21 | |
 | 17 Início | INI | 15 | |
@@ -42,7 +44,7 @@ Liga cada fase e código dos documentos antigos ao arquivo novo. Os códigos for
 | 04 Agenda | AGP | 14 | |
 | 05 Avisos | AVI | 13, 14 | Lido só ao abrir |
 | 06 Financeiro | FNP | 10, 14 | |
-| 07 Pagamento online | PGO | 11 | Mercado Pago; taxa repassada |
+| 07 Pagamento online | PGO | 11 | Mercado Pago; sem taxa repassada |
 | 08 Início | INP | 14 | |
 
 ## Guia do Site e acesso (S)

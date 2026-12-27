@@ -26,15 +26,6 @@ class TeacherAccessIT extends OrganizationBase {
 
     @AfterEach
     void clean() {
-        adminJdbc().update("delete from teacher_unit");
-        adminJdbc().update("delete from teacher");
-        for (String email : emails) {
-            adminJdbc().update("delete from account_invite where account_id in (select id from account where email = ?) "
-                    + "or sent_by in (select id from account where email = ?)", email, email);
-            adminJdbc().update("delete from account_link_unit where link_id in (select l.id from account_link l join account a on a.id = l.account_id where a.email = ?)", email);
-            adminJdbc().update("delete from account_link where account_id in (select id from account where email = ?)", email);
-            adminJdbc().update("delete from account where email = ?", email);
-        }
         emails.clear();
     }
 
@@ -173,7 +164,10 @@ class TeacherAccessIT extends OrganizationBase {
         assertThat(grant(first, null, c).getStatus()).isEqualTo(409);
         adminJdbc().update("update account_link set status = 'ACTIVE' where account_id = (select id from account where email = ?)", taken);
         assertThat(grant(first, null, c).getStatus()).isEqualTo(409);
-        var other = grant(teacher(t, taken, "ACTIVE", t.unitId()), null, c);
+        // Repetido de antes da V142: o índice único o deixa de fora, e o acesso continua recusado.
+        UUID repeated = teacher(t, taken, "INACTIVE", t.unitId());
+        adminJdbc().update("update teacher set status = 'ACTIVE', legacy_duplicate = true where id = ?", repeated);
+        var other = grant(repeated, null, c);
         assertThat(other.getStatus()).isEqualTo(409);
         assertThat(body(other).get("code").asText()).isEqualTo("ALREADY_LINKED");
 
@@ -199,8 +193,6 @@ class TeacherAccessIT extends OrganizationBase {
         assertThat(r.getStatus()).isEqualTo(409);
         assertThat(body(r).get("code").asText()).isEqualTo("STAFF_LIMIT_REACHED");
         assertThat(pending(t, email)).isZero();
-        adminJdbc().update("delete from account_link where organization_id = ?", t.orgId());
-        adminJdbc().update("delete from account where email like ?", "f%-" + t.orgId() + "@synthetic.example");
     }
 
     @Test

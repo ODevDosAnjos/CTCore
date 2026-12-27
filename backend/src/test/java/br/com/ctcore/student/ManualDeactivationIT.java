@@ -1,0 +1,127 @@
+package br.com.ctcore.student;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.Role;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
+
+/** RF-INA-02, RN-INA-06 (issue 110): inativação pela gestão, de um aluno e em lote. */
+@Import(PortalClock.class)
+class ManualDeactivationIT extends BlockBase {
+    private static final String REASON = "\"reason\":\"TRAVEL\"";
+
+    private String body(String reason, UUID... rows) {
+        return "{\"modalityRowIds\":[" + quoted(rows) + "]," + reason + "}";
+    }
+
+    private static String quoted(UUID... ids) {
+        return List.of(ids).stream().map(id -> "\"" + id + "\"").collect(Collectors.joining(","));
+    }
+
+    private int inactivate(AccountPrincipal who, UUID student, String json) throws Exception {
+        return send(who, "POST", "/students/" + student + "/inactivation", json);
+    }
+
+    private int batch(AccountPrincipal who, UUID... students) throws Exception {
+        return send(who, "POST", "/students/inactivation", "{\"studentIds\":[" + quoted(students) + "]," + REASON + "}");
+    }
+
+    @Test
+    @DisplayName("CA1: inativa só a escolhida, com motivo, ator, data e um e-mail; inativadas as duas, o aluno fica Inativo")
+    void oneThenBoth() throws Exception {
+        Tenant t = connected();
+        UUID s = adult(t, "gestao@aluno.example");
+        UUID first = setup(t, s, 0).row(), second = setup(t, s, 1).row();
+        AccountPrincipal coordinator = coordinator(t);
+
+        assertThat(inactivate(coordinator, s, body(REASON, first))).isEqualTo(200);
+
+        assertThat(situation(first)).isEqualTo("BLOCKED_MANAGEMENT");
+        assertThat(situation(second)).isEqualTo("ACTIVE");
+        assertThat(adminJdbc().queryForObject("select reason_code || ' ' || actor_id from audit_log where action = 'student.modality_inactivated' and entity_id = ?",
+                String.class, s.toString())).isEqualTo("TRAVEL " + coordinator.accountId());
+        assertThat(mails("MODALITY_BLOCKED", "gestao@aluno.example")).isEqualTo(1);
+        JsonNode enrollment = fetch(coordinator, "/students/" + s + "/enrollment");
+        assertThat(enrollment.get("status").asText()).isEqualTo("ACTIVE");
+        JsonNode blocked = null;
+        for (JsonNode m : enrollment.get("modalities")) {
+            if (m.get("id").asText().equals(first.toString())) blocked = m;
+        }
+        assertThat(blocked.get("blockedAt").asText()).startsWith("2026-12-16");
+        assertThat(blocked.get("reactivableOn").asText()).isEqualTo("2026-12-18");
+
+        assertThat(inactivate(coordinator, s, body(REASON, second))).isEqualTo(200);
+        assertThat(fetch(coordinator, "/students/" + s + "/enrollment").get("status").asText()).isEqualTo("INACTIVE");
+    }
+
+    @Test
+    @DisplayName("CA2: pedido inválido, situação errada, perfil e isolamento não mudam nada")
+    void refused() throws Exception {
+        Tenant t = connected(), other = connected();
+        UUID s = adult(t, "recusa@aluno.example");
+        UUID row = setup(t, s, 0).row(), blocked = setup(t, s, 1).row();
+        status(blocked, "BLOCKED_OVERDUE");
+        AccountPrincipal coordinator = coordinator(t);
+
+        assertThat(inactivate(coordinator, s, "{\"modalityRowIds\":[\"" + row + "\"]}")).isEqualTo(400);
+        assertThat(inactivate(coordinator, s, body("\"reason\":\"OTHER\",\"reasonText\":\"ab\"", row))).isEqualTo(400);
+        assertThat(inactivate(coordinator, s, body(REASON))).isEqualTo(400);
+        assertThat(inactivate(coordinator, s, body(REASON, row, blocked))).isEqualTo(409);
+        assertThat(inactivate(coordinator, s, body(REASON, UUID.randomUUID()))).isEqualTo(404);
+        assertThat(inactivate(who(t, Role.TEACHER), s, body(REASON, row))).isEqualTo(403);
+        assertThat(inactivate(manager(t, Role.ADMINISTRATOR, secondUnit(t)), s, body(REASON, row))).isEqualTo(404);
+        assertThat(inactivate(coordinator(other), s, body(REASON, row))).isEqualTo(404);
+
+        assertThat(situation(row)).isEqualTo("ACTIVE");
+        assertThat(auditsOf("student.modality_inactivated", s.toString())).isZero();
+        assertThat(mails("MODALITY_BLOCKED", "recusa@aluno.example")).isZero();
+    }
+
+    @Test
+    @DisplayName("CA7: o lote bloqueia os que têm ativa, conta o sem mudança e respeita as unidades; fora do alcance recusa tudo")
+    void batchAllOrNothing() throws Exception {
+        Tenant t = connected(), other = connected();
+        UUID unitB = secondUnit(t);
+        UUID a = adult(t, "a@aluno.example"), b = adult(t, "b@aluno.example"), none = adult(t, "c@aluno.example");
+        UUID rowA = setup(t, a, 0).row(), elsewhere = setup(t, a, unitB, 1).row(), rowB = setup(t, b, 0).row(), rowNone = setup(t, none, 0).row();
+        status(rowNone, "BLOCKED_OVERDUE");
+        UUID foreign = adult(other, "d@aluno.example");
+        setup(other, foreign, 0);
+        AccountPrincipal admin = manager(t, Role.ADMINISTRATOR, t.unitId());
+
+        assertThat(batch(admin, a, b, foreign)).isEqualTo(404);
+        assertThat(batch(admin, a, a)).isEqualTo(400);
+        assertThat(batch(admin)).isEqualTo(400);
+        assertThat(batch(who(t, Role.TEACHER), a)).isEqualTo(403);
+        assertThat(batch(coordinator(other), a)).isEqualTo(404);
+        assertThat(situation(rowA)).isEqualTo("ACTIVE");
+        assertThat(situation(rowB)).isEqualTo("ACTIVE");
+
+        UUID anonymized = adult(t, "e@aluno.example");
+        setup(t, anonymized, 0);
+        adminJdbc().update("update student set anonymized_at = now() where id = ?", anonymized);
+        var refused = call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/students/inactivation")
+                .contentType("application/json").content("{\"studentIds\":[" + quoted(a, anonymized) + "]," + REASON + "}"), admin).getResponse();
+        assertThat(refused.getStatus()).isEqualTo(400);
+        assertThat(refused.getContentAsString()).contains("studentIds[1]");
+        assertThat(situation(rowA)).isEqualTo("ACTIVE");
+
+        var response = call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/students/inactivation")
+                .contentType("application/json").content("{\"studentIds\":[" + quoted(a, b, none) + "]," + REASON + "}"), admin).getResponse();
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(body(response).get("changed").asInt()).isEqualTo(2);
+        assertThat(body(response).get("unchanged").asInt()).isEqualTo(1);
+        assertThat(situation(rowA)).isEqualTo("BLOCKED_MANAGEMENT");
+        assertThat(situation(rowB)).isEqualTo("BLOCKED_MANAGEMENT");
+        assertThat(situation(elsewhere)).isEqualTo("ACTIVE");
+        assertThat(situation(rowNone)).isEqualTo("BLOCKED_OVERDUE");
+        assertThat(mails("MODALITY_BLOCKED", "a@aluno.example")).isEqualTo(1);
+    }
+}

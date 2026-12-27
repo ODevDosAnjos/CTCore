@@ -7,7 +7,6 @@ import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -20,8 +19,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-AGE-01: GET /agenda com banco real (situação e RN-AGE-08 têm teste unitário em AgendaRulesTest). */
 class AgendaIT extends AgendaBase {
     @Autowired ObjectMapper json;
-
-    static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
 
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/agenda" + query), who).getResponse();
@@ -80,6 +77,8 @@ class AgendaIT extends AgendaBase {
         assertThat(l.get("startsAt").asText()).isEqualTo("18:00");
         assertThat(l.get("substitute").asBoolean()).isFalse();
         assertThat(v.get("lessons").get(2).get("substitute").asBoolean()).isTrue();
+        assertThat(l.get("activeStudents").asInt()).isZero();
+        assertThat(l.get("trialClasses").asInt()).isZero();
         assertThat(v.get("lessons").get(1).get("cancelReason").isNull()).isTrue();
         assertThat(v.get("noClassDays")).hasSize(1);
         assertThat(v.get("noClassDays").get(0).get("reason").asText()).isEqualTo("Feriado");
@@ -93,6 +92,10 @@ class AgendaIT extends AgendaBase {
         assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&modalityId=" + jiu, coord))).containsExactly(first.toString());
         assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&modalityId=" + jiu + "&teacherId=" + ana, coord))).isEmpty();
         assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&modalityId=" + UUID.randomUUID(), coord))).isEmpty();
+        // RNF-51: professor e modalidade em lista (OU); valor desconhecido junto de um conhecido não tira o conhecido
+        assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&modalityId=" + jiu + "," + UUID.randomUUID(), coord))).containsExactly(first.toString());
+        assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&teacherId=" + ana + "," + UUID.randomUUID() + "&modalityId=" + jiu + "," + UUID.randomUUID(), coord))).isEmpty();
+        assertThat(ids(ok(range(TODAY, TODAY.plusDays(10)) + "&teacherId=" + ana + "," + UUID.randomUUID(), coord))).containsExactly(second.toString(), later.toString());
 
         String body = get(range(TODAY, TODAY.plusDays(10)), coord).getContentAsString().toLowerCase();
         assertThat(body).doesNotContain("espera", "waitlist", "presen", "attendance", "frequen");
@@ -185,6 +188,23 @@ class AgendaIT extends AgendaBase {
         }
         assertThat(get(r + "&teacherId=abc", admin).getStatus()).isEqualTo(400);
         assertThat(get("?from=" + TODAY + "&to=" + TODAY.plusDays(30), admin).getStatus()).isEqualTo(200); // 31 dias é o máximo
+    }
+
+    @Test
+    @DisplayName("issue 655 CA6: o filtro de modalidade traz só as modalidades oferecidas pela unidade escolhida")
+    void modalitiesOfTheChosenUnit() throws Exception {
+        var a = tenant();
+        UUID second = UUID.randomUUID();
+        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", second, a.orgId(), "z" + second.toString().substring(0, 12));
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", a.orgId(), second);
+        var b = new Tenant(a.orgId(), second);
+        UUID jiu = modality(a, "Jiu-Jitsu");
+        UUID judo = modality(b, "Judô");
+        var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, Set.of(a.unitId(), second));
+        String r = range(TODAY, TODAY.plusDays(6));
+
+        assertThat(ok(r + "&unitId=" + a.unitId(), admin).get("modalities").findValuesAsText("id")).containsExactly(jiu.toString());
+        assertThat(ok(r + "&unitId=" + second, admin).get("modalities").findValuesAsText("id")).containsExactly(judo.toString());
     }
 
     @Test

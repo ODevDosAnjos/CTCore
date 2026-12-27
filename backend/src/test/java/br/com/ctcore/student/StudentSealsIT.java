@@ -15,7 +15,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,22 +26,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class StudentSealsIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @MockitoSpyBean Clock clock;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from term_acceptance");
-        adminJdbc().update("delete from terms_version");
-        EnrollmentFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private void today(LocalDate d) {
         doReturn(d.atTime(12, 0).toInstant(ZoneOffset.UTC)).when(clock).instant();
@@ -101,6 +84,7 @@ class StudentSealsIT extends OrganizationBase {
     private List<String> names(JsonNode b) {
         List<String> out = new ArrayList<>();
         b.get("items").forEach(i -> out.add(i.get("name").asText()));
+        java.util.Collections.sort(out); // a ordem padrão é a criação (D3); estes testes conferem quem aparece
         return out;
     }
 
@@ -335,8 +319,8 @@ class StudentSealsIT extends OrganizationBase {
     private void benefit(Tenant t, UUID row, String type, long value, String validUntil, String status) {
         UUID account = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Gestora', 'ACTIVE')", account, "sch-" + account + ".example");
-        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, decided_by, granted_by_account_id, "
-                + "valid_until, status, ended_at) select ?, em.organization_id, em.id, em.student_id, em.unit_id, ?, ?, 'Motivo', 'Mestre', ?, "
+        adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, "
+                + "valid_until, status, ended_at) select ?, em.organization_id, em.id, em.student_id, em.unit_id, ?, ?, 'Motivo', ?, "
                 + (validUntil == null ? "null" : "date '" + validUntil + "'") + ", ?, case when ? = 'ENDED' then now() end from enrollment_modality em where em.id = ?",
                 UUID.randomUUID(), type, value, account, status, status, row);
     }

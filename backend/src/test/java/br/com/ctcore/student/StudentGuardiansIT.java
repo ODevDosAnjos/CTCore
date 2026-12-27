@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import static br.com.ctcore.TestText.withoutRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -11,7 +12,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,20 +23,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class StudentGuardiansIT extends OrganizationBase {
     static final String G1_CPF = "52998224725", G2_CPF = "11144477735", G3_CPF = "12345678909";
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private AccountPrincipal real(AccountPrincipal p) {
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", p.accountId(), p.accountId() + "@gestao.example");
@@ -147,7 +133,7 @@ class StudentGuardiansIT extends OrganizationBase {
         String b = create(t, who, second);
         assertThat(count("select count(*) from guardian")).isEqualTo(1);
         assertThat(count("select count(*) from account where lower(email) = 'r1@ficticia.example'")).isEqualTo(1);
-        assertThat(count("select count(*) from email_message where template = 'INVITE'")).isEqualTo(1);
+        assertThat(count("select count(*) from email_message where lower(to_email) = 'r1@ficticia.example' and template = 'INVITE'")).isEqualTo(1);
         assertThat(count("select count(*) from student_guardian where student_id = ?::uuid", b)).isEqualTo(1);
 
         long students = count("select count(*) from student");
@@ -170,16 +156,16 @@ class StudentGuardiansIT extends OrganizationBase {
         AccountPrincipal who = admin(t, t.unitId());
         String id = create(t, who, student(t, "Aluno Adulto", 30));
         ObjectNode g1 = guardian("Resp Um", G1_CPF, "r1@ficticia.example", null);
-        for (String bad : new String[]{null, "ab", "x".repeat(201)}) {
+        for (String bad : new String[]{null, "NOPE", "OTHER"}) {
             ObjectNode body = g1.deepCopy();
             if (bad != null) body.put("reason", bad);
             assertThat(send(HttpMethod.POST, "/" + id + "/guardians", body, who).getStatus()).as(String.valueOf(bad)).isEqualTo(400);
         }
         assertThat(count("select count(*) from student_guardian")).isZero();
-        JsonNode linked = ok(send(HttpMethod.POST, "/" + id + "/guardians", g1.deepCopy().put("reason", "Pedido da família"), who), 200);
+        JsonNode linked = ok(send(HttpMethod.POST, "/" + id + "/guardians", g1.deepCopy().put("reason", "GUARDIAN_ADDED"), who), 200);
         assertThat(linked.get("guardians").get(0).get("financial").asBoolean()).isTrue();
-        ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Dois", G2_CPF, "r2@ficticia.example", null).put("reason", "Segundo"), who), 200);
-        JsonNode third = ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Três", G3_CPF, "r3@ficticia.example", null).put("reason", "Terceiro"), who), 409);
+        ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Dois", G2_CPF, "r2@ficticia.example", null).put("reason", "GUARDIAN_ADDED"), who), 200);
+        JsonNode third = ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Três", G3_CPF, "r3@ficticia.example", null).put("reason", "GUARDIAN_ADDED"), who), 409);
         assertThat(third.get("code").asText()).isEqualTo("GUARDIAN_LIMIT");
 
         String g2 = guardianId(id, "r2@ficticia.example"), g1Id = guardianId(id, "r1@ficticia.example");
@@ -189,19 +175,19 @@ class StudentGuardiansIT extends OrganizationBase {
         assertThat(count("select count(*) from student_guardian where student_id = ?::uuid and financial", id)).isEqualTo(1);
 
         assertThat(send(HttpMethod.POST, "/" + id + "/guardians/" + g2 + "/unlink", reason("x"), who).getStatus()).isEqualTo(400);
-        JsonNode after = ok(send(HttpMethod.POST, "/" + id + "/guardians/" + g2 + "/unlink", reason("Pedido do responsável"), who), 200);
+        JsonNode after = ok(send(HttpMethod.POST, "/" + id + "/guardians/" + g2 + "/unlink", reason("GUARDIAN_REMOVED"), who), 200);
         assertThat(after.get("guardians")).hasSize(1);
         assertThat(after.get("guardians").get(0).get("financial").asBoolean()).isTrue();
-        ok(send(HttpMethod.POST, "/" + id + "/guardians/" + g1Id + "/unlink", reason("Sem responsável"), who), 200);
+        ok(send(HttpMethod.POST, "/" + id + "/guardians/" + g1Id + "/unlink", reason("GUARDIAN_REMOVED"), who), 200);
         assertThat(count("select count(*) from student_guardian")).isZero();
 
         String minor = create(t, who, student(t, "Aluno Menor", 8, guardian("Resp Um", G1_CPF, "r1@ficticia.example", null)));
         String mg = guardianId(minor, "r1@ficticia.example");
-        JsonNode refused = ok(send(HttpMethod.POST, "/" + minor + "/guardians/" + mg + "/unlink", reason("Tentativa"), who), 409);
+        JsonNode refused = ok(send(HttpMethod.POST, "/" + minor + "/guardians/" + mg + "/unlink", reason("GUARDIAN_REMOVED"), who), 409);
         assertThat(refused.get("code").asText()).isEqualTo("MINOR_NEEDS_GUARDIAN");
         assertThat(count("select count(*) from student_guardian where student_id = ?::uuid", minor)).isEqualTo(1);
-        ok(send(HttpMethod.POST, "/" + minor + "/guardians", guardian("Resp Dois", G2_CPF, "r2@ficticia.example", true).put("reason", "Segundo"), who), 200);
-        JsonNode left = ok(send(HttpMethod.POST, "/" + minor + "/guardians/" + guardianId(minor, "r2@ficticia.example") + "/unlink", reason("Troca"), who), 200);
+        ok(send(HttpMethod.POST, "/" + minor + "/guardians", guardian("Resp Dois", G2_CPF, "r2@ficticia.example", true).put("reason", "GUARDIAN_ADDED"), who), 200);
+        JsonNode left = ok(send(HttpMethod.POST, "/" + minor + "/guardians/" + guardianId(minor, "r2@ficticia.example") + "/unlink", reason("GUARDIAN_REMOVED"), who), 200);
         assertThat(left.get("guardians")).hasSize(1);
         assertThat(left.get("guardians").get(0).get("financial").asBoolean()).isTrue();
         assertThat(left.get("guardians").get(0).get("guardianId").asText()).isEqualTo(mg);
@@ -215,15 +201,16 @@ class StudentGuardiansIT extends OrganizationBase {
         String a = create(t, who, student(t, "Filho A", 30));
         String b = create(t, who, student(t, "Filho B", 31).put("cpf", "11144477735"));
         for (String id : new String[]{a, b}) {
-            ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Um", G1_CPF, "r1@ficticia.example", null).put("reason", "Ligar"), who), 200);
+            ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Um", G1_CPF, "r1@ficticia.example", null).put("reason", "GUARDIAN_ADDED"), who), 200);
         }
         String g = guardianId(a, "r1@ficticia.example");
-        ok(send(HttpMethod.POST, "/" + a + "/guardians/" + g + "/unlink", reason("Motivo reservado"), who), 200);
+        ok(send(HttpMethod.POST, "/" + a + "/guardians/" + g + "/unlink", reason("GUARDIAN_REMOVED"), who), 200);
         assertThat(count("select count(*) from account_link l join account x on x.id = l.account_id where x.email = 'r1@ficticia.example' and l.status = 'PENDING'")).isEqualTo(1);
         var mails = adminJdbc().queryForList("select subject || coalesce(body, '') from email_message where template = 'GUARDIAN_UNLINKED' and to_email = 'r1@ficticia.example'", String.class);
         assertThat(mails).hasSize(1);
         assertThat(mails.get(0)).doesNotContain("Filho").doesNotContain("Motivo reservado");
-        ok(send(HttpMethod.POST, "/" + b + "/guardians/" + g + "/unlink", reason("Último aluno"), who), 200);
+        assertThat(adminJdbc().queryForObject("select organization_id from email_message where template = 'GUARDIAN_UNLINKED' and to_email = 'r1@ficticia.example'", java.util.UUID.class)).isEqualTo(t.orgId());
+        ok(send(HttpMethod.POST, "/" + b + "/guardians/" + g + "/unlink", reason("GUARDIAN_REMOVED"), who), 200);
         assertThat(count("select count(*) from account_link l join account x on x.id = l.account_id where x.email = 'r1@ficticia.example' and l.status = 'ENDED'")).isEqualTo(1);
         assertThat(count("select count(*) from account_invite i join account x on x.id = i.account_id where x.email = 'r1@ficticia.example' and i.canceled_at is null and i.used_at is null")).isZero();
     }
@@ -253,9 +240,9 @@ class StudentGuardiansIT extends OrganizationBase {
         UUID other = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", other, t.orgId(), "u" + other.toString().substring(0, 12));
         record Call(HttpMethod m, String path, JsonNode body) {}
-        var calls = java.util.List.of(new Call(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Dois", G2_CPF, "r2@ficticia.example", null).put("reason", "Ligar")),
+        var calls = java.util.List.of(new Call(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Dois", G2_CPF, "r2@ficticia.example", null).put("reason", "GUARDIAN_ADDED")),
                 new Call(HttpMethod.PUT, "/" + id + "/guardians/" + g, json.createObjectNode().put("financial", true)),
-                new Call(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", reason("Desligar")),
+                new Call(HttpMethod.POST, "/" + id + "/guardians/" + g + "/unlink", reason("GUARDIAN_REMOVED")),
                 new Call(HttpMethod.POST, "/" + id + "/guardians/" + g + "/invite", null));
         Tenant outside = tenant();
         for (Call c : calls) {
@@ -276,21 +263,24 @@ class StudentGuardiansIT extends OrganizationBase {
         Tenant t = tenant();
         AccountPrincipal who = coordinator(t);
         String id = create(t, who, student(t, "Filho", 30));
-        ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Um", G1_CPF, "r1@ficticia.example", null).put("reason", "Motivo de ligar"), who), 200);
-        ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Dois", G2_CPF, "r2@ficticia.example", null).put("reason", "Segundo"), who), 200);
+        ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Um", G1_CPF, "r1@ficticia.example", null).put("reason", "GUARDIAN_ADDED"), who), 200);
+        ok(send(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Dois", G2_CPF, "r2@ficticia.example", null).put("reason", "GUARDIAN_ADDED"), who), 200);
         String g2 = guardianId(id, "r2@ficticia.example");
         ok(send(HttpMethod.PUT, "/" + id + "/guardians/" + g2, json.createObjectNode().put("financial", true), who), 200);
         assertThat(send(HttpMethod.POST, "/" + id + "/guardians/" + g2 + "/invite", null, who).getStatus()).isEqualTo(204);
-        ok(send(HttpMethod.POST, "/" + id + "/guardians/" + g2 + "/unlink", reason("Motivo de desligar"), who), 200);
+        ok(send(HttpMethod.POST, "/" + id + "/guardians/" + g2 + "/unlink", reason("GUARDIAN_REMOVED"), who), 200);
         for (String action : new String[]{"student.guardian_linked", "student.guardian_financial_changed", "student.guardian_invite_resent", "student.guardian_unlinked"}) {
             var rows = adminJdbc().queryForList("select entity_id || coalesce(after_data::text, '') || coalesce(reason, '') from audit_log where organization_id = ? and action = ?",
                     String.class, t.orgId(), action);
             assertThat(rows).as(action).isNotEmpty();
-            for (String row : rows) assertThat(row).contains(id).doesNotContain(G1_CPF).doesNotContain(G2_CPF).doesNotContain("ficticia.example").doesNotContain("98765");
+            for (String row : rows) assertThat(row).contains(id);
+            for (String row : rows) assertThat(withoutRandom(row)).doesNotContain(G1_CPF).doesNotContain(G2_CPF).doesNotContain("ficticia.example").doesNotContain("98765");
         }
-        assertThat(adminJdbc().queryForList("select reason from audit_log where action = 'student.guardian_linked' and organization_id = ?", String.class, t.orgId()))
-                .contains("Motivo de ligar");
-        assertThat(adminJdbc().queryForObject("select reason from audit_log where action = 'student.guardian_unlinked' and organization_id = ?", String.class, t.orgId()))
-                .isEqualTo("Motivo de desligar");
+        assertThat(adminJdbc().queryForObject("select after_data->>'channel' from audit_log where action = 'student.guardian_invite_resent' and organization_id = ?", String.class, t.orgId()))
+                .isEqualTo("email");
+        assertThat(adminJdbc().queryForList("select reason_code from audit_log where action = 'student.guardian_linked' and organization_id = ?", String.class, t.orgId()))
+                .contains("GUARDIAN_ADDED");
+        assertThat(adminJdbc().queryForObject("select reason_code from audit_log where action = 'student.guardian_unlinked' and organization_id = ?", String.class, t.orgId()))
+                .isEqualTo("GUARDIAN_REMOVED");
     }
 }

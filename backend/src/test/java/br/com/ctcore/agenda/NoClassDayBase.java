@@ -6,14 +6,11 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -22,16 +19,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 abstract class NoClassDayBase extends AgendaBase {
     @Autowired ObjectMapper json;
 
-    static final LocalDate TODAY = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
     static final String PATH = "/api/v1/no-class-days";
-
-    @AfterEach
-    void cleanAudit() {
-        adminJdbc().execute("alter table audit_log disable trigger user");
-        for (String table : new String[] {"announcement_class", "announcement", "email_message"}) adminJdbc().update("delete from " + table);
-        adminJdbc().update("delete from audit_log where action like 'no_class_day.%' or action like 'announcement.%' or action = 'lesson.generated'");
-        adminJdbc().execute("alter table audit_log enable trigger user");
-    }
 
     /** O comunicado do dia grava a autora (FK para account): o principal sintético ganha a conta. */
     @Override
@@ -50,7 +38,9 @@ abstract class NoClassDayBase extends AgendaBase {
     }
 
     protected AccountPrincipal admin(Tenant t, UUID... units) {
-        return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
+        AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
+        adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Autor Sintético', 'ACTIVE')", p.accountId(), "agenda-" + p.accountId() + "@example.com");
+        return p;
     }
 
     protected Map<String, Object> body(String start, String end, String reason, UUID... units) {
@@ -58,7 +48,12 @@ abstract class NoClassDayBase extends AgendaBase {
         m.put("unitIds", java.util.Arrays.stream(units).map(UUID::toString).toList());
         m.put("startsOn", start);
         m.put("endsOn", end);
-        m.put("reason", reason);
+        if (reason != null && br.com.ctcore.reason.Reasons.Context.NO_CLASS_DAY.codes().contains(reason)) {
+            m.put("reason", reason);
+        } else {
+            m.put("reason", "OTHER");
+            m.put("reasonText", reason);
+        }
         m.put("notice", Map.of("mode", "NONE"));
         return m;
     }

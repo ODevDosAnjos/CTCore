@@ -1,6 +1,9 @@
 package br.com.ctcore.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -12,6 +15,7 @@ import br.com.ctcore.integration.simulated.SimulatedSmsSender;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +45,11 @@ class SimulatedMessagingTest {
 
     @Test
     void infoLogHasTypeAndIdButNotTheText() {
+        // id fixo com "4111" no meio: o resultado não pode depender do UUID sorteado (#413)
+        UUID id = UUID.fromString("5e8886da-89a5-4111-9b7a-7b06b2d6e3bc");
+        Outbox fixed = mock(Outbox.class);
+        when(fixed.add(any(), any(), any(), any()))
+                .thenReturn(new Outbox.Message(id, Outbox.Type.SMS, "+5511999990000", null, "cartao-secreto-XYZ", NOW));
         Logger log = (Logger) LoggerFactory.getLogger(SimulatedSmsSender.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
@@ -48,10 +57,10 @@ class SimulatedMessagingTest {
         Level old = log.getLevel();
         log.setLevel(Level.INFO);
         try {
-            new SimulatedSmsSender(outbox).send("+5511999990000", "cartao 4111 1111 1111 1111");
+            new SimulatedSmsSender(fixed).send("+5511999990000", "cartao-secreto-XYZ");
             assertThat(appender.list).hasSize(1);
             String msg = appender.list.getFirst().getFormattedMessage();
-            assertThat(msg).contains("type=SMS", "id=").doesNotContain("4111").doesNotContain("cartao");
+            assertThat(msg).contains("type=SMS", "id=" + id).doesNotContain("cartao", "secreto", "XYZ");
         } finally {
             log.detachAppender(appender);
             log.setLevel(old);

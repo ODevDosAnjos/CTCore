@@ -6,18 +6,13 @@ import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 
 /** RF-POR-03, RN-POR-01, RN-POR-04, RN-POR-09, RN-INA-08: carteirinha do portal (selo, modalidades, faixa, fuso, acesso), com banco real. */
+@Import(PortalClock.class)
 class PortalCardIT extends PortalTermBase {
-    @AfterEach
-    void cleanCard() {
-        adminJdbc().update("delete from student_graduation");
-        adminJdbc().update("delete from graduation_level");
-    }
-
     private EnrollmentFixtures.Enrolled enroll(Tenant t, UUID student, String status, int kind) {
         var e = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, t.unitId(), status, kind, null);
         UUID by = adminJdbc().queryForList("select id from account where email = 'autor@portal.example'", UUID.class).stream().findFirst().orElseGet(() -> account("autor@portal.example"));
@@ -51,12 +46,13 @@ class PortalCardIT extends PortalTermBase {
         UUID dm = adminJdbc().queryForObject("select modality_id from enrollment_modality where id = ?", UUID.class, judo.row());
         UUID blue = level(t, jm, "Azul");
         adminJdbc().update("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, has_proof, registered_by_account_id) "
-                + "values (?, ?, ?, ?, ?, 2, now()::date, false, false, ?)", UUID.randomUUID(), t.orgId(), s, jm, blue, acc);
+                + "values (?, ?, ?, ?, ?, 2, ?, false, false, ?)", UUID.randomUUID(), t.orgId(), s, jm, blue, PortalClock.today("America/Sao_Paulo"), acc);
 
         JsonNode c = card(t, acc, Role.STUDENT, "");
         assertThat(c.get("status").asText()).isEqualTo("ACTIVE");
         assertThat(c.get("student").get("name").asText()).isEqualTo("Aluno Um");
         assertThat(c.get("organization").get("name").asText()).isNotBlank();
+        assertThat(c.get("organization").has("color")).isFalse();
         assertThat(c.get("modalities")).hasSize(2);
         for (JsonNode m : c.get("modalities")) {
             assertThat(m.get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
@@ -69,6 +65,8 @@ class PortalCardIT extends PortalTermBase {
                 assertThat(m.get("belt").isNull()).isTrue();
             }
         }
+        LocalDate since = adminJdbc().queryForObject("select (min(e.enrolled_at) at time zone u.timezone)::date from enrollment e, unit u where e.student_id = ? and u.id = ? group by u.timezone", LocalDate.class, s, t.unitId());
+        assertThat(LocalDate.parse(c.get("memberSince").asText())).as("CA8: memberSince").isEqualTo(since);
         String all = get(portal(t, acc, Role.STUDENT), "/card").getContentAsString().toLowerCase();
         assertThat(all).doesNotContain("attendance", "frequency", "presen", "progress", "cpf", "phone", "email");
     }
@@ -86,8 +84,10 @@ class PortalCardIT extends PortalTermBase {
         assertThat(c.get("status").asText()).isEqualTo("INACTIVE");
         assertThat(c.get("modalities")).isEmpty();
         assertThat(c.get("timezone").asText()).isEqualTo("Pacific/Kiritimati");
-        LocalDate zoneDate = adminJdbc().queryForObject("select (now() at time zone 'Pacific/Kiritimati')::date", LocalDate.class);
+        LocalDate zoneDate = PortalClock.today("Pacific/Kiritimati");
         assertThat(LocalDate.parse(c.get("today").asText())).isEqualTo(zoneDate);
+        LocalDate since = adminJdbc().queryForObject("select (min(e.enrolled_at) at time zone 'Pacific/Kiritimati')::date from enrollment e where e.student_id = ?", LocalDate.class, s);
+        assertThat(LocalDate.parse(c.get("memberSince").asText())).as("CA8: memberSince no fuso da unidade").isEqualTo(since);
     }
 
     @Test

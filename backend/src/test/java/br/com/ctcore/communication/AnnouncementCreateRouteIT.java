@@ -13,22 +13,17 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RF-COM-02 (#82, R15, CA12, CA27): acesso por perfil e isolamento entre organizações nas quatro rotas novas. */
+/** RF-COM-02 (#82, R15, CA12, CA27): acesso por perfil e isolamento entre organizações nas rotas de envio. */
 class AnnouncementCreateRouteIT extends AnnouncementBase {
     private static Map<String, Object> toUnit(UUID unit) {
         return Map.of("targetKind", "UNIT", "unitId", unit, "type", "GENERAL", "title", "Aviso", "body", "Texto", "channels", List.of());
     }
 
-    private MockHttpServletResponse upload(AccountPrincipal who) throws Exception {
-        return call(MockMvcRequestBuilders.multipart("/api/v1/announcements/image").file(new MockMultipartFile("file", "x.png", "image/png", new byte[] {1})), who).getResponse();
-    }
-
     @Test
-    @DisplayName("CA12: Aluno e Responsável recebem 403 e o anônimo 401 nas quatro rotas, e nada é gravado")
+    @DisplayName("CA12: Aluno e Responsável recebem 403 e o anônimo 401 nas três rotas, e nada é gravado")
     void profiles() throws Exception {
         Tenant t = tenant();
         for (AccountPrincipal who : new AccountPrincipal[] {account(t, Role.STUDENT), account(t, Role.GUARDIAN), null}) {
@@ -37,10 +32,19 @@ class AnnouncementCreateRouteIT extends AnnouncementBase {
             assertThat(send(HttpMethod.GET, "/announcements/targets", who).getStatus()).as(name).isEqualTo(expected);
             assertThat(post("/announcements/preview", toUnit(t.unitId()), who).getStatus()).as(name).isEqualTo(expected);
             assertThat(post("/announcements", toUnit(t.unitId()), who).getStatus()).as(name).isEqualTo(expected);
-            assertThat(upload(who).getStatus()).as(name).isEqualTo(expected);
         }
         assertThat(count("select count(*) from announcement")).isZero();
         assertThat(count("select count(*) from audit_log where organization_id = ? and action like 'announcement.%'", t.orgId())).isZero();
+    }
+
+    @Test
+    @DisplayName("CA3 (issue 911): a rota de imagem não existe mais, para qualquer perfil da gestão")
+    void noImageRoute() throws Exception {
+        Tenant t = tenant();
+        for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR, Role.TEACHER}) {
+            var upload = MockMvcRequestBuilders.multipart("/api/v1/announcements/image").file(new MockMultipartFile("file", "x.png", "image/png", new byte[] {1}));
+            assertThat(call(upload, accountIn(t, role, t.unitId())).getResponse().getStatus()).as(role.name()).isIn(404, 405);
+        }
     }
 
     @Test
@@ -58,7 +62,7 @@ class AnnouncementCreateRouteIT extends AnnouncementBase {
         for (Map<String, Object> d : foreign) {
             assertThat(post("/announcements/preview", d, coordinatorB).getStatus()).as("preview " + d).isEqualTo(404);
             assertThat(post("/announcements", d, coordinatorB).getStatus()).as("create " + d).isEqualTo(404);
-            assertThat(post("/announcements", d, accountIn(b, Role.TEACHER, b.unitId())).getStatus()).as("teacher " + d).isEqualTo(404);
+            assertThat(post("/announcements", d, accountIn(b, Role.TEACHER, b.unitId())).getStatus()).as("teacher " + d).isEqualTo(403);
             assertThat(post("/announcements", d, accountIn(b, Role.ADMINISTRATOR, b.unitId())).getStatus()).as("admin " + d).isEqualTo(404);
         }
         String targets = send(HttpMethod.GET, "/announcements/targets", coordinatorB).getContentAsString();

@@ -25,11 +25,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** RF-COM-02 (#82, R7, CA8): a tarefa envia os agendados vencidos, uma vez cada, e o erro de um não impede o outro. */
 class AnnouncementSendJobIT extends AnnouncementBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired AnnouncementSender sender;
 
     private AnnouncementSendJob job(AnnouncementSender with) {
-        return new AnnouncementSendJob(transactions, jdbc, with, Clock.fixed(Instant.parse("2026-10-05T12:00:00Z"), ZoneOffset.UTC));
+        return new AnnouncementSendJob(transactions, jdbc, organizations, with, Clock.fixed(Instant.parse("2026-10-05T12:00:00Z"), ZoneOffset.UTC));
     }
 
     private UUID scheduled(Tenant t, AccountPrincipal author, UUID klass, String title, String when) {
@@ -45,7 +46,7 @@ class AnnouncementSendJobIT extends AnnouncementBase {
         AccountPrincipal author = account(t, Role.COORDINATOR);
         UUID teacher = teacher(t, null), klass = klass(t, "Turma Tarefa", teacher);
         enrolled(t, klass, teacher, "1990-01-01", "tarefa-1@example.test", "ACTIVE");
-        UUID a = scheduled(t, author, klass, "Vencido A", "2026-10-05T11:00:00Z"), b = scheduled(t, author, klass, "Vencido B", "2026-10-01T12:00:00Z");
+        UUID a = scheduled(t, author, klass, "Vencido A", "2026-10-05T11:00:00Z"), b = scheduled(t, author, klass, "Vencido B", "2026-10-04T13:00:00Z");
         UUID future = scheduled(t, author, klass, "Futuro", "2026-10-05T12:00:01Z");
 
         assertThat(job(sender).runOnce()).isEqualTo(2);
@@ -62,7 +63,7 @@ class AnnouncementSendJobIT extends AnnouncementBase {
         Tenant t = tenant();
         AccountPrincipal author = account(t, Role.COORDINATOR);
         UUID teacher = teacher(t, null), klass = klass(t, "Turma Erro", teacher);
-        UUID bad = scheduled(t, author, klass, "Falha", "2026-10-01T12:00:00Z"), good = scheduled(t, author, klass, "Bom", "2026-10-02T12:00:00Z");
+        UUID bad = scheduled(t, author, klass, "Falha", "2026-10-05T10:00:00Z"), good = scheduled(t, author, klass, "Bom", "2026-10-05T11:00:00Z");
         AnnouncementSender failing = spy(sender);
         doThrow(new IllegalStateException("falha sintética anuncio-erro@example.test")).when(failing).dispatch(any(), eq(bad), any());
         Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
@@ -78,5 +79,20 @@ class AnnouncementSendJobIT extends AnnouncementBase {
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("anuncio-erro") || e.getThrowableProxy() != null);
         assertThat(count("select count(*) from announcement where id = ? and sent_at is not null", good)).isEqualTo(1);
         assertThat(count("select count(*) from announcement where id = ? and sent_at is null", bad)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA5 (RN-COM-06): com até 24 horas de atraso sai; passou disso, não sai e continua Agendado")
+    void staleStaysScheduled() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal author = account(t, Role.COORDINATOR);
+        UUID teacher = teacher(t, null), klass = klass(t, "Turma Atraso", teacher);
+        enrolled(t, klass, teacher, "1990-01-01", "atraso-1@example.test", "ACTIVE");
+        UUID late = scheduled(t, author, klass, "Atrasado", "2026-10-04T12:00:00Z"), stale = scheduled(t, author, klass, "Velho", "2026-10-04T11:59:59Z");
+
+        assertThat(job(sender).runOnce()).isEqualTo(1);
+        assertThat(count("select count(*) from announcement where id = ? and sent_at is not null", late)).isEqualTo(1);
+        assertThat(count("select count(*) from announcement where id = ? and sent_at is null and scheduled_for is not null", stale)).isEqualTo(1);
+        assertThat(count("select count(*) from email_message where organization_id = ?", t.orgId())).isEqualTo(1);
     }
 }

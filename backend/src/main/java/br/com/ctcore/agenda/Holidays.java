@@ -7,8 +7,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /** RN-AGE-09 (D1): feriados nacionais calculados no código, sem tabela nem fornecedor. Estadual e municipal a unidade lança à mão. */
-final class Holidays {
-    record Holiday(String code, LocalDate date) {}
+public final class Holidays {
+    public record Holiday(String code, LocalDate date) {}
 
     private Holidays() {}
 
@@ -38,7 +38,11 @@ final class Holidays {
 
     /** Feriados de {@code from} (inclusive) até 12 meses depois (exclusive), em ordem de data. */
     static List<Holiday> next12Months(LocalDate from) {
-        LocalDate to = from.plusMonths(12);
+        return between(from, from.plusMonths(12));
+    }
+
+    /** Feriados de {@code from} (inclusive) até {@code to} (exclusive), em ordem de data. */
+    public static List<Holiday> between(LocalDate from, LocalDate to) {
         List<Holiday> out = new ArrayList<>();
         for (int y = from.getYear(); y <= to.getYear(); y++) {
             for (Holiday h : of(y)) if (!h.date().isBefore(from) && h.date().isBefore(to)) out.add(h);

@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,12 +20,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-MAT-02 (R1, R2, R5): avisos de faixa etária e capacidade da turma, só leitura, com banco real. */
 class ClassWarningsIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        EnrollmentFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from age_range where name like 'Faixa %'");
-    }
 
     private AccountPrincipal as(Tenant t, Role role, UUID... units) {
         return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));
@@ -49,7 +42,7 @@ class ClassWarningsIT extends OrganizationBase {
     private UUID klass(Tenant t, UUID range, Integer capacity) {
         UUID modality = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 0);
         UUID id = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), modality, EnrollmentFixtures.teacher(adminJdbc(), t.orgId(), null));
-        adminJdbc().update("update training_class set age_range_id = ?, capacity = ? where id = ?", range, capacity, id);
+        adminJdbc().update("update training_class set age_range_id = ?, capacity = coalesce(?, 30) where id = ?", range, capacity, id);
         return id;
     }
 
@@ -93,7 +86,7 @@ class ClassWarningsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA3, CA4: acima da capacidade quando esta matrícula passaria dela; aluno já ativo não conta de novo; sem capacidade não avisa")
+    @DisplayName("CA3, CA4: acima da capacidade quando esta matrícula passaria dela; aluno já ativo não conta de novo; abaixo da capacidade não avisa")
     void capacity() throws Exception {
         var t = tenant();
         var c = as(t, Role.COORDINATOR, t.unitId());
@@ -111,7 +104,7 @@ class ClassWarningsIT extends OrganizationBase {
         UUID free = klass(t, null, null);
         enroll(t, student(t, yearsAgo(30, 5)), free);
         var open = ok(student(t, yearsAgo(30, 5)), free, c);
-        assertThat(open.get("capacity").isNull()).isTrue();
+        assertThat(open.get("capacity").asInt()).isEqualTo(30);
         assertThat(open.get("overCapacity").asBoolean()).isFalse();
     }
 

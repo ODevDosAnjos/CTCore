@@ -40,13 +40,23 @@ public abstract class OrganizationBase extends PostgresIT {
         STORAGE.start();
     }
 
+    /** Um armazenamento só para toda a execução, como o banco: quem precisa dele usa este endereço, sem criar outro contêiner (#763). */
+    public static String storageEndpoint() {
+        return "http://" + STORAGE.getHost() + ":" + STORAGE.getMappedPort(8333);
+    }
+
     @DynamicPropertySource
     static void storage(DynamicPropertyRegistry registry) {
-        registry.add("ctcore.storage.endpoint", () -> "http://" + STORAGE.getHost() + ":" + STORAGE.getMappedPort(8333));
+        registry.add("ctcore.storage.endpoint", OrganizationBase::storageEndpoint);
     }
 
     @Autowired protected MockMvc mvc;
     @Autowired protected Organizations organizations;
+
+    @org.junit.jupiter.api.AfterEach
+    void cleanDatabase() {
+        truncateAll();
+    }
 
     public record Tenant(UUID orgId, UUID unitId) {}
 
@@ -105,6 +115,6 @@ public abstract class OrganizationBase extends PostgresIT {
     }
 
     protected String row(Tenant t) {
-        return adminJdbc().queryForList("select name, color, holder_document, logo_url from organization where id = ?", t.orgId()).toString();
+        return adminJdbc().queryForList("select name, holder_document, holder_name, logo_url from organization where id = ?", t.orgId()).toString();
     }
 }

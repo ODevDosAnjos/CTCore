@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** RF-AGE-05: dias sem aula. A organização é sempre a do vínculo ativo da sessão. */
+/** RF-AGE-05: feriados e recessos. A organização é sempre a do vínculo ativo da sessão. */
 @RestController
 @RequestMapping("/api/v1/no-class-days")
 class NoClassDayController {
@@ -29,16 +29,17 @@ class NoClassDayController {
         this.write = write;
     }
 
-    @GetMapping
-    NoClassDays.View get(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return days.view(who, unitId);
+    /** Issue 909 (R9): painel do recesso. */
+    @GetMapping("/{id}")
+    NoClassDays.Item get(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return days.get(who, id);
     }
 
     @GetMapping("/preview")
     NoClassDays.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) List<UUID> unitIds,
             @RequestParam(required = false) String startsOn, @RequestParam(required = false) String endsOn,
             @RequestParam(required = false) List<UUID> classIds) {
-        return days.preview(who, new NoClassDays.Input(unitIds, startsOn, endsOn, null, null, classIds, null));
+        return days.preview(who, new NoClassDays.Input(unitIds, startsOn, endsOn, null, null, classIds));
     }
 
     @PostMapping
@@ -55,7 +56,7 @@ class NoClassDayController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestParam(defaultValue = "false") boolean notify,
+    void delete(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestParam(defaultValue = "true") boolean notify,
             HttpServletRequest request) {
         write.delete(who, id, notify, request.getRemoteAddr());
     }

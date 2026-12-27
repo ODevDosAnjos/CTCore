@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,12 +20,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-COB-16: conferência pública do recibo, sem sessão, só com os campos permitidos. */
 class PublicReceiptIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.clean(adminJdbc());
-        EnrollmentFixtures.clean(adminJdbc());
-    }
 
     private MockHttpServletResponse open(String code) throws Exception {
         return mvc.perform(MockMvcRequestBuilders.get("/api/v1/public/receipts/" + code).secure(true).with(csrf())).andReturn().getResponse();
@@ -54,7 +47,7 @@ class PublicReceiptIT extends OrganizationBase {
         var response = open(code);
         assertThat(response.getStatus()).isEqualTo(200);
         JsonNode b = json.readTree(response.getContentAsString());
-        assertThat(b.fieldNames()).toIterable().containsExactlyInAnyOrder("unit", "number", "reference", "amountCents", "paidAt", "payerInitials");
+        assertThat(b.fieldNames()).toIterable().containsExactlyInAnyOrder("unit", "number", "suffix", "reference", "amountCents", "paidAt", "payerInitials", "note", "canceled", "canceledAt");
         assertThat(b.get("unit").asText()).isEqualTo("Unit");
         assertThat(b.get("number").asInt()).isEqualTo(7);
         assertThat(b.get("reference").asText()).isEqualTo(modality + " · nov/2026");
@@ -80,11 +73,6 @@ class PublicReceiptIT extends OrganizationBase {
         UUID byGuardian = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 5000, "PAID");
         adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", guardian, byGuardian);
         assertThat(json.readTree(open(paid(t, byGuardian)).getContentAsString()).get("payerInitials").asText()).isEqualTo("C.");
-        adminJdbc().update("delete from receipt");
-        adminJdbc().update("delete from payment");
-        adminJdbc().update("delete from charge");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from account where id = ?", guardian);
     }
 
     @Test
@@ -99,6 +87,6 @@ class PublicReceiptIT extends OrganizationBase {
             assertThat(open(bad).getStatus()).as(bad).isEqualTo(404);
         }
         assertThat(adminJdbc().queryForList("select unnest(proargnames) from pg_proc where proname = 'public_receipt' and pronamespace = current_schema()::regnamespace", String.class))
-                .containsExactly("p_code", "unit_name", "number", "reference", "amount_cents", "paid_at", "payer_initials");
+                .containsExactly("p_code", "unit_name", "number", "suffix", "reference", "amount_cents", "paid_at", "payer_initials", "note", "canceled_at");
     }
 }

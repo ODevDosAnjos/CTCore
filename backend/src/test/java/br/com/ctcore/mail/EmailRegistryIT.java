@@ -45,19 +45,8 @@ class EmailRegistryIT extends PostgresIT {
 
     @AfterEach
     void clean() {
+        truncateAll();
         root.detachAppender(logs);
-        cleanLinked("emlnot-");
-        admin.update("delete from email_message where to_email like '%.example'");
-        admin.update("delete from student where email like '%.example'");
-        admin.update("delete from account_link where account_id in (select id from account where email like '%.example')");
-        admin.update("delete from account where email like '%.example'");
-        admin.execute("alter table audit_log disable trigger user");
-        for (UUID org : orgs) {
-            admin.update("delete from audit_log where organization_id = ?", org);
-            admin.update("delete from unit where organization_id = ?", org);
-            admin.update("delete from organization where id = ?", org);
-        }
-        admin.execute("alter table audit_log enable trigger user");
     }
 
     UUID org() {

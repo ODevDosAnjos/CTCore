@@ -21,7 +21,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,14 +31,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-COB-12, RN-COB-16, RN-MAT-06, RNF-12: pagamento no balcão, recibo, permissão, isolamento, auditoria e corrida. */
 class PaymentIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        BillingFixtures.clean(adminJdbc());
-        cleanLinked("paynot-");
-        adminJdbc().update("delete from student");
-        adminJdbc().update("delete from account where email like 'pay-%@example.com'");
-    }
 
     private AccountPrincipal account(Tenant t, Role role) {
         AccountPrincipal p = who(t, role);

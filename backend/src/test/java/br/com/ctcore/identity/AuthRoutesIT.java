@@ -30,6 +30,11 @@ class AuthRoutesIT extends AuthBase {
         return m.group(1);
     }
 
+    /** O Set-Cookie da sessão; o do XSRF-TOKEN vem na mesma resposta. */
+    static String sessionCookie(MvcResult r) {
+        return r.getResponse().getHeaders("Set-Cookie").stream().filter(c -> c.startsWith("SESSION=")).findFirst().orElseThrow();
+    }
+
     @Test
     @DisplayName("RN-ACE-04: CA2: não existe rota que crie conta; login com e-mail desconhecido não cria conta")
     void noRegistration() throws Exception {
@@ -50,7 +55,7 @@ class AuthRoutesIT extends AuthBase {
         link(stu, org, "STUDENT", "ACTIVE");
 
         MvcResult r = login("mgr@x.com", PASSWORD);
-        String header = r.getResponse().getHeader("Set-Cookie");
+        String header = sessionCookie(r);
         assertThat(header).startsWith("SESSION=").contains("HttpOnly", "Secure", "SameSite=Lax").doesNotContain("Max-Age", "Expires");
         assertThat(body(r).path("activeLinkId").asText()).isEqualTo(mgrLink.toString());
         Cookie cookie = r.getResponse().getCookie("SESSION");
@@ -81,7 +86,7 @@ class AuthRoutesIT extends AuthBase {
         Cookie out = sessionOf("mgr@x.com");
         MvcResult logout = post("/api/v1/auth/logout", null, out).andReturn();
         assertThat(logout.getResponse().getStatus()).isEqualTo(204);
-        assertThat(logout.getResponse().getHeader("Set-Cookie")).contains("SESSION=", "Max-Age=0");
+        assertThat(sessionCookie(logout)).contains("SESSION=", "Max-Age=0");
         assertThat(get("/api/v1/auth/session", out).andReturn().getResponse().getStatus()).isEqualTo(401);
         assertThat(count("select count(*) from audit_log where action like 'session%' or action like 'login%' or action like 'logout%'")).isZero();
     }
@@ -147,6 +152,33 @@ class AuthRoutesIT extends AuthBase {
     }
 
     @Test
+    @DisplayName("CA16: sessão traz unidades e último acesso por vínculo; escolher grava só o vínculo escolhido, da própria conta")
+    void linkUnitNamesAndLastAccess() throws Exception {
+        UUID orgA = org("Academia Alfa"), orgB = org("Academia Beta");
+        UUID multi = account("multi@x.com"), other = account("other@x.com");
+        UUID linkA = link(multi, orgA, "ADMINISTRATOR", "ACTIVE");
+        UUID linkB = link(multi, orgB, "STUDENT", "ACTIVE");
+        UUID otherLink = link(other, orgB, "STUDENT", "ACTIVE");
+        UUID unitA = UUID.randomUUID();
+        admin.update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Centro', ?)", unitA, orgA, "u-" + unitA);
+        admin.update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", linkA, orgA, unitA);
+        Cookie cookie = login("multi@x.com", PASSWORD).getResponse().getCookie("SESSION");
+
+        var links = body(get("/api/v1/auth/session", cookie).andReturn()).path("links");
+        for (var l : links) {
+            boolean a = l.path("id").asText().equals(linkA.toString());
+            assertThat(l.path("unitNames").toString()).isEqualTo(a ? "[\"Centro\"]" : "[]");
+            assertThat(l.path("lastAccessAt").isNull()).isTrue();
+        }
+        put("/api/v1/auth/session/link", Map.of("linkId", linkB), cookie).andReturn();
+        put("/api/v1/auth/session/link", Map.of("linkId", otherLink), cookie).andReturn();
+        for (var l : body(get("/api/v1/auth/session", cookie).andReturn()).path("links")) {
+            assertThat(l.path("lastAccessAt").isNull()).isEqualTo(!l.path("id").asText().equals(linkB.toString()));
+        }
+        assertThat(count("select count(*) from account_link where last_access_at is not null")).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("RN-ACE-11, RN-ACE-12: CA10, CA11: senha errada, e-mail inexistente, convite não aceito e conta desativada dão resposta idêntica")
     void identicalLoginFailures() throws Exception {
         UUID org = org();
@@ -162,6 +194,35 @@ class AuthRoutesIT extends AuthBase {
         assertThat(shape(login("invited@x.com", PASSWORD))).isEqualTo(wrong);
         assertThat(shape(login("off@x.com", PASSWORD))).isEqualTo(wrong);
         assertThat(count("select count(*) from account_session")).isZero();
+    }
+
+    @Test
+    @DisplayName("RN-ACE-10, #445: CA1-CA3: o 429 do login traz retryAt (fim da trava), igual para e-mail existente ou não, e também na trava de IP")
+    void lockoutReleaseTime() throws Exception {
+        link(account("ana@x.com"), org(), "ADMINISTRATOR", "ACTIVE");
+        for (String email : new String[]{"ana@x.com", "ghost@x.com"}) {
+            for (int i = 0; i < 5; i++) {
+                login(email, "Errada123");
+            }
+        }
+        clock.now = clock.now.plusSeconds(60);
+        String expected = clock.now.minusSeconds(60).plus(Duration.ofMinutes(15)).toString();
+        String known = shape(login("ana@x.com", PASSWORD));
+        assertThat(known).startsWith("429|TOO_MANY_REQUESTS");
+        assertThat(body(login("ana@x.com", PASSWORD)).path("fields").get(0).toString())
+                .isEqualTo("{\"field\":\"retryAt\",\"message\":\"" + expected + "\"}");
+        assertThat(shape(login("ghost@x.com", PASSWORD))).isEqualTo(known);
+
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        java.time.Instant firstFailure = clock.now;
+        for (int i = 0; i < 20; i++) {
+            login("ip" + i + "@x.com", "Errada123");
+            clock.now = clock.now.plusSeconds(10);
+        }
+        java.time.Instant retry = java.time.Instant.parse(
+                body(login("another@x.com", "Errada123")).path("fields").get(0).path("message").asText());
+        assertThat(retry).isAfter(clock.now).isBeforeOrEqualTo(clock.now.plus(Duration.ofMinutes(15)))
+                .isEqualTo(firstFailure.plus(Duration.ofMinutes(15)));
     }
 
     @Test
@@ -202,7 +263,7 @@ class AuthRoutesIT extends AuthBase {
     void changePassword() throws Exception {
         UUID org = org();
         UUID ana = account("ana@x.com");
-        link(ana, org, "ADMINISTRATOR", "ACTIVE");
+        link(ana, org, "STUDENT", "ACTIVE");
         Cookie a = sessionOf("ana@x.com"), b = sessionOf("ana@x.com");
 
         assertThat(shape(post("/api/v1/auth/password", Map.of("currentPassword", "Errada123", "newPassword", "Novasenha1"), a).andReturn()))
@@ -342,6 +403,21 @@ class AuthRoutesIT extends AuthBase {
         assertThat(again).isNotEqualTo(issued.code());
         assertThat(shape(get("/api/v1/auth/invitations/" + issued.code(), null).andReturn())).startsWith("410|INVITE_INVALID").contains("CANCELED");
         assertThat(get("/api/v1/auth/invitations/" + again, null).andReturn().getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RN-ACE-14, RN-CAD-03 (issue 1175): CA7: conta ativa sem senha recebe o link de senha, não o convite de outra academia, e entra com a senha nova")
+    void activeWithoutPasswordGetsTheResetLink() throws Exception {
+        UUID org = org();
+        invites.invite(new Inviter(account("coord@x.com"), Role.COORDINATOR, Set.of()), org, "nova@x.com", "Nova", Role.ADMINISTRATOR, Set.of(), null);
+        admin.update("update account set status = 'ACTIVE' where email = 'nova@x.com'"); // como a V135 deixa quem pagou o cadastro e não conseguia entrar
+        outbox.clear();
+        post("/api/v1/auth/password-reset", Map.of("email", "nova@x.com", "challengeToken", "t"), null);
+        assertThat(outbox.list()).hasSize(1);
+        assertThat(outbox.list().get(0).content()).contains("/redefinir-senha/").doesNotContain("/convite/");
+        String code = codeIn("redefinir-senha");
+        assertThat(post("/api/v1/auth/password-reset/" + code, Map.of("password", "Novasenha1"), null).andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(login("nova@x.com", "Novasenha1").getResponse().getStatus()).isEqualTo(200);
     }
 
     @Test

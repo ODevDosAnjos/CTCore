@@ -10,7 +10,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,22 +18,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** RN-RSP-07: aviso dos 18 anos do aluno cadastrado menor, com relógio fixo e banco real. */
 class MajorityNoticeJobIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired br.com.ctcore.notification.Notifications notifications;
     @Autowired EmailService emails;
     @Autowired ScopedAudit audit;
 
     final Clock clock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
-
-    @AfterEach
-    void clean() {
-        cleanLinked("majnot-");
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private UUID student(Tenant t, String name, String birth, String createdAt) {
         UUID id = UUID.randomUUID();
@@ -64,12 +54,13 @@ class MajorityNoticeJobIT extends OrganizationBase {
         guardian(t, late, "g3@majority.example", true, false);
         guardian(t, adultAtSignup, "g4@majority.example", true, false);
         guardian(t, tomorrow, "g5@majority.example", true, false);
-        var job = new MajorityNoticeJob(transactions, jdbc, emails, audit, clock, notifications);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications);
 
         assertThat(job.runOnce()).isEqualTo(2);
         assertThat(adminJdbc().queryForList("select id from student where majority_notice_at is not null", UUID.class)).containsExactlyInAnyOrder(due, late);
         assertThat(adminJdbc().queryForList("select to_email from email_message where template = 'STUDENT_MAJORITY' and to_email like '%majority.example'", String.class))
                 .containsExactlyInAnyOrder("g1@majority.example", "g3@majority.example");
+        assertThat(adminJdbc().queryForList("select organization_id from email_message where template = 'STUDENT_MAJORITY' and to_email like '%majority.example'", UUID.class)).containsOnly(t.orgId());
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'student.majority_notice' and actor_type = 'SYSTEM'",
                 Long.class, t.orgId())).isEqualTo(2);
         assertThat(adminJdbc().queryForList("select financial from student_guardian where student_id = ? order by financial desc", Boolean.class, due)).containsExactly(true, false);
@@ -84,7 +75,7 @@ class MajorityNoticeJobIT extends OrganizationBase {
         Tenant t = tenant();
         var admin = linked(t.orgId(), br.com.ctcore.identity.Role.ADMINISTRATOR, "majnot-", t.unitId());
         UUID due = student(t, "Aluno Dezoito", "2008-06-15", "2026-01-01T00:00:00Z");
-        var job = new MajorityNoticeJob(transactions, jdbc, emails, audit, clock, notifications);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications);
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(job.runOnce()).isZero();
         var rows = adminJdbc().queryForList("select type, ref_type, ref_id, params::text as params from notification where link_id = ?", admin.activeLinkId());

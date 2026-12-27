@@ -10,7 +10,7 @@ export interface InfoPersonal {
   photoUrl: string | null;
   phone: string | null;
   email: string | null;
-  address: { postalCode: string; street: string; number: string; complement: string | null; district: string; city: string; state: string };
+  address: { postalCode: string | null; street: string | null; number: string | null; complement: string | null; district: string | null; city: string | null; state: string | null };
   emergency: { name: string | null; relationship: string | null; phone: string | null };
   canEdit: boolean;
   editableFields: string[];
@@ -19,12 +19,12 @@ export interface InfoUnit {
   id: string;
   name: string;
   phone: string | null;
-  whatsapp: string | null;
   email: string | null;
 }
 export interface InfoClass {
   clazz: { id: string; name: string };
-  teacherName: string;
+  // Nulo: o titular está inativo (RN-PRO-05).
+  teacherName: string | null;
   schedule: { weekday: number; startsAt: string; endsAt: string }[];
 }
 export interface InfoLevel {

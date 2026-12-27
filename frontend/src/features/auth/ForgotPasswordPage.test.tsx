@@ -11,7 +11,7 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 import { SessionProvider } from "./SessionProvider";
 
 const URL_RESET = "/api/v1/auth/password-reset";
-const MSG = "Se esse e-mail tiver uma conta, você vai receber um link em instantes.";
+const MSG = "Se houver conta com este e-mail, o link chega em alguns minutos. Confira o spam.";
 
 function Where() {
   const l = useLocation();
@@ -31,17 +31,17 @@ function open(path = "/esqueci-senha") {
   );
 }
 
-const send = () => screen.getByRole("button", { name: "Enviar link" });
+const send = () => screen.getByRole("button", { name: "Enviar Link" });
 
 describe("ForgotPasswordPage", () => {
-  it("CA1: mostra E-mail, Enviar link e o link Entrar; o login leva até aqui", async () => {
+  it("CA1: mostra E-mail, Enviar link e o link Voltar para o login; o login leva até aqui", async () => {
     const user = userEvent.setup();
     open("/entrar");
-    await user.click(await screen.findByRole("link", { name: "Esqueci minha senha" }));
-    expect(await screen.findByRole("heading", { name: "Recuperar senha" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("link", { name: "Esqueci Minha Senha" }));
+    expect(await screen.findByRole("heading", { name: "Esqueci Minha Senha" })).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toHaveAttribute("autocomplete", "username");
     expect(send()).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/entrar");
+    expect(screen.getByRole("link", { name: "Voltar para o Login" })).toHaveAttribute("href", "/entrar");
   });
 
   it("CA2: e-mail vazio avisa junto ao campo, devolve o foco e não chama a API", async () => {
@@ -49,20 +49,20 @@ describe("ForgotPasswordPage", () => {
     const calls = vi.fn();
     server.use(http.post(URL_RESET, () => (calls(), HttpResponse.json({ message: MSG }))));
     open();
-    await user.click(await screen.findByRole("button", { name: "Enviar link" }));
+    await user.click(await screen.findByRole("button", { name: "Enviar Link" }));
     expect(screen.getByText("Informe o seu e-mail.")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toHaveFocus();
     expect(calls).not.toHaveBeenCalled();
   });
 
-  it.each(["com@exemplo.com", "sem@exemplo.com", "desativada@exemplo.com"])("CA3: %s recebe a mesma mensagem, sem formulário", async (email) => {
+  it.each(["com@exemplo.com", "sem@exemplo.com", "desativada@exemplo.com"])("CA3: %s recebe a mesma mensagem e o formulário continua", async (email) => {
     const user = userEvent.setup();
     open();
     await user.type(await screen.findByLabelText("E-mail"), email);
     await user.click(send());
     expect(await screen.findByRole("status")).toHaveTextContent(MSG);
-    expect(screen.queryByLabelText("E-mail")).toBeNull();
-    expect(screen.getByRole("link", { name: "Entrar" })).toBeInTheDocument();
+    expect(screen.getByLabelText("E-mail")).toHaveValue(email);
+    expect(screen.getByRole("link", { name: "Voltar para o Login" })).toBeInTheDocument();
   });
 
   it("CA16: 429 avisa a espera e mantém o formulário", async () => {
@@ -89,11 +89,11 @@ describe("ForgotPasswordPage", () => {
     open();
     await user.type(await screen.findByLabelText("E-mail"), "a@exemplo.com");
     await user.click(send());
-    const botao = await screen.findByRole("button", { name: "Enviando..." });
-    expect(botao).toBeDisabled();
+    const botao = await screen.findByRole("button", { name: /Enviando…/i });
+    expect(botao).toHaveAttribute("aria-busy", "true");
     await user.click(botao);
     release();
-    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
     server.resetHandlers();
     await user.click(retry);
     expect(await screen.findByRole("status")).toHaveTextContent(MSG);

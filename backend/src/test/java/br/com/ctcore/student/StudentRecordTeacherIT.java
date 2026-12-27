@@ -15,7 +15,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,22 +27,11 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  */
 class StudentRecordTeacherIT extends OrganizationBase {
     /** Campos de RecordView que o Professor pode receber; campo novo só entra aqui depois de decidido (R17). */
-    private static final Set<String> TEACHER_FIELDS = Set.of("id", "name", "photoUrl", "age", "minor", "registeredUnit", "ageRange", "contact", "emergency", "guardians");
+    private static final Set<String> TEACHER_FIELDS = Set.of("id", "name", "photoUrl", "age", "minor", "registeredUnit", "ageRange", "contact", "emergency", "guardians", "anonymizedAt");
     /** Campos que são só da gestão. */
-    private static final Set<String> MANAGEMENT_ONLY = Set.of("birthDate", "seals", "cpf", "address");
+    private static final Set<String> MANAGEMENT_ONLY = Set.of("birthDate", "seals", "cpf", "address", "lastChange", "portalAccess", "pendingGuardian");
 
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void clean() {
-        EnrollmentFixtures.clean(adminJdbc());
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     private AccountPrincipal teacher(Tenant t, UUID... units) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.TEACHER, Set.of(units));
@@ -54,7 +42,7 @@ class StudentRecordTeacherIT extends OrganizationBase {
     private UUID unit(Tenant t) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, due_days) values (?, ?, '{5,10}') on conflict do nothing", t.orgId(), id);
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
         return id;
     }
 

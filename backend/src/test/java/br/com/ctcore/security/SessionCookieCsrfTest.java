@@ -36,9 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
         "ctcore.scheduler.enabled=false",
         "spring.autoconfigure.exclude="
                 + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration"})
+                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration"})
 @AutoConfigureMockMvc
 @Import(SessionCookieCsrfTest.Probe.class)
 class SessionCookieCsrfTest {
@@ -58,6 +56,9 @@ class SessionCookieCsrfTest {
             return "ok";
         }
 
+        @PostMapping("/probe-session/upload")
+        void upload(@org.springframework.web.bind.annotation.RequestParam org.springframework.web.multipart.MultipartFile file) {}
+
         @PostMapping("/probe-session/write")
         void write() {
             writes.incrementAndGet();
@@ -70,7 +71,7 @@ class SessionCookieCsrfTest {
         @Bean
         @Order(0)
         SecurityFilterChain open(HttpSecurity http) throws Exception {
-            return http.securityMatcher("/probe-session/login")
+            return http.securityMatcher("/probe-session/login", "/probe-session/upload")
                     .authorizeHttpRequests(a -> a.anyRequest().permitAll())
                     .csrf(AbstractHttpConfigurer::disable)
                     .build();
@@ -123,6 +124,19 @@ class SessionCookieCsrfTest {
 
     @Test
     @WithMockUser
+    @DisplayName("#1198 CA1: leituras de quem está autenticado não trocam o token; a gravação com o valor do começo passa, e a gravação também não troca")
+    void readsKeepToken() throws Exception {
+        Cookie xsrf = mvc.perform(get("/probe-session/read").secure(true)).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        for (int i = 0; i < 3; i++) {
+            assertThat(mvc.perform(get("/probe-session/read").secure(true).cookie(xsrf)).andExpect(status().isOk())
+                    .andReturn().getResponse().getCookie("XSRF-TOKEN")).isNull();
+        }
+        assertThat(mvc.perform(post("/probe-session/write").secure(true).cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue()))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("XSRF-TOKEN")).isNull();
+    }
+
+    @Test
+    @WithMockUser
     @DisplayName("CA14 / RNF-07: POST sem token CSRF é recusado com 403 e nada é alterado (o aceite com token está em spaCsrfFlow)")
     void csrfRequired() throws Exception {
         // Sem o csrf() do spring-security-test: ele troca o repositório do filtro compartilhado e o cookie some.
@@ -132,5 +146,23 @@ class SessionCookieCsrfTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
                 .andExpect(jsonPath("$.changed").value(false));
         assertThat(writes.get()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("#1196 CA15: no servidor real, nome de arquivo com byte nulo é entrada inválida (400 em file), não erro 500")
+    void nullByteInFileName() {
+        assertThat(upload("foto.png").getStatusCode().value()).isEqualTo(200);
+        ResponseEntity<String> res = upload("foto\0.png");
+        assertThat(res.getStatusCode().value()).isEqualTo(400);
+        assertThat(res.getBody()).contains("\"VALIDATION_ERROR\"", "\"file\"");
+    }
+
+    private ResponseEntity<String> upload(String name) {
+        HttpHeaders h = new HttpHeaders();
+        h.add("X-Forwarded-Proto", "https");
+        h.add(HttpHeaders.CONTENT_TYPE, "multipart/form-data; boundary=limite");
+        byte[] body = ("--limite\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + name + "\"\r\nContent-Type: image/png\r\n\r\nx\r\n--limite--\r\n")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return rest.exchange("/probe-session/upload", HttpMethod.POST, new HttpEntity<>(body, h), String.class);
     }
 }

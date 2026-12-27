@@ -30,7 +30,7 @@ class AgendaController {
     @GetMapping
     Agenda.View get(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String from,
             @RequestParam(required = false) String to, @RequestParam(required = false) UUID unitId,
-            @RequestParam(required = false) UUID teacherId, @RequestParam(required = false) UUID modalityId) {
+            @RequestParam(required = false) java.util.List<UUID> teacherId, @RequestParam(required = false) java.util.List<UUID> modalityId) {
         return agenda.view(who, new Agenda.Filter(from, to, unitId, teacherId, modalityId));
     }
 
@@ -57,5 +57,11 @@ class AgendaController {
     Agenda.LessonDetail cancel(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody LessonWrite.CancelInput body,
             HttpServletRequest request) {
         return write.cancel(who, id, body, request.getRemoteAddr());
+    }
+
+    /** RN-AGE-09 (issue 657): "Dar aula mesmo assim" na aula cancelada pelo feriado. */
+    @PostMapping("/lessons/{id}/teach-anyway")
+    Agenda.LessonDetail teachAnyway(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
+        return write.teachAnyway(who, id, request.getRemoteAddr());
     }
 }

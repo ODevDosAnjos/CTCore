@@ -14,7 +14,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,12 +25,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-POR-05 (RN-COB-13): pagar várias cobranças da mesma unidade com um só comprovante, tudo ou nada, com banco e armazenamento reais. */
 class PortalMultiProofIT extends PortalRequestBaseAccess {
     @Autowired ObjectMapper mapper;
-
-    @AfterEach
-    void cleanProofs() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from notification");
-    }
 
     private static byte[] png(int size) {
         byte[] b = new byte[size];

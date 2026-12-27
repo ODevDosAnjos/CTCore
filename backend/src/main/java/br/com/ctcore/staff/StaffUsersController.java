@@ -32,7 +32,7 @@ class StaffUsersController {
     }
 
     @GetMapping
-    List<StaffUsers.Row> list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String status) {
+    List<StaffUsers.Row> list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) List<String> status) {
         return users.list(who, status);
     }
 

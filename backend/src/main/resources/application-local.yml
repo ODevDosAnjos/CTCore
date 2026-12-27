@@ -1,5 +1,9 @@
 # Só desenvolvimento local: desliga o redirecionamento para HTTPS (D6).
 ctcore:
+  integrations:
+    email:
+      # #1201: caixa de e-mail falsa do infra/docker-compose.yml (Mailpit). Só vale neste perfil e só na própria máquina; vazia: só a memória.
+      base-url: ${MAILBOX_URL:http://localhost:${MAILPIT_WEB_PORT:8025}}
   security:
     require-https: false
     # Só desenvolvimento: chave fixa (não é segredo). Outros ambientes definem TWO_FACTOR_ENCRYPTION_KEY.

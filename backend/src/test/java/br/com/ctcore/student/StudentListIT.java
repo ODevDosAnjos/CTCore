@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,21 +31,8 @@ class StudentListIT extends OrganizationBase {
     @Autowired FileStorage storage;
     private long cpfSeq;
 
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
-
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
-        return call(MockMvcRequestBuilders.get("/api/v1/students" + query), who).getResponse();
+        return call(MockMvcRequestBuilders.get("/api/v1/students" + (query.contains("sort=") ? query : query + (query.isEmpty() ? "?" : "&") + "sort=name")), who).getResponse();
     }
 
     private JsonNode body(MockHttpServletResponse r) throws Exception {
@@ -168,6 +154,32 @@ class StudentListIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RNF-51 (R3, R4, R5): várias faixas e unidades (OU), período por cadastro, mais de 50 valores 400, ordem padrão pela criação")
+    void multiFilters() throws Exception {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID other = unit(t, "Zona Sul");
+        student(t, t.unitId(), "João Silva", today().minusYears(30));
+        student(t, other, "Joana Souza", today().minusYears(10));
+        student(t, other, "Pedro", today().minusYears(15));
+        String both = range(t, "Infantil") + "," + range(t, "Adulto");
+        assertThat(names(body(get("?ageRangeId=" + both, c)))).containsExactly("Joana Souza", "João Silva");
+        assertThat(names(body(get("?ageRangeId=" + both + "&unitId=" + other, c)))).containsExactly("Joana Souza");
+        assertThat(names(body(get("?unitId=" + other + "," + t.unitId(), c)))).hasSize(3);
+        // D3: sem ordem, o último cadastrado vem primeiro
+        assertThat(names(body(call(MockMvcRequestBuilders.get("/api/v1/students"), c).getResponse()))).containsExactly("Pedro", "Joana Souza", "João Silva");
+        // R4: período pelo cadastro, no fuso da unidade
+        String d = today().toString();
+        assertThat(names(body(get("?from=" + d + "&to=" + d, c)))).hasSize(3);
+        assertThat(names(body(get("?from=" + today().plusDays(1), c)))).isEmpty();
+        for (String bad : new String[] {"?from=2026-10-10&to=2026-10-01", "?from=2025-01-01&to=2026-12-31", "?from=x"}) assertThat(get(bad, c).getStatus()).as(bad).isEqualTo(400);
+        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
+        assertThat(get("?unitId=" + many, c).getStatus()).isEqualTo(400);
+        // outra organização: 404, nunca dado de fora
+        assertThat(get("?unitId=" + tenant().unitId() + "," + other, c).getStatus()).isEqualTo(404);
+    }
+
+    @Test
     @DisplayName("D6: faixas sobrepostas valem pela de maior idade mínima; sem faixa que cubra, ageRange nulo")
     void overlappingRanges() throws Exception {
         Tenant t = tenant();
@@ -217,6 +229,58 @@ class StudentListIT extends OrganizationBase {
             assertThat(raw).doesNotContain(secret);
         }
         for (String key : new String[] {"cpf", "email", "phone", "street", "emergencyName"}) assertThat(raw).doesNotContain("\"" + key + "\"");
+    }
+
+    private UUID contact(Tenant t, UUID unit, String name, String cpf, String email, String phone) {
+        UUID id = student(t, unit, name, today().minusYears(30));
+        adminJdbc().update("update student set cpf = ?, email = ?, phone = ? where id = ?", cpf, email, phone, id);
+        return id;
+    }
+
+    /** Valor codificado, para o "+" e o espaço chegarem como foram digitados. */
+    private MockHttpServletResponse search(String q, AccountPrincipal who) throws Exception {
+        return call(MockMvcRequestBuilders.get("/api/v1/students").param("q", q).param("sort", "name"), who).getResponse();
+    }
+
+    @Test
+    @DisplayName("#1180 CA5, CA6, CA8 (RF-ALU-01): a busca acha por CPF, e-mail e telefone, com ou sem pontuação, sem devolver esses dados")
+    void searchByContact() throws Exception {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        contact(t, t.unitId(), "Ana", "52998224725", "Ana1@exemplo.test", "21987654321");
+        contact(t, t.unitId(), "Bruno", "11144477735", "bruno@exemplo.test", "11912340000");
+        contact(t, t.unitId(), "Turma 2", null, null, null);
+        for (String q : new String[] {"529.982.247-25", "52998224725", "529.982", " 529 ", "ANA1@exemplo", "(21) 98765-4321", "21987654321", "98765", "+55 21 98765-4321"}) {
+            var r = search(q, c);
+            assertThat(names(body(r))).as(q).containsExactly("Ana");
+            assertThat(r.getContentAsString()).as(q).doesNotContain("52998224725", "exemplo.test", "21987654321");
+        }
+        assertThat(names(body(search("982.247", c)))).as("CPF é pelo início").isEmpty();
+        assertThat(names(body(search("ana1@exemplo", c)))).as("o 1 do e-mail não procura telefone").containsExactly("Ana");
+        assertThat(names(body(search("turma 2", c)))).containsExactly("Turma 2");
+        assertThat(names(body(search("2", c)))).as("menos de 3 dígitos: só nome e e-mail").containsExactly("Turma 2");
+        assertThat(names(body(search("%99", c)))).as("curinga é texto").isEmpty();
+        assertThat(body(search("52998224725", c)).get("counts")).isEqualTo(body(get("", c)).get("counts"));
+    }
+
+    @Test
+    @DisplayName("#1180 CA7 (RN-ALU-07): CPF, e-mail e telefone não acham aluno fora do alcance nem de outra organização; demais perfis 403")
+    void searchByContactKeepsReach() throws Exception {
+        Tenant t = tenant(), other = tenant();
+        UUID second = unit(t, "Zona Sul");
+        contact(t, second, "Alheia", "52998224725", "alheia@exemplo.test", "21987654321");
+        contact(other, other.unitId(), "De Fora", "11144477735", "fora@exemplo.test", "11912340000");
+        var admin = who(t, Role.ADMINISTRATOR);
+        String unknown = search("39053344705", admin).getContentAsString();
+        for (String q : new String[] {"52998224725", "alheia@exemplo.test", "21987654321", "alheia"}) {
+            assertThat(search(q, admin).getContentAsString()).as(q).isEqualTo(unknown);
+            assertThat(names(body(search(q, who(t, Role.COORDINATOR))))).as(q).containsExactly("Alheia");
+            for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) assertThat(search(q, who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
+        }
+        for (String q : new String[] {"11144477735", "fora@exemplo.test", "11912340000"}) {
+            assertThat(body(search(q, who(t, Role.COORDINATOR))).get("total").asLong()).as(q).isZero();
+        }
+        assertThat(body(search("39053344705", admin)).get("total").asLong()).isZero();
     }
 
     @Test

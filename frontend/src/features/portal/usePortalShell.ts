@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { createContext, useContext, useEffect } from "react";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 // Espelha PortalShell do OpenAPI (docs/openapi.yaml).
 export interface PortalShellData {
-  organization: { name: string; color: string | null; logoUrl: string | null };
+  organization: { name: string; logoUrl: string | null };
   reduced: boolean;
   unreadAnnouncements: number;
+  /** Unidade do rodapé e do contato (reduzido: a de cadastro); nulo sem aluno matriculado. Opcional só para os testes que montam a moldura sem ela. */
+  unit?: { name: string; address: string | null; phone: string | null; email?: string | null } | null;
+  /** Unidades da pessoa para a barra (issue 954): dos alunos ligados ou, no Professor, onde dá aula. Opcional só para os testes que montam a moldura sem elas. */
+  units?: { id: string; name: string; coverUrl: string | null }[];
 }
 
 /** D5: a moldura é lida na abertura e a cada 60 s (mesmo ritmo do sino da gestão). */
@@ -16,41 +20,31 @@ const REFRESH = "portal-shell-refresh";
 /** Quem grava leitura de aviso pede a releitura do sino sem esperar os 60 s. */
 export const refreshPortalShell = () => window.dispatchEvent(new Event(REFRESH));
 
-type Loaded = { tick: number; data?: PortalShellData; forbidden?: boolean; failed?: boolean };
-
-// Marca, contador do sino e portal reduzido (RF-POR-01, RN-POR-08). Falha numa releitura mantém o último valor; a primeira leitura mostra o erro.
-export function usePortalShell() {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-  const [last, setLast] = useState<PortalShellData>();
-
+/** `unitId`: a unidade escolhida na barra; o servidor a usa no rodapé e ignora a que não é da pessoa. */
+export function useLoadPortalShell(unitId?: string) {
+  const q = useApiQuery<PortalShellData>(unitId ? `/portal/shell?unitId=${encodeURIComponent(unitId)}` : "/portal/shell", true);
+  const { reload } = q;
   useEffect(() => {
-    let alive = true;
-    api<PortalShellData>("/portal/shell").then(
-      (data) => {
-        if (!alive) return;
-        setLast(data);
-        setDone({ tick, data });
-      },
-      (e) => alive && setDone({ tick, forbidden: e instanceof ApiError && e.status === 403, failed: true }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setTick((n) => n + 1), SHELL_POLL_MS);
-    const now = () => setTick((n) => n + 1);
-    window.addEventListener(REFRESH, now);
+    const timer = setInterval(reload, SHELL_POLL_MS);
+    window.addEventListener(REFRESH, reload);
     return () => {
       clearInterval(timer);
-      window.removeEventListener(REFRESH, now);
+      window.removeEventListener(REFRESH, reload);
     };
-  }, []);
+  }, [reload]);
+  // O dado guardado fica na tela durante a busca nova (e se ela falhar).
+  const data = q.data ?? q.last;
+  const status = data ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
+  return { status, data, retry: reload } as const;
+}
 
-  const current = done?.tick === tick ? done : undefined;
-  const data = current?.data ?? last;
-  const status = data ? "ready" : !current ? "loading" : current.forbidden ? "forbidden" : "error";
-  return { status, data, retry: useCallback(() => setTick((n) => n + 1), []) } as const;
+export type PortalShellState = ReturnType<typeof useLoadPortalShell>;
+
+export const PortalShellContext = createContext<PortalShellState | null>(null);
+
+/** Lê a moldura do portal já carregada; só funciona dentro da `PortalShell` (ou do provedor de teste). */
+export function usePortalShell(): PortalShellState {
+  const value = useContext(PortalShellContext);
+  if (!value) throw new Error("usePortalShell fora da moldura do portal");
+  return value;
 }

@@ -15,7 +15,7 @@ describe("aniversariantes do dia x OpenAPI (RF-ALU-06)", () => {
   it("o contrato declara a rota e o esquema que o handler devolve", () => {
     expect(Object.keys(openapi.paths["/students/birthdays"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
     expect(openapi.components.schemas.StudentBirthday.required).toEqual(
-      expect.arrayContaining(["id", "name", "age", "ageRange", "registeredUnit", "contactName", "contactPhone", "contactIsGuardian"]),
+      expect.arrayContaining(["id", "name", "age", "ageRange", "registeredUnit"]),
     );
   });
 
@@ -44,20 +44,11 @@ describe("aniversariantes do dia x OpenAPI (RF-ALU-06)", () => {
     const schema = openapi.components.schemas.StudentBirthday;
     for (const key of schema.required) expect(list[0]).toHaveProperty(key);
     expect(Object.keys(list[0]).every((k) => k in schema.properties)).toBe(true);
-    expect(list[0]).toMatchObject({ name: "Parabens Hoje", contactPhone: "21912345678", contactIsGuardian: false });
-    // Professor: só aluno de turma dele (a Ana é titular da turma 601), com o contato pela chave na unidade da turma.
+    expect(list[0]).toMatchObject({ name: "Parabens Hoje" });
+    // Professor: só aluno de turma dele (a Ana é titular da turma 601), sem contato (RNF-42).
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     const mine = await (await send("GET", "/students/birthdays")).json();
     expect(mine).toHaveLength(1);
-    expect(mine[0]).toMatchObject({ name: "Parabens Hoje", contactPhone: "21912345678" });
-    await login("ana@exemplo.com");
-    const unit = await (await send("GET", "/units/00000000-0000-0000-0000-000000000021")).json();
-    const saved = await fetch("/api/v1/units/00000000-0000-0000-0000-000000000021", {
-      method: "PUT", headers: { ...json, "If-Match": String(unit.version) },
-      body: JSON.stringify({ ...unit, settings: { ...unit.settings, teacherPermissions: { ...unit.settings.teacherPermissions, studentContacts: false } } }),
-    });
-    expect(saved.status).toBe(200);
-    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
-    expect((await (await send("GET", "/students/birthdays")).json())[0]).toMatchObject({ name: "Parabens Hoje", contactPhone: null });
+    expect(mine[0]).toMatchObject({ name: "Parabens Hoje" });
   });
 });

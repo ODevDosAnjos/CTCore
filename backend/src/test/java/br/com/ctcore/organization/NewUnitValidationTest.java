@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 class NewUnitValidationTest {
     private static NewUnit of(String name, String cep, Double lat, Double lon, String phone, String email, Administrator admin) {
-        return new NewUnit(name, cep, null, null, lat, lon, phone, email, null, admin);
+        return new NewUnit(name, cep, null, null, lat, lon, phone, email, admin);
     }
 
     private static void rejects(NewUnit unit, String field) {

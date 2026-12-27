@@ -6,7 +6,6 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationContext;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,12 +17,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class ChargeReminderIsolationIT extends ChargeActionsBase {
     @Autowired JdbcClient jdbc;
     @Autowired OrganizationTransactions transactions;
-
-    @AfterEach
-    void cleanMails() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from email_message where to_email like 'iso-%'");
-    }
 
     private UUID secondUnit(Tenant t) {
         UUID id = UUID.randomUUID();

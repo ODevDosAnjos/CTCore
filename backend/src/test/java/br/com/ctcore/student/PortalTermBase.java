@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -17,20 +16,6 @@ abstract class PortalTermBase extends OrganizationBase {
     static final String TEXT = "Texto do termo de teste, com mais de vinte caracteres.";
 
     @Autowired ObjectMapper json;
-
-    @AfterEach
-    void cleanPortalTerm() {
-        adminJdbc().update("delete from modality_confirmation");
-        adminJdbc().update("delete from term_acceptance");
-        adminJdbc().update("delete from terms_version");
-        EnrollmentFixtures.clean(adminJdbc());
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_session where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from account where email like '%.example'");
-    }
 
     UUID account(String email) {
         UUID id = UUID.randomUUID();

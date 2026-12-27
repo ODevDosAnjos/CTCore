@@ -10,7 +10,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -19,12 +18,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** Apoio dos testes do painel, do cancelamento e da renegociação (RF-COB-02): contas, alunos, cobranças em aberto e chamadas. */
 public abstract class ChargeActionsBase extends OrganizationBase {
     @Autowired protected ObjectMapper json;
-
-    @AfterEach
-    protected void cleanCharges() {
-        BillingFixtures.cleanAll(adminJdbc());
-        adminJdbc().update("delete from account where email like 'act-%@example.com'");
-    }
 
     protected AccountPrincipal account(Tenant t, Role role) {
         AccountPrincipal p = who(t, role);
@@ -77,7 +70,14 @@ public abstract class ChargeActionsBase extends OrganizationBase {
 
     protected static String renegotiation(Object ids, Object amount, String first, int installments, String reason) {
         return "{\"chargeIds\":" + ids + (amount == null ? "" : ",\"amountCents\":" + amount) + (first == null ? "" : ",\"firstDueOn\":\"" + first + "\"")
-                + ",\"installments\":" + installments + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}";
+                + ",\"installments\":" + installments + reasonJson(reason) + "}";
+    }
+
+    /** "CODE" or "OTHER|texto" (the text of OTHER). */
+    private static String reasonJson(String reason) {
+        if (reason == null) return "";
+        String[] p = reason.split("[|]", 2);
+        return ",\"reason\":\"" + p[0] + "\"" + (p.length == 2 ? ",\"reasonText\":\"" + p[1] + "\"" : "");
     }
 
     protected static String ids(UUID... ids) {

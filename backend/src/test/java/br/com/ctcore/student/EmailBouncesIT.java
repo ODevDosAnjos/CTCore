@@ -39,16 +39,7 @@ class EmailBouncesIT extends PostgresIT {
 
     @AfterEach
     void clean() {
-        admin.update("delete from email_message where to_email like '%.example'");
-        admin.update("delete from student_guardian");
-        admin.update("delete from guardian");
-        admin.update("delete from student");
-        admin.update("delete from account where email = 'resp@pagador.example'");
-        admin.execute("alter table audit_log disable trigger user");
-        admin.update("delete from audit_log where organization_id = ?", org);
-        admin.execute("alter table audit_log enable trigger user");
-        admin.update("delete from unit where organization_id = ?", org);
-        admin.update("delete from organization where id = ?", org);
+        truncateAll();
     }
 
     @Test

@@ -53,6 +53,7 @@ describe("Início do portal x OpenAPI (RF-POR-02, #89)", () => {
     expect(keys(home)).toEqual(required("PortalHome"));
     expect(keys(home.students[0])).toEqual(required("PortalHomeStudent"));
     expect(keys(home.lessons[0])).toEqual(required("PortalHomeLesson"));
+    expect(keys(home.charges)).toEqual([...openapi.components.schemas.PortalHome.properties.charges.required].sort());
     expect(keys(home.announcements.items[0])).toEqual(required("PortalHomeNotice"));
     expect(keys(home.belts[0])).toEqual(required("PortalHomeBelt"));
     expect(home).toMatchObject({ reduced: false, selectedStudentId: ADULT, students: [{ id: ADULT, self: true }] });

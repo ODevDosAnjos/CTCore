@@ -31,9 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
         "ctcore.scheduler.enabled=false",
         "spring.autoconfigure.exclude="
                 + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration,"
-                + "org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration"})
+                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration"})
 class ContractRoutesTest {
 
     private static final File FILE = new File("../docs/openapi.yaml");

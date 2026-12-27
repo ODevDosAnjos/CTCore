@@ -6,23 +6,18 @@ import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.identity.Role;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 
 /** RN-MAT-16, RN-MAT-18 (#86): a tarefa diária expira o pedido de 30 dias e encerra a modalidade no 8º dia, pela data local da unidade, como sistema. */
+@Import(PortalClock.class)
 class PortalRequestJobIT extends PortalRequestBase {
     @Autowired PortalRequestJob job;
 
-    @AfterEach
-    void cleanCharges() {
-        BillingFixtures.clean(adminJdbc());
-        adminJdbc().update("delete from benefit");
-    }
-
     private void age(String id, int days) {
-        adminJdbc().update("update portal_request set created_at = now() - make_interval(days => ?) where id = ?::uuid", days, id);
+        adminJdbc().update("update portal_request set created_at = ?::timestamptz - make_interval(days => ?) where id = ?::uuid", PortalClock.stamp(), days, id);
     }
 
     private String status(String id) {
@@ -97,6 +92,32 @@ class PortalRequestJobIT extends PortalRequestBase {
         assertThat(adminJdbc().queryForObject("select subject from email_message where to_email = 'aluno@portal.example'", String.class)).contains("encerrada");
 
         assertThat(job.runOnce()).isZero();
+        assertThat(mails("aluno@portal.example")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#1181 CA5: o encerramento do 8º dia fecha também a troca de plano aberta da modalidade, como sistema e sem outro e-mail; a de outra modalidade segue aberta")
+    void eighthDayClosesOtherRequestsOfTheModality() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        UUID s = student(t, "Aluno Um", "1990-01-01", acc);
+        Setup a = setup(t, s, 0), b = setup(t, s, 1);
+        accepted(t, s, acc);
+        var who = portal(t, acc, Role.STUDENT);
+        String plan = body(request(who, s, planChange(a))).get("id").asText();
+        String other = body(request(who, s, planChange(b))).get("id").asText();
+        String due = body(request(who, s, closure(a, "SCHEDULE"))).get("id").asText();
+        age(due, 8);
+
+        assertThat(job.runOnce()).isEqualTo(1);
+        assertThat(status(due)).isEqualTo("CLOSED");
+        assertThat(status(plan)).isEqualTo("CLOSED");
+        assertThat(status(other)).isEqualTo("OPEN");
+        assertThat(adminJdbc().queryForObject("select actor_type from audit_log where action = 'portal_request.closed' and entity_id = ?", String.class, plan)).isEqualTo("SYSTEM");
+        assertThat(mails("aluno@portal.example")).isEqualTo(1);
+
+        assertThat(job.runOnce()).isZero();
+        assertThat(auditsOf("portal_request.closed", plan)).isEqualTo(1);
         assertThat(mails("aluno@portal.example")).isEqualTo(1);
     }
 }

@@ -21,11 +21,22 @@ export interface ScheduleLesson {
   noticeId: string | null;
   modality: { id: string; name: string };
   unit: { id: string; name: string };
-  teacherName: string;
+  teacherName: string | null;
 }
 export interface ScheduleNoClassDay {
   date: string;
   reason: string;
+  unit: { id: string; name: string };
+}
+/** Issue 909: Seminário ou Outro da unidade (a Reunião nunca chega ao portal). */
+export interface ScheduleEvent {
+  id: string;
+  kind: "SEMINAR" | "OTHER";
+  date: string;
+  startsAt: string;
+  endsAt: string;
+  title: string;
+  notes: string | null;
   unit: { id: string; name: string };
 }
 export interface PortalScheduleData {
@@ -39,6 +50,7 @@ export interface PortalScheduleData {
   timezone: string;
   lessons: ScheduleLesson[];
   noClassDays: ScheduleNoClassDay[];
+  events: ScheduleEvent[];
 }
 
 /** Agenda da semana do aluno escolhido (nulo: o primeiro cartão; semana nula: a de hoje). Sem cópia local (D8). */

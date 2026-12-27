@@ -12,13 +12,11 @@ import br.com.ctcore.identity.InviteRules;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
-import br.com.ctcore.organization.HolderDocument;
 import br.com.ctcore.organization.NewUnit;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -34,8 +32,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class StudentRegistration {
-    private static final Set<String> STATES = Set.of("AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR",
-            "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO");
     private static final Set<String> GENDERS = Set.of("MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY");
     private static final Set<String> REFERRALS = Set.of("INSTAGRAM", "REFERRAL", "DIRECTORY", "WALK_BY", "OTHER");
 
@@ -65,32 +61,20 @@ public class StudentRegistration {
         this.clock = clock;
     }
 
-    /** CPF só com dígitos (11, com dígitos verificadores); em branco vira null. */
     static String cpf(String field, String raw) {
-        try {
-            String d = HolderDocument.normalize(raw);
-            if (d != null && d.length() != 11) throw new IllegalArgumentException("CPF inválido");
-            return d;
-        } catch (IllegalArgumentException e) {
-            throw new ApiValidationException(field, e.getMessage());
-        }
+        return PersonalData.cpf(field, raw);
     }
 
     private static String blank(String s) {
-        return s == null || s.isBlank() ? null : s.strip();
+        return PersonalData.blank(s);
     }
 
     private static String required(String field, String value, int max) {
-        String v = blank(value);
-        if (v == null) throw new ApiValidationException(field, "obrigatório");
-        if (v.length() > max) throw new ApiValidationException(field, "no máximo " + max + " caracteres");
-        return v;
+        return PersonalData.required(field, value, max);
     }
 
     private static String optional(String field, String value, int max) {
-        String v = blank(value);
-        if (v != null && v.length() > max) throw new ApiValidationException(field, "no máximo " + max + " caracteres");
-        return v;
+        return PersonalData.optional(field, value, max);
     }
 
     private static String oneOf(String field, String value, Set<String> allowed) {
@@ -99,7 +83,7 @@ public class StudentRegistration {
         return v;
     }
 
-    private Clean clean(AccountPrincipal who, Input in) {
+    Clean clean(AccountPrincipal who, Input in) {
         if (in == null) throw new ApiValidationException("name", "obrigatório");
         if (in.registeredUnitId() == null) throw new ApiValidationException("registeredUnitId", "obrigatório");
         Clean c = personal(in, transactions.execute(() -> students.unitZone(who.organizationId(), in.registeredUnitId())));
@@ -116,10 +100,8 @@ public class StudentRegistration {
         LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
         if (in.birthDate() == null) throw new ApiValidationException("birthDate", "obrigatório");
         if (!in.birthDate().isBefore(today)) throw new ApiValidationException("birthDate", "informe uma data no passado");
-        String postal = in.postalCode() == null ? "" : in.postalCode().replaceAll("\\D", "");
-        if (postal.length() != 8) throw new ApiValidationException("postalCode", "CEP inválido");
-        String state = in.state() == null ? "" : in.state().strip().toUpperCase(Locale.ROOT);
-        if (!STATES.contains(state)) throw new ApiValidationException("state", "UF inválida");
+        String postal = PersonalData.postal(in.postalCode());
+        String state = PersonalData.state(in.state());
         boolean adult = InviteRules.adult(in.birthDate(), today);
         String cpf = cpf("cpf", in.cpf());
         String email = NewUnit.email("email", blank(in.email()));
@@ -154,7 +136,7 @@ public class StudentRegistration {
         try {
             var mails = new java.util.ArrayList<StudentGuardians.Mail>();
             Students.Detail created = transactions.execute(() -> insert(who, c, ip, mails));
-            guardians.send(mails);
+            guardians.send(who.organizationId(), mails);
             return created;
         } catch (DuplicateKeyException e) {
             // Two requests with the same CPF raced past the check: the unique index decided (RN-ALU-04).
@@ -163,7 +145,7 @@ public class StudentRegistration {
         }
     }
 
-    private Students.Detail insert(AccountPrincipal who, Clean c, String ip, List<StudentGuardians.Mail> mails) {
+    Students.Detail insert(AccountPrincipal who, Clean c, String ip, List<StudentGuardians.Mail> mails) {
         boolean unitOk = jdbc.sql("select count(*) from unit where organization_id = :org and id = :id and active").param("org", who.organizationId())
                 .param("id", c.unitId()).query(Long.class).single() > 0;
         if (!unitOk) throw new ApiValidationException("registeredUnitId", "unidade inválida");
@@ -205,7 +187,7 @@ public class StudentRegistration {
         m.put("registeredUnitId", c.unitId().toString());
         if (c.gender() != null) m.put("gender", c.gender());
         if (c.referral() != null) m.put("referral", c.referral());
-        m.put("address", "informado");
+        if (c.street() != null) m.put("address", "informado");
         if (c.cpf() != null) m.put("cpf", "informado");
         if (c.email() != null) m.put("email", "informado");
         if (c.phone() != null) m.put("phone", "informado");

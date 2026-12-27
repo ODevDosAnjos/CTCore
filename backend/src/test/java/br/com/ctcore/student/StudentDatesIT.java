@@ -22,7 +22,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,6 +40,7 @@ class StudentDatesIT extends OrganizationBase {
     static final String BIRTH = "2008-06-15"; // faz 18 anos em 15/06/2026
     @Autowired ObjectMapper json;
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired br.com.ctcore.notification.Notifications notifications;
     @Autowired EmailService emails;
@@ -58,19 +58,6 @@ class StudentDatesIT extends OrganizationBase {
         adminJdbc().update("insert into unit (id, organization_id, name, short_name, timezone) values (?, ?, 'Tokyo', ?, 'Asia/Tokyo')", tokyo, t.orgId(),
                 "t" + tokyo.toString().substring(0, 12));
         doReturn(Instant.parse("2026-06-15T02:30:00Z")).when(clock).instant();
-    }
-
-    @AfterEach
-    void clean() {
-        adminJdbc().update("delete from student_guardian");
-        adminJdbc().update("delete from guardian");
-        adminJdbc().update("delete from student");
-        String mine = "(select id from account where email like '%.example')";
-        adminJdbc().update("delete from account_invite where account_id in " + mine);
-        adminJdbc().update("delete from account_link_unit where link_id in (select id from account_link where account_id in " + mine + ")");
-        adminJdbc().update("delete from account_link where account_id in " + mine);
-        adminJdbc().update("delete from email_message where to_email like '%.example'");
-        adminJdbc().update("delete from account where email like '%.example'");
     }
 
     private AccountPrincipal coordinator() {
@@ -132,7 +119,7 @@ class StudentDatesIT extends OrganizationBase {
     void majorityNotice() {
         UUID brasilia = student(t.unitId(), "Aluno Brasilia", BIRTH, "2026-01-01T00:00:00Z");
         UUID tokyoStudent = student(tokyo, "Aluno Toquio", BIRTH, "2026-01-01T00:00:00Z");
-        var job = new MajorityNoticeJob(transactions, jdbc, emails, audit, clock, notifications);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications);
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(adminJdbc().queryForList("select id from student where majority_notice_at is not null", UUID.class)).containsExactly(tokyoStudent)
                 .doesNotContain(brasilia);

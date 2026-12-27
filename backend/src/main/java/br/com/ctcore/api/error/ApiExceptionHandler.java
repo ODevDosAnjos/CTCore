@@ -1,5 +1,6 @@
 package br.com.ctcore.api.error;
 
+import br.com.ctcore.api.DatesJson;
 import br.com.ctcore.identity.IdentityException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -34,7 +37,15 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ApiError> malformed(HttpServletRequest req) {
+    ResponseEntity<ApiError> malformed(HttpMessageNotReadableException e, HttpServletRequest req) {
+        if (e.getCause() instanceof DatesJson.DateOutOfRange date) {
+            StringBuilder field = new StringBuilder();
+            for (var step : date.getPath()) {
+                if (step.getFieldName() == null) field.append('[').append(step.getIndex()).append(']');
+                else field.append(field.isEmpty() ? "" : ".").append(step.getFieldName());
+            }
+            return build(ErrorCode.VALIDATION_ERROR, req, List.of(new ApiError.Field(field.toString(), "data fora do intervalo aceito (1900 a 2199)")));
+        }
         return build(ErrorCode.MALFORMED_REQUEST, req, List.of());
     }
 
@@ -50,9 +61,22 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<ApiError> tooLarge(HttpServletRequest req) {
-        // #67: o comprovante da graduação de origem é regra de matrícula (422), não formato.
-        ErrorCode code = req.getRequestURI().endsWith("/enrollment/origin-proof") ? ErrorCode.UNPROCESSABLE : ErrorCode.VALIDATION_ERROR;
+        // #67: o comprovante da graduação de origem é regra de matrícula (422), não formato. #763: a foto da conta também é 422.
+        String uri = req.getRequestURI();
+        ErrorCode code = uri.endsWith("/enrollment/origin-proof") || uri.endsWith("/enrollments/origin-proof") || uri.endsWith("/auth/profile/photo") || uri.endsWith("/imports/files") || uri.matches(".*/payables/[^/]+/pay")
+                ? ErrorCode.UNPROCESSABLE : ErrorCode.VALIDATION_ERROR;
         return build(code, req, List.of(new ApiError.Field("file", "arquivo acima de 5 MB")));
+    }
+
+    /** #1196: envio que o servidor não consegue ler (nome de arquivo inválido, corpo cortado); o grande demais tem o tratamento acima. */
+    @ExceptionHandler(MultipartException.class)
+    ResponseEntity<ApiError> unreadableUpload(HttpServletRequest req) {
+        return build(ErrorCode.VALIDATION_ERROR, req, List.of(new ApiError.Field("file", "envio inválido")));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    ResponseEntity<ApiError> missingPart(MissingServletRequestPartException e, HttpServletRequest req) {
+        return build(ErrorCode.VALIDATION_ERROR, req, List.of(new ApiError.Field(e.getRequestPartName(), "obrigatório")));
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
@@ -119,6 +143,9 @@ public class ApiExceptionHandler {
         };
         // Motivo (usado, vencido, cancelado) só para quem tem o código certo; convite desconhecido não diz nada.
         boolean reason = code == ErrorCode.INVITE_INVALID && List.of("USED", "EXPIRED", "CANCELED").contains(e.detail());
+        if (code == ErrorCode.TOO_MANY_REQUESTS && e.detail() != null) {
+            return build(code, req, List.of(new ApiError.Field("retryAt", e.detail())));
+        }
         return build(code, req, reason ? List.of(new ApiError.Field("reason", e.detail())) : List.of());
     }
 

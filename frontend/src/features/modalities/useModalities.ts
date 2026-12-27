@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
+import { useApiQuery } from "@/lib/useApiQuery";
 
 // Espelham Modality e ModalityRequest do OpenAPI (docs/openapi.yaml).
 export interface Modality {
@@ -8,6 +8,10 @@ export interface Modality {
   active: boolean;
   canManage: boolean;
   graduationEnabled: boolean;
+  levelCount: number;
+  offeredUnits: string[];
+  activeClasses: number;
+  activeStudents: number;
 }
 export interface ModalityRequest {
   id: string;
@@ -17,80 +21,27 @@ export interface ModalityRequest {
   createdAt: string;
 }
 
-type Loaded = {
-  tick: number;
-  items?: Modality[];
-  requests?: ModalityRequest[];
-  forbidden?: boolean;
-};
-
 // Catálogo com a situação da organização e pedidos de Configurações › Modalidades (RF-MOD-01). O servidor decide quem acessa (403).
 export function useModalities() {
-  const [tick, setTick] = useState(0);
-  const [done, setDone] = useState<Loaded>();
-
-  useEffect(() => {
-    let alive = true;
-    Promise.all([
-      api<Modality[]>("/modalities"),
-      api<ModalityRequest[]>("/modalities/requests"),
-    ]).then(
-      ([items, requests]) => alive && setDone({ tick, items, requests }),
-      (e) =>
-        alive &&
-        setDone({ tick, forbidden: e instanceof ApiError && e.status === 403 }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [tick]);
-
-  const current = done?.tick === tick ? done : undefined;
-  const status = !current
-    ? "loading"
-    : current.items
-      ? "ready"
-      : current.forbidden
-        ? "forbidden"
-        : "error";
+  const q = useApiQuery<Modality[]>("/modalities", false, { quiet: true }); // a escrita ajusta a linha na hora; refazer a lista por cima a desfaria
+  const status = q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
+  const patch = (fn: (items: Modality[]) => Modality[]) => q.setData((d) => (d ? fn(d) : d));
 
   return {
     status,
-    items: current?.items,
-    requests: current?.requests ?? [],
-    retry: () => setTick((n) => n + 1),
+    items: q.data,
+    retry: q.reload,
     // Erros sobem (ApiError) para a tela explicar; a lista passa a mostrar a situação nova.
     setActive: async (id: string, active: boolean) => {
-      const updated = await api<Modality>(`/modalities/${id}/activation`, {
-        method: "PUT",
-        body: { active },
-      });
-      setDone((d) =>
-        d?.items
-          ? { ...d, items: d.items.map((m) => (m.id === id ? updated : m)) }
-          : d,
-      );
+      const updated = await api<Modality>(`/modalities/${id}/activation`, { method: "PUT", body: { active } });
+      patch((items) => items.map((m) => (m.id === id ? updated : m)));
     },
     // Depois de salvar a graduação, a linha passa a refletir o interruptor sem recarregar a lista.
-    setGraduationEnabled: (id: string, graduationEnabled: boolean) =>
-      setDone((d) =>
-        d?.items
-          ? {
-              ...d,
-              items: d.items.map((m) =>
-                m.id === id ? { ...m, graduationEnabled } : m,
-              ),
-            }
-          : d,
-      ),
+    setGraduationEnabled: (id: string, graduationEnabled: boolean, levelCount: number) =>
+      patch((items) => items.map((m) => (m.id === id ? { ...m, graduationEnabled, levelCount } : m))),
     sendRequest: async (name: string, note: string) => {
-      const created = await api<ModalityRequest>("/modalities/requests", {
-        method: "POST",
-        body: { name, note: note || null },
-      });
-      setDone((d) =>
-        d ? { ...d, requests: [created, ...(d.requests ?? [])] } : d,
-      );
+      // RN-MOD-04: o pedido só é enviado; a plataforma o lê no painel dela (a tela não lista pedidos).
+      await api<ModalityRequest>("/modalities/requests", { method: "POST", body: { name, note: note || null } });
     },
   } as const;
 }

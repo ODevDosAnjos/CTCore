@@ -1,7 +1,9 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
+import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import java.io.IOException;
@@ -64,9 +66,11 @@ class PortalStudentController {
     }
 
     @GetMapping("/shell")
-    PortalShell.View shell(@AuthenticationPrincipal AccountPrincipal who) {
+    PortalShell.View shell(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
+        // Professor usa a moldura do portal (#789), sem termo de portal.
+        if (who.role() == br.com.ctcore.identity.Role.TEACHER) return shell.teacherView(who);
         terms.requireAccepted(who);
-        return shell.view(who);
+        return shell.view(who, unitId);
     }
 
     @GetMapping("/home")
@@ -123,6 +127,7 @@ class PortalStudentController {
     PortalSchedule.View schedule(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID studentId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week, @RequestParam(required = false) PortalSchedule.Scope scope) {
         terms.requireAccepted(who);
+        if (week != null && !Dates.accepts(week)) throw new ApiValidationException("week", "data inválida");
         return schedule.view(who, studentId, week, scope);
     }
 

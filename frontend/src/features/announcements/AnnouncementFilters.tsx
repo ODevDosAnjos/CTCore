@@ -1,47 +1,32 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { FilterSection } from "@/components/query/FilterMenu";
 import { useStudentFilterOptions } from "@/features/students/useStudents";
 import { ANNOUNCEMENT_TYPES } from "./types";
+import { fetchAuthors } from "./useAnnouncements";
 
-type Props = { get: (k: string) => string; set: (k: string, v: string) => void };
-
-const field = "min-h-11 rounded-md border bg-background px-2";
-
-// Filtros de Comunicação › Comunicados (RF-COM-01): período, turma e tipo; a unidade vem do alcance do perfil.
-export function AnnouncementFilters({ get, set }: Props) {
+// Filtros de Comunicação › Comunicados (RF-COM-01, RNF-51): autor, unidade, modalidade, turma e tipo aceitam vários valores; o período (envio ou
+// agendamento, D9) é o filtro único de período do modelo, e sem datas vale "Últimos 30 dias". Unidade só em "Todas as unidades" (RNF-58). Os autores
+// vêm do alcance da lista (issue 658, D5); cada opção que falha fica vazia e a lista segue.
+export function useAnnouncementSections(showUnit: boolean): FilterSection[] {
   const { t } = useTranslation();
-  const { classes } = useStudentFilterOptions();
-  return (
-    <>
-      <label className="flex min-w-0 flex-col gap-1 text-sm">
-        {t("announcements.filters.from")}
-        <input type="date" className={field} value={get("from")} onChange={(e) => set("from", e.target.value)} />
-      </label>
-      <label className="flex min-w-0 flex-col gap-1 text-sm">
-        {t("announcements.filters.to")}
-        <input type="date" className={field} value={get("to")} onChange={(e) => set("to", e.target.value)} />
-      </label>
-      <label className="flex min-w-0 flex-col gap-1 text-sm">
-        {t("announcements.filters.class")}
-        <select className={field} value={get("classId")} onChange={(e) => set("classId", e.target.value)}>
-          <option value="">{t("announcements.filters.allClasses")}</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex min-w-0 flex-col gap-1 text-sm">
-        {t("announcements.filters.type")}
-        <select className={field} value={get("type")} onChange={(e) => set("type", e.target.value)}>
-          <option value="">{t("announcements.filters.allTypes")}</option>
-          {ANNOUNCEMENT_TYPES.map((id) => (
-            <option key={id} value={id}>
-              {t(`announcements.types.${id}`)}
-            </option>
-          ))}
-        </select>
-      </label>
-    </>
-  );
+  const { units, modalities, classes } = useStudentFilterOptions();
+  const [authors, setAuthors] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    let alive = true;
+    fetchAuthors().then(
+      (items) => alive && setAuthors(items),
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return [
+    { key: "authorId", label: t("announcements.filters.author"), options: authors },
+    ...(showUnit ? [{ key: "unitId", label: t("announcements.filters.unit"), options: units }] : []),
+    { key: "modalityId", label: t("announcements.filters.modality"), options: modalities },
+    { key: "classId", label: t("announcements.filters.class"), options: classes },
+    { key: "type", label: t("announcements.filters.type"), options: ANNOUNCEMENT_TYPES.map((id) => ({ id, name: t(`announcements.types.${id}`) })) },
+  ];
 }

@@ -1,9 +1,11 @@
 package br.com.ctcore.student;
 
 import br.com.ctcore.audit.AuditActor;
+import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.isolation.OrganizationContext;
 import br.com.ctcore.isolation.OrganizationPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.subscription.OrganizationsInService;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -31,17 +33,19 @@ public class PortalRequestJob {
     static final int EXPIRE_DAYS = 30;
     static final int CLOSE_DAYS = 8;
 
-    private record Due(UUID id, String kind, UUID studentId, UUID rowId, UUID unitId, String reason, OffsetDateTime createdAt) {}
+    private record Due(UUID id, String kind, UUID studentId, UUID rowId, UUID unitId, String reason, String reasonText, OffsetDateTime createdAt) {}
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
+    private final OrganizationsInService organizations;
     private final PortalRequests requests;
     private final Enrollments enrollments;
     private final Clock clock;
 
-    public PortalRequestJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, PortalRequests requests, Enrollments enrollments, Clock clock) {
+    public PortalRequestJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, PortalRequests requests, Enrollments enrollments, Clock clock) {
         this.transactions = transactions;
         this.jdbc = jdbc;
+        this.organizations = organizations;
         this.requests = requests;
         this.enrollments = enrollments;
         this.clock = clock;
@@ -56,7 +60,7 @@ public class PortalRequestJob {
     /** Devolve quantos pedidos foram expirados ou encerrados; uma organização ou um pedido com falha não impede os demais. */
     public int runOnce() {
         int total = 0;
-        for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
+        for (UUID org : organizations.ids()) {
             try (var ignored = OrganizationContext.open(system(org))) {
                 total += runOrganization(org);
             } catch (RuntimeException e) {
@@ -68,12 +72,12 @@ public class PortalRequestJob {
 
     private int runOrganization(UUID org) {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
-        List<Due> due = transactions.execute(() -> jdbc.sql("select r.id, r.kind, r.student_id, r.enrollment_modality_id, r.unit_id, r.reason, r.created_at "
+        List<Due> due = transactions.execute(() -> jdbc.sql("select r.id, r.kind, r.student_id, r.enrollment_modality_id, r.unit_id, r.reason, r.reason_text, r.created_at "
                 + "from portal_request r join unit u on u.organization_id = r.organization_id and u.id = r.unit_id where r.organization_id = :org and r.status = 'OPEN' "
                 + "and (cast(:now as timestamptz) at time zone u.timezone)::date >= (r.created_at at time zone u.timezone)::date "
                 + "+ case when r.kind = 'CLOSURE' then " + CLOSE_DAYS + " else " + EXPIRE_DAYS + " end order by r.created_at, r.id")
                 .param("org", org).param("now", now).query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
-                        rs.getObject(4, UUID.class), rs.getObject(5, UUID.class), rs.getString(6), rs.getObject(7, OffsetDateTime.class))).list());
+                        rs.getObject(4, UUID.class), rs.getObject(5, UUID.class), rs.getString(6), rs.getString(7), rs.getObject(8, OffsetDateTime.class))).list());
         int done = 0;
         for (Due d : due) {
             try {
@@ -100,8 +104,8 @@ public class PortalRequestJob {
 
     private PortalRequests.Saved close(UUID org, Due d) {
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", org).param("id", d.studentId()).query(UUID.class).single();
-        if (!stillOpen(org, d.id())) return null;
-        return enrollments.endLocked(org, SYSTEM, d.studentId(), d.rowId(), d.unitId(), d.reason(), null, Map.of(), d.createdAt(), null);
+        if (!d.id().equals(requests.openClosure(org, d.rowId()))) return null; // trava os pedidos da modalidade na mesma ordem dos outros caminhos
+        return enrollments.endLocked(org, SYSTEM, d.studentId(), d.rowId(), d.unitId(), new Reasons.Clean(d.reason(), d.reasonText()), null, Map.of(), d.createdAt(), null);
     }
 
     private static OrganizationPrincipal system(UUID organizationId) {

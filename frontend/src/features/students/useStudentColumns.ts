@@ -1,11 +1,13 @@
 import { useCallback, useState } from "react";
 
-export const OPTIONAL_COLUMNS = ["modalities", "status", "financial", "unit", "age", "ageRange", "createdAt"] as const;
+export const OPTIONAL_COLUMNS = ["modalities", "class", "status", "financial", "age", "unit", "ageRange", "createdAt"] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
+// Padrão (issue 899, D3): as essenciais; Turma, Faixa Etária e Cadastrado em ficam em "Colunas". Unidade só aparece em "Todas as unidades" (a página a esconde nas outras).
+export const DEFAULT_COLUMNS: readonly OptionalColumn[] = ["modalities", "status", "financial", "age", "unit"];
 
 const storageKey = (accountId: string) => `ctcore.studentColumns.${accountId}`;
 
-// Preferência de colunas por conta, só neste navegador (D5): sem armazenamento, ou com valor estranho, abre com todas ligadas.
+// Preferência de colunas por conta, só neste navegador (D5): sem armazenamento, ou com valor estranho, abre com o padrão; colunas que não existem mais (ex.: "graduation") são ignoradas.
 function read(accountId: string): OptionalColumn[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey(accountId)) ?? "null");
@@ -13,7 +15,7 @@ function read(accountId: string): OptionalColumn[] {
   } catch {
     // sem armazenamento ou valor inválido
   }
-  return [...OPTIONAL_COLUMNS];
+  return OPTIONAL_COLUMNS.filter((c) => DEFAULT_COLUMNS.includes(c));
 }
 
 export function useStudentColumns(accountId: string) {
