@@ -307,7 +307,7 @@ Etapa 3 · navegador
 - T7: casos `redefinir-senha-duas-etapas` e `convite-duas-etapas`; 8 referências novas, abertas e olhadas uma a uma. Nenhuma referência existente mudou.
 - Arquivos contáveis: 19 (5 classes e 2 testes no servidor; 4 telas, textos, mock, 3 testes, 2 e2e e casos visuais no front), fora documentação e imagens.
 
-Rodada final, já com a #1186 e a #1190 trazidas da branch do épico:
+Rodada final, já com a #1186 e a #1190 trazidas da branch do épico; a parte do servidor foi repetida depois de trazer também a #1196, que não mexe no front:
 
 | Critério | Prova |
 |---|---|
@@ -326,8 +326,8 @@ Rodada final, já com a #1186 e a #1190 trazidas da branch do épico:
 | CA23 | leitura da especificação |
 | CA24 | e2e e casos visuais, abaixo |
 
-- Servidor: 15 classes `*IT`, 123 testes, e 9 testes rápidos, 0 falhas. Entre elas `TwoFactorGateIT`, `SubscriptionGuardIT` e `ClientAddressIT` (as travas da #1207 e o endereço da #1177).
-- Telas: `lint`, `typecheck` e `build` limpos; 1.020 testes de acesso, mock, textos e casos visuais; 505 de estrutura; 0 falhas.
+- Servidor: 16 classes `*IT`, 127 testes, e 18 testes rápidos, 0 falhas. Entre elas `TwoFactorGateIT`, `SubscriptionGuardIT` e `ClientAddressIT` (as travas da #1207 e o endereço da #1177).
+- Telas: `lint`, `typecheck` e `build` limpos; 505 testes de acesso, mock, textos e casos visuais; 1.020 de estrutura; 0 falhas.
 - E2e: `recuperar-senha`, `convite` e `duas-etapas`, 7 testes, 0 falhas.
 - Visual, sem `--update-snapshots`, casos `login*`, `redefinir-senha*` e `convite*`: 40 passaram, 0 falhas.
 - Não conferido: as telas novas contra o servidor de verdade no navegador. O e2e usa o mock; o servidor foi provado por HTTP nos `*IT`, e o contrato liga os dois.
