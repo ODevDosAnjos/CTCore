@@ -236,7 +236,7 @@ class EmailHistoryIT extends StudentAnonymizationBase {
     }
 
     @Test
-    @DisplayName("CA7, R9: a RLS esconde a outra organização no contexto e mostra tudo sem contexto")
+    @DisplayName("CA7, R9 (#1196): a RLS esconde a outra organização no contexto e, sem contexto, mostra só o e-mail de conta")
     void rowLevelSecurity() {
         Tenant a = tenant();
         Tenant b = tenant();
@@ -246,7 +246,7 @@ class EmailHistoryIT extends StudentAnonymizationBase {
 
         String sql = "select to_email from email_message order by to_email";
         assertThat(transactions.provision(a.orgId(), () -> runtime.sql(sql).query(String.class).list())).containsExactly("a@envios.example", "conta@envios.example");
-        assertThat(runtime.sql(sql).query(String.class).list()).hasSize(3);
+        assertThat(runtime.sql(sql).query(String.class).list()).containsExactly("conta@envios.example");
     }
 
     @Test

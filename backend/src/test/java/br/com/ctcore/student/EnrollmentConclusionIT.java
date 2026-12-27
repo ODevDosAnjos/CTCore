@@ -393,6 +393,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         assertThat(r.get("inviteStatus").asText()).isEqualTo("SENT");
         assertThat(count("select count(*) from email_message where template = 'INVITE' and to_email = ?", email)).isEqualTo(1);
         assertThat(count("select count(*) from account_invite i join account a on a.id = i.account_id where a.email = ?", email)).isEqualTo(1);
+        assertThat(count("select count(*) from student s join account a on a.id = s.account_id where s.id = ? and a.email = ?", adult, email)).isEqualTo(1);
 
         // ex-aluno com conta ativa: sem convite novo
         adminJdbc().update("update account_link set status = 'ACTIVE' where account_id = (select id from account where email = ?)", email);

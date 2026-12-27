@@ -8,7 +8,7 @@ info:
     Convenções
     - Caminhos em plural e kebab-case (`/class-groups`); JSON em camelCase; enums em UPPER_SNAKE_CASE; ids uuid.
     - Valores em dinheiro: inteiros em centavos, campo com sufixo `Cents` (`amountCents`).
-    - Instante: `date-time` ISO-8601 em UTC com `Z`. Data de calendário: `date` (AAAA-MM-DD). O fuso da unidade só vale na exibição.
+    - Instante: `date-time` ISO-8601 em UTC com `Z`. Data de calendário: `date` (AAAA-MM-DD). O fuso da unidade só vale na exibição. Data recebida fora de 01/01/1900 a 31/12/2199 é erro no campo.
     - Paginação: `page` (a partir de 1, padrão 1) e `size` (25, 50 ou 100, padrão 25). Valor inválido responde 400 VALIDATION_ERROR, sem ajuste silencioso. A lista responde com o envelope `Page`; cada rota declara `items` por composição (allOf com `Page`).
     - Ordenação: `sort=campo,asc|desc`; cada rota declara a lista de campos permitidos e a ordem estável padrão.
     - Erros: todo erro usa o schema `Error`.
@@ -4364,10 +4364,10 @@ paths:
         convite); adulto com campo de responsável, erro. `modalityId`, `classId` e `planId` são tudo ou nada: preenchidos, a linha vira matrícula pelo mesmo caminho de
         `POST /students/{id}/enrollment/conclude` (inclusive a faixa etária da turma, a primeira cobrança e a taxa da unidade); vazios, o aluno é só cadastrado. O aluno nasce
         sem CPF e sem endereço, com o selo `INCOMPLETE_REGISTRATION`; adulto com e-mail recebe convite do portal pendente, sem e-mail enviado (o link sai pela ficha); sem
-        e-mail, sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
+        e-mail, ou com e-mail que já é de outra pessoa da academia no portal (RN-ACE-28), sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
         em `fields`, repetível com `confirmDuplicate` igual a `true` na linha. Erro de regra de uma linha: 422 com `fields` no formato `rows[i].<campo>` (todos de uma vez).
         Com `dryRun` igual a `true` nada é gravado (nem aluno, conta, convite, cobrança ou auditoria) e a resposta é 200 com os erros e a duplicidade de cada linha.
-        Grava `student.created` por aluno e `student.modality_added` por matrícula, sem CPF, e-mail, telefone nem dados do responsável.
+        Grava `student.created` por aluno, `student.modality_added` por matrícula e `student.access_granted` por conta ligada, sem CPF, e-mail, telefone nem dados do responsável.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -4459,6 +4459,7 @@ paths:
         precisa de ao menos um responsável já vinculado (400 em `birthDate`). CPF de outro aluno: 409 `STUDENT_CPF_EXISTS`; sem CPF, nome ou
         nascimento mudados para os de outro aluno: 409 `STUDENT_POSSIBLE_DUPLICATE`, repetível com `confirmDuplicate` igual a `true`; os dois
         trazem em `fields` só `id`, `name` e `photoUrl` do existente. Campo fora do contrato é ignorado. Fora do alcance do Administrador, 404.
+        Trocar o e-mail do adulto que ainda não aceitou o convite desfaz a ligação com a conta convidada (RN-ACE-28).
         Grava `student.updated` com antes e depois só dos campos não pessoais; sem mudança, nada é gravado.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4842,10 +4843,10 @@ paths:
         ligada, `origin.proofKey` é obrigatório, 422; nível de outra modalidade, grau acima do máximo ou data futura, 422), e por unidade a taxa
         a cobrar ou a isenção com motivo e a data da segunda cobrança (`enrollment_start`, para a Sprint 08; nenhuma cobrança nasce aqui). Ao concluir
         o aluno está Ativo. O aluno adulto com e-mail e sem conta ativa recebe o convite do portal depois do commit (`inviteStatus` `SENT`, ou
-        `FAILED` se o envio falhou, sem desfazer a matrícula); menor não recebe convite próprio (`MINOR`); conta ativa (`EXISTING_ACCOUNT`) e sem
-        e-mail (`NO_EMAIL`) também não. `termPending` é sempre `true`: o aceite do termo é da #85. Repetir a conclusão: 409 pela modalidade já ativa,
+        `FAILED` se o envio falhou, sem desfazer a matrícula); menor não recebe convite próprio (`MINOR`); conta ativa (`EXISTING_ACCOUNT`), sem
+        e-mail (`NO_EMAIL`) e e-mail que já é da conta de outra pessoa da academia (`EMAIL_IN_USE`, RN-ACE-28, sem dizer de quem) também não. `termPending` é sempre `true`: o aceite do termo é da #85. Repetir a conclusão: 409 pela modalidade já ativa,
         sem mudar nada. Grava `student.enrolled` (ou `student.enrollment_reopened`), `student.modality_added`, `benefit.granted`,
-        `student.origin_graduation_registered` e `enrollment.fee_exempted`, sem CPF, e-mail nem chave de arquivo. A conclusão apaga o rascunho da
+        `student.origin_graduation_registered`, `enrollment.fee_exempted` e, ao ligar a conta do adulto, `student.access_granted`, sem CPF, e-mail nem chave de arquivo. A conclusão apaga o rascunho da
         matrícula do aluno na mesma transação (RN-MAT-24).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -5452,7 +5453,7 @@ paths:
         e o IP, e só então cria no provedor o link da página de pagamento, que vale 15 minutos; o portal leva a pessoa a `checkoutUrl`. `id` é a chave de
         idempotência, escolhida pelo portal: repetir o mesmo `id` devolve a mesma tentativa e o mesmo link. Havendo link válido para as mesmas cobranças e o mesmo
         valor, ele é reaproveitado e o `id` devolvido é o dele; se o valor mudou, o antigo é cancelado (RN-PAG-06). Os meios da página são os interruptores
-        ligados na unidade mais o saldo do provedor. Conferências, nesta ordem: `id` ausente: 400; seleção vazia, mais de 20 ou repetida: 422 em `chargeIds`;
+        ligados na unidade mais o saldo do provedor. Conferências, nesta ordem: `id` ausente: 400; seleção vazia, mais de 20, repetida ou com id nulo: 422 em `chargeIds`;
         cobrança de aluno não ligado, de outra organização ou inexistente: 404; responsável não financeiro: 403; fora de aberta: 409 `CHARGE_NOT_PAYABLE`;
         unidades diferentes: 422 em `chargeIds`; provedor desligado ou sem resposta: 503 `PAYMENT_UNAVAILABLE`; unidade não conectada: 422
         `PAYMENT_ACCOUNT_NOT_CONNECTED`; nenhum meio ligado na unidade: 422 `PAYMENT_METHOD_DISABLED`. Termo pendente: 403 `TERM_PENDING`. Gestão e Professor:
@@ -6555,6 +6556,7 @@ paths:
         '201':
           description: Arquivo aceito.
           content: { application/json: { schema: { type: object, required: [id, rows], properties: { id: { type: string, format: uuid }, rows: { type: integer } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Tipo desconhecido, arquivo acima de 5 MB ou de 5.000 linhas, de outro formato, corrompido ou sem linha de dados (campo `file` ou `type`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -10788,7 +10790,7 @@ components:
         enrollment: { $ref: '#/components/schemas/Enrollment' }
         summary: { $ref: '#/components/schemas/EnrollmentPreview' }
         termPending: { type: boolean }
-        inviteStatus: { type: string, enum: [SENT, FAILED, MINOR, EXISTING_ACCOUNT, NO_EMAIL] }
+        inviteStatus: { type: string, enum: [SENT, FAILED, MINOR, EXISTING_ACCOUNT, NO_EMAIL, EMAIL_IN_USE] }
     NewStudentInput:
       type: object
       description: Os dados de `StudentInput` sem unidade de cadastro nem "Como conheceu" (#900).
@@ -10968,7 +10970,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         anonymizedAt: { type: string, format: date-time }
-        portalAccess: { type: string, enum: [PENDING, ACTIVE], description: "Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26)." }
+        portalAccess: { type: string, enum: [PENDING, ACTIVE], description: "Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26), pela conta ligada ao cadastro (RN-ACE-28)." }
         pendingGuardian:
           type: object
           nullable: true

@@ -1,5 +1,6 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -110,7 +111,7 @@ public class OneOffCharges {
     private static LocalDate parse(String value) {
         if (value == null) throw new ApiValidationException("dueOn", "obrigatório");
         try {
-            return LocalDate.parse(value);
+            return Dates.parse(value);
         } catch (DateTimeParseException e) {
             throw new ApiValidationException("dueOn", "use AAAA-MM-DD");
         }

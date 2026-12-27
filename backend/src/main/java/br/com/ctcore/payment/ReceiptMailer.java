@@ -39,7 +39,7 @@ class ReceiptMailer {
                     .query((rs, n) -> new Object[] {baseUrl + "/api/v1/public/receipts/" + code + "/pdf", rs.getString(1), rs.getInt(2), ReceiptPdf.money(rs.getLong(3)),
                         ReceiptPdf.method(rs.getString(4)), ReceiptPdf.when(rs.getObject(5, OffsetDateTime.class), rs.getString(6))}).single();
             UUID id = email.send(organizationId, to.strip(), EmailTemplate.PAYMENT_CONFIRMED, args);
-            String status = jdbc.sql("select status from email_message where id = :id").param("id", id).query(String.class).single();
+            String status = email.status(organizationId, id);
             if (status.equals("SKIPPED")) return "NO_ADDRESS"; // RN-ALU-10 (D7): endereço "Com problema"
             return Set.of("PENDING", "FAILED").contains(status) ? "FAILED" : "SENT";
         } catch (RuntimeException e) {

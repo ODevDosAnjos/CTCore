@@ -58,8 +58,10 @@ public class StudentRecords {
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
     private final Students students;
+    private final StudentAccess access;
 
-    public StudentRecords(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Students students) {
+    public StudentRecords(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Students students, StudentAccess access) {
+        this.access = access;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -144,12 +146,10 @@ public class StudentRecords {
                 .param("org", org).param("id", id).query((rs, n) -> new PendingGuardian(rs.getString(1), rs.getString(2))).optional().orElse(null);
     }
 
-    /** RN-ACE-26: situação do acesso próprio do aluno adulto (vínculo STUDENT achado pelo e-mail dele); nulo sem conta. */
+    /** RN-ACE-26, RN-ACE-28: situação do acesso próprio do aluno adulto, pela conta ligada ao cadastro; nulo sem acesso pendente ou ativo. */
     private String portalAccess(UUID org, Students.Detail d) {
-        if (d.minor() || d.email() == null) return null;
-        return jdbc.sql("select l.status from account a join account_link l on l.account_id = a.id and l.organization_id = :org and l.role = 'STUDENT' "
-                + "where lower(a.email) = lower(:e) and l.status in ('PENDING', 'ACTIVE')").param("org", org).param("e", d.email())
-                .query(String.class).optional().orElse(null);
+        if (d.minor()) return null;
+        return access.of(org, d.id()).map(StudentAccess.Linked::status).filter(s -> s.equals("PENDING") || s.equals("ACTIVE")).orElse(null);
     }
 
     /** Eventos internos (rascunho da matrícula e limpeza de arquivos pelo sistema): ficam na auditoria e não aparecem no histórico da ficha. */
