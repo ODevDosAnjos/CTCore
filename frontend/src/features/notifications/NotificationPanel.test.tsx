@@ -96,6 +96,14 @@ describe("notificationActions", () => {
     expect(notificationTarget({ type: "EMAIL_PROBLEM", refType: "guardian", refId: "x" })).toBe("/alunos");
     expect(notificationTarget({ type: "PAYMENT_RECEIVED", refType: "charge", refId: "x" })).toBe("/cobrancas");
     expect(notificationTarget({ type: "INVITE_PENDING", refType: "invite", refId: "x" })).toBe("/administradores");
+    // Issue 1188 (RF-NOT-01): a ficha do convidado; sem o id, a lista do papel.
+    const invite = (params: Record<string, unknown>) => notificationTarget({ type: "INVITE_PENDING", refType: "invite", refId: "x", params });
+    expect(invite({ role: "ADMINISTRATOR", recordId: "r" })).toBe("/administradores/r");
+    expect(invite({ role: "TEACHER", recordId: "r" })).toBe("/professores/r");
+    expect(invite({ role: "STUDENT", recordId: "r" })).toBe("/alunos/r");
+    expect(invite({ role: "GUARDIAN", recordId: "r" })).toBe("/alunos/r?aba=responsaveis");
+    expect(["ADMINISTRATOR", "TEACHER", "STUDENT", "GUARDIAN", "COORDINATOR"].map((role) => invite({ role }))).toEqual(["/administradores", "/professores", "/alunos", "/alunos", "/administradores"]);
+    expect(invite({ role: "COORDINATOR", recordId: "r" })).toBe("/administradores");
     expect(notificationTarget({ type: "PORTAL_REQUEST", refType: "portal_request", refId: "x" })).toBe("/operacao/pedidos");
     expect(notificationTarget({ type: "PAYMENT_PROOF", refType: "payment_proof", refId: "x" })).toBe("/cobrancas/conferencia");
     expect(notificationTarget({ type: "CLOSURE_REQUEST", refType: "portal_request", refId: "x" })).toBe("/operacao/pedidos");
