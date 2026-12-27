@@ -43,7 +43,7 @@ Pessoa (nome, telefone/WhatsApp), para quem (para mim, para filho ou filha com n
 - **RN-AEX-06.** "Registrar como aluno" abre a nova matrícula preenchida e guarda a origem. Matrícula com o mesmo telefone até 60 dias depois é ligada automaticamente.
 - **RN-AEX-07.** Aula cancelada com experimental marcada exige reagendar ou cancelar a experimental (RN-AGE-06).
 - **RN-AEX-08.** O Professor vê as experimentais das suas aulas com a permissão "ver aulas experimentais" e pode marcar "Não compareceu".
-- **RN-AEX-09.** Experimental não convertida é anonimizada no prazo da organização (padrão 6 meses).
+- **RN-AEX-09.** Experimental não convertida é anonimizada no prazo da organização (padrão 6 meses), como diz a RN-LGP-07. O pedido anonimizado deixa de contar no limite da RN-AEX-02.
 - **RN-AEX-10.** Formulário com limite por IP, desafio invisível e aceite da política de privacidade.
 
 ### Requisitos
