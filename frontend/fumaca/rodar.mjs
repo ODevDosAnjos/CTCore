@@ -91,6 +91,7 @@ function subirServidor() {
       SPRING_PROFILES_ACTIVE: "local", SERVER_PORT: String(API), MANAGEMENT_PORT: String(GESTAO), APP_BASE_URL: `http://localhost:${WEB}`, LOG_DIR: join(saida, "logs"),
       CTCORE_SEED: "homologacao", CTCORE_SEED_DIR: join(raiz, "infra/seed"),
       STORAGE_ENDPOINT: `http://127.0.0.1:${ARQUIVOS}`,
+      MAILBOX_URL: "", // #1201: sem caixa de e-mail falsa aqui; não cair na de quem está desenvolvendo
     },
   }));
   closeSync(log);

@@ -1,6 +1,7 @@
 package br.com.ctcore.integration;
 
 import br.com.ctcore.integration.IntegrationProperties.Connection;
+import br.com.ctcore.integration.simulated.LocalMailboxEmailSender;
 import br.com.ctcore.integration.simulated.SimulatedChallengeVerifier;
 import br.com.ctcore.integration.simulated.SimulatedEmailSender;
 import br.com.ctcore.integration.real.HttpPostalCodeLookup;
@@ -15,6 +16,8 @@ import java.util.Optional;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 
 /** Escolhe, por conexão, a versão simulada ou a desligada (RNF-40, RNF-41). Desligada: resultado neutro, sem exceção. */
 @Configuration
@@ -49,9 +52,14 @@ public class IntegrationConfig {
         };
     }
 
+    /** #1201: a caixa de e-mail falsa só existe no perfil local; fora dele o endereço dela é ignorado. */
     @Bean
-    public EmailSender emailSender(IntegrationProperties p, Outbox outbox) {
-        if (on("email", p.getEmail())) return new SimulatedEmailSender(outbox);
+    public EmailSender emailSender(IntegrationProperties p, Outbox outbox, Environment env) {
+        if (on("email", p.getEmail())) {
+            EmailSender simulated = new SimulatedEmailSender(outbox);
+            String mailbox = p.getEmail().getBaseUrl();
+            return env.acceptsProfiles(Profiles.of("local")) && mailbox != null && !mailbox.isBlank() ? new LocalMailboxEmailSender(simulated, mailbox) : simulated;
+        }
         return new EmailSender() {
             @Override public boolean isEnabled() { return false; }
             @Override public SendResult send(String to, String s, String b) { return SendResult.NOT_SENT; }

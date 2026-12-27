@@ -26,7 +26,7 @@ Precisa do Node 24 e do npm. Rode os comandos de dentro de `frontend/`.
 ## Como o projeto funciona
 
 - **Proxy:** em desenvolvimento, `/api` vai para `http://localhost:8080` (o back-end local).
-- **MSW:** em desenvolvimento o MSW liga sozinho; para desligar, `VITE_USE_MSW=false npm run dev`. Nos testes ele sempre liga e rota sem handler falha o teste. Os handlers ficam em `src/mocks/handlers.ts`, com o caminho como está no OpenAPI; `src/mocks/msw.test.ts` confere cada um contra `docs/openapi.yaml`.
+- **MSW:** em desenvolvimento o MSW liga sozinho; para desligar, `VITE_USE_MSW=false npm run dev` (com o back-end de pé: README da raiz, "Sistema inteiro"). Nos testes ele sempre liga e rota sem handler falha o teste. Os handlers ficam em `src/mocks/handlers.ts`, com o caminho como está no OpenAPI; `src/mocks/msw.test.ts` confere cada um contra `docs/openapi.yaml`.
 - **Cenários do MSW (#449):** massa de dados fictícia em `src/mocks/cenarios/`, ligada em `npm run dev` e no teste visual; desligada nos testes unitários (`setup.ts`) e no e2e (`VITE_MSW_CENARIOS=false`). Um teste liga com `setScenarios(true)` (o `resetMockSession()` volta ao cenário; `{ termoFamilia: true }` deixa os dois filhos de `familia@` com o termo pendente, "1 de 2"). Datas sempre relativas (`dayShift`).
 
   | Perfil | Rota / dado | O que o cenário traz | Arquivo / teste |
