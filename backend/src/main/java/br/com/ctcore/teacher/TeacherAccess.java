@@ -79,7 +79,7 @@ public class TeacherAccess {
             UUID known = jdbc.sql("select id from account where lower(btrim(email)) = lower(btrim(:e))").param("e", t.email())
                     .query(UUID.class).optional().orElse(null);
             boolean other = t.accountId() != null && !t.accountId().equals(known);
-            boolean taken = known != null && jdbc.sql("select count(*) from teacher where organization_id = :org and account_id = :a and id <> :id")
+            boolean taken = known != null && jdbc.sql("select count(*) from teacher where organization_id = :org and account_id = :a and id <> :id and status = 'ACTIVE'")
                     .param("org", who.organizationId()).param("a", known).param("id", id).query(Integer.class).single() > 0;
             boolean linked = known != null && jdbc.sql("select count(*) from account_link where organization_id = :org and account_id = :a "
                     + "and role = 'TEACHER' and status in ('PENDING', 'ACTIVE')").param("org", who.organizationId()).param("a", known)
@@ -93,6 +93,9 @@ public class TeacherAccess {
                 throw new ApiStatusException(ErrorCode.STAFF_LIMIT_REACHED);
             }
             var issued = invites.inviteTeacher(inviter(who), who.organizationId(), t.email().strip(), t.name(), units);
+            // Quem volta à academia: a conta passa do cadastro inativo para o novo (um cadastro por conta).
+            jdbc.sql("update teacher set account_id = null where organization_id = :org and account_id = :a and id <> :id and status = 'INACTIVE'")
+                    .param("org", who.organizationId()).param("a", issued.accountId()).param("id", id).update();
             jdbc.sql("update teacher set account_id = :a where id = :id").param("a", issued.accountId()).param("id", id).update();
             audit.record(new AuditEntry(actor(who), "teacher.access_granted", "teacher", id.toString(), null, null,
                     Map.of("unitIds", sorted(units)), null, ip));
@@ -179,6 +182,22 @@ public class TeacherAccess {
             else invites.cancel(inviter(who), who.organizationId(), l.id());
         }
         return ended;
+    }
+
+    /**
+     * RN-PRO-02: o e-mail do cadastro mudou. Convite pendente de Professor é cancelado, com o de Administrador que ainda não foi aceito, e a conta
+     * antiga sai do cadastro para o próximo convite ir ao endereço novo. Acesso já aceito não muda: o login é da pessoa (RN-ACE-15).
+     */
+    void emailChanged(AccountPrincipal who, Teachers.Basic t) {
+        List<Open> open = open(who, t);
+        if (open.stream().anyMatch(l -> l.role() == Role.TEACHER && !l.pending())) return; // o de agora: a mesma gravação pode ter encerrado o acesso
+        boolean pending = open.stream().anyMatch(l -> l.role() == Role.TEACHER && l.pending());
+        if (pending && who.role() == Role.ADMINISTRATOR && open.stream().anyMatch(l -> l.role() == Role.ADMINISTRATOR)) {
+            throw new AccessDeniedException("Management access is for the coordinator");
+        }
+        List<Open> canceled = pending ? open.stream().filter(l -> l.pending() && l.role() != Role.COORDINATOR).toList() : List.of();
+        end(who, canceled);
+        if (canceled.size() == open.size()) jdbc.sql("update teacher set account_id = null where id = :id").param("id", t.id()).update();
     }
 
     /**

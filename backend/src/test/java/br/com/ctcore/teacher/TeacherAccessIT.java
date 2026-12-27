@@ -164,7 +164,10 @@ class TeacherAccessIT extends OrganizationBase {
         assertThat(grant(first, null, c).getStatus()).isEqualTo(409);
         adminJdbc().update("update account_link set status = 'ACTIVE' where account_id = (select id from account where email = ?)", taken);
         assertThat(grant(first, null, c).getStatus()).isEqualTo(409);
-        var other = grant(teacher(t, taken, "ACTIVE", t.unitId()), null, c);
+        // Repetido de antes da V142: o índice único o deixa de fora, e o acesso continua recusado.
+        UUID repeated = teacher(t, taken, "INACTIVE", t.unitId());
+        adminJdbc().update("update teacher set status = 'ACTIVE', legacy_duplicate = true where id = ?", repeated);
+        var other = grant(repeated, null, c);
         assertThat(other.getStatus()).isEqualTo(409);
         assertThat(body(other).get("code").asText()).isEqualTo("ALREADY_LINKED");
 
