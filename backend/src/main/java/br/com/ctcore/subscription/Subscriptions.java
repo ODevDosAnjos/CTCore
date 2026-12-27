@@ -155,19 +155,39 @@ public class Subscriptions {
     /** Recalcula a situação (função pura, D5) e grava, com auditoria, se mudou. Dentro da organização. */
     Transition refresh(UUID org, AuditActor actor, String ip) {
         Row row = load(org, true).orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-        SubscriptionSituation next = SubscriptionSituation.of(today(clock), row.facts());
+        LocalDate today = today(clock);
+        SubscriptionSituation next = SubscriptionSituation.of(today, row.facts());
         if (next != row.status()) {
             jdbc.sql("update subscription set status = :s, status_changed_at = :now where organization_id = :o").param("s", next.name()).param("now", OffsetDateTime.now(clock))
                     .param("o", org).update();
             audit.record(new AuditEntry(actor, "subscription.status_changed", "subscription", org.toString(), null, Map.of("status", row.status().name()),
                     Map.of("status", next.name()), null, ip));
         }
+        // RN-ASS-26: voltou do período sem acesso, já com o ciclo vencido e sem dívida. É o único ponto que decide se esse período é cobrado. Fica depois de gravar
+        // a situação: a fatura de R$ 0 volta aqui e tem de encontrar a coluna já atualizada.
+        if (row.status().blocksAll() && !next.blocksAll() && row.oldestOpenDue() == null && !today.isBefore(row.cycleEnd())) {
+            openCycle(org, row, today, today.getDayOfMonth(), today);
+        }
         return new Transition(row.status(), next);
     }
 
     /**
+     * D2 da 127: abre o ciclo que começa em {@code start}, com o pico de vagas desde o início do ciclo anterior ({@code row}), e a fatura dele. Dentro da organização,
+     * com a assinatura travada.
+     */
+    void openCycle(UUID org, Row row, LocalDate start, int anchorDay, LocalDate today) {
+        LocalDate end = nextEnd(start, anchorDay);
+        Invoicing.Created created = invoicing.create(org, start, end, today, seats.peak(org, row.cycleStart(), start));
+        jdbc.sql("update subscription set cycle_start = :s, cycle_end = :e, cycle_anchor_day = :a where organization_id = :o").param("s", start).param("e", end)
+                .param("a", anchorDay).param("o", org).update();
+        audit.record(new AuditEntry(SYSTEM, "subscription.invoice_generated", "subscription_invoice", created.id().toString(), null, null,
+                Map.of("cycleStart", start.toString(), "cycleEnd", end.toString(), "totalCents", created.totalCents()), null, null));
+        if (created.paid()) invoicePaid(org, created.id(), "FREE", SYSTEM, null);
+    }
+
+    /**
      * Fatura paga (cobrança aprovada ou total zero): audita, ativa a assinatura se era a primeira (evento {@link FirstInvoicePaid}, uma vez) e recalcula a
-     * situação, o que devolve o acesso completo na hora (RN-ASS-08). Dentro da organização.
+     * situação, o que devolve o acesso completo na hora (RN-ASS-08) e, para quem estava sem acesso, recomeça o ciclo (RN-ASS-26). Dentro da organização.
      */
     void invoicePaid(UUID org, UUID invoiceId, String method, AuditActor actor, String ip) {
         long total = jdbc.sql("select total_cents from subscription_invoice where id = :i and organization_id = :o").param("i", invoiceId).param("o", org)
@@ -197,8 +217,11 @@ public class Subscriptions {
                 default -> false;
             };
             if (access != Access.FULL) return new View(status, notice ? status : null, null, null, null, null, null, null, null, null, null, null, null);
-            int peak = Math.max(seats.peak(org, row.cycleStart(), row.cycleEnd()), seats.current(org));
-            Invoicing.Composition next = invoicing.compose(org, peak, row.cycleEnd());
+            // Com o ciclo já vencido, a próxima fatura nasce de hoje em diante (RN-ASS-26): a previsão nunca fica no passado.
+            LocalDate today = today(clock);
+            LocalDate from = row.cycleEnd().isBefore(today) ? today : row.cycleEnd();
+            int peak = Math.max(seats.peak(org, row.cycleStart(), from), seats.current(org));
+            Invoicing.Composition next = invoicing.compose(org, peak, from);
             DiscountView discount = next.discountId() == null ? null : jdbc.sql("select kind, value, case when cycles_total is null then null else cycles_total - cycles_used end "
                     + "from subscription_discount where id = :d and organization_id = :o").param("d", next.discountId()).param("o", org)
                     .query((rs, n) -> new DiscountView(rs.getString(1), rs.getLong(2), (Integer) rs.getObject(3))).single();
@@ -206,7 +229,7 @@ public class Subscriptions {
                     ? SubscriptionSituation.canceledOn(row.facts()).plusDays(SubscriptionSituation.EXPORT_DAYS) : null;
             return new View(status, notice ? status : null, row.cycleStart(), row.cycleEnd(), seats.current(org), peak, discount,
                     new NextInvoice(next.baseCents(), next.seats(), next.seatUnitCents(), next.seatsCents(), next.discountCents(), next.totalCents(),
-                            row.cycleEnd().plusDays(Invoicing.DUE_DAYS)), row.courtesyUntil(), exportUntil, seats.list(org), SubscriptionSituation.EXPORT_DAYS,
+                            from.plusDays(Invoicing.DUE_DAYS)), row.courtesyUntil(), exportUntil, seats.list(org), SubscriptionSituation.EXPORT_DAYS,
                     billing(org));
         });
     }

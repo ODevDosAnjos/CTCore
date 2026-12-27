@@ -264,7 +264,7 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         clock.day("2026-06-26");
         var failing = spy(subs);
         doThrow(new IllegalStateException("x")).when(failing).load(bad.orgId(), true);
-        new SubscriptionDailyJob(tx, jdbc, failing, invoicing, seats, pay, new SubscriptionNotices(notifications), audit, clock).run();
+        new SubscriptionDailyJob(tx, jdbc, failing, pay, new SubscriptionNotices(notifications), clock).run();
         assertThat(status(good)).isEqualTo("OVERDUE");
         assertThat(status(bad)).isEqualTo("AWAITING_PAYMENT");
     }
@@ -294,5 +294,130 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(count("select count(*) from subscription where organization_id = ?", without.orgId())).isZero();
         assertThat(withSubscription).isNotNull();
+    }
+
+    private Object of(UUID invoice, String column) {
+        return adminJdbc().queryForObject("select " + column + "::text from subscription_invoice where id = ?", String.class, invoice);
+    }
+
+    private void refreshAgain(Tenant t) {
+        Scope.run(tx, t.orgId(), () -> subs.refresh(t.orgId(), PANEL, null));
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA7 (RN-ASS-26): quem paga depois de suspenso volta com um ciclo novo, que começa nesse dia, e uma fatura só, criada na hora; os meses sem acesso não são cobrados")
+    void restartsAfterSuspension() {
+        var who = new AccountPrincipal[1];
+        var t = owingSinceJuly(who, "2026-08-25");
+        assertThat(status(t)).isEqualTo("SUSPENDED");
+        clock.day("2026-10-10");
+        paid(t, who[0], 1);
+        assertThat(status(t)).isEqualTo("ACTIVE");
+        assertThat(cycle(t)).isEqualTo("2026-10-10 2026-11-10 10");
+        assertThat(invoices(t)).isEqualTo(3);
+        UUID fresh = invoice(t, 2);
+        assertThat(of(fresh, "status")).isEqualTo("OPEN");
+        assertThat(of(fresh, "cycle_start")).isEqualTo("2026-10-10");
+        assertThat(of(fresh, "cycle_end")).isEqualTo("2026-11-10");
+        assertThat(of(fresh, "due_date")).isEqualTo("2026-10-20");
+        assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'subscription.invoice_generated' and entity_id = ? and actor_type = 'SYSTEM'", t.orgId(), fresh.toString()))
+                .isEqualTo(1);
+        refreshAgain(t); // de novo no mesmo dia: nada recomeça
+        for (String day : List.of("2026-10-10", "2026-10-11", "2026-10-12")) on(day);
+        assertThat(invoices(t)).isEqualTo(3);
+        assertThat(cycle(t)).isEqualTo("2026-10-10 2026-11-10 10");
+        paid(t, who[0], 2);
+        on("2026-11-10");
+        assertThat(cycle(t)).isEqualTo("2026-11-10 2026-12-10 10");
+        assertThat(invoices(t)).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA8 (RN-ASS-26): em Somente leitura o ciclo não muda e o mês seguinte é cobrado normalmente, uma vez")
+    void readOnlyKeepsTheCycle() {
+        var who = new AccountPrincipal[1];
+        var t = owingSinceJuly(who, "2026-08-20");
+        assertThat(status(t)).isEqualTo("READ_ONLY");
+        paid(t, who[0], 1);
+        assertThat(cycle(t)).isEqualTo("2026-07-15 2026-08-15 15");
+        assertThat(invoices(t)).isEqualTo(2);
+        on("2026-08-21");
+        on("2026-08-22");
+        assertThat(invoices(t)).isEqualTo(3);
+        assertThat(cycle(t)).isEqualTo("2026-08-15 2026-09-15 15");
+        assertThat(of(invoice(t, 2), "cycle_start")).isEqualTo("2026-08-15");
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA9 (RN-ASS-26): quem volta de Cancelada por dívida recomeça do mesmo jeito")
+    void restartsAfterCancellationByDebt() {
+        var who = new AccountPrincipal[1];
+        var t = owingSinceJuly(who, "2026-11-23");
+        assertThat(status(t)).isEqualTo("CANCELED");
+        clock.day("2026-12-01");
+        paid(t, who[0], 1);
+        assertThat(status(t)).isEqualTo("ACTIVE");
+        assertThat(cycle(t)).isEqualTo("2026-12-01 2027-01-01 1");
+        assertThat(invoices(t)).isEqualTo(3);
+        assertThat(of(invoice(t, 2), "due_date")).isEqualTo("2026-12-11");
+        on("2026-12-02");
+        assertThat(invoices(t)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA11 (RN-ASS-22, 24, 26): a fatura do recomeço cobra o maior número de vagas desde o início do último ciclo e gasta um só ciclo do desconto")
+    void restartUsesPeakAndOneDiscountCycle() {
+        var who = new AccountPrincipal[1];
+        var t = owingSinceJuly(who, "2026-08-25");
+        seatsAt(t, 3, "2026-07-01T12:00:00Z"); // ciclo anterior: não conta
+        seatsAt(t, 1, "2026-07-10T12:00:00Z");
+        seatsAt(t, 2, "2026-08-18T12:00:00Z"); // depois do fim do ciclo, antes de suspender
+        seatsAt(t, 0, "2026-08-20T12:00:00Z");
+        UUID discount = discounts.grant(t.orgId(), new Discounts.Spec(Discounts.Kind.PERCENT, 10, 3, "PANEL", null), PANEL);
+        clock.day("2026-10-10");
+        paid(t, who[0], 1);
+        assertThat(of(invoice(t, 2), "seats")).isEqualTo("2");
+        assertThat(of(invoice(t, 2), "total_cents")).isEqualTo("22500");
+        assertThat(adminJdbc().queryForObject("select cycles_used from subscription_discount where id = ?", Integer.class, discount)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA11 (RN-ASS-24, 26): com desconto de 100% a fatura do recomeço nasce paga, a assinatura fica Ativa e nada entra em laço")
+    void freeRestart() {
+        var who = new AccountPrincipal[1];
+        var t = owingSinceJuly(who, "2026-08-25");
+        UUID discount = discounts.grant(t.orgId(), new Discounts.Spec(Discounts.Kind.PERCENT, 100, 5, "PANEL", null), PANEL);
+        clock.day("2026-10-10");
+        paid(t, who[0], 1);
+        assertThat(invoices(t)).isEqualTo(3);
+        assertThat(of(invoice(t, 2), "status")).isEqualTo("PAID");
+        assertThat(of(invoice(t, 2), "total_cents")).isEqualTo("0");
+        assertThat(status(t)).isEqualTo("ACTIVE");
+        refreshAgain(t);
+        on("2026-10-10");
+        on("2026-10-11");
+        assertThat(invoices(t)).isEqualTo(3);
+        assertThat(cycle(t)).isEqualTo("2026-10-10 2026-11-10 10");
+        assertThat(adminJdbc().queryForObject("select cycles_used from subscription_discount where id = ?", Integer.class, discount)).isEqualTo(1);
+        assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'subscription.status_changed' and after_data ->> 'status' = 'ACTIVE'", t.orgId())).isEqualTo(2); // a primeira ativação e a volta
+        assertThat(events).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA13 (RN-ASS-13, 26): cortesia dada a uma academia Suspensa e fatura paga antes do fim dela: não recomeça; a próxima fatura nasce no fim da cortesia")
+    void courtesyInsteadOfRestart() {
+        var who = new AccountPrincipal[1];
+        var t = owingSinceJuly(who, "2026-08-25");
+        clock.day("2026-10-01");
+        assertThat(courtesies.grant(t.orgId(), 15, PANEL)).isEqualTo(LocalDate.parse("2026-10-16"));
+        assertThat(status(t)).isEqualTo("SUSPENDED");
+        clock.day("2026-10-10");
+        paid(t, who[0], 1);
+        assertThat(status(t)).isEqualTo("COURTESY");
+        on("2026-10-15");
+        assertThat(invoices(t)).isEqualTo(2);
+        on("2026-10-16");
+        assertThat(invoices(t)).isEqualTo(3);
+        assertThat(cycle(t)).isEqualTo("2026-10-16 2026-11-16 16");
     }
 }

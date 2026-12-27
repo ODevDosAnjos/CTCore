@@ -228,4 +228,21 @@ class SubscriptionBillingIT extends SubscriptionBase {
         clock.day("2026-07-15");
         assertThat(create(t, "2026-07-15", "2026-08-01", 1).totalCents()).isEqualTo(26000L);
     }
+
+    @Test
+    @DisplayName("Issue 1190 CA12 (RF-ASS-01, RN-ASS-26): em Suspensa a previsão vence em hoje mais 10 dias, nunca no passado, e traz o total da fatura que nasce ao pagar no mesmo dia")
+    void forecastWhileSuspended() {
+        var who = new AccountPrincipal[1];
+        var t = owingSinceJuly(who, "2026-08-25");
+        seatsAt(t, 2, "2026-08-18T12:00:00Z"); // depois do fim do ciclo
+        seatsAt(t, 0, "2026-08-20T12:00:00Z");
+        discounts.grant(t.orgId(), new Discounts.Spec(Discounts.Kind.PERCENT, 10, 3, "PANEL", null), PANEL);
+        clock.day("2026-10-10");
+        var forecast = subs.view(who[0]).nextInvoice();
+        assertThat(forecast.dueDate()).isEqualTo(LocalDate.parse("2026-10-20"));
+        paid(who[0], invoice(t, 1));
+        assertThat(column(invoice(t, 2), "total_cents")).isEqualTo(forecast.totalCents()).isEqualTo(22500L);
+        assertThat(column(invoice(t, 2), "due_date").toString()).isEqualTo("2026-10-20");
+        assertThat(subs.view(who[0]).nextInvoice().dueDate()).isEqualTo(LocalDate.parse("2026-11-20"));
+    }
 }
