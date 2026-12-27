@@ -4458,7 +4458,7 @@ paths:
         precisa de ao menos um responsável já vinculado (400 em `birthDate`). CPF de outro aluno: 409 `STUDENT_CPF_EXISTS`; sem CPF, nome ou
         nascimento mudados para os de outro aluno: 409 `STUDENT_POSSIBLE_DUPLICATE`, repetível com `confirmDuplicate` igual a `true`; os dois
         trazem em `fields` só `id`, `name` e `photoUrl` do existente. Campo fora do contrato é ignorado. Fora do alcance do Administrador, 404.
-        Trocar o e-mail do adulto que ainda não aceitou o convite desfaz a ligação com a conta convidada (RN-ACE-28).
+        Trocar o e-mail do adulto que ainda não aceitou o convite desfaz a ligação com a conta convidada, cancela o convite e encerra o acesso pendente (RN-ACE-28).
         Grava `student.updated` com antes e depois só dos campos não pessoais; sem mudança, nada é gravado.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -5053,7 +5053,7 @@ paths:
       description: |
         Corpo com os dados do responsável, `financial` (opcional; o primeiro responsável é sempre o financeiro; `true` passa o financeiro
         ao novo) e `reason` obrigatório (GUARDIAN_ADDED, GUARDIAN_REPLACED, DATA_CORRECTION ou OTHER, com `reasonText` de 3 a 200 só no OTHER). Terceiro responsável: 409 `GUARDIAN_LIMIT`; o mesmo responsável já ligado,
-        409; CPF e e-mail em conflito com outro cadastro, 409 `GUARDIAN_CONFLICT`. Grava `student.guardian_linked` com o motivo.
+        409; CPF ou e-mail de outra pessoa da academia, 409 `GUARDIAN_CONFLICT` (o cadastro sem nenhum aluno volta com o mesmo CPF e outro e-mail, RN-RSP-08). Grava `student.guardian_linked` com o motivo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5096,6 +5096,69 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /students/{id}/guardians/{guardianId}/data:
+    get:
+      summary: Dados do responsável para a correção (RN-RSP-08). Coordenador e Administrador.
+      description: |
+        O único lugar que devolve o CPF do responsável. Os campos `can*` dizem o que quem chama pode mudar; `otherStudents` conta os outros alunos dele, sem dizer quais.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: "Os dados atuais, com `Cache-Control: no-store`."
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentGuardianData' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      summary: Corrige os dados do responsável, para todos os alunos dele (RN-RSP-08). Coordenador e Administrador.
+      description: |
+        CPF e e-mail só por quem alcança todos os alunos do responsável (403). O e-mail é o login da pessoa: com acesso ativo ou encerrado pelo prazo do ex-aluno, 409 `CONFLICT`;
+        sem acesso ativo, cancela o convite anterior e convida o endereço novo, sem alterar conta nenhuma (no máximo quatro convites por dia por pessoa, 429). CPF ou e-mail de outra
+        pessoa da academia: 409 `GUARDIAN_CONFLICT`. Recusa não grava campo nenhum. Grava `student.guardian_updated` em cada aluno, com os campos só como "alterado"; sem mudança, nada.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StudentGuardianDataInput' } } }
+      responses:
+        '200':
+          description: Aluno atualizado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentDetail' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: E-mail que só a pessoa troca, ou dado de outra pessoa (CONFLICT, GUARDIAN_CONFLICT, STUDENT_ANONYMIZED).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '429':
+          description: Limite de convites do dia (TOO_MANY_REQUESTS).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/{id}/guardians/{guardianId}/access/remove:
+    post:
+      summary: Tira o acesso ativo do responsável ao portal (RN-ACE-29). Coordenador e Administrador.
+      description: |
+        Sem corpo. Vale na hora, também para a sessão aberta. O vínculo com os alunos, o papel financeiro e os e-mails de cobrança continuam. Quem não alcança todos os alunos dele: 403.
+        Acesso que não está ativo, ou responsável que também é aluno com a mesma conta: 409. Grava `student.guardian_access_removed` em cada aluno.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: guardianId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Aluno atualizado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /students/{id}/guardians/{guardianId}/unlink:
     post:
       summary: Desliga o responsável do aluno (RN-RSP-05). Coordenador e Administrador.
@@ -5133,7 +5196,8 @@ paths:
     post:
       summary: Reenvia o convite pendente do responsável (RN-RSP-05, RN-ACE-13). Coordenador e Administrador.
       description: |
-        Invalida o convite anterior; no máximo 3 reenvios por dia (429). Acesso já ativo: 409. Grava `student.guardian_invite_resent`.
+        Invalida o convite anterior; no máximo 3 reenvios por dia (429). Sem acesso (tirado pela gestão, RN-ACE-29), convida de novo o mesmo e-mail.
+        Acesso já ativo ou encerrado pelo prazo do ex-aluno: 409. Grava `student.guardian_invite_resent`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5152,7 +5216,7 @@ paths:
       summary: Copia o link de um convite novo do responsável (RN-ACE-26). Coordenador e Administrador.
       description: |
         Sem corpo. Cancela o convite anterior, gera um novo (7 dias, uso único) e devolve o link uma única vez; nada é enviado por e-mail. Conta no limite de
-        3 reenvios por dia junto com o reenvio por e-mail (429). Acesso já ativo: 409. Grava `student.guardian_invite_resent` com `channel: copy`, sem o link.
+        3 reenvios por dia junto com o reenvio por e-mail (429). Acesso que não está pendente: 409. Grava `student.guardian_invite_resent` com `channel: copy`, sem o link.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5170,6 +5234,43 @@ paths:
         '429':
           description: Limite de reenvios do dia (TOO_MANY_REQUESTS).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/{id}/portal-invite:
+    post:
+      summary: Convida o aluno adulto sem acesso para o e-mail atual da ficha (RN-ACE-29). Coordenador e Administrador.
+      description: |
+        Sem corpo. Responde 200 também quando não convida; `inviteStatus` diz por quê. Aluno menor, com acesso pendente, ativo ou encerrado pelo prazo do ex-aluno: 409. No máximo quatro
+        convites por dia por pessoa (429). Grava `student.access_granted`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: O resultado do convite.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PortalInviteResult' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429':
+          description: Limite de convites do dia (TOO_MANY_REQUESTS).
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /students/{id}/portal-access/remove:
+    post:
+      summary: Tira o acesso do aluno adulto ao portal, pendente ou ativo (RN-ACE-29). Coordenador e Administrador.
+      description: |
+        Sem corpo. Cancela o convite, encerra o vínculo com a academia e vale na hora, também para a sessão aberta; o cadastro, o login e outras academias continuam. Sem acesso
+        pendente ou ativo: 409. Grava `student.access_removed`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Aluno atualizado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StudentDetail' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /students/{id}/portal-invite/link:
     post:
       summary: Copia o link de um convite novo do aluno adulto (RN-ACE-26). Coordenador e Administrador.
@@ -9895,6 +9996,27 @@ components:
         financial: { type: boolean, description: "Em `POST /students`, exatamente um dos dois; em ligar, opcional." }
         reason: { type: string, enum: [GUARDIAN_ADDED, GUARDIAN_REPLACED, DATA_CORRECTION, OTHER], description: Obrigatório ao ligar pela rota de responsáveis; vai para a auditoria }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+    StudentGuardianDataInput:
+      type: object
+      required: [name, cpf, email, phone]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80 }
+        cpf: { type: string, description: CPF com dígitos verificadores; guardado só com dígitos. }
+        email: { type: string, format: email }
+        phone: { type: string, description: Celular com DDD. }
+    StudentGuardianData:
+      type: object
+      required: [name, cpf, email, phone, access, otherStudents, canChangeIdentity, canChangeEmail, canRemoveAccess]
+      properties:
+        name: { type: string }
+        cpf: { type: string, description: Só dígitos. }
+        email: { type: string, description: "O e-mail da conta, que é o login da pessoa." }
+        phone: { type: string }
+        access: { type: string, enum: [PENDING, ACTIVE, ENDED, EXPIRED] }
+        otherStudents: { type: integer, minimum: 0 }
+        canChangeIdentity: { type: boolean, description: "CPF e, conforme o acesso, e-mail; falso para quem não alcança todos os alunos dele." }
+        canChangeEmail: { type: boolean }
+        canRemoveAccess: { type: boolean }
     StudentInput:
       type: object
       required: [registeredUnitId, name, birthDate, postalCode, street, number, district, city, state]
@@ -10863,7 +10985,7 @@ components:
         email: { type: string }
         phone: { type: string }
         financial: { type: boolean }
-        access: { type: string, enum: [PENDING, ACTIVE] }
+        access: { type: string, enum: [PENDING, ACTIVE, ENDED, EXPIRED], description: "ENDED, sem acesso; EXPIRED, encerrado pelo prazo do ex-aluno (RN-INA-09)." }
         emailProblem: { type: boolean }
     StudentDetail:
       type: object
@@ -10956,6 +11078,11 @@ components:
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
+    PortalInviteResult:
+      type: object
+      required: [inviteStatus]
+      properties:
+        inviteStatus: { type: string, enum: [SENT, FAILED, EXISTING_ACCOUNT, NO_EMAIL, EMAIL_IN_USE], description: "FAILED, o convite foi criado e o e-mail não saiu; EMAIL_IN_USE, o e-mail é de outra pessoa da academia." }
     InviteLink:
       type: object
       required: [link, expiresAt]
@@ -10969,7 +11096,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         anonymizedAt: { type: string, format: date-time }
-        portalAccess: { type: string, enum: [PENDING, ACTIVE], description: "Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26), pela conta ligada ao cadastro (RN-ACE-28)." }
+        portalAccess: { type: string, enum: [PENDING, ACTIVE, EXPIRED], description: "Ausente sem acesso; EXPIRED, encerrado pelo prazo do ex-aluno (RN-INA-09). Só na ficha da gestão, só para aluno adulto com conta de portal nesta organização (RN-ACE-26), pela conta ligada ao cadastro (RN-ACE-28)." }
         pendingGuardian:
           type: object
           nullable: true
@@ -11034,7 +11161,7 @@ components:
               email: { type: string }
               phone: { type: string }
               financial: { type: boolean }
-              access: { type: string, enum: [PENDING, ACTIVE] }
+              access: { type: string, enum: [PENDING, ACTIVE, ENDED, EXPIRED], description: "ENDED, sem acesso; EXPIRED, encerrado pelo prazo do ex-aluno (RN-INA-09)." }
               emailProblem: { type: boolean }
         lastChange: { $ref: '#/components/schemas/LastChange' }
     StudentHistoryEntry:

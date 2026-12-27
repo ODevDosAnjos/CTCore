@@ -98,3 +98,71 @@ describe("ficha e histórico do aluno x OpenAPI (RF-ALU-03)", () => {
     expect(withContacts).not.toHaveProperty("cpf");
   });
 });
+
+describe("acesso ao portal e dados do responsável pela ficha x OpenAPI (issue 1178)", () => {
+  const ADULT = "00000000-0000-0000-0000-000000000701";
+  const DATA = `/students/${MINOR}/guardians/${GUARDIAN}/data`;
+  const read = async (path: string) => (await send("GET", path)).json();
+  const adult = async (email: string) => {
+    const d = await read(`/students/${ADULT}`);
+    expect((await send("PUT", `/students/${ADULT}`, { ...d, email })).status).toBe(200);
+  };
+
+  it("o contrato declara as rotas, os esquemas e as situações novas", () => {
+    const responses = (path: string, method: string) => Object.keys(openapi.paths[path][method].responses);
+    expect(responses("/students/{id}/portal-invite", "post")).toEqual(expect.arrayContaining(["200", "401", "403", "404", "409", "429"]));
+    expect(responses("/students/{id}/portal-access/remove", "post")).toEqual(expect.arrayContaining(["200", "401", "403", "404", "409"]));
+    expect(responses("/students/{id}/guardians/{guardianId}/data", "get")).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
+    expect(responses("/students/{id}/guardians/{guardianId}/data", "put")).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409", "429"]));
+    expect(responses("/students/{id}/guardians/{guardianId}/access/remove", "post")).toEqual(expect.arrayContaining(["200", "401", "403", "404", "409"]));
+    const schemas = openapi.components.schemas;
+    expect(schemas.StudentGuardianRow.properties.access.enum).toEqual(["PENDING", "ACTIVE", "ENDED", "EXPIRED"]);
+    expect(schemas.StudentRecord.properties.portalAccess.enum).toEqual(["PENDING", "ACTIVE", "EXPIRED"]);
+  });
+
+  it("aluno adulto: convida o e-mail atual, tira o acesso e o quinto convite do dia dá 429; menor e pendente, 409", async () => {
+    expect((await send("POST", `/students/${ADULT}/portal-invite`)).status).toBe(401);
+    await login("ana@exemplo.com");
+    expect(await (await send("POST", `/students/${ADULT}/portal-invite`)).json()).toEqual({ inviteStatus: "NO_EMAIL" });
+    await adult("responsavel1@alfa.test");
+    expect(await (await send("POST", `/students/${ADULT}/portal-invite`)).json()).toEqual({ inviteStatus: "EMAIL_IN_USE" });
+    await adult("adulto@alfa.test");
+    for (let i = 0; i < 4; i++) {
+      expect(await (await send("POST", `/students/${ADULT}/portal-invite`)).json()).toEqual({ inviteStatus: "SENT" });
+      expect((await read(`/students/${ADULT}/record`)).portalAccess).toBe("PENDING");
+      expect((await send("POST", `/students/${ADULT}/portal-invite`)).status).toBe(409);
+      expect((await send("POST", `/students/${ADULT}/portal-access/remove`)).status).toBe(200);
+      expect(await read(`/students/${ADULT}/record`)).not.toHaveProperty("portalAccess");
+    }
+    expect((await send("POST", `/students/${ADULT}/portal-invite`)).status).toBe(429);
+    expect((await send("POST", `/students/${ADULT}/portal-access/remove`)).status).toBe(409);
+    expect((await send("POST", `/students/${MINOR}/portal-invite`)).status).toBe(409);
+  });
+
+  it("trocar o e-mail do adulto antes do aceite desfaz o acesso pendente", async () => {
+    await login("ana@exemplo.com");
+    await adult("um@alfa.test");
+    await send("POST", `/students/${ADULT}/portal-invite`);
+    await adult("dois@alfa.test");
+    expect(await read(`/students/${ADULT}/record`)).not.toHaveProperty("portalAccess");
+  });
+
+  it("responsável: lê os dados do esquema, corrige, recusa o que é de outra pessoa e protege o login ativo", async () => {
+    await login("ana@exemplo.com");
+    const now = await read(DATA);
+    expect(Object.keys(now).sort()).toEqual([...openapi.components.schemas.StudentGuardianData.required].sort());
+    expect(now).toMatchObject({ cpf: "98765432100", access: "PENDING", canChangeIdentity: true, canChangeEmail: true, canRemoveAccess: false });
+    const body = { name: now.name, cpf: now.cpf, email: now.email, phone: now.phone };
+    expect((await send("PUT", DATA, { ...body, cpf: "1" })).status).toBe(400);
+    const taken = await send("PUT", DATA, { ...body, cpf: "52998224725", email: "novo@alfa.test" });
+    expect(taken.status).toBe(200);
+    expect((await taken.json()).guardians[0]).toMatchObject({ email: "novo@alfa.test", access: "PENDING" });
+    const linked = await (await send("POST", `/students/${MINOR}/guardians`, { name: "Resp Dois", cpf: "11144477735", email: "dois@alfa.test", phone: "21911112222", reason: "GUARDIAN_ADDED" })).json();
+    expect(linked.guardians).toHaveLength(2);
+    const conflict = await send("PUT", DATA, { ...body, email: "dois@alfa.test" });
+    expect(conflict.status).toBe(409);
+    expect((await conflict.json()).code).toBe("GUARDIAN_CONFLICT");
+    expect((await send("POST", DATA.replace("/data", "/access/remove"))).status).toBe(409);
+    expect((await send("GET", DATA.replace(GUARDIAN, "00000000-0000-0000-0000-0000000009ff"))).status).toBe(404);
+  });
+});

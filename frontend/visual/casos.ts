@@ -390,6 +390,7 @@ export const casos: Caso[] = [
   { nome: "aluno-trocar-plano", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Trocar Plano", papel: "menuitem" }] },
   { nome: "aluno-transferir-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Transferir", papel: "menuitem" }] },
   { nome: "aluno-desligar-responsavel", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }, { clicar: "Desligar" }] },
+  { nome: "aluno-corrigir-responsavel", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }, { clicar: "Corrigir Dados" }] }, // issue 1178
   // Telas do canvas já construídas que o MSW alcança por rota (#435).
   { nome: "inicio-professor", rota: "/", perfil: prof },
   { nome: "matricula-aluno", rota: "/alunos/nova-matricula", perfil: ana },

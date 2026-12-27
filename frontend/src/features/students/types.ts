@@ -1,6 +1,7 @@
 import type { ChargeSituation } from "@/features/charges/types";
 // Formato do servidor (docs/openapi.yaml: StudentDetail, StudentGuardianRow, StudentRef, PortalStudentCard). As telas vêm na ficha (#60), na matrícula (#67) e no portal (#89).
-export type StudentGuardianAccess = "PENDING" | "ACTIVE";
+// ENDED: sem acesso (tirado pela gestão); EXPIRED: encerrado pelo prazo do ex-aluno (RN-INA-09), sem convite.
+export type StudentGuardianAccess = "PENDING" | "ACTIVE" | "ENDED" | "EXPIRED";
 
 export interface StudentGuardianRow {
   guardianId: string;
@@ -48,6 +49,21 @@ export interface StudentRef {
 export interface PortalStudentCard extends StudentRef {
   self: boolean;
 }
+
+/** RN-RSP-08: os dados para a correção e o que quem lê pode mudar; o CPF só vem aqui. */
+export interface StudentGuardianData {
+  name: string;
+  cpf: string;
+  email: string;
+  phone: string;
+  access: StudentGuardianAccess;
+  otherStudents: number;
+  canChangeIdentity: boolean;
+  canChangeEmail: boolean;
+  canRemoveAccess: boolean;
+}
+
+export type StudentGuardianDataInput = Pick<StudentGuardianData, "name" | "cpf" | "email" | "phone">;
 
 export interface StudentGuardianInput {
   name: string;
@@ -159,8 +175,12 @@ export interface StudentRecord {
   lastChange?: { at: string; by: string | null };
   /** Quando o aluno foi anonimizado (RF-LGP-04); some quando não foi. */
   anonymizedAt?: string;
-  /** RN-ACE-26: acesso próprio do aluno adulto com conta de portal; só na ficha da gestão. */
-  portalAccess?: "PENDING" | "ACTIVE";
+  /** RN-ACE-26, RN-ACE-29: acesso próprio do aluno adulto; só na ficha da gestão, ausente sem acesso. */
+  portalAccess?: "PENDING" | "ACTIVE" | "EXPIRED";
+}
+/** RN-ACE-29: o resultado do convite pela ficha. */
+export interface PortalInviteResult {
+  inviteStatus: "SENT" | "FAILED" | "EXISTING_ACCOUNT" | "NO_EMAIL" | "EMAIL_IN_USE";
 }
 /** RN-ACE-26: o link do convite novo, mostrado uma única vez. */
 export interface InviteLink {
