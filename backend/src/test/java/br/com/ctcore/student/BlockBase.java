@@ -20,6 +20,7 @@ abstract class BlockBase extends SituationBase {
 
     @Autowired OrganizationTransactions transactions;
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired AuditService audit;
     @Autowired SituationNotice notice;
     @Autowired br.com.ctcore.integration.PaymentGateway gateway;
@@ -35,7 +36,7 @@ abstract class BlockBase extends SituationBase {
     }
 
     int block(String instant) {
-        return new OverdueBlockJob(transactions, jdbc, audit, notice, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC)).runOnce();
+        return new OverdueBlockJob(transactions, jdbc, organizations, audit, notice, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC)).runOnce();
     }
 
     Tenant connected() {

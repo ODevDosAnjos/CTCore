@@ -21,12 +21,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** RN-COM-11 (D3, D4): "Cobrança gerada" e "Diferença de reajuste" saem uma vez, ao pagador, quando faltam até 10 dias para o vencimento. */
 class ChargeNoticeIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired br.com.ctcore.integration.Outbox outbox;
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
 
     private ChargeNoticeJob job() {
-        return new ChargeNoticeJob(transactions, jdbc, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/");
+        return new ChargeNoticeJob(transactions, jdbc, organizations, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/");
     }
 
     private UUID charge(Tenant t, UUID student, String due, String status) {
@@ -192,7 +193,7 @@ class ChargeNoticeIT extends OrganizationBase {
         logs.start();
         root.addAppender(logs);
         try {
-            new ChargeNoticeJob(transactions, jdbc, failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/").runOnce();
+            new ChargeNoticeJob(transactions, jdbc, organizations, failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/").runOnce();
         } finally {
             root.detachAppender(logs);
         }

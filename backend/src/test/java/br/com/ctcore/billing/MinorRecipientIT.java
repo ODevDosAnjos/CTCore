@@ -45,7 +45,7 @@ class MinorRecipientIT extends ReminderBase {
         UUID block = charge(t, student, "2026-09-10", "OPEN");
         adminJdbc().update("update charge set type = 'MONTHLY' where id = ?", block);
         UUID manual = charge(t, student, "2026-10-20", "OPEN");
-        new ChargeNoticeJob(transactions, jdbc, email, CLOCK, "https://app.test/").runOnce();
+        new ChargeNoticeJob(transactions, jdbc, organizations, email, CLOCK, "https://app.test/").runOnce();
         job().runOnce();
         var sender = new ReminderSender(jdbc, email, CLOCK, "https://app.test/");
         transactions.provision(t.orgId(), () -> sender.send(t.orgId(), manual, "MANUAL", null, EmailTemplate.REMINDER_BEFORE, null, null));

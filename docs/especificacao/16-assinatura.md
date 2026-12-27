@@ -28,9 +28,9 @@ Alunos, responsáveis, professores e unidades não mudam o preço; os limites da
 | Cortesia | Concedida pelo painel | Tudo funciona; adia a próxima fatura |
 | Em atraso | Do vencimento até 7 dias | Aviso na gestão e por e-mail; tudo funciona |
 | Somente leitura | De 8 a 30 dias | A gestão consulta e exporta, mas não cadastra nem altera; cobranças dos alunos e o portal seguem funcionando |
-| Suspensa | Após 30 dias, por até 90 | Só a tela Assinatura e a exportação; portal indisponível |
+| Suspensa | Após 30 dias, por até 90 | Só a tela Assinatura e a exportação; portal indisponível; não nascem mensalidades nem saem avisos aos alunos (RN-ASS-27) |
 | Cancelamento agendado | Coordenador cancelou | Tudo funciona até o fim do ciclo pago |
-| Cancelada | Fim do ciclo após cancelar, ou 90 dias suspensa | Exportação por 30 dias |
+| Cancelada | Fim do ciclo após cancelar, ou 90 dias suspensa | Exportação por 30 dias; nada nasce nem é enviado aos alunos (RN-ASS-27) |
 | Encerrada | 30 dias após Cancelada | Dados apagados |
 
 O Coordenador é avisado antes de cada mudança de situação.
@@ -62,6 +62,7 @@ O Coordenador é avisado antes de cada mudança de situação.
 - **RN-ASS-23.** Desativar um Administrador ou tirar uma unidade dele não gera devolução nem crédito: a vaga já entrou no pico do ciclo. Trocar a pessoa dentro do mesmo ciclo reaproveita a vaga, porque o pico conta vagas simultâneas e não pessoas. A fatura seguinte reflete o número novo, sem ação de ninguém.
 - **RN-ASS-24.** Desconto é percentual ou valor fixo em reais, sobre a fatura inteira (base e vagas), por um número de ciclos ou sem prazo. Ele vem do painel (RF-PNL-04) ou de cupom informado no cadastro da organização (RF-PNL-12, `18`). Descontos não acumulam: com mais de um válido no ciclo, vale o que dá o maior abatimento naquela fatura. A fatura nunca fica negativa. Conceder, trocar e encerrar desconto vai para a auditoria.
 - **RN-ASS-25.** A primeira fatura é a base, com o desconto do cupom do cadastro, se houver. Ela não tem vagas: a organização nasce só com o Coordenador.
+- **RN-ASS-27.** Em Suspensa, Cancelada e Encerrada não nascem mensalidades, não saem avisos, lembretes nem comunicados aos alunos e responsáveis, ninguém é bloqueado por atraso e os pedidos do portal ficam parados. Pagamento já feito continua sendo confirmado, com recibo. As cobranças em aberto ficam como estão. Ao voltar, nasce só a mensalidade do mês corrente; as dos meses sem acesso não nascem, e a gestão lança como avulsa o que quiser cobrar. Em Somente leitura e em Cancelamento agendado tudo segue normal. (Decisão do agente, issue 1190.)
 
 ### Detalhes decididos na tela (issue 128)
 

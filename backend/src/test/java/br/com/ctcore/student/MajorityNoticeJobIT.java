@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** RN-RSP-07: aviso dos 18 anos do aluno cadastrado menor, com relógio fixo e banco real. */
 class MajorityNoticeJobIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired br.com.ctcore.notification.Notifications notifications;
     @Autowired EmailService emails;
@@ -53,7 +54,7 @@ class MajorityNoticeJobIT extends OrganizationBase {
         guardian(t, late, "g3@majority.example", true, false);
         guardian(t, adultAtSignup, "g4@majority.example", true, false);
         guardian(t, tomorrow, "g5@majority.example", true, false);
-        var job = new MajorityNoticeJob(transactions, jdbc, emails, audit, clock, notifications);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications);
 
         assertThat(job.runOnce()).isEqualTo(2);
         assertThat(adminJdbc().queryForList("select id from student where majority_notice_at is not null", UUID.class)).containsExactlyInAnyOrder(due, late);
@@ -74,7 +75,7 @@ class MajorityNoticeJobIT extends OrganizationBase {
         Tenant t = tenant();
         var admin = linked(t.orgId(), br.com.ctcore.identity.Role.ADMINISTRATOR, "majnot-", t.unitId());
         UUID due = student(t, "Aluno Dezoito", "2008-06-15", "2026-01-01T00:00:00Z");
-        var job = new MajorityNoticeJob(transactions, jdbc, emails, audit, clock, notifications);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications);
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(job.runOnce()).isZero();
         var rows = adminJdbc().queryForList("select type, ref_type, ref_id, params::text as params from notification where link_id = ?", admin.activeLinkId());
