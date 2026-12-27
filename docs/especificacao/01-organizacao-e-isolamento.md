@@ -48,7 +48,7 @@ Coordenador (tudo), Administrador (vê as configurações da organização e alt
 ## Regras
 
 - **RN-ORG-01.** Organizações nunca se enxergam. Toda tabela de negócio tem `organization_id`, e as operacionais também `unit_id`.
-- **RN-ORG-02.** O isolamento é aplicado na camada de dados do back-end e confirmado pelo PostgreSQL (row-level security). Uma consulta sem organização definida não retorna nada.
+- **RN-ORG-02.** O isolamento é aplicado na camada de dados do back-end e confirmado pelo PostgreSQL (row-level security). Uma consulta sem organização definida não retorna nada. Duas exceções: os e-mails de conta e da plataforma, que não têm organização, e as sugestões da gestão, guardadas na plataforma (RF-AJU-06). O reenvio e a limpeza de e-mails acham as mensagens de todas as organizações por funções próprias do banco, que não devolvem endereço nem texto.
 - **RN-ORG-03.** Arquivos ficam em pastas por organização. A URL de um arquivo é temporária e assinada.
 - **RN-ORG-04.** Toda organização nasce com uma unidade. Com uma unidade só, a interface não mostra seletor de unidade e fala "academia".
 - **RN-ORG-05.** Máximo de 10 unidades (409 `UNIT_LIMIT_REACHED`) e 200 usuários da gestão por organização; convites pendentes contam entre os usuários. Acima disso, só pelo suporte.

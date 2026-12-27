@@ -78,7 +78,7 @@ Pacote `identity`. Uma conta por pessoa (e-mail único sem diferenciar maiúscul
 
 ## E-mail (RNF-14, RN-ACE-22)
 
-Pacote `mail`. Todo e-mail passa por `EmailService.send(para, EmailTemplate, args...)`: grava em `email_message`, envia na hora pelo `EmailSender` e, se falhar, a linha fica `PENDING` com o erro (só o nome da exceção, sem endereço) e `EmailRetryJob` (a cada 30 s, com trava do agendador e `for update skip locked`) reenvia com espera crescente. Quem chama nunca recebe exceção do envio.
+Pacote `mail`. Todo e-mail passa por `EmailService.send(para, EmailTemplate, args...)`: grava em `email_message`, envia na hora pelo `EmailSender` e, se falhar, a linha fica `PENDING` com o erro (só o nome da exceção, sem endereço) e `EmailRetryJob` (a cada 30 s, com trava do agendador e `for update skip locked`) reenvia com espera crescente. Quem chama nunca recebe exceção do envio. A linha de uma organização só é lida e gravada no contexto dela (#1196): o `EmailService` o abre por mensagem, e o que percorre todas as organizações usa as funções da V138.
 
 - **Estados**: `PENDING`, `SENT`, `FAILED` (esgotou as tentativas), `DISABLED` (conexão `email` desligada: nada é enviado nem contado como falha). `SENT` e `DISABLED` com mais de 30 dias são apagadas.
 - **Texto**: apagado ao enviar; nos modelos com código (`INVITE`, `PASSWORD_RESET`) também na falha definitiva. `EmailService.requeue(id)` recoloca na fila uma `FAILED` que ainda tem texto; as demais lançam `IllegalStateException`. Convite perdido: reenviar o convite (gera código novo).
