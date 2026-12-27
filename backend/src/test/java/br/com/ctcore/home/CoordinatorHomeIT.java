@@ -171,13 +171,13 @@ class CoordinatorHomeIT extends OrganizationBase {
         adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta");
         UUID s = student(t, t.unitId(), "Ana");
-        enroll(t, s, t.unitId(), "ACTIVE", 0);
+        UUID row = enroll(t, s, t.unitId(), "ACTIVE", 0);
         charge(t, t.unitId(), s, "2026-10-15", 100, "OPEN", null);
         // Bloqueio em hoje (15/09 + 30), hoje + 5 (20/09), hoje + 6 (21/09) e no passado (14/09): só os dois primeiros.
         for (String due : new String[] {"2026-09-15", "2026-09-20", "2026-09-21", "2026-09-14"}) {
             charge(t, t.unitId(), s, due, 100, "OPEN", null);
         }
-        adminJdbc().update("update charge set type = 'MONTHLY' where organization_id = ? and due_on < '2026-10-15'", t.orgId());
+        adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where organization_id = ? and due_on < '2026-10-15'", row, t.orgId());
 
         var u = unit(read(who(t, Role.COORDINATOR), null), t.unitId());
         assertThat(u.dueTodayCount()).isEqualTo(1);

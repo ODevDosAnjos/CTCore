@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -266,6 +267,10 @@ public class ChargeActions {
             Locked head = found.stream().min(Comparator.comparing(Locked::dueOn).thenComparing(Locked::id)).orElseThrow();
             if (found.stream().anyMatch(c -> !c.unit().equals(head.unit()) || !c.student().equals(head.student()))) {
                 throw new ApiValidationException("chargeIds", "do mesmo aluno e da mesma unidade");
+            }
+            // RN-COB-09, RN-INA-01: as parcelas têm uma modalidade só; misturar tiraria dívida do bloqueio ou a passaria para outra modalidade.
+            if (found.stream().anyMatch(c -> !Objects.equals(c.modalityRow(), head.modalityRow()))) {
+                throw new ApiValidationException("chargeIds", "da mesma modalidade, sem misturar mensalidade com avulsa ou taxa");
             }
             long sum = found.stream().mapToLong(Locked::amount).sum();
             if (in.amountCents() != null && found.size() > 1 && in.amountCents() != sum) throw new ApiValidationException("amountCents", "só muda com uma cobrança");
