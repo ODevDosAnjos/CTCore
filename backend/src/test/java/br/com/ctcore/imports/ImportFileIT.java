@@ -70,4 +70,15 @@ class ImportFileIT extends ImportsBase {
         assertThat(send(upload(csv(1), "STUDENTS", t.unitId()), null).getStatus()).isEqualTo(401);
         assertThat(count("select count(*) from import_file")).isZero();
     }
+
+    @Test
+    @DisplayName("#1196 CA15: envio sem o arquivo responde 400 em file, sem guardar nada")
+    void missingFile() throws Exception {
+        var t = tenant();
+        var r = send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/imports/files").param("type", "STUDENTS")
+                .param("unitId", t.unitId().toString()), member(t, Role.ADMINISTRATOR));
+        assertThat(r.getStatus()).isEqualTo(400);
+        assertThat(r.getContentAsString()).contains("\"VALIDATION_ERROR\"", "\"file\"");
+        assertThat(count("select count(*) from import_file")).isZero();
+    }
 }

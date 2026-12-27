@@ -40,6 +40,8 @@ class SubscriptionGuardFilterTest {
             assertThat(SubscriptionGuardFilter.decide(s, "POST", true, "/api/v1/subscription/invoices/1/payments")).isNull();
             assertThat(SubscriptionGuardFilter.decide(s, "GET", true, "/api/v1/subscription")).isNull();
             assertThat(SubscriptionGuardFilter.decide(s, "POST", true, "/api/v1/auth/logout")).isNull();
+            assertThat(SubscriptionGuardFilter.decide(s, "GET", true, "/api/v1/public/receipts/X")).isNull(); // #1196 (D6)
+            assertThat(SubscriptionGuardFilter.decide(s, "GET", true, "/api/v1/publicx/receipts")).isEqualTo(ErrorCode.SUBSCRIPTION_SUSPENDED);
             assertThat(SubscriptionGuardFilter.decide(s, "POST", false, "/api/v1/webhooks/payments")).isNull();
         }
     }

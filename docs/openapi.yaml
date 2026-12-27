@@ -8,7 +8,7 @@ info:
     Convenções
     - Caminhos em plural e kebab-case (`/class-groups`); JSON em camelCase; enums em UPPER_SNAKE_CASE; ids uuid.
     - Valores em dinheiro: inteiros em centavos, campo com sufixo `Cents` (`amountCents`).
-    - Instante: `date-time` ISO-8601 em UTC com `Z`. Data de calendário: `date` (AAAA-MM-DD). O fuso da unidade só vale na exibição.
+    - Instante: `date-time` ISO-8601 em UTC com `Z`. Data de calendário: `date` (AAAA-MM-DD). O fuso da unidade só vale na exibição. Data recebida fora de 01/01/1900 a 31/12/2199 é erro no campo.
     - Paginação: `page` (a partir de 1, padrão 1) e `size` (25, 50 ou 100, padrão 25). Valor inválido responde 400 VALIDATION_ERROR, sem ajuste silencioso. A lista responde com o envelope `Page`; cada rota declara `items` por composição (allOf com `Page`).
     - Ordenação: `sort=campo,asc|desc`; cada rota declara a lista de campos permitidos e a ordem estável padrão.
     - Erros: todo erro usa o schema `Error`.
@@ -5452,7 +5452,7 @@ paths:
         e o IP, e só então cria no provedor o link da página de pagamento, que vale 15 minutos; o portal leva a pessoa a `checkoutUrl`. `id` é a chave de
         idempotência, escolhida pelo portal: repetir o mesmo `id` devolve a mesma tentativa e o mesmo link. Havendo link válido para as mesmas cobranças e o mesmo
         valor, ele é reaproveitado e o `id` devolvido é o dele; se o valor mudou, o antigo é cancelado (RN-PAG-06). Os meios da página são os interruptores
-        ligados na unidade mais o saldo do provedor. Conferências, nesta ordem: `id` ausente: 400; seleção vazia, mais de 20 ou repetida: 422 em `chargeIds`;
+        ligados na unidade mais o saldo do provedor. Conferências, nesta ordem: `id` ausente: 400; seleção vazia, mais de 20, repetida ou com id nulo: 422 em `chargeIds`;
         cobrança de aluno não ligado, de outra organização ou inexistente: 404; responsável não financeiro: 403; fora de aberta: 409 `CHARGE_NOT_PAYABLE`;
         unidades diferentes: 422 em `chargeIds`; provedor desligado ou sem resposta: 503 `PAYMENT_UNAVAILABLE`; unidade não conectada: 422
         `PAYMENT_ACCOUNT_NOT_CONNECTED`; nenhum meio ligado na unidade: 422 `PAYMENT_METHOD_DISABLED`. Termo pendente: 403 `TERM_PENDING`. Gestão e Professor:
@@ -6555,6 +6555,7 @@ paths:
         '201':
           description: Arquivo aceito.
           content: { application/json: { schema: { type: object, required: [id, rows], properties: { id: { type: string, format: uuid }, rows: { type: integer } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: 'Tipo desconhecido, arquivo acima de 5 MB ou de 5.000 linhas, de outro formato, corrompido ou sem linha de dados (campo `file` ou `type`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
