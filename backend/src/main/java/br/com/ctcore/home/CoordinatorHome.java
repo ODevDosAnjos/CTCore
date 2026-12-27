@@ -2,7 +2,6 @@ package br.com.ctcore.home;
 
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ErrorCode;
-import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -18,7 +17,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Stream;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
@@ -60,6 +58,13 @@ public class CoordinatorHome {
     private static final String MONTH_DUE = "(c.status not in ('CANCELED', 'RENEGOTIATED', 'REFUNDED') and date_trunc('month', c.due_on) = date_trunc('month', "
             + Charges.today("u") + "))";
 
+    /**
+     * Issue 112: só as cobranças que entram em algum dos números (aberta, vencimento perto de hoje ou paga do mês anterior para cá), com folga de fuso; sem
+     * isso a situação de cada cobrança já feita seria calculada a cada visita.
+     */
+    private static final String MONEY_ROWS = "(c.status = 'OPEN' or c.due_on between cast(:now as date) - 32 and cast(:now as date) + 32 "
+            + "or (c.status = 'PAID' and p.paid_at >= cast(:now as timestamptz) - interval '64 days'))";
+
     private static final String MONTH_START = "(date_trunc('month', cast(:now as timestamptz) at time zone u.timezone) at time zone u.timezone)";
 
     /**
@@ -97,27 +102,26 @@ public class CoordinatorHome {
         if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), transactions.execute(() -> deletionRequests(who.organizationId())));
         Map<String, Object> params = params(who, units);
         PerUnit per = perUnit(who, units);
-        // O aluno com modalidade em duas unidades é um só na lista: o total não é a soma das unidades.
-        long[] sealTotals = seals(who, units.stream().map(UnitScope.Reachable::id).toList());
         return transactions.execute(() -> {
             long distinct = jdbc.sql("select count(distinct student_id)" + ACTIVE_ROWS).params(params).query(Long.class).single();
             Flow flow = jdbc.sql(FLOW).params(params).query((rs, i) -> new Flow(rs.getLong(1), rs.getLong(2))).single();
             List<UnitView> rows = per.units();
             return new View(distinct, rows.stream().mapToLong(UnitView::receivedCents).sum(), rows.stream().mapToLong(UnitView::receivedPreviousCents).sum(),
                     per.monthDueCents(), flow.in(), flow.out(), rows.stream().mapToLong(UnitView::overdueCents).sum(),
-                    rows.stream().mapToLong(UnitView::overdueCount).sum(), sealTotals[0], sealTotals[1], sealTotals[2], rows, deletionRequests(who.organizationId()));
+                    rows.stream().mapToLong(UnitView::overdueCount).sum(), per.seals()[0], per.seals()[1], per.seals()[2], rows, deletionRequests(who.organizationId()));
         });
     }
 
     /** Os números de cada unidade, na ordem recebida, e o previsto do mês somado. */
-    record PerUnit(List<UnitView> units, long monthDueCents) {}
+    record PerUnit(List<UnitView> units, long monthDueCents, long[] seals) {}
+
+    private static final long[] NO_SEALS = new long[3];
 
     /** Agregados por unidade, também usados pelo Início do Administrador (RF-INI-02). O alcance é conferido por quem chama. */
     PerUnit perUnit(AccountPrincipal who, List<UnitScope.Reachable> units) {
         Map<String, Object> params = params(who, units);
-        // ponytail: 3 consultas por unidade (até 10), mais 3 do total, pela própria lista de alunos, para o número ser o da tela; agregar aqui se o RNF-01 reprovar.
-        Map<UUID, long[]> seals = new HashMap<>();
-        for (var u : units) seals.put(u.id(), seals(who, List.of(u.id())));
+        // O aluno com modalidade em duas unidades é um só na lista: o total (chave nula) não é a soma das unidades.
+        Map<UUID, long[]> seals = students.sealTotals(who, units.stream().map(UnitScope.Reachable::id).toList());
         return transactions.execute(() -> {
             Map<UUID, Long> active = counts("select unit_id, count(distinct student_id)" + ACTIVE_ROWS + " group by unit_id", params);
             Map<UUID, Long> requests = counts("select unit_id, count(*) from portal_request where organization_id = :org and status = 'OPEN' "
@@ -134,19 +138,19 @@ public class CoordinatorHome {
                     + "count(*) filter (where " + Charges.SITUATION + " = 'DUE_TODAY'), count(*) filter (where " + Charges.blockingSoon() + ")" + Charges.FROM
                     + "left join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
                     + "left join organization_settings os on os.organization_id = c.organization_id "
-                    + "where c.organization_id = :org and c.unit_id in (:units) group by c.unit_id")
+                    + "where c.organization_id = :org and c.unit_id in (:units) and " + MONEY_ROWS + " group by c.unit_id")
                     .params(params)
                     .query((rs, i) -> money.put(rs.getObject(1, UUID.class),
                             new Money(rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6), rs.getLong(7), rs.getLong(8))))
                     .list();
             List<UnitView> rows = units.stream().map(u -> {
                 Money m = money.getOrDefault(u.id(), NONE);
-                long[] seal = seals.get(u.id());
+                long[] seal = seals.getOrDefault(u.id(), NO_SEALS);
                 return new UnitView(u.id(), u.name(), active.getOrDefault(u.id(), 0L), m.received(), m.previous(), m.overdue(), m.overdueCount(), m.dueToday(),
                         proofs.getOrDefault(u.id(), 0L), m.blockingSoon(), requests.getOrDefault(u.id(), 0L), seal[0], seal[1], seal[2],
                         withoutHead.getOrDefault(u.id(), 0L));
             }).toList();
-            return new PerUnit(rows, money.values().stream().mapToLong(Money::monthDue).sum());
+            return new PerUnit(rows, money.values().stream().mapToLong(Money::monthDue).sum(), seals.getOrDefault(null, NO_SEALS));
         });
     }
 
@@ -156,14 +160,6 @@ public class CoordinatorHome {
         params.put("units", units.stream().map(UnitScope.Reachable::id).toList());
         params.put("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
         return params;
-    }
-
-    /** Os totais da lista de alunos ativos das unidades: termo pendente, cadastro incompleto e e-mail com problema. */
-    long[] seals(AccountPrincipal who, List<UUID> units) {
-        return Stream.of("TERM_PENDING", "INCOMPLETE_REGISTRATION", "EMAIL_PROBLEM").mapToLong(seal -> {
-            var filter = new Students.Filter(null, units, null, seal, null, null, null, "ACTIVE", null, null, null);
-            return students.list(who, filter, new PageRequest(1, 1, null)).total();
-        }).toArray();
     }
 
     /** RF-LGP-03: não depende da unidade (o pedido é da organização); roda dentro da transação com RLS. */

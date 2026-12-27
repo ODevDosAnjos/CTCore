@@ -274,8 +274,10 @@ public class Charges {
             var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
             params.put("limit", page.size());
             params.put("offset", page.offset());
-            List<Row> rows = jdbc.sql("select " + COLUMNS + FROM + "where " + where + " order by " + SORTS.get(sort.field()) + (sort.desc() ? " desc" : " asc")
-                    + ", c.id limit :limit offset :offset").params(params).query(this::map).list();
+            String order = " order by " + SORTS.get(sort.field()) + (sort.desc() ? " desc" : " asc") + ", c.id";
+            // Issue 112: pagina pelos ids; no offset o PostgreSQL calcularia as colunas (situação e subconsultas) de cada linha pulada.
+            List<Row> rows = jdbc.sql("select " + COLUMNS + FROM + "where c.id in (select c.id" + FROM + "where " + where + order + " limit :limit offset :offset)"
+                    + order).params(params).query(this::map).list();
             return new ChargeList(rows, page.page(), page.size(), totals.count(), counts, totals);
         });
     }

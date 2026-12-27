@@ -131,7 +131,9 @@ public class EmailHistory {
                 + "exists (select 1 from student s where s.organization_id = m.organization_id and lower(s.email) = lower(m.to_email) and s.email_problem_at is not null) "
                 + "or exists (select 1 from guardian g join account a on a.id = g.account_id where g.organization_id = m.organization_id "
                 + "and g.email_problem_at is not null and lower(a.email) = lower(m.to_email)) "
-                + "from email_message m where " + where + " order by m.created_at desc, m.id desc limit :limit offset :offset")
+                // Issue 112: pagina antes; no offset o PostgreSQL calcularia as subconsultas de cada linha pulada.
+                + "from (select * from email_message m where " + where + " order by m.created_at desc, m.id desc limit :limit offset :offset) m "
+                + "order by m.created_at desc, m.id desc")
                 .params(params)
                 .query((rs, n) -> new Item(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, OffsetDateTime.class),
                         rs.getString(5), rs.getString(6), (Boolean) rs.getObject(7), rs.getBoolean(8)))
