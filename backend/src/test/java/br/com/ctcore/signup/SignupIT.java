@@ -162,4 +162,56 @@ class SignupIT extends SignupBase {
         assertThat(read(options).path("sources").size()).isEqualTo(5);
         assertThat(count("signup")).isZero();
     }
+
+    @Test
+    @DisplayName("RN-ORG-02 (#1196): com a sessão de uma organização, o cadastro inteiro cria a academia nova e não lê nem grava nada na organização da sessão")
+    void sessionOrganizationIsUntouched() throws Exception {
+        UUID org = UUID.randomUUID(), unit = UUID.randomUUID();
+        admin.update("insert into organization (id, name, holder_document) values (?, 'Academia da Sessão', '33000167000101')", org);
+        admin.update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Unidade da Sessão', 'sessao')", unit, org);
+        var who = linked(org, br.com.ctcore.identity.Role.COORDINATOR, "sessao-", unit);
+        var before = snapshot(org);
+
+        var options = as(who, MockMvcRequestBuilders.get("/api/v1/public/signup/options"), null);
+        assertThat(options).isEqualTo(mvc.perform(MockMvcRequestBuilders.get("/api/v1/public/signup/options").secure(true)).andReturn().getResponse().getContentAsString());
+        as(who, MockMvcRequestBuilders.post("/api/v1/public/signup/coupon-check"), java.util.Map.of("code", "NADA"));
+        String id = json.readTree(as(who, MockMvcRequestBuilders.post("/api/v1/public/signup"), body())).path("signupId").asText();
+        String base = "/api/v1/public/signup/" + id;
+        as(who, MockMvcRequestBuilders.get(base + "/email-status"), null);
+        clock.now = clock.now.plus(Duration.ofMinutes(2)); // o reenvio tem espera de 60 s
+        as(who, MockMvcRequestBuilders.post(base + "/email/resend"), null);
+        admin.update("update signup set email_confirmed_at = now() where id = ?::uuid", id);
+        as(who, MockMvcRequestBuilders.get(base + "/first-invoice"), null);
+        String url = json.readTree(as(who, MockMvcRequestBuilders.post(base + "/payment").header("Idempotency-Key", "k1"), payBody())).path("checkoutUrl").asText();
+        sim().pay(url.substring(url.lastIndexOf('/') + 1), br.com.ctcore.integration.PaymentMethod.PIX, br.com.ctcore.integration.PaymentStatus.APPROVED);
+        as(who, MockMvcRequestBuilders.get(base + "/first-invoice"), null); // pergunta ao provedor e ativa
+
+        assertThat(admin.queryForList("select name from organization order by name", String.class)).containsExactly("Academia Fictícia", "Academia da Sessão");
+        assertThat(snapshot(org)).isEqualTo(before);
+    }
+
+    /** Chama com a sessão, exige sucesso e confere que nada da organização da sessão aparece na resposta. */
+    private String as(br.com.ctcore.identity.AccountPrincipal who, org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, Object body) throws Exception {
+        if (body != null) request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
+        var r = mvc.perform(request.secure(true).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(
+                        org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(who, "synthetic",
+                                org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_COORDINATOR"))))).andReturn().getResponse();
+        String content = r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(r.getStatus()).as(content).isBetween(200, 204);
+        assertThat(content).doesNotContain("da Sessão", who.organizationId().toString());
+        return content;
+    }
+
+    /** O conteúdo de todas as tabelas da organização, por tabela. */
+    private java.util.Map<String, String> snapshot(UUID org) {
+        var tables = admin.queryForList("select c.relname from pg_class c join pg_attribute a on a.attrelid = c.oid where c.relnamespace = 'public'::regnamespace "
+                + "and c.relkind = 'r' and a.attname = 'organization_id' and not a.attisdropped order by 1", String.class);
+        var content = new java.util.TreeMap<String, String>();
+        for (String table : tables) {
+            content.put(table, admin.queryForObject("select coalesce(string_agg(t::text, '|' order by t::text), '') from " + table + " t where organization_id = ?", String.class, org));
+        }
+        content.put("organization", admin.queryForObject("select o::text from organization o where id = ?", String.class, org));
+        return content;
+    }
 }
