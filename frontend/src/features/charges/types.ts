@@ -179,19 +179,7 @@ export interface DailyReceipts {
   totalCents: number;
   count: number;
   byMethod: { method: string; count: number; totalCents: number }[];
-  byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number }[];
-  payments: {
-    id: string;
-    paidAt: string;
-    student: DailyReceiptsPerson;
-    reference: string;
-    method: string;
-    registeredBy: DailyReceiptsPerson | null;
-    amountCents: number;
-    receiptNumber: number;
-    /** Sufixo do recibo vigente (RF-PAG-08); vazio no original. */
-    receiptSuffix: string;
-  }[];
+  byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number; byMethod: DailyReceipts["byMethod"] }[];
 }
 
 // Espelha OverdueCharge, OverdueList e ReminderResults do OpenAPI (RF-COB-06). Valores em centavos.

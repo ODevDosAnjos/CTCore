@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fetchAnnouncements } from "@/features/announcements/useAnnouncements";
 import type { AnnouncementItem } from "@/features/announcements/types";
-import { NotificationGroups } from "@/features/notifications/NotificationList";
+import { MoreNotifications, NotificationGroups } from "@/features/notifications/NotificationList";
 import { useNotificationPanel } from "@/features/notifications/useNotifications";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -71,7 +71,7 @@ export function TeacherNoticesPage() {
   const announcements = useTeacherAnnouncements();
   const [failed, setFailed] = useState(false);
   const items = panel.data?.items ?? [];
-  const unread = items.filter((n) => n.readAt === null).length;
+  const unread = panel.data?.unreadCount ?? 0;
 
   const markAll = () =>
     panel.readAll().then(
@@ -91,6 +91,7 @@ export function TeacherNoticesPage() {
     notifications = (
       <div className={BOX}>
         <NotificationGroups items={items} showUnit={false} onOpen={(n) => n.readAt === null && void panel.markRead(n.id).then(refreshPortalShell, () => setFailed(true))} />
+        <MoreNotifications hasMore={panel.hasMore} loading={panel.loadingMore} onMore={panel.loadMore} />
         <p className="px-4 py-3 text-center text-xs text-muted-foreground">{t("notifications.retention")}</p>
       </div>
     );

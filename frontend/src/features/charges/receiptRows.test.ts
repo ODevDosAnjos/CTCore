@@ -1,4 +1,4 @@
-import { longDate, methodRows, registrarRows } from "./receiptRows";
+import { longDate, methodRows, onlyMethod, registrarRows } from "./receiptRows";
 
 const m = (method: string, count: number, totalCents: number) => ({ method, count, totalCents });
 
@@ -16,10 +16,25 @@ describe("receiptRows (RF-COB-08, D2)", () => {
 
   it("lançadores do maior valor ao menor; sem lançador fica com id nulo", () => {
     const rows = registrarRows([
-      { registeredBy: { id: "c", name: "Carla" }, count: 2, totalCents: 5600 },
-      { registeredBy: null, count: 14, totalCents: 25720 },
+      { registeredBy: { id: "c", name: "Carla" }, count: 2, totalCents: 5600, byMethod: [] },
+      { registeredBy: null, count: 14, totalCents: 25720, byMethod: [] },
     ]);
     expect(rows.map((r) => r.id)).toEqual([null, "c"]);
+  });
+
+  it("filtrar por um meio refaz os totais com a quebra de cada lançador (issue 112)", () => {
+    const ana = { id: "a", name: "Ana" };
+    const data = {
+      from: "2026-10-20", to: "2026-10-20", today: "2026-10-20", since: "2025-01-01", count: 4, totalCents: 1000,
+      byMethod: [m("CREDIT_CARD", 1, 300), m("DEBIT_CARD", 1, 200), m("CASH", 2, 500)],
+      byRegistrar: [
+        { registeredBy: ana, count: 2, totalCents: 500, byMethod: [m("CREDIT_CARD", 1, 300), m("DEBIT_CARD", 1, 200)] },
+        { registeredBy: null, count: 2, totalCents: 500, byMethod: [m("CASH", 2, 500)] },
+      ],
+    };
+    const card = onlyMethod(data, "CARD");
+    expect(card).toMatchObject({ count: 2, totalCents: 500, byMethod: [m("CREDIT_CARD", 1, 300), m("DEBIT_CARD", 1, 200)] });
+    expect(card.byRegistrar).toEqual([{ registeredBy: ana, count: 2, totalCents: 500, byMethod: data.byRegistrar[0].byMethod }]);
   });
 
   it("data por extenso em português, sem -feira", () => {

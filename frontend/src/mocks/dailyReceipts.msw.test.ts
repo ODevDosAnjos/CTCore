@@ -33,13 +33,12 @@ describe("recebimentos do dia x OpenAPI (RF-COB-08, #77)", () => {
     expect(body.byRegistrar).toHaveLength(1);
     expect(body.byRegistrar[0]).toMatchObject({ count: 1, totalCents: 20000 });
     expect(body.byRegistrar[0].registeredBy.id).toBeTruthy();
-    const [p] = body.payments;
-    expect(Object.keys(p).sort()).toEqual([...openapi.components.schemas.DailyReceipts.properties.payments.items.required].sort());
-    expect(p).toMatchObject({ method: "PIX_KEY", amountCents: 20000, receiptNumber: 1 });
-    expect(p.reference).toMatch(/ · \d{2}\/\d{4}$/);
+    // Issue 112: só os totais, com a quebra por meio de cada lançador.
+    expect(body.byRegistrar[0].byMethod).toEqual([{ method: "PIX_KEY", count: 1, totalCents: 20000 }]);
+    expect(body.payments).toBeUndefined();
 
     const past = await (await day(`?unitId=${CENTRO}&from=2025-01-01`)).json();
-    expect(past).toMatchObject({ from: "2025-01-01", to: "2025-01-01", since: "2025-01-01", totalCents: 0, count: 0, byMethod: [], byRegistrar: [], payments: [] });
+    expect(past).toMatchObject({ from: "2025-01-01", to: "2025-01-01", since: "2025-01-01", totalCents: 0, count: 0, byMethod: [], byRegistrar: [] });
   });
 
   it("400: sem unitId, data malformada, futura, to antes de from ou intervalo longo; 401 sem sessão; 403 para Professor", async () => {

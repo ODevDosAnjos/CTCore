@@ -6595,6 +6595,7 @@
       "withCount_other": "Notificações, {{shown}} não lidas"
     },
     "unreadDot": "Não Lida",
+    "more": "Ver mais",
     "back": "Voltar",
     "retention": "As notificações somem depois de 30 dias",
     "unitLabel": "Unidade",

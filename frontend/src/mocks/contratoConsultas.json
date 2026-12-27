@@ -28,7 +28,7 @@
   "/students/simple": {"status":400,"params":{"classId":{"type":"string","format":"uuid"},"lessonId":{"type":"string","format":"uuid"}}},
   "/students/{id}/history": {"status":400,"params":{"page":{"type":"integer","minimum":1},"size":{"type":"integer","enum":["25","50","100"]}}},
   "/students/{id}/enrollment/class-warnings": {"status":400,"params":{"classId":{"type":"string","format":"uuid"}}},
-  "/notifications": {"status":400,"params":{"filter":{"type":"string","enum":["all","unread"]},"unitId":{"type":"string","format":"uuid"}}},
+  "/notifications": {"status":400,"params":{"filter":{"type":"string","enum":["all","unread"]},"page":{"type":"integer","minimum":1},"size":{"type":"integer","enum":["25","50","100"]},"unitId":{"type":"string","format":"uuid"}}},
   "/notifications/unread-count": {"status":400,"params":{"unitId":{"type":"string","format":"uuid"}}},
   "/portal/home": {"status":400,"params":{"studentId":{"type":"string","format":"uuid"}}},
   "/portal/finance": {"status":400,"params":{"studentId":{"type":"string","format":"uuid"},"scope":{"type":"string","enum":["STUDENT","FAMILY"]},"year":{"type":"integer","minimum":2000,"maximum":2100}}},

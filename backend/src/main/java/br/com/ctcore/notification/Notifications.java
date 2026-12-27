@@ -4,6 +4,7 @@ import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
@@ -50,7 +51,7 @@ public class Notifications {
     public record Item(UUID id, String type, String group, Instant createdAt, Instant readAt, String refType, UUID refId, Map<String, Object> params,
             UUID unitId, String unitName) {}
 
-    public record Listing(List<Item> items, long unreadCount) {}
+    public record Listing(List<Item> items, long unreadCount, int page, int size, long total) {}
 
     public record Preferences(boolean receiveAll, boolean canReceiveAll) {}
 
@@ -117,7 +118,7 @@ public class Notifications {
     }
 
     /** RN-NOT-06: janela de 30 dias (a mesma do contador); o grupo vem da data local da unidade (D8). */
-    public Listing list(AccountPrincipal who, String filter, UUID unitId) {
+    public Listing list(AccountPrincipal who, String filter, UUID unitId, PageRequest page) {
         requireManagement(who);
         boolean unreadOnly = switch (filter == null ? "all" : filter) {
             case "all" -> false;
@@ -128,13 +129,16 @@ public class Notifications {
         return transactions.execute(() -> {
             requireUnit(who, unitId);
             // ponytail: unit não guarda a data de criação; "a unidade mais antiga" (D8) vira a primeira por nome. Troca se a unit ganhar created_at.
+            String scope = "from notification n where n.organization_id = :org and n.link_id = :link and n.created_at > :since " + UNIT_FILTER
+                    + (unreadOnly ? "and n.read_at is null " : "");
+            long total = jdbc.sql("select count(*) " + scope).param("org", who.organizationId()).param("link", who.activeLinkId()).param("since", expiry())
+                    .param("unit", unitId, java.sql.Types.OTHER).query(Long.class).single();
             var rows = jdbc.sql("select n.id, n.type, n.created_at, n.read_at, n.ref_type, n.ref_id, n.params::text, "
                     + "coalesce((select u.timezone from unit u where u.organization_id = n.organization_id and u.id = n.unit_id), "
                     + "(select u.timezone from unit u where u.organization_id = n.organization_id order by u.short_name limit 1), 'America/Sao_Paulo'), n.unit_id, "
                     + "(select u.name from unit u where u.organization_id = n.organization_id and u.id = n.unit_id) "
-                    + "from notification n where n.organization_id = :org and n.link_id = :link and n.created_at > :since " + UNIT_FILTER
-                    + (unreadOnly ? "and n.read_at is null " : "") + "order by n.created_at desc, n.id")
-                    .param("org", who.organizationId()).param("link", who.activeLinkId())
+                    + scope + "order by n.created_at desc, n.id limit :limit offset :offset")
+                    .param("limit", page.size()).param("offset", page.offset()).param("org", who.organizationId()).param("link", who.activeLinkId())
                     .param("since", expiry()).param("unit", unitId, java.sql.Types.OTHER)
                     .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class).toInstant(),
                             rs.getObject(4, OffsetDateTime.class), rs.getString(5), rs.getObject(6, UUID.class), rs.getString(7), rs.getString(8), rs.getObject(9, UUID.class), rs.getString(10)})
@@ -146,7 +150,7 @@ public class Notifications {
                 OffsetDateTime read = (OffsetDateTime) r[3];
                 items.add(new Item((UUID) r[0], (String) r[1], group, created, read == null ? null : read.toInstant(), (String) r[4], (UUID) r[5], params((String) r[6]), (UUID) r[8], (String) r[9]));
             }
-            return new Listing(items, unread(who, unitId));
+            return new Listing(items, unread(who, unitId), page.page(), page.size(), total);
         });
     }
 

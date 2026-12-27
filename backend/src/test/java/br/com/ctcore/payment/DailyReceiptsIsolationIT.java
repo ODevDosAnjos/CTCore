@@ -36,7 +36,7 @@ class DailyReceiptsIsolationIT extends OrganizationBase {
         assertThat(json.readTree(call(MockMvcRequestBuilders.get(url), adminA).getResponse().getContentAsString()).get("count").asInt()).isEqualTo(1);
         var foreign = json.readTree(call(MockMvcRequestBuilders.get(url), adminB).getResponse().getContentAsString());
         assertThat(foreign.get("count").asInt()).isZero();
-        assertThat(foreign.get("payments")).isEmpty();
+        assertThat(foreign.get("byRegistrar")).isEmpty();
         // #652 CA11: a data de criação da unidade da A não vaza para a B.
         assertThat(foreign.get("since").asText()).isEqualTo(foreign.get("today").asText());
 

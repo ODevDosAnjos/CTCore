@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/componen
 import { Button } from "@/components/ui/button";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { cn } from "@/lib/utils";
-import { NotificationGroups } from "./NotificationList";
+import { MoreNotifications, NotificationGroups } from "./NotificationList";
 import { useNotificationPanel, type AppNotification } from "./useNotifications";
 
 type Filter = "all" | "unread";
@@ -27,8 +27,8 @@ export function NotificationPanel({
 }) {
   const { t } = useTranslation();
   const phone = useBelowSm();
-  const panel = useNotificationPanel(true, unitId);
   const [filter, setFilter] = useState<Filter>("all");
+  const panel = useNotificationPanel(true, unitId, filter);
   const [failed, setFailed] = useState(false);
   const unreadCount = panel.data?.unreadCount;
   useEffect(() => {
@@ -36,8 +36,9 @@ export function NotificationPanel({
   }, [unreadCount, onUnread]);
 
   const items = panel.data?.items ?? [];
-  const unreadItems = items.filter((n) => n.readAt === null);
-  const shown = filter === "unread" ? unreadItems : items;
+  const unread = unreadCount ?? 0;
+  const shown = filter === "unread" ? items.filter((n) => n.readAt === null) : items;
+  const more = <MoreNotifications hasMore={panel.hasMore} loading={panel.loadingMore} onMore={panel.loadMore} />;
 
   const markAll = () => panel.readAll().then(() => setFailed(false), () => setFailed(true));
 
@@ -54,29 +55,30 @@ export function NotificationPanel({
   if (panel.status === "loading") body = <LoadingState />;
   else if (panel.status === "forbidden") body = <ForbiddenState />;
   else if (panel.status === "error") body = <ErrorState onRetry={panel.retry} />;
-  else if (items.length === 0) body = <EmptyState title={t("notifications.empty.title")} text={t("notifications.empty.text")} />;
-  else if (shown.length === 0) body = <EmptyState title={t("notifications.allRead.title")} text={t("notifications.allRead.text")} />;
+  else if (items.length === 0 && filter === "all") body = <EmptyState title={t("notifications.empty.title")} text={t("notifications.empty.text")} />;
+  else if (shown.length === 0 && unread === 0) body = <EmptyState title={t("notifications.allRead.title")} text={t("notifications.allRead.text")} />;
   else {
     body = (
       <div className="flex flex-col">
-        {unreadItems.length === 0 && (
+        {unread === 0 && (
           <p role="status" className="px-4 pb-2 text-sm font-medium">
             {t("notifications.allRead.title")}
           </p>
         )}
         <NotificationGroups items={shown} onOpen={open} showUnit={showUnit} />
+        {more}
       </div>
     );
   }
 
-  const ready = panel.status === "ready" && items.length > 0;
+  const ready = panel.status === "ready" && (items.length > 0 || filter === "unread");
   const pill = (active: boolean) =>
     cn(
       "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium after:absolute after:left-0 after:top-1/2 after:h-11 after:w-full after:-translate-y-1/2 relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       active ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-surface-soft",
     );
   const markAllButton = (
-    <Button writes variant="ghost" size="sm" disabled={unreadItems.length === 0} onClick={markAll}>
+    <Button writes variant="ghost" size="sm" disabled={unread === 0} onClick={markAll}>
       {phone ? t("notifications.markAllShort") : t("notifications.markAll")}
     </Button>
   );
@@ -102,7 +104,7 @@ export function NotificationPanel({
             </button>
             <button type="button" className={pill(filter === "unread")} aria-pressed={filter === "unread"} onClick={() => setFilter("unread")}>
               {t("notifications.filters.unread")}
-              {unreadItems.length > 0 && <span className="text-xs opacity-75">{unreadItems.length}</span>}
+              {unread > 0 && <span className="text-xs opacity-75">{unread}</span>}
             </button>
           </div>
           {phone && markAllButton}

@@ -89,7 +89,7 @@ describe("notificações x OpenAPI (RF-NOT-01, CA18)", () => {
     expect((await put({ receiveAll: true })).status).toBe(403);
     expect((await list()).status).toBe(200);
     await login("varios@exemplo.com", TEACHER_LINK);
-    expect(await (await list()).json()).toEqual({ items: [], unreadCount: 0 });
+    expect(await (await list()).json()).toEqual({ items: [], unreadCount: 0, page: 1, size: 25, total: 0 });
     await login("varios@exemplo.com", STUDENT_LINK);
     for (const url of ["/api/v1/notifications", "/api/v1/notifications/unread-count", "/api/v1/notifications/preferences"]) {
       expect((await fetch(url)).status).toBe(403);

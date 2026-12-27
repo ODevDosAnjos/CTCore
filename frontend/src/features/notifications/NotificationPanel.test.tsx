@@ -31,7 +31,12 @@ const note = (id: string, type: AppNotification["type"], group: AppNotification[
   unitId: null,
   unitName: null,
 });
+// Página única: os campos de paginação não mudam estes casos.
+const one = (items: AppNotification[], unreadCount: number): NotificationList => ({ items, unreadCount, page: 1, size: 25, total: items.length });
 const initial = (): NotificationList => ({
+  page: 1,
+  size: 25,
+  total: 4,
   items: [
     note("1", "PAYMENT_RECEIVED", "TODAY", false, { studentName: "Maria Souza", amountCents: 15000 }),
     note("2", "STUDENT_MAJORITY", "TODAY", true, { studentName: "João Lima" }),
@@ -46,7 +51,7 @@ let readAlls: number;
 let readOne: string[];
 let prefsCalls: number;
 
-function setup(role: string, over: { list?: () => Response | Promise<Response>; count?: () => Response | Promise<Response>; prefs?: boolean } = {}) {
+function setup(role: string, over: { list?: (info: { request: Request }) => Response | Promise<Response>; count?: () => Response | Promise<Response>; prefs?: boolean } = {}) {
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   data = initial();
   readAlls = 0;
@@ -61,7 +66,7 @@ function setup(role: string, over: { list?: () => Response | Promise<Response>; 
     http.post("/api/v1/notifications/read-all", () => {
       readAlls += 1;
       const changed = data.unreadCount;
-      data = { items: data.items.map((n) => ({ ...n, readAt: n.readAt ?? "2026-10-24T11:00:00Z" })), unreadCount: 0 };
+      data = one(data.items.map((n) => ({ ...n, readAt: n.readAt ?? "2026-10-24T11:00:00Z" })), 0);
       return HttpResponse.json({ changed });
     }),
     http.post("/api/v1/notifications/:id/read", ({ params }) => {
@@ -116,6 +121,27 @@ describe("notificationActions", () => {
 });
 
 describe("NotificationPanel (RF-NOT-01)", () => {
+  it("issue 112: com 60 avisos mostra 25 e \"Ver mais\", que traz mais 25, depois 10, e some; o contador é o total", async () => {
+    const user = userEvent.setup();
+    const all = Array.from({ length: 60 }, (_, i) => note(String(i + 1), "PAYMENT_RECEIVED", "TODAY", false, { studentName: `Aluno ${i + 1}`, amountCents: 100 }));
+    setup("COORDINATOR", {
+      count: () => HttpResponse.json({ count: 60 }),
+      list: ({ request }) => {
+        const p = new URL(request.url).searchParams;
+        const page = Number(p.get("page")), size = Number(p.get("size"));
+        return HttpResponse.json({ items: all.slice((page - 1) * size, page * size), unreadCount: 60, page, size, total: 60 });
+      },
+    });
+    const panel = await openPanel(user);
+    expect(await within(panel).findAllByRole("link")).toHaveLength(25);
+    await user.click(within(panel).getByRole("button", { name: "Ver mais" }));
+    await waitFor(() => expect(within(panel).getAllByRole("link")).toHaveLength(50));
+    await user.click(within(panel).getByRole("button", { name: "Ver mais" }));
+    await waitFor(() => expect(within(panel).getAllByRole("link")).toHaveLength(60));
+    expect(within(panel).queryByRole("button", { name: "Ver mais" })).not.toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /Não lidas\s*60/i })).toBeInTheDocument();
+  });
+
   it("RN-PAG-13: o pagamento recusado mostra título, aluno e valor, e leva a Cobranças", async () => {
     const user = userEvent.setup();
     const refused = { ...note("9", "PAYMENT_REFUSED", "TODAY", false, { studentName: "Maria Souza", amountCents: 15000 }), createdAt: "2026-10-24T10:00:00Z" };
@@ -325,7 +351,7 @@ describe("NotificationPanel (RF-NOT-01)", () => {
       const items = [inUnit(data.items[0], A, "Unidade A"), inUnit(data.items[2], B, "Unidade B"), inUnit(data.items[3], null, null)].filter(
         (n) => unitId === null || n.unitId === null || n.unitId === unitId,
       );
-      return { items, unreadCount: items.filter((n) => n.readAt === null).length };
+      return one(items, items.filter((n) => n.readAt === null).length);
     };
     server.use(
       http.get("/api/v1/units/reachable", () =>

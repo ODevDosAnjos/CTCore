@@ -269,7 +269,10 @@ public class PaymentProofs {
                 rs.getString(18));
     }
 
-    /** Pendentes, do mais antigo ao mais novo; Administrador vê o alcance dele e Coordenador todas as unidades. */
+    /**
+     * Pendentes, do mais antigo ao mais novo; Administrador vê o alcance dele e Coordenador todas as unidades. A página e o total contam envios (aluno e
+     * instante), e {@code items} traz todos os comprovantes dos envios da página: o de várias cobranças nunca se divide (RN-COB-14, issue 112).
+     */
     public ProofList list(AccountPrincipal who, List<UUID> unitIds, PageRequest page) {
         requireManager(who);
         List<UUID> wanted = MultiFilter.of("unitId", unitIds);
@@ -290,10 +293,12 @@ public class PaymentProofs {
                 where.append(" and p.unit_id in (:unit)");
                 params.put("unit", unitId);
             }
-            long total = jdbc.sql("select count(*) from payment_proof p " + where).params(params).query(Long.class).single();
+            long total = jdbc.sql("select count(distinct (p.student_id, p.sent_at)) from payment_proof p " + where).params(params).query(Long.class).single();
             params.put("limit", page.size());
             params.put("offset", (page.page() - 1) * page.size());
-            List<Proof> items = jdbc.sql(SELECT + where + " order by p.sent_at, p.id limit :limit offset :offset").params(params).query((rs, n) -> map(rs)).list();
+            String envios = " and (p.student_id, p.sent_at) in (select p.student_id, p.sent_at from payment_proof p " + where
+                    + " group by p.student_id, p.sent_at order by p.sent_at, p.student_id limit :limit offset :offset)";
+            List<Proof> items = jdbc.sql(SELECT + where + envios + " order by p.sent_at, p.student_id, p.id").params(params).query((rs, n) -> map(rs)).list();
             return new ProofList(items, page.page(), page.size(), total);
         });
     }

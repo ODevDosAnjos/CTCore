@@ -2593,8 +2593,8 @@ paths:
       summary: Recebimentos da unidade em um período (RF-COB-08, RN-COB-12). `COLLECTIONS` com algum acesso.
       description: |
         Pagamentos `CONFIRMED` cujo `paid_at`, no fuso da unidade, cai de `from` a `to` (AAAA-MM-DD, os dois dias inclusos; `from` padrão hoje no fuso da unidade e `to` padrão `from`): total, quantidade, total por meio,
-        total por pessoa que lançou (pagamento sem lançador, como o do portal, forma uma linha com `registeredBy` nulo) e a lista, da hora mais recente para a
-        mais antiga. Estornados ficam fora. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
+        total por pessoa que lançou (pagamento sem lançador, como o do portal, forma uma linha com `registeredBy` nulo), cada pessoa com a quebra por
+        meio. Só os totais: a lista de pagamentos não vem (issue 112). Estornados ficam fora. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
         `today` e `since` (hoje e a data de criação da unidade, no fuso dela) limitam o calendário da tela. Unidade fora do alcance: resposta vazia,
         com `since` igual a `today` (não revela a data de criação).
         Só leitura: sem CSRF e sem auditoria.
@@ -5390,11 +5390,13 @@ paths:
       description: |
         Os últimos 30 dias (a janela da retenção, RN-NOT-05), do mais novo ao mais velho; `group` pela data local da unidade da notificação: `TODAY`,
         `WEEK` (hoje e os 6 dias anteriores) ou `OLDER` (de 7 a 30 dias). `filter=unread` só traz as não lidas. `unreadCount` conta o mesmo conjunto
-        da lista: não lidas criadas há menos de 30 dias. `params` traz só o necessário para o texto (nome, valor em centavos), nunca CPF,
+        da lista: não lidas criadas há menos de 30 dias. A lista vem em páginas (issue 112: 25 por vez, "Ver mais" na tela). `params` traz só o necessário para o texto (nome, valor em centavos), nunca CPF,
         e-mail ou telefone. O Professor recebe lista vazia (nenhum tipo atual é de turma). Aluno e Responsável: 403.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: filter, in: query, required: false, schema: { type: string, enum: [all, unread], default: all } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: size, in: query, required: false, schema: { type: integer, enum: [25, 50, 100], default: 25 } }
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid }, description: "Unidade escolhida no topo (RN-NOT-08). Com ela, entram as notificações da unidade e as da organização (sem unidade); sem ela, todas as do vínculo. Fora do alcance do vínculo: 403; de outra organização ou inexistente: 404." }
       responses:
         '200':
@@ -6410,7 +6412,8 @@ paths:
       description: |
         Só os pendentes, do mais antigo ao mais novo, com a imagem em URL assinada e temporária (`imageUrl`, nula se o arquivo sumiu do armazenamento). O Coordenador vê
         todas as unidades; o Administrador só as do seu alcance, e `unitId` fora dele devolve lista vazia. Exige cobranças completo na unidade: Professor, Aluno e
-        Responsável: 403. Só lê; não audita.
+        Responsável: 403. Só lê; não audita. A página e o `total` contam envios (mesmo aluno e mesmo instante), e `items` traz todos os comprovantes dos
+        envios da página: o envio de várias cobranças nunca se divide entre páginas (RN-COB-14).
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
@@ -8466,10 +8469,13 @@ components:
         unitName: { type: string, nullable: true, description: "Nome da unidade; nulo na da organização." }
     NotificationList:
       type: object
-      required: [items, unreadCount]
+      required: [items, unreadCount, page, size, total]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
         unreadCount: { type: integer, minimum: 0 }
+        page: { type: integer, minimum: 1 }
+        size: { type: integer, enum: [25, 50, 100] }
+        total: { type: integer, minimum: 0, description: "Notificações do conjunto da lista (com o filtro), em todas as páginas." }
     NotificationPreferences:
       type: object
       required: [receiveAll, canReceiveAll]
@@ -8780,7 +8786,7 @@ components:
         name: { type: string }
     DailyReceipts:
       type: object
-      required: [from, to, today, since, totalCents, count, byMethod, byRegistrar, payments]
+      required: [from, to, today, since, totalCents, count, byMethod, byRegistrar]
       properties:
         from: { type: string, format: date }
         to: { type: string, format: date }
@@ -8801,26 +8807,20 @@ components:
           type: array
           items:
             type: object
-            required: [registeredBy, count, totalCents]
+            required: [registeredBy, count, totalCents, byMethod]
             properties:
               registeredBy: { allOf: [{ $ref: '#/components/schemas/DailyReceiptsPerson' }], nullable: true, description: 'Nulo: pagamento sem lançador (portal).' }
               count: { type: integer }
               totalCents: { type: integer, format: int64 }
-        payments:
-          type: array
-          items:
-            type: object
-            required: [id, paidAt, student, reference, method, registeredBy, amountCents, receiptNumber, receiptSuffix]
-            properties:
-              id: { type: string, format: uuid }
-              paidAt: { type: string, format: date-time }
-              student: { $ref: '#/components/schemas/DailyReceiptsPerson' }
-              reference: { type: string, description: 'Modalidade e mês, ou a descrição da cobrança avulsa.' }
-              method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
-              registeredBy: { allOf: [{ $ref: '#/components/schemas/DailyReceiptsPerson' }], nullable: true }
-              amountCents: { type: integer, format: int64 }
-              receiptNumber: { type: integer }
-              receiptSuffix: { type: string, pattern: '^[A-Z]?$', description: 'Do recibo vigente (issue 104); amountCents segue o pago, sem descontar estornos.' }
+              byMethod:
+                type: array
+                items:
+                  type: object
+                  required: [method, count, totalCents]
+                  properties:
+                    method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
+                    count: { type: integer }
+                    totalCents: { type: integer, format: int64 }
     TeacherRow:
       type: object
       description: Cada item de `modalities` traz as cores do nível (RN-PRO-03), nulas sem nível.
