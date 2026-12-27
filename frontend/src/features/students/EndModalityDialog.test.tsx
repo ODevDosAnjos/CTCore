@@ -97,7 +97,7 @@ describe("janela Encerrar modalidade (RF-MAT-03, CA9, CA10)", () => {
     setup(() => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "note", message: "até 500 caracteres" }] }, { status: 400 }));
     await pickReason(user, screen, "CITY_CHANGE", undefined, /^Motivo$/);
     await user.click(screen.getByRole("button", { name: "Encerrar Modalidade" }));
-    expect(await screen.findByText("até 500 caracteres")).toBeInTheDocument();
+    expect(await screen.findByText("Até 500 caracteres.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 

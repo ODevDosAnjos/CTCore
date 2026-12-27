@@ -17,7 +17,7 @@ function Count({ count, className }: { count: number; className?: string }) {
   return (
     <span className={cn("min-w-5 rounded-full bg-brand px-1 text-center text-xs font-semibold text-brand-foreground", className)}>
       <span aria-hidden="true">{shown}</span>
-      <span className="sr-only">{t("portalShell.unread", { count: shown })}</span>
+      <span className="sr-only">{t("portalShell.unread", { count, shown })}</span>
     </span>
   );
 }

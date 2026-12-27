@@ -12,7 +12,7 @@ import { maskCpf } from "./enrollmentFormat";
 import type { GuardianDraft } from "./types";
 
 // Cartão do responsável (R4): CPF primeiro (o já cadastrado aparece como "Já cadastrada: nome" e preenche o contato vazio), nome, celular,
-// e-mail e "Responsável financeira".
+// e-mail e "Responsável Financeiro".
 export function GuardianCard({
   index,
   value,

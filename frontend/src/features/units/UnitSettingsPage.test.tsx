@@ -296,7 +296,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     );
     await user.type(screen.getByLabelText("Nome"), "!");
     await user.click(save());
-    expect(await screen.findByText("dia recusado")).toBeInTheDocument();
+    expect(await screen.findByText("Dia recusado.")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Regras/ })).toHaveAttribute("aria-selected", "true");
   });
 
@@ -308,7 +308,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await user.selectOptions(screen.getByLabelText("Tipo"), "RANDOM");
     await user.type(screen.getByLabelText("Chave"), "recusada");
     await user.click(save());
-    expect(await screen.findByText("chave recusada pelo servidor")).toBeInTheDocument();
+    expect(await screen.findByText("Chave recusada pelo servidor.")).toBeInTheDocument();
     expect(screen.getByLabelText("Chave")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("tab", { name: /Recebimento/ })).toContainElement(screen.getByRole("img", { name: /^Há erro nesta aba$/i }));
     expect(screen.getByRole("alert", { name: "" })).toHaveTextContent("Não foi possível salvar");
@@ -323,7 +323,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await user.type(screen.getByLabelText("Chave"), "recusada");
     await openTab(user, "Dados");
     await user.click(save());
-    expect(await screen.findByText("chave recusada pelo servidor")).toBeInTheDocument();
+    expect(await screen.findByText("Chave recusada pelo servidor.")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Recebimento/ })).toHaveAttribute("aria-selected", "true");
   });
 
@@ -344,7 +344,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await user.click(save());
     await waitFor(() => expect(screen.getByRole("tab", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-selected", "true"));
     expect(screen.getByRole("tab", { name: new RegExp(`^${tab}`) })).toContainElement(screen.getByRole("img", { name: "Há erro nesta aba" }));
-    if (hasMessage) expect(screen.getByText("recusado pelo servidor")).toBeInTheDocument();
+    if (hasMessage) expect(screen.getByText("Recusado pelo servidor.")).toBeInTheDocument();
   });
 
   it("CA17: CEP novo vai sem coordenadas (o servidor busca)", async () => {
@@ -630,7 +630,7 @@ describe("UnitSettingsPage: razão social (RN-MAT-21)", () => {
     );
     await user.type(field(), "x");
     await user.click(save());
-    expect(await screen.findByText("no máximo 160 caracteres")).toBeInTheDocument();
+    expect(await screen.findByText("No máximo 160 caracteres.")).toBeInTheDocument();
     expect(field()).toHaveAttribute("aria-invalid", "true");
   });
 });
@@ -903,9 +903,9 @@ describe("UnitSettingsPage: fotos, horário, apresentação e Instagram (issue 6
     await user.type(screen.getByLabelText("Apresentação"), "Dojo");
     await openTab(user, "Regras");
     await user.click(save());
-    expect(await screen.findByText("período recusado")).toBeInTheDocument();
+    expect(await screen.findByText("Período recusado.")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^Dados/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("texto recusado")).toBeInTheDocument();
+    expect(screen.getByText("Texto recusado.")).toBeInTheDocument();
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });

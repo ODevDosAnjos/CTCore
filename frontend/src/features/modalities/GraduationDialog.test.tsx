@@ -275,7 +275,7 @@ describe("GraduationDialog", () => {
     const { user, dialog } = await open();
     await ready(dialog);
     await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
-    expect(await within(dialog).findByLabelText("Nome do nível 3")).toHaveAccessibleDescription("nome repetido");
+    expect(await within(dialog).findByLabelText("Nome do nível 3")).toHaveAccessibleDescription("Nome repetido.");
   });
 
   it("issue 633 CA12: arrastar Roxa sobre Azul muda a ordem, a sequência e o PUT; pelo teclado, 'Descer nível 2' leva Azul para depois de Roxa", async () => {

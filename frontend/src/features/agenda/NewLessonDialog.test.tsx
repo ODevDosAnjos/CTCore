@@ -249,7 +249,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     await user.clear(within(dialog).getByLabelText("Término"));
     await user.type(within(dialog).getByLabelText("Término"), "11:30");
     await user.click(within(dialog).getByRole("button", { name: /^Criar aula$/i }));
-    expect(await within(dialog).findByText("o início não pode ficar no passado")).toBeInTheDocument();
+    expect(await within(dialog).findByText("O início não pode ficar no passado.")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 

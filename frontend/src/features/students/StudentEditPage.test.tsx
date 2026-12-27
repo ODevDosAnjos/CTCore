@@ -189,7 +189,7 @@ describe("StudentEditPage (RF-ALU-04, CA14, CA15)", () => {
     setup({ put: () => problem(400, "VALIDATION_ERROR", [{ field: "street", message: "logradouro recusado" }]) });
     const dialog = await openEdit(user);
     await user.click(within(dialog).getByRole("button", { name: "Salvar" }));
-    expect(await within(dialog).findByText("logradouro recusado")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Logradouro recusado.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText(/^Nome completo/i)).toHaveValue("Ana Souza");
   });
 

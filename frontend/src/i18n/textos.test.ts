@@ -1,6 +1,7 @@
+import i18n from "@/i18n";
 import ptBR from "./pt-BR.json";
-import { flatten, m1Violations, violations, type Tree } from "./textRules";
-import { textosExcecoes, textosPendentes } from "./textosExcecoes";
+import { flatten, m1Violations, semSingular, violations, type Tree } from "./textRules";
+import { pluraisExcecoes, textosExcecoes, textosPendentes } from "./textosExcecoes";
 
 // RNF-55: guia de textos (docs/design/textos.md).
 describe("régua de textos (R9)", () => {
@@ -33,6 +34,27 @@ describe("régua de textos (R9)", () => {
     };
     const achou = violations(ruim).join("\n");
     for (const chave of ["a.sending", "a.nota", "a.mail", "a.erro:", "a.erro2", "dlg.send", "tela.tabs.dados"]) expect(achou).toContain(chave);
+  });
+
+  it("#1200 CA11: contagem no plural tem o par do singular (fora das exceções, que ainda valem)", () => {
+    expect(semSingular(todos, pluraisExcecoes)).toEqual([]);
+    expect(semSingular(todos).sort()).toEqual(Object.keys(pluraisExcecoes).sort());
+    expect(semSingular({ "a.x": "{{count}} alunos ativos", "a.y": "há {{count}} dias", "a.z_other": "{{count}} dias", "a.w": "em {{count}} s", "a.v": "{{count}} de {{total}}" })).toEqual(["a.x", "a.y"]);
+  });
+
+  it.each([
+    ["portalFinance.open.selected", { value: "R$ 90,00" }, "1 selecionada · R$ 90,00", "2 selecionadas · R$ 90,00"],
+    ["units.studentsLine", {}, "1 aluno ativo", "2 alunos ativos"],
+    ["students.record.enrollment.enrolled", {}, "1 aluno", "2 alunos"],
+    ["notifications.time.days", {}, "há 1 dia", "há 2 dias"],
+    ["charges.preview.cardLine", { total: "R$ 90,00" }, "1 mensalidade · R$ 90,00", "2 mensalidades · R$ 90,00"],
+    ["platform.organization.discount.couponCycles", {}, "1 ciclo", "2 ciclos"],
+    ["organization.rules.daysOption", {}, "1 dia", "2 dias"],
+    ["organization.rules.monthsOption", {}, "1 mês", "2 meses"],
+  ])("#1200 CA11: %s com um item usa o singular", (chave, valores, um, dois) => {
+    const t = i18n.t.bind(i18n) as (k: string, v: object) => string;
+    expect(t(chave, { ...valores, count: 1 })).toBe(um);
+    expect(t(chave, { ...valores, count: 2 })).toBe(dois);
   });
 
   it("aceita a M1 certa: siglas, palavras curtas, campos e separadores", () => {

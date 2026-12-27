@@ -204,7 +204,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     await fill(user);
     await screen.findByText("Nova mensalidade: R$ 45,00");
     await user.click(grant());
-    expect(await screen.findByText("motivo inválido")).toBeInTheDocument();
+    expect(await screen.findByText("Motivo inválido.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 

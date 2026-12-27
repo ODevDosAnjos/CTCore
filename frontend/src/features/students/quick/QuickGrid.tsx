@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Select } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, sentence } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { useQueryScope } from "@/lib/useApiQuery";
 import { classLabel, fitsAge, type ClassChoice, type PlanChoice } from "../modalityDialogSummary";
@@ -95,7 +95,7 @@ export function QuickGrid({ unitId }: { unitId: string }) {
         for (const c of checks) {
           const sent = ready[c.index];
           if (latest.current.find((r) => r.key === sent.key) !== sent) continue;
-          next[sent.key] = { errors: Object.fromEntries(c.errors.map((e) => [e.field, e.message])), duplicate: c.duplicate };
+          next[sent.key] = { errors: Object.fromEntries(c.errors.map((e) => [e.field, sentence(e)])), duplicate: c.duplicate };
         }
         return next;
       });

@@ -124,7 +124,7 @@ describe("RenegotiatePage (RN-COB-09)", () => {
     due("2099-01-10");
     await pickReason(user, screen, "OTHER", "Acordo");
     await user.click(submit());
-    expect(await screen.findByText("não pode ser anterior a hoje")).toBeInTheDocument();
+    expect(await screen.findByText("Não pode ser anterior a hoje.")).toBeInTheDocument();
     expect(currentLocation().pathname).toBe("/cobrancas/c1/renegociar");
   });
 

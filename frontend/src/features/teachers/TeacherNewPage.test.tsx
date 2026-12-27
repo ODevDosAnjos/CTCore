@@ -139,7 +139,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     const dialog = await openNew();
     await fillNew(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
-    expect(await within(dialog).findByText("e-mail inválido")).toBeInTheDocument();
+    expect(await within(dialog).findByText("E-mail inválido.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("E-mail *")).toHaveAttribute("aria-invalid", "true");
   });
 

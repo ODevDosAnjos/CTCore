@@ -143,7 +143,7 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
     await user.type(await cell("Nascimento", 1), "05031990");
     await user.click(document.body);
     await user.click(await screen.findByRole("button", { name: "Salvar 1 aluno" }));
-    expect(await screen.findByText("e-mail já usado")).toBeInTheDocument();
+    expect(await screen.findByText("E-mail já usado.")).toBeInTheDocument();
     expect(await cell("Nome", 1)).toHaveValue("Ana Souza");
     expect(currentLocation().pathname).toBe("/alunos/cadastro-rapido");
   });
