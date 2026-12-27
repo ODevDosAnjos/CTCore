@@ -237,4 +237,23 @@ class UnitDeactivationIT extends UnitBase {
         assertThat(unusedTokens(s.coordinator())).isEqualTo(1);
         assertThat(audits(other)).isZero();
     }
+
+    @Test
+    @DisplayName("Issue 1190 CA16 (RN-ORG-11, RN-ASS-21, 22): desativada pela rota, a unidade deixa de ocupar vaga e o registro de vagas ganha o novo total; o vínculo do Administrador fica")
+    void freesTheAdministratorSeat() throws Exception {
+        var s = setup();
+        UUID other = adminJdbc().queryForObject("select id from unit where organization_id = ? and id <> ?", UUID.class, s.tenant().orgId(), s.target());
+        var admin = new Member(s.tenant(), Role.ADMINISTRATOR);
+        for (UUID unit : List.of(s.target(), other)) {
+            adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", admin.link, s.tenant().orgId(), unit);
+        }
+        String seats = "select count(*) from admin_seat where organization_id = ?", log = "select seats from admin_seat_log where organization_id = ? order by id";
+        assertThat(adminJdbc().queryForObject(seats, Integer.class, s.tenant().orgId())).isEqualTo(2);
+
+        assertThat(send(s.coordinator(), s.target(), "DESATIVAR", s.coordinator().reauth).getStatus()).isEqualTo(204);
+
+        assertThat(adminJdbc().queryForObject(seats, Integer.class, s.tenant().orgId())).isEqualTo(1);
+        assertThat(adminJdbc().queryForList(log, Integer.class, s.tenant().orgId())).containsExactly(1, 2, 1);
+        assertThat(adminJdbc().queryForObject("select count(*) from account_link_unit where link_id = ?", Integer.class, admin.link)).isEqualTo(2);
+    }
 }

@@ -115,4 +115,44 @@ class PlatformSubscriptionActionsIT extends SubscriptionBase {
         actions().grantDiscount(t.orgId(), new Discounts.Spec(Discounts.Kind.FIXED, 5000, 1, "PANEL", null), OWNER);
         assertThatThrownBy(() -> actions().grantDiscount(t.orgId(), twenty, OWNER)).isInstanceOf(ApiStatusException.class);
     }
+
+    @Test
+    @DisplayName("Issue 1190 CA10 (RN-ASS-26): suspensa pelo painel, sem dívida, não acumula fatura e recomeça no dia da reativação")
+    void reactivationRestartsTheCycle() {
+        var t = active();
+        clock.day("2026-07-01");
+        actions().suspend(t.orgId(), "análise", OWNER);
+        for (String day : new String[] {"2026-07-15", "2026-08-15", "2026-10-09"}) on(day);
+        assertThat(invoices(t)).isEqualTo(1);
+        assertThat(cycle(t)).isEqualTo("2026-06-15 2026-07-15 15");
+        clock.day("2026-10-10");
+        actions().reactivate(t.orgId(), OWNER);
+        assertThat(status(t)).isEqualTo("ACTIVE");
+        assertThat(cycle(t)).isEqualTo("2026-10-10 2026-11-10 10");
+        assertThat(invoices(t)).isEqualTo(2);
+        on("2026-10-11");
+        assertThat(invoices(t)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Issue 1190 CA10 (RN-ASS-26): reativada antes do fim do ciclo nada muda; reativada com fatura em aberto não nasce a segunda")
+    void reactivationWithoutRestart() {
+        var short_ = active();
+        clock.day("2026-07-01");
+        actions().suspend(short_.orgId(), "análise", OWNER);
+        clock.day("2026-07-14");
+        actions().reactivate(short_.orgId(), OWNER);
+        assertThat(cycle(short_)).isEqualTo("2026-06-15 2026-07-15 15");
+        assertThat(invoices(short_)).isEqualTo(1);
+
+        clock.day("2026-06-15");
+        var owing = active();
+        on("2026-07-15"); // nasce a fatura que vence em 25/07
+        actions().suspend(owing.orgId(), "análise", OWNER);
+        clock.day("2026-08-20");
+        actions().reactivate(owing.orgId(), OWNER);
+        assertThat(status(owing)).isEqualTo("READ_ONLY");
+        assertThat(cycle(owing)).isEqualTo("2026-07-15 2026-08-15 15");
+        assertThat(invoices(owing)).isEqualTo(2);
+    }
 }

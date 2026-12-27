@@ -155,7 +155,7 @@ public class OverdueCharges {
             params.put("limit", page.size());
             params.put("offset", page.offset());
             List<Item> items = jdbc.sql("select c.id, s.id, s.name, s.photo, u.id, u.name, md.id, md.name, c.type, c.reference_month, c.description, c.amount_cents, c.due_on, "
-                    + Charges.today("u") + " - c.due_on, case when c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and " + Charges.canBlock("us") + " "
+                    + Charges.today("u") + " - c.due_on, case when " + Charges.BLOCKING_TYPE + " and " + Charges.canBlock("us") + " "
                     + "then greatest(0, " + Charges.BLOCK_DATE + " - " + Charges.today("u") + ") end, lr.created_at, lr.channel, lr.status, lr.reason, coalesce(g.name, s.name), "
                     + Charges.payerPhone("c", "s", "g") + from + " order by " + order + ", c.id limit :limit offset :offset")
                     .params(params).query((rs, n) -> new Item(rs.getObject(1, UUID.class), new Charges.StudentRef(rs.getObject(2, UUID.class), rs.getString(3),
@@ -168,7 +168,7 @@ public class OverdueCharges {
         });
     }
 
-    private record Locked(UUID id, UUID unit, String status, LocalDate dueOn, LocalDate today, boolean recent) {}
+    private record Locked(UUID id, UUID unit, String status, LocalDate dueOn, LocalDate today) {}
 
     /** R9: um pedido, tudo travado antes; 404 para o pedido inteiro se alguma cobrança não existe ou está fora do alcance. */
     public SendResults send(AccountPrincipal who, List<UUID> chargeIds, String ip) {
@@ -180,22 +180,24 @@ public class OverdueCharges {
         return transactions.execute(() -> {
             UUID org = who.organizationId();
             Map<UUID, Locked> found = new HashMap<>();
-            jdbc.sql("select c.id, c.unit_id, c.status, c.due_on, " + Charges.today("u") + ", exists (select 1 from charge_reminder r where r.charge_id = c.id "
-                    + "and r.kind = 'MANUAL' and r.status = 'SENT' and r.created_at > :since) from charge c join unit u on u.organization_id = c.organization_id "
+            jdbc.sql("select c.id, c.unit_id, c.status, c.due_on, " + Charges.today("u") + " from charge c join unit u on u.organization_id = c.organization_id "
                     + "and u.id = c.unit_id where c.organization_id = :org and c.id in (:ids) order by c.id for update of c").param("org", org).param("ids", chargeIds)
-                    .param("now", now).param("since", now.minus(MANUAL_INTERVAL))
+                    .param("now", now)
                     .query((rs, n) -> new Locked(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getObject(4, LocalDate.class),
-                            rs.getObject(5, LocalDate.class), rs.getBoolean(6))).list().forEach(l -> found.put(l.id(), l));
+                            rs.getObject(5, LocalDate.class))).list().forEach(l -> found.put(l.id(), l));
             if (found.size() != chargeIds.size()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             for (Locked l : found.values()) {
                 if (permissions.grant(who, Permission.COLLECTIONS, l.unit()) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             }
+            // RN-COB-17: consulta à parte, depois da trava, para ver o lembrete que outro pedido gravou enquanto este esperava.
+            Set<UUID> recent = new HashSet<>(jdbc.sql("select charge_id from charge_reminder where organization_id = :org and charge_id in (:ids) and kind = 'MANUAL' "
+                    + "and status = 'SENT' and created_at > :since").param("org", org).param("ids", chargeIds).param("since", now.minus(MANUAL_INTERVAL)).query(UUID.class).list());
             List<Outcome> results = new ArrayList<>();
             for (UUID id : chargeIds) {
                 Locked l = found.get(id);
                 if (!"OPEN".equals(l.status())) {
                     results.add(new Outcome(id, "NOT_OPEN"));
-                } else if (l.recent()) {
+                } else if (recent.contains(id)) {
                     results.add(new Outcome(id, "RECENT"));
                 } else {
                     var result = sender.send(org, id, "MANUAL", null, ReminderSender.template(l.today(), l.dueOn()), who.accountId(), null);

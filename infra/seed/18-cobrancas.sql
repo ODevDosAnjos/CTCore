@@ -72,9 +72,9 @@ join charge c on c.id = md5('ctcore-seed-charge-m-' || x.n)::uuid
 on conflict do nothing;
 
 -- Student 18: the overdue charge of two months ago was renegotiated into three installments (RN-COB-09/10).
-insert into charge (id, organization_id, unit_id, student_id, type, description, plan_cents, benefit_cents, due_on, tolerance_days, amount_cents, status, origin, origin_charge_id,
+insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, description, plan_cents, benefit_cents, due_on, tolerance_days, amount_cents, status, origin, origin_charge_id,
                     renegotiation_id, reason, created_by_account_id, notified_at)
-select md5('ctcore-seed-charge-i-' || k)::uuid, c.organization_id, c.unit_id, c.student_id, 'INSTALLMENT', 'Parcela ' || k || '/3', 0, 0, current_date + 10 + 30 * (k - 1), 5,
+select md5('ctcore-seed-charge-i-' || k)::uuid, c.organization_id, c.unit_id, c.student_id, 'INSTALLMENT', c.enrollment_modality_id, 'Parcela ' || k || '/3', 0, 0, current_date + 10 + 30 * (k - 1), 5,
        c.amount_cents / 3 + case when k = 1 then c.amount_cents % 3 else 0 end, 'OPEN', 'MANAGEMENT', c.id, c.renegotiation_id, 'Renegociação em 3 parcelas',
        md5('ctcore-seed-account-1')::uuid, now()
 from charge c cross join generate_series(1, 3) as k

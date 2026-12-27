@@ -23,6 +23,7 @@ abstract class ReminderBase extends OrganizationBase {
     static final String NOON = "2026-10-05T12:00:00Z";
 
     @Autowired protected JdbcClient jdbc;
+    @Autowired protected br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired protected OrganizationTransactions transactions;
     @Autowired protected EmailService email;
     @Autowired protected SmsSender sms;
@@ -34,7 +35,7 @@ abstract class ReminderBase extends OrganizationBase {
 
     protected ReminderJob job(String instant, SmsSender smsSender) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
-        return new ReminderJob(transactions, jdbc, new ReminderSender(jdbc, email, clock, "https://app.test/"), new BlockWarningSms(jdbc, smsSender, messages, clock), clock);
+        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, clock, "https://app.test/"), new BlockWarningSms(jdbc, smsSender, messages, clock), clock);
     }
 
     protected ReminderJob job() {

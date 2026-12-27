@@ -14,6 +14,7 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import java.sql.Connection;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -152,7 +153,8 @@ class SignupActivationIT extends SignupBase {
         invited("maria@exemplo.test");
         var before = account();
         UUID id = confirmedSignup(null);
-        var unknownMethod = new SignupActivation.Paid(UUID.randomUUID(), "NENHUM", "pagamento-ficticio", LocalDate.of(2026, 12, 16), false);
+        var unknownMethod = new SignupActivation.Paid(UUID.randomUUID(), "NENHUM", "pagamento-ficticio", LocalDate.of(2026, 12, 16), false,
+                OffsetDateTime.parse("2026-12-16T15:00:00Z"));
         assertThatThrownBy(() -> activation.activate(id, unknownMethod, null)).isInstanceOf(DataIntegrityViolationException.class);
         assertThat(admin.queryForList("select name from organization", String.class)).containsExactly("Outra Academia");
         assertThat(account()).isEqualTo(before);

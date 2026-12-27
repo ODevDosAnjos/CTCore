@@ -2,6 +2,7 @@ package br.com.ctcore.billing;
 
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.subscription.OrganizationsInService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -44,13 +45,15 @@ public class ReminderJob {
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
+    private final OrganizationsInService organizations;
     private final ReminderSender sender;
     private final BlockWarningSms sms;
     private final Clock clock;
 
-    public ReminderJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, ReminderSender sender, BlockWarningSms sms, Clock clock) {
+    public ReminderJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, ReminderSender sender, BlockWarningSms sms, Clock clock) {
         this.transactions = transactions;
         this.jdbc = jdbc;
+        this.organizations = organizations;
         this.sender = sender;
         this.sms = sms;
         this.clock = clock;
@@ -66,7 +69,7 @@ public class ReminderJob {
     public int runOnce() {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         int done = 0;
-        for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
+        for (UUID org : organizations.ids()) {
             List<Candidate> due = transactions.provision(org, () -> candidates(org, now));
             for (Candidate c : due) {
                 try {
@@ -86,7 +89,7 @@ public class ReminderJob {
                 .query((rs, n) -> new Candidate(rs.getObject(1, UUID.class), "SCHEDULED", rs.getInt(2), rs.getString(3))).list());
         // R3: o aviso de bloqueio é fixo; não depende das chaves dos lembretes nem de reminders_enabled.
         list.addAll(jdbc.sql("select c.id, u.timezone " + BASE
-                + "and c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and " + Charges.canBlock("us") + " "
+                + "and " + Charges.BLOCKING_TYPE + " and " + Charges.canBlock("us") + " "
                 + "and " + Charges.BLOCK_DATE + " - " + BLOCK_WARNING_DAYS + " = " + Charges.today("u") + " order by c.id").param("org", org).param("now", now)
                 .query((rs, n) -> new Candidate(rs.getObject(1, UUID.class), "BLOCK_WARNING", null, rs.getString(2))).list());
         return list;

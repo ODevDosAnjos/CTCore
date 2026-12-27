@@ -62,9 +62,10 @@ class SignupFirstInvoice implements PaymentOwner {
     private record Row(boolean confirmed, UUID couponId, boolean activated, String couponRefused) {}
     private record Preview(long baseCents, Discount discount, long totalCents) {}
     /** A linha é a tentativa: o id é a referência do link (RN-PAG-06). */
-    private record Charge(UUID id, UUID signupId, long amountCents, String status, LocalDate priceDay, String checkoutId, String checkoutUrl, OffsetDateTime expiresAt) {}
+    private record Charge(UUID id, UUID signupId, long amountCents, String status, LocalDate priceDay, String checkoutId, String checkoutUrl, OffsetDateTime expiresAt,
+            OffsetDateTime createdAt) {}
 
-    private static final String CHARGE = "select id, signup_id, amount_cents, status, price_day, checkout_id, checkout_url, expires_at from signup_charge";
+    private static final String CHARGE = "select id, signup_id, amount_cents, status, price_day, checkout_id, checkout_url, expires_at, created_at from signup_charge";
 
     /** D9: boleto a vencer mantém o cadastro {@code s} vivo, na tela e na tarefa diária. Parâmetro {@code :today}. */
     static final String PENDING_BOLETO = "exists (select 1 from signup_charge c join provider_payment pp on pp.reference = c.id "
@@ -209,7 +210,7 @@ class SignupFirstInvoice implements PaymentOwner {
         jdbc.sql("insert into signup_charge (id, signup_id, amount_cents, idempotency_key, status, price_day, created_at, expires_at, ip) "
                 + "values (:c, :id, :a, :k, 'PENDING', :d, :now, :e, :ip)").param("c", chargeId).param("id", id).param("a", p.totalCents()).param("k", idem)
                 .param("d", today()).param("now", now()).param("e", expiresAt).param("ip", ip).update();
-        return open(new Charge(chargeId, id, p.totalCents(), "PENDING", today(), null, null, expiresAt));
+        return open(new Charge(chargeId, id, p.totalCents(), "PENDING", today(), null, null, expiresAt, now()));
     }
 
     /** O link da tentativa; sem ele gravado, pede ao provedor (idempotente pela referência), fora de transação. */
@@ -292,7 +293,8 @@ class SignupFirstInvoice implements PaymentOwner {
     private boolean activate(Charge c, PaymentCharge p) {
         boolean discounted = c.amountCents() < prices.at(c.priceDay()).baseCents();
         try {
-            activation.activate(c.signupId(), new SignupActivation.Paid(c.id(), p.method().name(), p.id(), c.priceDay(), discounted), null);
+            activation.activate(c.signupId(), new SignupActivation.Paid(c.id(), p.method().name(), p.id(), c.priceDay(), discounted, p.paidBetween(c.createdAt(), now())),
+                    null);
             return true;
         } catch (ApiStatusException e) {
             if (e.code != ErrorCode.SIGNUP_DOCUMENT_EXISTS && e.code != ErrorCode.SIGNUP_ACCOUNT_UNAVAILABLE) throw e;
@@ -325,6 +327,6 @@ class SignupFirstInvoice implements PaymentOwner {
 
     private Charge charge(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         return new Charge(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getObject(5, LocalDate.class), rs.getString(6),
-                rs.getString(7), rs.getObject(8, OffsetDateTime.class));
+                rs.getString(7), rs.getObject(8, OffsetDateTime.class), rs.getObject(9, OffsetDateTime.class));
     }
 }
