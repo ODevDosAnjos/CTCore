@@ -232,13 +232,13 @@ public class TrainingClasses {
     /** RF-TUR-02: primeira aula não cancelada que ainda não terminou, pelo relógio no fuso da unidade; nula se não houver. */
     NextClass nextClass(UUID classId) {
         return jdbc.sql("select l.lesson_date, l.starts_at, l.ends_at, t.id, t.name from lesson l join unit u on u.id = l.unit_id and u.organization_id = l.organization_id "
-                + "join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id "
+                + "left join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id "
                 + "where l.class_id = :id and not l.cancelled and (l.lesson_date + l.ends_at) > (cast(:now as timestamptz) at time zone u.timezone) "
                 + "order by l.lesson_date, l.starts_at limit 1")
                 .param("id", classId).param("now", java.time.OffsetDateTime.ofInstant(clock.instant(), java.time.ZoneOffset.UTC))
                 .query((rs, n) -> new NextClass(rs.getObject(1, LocalDate.class).toString(), rs.getObject(2, LocalTime.class).toString(),
                         rs.getObject(3, LocalTime.class).toString(),
-                        new Ref(rs.getObject(4, UUID.class), rs.getString(5))))
+                        rs.getObject(4) == null ? null : new Ref(rs.getObject(4, UUID.class), rs.getString(5))))
                 .optional().orElse(null);
     }
 
@@ -266,6 +266,13 @@ public class TrainingClasses {
     int primaryStudents(UUID classId) {
         return jdbc.sql("select count(*) from enrollment_modality where primary_class_id = :class and status <> 'ENDED'")
                 .param("class", classId).query(Integer.class).single();
+    }
+
+    /** RN-TUR-01: alguém tem a turma, principal ou outro horário, em matrícula não encerrada; o bloqueado continua na turma. */
+    boolean hasStudents(UUID classId) {
+        return jdbc.sql("select exists (select 1 from enrollment_modality m where m.status <> 'ENDED' and (m.primary_class_id = :class "
+                + "or exists (select 1 from enrollment_modality_class o where o.organization_id = m.organization_id and o.modality_row_id = m.id "
+                + "and o.class_id = :class)))").param("class", classId).query(Boolean.class).single();
     }
 
     /** RN-TUR-04: a turma é a principal do aluno na modalidade; nas demais, é outro horário. */

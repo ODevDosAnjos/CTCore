@@ -22,7 +22,7 @@ function lessonItem(l: ScheduleLesson, showUnit: boolean, t: TFunction): BoardIt
       : t(`agenda.cancelReasons.${l.cancelReasonCode}`);
   const parts = [
     l.originalDate || l.originalStartsAt ? t("portalAgenda.wasOn", { date: formatDate(l.originalDate ?? l.date), time: l.originalStartsAt ?? l.startsAt }) : null,
-    l.substitute ? t("portalAgenda.substituteName", { name: l.teacherName }) : null,
+    l.substitute && l.teacherName ? t("portalAgenda.substituteName", { name: l.teacherName }) : null,
   ].filter(Boolean);
   const kind = l.kind === "MAIN" ? { label: t("portalAgenda.mainPill"), tone: "info" as const } : { label: t(`portalAgenda.kind.${l.kind}`), tone: "neutral" as const };
   return {
@@ -31,7 +31,7 @@ function lessonItem(l: ScheduleLesson, showUnit: boolean, t: TFunction): BoardIt
     startsAt: l.startsAt,
     endsAt: l.endsAt,
     name: l.title,
-    teacher: l.teacherName,
+    teacher: l.teacherName ?? t("agenda.teacherPending"),
     unit: showUnit ? l.unit.name : undefined,
     color: modalityColor(l.modality.id),
     cancelled,

@@ -35,6 +35,11 @@ describe("CancelLessonDialog", () => {
     expect(sent).toEqual([]);
   });
 
+  it("CA17 (#1182): aula sem professor mostra Professor a Definir no resumo", () => {
+    const { dialog } = open(lessonFixture({ teacher: null }));
+    expect(within(dialog).getByText("Jiu-Jitsu Kids · Terça, 10/03/2026 · 19:00–20:00 · Professor a Definir · 14 alunos")).toBeInTheDocument();
+  });
+
   it("CA1: Outro pede o motivo escrito; com motivo válido chama o servidor, fecha e avisa o painel", async () => {
     const user = userEvent.setup();
     const { dialog, onClose, onSaved } = open();

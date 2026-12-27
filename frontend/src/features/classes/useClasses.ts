@@ -48,7 +48,7 @@ export function useClassFilterOptions() {
 
 // Espelha ClassDetail do OpenAPI (RF-TUR-02): a linha da lista mais próxima aula, alunos e a regra de desativação.
 export interface ClassDetail extends TrainingClass {
-  nextClass: { date: string; startsAt: string; endsAt: string; teacher: Choice } | null;
+  nextClass: { date: string; startsAt: string; endsAt: string; teacher: Choice | null } | null;
   students: { id: string; name: string; primary: boolean; belt: string | null; beltColor: string | null; beltSecondaryColor: string | null; degree: number }[];
   deactivation: { allowed: boolean; blockingStudents: number; blockingList: { id: string; name: string; modality: string }[] };
   lastChange: { at: string; by: string | null } | null;

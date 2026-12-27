@@ -67,9 +67,11 @@ public class LessonWrite {
     private final Clock clock;
     private final Permissions permissions;
     private final HolidayDays holidays;
+    private final FutureLessons future;
 
     public LessonWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Agenda agenda, AuditService audit, Clock clock,
-            Permissions permissions, HolidayDays holidays) {
+            Permissions permissions, HolidayDays holidays, FutureLessons future) {
+        this.future = future;
         this.holidays = holidays;
         this.permissions = permissions;
         this.jdbc = jdbc;
@@ -160,6 +162,7 @@ public class LessonWrite {
                     .param("org", org).param("unit", in.unitId()).param("m", in.modalityId()).query(String.class).optional()
                     .orElseThrow(() -> unprocessable("modalityId", "escolha uma modalidade ativa oferecida pela unidade"));
             String title = adhocTitle(modality, date);
+            future.lock(org); // a inativação do professor em curso termina antes da conferência
             checkTeacher(org, in.teacherId(), in.modalityId());
             if (in.visibilityClassId() != null) {
                 String cls = jdbc.sql("select unit_id, status, modality_id from training_class where id = :id and organization_id = :org")
@@ -191,6 +194,7 @@ public class LessonWrite {
         Edit e = clean(input);
         return transactions.execute(() -> {
             UUID org = who.organizationId();
+            future.lockLesson(org, id);
             Loaded l = agenda.load(who, id); // permissão de ver, alcance e 404
             requireAllowed(l, true);
             Agenda.LessonDetail before = l.detail();
@@ -248,7 +252,7 @@ public class LessonWrite {
                 jdbc.sql("update lesson set title = :t where id = :id and organization_id = :org").param("t", adhocTitle(before.modality().name(), e.date()))
                         .param("id", id).param("org", org).update();
             }
-            Map<String, Object> old = snapshot(before.date(), before.startsAt(), before.endsAt(), before.teacher().id(), before.substitute());
+            Map<String, Object> old = snapshot(before.date(), before.startsAt(), before.endsAt(), before.teacher() == null ? null : before.teacher().id(), before.substitute());
             Map<String, Object> next = snapshot(e.date().toString(), e.start().toString(), e.end().toString(), e.teacherId(), substitute);
             next.put("scope", e.following() ? "FOLLOWING" : "THIS");
             next.put("lessons", rows.size());
@@ -262,7 +266,7 @@ public class LessonWrite {
         m.put("date", date);
         m.put("startsAt", start);
         m.put("endsAt", end);
-        m.put("teacherId", teacher.toString());
+        m.put("teacherId", teacher == null ? null : teacher.toString());
         m.put("substitute", substitute);
         return m;
     }
@@ -297,6 +301,7 @@ public class LessonWrite {
         if (in.trialDecision() != null && !TRIAL_DECISIONS.contains(in.trialDecision())) throw new ApiValidationException("trialDecision", "valor inválido");
         String cancelText = text;
         return transactions.execute(() -> {
+            future.lockLesson(who.organizationId(), id);
             Loaded l = agenda.load(who, id);
             requireAllowed(l, false);
             requireTrialDecision(l.detail().trialClasses(), in.trialDecision());
@@ -328,6 +333,7 @@ public class LessonWrite {
             throw new AccessDeniedException("Permission denied");
         }
         return transactions.execute(() -> {
+            future.lockLesson(who.organizationId(), id);
             Loaded l = agenda.load(who, id);
             UUID unit = l.detail().unit().id();
             if (permissions.grant(who, Permission.NO_CLASS_DAYS, unit) == Access.NONE) throw new AccessDeniedException("Permission denied");

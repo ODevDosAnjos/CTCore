@@ -1995,6 +1995,7 @@
     "nextWeek": "Próxima Semana",
     "noClass": "Sem Aula",
     "cancelled": "Cancelada",
+    "teacherPending": "Professor a Definir",
     "substitute": "Substituição",
     "adhoc": "Avulsa",
     "new": {
@@ -2108,6 +2109,7 @@
       "substitution": "O titular da turma não muda; a aula vira “Substituição”.",
       "notify": "Avisar a Turma",
       "notifyHelp": "Abre o comunicado pronto depois de salvar",
+      "teacherRequired": "Escolha o professor da aula.",
       "dateRequired": "Informe a data.",
       "timeOrder": "Informe início e término, com o término depois do início.",
       "save": "Salvar",
