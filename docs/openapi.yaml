@@ -6802,7 +6802,7 @@ components:
       type: apiKey
       in: header
       name: X-XSRF-TOKEN
-      description: Obrigatório em operações que alteram dado.
+      description: Obrigatório em operações que alteram dado. É o valor do cookie `XSRF-TOKEN`, que só muda ao entrar e ao sair; as leituras não o trocam.
   parameters:
     Page:
       name: page
