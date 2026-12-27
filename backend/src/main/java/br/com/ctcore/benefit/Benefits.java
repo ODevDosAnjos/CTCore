@@ -34,7 +34,7 @@ public class Benefits {
 
     public record BenefitList(List<Row> items, int page, int size, long total, Counts counts) {}
 
-    public record Filter(String q, String type, List<UUID> modalityId, List<UUID> unitId, String status, String from, String to, UUID studentId) {}
+    public record Filter(String q, List<String> type, List<UUID> modalityId, List<UUID> unitId, String status, String from, String to, UUID studentId) {}
 
     /** Situação calculada: encerrado, vencido (validade anterior a hoje no fuso da unidade) ou ativo. */
     public static final String STATUS_SQL = "case when b.status = 'ENDED' then 'ENDED' when b.valid_until is not null "
@@ -64,7 +64,8 @@ public class Benefits {
 
     public BenefitList list(AccountPrincipal who, Filter f, PageRequest page) {
         plans.requireAccess(who);
-        String type = enumValue("type", f.type(), Set.of("PERCENT", "AMOUNT"));
+        List<String> types = MultiFilter.of("type", f.type());
+        if (types != null && !Set.of("PERCENT", "AMOUNT").containsAll(types)) throw new ApiValidationException("type", "valor inválido");
         String status = enumValue("status", f.status(), Set.of("ACTIVE", "EXPIRED", "ENDED", "CLOSED"));
         LocalDate[] period = MultiFilter.period(f.from(), f.to());
         List<UUID> modalities = MultiFilter.of("modalityId", f.modalityId());
@@ -82,9 +83,9 @@ public class Benefits {
             where.append(" and b.student_id = :student");
             params.put("student", f.studentId());
         }
-        if (type != null) {
-            where.append(" and b.type = :type");
-            params.put("type", type);
+        if (types != null) {
+            where.append(" and b.type in (:type)");
+            params.put("type", types);
         }
         if (modalities != null) {
             where.append(" and em.modality_id in (:modality)");
