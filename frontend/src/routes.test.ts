@@ -61,7 +61,7 @@ describe("mapa de rotas (CA4)", () => {
   });
 
   it("issue 801 CA12: só aula, cobrança e plano (consulta de um bloco, em gaveta) têm rota-mãe; os endereços novos não se confundem com :id", () => {
-    expect(routes.filter((r) => r.parent).map((r) => r.id).sort()).toEqual(["agendaEvent", "chargePanel", "lesson", "planPanel", "recess"]);
+    expect(routes.filter((r) => r.parent).map((r) => r.id).sort()).toEqual(["agendaEvent", "auditRecord", "chargePanel", "lesson", "planPanel", "recess"]);
     for (const [path, id] of [
       ["/professores/novo", "teacherNew"],
       ["/professores/t1", "teacherPanel"],

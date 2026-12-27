@@ -43,6 +43,36 @@ test("Auditoria: o Administrador não vê Duas etapas e só tem os registros da 
   await expect(page.getByRole("main").getByText("Aulas Geradas")).toHaveCount(0);
 });
 
+// RF-AUD-02: o registro em gaveta sobre a lista, dentro da moldura.
+test("Auditoria: o registro abre sobre a lista, fecha mantendo o filtro e abre pelo endereço direto a 360 px", async ({ page }) => {
+  await login(page, "ana@exemplo.com");
+  await openFromMenu(page);
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: /^Filtros/ }).click();
+  await page.getByRole("checkbox", { name: "Financeiro" }).click();
+  await expect(page).toHaveURL(/area=FINANCIAL/);
+  await page.keyboard.press("Escape");
+  await expect(main.getByRole("cell", { name: "Aulas Geradas" })).toHaveCount(0);
+
+  await main.getByRole("link", { name: "Cobrança Cancelada · Aluna Fictícia" }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByRole("row", { name: /Situação Em Aberto Cancelado/ })).toBeVisible();
+  await expect(drawer).toContainText("Cobrança lançada em dobro");
+  await expect(drawer.getByRole("button", { name: "Abrir o Item" })).toBeVisible();
+  await expect(page).toHaveURL(/registros\/[\w-]+\?.*area=FINANCIAL/);
+  await drawer.getByRole("button", { name: "Fechar" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page).toHaveURL(/dados-e-seguranca\?area=FINANCIAL/);
+
+  // Endereço direto: a moldura está atrás da gaveta (o mock guarda a sessão na página, por isso sem recarregar).
+  await page.setViewportSize({ width: 360, height: 800 });
+  await main.getByRole("link", { name: "Cobrança Cancelada · Aluna Fictícia" }).click();
+  await expect(drawer.getByRole("table")).toBeVisible();
+  expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBeLessThanOrEqual(0);
+  // A tabela quebra o texto: nem ela nem as células passam da própria largura.
+  expect(await drawer.locator("table, th:visible, td").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length)).toBe(0);
+});
+
 test("Auditoria: exporta o CSV com confirmação, na moldura e a 360 px (issue 116)", async ({ page }) => {
   await login(page, "ana@exemplo.com");
   await openFromMenu(page);

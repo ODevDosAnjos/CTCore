@@ -23,6 +23,14 @@ export async function quieta(page: Page) {
 export function vigiar(page: Page) {
   let achados: string[] = [];
   let pendentes: Promise<void>[] = [];
+  // O corpo de uma resposta interrompida por outra carga da página nunca chega nem falha: sem isto, `problemas()` esperaria para sempre (#1247).
+  let sair!: () => void;
+  let saiu = new Promise<undefined>((ok) => (sair = () => ok(undefined)));
+  page.on("request", (q) => {
+    if (!q.isNavigationRequest() || q.frame() !== page.mainFrame()) return;
+    sair();
+    saiu = new Promise((ok) => (sair = () => ok(undefined)));
+  });
   page.on("pageerror", (e) => achados.push(`erro de JavaScript: ${e.message}`));
   page.on("response", (r) => {
     const url = new URL(r.url());
@@ -32,10 +40,13 @@ export function vigiar(page: Page) {
     if (recusa) achados.push(`${metodo} ${caminho}${url.search} respondeu ${status}`);
     const json = (r.headers()["content-type"] ?? "").includes("json");
     pendentes.push(
-      (json ? r.json() : Promise.resolve(undefined)).then(
-        (corpo) => void achados.push(...conferir(metodo, caminho, status, corpo)),
-        () => undefined, // a página saiu antes de o corpo chegar
-      ),
+      Promise.race([
+        (json ? r.json() : Promise.resolve(undefined)).then(
+          (corpo) => void achados.push(...conferir(metodo, caminho, status, corpo)),
+          () => undefined, // a página saiu antes de o corpo chegar
+        ),
+        saiu,
+      ]),
     );
   });
   return {
