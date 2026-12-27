@@ -69,6 +69,7 @@ describe("site: regras (RNF-03, RN-SIT)", () => {
     expect(precos).toContain("R$ 150,00");
     expect(precos).toContain("R$ 50,00");
     expect(precos).toContain("Tudo incluído");
+    expect(precos).not.toMatch(/cupo/i); // #1199: o cadastro aceita cupom (RN-CAD-08)
     for (const s of slugs.filter((x) => x !== "termos")) expect(texto(ler(caminho(s))), s).not.toMatch(/reembols|7 dias/i);
   });
 

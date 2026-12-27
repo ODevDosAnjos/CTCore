@@ -86,7 +86,7 @@ export const casos: Caso[] = [
   { nome: "cadastro-cupom", rota: "/cadastro", passos: [{ preencher: ["Cupom (opcional)", "bemvindo10"] }, { clicar: "Enviar Cadastro" }] }, // cupom válido e erros de campo no mesmo print
   // issue 147 (RF-CAD-02): etapa "E-mail" (reenvio liberado, para o print não depender do relógio) e o link inválido
   { nome: "cadastro-email", rota: "/cadastro", passos: [{ preencher: ["Nome da academia *", "Academia Fictícia"] }, { preencher: ["CNPJ ou CPF do titular *", "52998224725"] }, { preencher: ["Nome do responsável *", "Maria Teste"] }, { preencher: ["E-mail *", "maria@exemplo.test"] }, { preencher: ["Celular *", "11912345678"] }, { preencher: ["Senha *", "Zq7wertyuiop"] }, { clicar: "Boxe", papel: "checkbox" }, { preencher: ["Cidade *", "São Paulo"] }, { escolher: ["UF *", "SP"] }, { escolher: ["Como conheceu *", "Google"] }, { clicar: "Enviar Cadastro" }] },
-  { nome: "cadastro-email-link", rota: "/cadastro/confirmar-email/invalido" },
+  { nome: "cadastro-email-link", rota: "/cadastro/confirmar-email/vencido" },
   // issue 148 (RF-CAD-03): etapa "Aceite e pagamento" com cupom (desconto) e o boleto pendente na volta da página do provedor
   { nome: "cadastro-aceite", rota: "/cadastro/aceite/00000000-0000-0000-0000-0000000005b2" },
   { nome: "cadastro-aceite-boleto", rota: "/cadastro/aceite/00000000-0000-0000-0000-0000000005b1", passos: [{ clicar: "Li e aceito os Termos de uso", papel: "checkbox" }, { clicar: "Li e aceito o contrato de tratamento de dados", papel: "checkbox" }, { clicar: "Li e aceito a política de privacidade", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { clicar: "Gerar boleto" }, { clicar: "Voltar ao Sistema", papel: "link" }], aguardar: "text=Ainda Não Confirmado" },

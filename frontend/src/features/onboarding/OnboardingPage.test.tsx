@@ -47,24 +47,27 @@ describe("Assistente de boas-vindas (RF-CAD-04)", () => {
     expect(await stepHeading("Modalidades")).toBeInTheDocument();
   });
 
-  it("CA6, CA8: atalhos das etapas 5 e 6, aviso das puladas, concluir e não voltar", async () => {
+  it("CA6, CA8: atalhos das etapas 4 e 6, turmas antes de planos (#1199 CA8), aviso das puladas, concluir e não voltar", async () => {
     await login();
     const user = userEvent.setup();
     const first = show();
     await stepHeading("Organização");
-    for (const name of ["Modalidades", "Faixas Etárias", "Planos", "Professores e Turmas"]) {
+    for (const name of ["Modalidades", "Faixas Etárias", "Professores e Turmas"]) {
       await click(user, "Pular");
       await stepHeading(name);
     }
     expect(screen.getByRole("link", { name: "Novo Professor" })).toHaveAttribute("href", "/professores/novo");
     expect(screen.getByRole("link", { name: "Nova Turma" })).toBeInTheDocument();
     await click(user, "Pular");
+    await stepHeading("Planos");
+    expect(await screen.findByRole("button", { name: "Novo Plano" })).toBeInTheDocument();
+    await click(user, "Pular");
     await stepHeading("Alunos");
     expect(screen.getByRole("link", { name: "Cadastro Rápido" })).toBeInTheDocument();
     expect(screen.queryByText(/importa/i)).not.toBeInTheDocument();
     await click(user, "Pular");
     await stepHeading("Pagamento");
-    expect(screen.getByText(/Etapas puladas:.*Professores e Turmas, Alunos/)).toBeInTheDocument();
+    expect(screen.getByText(/Etapas puladas:.*Professores e Turmas, Planos, Alunos/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pular" })).not.toBeInTheDocument();
     const pix = await screen.findByLabelText("Chave Pix da Unidade");
     await user.clear(pix);
