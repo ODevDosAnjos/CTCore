@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { Lock } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
@@ -12,12 +12,14 @@ import { safeNext } from "./safeNext";
 import { useSession, type SessionView } from "./SessionProvider";
 import { Turnstile } from "./Turnstile";
 import { PasswordInput } from "./PasswordFields";
-import { TwoFactorStep } from "./TwoFactorStep";
+import { TwoFactorStep, type SecondStepState, type TwoFactorRequired } from "./TwoFactorStep";
 import { ActionError } from "@/components/errors/ActionError";
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { state, setSession } = useSession();
+  const { state, refresh, setSession } = useSession();
+  const navigate = useNavigate();
+  const arrived = useLocation().state as SecondStepState | null;
   const [params] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,7 +30,7 @@ export function LoginPage() {
   const [token, setToken] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [show, setShow] = useState(false);
-  const [ticket, setTicket] = useState<{ value: string; backupCodes?: number } | null>(null);
+  const [ticket, setTicket] = useState<(TwoFactorRequired & { after?: SecondStepState["after"] }) | null>(arrived?.secondStep ? { ...arrived.secondStep, after: arrived.after } : null);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -39,6 +41,26 @@ export function LoginPage() {
     return () => clearTimeout(id);
   }, [lockedUntil]);
 
+  // Antes do desvio: quem criou a senha nova num navegador ainda "logado" precisa do código (o servidor já encerrou aquela sessão).
+  if (ticket) {
+    return (
+      <TwoFactorStep
+        ticket={ticket.ticket}
+        backupCodesRemaining={ticket.backupCodesRemaining}
+        after={ticket.after}
+        onDone={(session) => {
+          setTicket(null);
+          setSession(session);
+        }}
+        onExpired={() => {
+          setTicket(null);
+          setNotice(t("twoFactor.login.expired"));
+          if (ticket.after) navigate("/entrar", { replace: true }); // tira o bilhete do histórico
+          if (state.status === "ready") void refresh();
+        }}
+      />
+    );
+  }
   if (state.status === "ready") return <Navigate to={safeNext(params.get("next"))} replace />;
 
   async function submit(e?: FormEvent) {
@@ -56,9 +78,9 @@ export function LoginPage() {
     setSending(true);
     try {
       const body = { email: email.trim(), password, ...(token ? { challengeToken: token } : {}) };
-      const res = await api<SessionView | { twoFactorRequired: true; ticket: string; backupCodesRemaining?: number }>("/auth/login", { method: "POST", body });
+      const res = await api<SessionView | TwoFactorRequired>("/auth/login", { method: "POST", body });
       if ("twoFactorRequired" in res) {
-        setTicket({ value: res.ticket, backupCodes: res.backupCodesRemaining });
+        setTicket(res);
         setPassword("");
       } else setSession(res);
     } catch (err) {
@@ -81,20 +103,6 @@ export function LoginPage() {
     } finally {
       setSending(false);
     }
-  }
-
-  if (ticket) {
-    return (
-      <TwoFactorStep
-        ticket={ticket.value}
-        backupCodesRemaining={ticket.backupCodes}
-        onDone={setSession}
-        onExpired={() => {
-          setTicket(null);
-          setNotice(t("twoFactor.login.expired"));
-        }}
-      />
-    );
   }
 
   return (

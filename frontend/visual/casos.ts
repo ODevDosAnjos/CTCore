@@ -286,8 +286,14 @@ export const casos: Caso[] = [
     rota: "/redefinir-senha/vencido",
     passos: [{ preencher: ["Nova senha", "Senhaforte1"] }, { preencher: ["Repita a nova senha", "Senhaforte1"] }, { clicar: "Criar senha e entrar" }],
   },
+  {
+    nome: "redefinir-senha-duas-etapas",
+    rota: "/redefinir-senha/duas-etapas",
+    passos: [{ preencher: ["Nova senha", "Senhaforte1"] }, { preencher: ["Repita a nova senha", "Senhaforte1"] }, { clicar: "Criar senha e entrar" }, { preencher: ["Código", "482"] }],
+  },
   { nome: "convite", rota: "/convite/valido" },
   { nome: "convite-conta-existente", rota: "/convite/existente" },
+  { nome: "convite-duas-etapas", rota: "/convite/duas-etapas", passos: [{ preencher: ["Sua senha atual", "segredo123"] }, { clicar: "Aceitar e entrar" }, { preencher: ["Código", "482"] }] },
   { nome: "convite-vencido", rota: "/convite/vencido" },
   { nome: "pagina-nao-encontrada", rota: "/pagina-que-nao-existe", perfil: ana }, // #675: sem canvas (D6); segue a especificação e os estados base
   { nome: "sem-acesso", rota: "/administradores", perfil: admin },
