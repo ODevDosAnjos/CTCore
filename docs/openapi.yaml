@@ -1197,6 +1197,43 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /platform/accounts/lookup:
+    post:
+      summary: Acha uma conta pelo e-mail exato, para recuperar o acesso dela (RF-PNL-14).
+      description: "Só o Dono; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. O e-mail vai no corpo, sem diferença de maiúsculas. Devolve só o nome, a situação e os vínculos ativos ou pendentes (RN-PNL-01). Conta achada grava `account.looked_up`, sem o e-mail, só na auditoria da plataforma."
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email, maxLength: 254 } } } } }
+      responses:
+        '200': { description: Conta., content: { application/json: { schema: { $ref: '#/components/schemas/PlatformAccountLookup' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /platform/accounts/{id}/two-factor/reset:
+    post:
+      summary: Desliga as duas etapas de uma conta (RF-PNL-14, RN-ACE-18).
+      description: |
+        Só o Dono. Exige `X-Reauth-Token` da ação `RESET_TWO_FACTOR` (uso único; sem token válido, 403 `REAUTH_REQUIRED`). Apaga o segredo e os códigos
+        de reserva, encerra as sessões, os bilhetes de login e os links de senha abertos, e a senha atual deixa de valer: a pessoa recebe um e-mail e cria
+        a nova por `POST /auth/password-reset`. A própria conta, conta que não está ativa ou sem duas etapas ligadas, 409; id desconhecido, 404: a recusa
+        não gasta o token. Grava `account.two_factor_reset` na auditoria da plataforma (motivo e tipo do documento) e, sem eles, na de cada organização
+        com vínculo ativo.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Reauth-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TwoFactorResetInput' } } }
+      responses:
+        '204': { description: Desligadas. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /platform/modalities:
     get:
       summary: Catálogo de modalidades e pedidos de modalidade nova em aberto (RF-PNL-05).
@@ -6783,6 +6820,32 @@ components:
         name: { type: string, minLength: 1, maxLength: 120 }
         email: { type: string, format: email, maxLength: 254 }
         role: { type: string, enum: [OWNER, SUPPORT] }
+    PlatformAccountLookup:
+      type: object
+      required: [accountId, name, email, status, twoFactor, staffRole, links]
+      properties:
+        accountId: { type: string, format: uuid }
+        name: { type: string, nullable: true }
+        email: { type: string, format: email }
+        status: { type: string, enum: [INVITED, ACTIVE, DEACTIVATED] }
+        twoFactor: { type: boolean }
+        staffRole: { type: string, enum: [OWNER, SUPPORT], nullable: true, description: "Papel na equipe da plataforma, se é membro ativo." }
+        links:
+          type: array
+          items:
+            type: object
+            required: [organization, role, status]
+            properties:
+              organization: { type: string }
+              role: { type: string, enum: [COORDINATOR, ADMINISTRATOR, TEACHER, STUDENT, GUARDIAN] }
+              status: { type: string, enum: [ACTIVE, PENDING] }
+    TwoFactorResetInput:
+      type: object
+      required: [reason, documentKind]
+      properties:
+        reason: { type: string, enum: [DEVICE_LOST, DEVICE_REPLACED, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Só com OTHER (RNF-47). Sequência de 9 ou mais dígitos é recusada: o número do documento não é guardado." }
+        documentKind: { type: string, enum: [RG, CNH, PASSPORT], description: Tipo do documento conferido. }
     ReleaseNote:
       type: object
       required: [id, publishedOn, area, title, text, createdAt]
@@ -7104,7 +7167,7 @@ components:
       type: object
       required: [action, password]
       properties:
-        action: { type: string, enum: [TRANSFER_COORDINATION, CANCEL_SUBSCRIPTION, FULL_EXPORT, DISCONNECT_MERCADO_PAGO, ANONYMIZE_STUDENT, DEACTIVATE_UNIT] }
+        action: { type: string, enum: [TRANSFER_COORDINATION, CANCEL_SUBSCRIPTION, FULL_EXPORT, DISCONNECT_MERCADO_PAGO, ANONYMIZE_STUDENT, DEACTIVATE_UNIT, RESET_TWO_FACTOR] }
         password: { type: string, format: password }
         code: { type: string, description: Obrigatório quando as duas etapas estão ligadas. }
     EmailChangeRequest:

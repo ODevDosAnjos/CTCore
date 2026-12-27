@@ -85,16 +85,28 @@ public class SessionService {
 
     /** For who already proved all the account asks. Fails closed with two-step on (RN-ACE-17); only AuthService.open calls it. */
     Created create(UUID accountId, String ip, String device) {
+        return create(accountId, null, ip, device);
+    }
+
+    /**
+     * {@code provenHash}: the hash the password matched (null when there is nothing to check). The account row stays locked until the session is
+     * saved, so whoever replaces the password (RN-ACE-18) either is seen here or finds the session and ends it.
+     */
+    Created create(UUID accountId, String provenHash, String ip, String device) {
         if (twoFactor.enabled(accountId)) {
             throw new IllegalStateException("Two-step is on: a session only opens after the code");
         }
-        return createAfterCode(accountId, ip, device);
+        return createAfterCode(accountId, provenHash, ip, device);
     }
 
     /** Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. Outside {@link #create}, only after the right code. */
-    Created createAfterCode(UUID accountId, String ip, String device) {
+    Created createAfterCode(UUID accountId, String provenHash, String ip, String device) {
         int[] replaced = {0};
         Created created = accountTx.forAccount(accountId, () -> {
+            if (provenHash != null && jdbc.sql("select id from account where id = :a and password_hash = :h for no key update").param("a", accountId)
+                    .param("h", provenHash).query(UUID.class).optional().isEmpty()) {
+                throw new IdentityException(IdentityException.Code.INVALID_CREDENTIALS, null);
+            }
             List<Link> links = activeLinks(accountId);
             String token = Codes.random();
             UUID active = links.size() == 1 ? links.get(0).id() : null;
