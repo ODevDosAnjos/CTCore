@@ -254,4 +254,74 @@ class TeacherUnitsIT extends TeacherPeopleBase {
         assertThat(linkUnits(link)).isEqualTo(Set.of(t.unitId(), b));
         assertThat(as(session, "/auth/session").getStatus()).isEqualTo(200);
     }
+
+    @Test
+    @DisplayName("#1185 CA8 (RN-PRO-05): o Administrador tira o professor da única unidade que administra: 204, cadastro e vínculo ficam com a outra, a sessão cai e ele deixa de ver o cadastro")
+    void leavesOnlyUnitOfAdministrator() throws Exception {
+        var t = tenant();
+        UUID b = unit(t, "B");
+        var admin = administrator(t, t.unitId());
+        var ana = person(t, "Ana", t.unitId(), b);
+        UUID link = link(t, ana.account(), Role.TEACHER, "ACTIVE", t.unitId(), b);
+        String session = session(ana.account(), link);
+        var gone = put(ana.teacher(), input("Ana", ana.email()), admin);
+        assertThat(gone.getStatus()).as(gone.getContentAsString()).isEqualTo(204);
+        assertThat(gone.getContentAsString()).isEmpty();
+        assertThat(teacherUnits(ana.teacher())).containsExactly(b);
+        assertThat(linkUnits(link)).containsExactly(b);
+        assertThat(status(link)).isEqualTo("ACTIVE");
+        assertThat(as(session, "/auth/session").getStatus()).isEqualTo(401);
+        var audit = json.readTree(adminJdbc().queryForObject("select jsonb_build_object('before', before_data::jsonb, 'after', after_data::jsonb)::text from audit_log "
+                + "where organization_id = ? and action = 'teacher.updated'", String.class, t.orgId()));
+        assertThat(audit.get("before").toString()).contains(t.unitId().toString(), b.toString());
+        assertThat(audit.get("after").toString()).contains(b.toString()).doesNotContain(t.unitId().toString());
+        assertThat(send(HttpMethod.GET, "/teachers/" + ana.teacher(), null, admin).getStatus()).isEqualTo(404);
+        assertThat(body(send(HttpMethod.GET, "/teachers/" + ana.teacher(), null, coordinator(t)), 200).get("units").findValuesAsText("id")).containsExactly(b.toString());
+
+        var beto = person(t, "Beto", t.unitId(), b);
+        UUID his = link(t, beto.account(), Role.TEACHER, "ACTIVE", t.unitId());
+        assertThat(put(beto.teacher(), input("Beto", beto.email()), admin).getStatus()).isEqualTo(204);
+        assertThat(status(his)).isEqualTo("ENDED");
+        assertThat(teacherUnits(beto.teacher())).containsExactly(b);
+    }
+
+    @Test
+    @DisplayName("#1185 CA9 (RN-TUR-05): com turma ativa na unidade, sair de todas dá 409 com a lista e nada muda")
+    void onlyUnitInUse() throws Exception {
+        var t = tenant();
+        UUID b = unit(t, "B"), judo = modality(t, "Judô", t.unitId(), b);
+        var ana = person(t, "Ana", t.unitId(), b);
+        UUID beto = teacher(t, "Beto", email(), t.unitId(), b);
+        teaches(t, ana.teacher(), judo);
+        teaches(t, beto, judo);
+        klass(t, t.unitId(), "Judô Kids", judo, beto, "ACTIVE", ana.teacher());
+        UUID link = link(t, ana.account(), Role.TEACHER, "ACTIVE", t.unitId(), b);
+        var admin = administrator(t, t.unitId());
+        for (UUID id : List.of(ana.teacher(), beto)) {
+            String email = adminJdbc().queryForObject("select email from teacher where id = ?", String.class, id);
+            var refused = body(put(id, judoka("Outro Nome", email, judo), admin), 409);
+            assertThat(refused.get("code").asText()).isEqualTo("TEACHER_UNIT_IN_USE");
+            assertThat(teacherUnits(id)).containsExactlyInAnyOrder(t.unitId(), b);
+        }
+        assertThat(linkUnits(link)).containsExactlyInAnyOrder(t.unitId(), b);
+    }
+
+    @Test
+    @DisplayName("#1185 CA10: sem unidade continua 400 ao criar, para o Coordenador, para quem alcança todas e quando a outra unidade está desativada")
+    void emptyUnitsStillRefused() throws Exception {
+        var t = tenant();
+        UUID b = unit(t, "B");
+        var ana = person(t, "Ana", t.unitId(), b);
+        var admin = administrator(t, t.unitId());
+        record Case(HttpMethod method, String path, AccountPrincipal who) {}
+        String edit = "/teachers/" + ana.teacher();
+        for (Case k : List.of(new Case(HttpMethod.POST, "/teachers", admin), new Case(HttpMethod.POST, "/teachers", coordinator(t)), new Case(HttpMethod.PUT, edit, coordinator(t)),
+                new Case(HttpMethod.PUT, edit, administrator(t, t.unitId(), b)))) {
+            var refused = body(send(k.method(), k.path(), input("Ana", ana.email()), k.who()), 400);
+            assertThat(refused.get("fields").findValuesAsText("field")).containsExactly("unitIds");
+        }
+        adminJdbc().update("update unit set active = false where id = ?", b);
+        assertThat(body(put(ana.teacher(), input("Ana", ana.email()), admin), 400).get("fields").findValuesAsText("field")).containsExactly("unitIds");
+        assertThat(teacherUnits(ana.teacher())).containsExactlyInAnyOrder(t.unitId(), b);
+    }
 }

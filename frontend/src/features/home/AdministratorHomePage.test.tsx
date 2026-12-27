@@ -36,7 +36,7 @@ const lesson = (over: Partial<AdministratorHomeLesson>): AdministratorHomeLesson
   ...over,
 });
 const unit = (id: string, name: string, over: Partial<AdministratorHomeData["units"][number]> = {}) => ({
-  id, name, overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, ...over,
+  id, name, overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0, ...over,
 });
 const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData => ({
   receivedTodayCents: 54000,
@@ -117,6 +117,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("AdministratorHomePage (RF-INI-02)", () => {
+  it("#1185 CA2: turmas sem professor ativo entram no Precisa de Atenção e abrem a lista filtrada", async () => {
+    const user = userEvent.setup();
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra", { classesWithoutHeadCount: 1 }), unit(B, "Tijuca")] })));
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Turmas sem professor ativo: 1" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/turmas?withoutActiveHead=true");
+  });
+
   it("CA7, CA9: saudação, data, ordem da tela e aniversariantes numa linha", async () => {
     setup();
     await ready();

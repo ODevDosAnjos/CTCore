@@ -40,7 +40,7 @@ public class AdministratorHome {
             @JsonProperty("class") Ref trainingClass, String title, Ref unit, Ref modality, Ref teacher, int activeStudents) {}
 
     public record UnitPendings(UUID id, String name, long overdueCount, long pendingProofs, long blockingSoonCount, long openRequests,
-            long termPendingCount, long incompleteCount, long emailProblemCount) {}
+            long termPendingCount, long incompleteCount, long emailProblemCount, long classesWithoutHeadCount) {}
 
     public record View(long receivedTodayCents, long receivedTodayCount, long dueTodayCents, long dueTodayCount, long termPendingCount,
             long incompleteCount, long emailProblemCount, List<UnitPendings> units, List<Lesson> lessonsToday) {}
@@ -69,7 +69,8 @@ public class AdministratorHome {
         if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, List.of(), List.of());
         List<UnitPendings> pendings = aggregates.perUnit(who, units).units().stream().map(u -> new UnitPendings(u.id(), u.name(), u.overdueCount(),
-                u.pendingProofs(), u.blockingSoonCount(), u.openRequests(), u.termPendingCount(), u.incompleteCount(), u.emailProblemCount())).toList();
+                u.pendingProofs(), u.blockingSoonCount(), u.openRequests(), u.termPendingCount(), u.incompleteCount(), u.emailProblemCount(),
+                u.classesWithoutHeadCount())).toList();
         // O aluno de duas unidades conta uma vez no total, como na lista.
         long[] seals = aggregates.seals(who, units.stream().map(UnitScope.Reachable::id).toList());
         Instant now = clock.instant();

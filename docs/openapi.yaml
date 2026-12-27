@@ -3333,6 +3333,7 @@ paths:
         - { name: weekday, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: integer, minimum: 1, maximum: 7 } } }
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
+        - { name: withoutActiveHead, in: query, required: false, description: "`true`: só as turmas ativas cujo titular está inativo (RN-PRO-05).", schema: { type: boolean } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `name` ou `createdAt`; desempate por id. Padrão: `createdAt,desc`.", schema: { type: string, pattern: '^(name|(name|createdAt),(asc|desc))$' } }
@@ -3537,6 +3538,8 @@ paths:
         na organização que o professor já tinha continua no cadastro, venha ou não no pedido. CPF ou e-mail de outro professor ativo: 409 como em
         `POST /teachers`, só para o campo que mudou. Mudar `email` ou `cpf` exige alcançar todas as unidades do professor (`canChangeIdentity`;
         senão 403). E-mail novo cancela o convite pendente de Professor, com o de Administrador ainda não aceito, e o próximo vai ao endereço novo.
+        `unitIds` vazia só vale para o Administrador que tira o professor de todas as unidades dele quando sobra outra unidade ativa no cadastro
+        (RN-PRO-05); ele deixa de alcançar o professor e a resposta é 204. Nos demais casos, 400 em `unitIds`.
         `remuneration` (RN-PRO-10): como em `POST /teachers` (403 fora do Coordenador, 400 nos campos; professor inativo não passa a receber);
         ausente, não muda, salvo se a unidade que paga deixar de ser do professor, o que encerra a geração. Alterar vale para a conta em aberto
         ainda não vencida e para as seguintes; paga, cancelada ou vencida não muda.
@@ -3550,6 +3553,8 @@ paths:
         '200':
           description: Professor atualizado.
           content: { application/json: { schema: { $ref: '#/components/schemas/TeacherDetail' } } }
+        '204':
+          description: Professor atualizado e fora do alcance de quem salvou (`unitIds` vazia).
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -3772,7 +3777,7 @@ paths:
         sessões que dependiam deles; a conta, o cadastro e os vínculos de Aluno e Responsável continuam, e o de Coordenador também, com a
         administração que ele se deu. O corpo traz `reason` (obrigatório, um código de RESIGNED, DISMISSED, CONTRACT_ENDED, LEAVE ou OTHER, com `reasonText` de 3 a 200 só no OTHER; só na auditoria) e `replacements`
         (opcional): para cada item, a turma tem o titular trocado por `teacherId` (ativo, da unidade da turma, que ensina a modalidade) e deixa de
-        ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05). As aulas que ainda não começaram passam ao novo titular ou,
+        ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05), e cada uma gera a notificação `CLASS_WITHOUT_TEACHER` na unidade dela. As aulas que ainda não começaram passam ao novo titular ou,
         sem ele, ficam com `teacher` nulo, como as substituições e os Eventos do tipo Aula do inativado. O professor sai das turmas em que era auxiliar. Tudo na
         mesma transação. `reason` ausente ou fora da lista: 400 em `reason`; `reasonText` fora de 3 a 200 com OTHER: 400 em `reasonText`; `teacherId` inválido: 400 em `replacements`; `classId` que não é
         turma ativa dele como titular (ou é de outra organização): 400 em `replacements`, sem revelar a existência. O Coordenador inativa qualquer
@@ -7801,7 +7806,7 @@ components:
               name: { type: string }
     CoordinatorHomeUnit:
       type: object
-      required: [id, name, activeStudents, receivedCents, receivedPreviousCents, overdueCents, overdueCount, dueTodayCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount]
+      required: [id, name, activeStudents, receivedCents, receivedPreviousCents, overdueCents, overdueCount, dueTodayCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -7817,6 +7822,7 @@ components:
         termPendingCount: { type: integer, minimum: 0 }
         incompleteCount: { type: integer, minimum: 0 }
         emailProblemCount: { type: integer, minimum: 0 }
+        classesWithoutHeadCount: { type: integer, minimum: 0, description: 'Turmas sem professor ativo: o `total` de `GET /classes?withoutActiveHead=true` na unidade (RN-PRO-05).' }
     GettingStartedStepId:
       type: string
       enum: [UNIT_DATA, LOGO, MODALITIES, PLANS, TEACHERS, CLASSES, STUDENTS, PAYMENT_ACCOUNT, PIX_KEY, ADMINISTRATORS]
@@ -7848,7 +7854,7 @@ components:
         lessonsToday: { type: array, items: { $ref: '#/components/schemas/AdministratorHomeLesson' } }
     AdministratorHomeUnit:
       type: object
-      required: [id, name, overdueCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount]
+      required: [id, name, overdueCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -7859,6 +7865,7 @@ components:
         termPendingCount: { type: integer, minimum: 0 }
         incompleteCount: { type: integer, minimum: 0 }
         emailProblemCount: { type: integer, minimum: 0 }
+        classesWithoutHeadCount: { type: integer, minimum: 0, description: 'Turmas sem professor ativo: o `total` de `GET /classes?withoutActiveHead=true` na unidade (RN-PRO-05).' }
     AdministratorHomeLesson:
       type: object
       required: [id, date, startsAt, endsAt, cancelled, status, class, title, unit, modality, teacher, activeStudents]
@@ -8417,7 +8424,7 @@ components:
         canResolve: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST, CLASS_WITHOUT_TEACHER]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
@@ -8824,7 +8831,7 @@ components:
         access: { type: string, enum: [NONE, PENDING, ACTIVE, ENDED], description: Estado do vínculo TEACHER da conta; NONE sem conta ou sem vínculo. }
     ClassRow:
       type: object
-      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, capacity, overCapacity, status]
+      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, capacity, overCapacity, status, withoutActiveHead]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -8856,6 +8863,7 @@ components:
         capacity: { type: integer, minimum: 1, maximum: 30, description: Turmas existentes sem capacidade ou acima de 30 passaram a 30 (#656). }
         overCapacity: { type: boolean, description: Verdadeiro quando `activeStudents` passa de `capacity`; só avisa. }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
+        withoutActiveHead: { type: boolean, description: Turma ativa cujo titular está inativo (RN-PRO-05); `head` continua com o nome dele. }
     Agenda:
       type: object
       required: [units, unit, teachers, modalities, lessons, noClassDays, events]
@@ -9793,7 +9801,7 @@ components:
         bio: { type: string, nullable: true, maxLength: 300 }
         directoryConsent: { type: boolean }
         consentDeclaredByManagement: { type: boolean }
-        unitIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
+        unitIds: { type: array, items: { type: string, format: uuid }, description: 'Ao menos uma; vazia só no caso descrito em `PUT /teachers/{id}`.' }
         cpf: { type: string, nullable: true, description: "Opcional; CPF com dígitos verificadores, guardado só com dígitos." }
         postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos." }
         street: { type: string, nullable: true, maxLength: 120 }
@@ -11682,7 +11690,7 @@ components:
       required: [clazz, teacherName, schedule]
       properties:
         clazz: { $ref: '#/components/schemas/PortalHomeRef' }
-        teacherName: { type: string }
+        teacherName: { type: string, nullable: true, description: 'Nome do titular; nulo quando ele está inativo (RN-PRO-05).' }
         schedule:
           type: array
           items:
@@ -12368,7 +12376,7 @@ components:
               weekday: { type: integer, minimum: 1, maximum: 7 }
               startsAt: { type: string, example: "19:00" }
               endsAt: { type: string, example: "20:00" }
-        teacher: { type: string, description: "Nome do professor titular; nunca traz contato (RN-POR-06)." }
+        teacher: { type: string, nullable: true, description: "Nome do professor titular, nulo quando ele está inativo (RN-PRO-05); nunca traz contato (RN-POR-06)." }
     PortalRequestPlanChoice:
       type: object
       required: [id, name, valueCents, available]

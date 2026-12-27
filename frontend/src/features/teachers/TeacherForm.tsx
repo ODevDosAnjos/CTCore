@@ -53,7 +53,7 @@ export const TEACHER_FORM_ID = "teacher-form";
 
 // RF-PRO-03: formulário do professor, único para a janela de cadastro e a tela de edição (sem `teacher` cria; com ele edita).
 // O servidor reconfere tudo (inclusive alcance). `renderFooter` põe os botões onde cada lugar quer (rodapé da janela ou FormFooter).
-export function TeacherForm({ options, teacher, heading, renderFooter, onClose, onSaved }: { options: TeacherOptions; teacher?: TeacherDetail; heading: "h2" | "h3"; renderFooter: (buttons: ReactNode) => ReactNode; onClose: () => void; onSaved: (saved: TeacherDetail) => void }) {
+export function TeacherForm({ options, teacher, heading, renderFooter, onClose, onSaved, onLeft }: { options: TeacherOptions; teacher?: TeacherDetail; heading: "h2" | "h3"; renderFooter: (buttons: ReactNode) => ReactNode; onClose: () => void; onSaved: (saved: TeacherDetail) => void; onLeft?: () => void }) {
   const { t } = useTranslation();
   const { units } = useUnitScope();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -131,6 +131,8 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     .filter((l) => l.head.length + l.assistant.length > 0);
   const stillManaged = teacher?.management.canChange ? teacher.management.units.filter((m) => m.enabled && dropped.some((u) => u.id === m.unitId)).map((m) => m.name) : [];
   const identityLocked = teacher?.canChangeIdentity === false;
+  // RN-PRO-05: há unidade fora do alcance (é o que trava a identidade), então dá para tirá-lo de todas as minhas; se nenhuma das outras está ativa, o servidor recusa.
+  const leavingAll = identityLocked && unitIds.length === 0;
   const inviteDropped = teacher?.access === "PENDING" && email.trim().toLowerCase() !== (teacher.email ?? "").toLowerCase();
 
   function toggle(id: string, on: boolean) {
@@ -162,7 +164,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     } else if (!email.trim()) found.email = t("teachers.form.emailRequired");
     else if (!EMAIL.test(email.trim())) found.email = t("teachers.form.emailInvalid");
     if (!phone) found.phone = t("teachers.form.phoneRequired");
-    if (unitIds.length === 0) found.units = t("administrators.invite.unitsRequired");
+    if (unitIds.length === 0 && !leavingAll) found.units = t("administrators.invite.unitsRequired");
     for (const o of options.modalities) if (o.graduationEnabled && picked[o.id] && !picked[o.id].levelId) found[`level-${o.id}`] = t("teachers.form.levelRequired");
     if (!identityLocked && cpf && !isValidCpf(cpf)) found.cpf = t("teachers.form.cpfInvalid");
     // Endereço opcional, mas todo ou nada (só o complemento é opcional).
@@ -268,6 +270,8 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       if (!current) {
         const id = teacher?.id ?? correcting?.id;
         current = id ? await updateTeacher(id, input()) : await createTeacher(input());
+        // Fora do alcance: foto e convite dariam 404.
+        if (!current) return onLeft?.();
         setSaved(current);
       }
       await finish(current);
@@ -516,6 +520,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                 <p>{t(`${k}leavesHelp`)}</p>
               </Banner>
             ))}
+            {leavingAll && leavingUnits.length === 0 && <Banner tone="warn">{t(`${k}leavesAll`, { name: first })}</Banner>}
             {stillManaged.length > 0 && <Banner tone="warn">{t(`${k}managementStays`, { units: list(stillManaged) })}</Banner>}
             </div>
           </FormCard>

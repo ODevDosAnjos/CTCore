@@ -15,6 +15,7 @@ export const GROUPS = [
   { key: "termPending", count: "termPendingCount", screen: "students", query: "?seal=TERM_PENDING&status=ACTIVE" },
   { key: "incomplete", count: "incompleteCount", screen: "students", query: "?seal=INCOMPLETE_REGISTRATION&status=ACTIVE" },
   { key: "emailProblem", count: "emailProblemCount", screen: "students", query: "?seal=EMAIL_PROBLEM&status=ACTIVE" },
+  { key: "withoutTeacher", count: "classesWithoutHeadCount", screen: "classes", query: "?withoutActiveHead=true" },
 ] as const;
 
 type Count = (typeof GROUPS)[number]["count"];

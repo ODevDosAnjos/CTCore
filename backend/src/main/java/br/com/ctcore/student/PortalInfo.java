@@ -160,7 +160,7 @@ public class PortalInfo {
                 .query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), new Slot(rs.getInt(2), rs.getString(3), rs.getString(4)))).list()
                 .forEach(e -> slots.computeIfAbsent(e.getKey(), k -> new ArrayList<>()).add(e.getValue()));
         Map<UUID, ClassInfo> classes = new LinkedHashMap<>();
-        jdbc.sql("select tc.id, tc.name, t.name from training_class tc join teacher t on t.organization_id = tc.organization_id and t.id = tc.head_teacher_id "
+        jdbc.sql("select tc.id, tc.name, case when t.status = 'ACTIVE' then t.name end from training_class tc join teacher t on t.organization_id = tc.organization_id and t.id = tc.head_teacher_id "
                 + "where tc.organization_id = :org and tc.id in (:ids)").param("org", org).param("ids", classIds)
                 .query((rs, n) -> new ClassInfo(new PortalHome.Ref(rs.getObject(1, UUID.class), rs.getString(2)), rs.getString(3), slots.getOrDefault(rs.getObject(1, UUID.class), List.of()))).list()
                 .forEach(c -> classes.put(c.clazz().id(), c));
