@@ -1,7 +1,7 @@
 # 1179 — Matrícula: aluno de outra unidade e data da segunda cobrança
 
 Origem: issue #1179 (épico #1170). Branch: `item/1179-matricula-outra-unidade-segunda-cobranca`.
-Tempos: especificar não registrado · construir 26 (etapa 1, com a espera da fila de testes) · verificar · entregar
+Tempos: especificar não registrado · construir 26 (etapa 1, com a espera da fila de testes) · verificar 10 (regressão 4) · entregar 3
 
 Código de referência: `epico/1170-correcoes` em `462bbde3`. Caminhos curtos: back-end em `backend/src/main/java/br/com/ctcore/`, front em `frontend/src/`.
 Aprovado pela coordenação em 26/12/2026, com D1 a D6 nas opções recomendadas. A etapa 1 (T1 a T5) é construída agora; a etapa 2 (T6 e T7) espera a #133.
@@ -279,3 +279,12 @@ Desvios do plano:
 Conferido em `concludeNew` (pedido da aprovação): unidade fora do alcance, sozinha ou como segunda modalidade, continua 403 e não grava o aluno (`EnrollmentOtherUnitIT.newStudentOutOfReach`, que já passava antes).
 
 Não feito: etapa 2 (T6 e T7), que espera a #133. Até lá, o Administrador ainda não conclui essa matrícula pela tela, e o cartão "Segunda Cobrança" ainda aparece na bolsa de 100%.
+
+## Verificação
+
+### Rodada 1 — OK (etapa 1, servidor)
+
+- Leitura do diff de produção: a unidade do pedido é conferida antes de ler o aluno na prévia, na conclusão, na adição e nos avisos; `Students.inOrganization` só é visto pelo pacote e nunca devolve a ficha.
+- Com a branch do épico trazida (#1173): 317 testes rápidos e 78 de integração em 11 classes, 0 falhas; `lint`, `typecheck`, `build`, testes de estrutura e o do mock de matrícula, verdes. `numeracao.sh` sem repetição.
+- Não repetidos depois do último ajuste: `ClassWarningsIT`, `EnrollmentAgeRangeIT`, `EnrollmentDraftIT`, `OriginProofCleanupJobIT` e `StudentReachIT`, que passaram antes dele. Rodam na suíte do PR do épico para a `dev`.
+- D1, D2 e D4 registradas na issue. A etapa 2 (tela) continua por fazer.
