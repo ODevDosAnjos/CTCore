@@ -2,7 +2,6 @@ package br.com.ctcore.student;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 
 import br.com.ctcore.billing.MonthlyGeneration;
 import br.com.ctcore.deactivation.OverdueBlockJob;
@@ -20,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-INA-03, RN-INA-01, 02, 04 (issue 111): a tarefa diária de bloqueio. */
@@ -148,11 +146,11 @@ class OverdueBlockJobIT extends BlockBase {
     @Test
     @DisplayName("CA1: a falha numa organização é registrada e não impede as outras")
     void failureDoesNotStop() {
-        var db = Mockito.mock(JdbcClient.class, Mockito.RETURNS_DEEP_STUBS);
-        Mockito.when(db.sql(anyString()).query(UUID.class).list()).thenReturn(List.of(UUID.randomUUID(), UUID.randomUUID()));
+        var inService = Mockito.mock(br.com.ctcore.subscription.OrganizationsInService.class);
+        Mockito.when(inService.ids()).thenReturn(List.of(UUID.randomUUID(), UUID.randomUUID()));
         var tx = Mockito.mock(OrganizationTransactions.class);
         Mockito.when(tx.execute(any(Supplier.class))).thenThrow(new IllegalStateException("falha")).thenReturn(List.of());
-        new OverdueBlockJob(tx, db, null, null, Clock.systemUTC()).run();
+        new OverdueBlockJob(tx, null, inService, null, null, Clock.systemUTC()).run();
         Mockito.verify(tx, Mockito.times(2)).execute(any());
     }
 }

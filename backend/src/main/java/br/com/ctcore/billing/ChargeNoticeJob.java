@@ -3,6 +3,7 @@ package br.com.ctcore.billing;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.subscription.OrganizationsInService;
 import java.sql.Types;
 import java.text.NumberFormat;
 import java.time.Clock;
@@ -35,15 +36,17 @@ public class ChargeNoticeJob {
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
+    private final OrganizationsInService organizations;
     private final EmailService email;
     private final Clock clock;
     private final String baseUrl;
 
-    public ChargeNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, EmailService email, Clock clock,
+    public ChargeNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, Clock clock,
             @Value("${ctcore.app.base-url}") String baseUrl) {
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.transactions = transactions;
         this.jdbc = jdbc;
+        this.organizations = organizations;
         this.email = email;
         this.clock = clock;
     }
@@ -58,7 +61,7 @@ public class ChargeNoticeJob {
     public int runOnce() {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         int done = 0;
-        for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
+        for (UUID org : organizations.ids()) {
             List<UUID> due = transactions.provision(org, () -> jdbc.sql("select c.id from charge c join unit u on u.id = c.unit_id "
                     + "where c.organization_id = :org and c.notified_at is null and c.status = 'OPEN' "
                     + "and c.due_on <= (cast(:now as timestamptz) at time zone u.timezone)::date + " + WINDOW_DAYS + " order by c.due_on, c.id")

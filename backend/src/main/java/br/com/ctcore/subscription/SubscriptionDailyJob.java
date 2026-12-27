@@ -1,14 +1,11 @@
 package br.com.ctcore.subscription;
 
-import br.com.ctcore.audit.AuditEntry;
-import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
@@ -31,23 +28,17 @@ public class SubscriptionDailyJob {
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
     private final Subscriptions subscriptions;
-    private final Invoicing invoicing;
-    private final SeatPeaks seats;
     private final InvoicePayments payments;
     private final SubscriptionNotices notices;
-    private final AuditService audit;
     private final Clock clock;
 
-    public SubscriptionDailyJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, Subscriptions subscriptions, Invoicing invoicing, SeatPeaks seats,
-            InvoicePayments payments, SubscriptionNotices notices, AuditService audit, Clock clock) {
+    public SubscriptionDailyJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, Subscriptions subscriptions,
+            InvoicePayments payments, SubscriptionNotices notices, Clock clock) {
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.subscriptions = subscriptions;
-        this.invoicing = invoicing;
-        this.seats = seats;
         this.payments = payments;
         this.notices = notices;
-        this.audit = audit;
         this.clock = clock;
     }
 
@@ -100,16 +91,13 @@ public class SubscriptionDailyJob {
         return true;
     }
 
-    /** D2: no dia em que o ciclo novo começa nasce a fatura dele, com o pico do ciclo que fechou; com fatura em aberto ou cancelamento, não nasce outra. */
+    /**
+     * D2: no dia em que o ciclo novo começa nasce a fatura dele, com o pico do ciclo que fechou; com fatura em aberto, cancelamento ou suspensão pelo painel
+     * (RN-ASS-26), não nasce outra.
+     */
     private void generate(UUID org, Subscriptions.Row row, LocalDate today) {
-        boolean open = jdbc.sql("select exists (select 1 from subscription_invoice where organization_id = :o and status = 'OPEN')").param("o", org).query(Boolean.class).single();
         boolean canceling = row.cancelRequested() || row.canceledOn() != null;
-        if (open || canceling || today.isBefore(row.cycleEnd())) return;
-        LocalDate end = Subscriptions.nextEnd(row.cycleEnd(), row.anchorDay());
-        Invoicing.Created created = invoicing.create(org, row.cycleEnd(), end, today, seats.peak(org, row.cycleStart(), row.cycleEnd()));
-        jdbc.sql("update subscription set cycle_start = :s, cycle_end = :e where organization_id = :o").param("s", row.cycleEnd()).param("e", end).param("o", org).update();
-        audit.record(new AuditEntry(Subscriptions.SYSTEM, "subscription.invoice_generated", "subscription_invoice", created.id().toString(), null, null,
-                Map.of("cycleStart", row.cycleEnd().toString(), "cycleEnd", end.toString(), "totalCents", created.totalCents()), null, null));
-        if (created.paid()) subscriptions.invoicePaid(org, created.id(), "FREE", Subscriptions.SYSTEM, null);
+        if (row.oldestOpenDue() != null || canceling || row.suspended() || today.isBefore(row.cycleEnd())) return;
+        subscriptions.openCycle(org, row, row.cycleEnd(), row.anchorDay(), today);
     }
 }

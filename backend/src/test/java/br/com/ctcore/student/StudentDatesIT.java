@@ -40,6 +40,7 @@ class StudentDatesIT extends OrganizationBase {
     static final String BIRTH = "2008-06-15"; // faz 18 anos em 15/06/2026
     @Autowired ObjectMapper json;
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired br.com.ctcore.notification.Notifications notifications;
     @Autowired EmailService emails;
@@ -118,7 +119,7 @@ class StudentDatesIT extends OrganizationBase {
     void majorityNotice() {
         UUID brasilia = student(t.unitId(), "Aluno Brasilia", BIRTH, "2026-01-01T00:00:00Z");
         UUID tokyoStudent = student(tokyo, "Aluno Toquio", BIRTH, "2026-01-01T00:00:00Z");
-        var job = new MajorityNoticeJob(transactions, jdbc, emails, audit, clock, notifications);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications);
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(adminJdbc().queryForList("select id from student where majority_notice_at is not null", UUID.class)).containsExactly(tokyoStudent)
                 .doesNotContain(brasilia);

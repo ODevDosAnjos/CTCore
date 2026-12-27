@@ -19,6 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** RF-COB-05 (RN-COB-19, RN-INA-02, D5): cobrança em conferência sai de lembrete, atraso e aviso de bloqueio; a pausa adia a data de bloqueio. */
 class ProofBlockDateIT extends ChargeActionsBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
     @Autowired SmsSender sms;
@@ -35,7 +36,7 @@ class ProofBlockDateIT extends ChargeActionsBase {
 
     private int run() {
         Clock clock = Clock.fixed(today().atTime(15, 0).atZone(ZoneId.of("America/Sao_Paulo")).toInstant(), ZoneId.of("UTC"));
-        return new ReminderJob(transactions, jdbc, new ReminderSender(jdbc, email, clock, "https://app.test/"), new BlockWarningSms(jdbc, sms, messages, clock), clock).runOnce();
+        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, clock, "https://app.test/"), new BlockWarningSms(jdbc, sms, messages, clock), clock).runOnce();
     }
 
     private int history(UUID charge) {

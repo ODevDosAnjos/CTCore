@@ -5,6 +5,7 @@ import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.isolation.OrganizationContext;
 import br.com.ctcore.isolation.OrganizationPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.subscription.OrganizationsInService;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -36,13 +37,15 @@ public class PortalRequestJob {
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
+    private final OrganizationsInService organizations;
     private final PortalRequests requests;
     private final Enrollments enrollments;
     private final Clock clock;
 
-    public PortalRequestJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, PortalRequests requests, Enrollments enrollments, Clock clock) {
+    public PortalRequestJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, PortalRequests requests, Enrollments enrollments, Clock clock) {
         this.transactions = transactions;
         this.jdbc = jdbc;
+        this.organizations = organizations;
         this.requests = requests;
         this.enrollments = enrollments;
         this.clock = clock;
@@ -57,7 +60,7 @@ public class PortalRequestJob {
     /** Devolve quantos pedidos foram expirados ou encerrados; uma organização ou um pedido com falha não impede os demais. */
     public int runOnce() {
         int total = 0;
-        for (UUID org : jdbc.sql("select active_organization_ids()").query(UUID.class).list()) {
+        for (UUID org : organizations.ids()) {
             try (var ignored = OrganizationContext.open(system(org))) {
                 total += runOrganization(org);
             } catch (RuntimeException e) {
