@@ -56,6 +56,19 @@ public class LoginAttempts {
                 .param("at", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("result", result.name()).update();
     }
 
+    /**
+     * RN-ACE-10: a new password by the link ends the failure streak of the e-mail, unless there was a wrong two-step code in the
+     * last window: the link never buys more code guesses than the login allows.
+     */
+    void passwordReplaced(String email, String ip) {
+        boolean wrongCode = jdbc.sql("select exists (select 1 from login_attempt where email = :email and result = 'WRONG_CODE' and occurred_at > :since)")
+                .param("email", normalize(email)).param("since", OffsetDateTime.ofInstant(clock.instant().minus(window), ZoneOffset.UTC))
+                .query(Boolean.class).single();
+        if (!wrongCode) {
+            record(email, ip, Result.SUCCESS);
+        }
+    }
+
     /** Same answer for any e-mail, existing or not: the lock only looks at attempts. */
     public Status check(String email, String ip) {
         Instant now = clock.instant();

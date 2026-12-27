@@ -75,13 +75,16 @@ class AuthController {
     }
 
     /** 200 with the session, or 200 {twoFactorRequired, ticket} when the account has two-step on (RN-ACE-17). */
-    @PostMapping("/login")
-    ResponseEntity<?> login(@Valid @RequestBody LoginRequest r, HttpServletRequest request) {
-        var outcome = auth.login(r.email(), r.password(), r.challengeToken(), request.getRemoteAddr(), device(request));
+    private ResponseEntity<?> answer(AuthService.LoginOutcome outcome) {
         if (outcome.ticket() != null) {
             return ResponseEntity.ok(Map.of("twoFactorRequired", true, "ticket", outcome.ticket(), "backupCodesRemaining", outcome.backupCodesRemaining()));
         }
         return started(outcome.session());
+    }
+
+    @PostMapping("/login")
+    ResponseEntity<?> login(@Valid @RequestBody LoginRequest r, HttpServletRequest request) {
+        return answer(auth.login(r.email(), r.password(), r.challengeToken(), request.getRemoteAddr(), device(request)));
     }
 
     @PostMapping("/login/two-factor")
@@ -113,10 +116,8 @@ class AuthController {
     }
 
     @PostMapping("/invitations/{code}/accept")
-    ResponseEntity<SessionService.SessionView> accept(@PathVariable String code, @Valid @RequestBody AcceptRequest r,
-            HttpServletRequest request) {
-        var accepted = invites.accept(code, r.password(), request.getRemoteAddr());
-        return started(sessions.create(accepted.accountId(), request.getRemoteAddr(), device(request)));
+    ResponseEntity<?> accept(@PathVariable String code, @Valid @RequestBody AcceptRequest r, HttpServletRequest request) {
+        return answer(auth.acceptInvite(code, r.password(), request.getRemoteAddr(), device(request)));
     }
 
     @PostMapping("/password-reset")
@@ -126,10 +127,8 @@ class AuthController {
     }
 
     @PostMapping("/password-reset/{code}")
-    ResponseEntity<SessionService.SessionView> reset(@PathVariable String code, @Valid @RequestBody ResetBody r,
-            HttpServletRequest request) {
-        var created = auth.reset(code, r.password(), request.getRemoteAddr(), device(request));
-        return started(created);
+    ResponseEntity<?> reset(@PathVariable String code, @Valid @RequestBody ResetBody r, HttpServletRequest request) {
+        return answer(auth.reset(code, r.password(), request.getRemoteAddr(), device(request)));
     }
 
     @PostMapping("/password")

@@ -178,6 +178,9 @@ paths:
   /auth/invitations/{code}/accept:
     post:
       summary: Aceita o convite e inicia a sessão (RN-ACE-07, RN-ACE-13). Rota pública.
+      description: |
+        Com a senha certa, o convite é usado e o vínculo passa a valer. Conta com duas etapas ligadas não ganha sessão: recebe
+        `{twoFactorRequired:true, ticket}` e conclui em `POST /auth/login/two-factor`; sem o código, o vínculo continua valendo (RN-ACE-17).
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -185,8 +188,13 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/AcceptInviteRequest' } } }
       responses:
         '200':
-          description: Vínculo ativado e sessão iniciada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
+          description: Vínculo ativado e sessão iniciada (cookie SESSION na resposta) ou, com duas etapas ligadas, o bilhete do segundo passo (sem cookie).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SessionView'
+                  - $ref: '#/components/schemas/TwoFactorRequired'
         '400': { description: "Senha fraca ou conhecida demais (PASSWORD_WEAK, PASSWORD_LEAKED) ou dados inválidos.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: "Senha atual incorreta (INVALID_CREDENTIALS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: "Convite inválido (INVITE_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -207,6 +215,9 @@ paths:
   /auth/password-reset/{code}:
     post:
       summary: Define a nova senha pelo link e inicia a sessão (RN-ACE-14). Rota pública.
+      description: |
+        A senha nova vale na hora: o link é consumido, todas as sessões da conta caem e o e-mail de aviso sai (RN-ACE-20). Conta com duas etapas
+        ligadas não ganha sessão: recebe `{twoFactorRequired:true, ticket}` e conclui em `POST /auth/login/two-factor` (RN-ACE-17).
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -214,8 +225,13 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/PasswordResetBody' } } }
       responses:
         '200':
-          description: Senha trocada, outras sessões encerradas e sessão iniciada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
+          description: Senha trocada, outras sessões encerradas e sessão iniciada (cookie SESSION na resposta) ou, com duas etapas ligadas, o bilhete do segundo passo (sem cookie).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SessionView'
+                  - $ref: '#/components/schemas/TwoFactorRequired'
         '400': { description: "Senha fraca ou conhecida demais (PASSWORD_WEAK, PASSWORD_LEAKED) ou dados inválidos; o link não é consumido.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: "Link inválido, vencido ou já usado (RESET_LINK_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/password:
@@ -234,7 +250,7 @@ paths:
     post:
       summary: Segundo passo do login com duas etapas (RN-ACE-17). Rota pública.
       description: |
-        Recebe o bilhete do login e um código TOTP de 6 dígitos ou um código de reserva. O bilhete vale 5 minutos, é de uso único e
+        Recebe o bilhete devolvido pelo login, pela nova senha ou pelo aceite de convite e um código TOTP de 6 dígitos ou um código de reserva. O bilhete vale 5 minutos, é de uso único e
         morre depois de 5 erros. A resposta de erro é a mesma para código errado, usado ou vencido (INVALID_TWO_FACTOR_CODE).
         Os erros contam na trava de 15 minutos do e-mail e no limite por IP (TOO_MANY_REQUESTS, 429).
       requestBody:
@@ -7045,7 +7061,7 @@ components:
       properties:
         twoFactorRequired: { type: boolean, enum: [true] }
         ticket: { type: string, description: "Bilhete de uso único, 5 minutos, para POST /auth/login/two-factor." }
-        backupCodesRemaining: { type: integer, minimum: 0, description: "Códigos de reserva ainda não usados da conta (a senha já foi conferida)." }
+        backupCodesRemaining: { type: integer, minimum: 0, description: "Códigos de reserva ainda não usados da conta (a senha ou o link já foi conferido)." }
     TwoFactorLoginRequest:
       type: object
       required: [ticket, code]
