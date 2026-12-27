@@ -37,6 +37,10 @@ public class PaymentAttempts {
     public static final Duration LINK_VALIDITY = Duration.ofMinutes(15);
     private static final Logger LOG = LoggerFactory.getLogger(PaymentAttempts.class);
     private static final String COLUMNS = "select a.id, a.provider_id, a.status, a.amount_cents, a.checkout_url, a.expires_at from payment_attempt a ";
+    /** Os links ainda vivos de exatamente estas cobranças. */
+    private static final String LIVE = "where a.organization_id = :org and a.status = 'CREATED' and a.expires_at > :now "
+            + "and (select array_agg(pc.charge_id order by pc.charge_id) from payment_attempt_charge pc where pc.attempt_id = a.id) "
+            + "= (select array_agg(c.id order by c.id) from charge c where c.id in (:ids)) ";
 
     private record Canceled(PaymentGateway.Account account, String checkoutId) {}
 
@@ -94,6 +98,9 @@ public class PaymentAttempts {
         Set<PaymentMethod> methods = online.methods();
         var existing = jdbc.sql(COLUMNS + "where a.id = :id and a.organization_id = :org").param("id", key).param("org", org).query(PaymentAttempts::row).optional();
         if (existing.isPresent()) return new Prepared(existing.get(), accountOfAttempt(org, key), methods, List.of());
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        // Issue 1173: a tentativa antes das cobranças, como na confirmação; quem espera a confirmação em curso acorda com a cobrança já paga.
+        jdbc.sql("select a.id from payment_attempt a " + LIVE + "order by a.id for update").param("org", org).param("now", now).param("ids", chargeIds).query(UUID.class).list();
         // A trava das cobranças faz dois cliques ao mesmo tempo reaproveitarem o mesmo link.
         var charges = jdbc.sql("select id, unit_id, status, amount_cents from charge where organization_id = :org and id in (:ids) order by id for update")
                 .param("org", org).param("ids", chargeIds)
@@ -103,12 +110,9 @@ public class PaymentAttempts {
         if (charges.stream().anyMatch(c -> !"OPEN".equals(c[1]))) throw new ApiStatusException(ErrorCode.CHARGE_NOT_PAYABLE);
         long total = charges.stream().mapToLong(c -> (Long) c[2]).sum();
         if (total <= 0) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
-        OffsetDateTime now = OffsetDateTime.now(clock);
         List<Canceled> canceled = new ArrayList<>();
         List<UUID> sorted = charges.stream().map(c -> (UUID) c[3]).toList();
-        for (Attempt live : jdbc.sql(COLUMNS + "where a.organization_id = :org and a.status = 'CREATED' and a.expires_at > :now "
-                + "and (select array_agg(pc.charge_id order by pc.charge_id) from payment_attempt_charge pc where pc.attempt_id = a.id) "
-                + "= (select array_agg(c.id order by c.id) from charge c where c.id in (:ids)) order by a.created_at desc")
+        for (Attempt live : jdbc.sql(COLUMNS + LIVE + "order by a.created_at desc")
                 .param("org", org).param("now", now).param("ids", sorted).query(PaymentAttempts::row).list()) {
             // Issue 1006 (D8): só reaproveita o link vivo da mesma conta; o da conta antiga é cancelado nela.
             PaymentGateway.Account createdIn = accountOfAttempt(org, live.id());

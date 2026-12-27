@@ -41,7 +41,7 @@ public interface PaymentGateway {
     PaymentCharge approve(String id);
     PaymentCharge refuse(String id);
     PaymentCharge expire(String id);
-    /** Estorno feito no provedor, fora do sistema (o aviso vira alerta de divergência). */
+    /** Estorno feito no provedor, fora do sistema (RN-PAG-14: o aviso devolve o dinheiro no ctcore). */
     PaymentCharge refund(String id);
     PaymentCharge dispute(String id);
 

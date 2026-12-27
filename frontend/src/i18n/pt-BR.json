@@ -8092,6 +8092,7 @@
       "payment_attempt_refunded": "Pagamento Online Estornado",
       "payment_attempt_refused": "Pagamento Online Recusado",
       "payment_case_resolved": "Ocorrência de Pagamento Resolvida",
+      "payment_case_refunded": "Devolução Abatida de Ocorrência de Pagamento",
       "payment_duplicate_detected": "Pagamento em Duplicidade Detectado",
       "payment_proof_confirmed": "Comprovante de Pagamento Confirmado",
       "payment_proof_refused": "Comprovante de Pagamento Recusado",
