@@ -108,12 +108,12 @@ const ready = () => screen.findByRole("heading", { name: "Ana Souza", level: 1 }
 const TURMAS = "/professores/t1?aba=turmas";
 
 describe("TeacherPanel (RF-PRO-02)", () => {
-  it("CA9: mostra cabeçalho, apresentação, contato, graduação, unidades, vazios de turmas e aulas e a situação do acesso", async () => {
+  it("CA9: mostra cabeçalho, contato, graduação, unidades, vazios de turmas e aulas e a situação do acesso", async () => {
     setup();
     await ready();
     expect(screen.queryByText(/Diretório/)).toBeNull();
     expect(screen.getByText("Ativo")).toBeInTheDocument();
-    expect(screen.getByText("Faixa preta.")).toBeInTheDocument();
+    expect(screen.queryByText("Faixa preta.")).toBeNull(); // #1200 CA15: a apresentação saiu da ficha
     expect(screen.getByText("ana@alfa.test")).toBeInTheDocument();
     expect(screen.getByText("(11) 91234-5678")).toBeInTheDocument();
     expect(screen.getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(screen.getByTestId("where").textContent).toBe("/professores/t1?aba=turmas");
     expect(screen.getByText("Nenhuma turma ainda.")).toBeInTheDocument();
     expect(screen.getByText("Nenhuma aula agendada.")).toBeInTheDocument();
-    expect(screen.queryByText("Faixa preta.")).toBeNull();
+    expect(screen.queryByText("Contato")).toBeNull();
   });
 
   it("CA3 (issue 801): abrir com ?aba=turmas mostra Turmas e aulas; ?aba=xyz mostra o Resumo", async () => {
@@ -142,7 +142,6 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     setup(undefined, "COORDINATOR", "/professores/t1?aba=xyz");
     await ready();
     expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
-    expect(screen.getByText("Faixa preta.")).toBeInTheDocument();
   });
 
   it("CA1 (issue 801): é tela em /professores/:id, sem gaveta, com a trilha e o link da lista com a consulta", async () => {
@@ -482,10 +481,11 @@ describe("893: ficha do professor no modelo de Ficha", () => {
     expect(await screen.findByText("Ainda sem alterações")).toBeInTheDocument();
   });
 
-  it("CA7: o Resumo é todo em cartões com título h2 (Graduação por Modalidade, Apresentação, Contato)", async () => {
+  it("CA7: o Resumo é todo em cartões com título h2 (Graduação por Modalidade, Contato)", async () => {
     setup();
     await ready();
-    for (const name of ["Graduação por Modalidade", "Apresentação", "Contato"]) expect(await screen.findByRole("heading", { level: 2, name })).toBeInTheDocument();
+    for (const name of ["Graduação por Modalidade", "Contato"]) expect(await screen.findByRole("heading", { level: 2, name })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Apresentação" })).toBeNull();
   });
 });
 

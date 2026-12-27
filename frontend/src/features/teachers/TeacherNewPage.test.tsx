@@ -123,13 +123,12 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     for (const name of ["Dados", "Modalidades e Graduação", "Unidades", "Acesso"]) expect(within(dialog).getByRole("region", { name })).toBeInTheDocument();
   });
 
-  it("a apresentação mostra o contador n/300", async () => {
-    const user = userEvent.setup();
+  it("#1200 CA15: o cadastro não pede a apresentação", async () => {
     setup();
     const dialog = await openNew();
-    expect(await within(dialog).findByText("0 de 300")).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("Apresentação"), "Olá!");
-    expect(within(dialog).getByText("4 de 300")).toBeInTheDocument();
+    expect(await within(dialog).findByLabelText("Nome Completo *")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Apresentação")).toBeNull();
+    expect(within(dialog).queryByText("0 de 300")).toBeNull();
   });
 
   it("erro 400 do servidor aparece no campo; o formulário continua aberto", async () => {
@@ -249,7 +248,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
     expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
     expect(sent.map((c) => `${c.method} ${c.url}`)).toEqual(["POST /teachers", "PUT /teachers/n1"]);
-    expect(sent[1]).toMatchObject({ body: { email: "certo@alfa.test" } });
+    expect(sent[1]).toMatchObject({ body: { email: "certo@alfa.test", bio: "Faixa preta." } }); // #1200 CA15: devolve a apresentação que o servidor respondeu
     expect(calls).toBe(2);
   });
 

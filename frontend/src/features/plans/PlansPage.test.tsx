@@ -164,6 +164,18 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     expect(screen.getByText("Muay Thai · 2x por semana · Adulto")).toBeInTheDocument();
   });
 
+  it("#1200 CA14: no celular, o nome do cartão do plano traz a ação, o valor e a situação", async () => {
+    setDeviceNarrow(true);
+    try {
+      setup();
+      const card = await screen.findByRole("button", { name: /^Editar o plano Jiu-Jitsu · 2x por semana · Adulto/ });
+      expect(card).toHaveAccessibleName(/R\$\s*150,00/);
+      expect(card).toHaveAccessibleName(/Desativado/);
+    } finally {
+      setDeviceNarrow(false);
+    }
+  });
+
   it("CA11: o filtro Outras unidades: Sim deixa só os planos que valem em outras unidades", async () => {
     const user = userEvent.setup();
     setup({ cross: "plan" });
