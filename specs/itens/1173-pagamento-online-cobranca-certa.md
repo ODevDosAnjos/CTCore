@@ -329,7 +329,7 @@ IT = `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failI
 
 **Etapa 2 — travas**
 
-- [ ] T5: `payment/PaymentLockOrderIT` (novo) — cobre CA14 e CA15. Molde: `billing/ReminderRaceIT` (segunda conexão, espera em `pg_stat_activity`). A segunda conexão usa `set local lock_timeout = '3s'`, segura a primeira linha, espera o fluxo entrar na fila, pede a segunda e desfaz; hoje a trava em cruz derruba um dos lados.
+- [x] T5: `payment/PaymentLockOrderIT` (novo) — cobre CA14 e CA15. Molde: `billing/ReminderRaceIT` (segunda conexão, espera em `pg_stat_activity`). A segunda conexão usa `set local lock_timeout = '3s'`, segura a primeira linha, espera o fluxo entrar na fila, pede a segunda e desfaz; hoje a trava em cruz derruba um dos lados.
 
   | Fluxo | A outra sessão segura | e depois pede |
   |---|---|---|
@@ -340,7 +340,7 @@ IT = `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failI
   | encerrar cancelando duas, decisões da maior para a menor | cobrança de id menor | a de id maior |
 
   Renegociar e encerrar podem ficar em `ChargeRenegotiationIT` e `EnrollmentEndChargesIT`, que já têm os dados. Mais um caso de corrida real, por HTTP, com 10 rodadas: `POST /charges/{id}/payments` e o aviso ao mesmo tempo, conferindo CA14.
-- [ ] T6: `ChargeLocks`, as cinco chamadas e a trava da tentativa em `PaymentAttempts.prepare` — cobre CA14, CA15 — prova: IT `PaymentLockOrderIT,PaymentConfirmationRaceIT,PaymentIT,PaymentProofsIT,PortalMultiProofIT,PaymentAttemptsIT,CheckoutFlowIT,ProviderRefundIT,ChargeRenegotiationIT,EnrollmentEndChargesIT,EnrollmentEndIT,ReactivationIT,ManualReactivationIT`.
+- [x] T6: `ChargeLocks`, as cinco chamadas e a trava da tentativa em `PaymentAttempts.prepare` — cobre CA14, CA15 — prova: IT `PaymentLockOrderIT,PaymentConfirmationRaceIT,PaymentIT,PaymentProofsIT,PortalMultiProofIT,PaymentAttemptsIT,CheckoutFlowIT,ProviderRefundIT,ChargeRenegotiationIT,EnrollmentEndChargesIT,EnrollmentEndIT,ReactivationIT,ManualReactivationIT`.
 
 **Etapa 3 — data**
 
@@ -382,3 +382,14 @@ Decisões da construção:
   - Prova: `IT=ProviderRefundIT,PaymentCasesIT,PaymentCasesRouteIT,PaymentSchemaIT,PaymentCaseRefundMigrationIT,PaymentDisputeIT,PaymentConfirmationsIT,ChargeRefundIT,PaymentReconciliationIT,PaymentWebhookIT,CheckoutBoletoIT,MigrationIT` → 98/98. `bash infra/scripts/numeracao.sh` → sem repetição.
   - Nenhum teste de antes mudou de asserção.
 - T4 — `frontend/src/i18n/pt-BR.json`: texto de `payment_case_refunded`. Prova, em `frontend/`: `npm run lint` e `npm run typecheck` sem erro; `npx vitest run src/test/auditoriaAcoes.test.ts src/i18n` → 13/13.
+
+### Etapa 2 — travas
+
+- T5 — `payment/PaymentLockOrderIT` (nova, 9 testes). Oito fazem o mesmo ensaio, um por fluxo: outra sessão segura a primeira linha da ordem, espera o fluxo aparecer na fila de travas do banco, pede a linha seguinte e desfaz. Nada depende de sorte nem de espera fixa.
+  - Além da lista do plano: a devolução avisada pelo provedor (travava por vencimento, não por id).
+  - O nono é a corrida balcão × confirmação online por HTTP, 10 rodadas, com a fila forçada por outra sessão e alternando quem chega primeiro: 201 ou 409, uma só baixa e um só recibo; o dinheiro que sobra vira caso.
+  - Falhou antes, pelo motivo certo: nos 9, `deadlock detected` no PostgreSQL, com o fluxo ou a corrida respondendo 500.
+- T6 — arquivos: `billing/ChargeLocks` (novo); chamada em `Payments.settle`, `PaymentConfirmations.within`, `PaymentProofs.payableAll`, `ChargeActions.renegotiate` e `Enrollments.endLocked`; em `PaymentAttempts.prepare`, as tentativas vivas são travadas por id antes das cobranças.
+  - Prova: `IT=PaymentLockOrderIT,PaymentConfirmationRaceIT,PaymentIT,PaymentProofsIT,PaymentProofControllerIT,PortalMultiProofIT,PaymentAttemptsIT,PaymentAccountSwitchIT,PortalPaymentsIT,CheckoutFlowIT,ProviderRefundIT,PaymentDisputeIT,ChargeRenegotiationIT,EnrollmentEndChargesIT,EnrollmentEndIT,PortalRequest*IT,ReactivationIT,ManualReactivationIT` → 146/146, sem nenhum `deadlock detected` no log.
+  - Conferido com a #1174: o reajuste trava as cobranças em aberto por id e repete só linhas já travadas; compatível com a ordem.
+  - Fica como estava, em tese e fora do plano: reajuste com as duas opções (trava as abertas e depois as pagas), reativação à mão × cancelamento em lote, geração mensal × encerramento.

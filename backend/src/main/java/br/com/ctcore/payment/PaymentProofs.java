@@ -9,6 +9,7 @@ import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -168,7 +169,7 @@ public class PaymentProofs {
         return c;
     }
 
-    /** RN-COB-13: 1 a 20 cobranças sem repetição, em ordem de id (a trava sempre na mesma ordem não trava em cruz). */
+    /** RN-COB-13: 1 a 20 cobranças sem repetição, em ordem de id (a da resposta; a das travas é a de {@link ChargeLocks}). */
     static List<UUID> selection(List<UUID> ids, String field) {
         if (ids == null || ids.isEmpty() || ids.size() > MAX_BATCH || new HashSet<>(ids).size() != ids.size()) throw rule(field, "de 1 a " + MAX_BATCH + " cobranças, sem repetir");
         return ids.stream().sorted().toList();
@@ -176,6 +177,7 @@ public class PaymentProofs {
 
     /** Dentro da transação: cada cobrança como em {@link #payable}, todas da mesma unidade (senão 422 em {@code field}). */
     private List<Charge> payableAll(AccountPrincipal who, List<UUID> sorted, boolean lock, String field) {
+        if (lock) ChargeLocks.lock(jdbc, who.organizationId(), sorted);
         List<Charge> all = sorted.stream().map(id -> payable(who, id, lock)).toList();
         if (all.stream().map(Charge::unitId).distinct().count() > 1) throw rule(field, "cobranças de unidades diferentes");
         return all;

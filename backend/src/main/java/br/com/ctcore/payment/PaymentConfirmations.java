@@ -3,6 +3,7 @@ package br.com.ctcore.payment;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentGateway;
@@ -120,6 +121,10 @@ public class PaymentConfirmations {
     private Result within(UUID org, UUID reference, List<PaymentCharge> seen, List<Runnable> after) {
         Attempt a = locked(org, reference);
         seen.addAll(gateway.paymentsOf(accountOfAttempt(org, reference), reference.toString()));
+        // Issue 1173: todas as cobranças juntas, antes do contador de recibo; e só depois da consulta, para o balcão não esperar o provedor.
+        if (!seen.isEmpty()) {
+            ChargeLocks.lock(jdbc, org, jdbc.sql("select charge_id from payment_attempt_charge where attempt_id = :a").param("a", reference).query(UUID.class).list());
+        }
         Result result = Result.IGNORED;
         for (PaymentCharge p : seen) {
             Result one = one(org, locked(org, reference), p, after);
