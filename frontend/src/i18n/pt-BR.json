@@ -315,6 +315,12 @@
     "forgot": "Esqueci Minha Senha",
     "createPassword": "Criar Nova Senha",
     "sessionReplaced": "Sua sessão foi encerrada porque esta conta entrou em outro aparelho.",
+    "expired": {
+      "title": "Sua Sessão Venceu",
+      "subtitle": "Entre de novo para continuar de onde parou.",
+      "other": "Entrar com Outra Conta",
+      "otherNote": "O que você preencheu nesta tela será descartado."
+    },
     "coordinationTransferred": "Coordenação transferida. Você não tem mais acesso à gestão desta organização.",
     "lockedNote": "A trava vale só para este e-mail. Quem já está dentro continua normalmente.",
     "errors": {
@@ -7522,10 +7528,10 @@
       }
     },
     "UNAUTHENTICATED": {
-      "message": "É preciso entrar para continuar. Nada foi salvo.",
+      "message": "Sua sessão venceu e nada foi salvo. Entre de novo e repita a ação.",
       "steps": {
-        "1": "Copie o que você digitou, se precisar.",
-        "2": "Atualize a página e entre com seu e-mail e senha."
+        "1": "Entre com seu e-mail e senha.",
+        "2": "Confira o que preencheu e salve de novo."
       }
     },
     "SESSION_REPLACED": {

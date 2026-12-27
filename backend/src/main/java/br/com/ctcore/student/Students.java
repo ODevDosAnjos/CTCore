@@ -228,7 +228,7 @@ public class Students {
     }
 
     /** Dígitos do termo que só tem número e pontuação de CPF ou telefone (sem o 55 do país), com 3 ou mais; senão nulo e só nome e e-mail valem. */
-    private static String contactDigits(String q) {
+    public static String contactDigits(String q) {
         if (!q.matches("[\\d\\s().+/-]+")) return null;
         String digits = q.replaceAll("\\D", "");
         if (digits.length() > 11 && digits.startsWith("55")) digits = digits.substring(2);

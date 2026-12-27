@@ -173,6 +173,31 @@ class GlobalSearchIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("Issue 1192 CA12: termo com letra não procura em CPF e telefone; número vale com 3 dígitos ou mais, como na lista de Alunos")
+    void digitsOnlyWhenTheTermIsANumber() throws Exception {
+        Tenant t = tenant();
+        UUID kid = student(t, t.unitId(), "Lia Prado", "20133344455", "lia@exemplo.test", "11920129012");
+        UUID payer = guardian(t, kid, "Rui Prado", "20266677788", "rui@exemplo.test", "21920129012");
+        teacher(t, "Sensei Kato", "kato@exemplo.test", "31920129012", t.unitId());
+        UUID charge = charge(t, t.unitId(), kid, payer, "2030-01-10");
+        var c = who(t, Role.COORDINATOR);
+        for (String q : new String[] {"turma 2", "kids 1", "ana 0", "20", "12"}) {
+            JsonNode r = ok("?q=" + q, c);
+            assertThat(r.get("peopleTotal").asLong()).as(q).isZero();
+            assertThat(r.get("chargesTotal").asLong()).as(q).isZero();
+        }
+        klass(t, t.unitId(), "Turma 2"); // depois: o professor da turma tem número no nome
+        assertThat(names(ok("?q=turma 2", c).get("classes"))).containsExactly("Turma 2");
+        for (String q : new String[] {"920129012", "(11) 92012-9012", "201.333.444", "5511920129012"}) {
+            JsonNode r = ok("?q=" + q, c);
+            assertThat(names(r.get("people"))).as(q).contains("Lia Prado");
+            assertThat(r.get("charges").get(0).get("id").asText()).as(q).isEqualTo(charge.toString());
+        }
+        assertThat(ok("?q=920129012", c).get("peopleTotal").asLong()).isEqualTo(3);
+        assertThat(ok("?q=202.666.777", c).get("charges")).hasSize(1);
+    }
+
+    @Test
     @DisplayName("RF-BUS-01 CA5: 7 alunos com Silva dão 5 itens e total 7; % e _ não são curinga")
     void limitAndTotal() throws Exception {
         Tenant t = tenant();

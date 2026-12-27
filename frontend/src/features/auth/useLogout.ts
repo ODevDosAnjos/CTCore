@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useSession } from "./SessionProvider";
 
 // Sai da conta: POST /auth/logout; só em sucesso limpa a sessão e vai para /entrar sem `next` (D2).
@@ -12,11 +12,15 @@ export function useLogout() {
   async function logout() {
     setPending(true);
     setFailed(false);
-    try {
-      await api<void>("/auth/logout", { method: "POST" });
+    const leave = () => {
       navigate("/entrar", { replace: true });
       clear();
-    } catch {
+    };
+    try {
+      await api<void>("/auth/logout", { method: "POST" });
+      leave();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "UNAUTHENTICATED") return leave(); // já não havia sessão
       setFailed(true);
       setPending(false);
     }

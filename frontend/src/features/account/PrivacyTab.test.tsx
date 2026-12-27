@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { SessionProvider } from "@/features/auth/SessionProvider";
+import { endExpired, setSessionExpiredHandler } from "@/lib/api";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -80,19 +81,17 @@ describe("PrivacyTab: Baixar meus dados", () => {
     expect(saved).toEqual([]);
   });
 
-  it("401 relê a sessão", async () => {
-    const reads = vi.fn();
-    server.use(
-      http.get(URL_EXPORT, () => new HttpResponse(null, { status: 401 })),
-      http.get("/api/v1/auth/session", () => {
-        reads();
-        return new HttpResponse(null, { status: 401 });
-      }),
-    );
+  it("401 não mostra erro da tela: a leitura espera o login (issue 1192)", async () => {
+    setSessionExpiredHandler(() => true);
+    let live = false;
+    server.use(http.get(URL_EXPORT, () => (live ? HttpResponse.json({}) : HttpResponse.json({ code: "UNAUTHENTICATED" }, { status: 401 }))));
     await setup();
-    await waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
     await userEvent.setup().click(button());
-    await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("button", { name: /Preparando o arquivo/ })).toBeInTheDocument();
+    live = true;
+    endExpired(true);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    setSessionExpiredHandler(undefined);
   });
 
   it.each([false, true])("sem violações no axe a 360 px, com o botão e com o erro (escuro: %s)", async (dark) => {

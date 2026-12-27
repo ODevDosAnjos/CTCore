@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
-import { ApiError, api, getConnection, reportClientError, retryPolicy, setReadOnlyHandler } from "./api";
+import { ApiError, api, endExpired, getConnection, peekSession, reportClientError, retryPolicy, setReadOnlyHandler, setSessionExpiredHandler } from "./api";
 
 describe("api", () => {
   afterEach(() => {
@@ -125,5 +125,147 @@ describe("api", () => {
     expect(await reportClientError("/alunos", "TypeError")).toBe("1234abcd-z");
     server.use(http.post("/api/v1/client-errors", () => new HttpResponse(null, { status: 401 })));
     expect(await reportClientError("/alunos", "TypeError")).toBeUndefined();
+  });
+});
+
+// Issue 1192: com o login por cima da tela, a leitura espera e se completa; a gravação falha e nunca é refeita.
+describe("sessão vencida", () => {
+  const expired = () => HttpResponse.json({ code: "UNAUTHENTICATED" }, { status: 401 });
+  const flush = () => new Promise((done) => setTimeout(done, 30));
+  let live = false;
+  let asked = vi.fn();
+  let seen: string[] = [];
+  beforeEach(() => {
+    live = false;
+    seen = [];
+    asked = vi.fn(() => true);
+    setSessionExpiredHandler(asked);
+    server.use(
+      http.all("/api/v1/s/*", ({ request }) => {
+        const url = new URL(request.url);
+        seen.push(`${request.method} ${url.pathname.slice(7)}${url.search}`);
+        return live ? HttpResponse.json({ url: url.pathname.slice(7) + url.search }) : expired();
+      }),
+    );
+  });
+  afterEach(() => {
+    setSessionExpiredHandler(undefined);
+    document.cookie = "XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  });
+
+  it("CA7: cinco leituras e uma gravação com 401 pedem um login só, e cada leitura é refeita uma vez", async () => {
+    const reads = [1, 2, 3, 4, 5].map((n) => api(`/s/${n}`));
+    const write = api("/s/w", { method: "POST" });
+    await expect(write).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    await flush();
+    expect(asked).toHaveBeenCalledOnce();
+    seen = [];
+    live = true;
+    endExpired(true);
+    expect(await Promise.all(reads)).toEqual([1, 2, 3, 4, 5].map((n) => ({ url: `/s/${n}` })));
+    expect(seen.sort()).toEqual([1, 2, 3, 4, 5].map((n) => `GET /s/${n}`));
+  });
+
+  it("a espera separa a consulta: outra unidade ou outro filtro não responde no lugar", async () => {
+    const a = api("/s/x?unidade=1");
+    const b = api("/s/x?unidade=2");
+    await flush();
+    live = true;
+    endExpired(true);
+    expect(await a).toEqual({ url: "/s/x?unidade=1" });
+    expect(await b).toEqual({ url: "/s/x?unidade=2" });
+  });
+
+  it("CA4: com o login por cima nenhuma leitura vai à rede, e a consulta repetida guarda só a última", async () => {
+    const first = api("/s/x").catch((e) => e.code);
+    await flush();
+    seen = [];
+    live = true;
+    const polls = [1, 2, 3].map(() => api("/s/x").catch((e) => e.code));
+    await flush();
+    expect(seen).toEqual([]);
+    endExpired(true);
+    expect(await Promise.all([first, ...polls])).toEqual(["UNAUTHENTICATED", "UNAUTHENTICATED", "UNAUTHENTICATED", { url: "/s/x" }]);
+    expect(seen).toEqual(["GET /s/x"]);
+  });
+
+  it("quem desiste do login solta as leituras com erro; nenhuma fica presa", async () => {
+    const read = api("/s/x");
+    await flush();
+    seen = [];
+    endExpired(false);
+    await expect(read).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(seen).toEqual([]);
+  });
+
+  it("CA7: o 401 atrasado, de pedido feito antes da entrada, não pede outro login", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    let calls = 0;
+    server.use(
+      http.all("/api/v1/late", async () => {
+        calls++;
+        if (calls <= 2) {
+          await gate;
+          return expired();
+        }
+        return HttpResponse.json({ ok: 1 });
+      }),
+    );
+    const read = api("/late");
+    const write = api("/late", { method: "POST" }).catch((e) => e.code);
+    const other = api("/s/x");
+    await flush();
+    live = true;
+    endExpired(true);
+    await other;
+    release();
+    expect(await read).toEqual({ ok: 1 });
+    expect(await write).toBe("UNAUTHENTICATED");
+    expect(asked).toHaveBeenCalledOnce();
+    expect(calls).toBe(3);
+  });
+
+  it("CA2: a gravação refeita pela pessoa leva o CSRF do momento", async () => {
+    const tokens: (string | null)[] = [];
+    server.use(http.post("/api/v1/w", ({ request }) => (tokens.push(request.headers.get("X-XSRF-TOKEN")), live ? HttpResponse.json({}) : expired())));
+    document.cookie = "XSRF-TOKEN=antigo";
+    await api("/w", { method: "POST" }).catch(() => undefined);
+    live = true;
+    document.cookie = "XSRF-TOKEN=novo";
+    endExpired(true);
+    await flush();
+    expect(tokens).toEqual(["antigo"]);
+    await api("/w", { method: "POST" });
+    expect(tokens).toEqual(["antigo", "novo"]);
+  });
+
+  it.each(["INVALID_CREDENTIALS", "INVALID_TWO_FACTOR_CODE", "TWO_FACTOR_TICKET_INVALID", "SESSION_REPLACED"])("CA8: %s não é sessão vencida", async (code) => {
+    server.use(http.post("/api/v1/w", () => HttpResponse.json({ code }, { status: 401 })));
+    await expect(api("/w", { method: "POST" })).rejects.toMatchObject({ code });
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("CA8: sem sessão na tela o 401 segue como erro", async () => {
+    asked.mockReturnValue(false);
+    await expect(api("/s/x")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    setSessionExpiredHandler(undefined);
+    await expect(api("/s/x")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  });
+
+  it("CA9: a conferência da volta à aba avisa a sessão vencida e cala a falha de rede", async () => {
+    server.use(http.get("/api/v1/auth/session", () => HttpResponse.error()));
+    expect(await peekSession()).toBeUndefined();
+    expect(getConnection()).toBe("ok");
+    expect(asked).not.toHaveBeenCalled();
+    server.use(http.get("/api/v1/auth/session", expired));
+    expect(await peekSession()).toBeUndefined();
+    expect(asked).toHaveBeenCalledOnce();
+  });
+
+  it("o registro de erro da tela não pede login", async () => {
+    server.use(http.post("/api/v1/client-errors", expired));
+    await reportClientError("/alunos", "TypeError");
+    expect(asked).not.toHaveBeenCalled();
   });
 });

@@ -545,13 +545,13 @@ describe("AccountPage: sessões (CA6, CA13)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Tentar de Novo$/i })).not.toBeInTheDocument());
   });
 
-  it("401 na lista volta ao login", async () => {
+  it("401 na lista mostra o login por cima (issue 1192)", async () => {
     let calls = 0;
     await setup("COORDINATOR", { enabled: false, required: false }, SEGURANCA, [
       http.get("/api/v1/auth/sessions", () => HttpResponse.json({ code: "UNAUTHENTICATED" }, { status: 401 })),
       http.get("/api/v1/auth/session", () => (calls++ === 0 ? HttpResponse.json(session("COORDINATOR")) : HttpResponse.json({ code: "UNAUTHENTICATED" }, { status: 401 }))),
     ]);
-    expect(await screen.findByRole("heading", { name: /^Entrar$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Sua Sessão Venceu" })).toBeInTheDocument();
   });
 });
 
