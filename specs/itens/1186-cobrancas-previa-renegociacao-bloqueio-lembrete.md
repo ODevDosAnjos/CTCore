@@ -1,7 +1,7 @@
 # 1186 — Cobranças: prévia, renegociação, bloqueio e lembrete manual
 
 Origem: issue #1186 (chave D3, épico #1170). Branch: `item/1186-cobrancas-previa-renegociacao-bloqueio-lembrete`, a partir de `origin/epico/1170-correcoes` em `7ba3d0a6` (já com #1173, #1174, #1175 e #1177). As linhas citadas são desse commit.
-Tempos: especificar não registrado · construir <min>
+Tempos: especificar não registrado · construir 25 (com espera na fila de testes)
 
 Item pequeno: cinco arquivos de produção no back-end, um PR, sem etapas. Os quatro problemas continuam no código atual; a #1173 e a #1174 não corrigiram nenhum.
 
@@ -165,10 +165,10 @@ A coordenação decide se viram comentário em issue aberta.
 
 ## 5. Tarefas
 
-- [ ] T1: especificação (4.6) — CA9 — prova: leitura do diff.
-- [ ] T2: `BillingFixtures.monthly` e os testes que a usam, com o código de produção ainda intacto (seguem verdes); depois os testes novos do back-end, vistos falhar — CA1 a CA8.
-- [ ] T3: `MonthlyGeneration`, `Charges`, `OverdueCharges`, `ReminderJob` e `ChargeActions` — CA1 a CA8.
-- [ ] T4: seed, OpenAPI, mock e teste do mock — CA9.
+- [x] T1: especificação (4.6) — CA9 — prova: leitura do diff.
+- [x] T2: `BillingFixtures.monthly` e os testes que a usam, com o código de produção ainda intacto (seguem verdes); depois os testes novos do back-end, vistos falhar — CA1 a CA8.
+- [x] T3: `MonthlyGeneration`, `Charges`, `OverdueCharges`, `ReminderJob` e `ChargeActions` — CA1 a CA8.
+- [x] T4: seed, OpenAPI, mock e teste do mock — CA9.
 
 Prova de T2 e T3, numa chamada só:
 `./backend/mvnw -f backend/pom.xml verify -Dtest=OpenApiContractTest,ContractRoutesTest -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=GenerationPreviewIT,NextChargeAdjustIT,MonthlyGenerationIT,OverdueChargesIT,BlockWarningIT,ReminderJobIT,ProofBlockDateIT,MinorRecipientIT,ChargeRenegotiationIT,ChargeActionsIsolationIT,ChargePanelIT,ChargeReminderSendIT,ChargeReminderIsolationIT,CoordinatorHomeIT,PaymentCasesIT,OverdueBlockJobIT,OverdueFlowIT,ModalitySituationIT,SeedDataIT" -Djacoco.skip=true`
@@ -186,3 +186,16 @@ Aprovadas pela coordenação do épico em 26/12/2026: D1 (a), D2 e D3 como propo
   - **Para reverter:** tirar um `if` em `ChargeActions.renegotiate`, a linha igual no mock e a frase da RN-COB-09. Não há dado gravado nem migração. Para adotar (b) depois, a repartição entra no lugar desse `if`.
 - **D2 (sem mudança visível): avulsa com taxa de matrícula continua permitida**, porque nenhuma das duas conta para o bloqueio. Alternativa: só cobranças do mesmo tipo.
 - **D3 (sem mudança visível): parcelas misturadas que já existam não são corrigidas** (4.5).
+
+## Construção
+
+- **T1:** RN-COB-09, RN-COB-17, RF-COB-03 e RN-INA-02. Prova: leitura do diff.
+- **T2, testes antes da correção:** 67 testes, 61 verdes e 6 falhas, todas dos testes novos. Os antigos, já com `BillingFixtures.monthly`, passaram sem mudar asserção.
+  - CA1 e CA2: a bolsa que vence em 31/03 aparecia em "Não serão cobrados", e o cancelamento dava `UNPROCESSABLE`.
+  - CA4 e CA5: a parcela de avulsa tinha dias para bloquear, e saíam 2 avisos em vez de 1.
+  - CA6: 201 em vez de 400.
+  - CA8: na primeira versão do teste, os seis pedidos não chegavam juntos à trava, porque o pool não abria seis conexões de uma vez. Com um pedido disparado por vez, o código antigo respondeu seis `SENT`.
+- **T3:** `MonthlyGeneration`, `Charges`, `OverdueCharges`, `ReminderJob`, `ChargeActions`. Prova, depois de trazer a branch do épico com a #1179: o comando da seção 5, com `FirstChargesIT` e `SecondChargeIT` a mais por causa dela: 148 testes de integração e 7 de contrato, sem falha.
+- **T4:** seed, OpenAPI, mock e teste do mock. Prova: `lint`, `typecheck` e os três arquivos do mock, mais `RenegotiatePage.test.tsx`, sem falha.
+- **Nível de isolamento (4.4):** `OrganizationTransactions` usa `TransactionTemplate` sem nível próprio e nenhuma configuração o muda; vale o padrão do PostgreSQL, READ COMMITTED.
+- **Desvios:** nenhum no comportamento.
