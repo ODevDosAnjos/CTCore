@@ -16,6 +16,7 @@ function open(id: string = SIGNUP_ID, search = "") {
       <MemoryRouter initialEntries={[`/cadastro/aceite/${id}${search}`]}>
         <Routes>
           <Route path="/cadastro/aceite/:signupId" element={<AcceptPaymentPage />} />
+          <Route path="/cadastro/email/:signupId" element={<h1>Tela da espera do e-mail</h1>} />
           <Route path="/cadastro" element={<h1>Tela do cadastro</h1>} />
           <Route path="/entrar" element={<h1>Tela de entrada</h1>} />
           <Route path="/simulador/pagamento/:id" element={<h1>Página do provedor</h1>} />
@@ -132,12 +133,70 @@ describe("AcceptPaymentPage (RF-CAD-03)", () => {
     expect(await screen.findByRole("heading", { name: "Tela do cadastro" })).toBeInTheDocument();
   });
 
-  it("CA10: e-mail ainda não confirmado manda voltar ao cadastro", async () => {
+  it("CA10: e-mail ainda não confirmado volta à espera do e-mail", async () => {
     const user = userEvent.setup();
     open(FIRST_INVOICE_IDS.emailPending);
     expect(await screen.findByRole("heading", { name: "Confirme o E-mail Primeiro" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Voltar ao Cadastro" }));
-    expect(await screen.findByRole("heading", { name: "Tela do cadastro" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Tela da espera do e-mail" })).toBeInTheDocument();
+  });
+
+  it("#1199 CA7: a tela final diz a senha de quem já tinha conta e a de quem não tinha", async () => {
+    firstInvoiceMock.activated = true;
+    open();
+    expect(await screen.findByText(/Se você já tinha uma senha no CTCore, use a mesma de antes; se não tinha, use a que criou no cadastro/)).toBeInTheDocument();
+  });
+
+  it("#1199 CA10: CPF ou CNPJ que virou academia pede a confirmação; voltar não envia nada e confirmar segue para o provedor", async () => {
+    firstInvoiceMock.duplicate = true;
+    const bodies: { confirmDuplicate?: boolean }[] = [];
+    const listen = ({ request }: { request: Request }) => {
+      if (request.method === "POST" && request.url.endsWith("/payment")) void request.clone().json().then((b) => bodies.push(b as { confirmDuplicate?: boolean }));
+    };
+    server.events.on("request:start", listen);
+    const user = userEvent.setup();
+    open();
+    await accept(user);
+    await user.click(screen.getByRole("button", { name: /^Pagar R\$/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/a devolução não é automática/)).toBeInTheDocument();
+    expect(await axeViolations(document.body)).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Voltar e Revisar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(bodies).toHaveLength(1);
+    expect(firstInvoiceMock.payments).toBe(0);
+    await user.click(screen.getByRole("button", { name: /^Pagar R\$/ }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Quero Cadastrar Mesmo Assim" }));
+    expect(await screen.findByRole("heading", { name: "Página do provedor" })).toBeInTheDocument();
+    expect(bodies.map((b) => b.confirmDuplicate)).toEqual([undefined, undefined, true]);
+    server.events.removeListener("request:start", listen);
+  });
+
+  it("#1199 CA11: cupom que já não vale ao abrir mostra o motivo e o total sem o desconto", async () => {
+    firstInvoiceMock.couponLost = "ALREADY_USED";
+    const { container } = open(FIRST_INVOICE_IDS.coupon);
+    expect(await screen.findByText("Este titular já usou este cupom. O total abaixo está sem o desconto.")).toBeInTheDocument();
+    expect(screen.queryByText(/Desconto do cupom/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Pagar R\$\s150,00/ })).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it.each([
+    ["com desconto", FIRST_INVOICE_IDS.coupon, /^Pagar R\$\s120,00/],
+    ["zerada", FIRST_INVOICE_IDS.free, "Ativar Minha Academia"],
+  ])("#1199 CA12: cupom que cai ao pagar a fatura %s não cobra: mostra o motivo e o total novo, e só o clique seguinte paga", async (_n, id, button) => {
+    const user = userEvent.setup();
+    open(id);
+    await accept(user);
+    firstInvoiceMock.couponLost = "EXHAUSTED";
+    await user.click(screen.getByRole("button", { name: button }));
+    expect(await screen.findByText(/^Este cupom atingiu o limite de usos\./)).toBeInTheDocument();
+    expect(screen.getByText(/Nada foi cobrado: confira o valor antes de pagar/)).toBeInTheDocument();
+    expect(firstInvoiceMock.payments).toBe(0);
+    for (const box of screen.getAllByRole("checkbox", { name: /Li e aceito/ })) expect(box).toBeChecked();
+    await user.click(await screen.findByRole("button", { name: /^Pagar R\$\s150,00/ }));
+    expect(await screen.findByRole("heading", { name: "Página do provedor" })).toBeInTheDocument();
+    expect(firstInvoiceMock.payments).toBe(1);
   });
 
   it("CA10: erro ao carregar mostra Tentar de Novo", async () => {

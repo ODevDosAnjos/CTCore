@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/api";
 import { goToCheckout } from "@/lib/checkout";
 import { formatCurrency } from "@/lib/format";
 import { useApiQuery } from "@/lib/useApiQuery";
+import { DuplicateDocumentDialog } from "./DuplicateDocumentDialog";
 import { payFirstInvoice, useFirstInvoice, type FirstInvoice } from "./useSignup";
 import { ActionError } from "@/components/errors/ActionError";
 
@@ -50,7 +51,7 @@ export function AcceptPaymentPage() {
       <AuthShell title={t("signup.payment.emailTitle")} focusTitle>
         <p className="text-sm text-muted-foreground">{t("signup.payment.emailText")}</p>
         <div className="mt-4">
-          <Button onClick={() => navigate("/cadastro")}>{t("signup.payment.back")}</Button>
+          <Button onClick={() => navigate(`/cadastro/email/${signupId}`)}>{t("signup.payment.back")}</Button>
         </div>
       </AuthShell>
     );
@@ -109,15 +110,15 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
   const [error, setError] = useState<ReactNode>();
   const value = formatCurrency(data.totalCents);
   const [reading, setReading] = useState<Kind | null>(null);
+  const [duplicate, setDuplicate] = useState(false);
 
-  async function pay(e: FormEvent) {
-    e.preventDefault();
+  async function pay(confirmDuplicate = false) {
     if (busy) return;
     setBusy(true);
     setError(undefined);
     try {
       const versions = Object.fromEntries(data.documents.map((d) => [d.kind, d.version])) as Record<Kind, number>;
-      const res = await payFirstInvoice(signupId, { accepted, versions }, key);
+      const res = await payFirstInvoice(signupId, { accepted, versions, ...(confirmDuplicate ? { confirmDuplicate: true } : {}) }, key);
       if (res.status === "PAID") onPaid();
       else if (res.status === "PENDING" && res.checkoutUrl) goToCheckout(res.checkoutUrl, navigate);
       else {
@@ -135,11 +136,27 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
         await onRefresh();
         return;
       }
+      // RN-CAD-02: outra academia com o mesmo CPF ou CNPJ nasceu depois do formulário.
+      if (err instanceof ApiError && err.code === "SIGNUP_DOCUMENT_EXISTS") {
+        setDuplicate(true);
+        return;
+      }
+      // RN-CAD-08: a consulta passa a trazer o motivo e o total sem o desconto; os documentos aceitos são os mesmos.
+      if (err instanceof ApiError && err.code === "COUPON_INVALID") {
+        setError(t("signup.payment.couponChanged"));
+        await onRefresh();
+        return;
+      }
       setError(err instanceof ApiError && err.code === "PAYMENT_UNAVAILABLE" ? t("signup.payment.unavailable") : <ActionError plain error={err} />);
     } finally {
       setBusy(false);
     }
   }
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void pay();
+  };
 
   const discount = data.discount;
   const off = discount?.kind === "PERCENT" ? `${discount.value}%` : formatCurrency(discount?.value ?? 0);
@@ -147,6 +164,7 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
     <AuthShell title={t("signup.payment.title")} focusTitle>
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">{t("signup.payment.step", { current: 3, total: 3 })}</p>
+        {data.couponReason && <Banner tone="warn">{t("signup.payment.couponLost", { reason: t(`signup.couponReasons.${data.couponReason}`) })}</Banner>}
         <dl className="flex flex-col gap-1 text-sm">
           <Line label={t("signup.payment.base")} value={formatCurrency(data.baseCents)} />
           {discount && (
@@ -171,7 +189,7 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
           ))}
         </fieldset>
         {error && <Banner tone="danger">{error}</Banner>}
-        <form id={formId} onSubmit={pay} noValidate>
+        <form id={formId} onSubmit={onSubmit} noValidate>
           {free ? <Banner tone="info">{t("signup.payment.freeText")}</Banner> : <p className="text-sm text-muted-foreground">{t("signup.payment.processor")}</p>}
         </form>
         {!allAccepted && <p className="text-xs text-muted-foreground">{t("signup.payment.acceptMissing")}</p>}
@@ -179,6 +197,7 @@ function PayStep({ signupId, data, onPaid, onRefresh }: { signupId: string; data
           {free ? t("signup.payment.activate") : t("signup.payment.pay", { value })}
         </Button>
       </div>
+      <DuplicateDocumentDialog open={duplicate} onOpenChange={setDuplicate} onConfirm={() => pay(true)} text={t("signup.payment.duplicateText")} />
       {reading && <PublicDocumentDialog kind={reading} version={data.documents.find((d) => d.kind === reading)!.version} onClose={() => setReading(null)} />}
     </AuthShell>
   );
