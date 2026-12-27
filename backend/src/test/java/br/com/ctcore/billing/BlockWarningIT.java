@@ -86,6 +86,22 @@ class BlockWarningIT extends ReminderBase {
     }
 
     @Test
+    @DisplayName("RN-INA-03 #1198 CA16: modalidade encerrada ou já bloqueada não recebe aviso de bloqueio, por e-mail nem por SMS; o lembrete comum continua")
+    void onlyActiveModality() {
+        var t = tenant();
+        for (String status : new String[] {"ENDED", "BLOCKED_OVERDUE", "BLOCKED_MANAGEMENT"}) {
+            UUID s = adult(t, "rem-" + status.toLowerCase().replace('_', '-') + "@example.com");
+            UUID warned = monthly(t, s), late = charge(t, s, "2026-10-02", "OPEN");
+            BillingFixtures.monthly(adminJdbc(), late);
+            adminJdbc().update("update enrollment_modality set status = ?, ended_at = case when ? = 'ENDED' then now() end where student_id = ?", status, status, s);
+            job().runOnce();
+            assertThat(history(warned)).as(status).isEmpty();
+            assertThat(history(late)).as(status).singleElement().satisfies(h -> assertThat(h).containsEntry("kind", "SCHEDULED").containsEntry("channel", "EMAIL"));
+        }
+        assertThat(sms()).isZero();
+    }
+
+    @Test
     @DisplayName("CA10: e-mail de lembrete anterior aberto: sem SMS; sem telefone: NO_PHONE; menor: o SMS vai ao telefone do responsável")
     void smsRules() {
         var t = tenant();

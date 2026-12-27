@@ -1978,7 +1978,7 @@ paths:
       summary: Grava o sistema de graduação inteiro (RF-MOD-02, RN-GRA-01). Só o Coordenador.
       description: |
         Grava de uma vez `enabled`, `requireOriginProof` e a lista completa de níveis na ordem enviada: nível com `id` é atualizado, sem
-        `id` é criado e o que ficou de fora é removido; tudo ou nada. Nome de 1 a 40 caracteres e único na modalidade (sem diferenciar
+        `id` é criado e o que ficou de fora é removido; tudo ou nada. Nome de 2 a 40 caracteres e único na modalidade (sem diferenciar
         maiúsculas nem acentos), cores `#RRGGBB`, grau de 0 a 10, idades de 0 a 120 com mínima menor ou igual à máxima, até 30 níveis; ligar
         exige ao menos um nível. Nível usado por graduação de aluno não pode ficar de fora: 400 no campo `levels`, com o nome do nível e o número
         de alunos, e nada é gravado. Erro de campo responde 400 com o campo (ex.: `levels[2].name`); `id` de nível que não é desta modalidade
@@ -2086,7 +2086,7 @@ paths:
         Página de comunicados com data (instante do envio ou do agendamento), destino (`target`: turma, modalidade, unidade ou todas as unidades, com o nome), título,
         tipo, autor (nome), situação (`SCHEDULED` ou `SENT`), `recipients` (só depois do envio; nulo no agendado) e `reads` (alunos distintos que abriram; a leitura do
         responsável conta como a do aluno menor, uma vez; 0 no agendado). Alcance: o Coordenador vê os da organização; o Administrador, os das unidades dele (nunca o de
-        "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas. O Professor lê sem chave na unidade (só leitura); Aluno e Responsável: 403. Filtros opcionais e combináveis: `from` e `to`
+        "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas, só depois de enviados e com o texto em `body`. O Professor lê sem chave na unidade (só leitura); Aluno e Responsável: 403. Filtros opcionais e combináveis: `from` e `to`
         (data na unidade, inclusivos; `to` antes de `from`: 400), `classId`, `type` (um dos sete tipos; outro valor: 400), `authorId` (autor do comunicado), `modalityId` (destino na modalidade ou turma da modalidade, inclusive nas turmas do dia sem aula) e `unitId` (de outra organização: 404; do
         Administrador fora do alcance: lista vazia). `sort` por `createdAt`, `date`, `title` ou `type`; padrão `createdAt,desc` (criação, mais recente primeiro; RNF-51). `from` e `to` valem no máximo 366 dias. `classId`, `type`, `authorId`, `modalityId` e `unitId` aceitam até 50 valores (OU entre eles; UUID inválido: 400). Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -2292,7 +2292,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(daysLate|amount|student),(asc|desc)$' } }
-        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela de mensalidade ou diferença de reajuste, de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela de mensalidade ou diferença de reajuste, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -4192,7 +4192,8 @@ paths:
       summary: Tabela de planos da organização do vínculo ativo (RF-PLA-02). Coordenador e Administrador.
       description: |
         Ordenada pela criação, mais recente primeiro (RNF-51); o id desempata. O Coordenador vê todas as unidades; o Administrador, as dele (`unitId` fora do alcance devolve lista
-        vazia). Professor, Aluno e Responsável recebem 403. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e maiúsculas; os filtros
+        vazia). Professor, Aluno e Responsável recebem 403. O plano de modalidade desativada pela organização
+        não aparece (RN-MOD-03) e volta se ela for reativada. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e maiúsculas; os filtros
         combinam (E). `valueCents` em centavos inteiros; `weeklyFrequency` nulo é livre e só informa (RN-PLA-02). `studentsUsing` vale 0 até a
         Sprint 07. Só leitura: não grava auditoria.
       security: [{ sessionCookie: [] }]
@@ -4238,7 +4239,7 @@ paths:
         `plans` traz `active`, `inactive`, `studentsUsing` e a faixa de valores (`minValueCents`, `maxValueCents`, só dos planos ativos; nulos sem plano
         ativo); `benefits` traz `active`. `studentsUsing` vale 0 até a matrícula alimentar a contagem; `benefits` conta os benefícios ativos não vencidos (RF-BEN-01). O Coordenador vê todas as unidades ou a de
         `unitId`; o Administrador, as dele (`unitId` fora do alcance devolve resumo zerado). Professor, Aluno e Responsável recebem 403. Só leitura:
-        não grava auditoria. A tela de planos deixou de usar esta rota (#653).
+        não grava auditoria. O plano de modalidade desativada não conta (RN-MOD-03). A tela de planos deixou de usar esta rota (#653).
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
@@ -6809,7 +6810,7 @@ components:
       type: apiKey
       in: header
       name: X-XSRF-TOKEN
-      description: Obrigatório em operações que alteram dado.
+      description: Obrigatório em operações que alteram dado. É o valor do cookie `XSRF-TOKEN`, que só muda ao entrar e ao sair; as leituras não o trocam.
   parameters:
     Page:
       name: page
@@ -8282,7 +8283,7 @@ components:
       type: object
       required: [name, color, maxDegree, kids]
       properties:
-        name: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 2, maxLength: 40 }
         color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
         secondaryColor: { type: string, pattern: '^#[0-9A-Fa-f]{6}$', nullable: true }
         maxDegree: { type: integer, minimum: 0, maximum: 10 }
@@ -8437,7 +8438,7 @@ components:
         readAt: { type: string, format: date-time, nullable: true }
         refType: { type: string, nullable: true, description: "Objeto de origem: charge, benefit, student, guardian, invite." }
         refId: { type: string, format: uuid, nullable: true }
-        params: { type: object, additionalProperties: true, description: "Valores para o texto (studentName, personName, amountCents)." }
+        params: { type: object, additionalProperties: true, description: "Valores para o texto (studentName, personName, amountCents). Em `INVITE_PENDING`, também `role` (papel do convidado) e `recordId` (a ficha: vínculo do Administrador, professor, aluno ou, no Responsável, um aluno dele; ausente se não há)." }
         unitId: { type: string, format: uuid, nullable: true, description: "Unidade da notificação; nulo na da organização." }
         unitName: { type: string, nullable: true, description: "Nome da unidade; nulo na da organização." }
     NotificationList:
@@ -10517,6 +10518,7 @@ components:
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Data até a qual o comunicado fica fixado no portal; nulo sem fixação.' }
         estimatedRecipients: { type: integer, minimum: 0, nullable: true, description: 'Só no agendado: pessoas que receberiam se fosse enviado agora; nulo no enviado.' }
         editable: { type: boolean, description: 'Agendado que quem lista pode editar (RN-COM-06): não é de dia sem aula e o perfil não é Professor.' }
+        body: { type: string, nullable: true, description: 'Texto puro com quebras de linha, sem os sinais do formato (o link vira `texto (endereço)`); só para o Professor (RN-COM-01), nulo para a gestão. Nunca HTML.' }
     AnnouncementEditable:
       type: object
       required: [targetKind, unitId, classId, modalityId, studentIds, type, title, body, channels, pinnedUntil, sendAt]
@@ -11883,7 +11885,7 @@ components:
             names: { type: array, items: { type: string }, description: 'Unidade, modalidade, turma ou turmas; vazio para a organização.' }
         author: { type: string, nullable: true, description: "Nome da conta que criou o comunicado; nulo no aviso automático do feriado (a tela escreve 'Sistema')." }
         pinnedUntil: { type: string, format: date, nullable: true, description: 'Fim da fixação (data da unidade), se o comunicado foi fixado.' }
-        summary: { type: string, description: 'Início do texto em uma linha (espaços colapsados, até 100 caracteres); texto puro.' }
+        summary: { type: string, description: 'Início do texto em uma linha (sem os sinais do formato, espaços colapsados, até 100 caracteres); texto puro.' }
         modality: { type: string, nullable: true, description: 'Nome da modalidade do aviso (a da turma, quando o aviso é de turma); nulo para organização, unidade e várias turmas.' }
         unit: { type: string, nullable: true, description: 'Nome da unidade do aviso; nulo quando o aviso não tem unidade.' }
     PortalAnnouncementDetail:
@@ -11892,7 +11894,7 @@ components:
         - type: object
           required: [body, authorRole, timeZone]
           properties:
-            body: { type: string, description: Texto puro com quebras de linha; nunca HTML. }
+            body: { type: string, description: 'Texto puro com quebras de linha, sem os sinais do formato (o link vira `texto (endereço)`); nunca HTML.' }
             authorRole: { type: string, enum: [COORDINATOR, ADMINISTRATOR, TEACHER], nullable: true, description: 'Papel de gestão mais alto do autor na organização (Coordenador, Administrador, Professor); nulo se não houver.' }
             timeZone: { type: string, description: 'Fuso IANA da unidade do aviso (sem unidade, o da unidade de matrícula do aluno); data e hora do aviso aberto são mostradas nele (America/Sao_Paulo, por exemplo).' }
     PortalAnnouncements:

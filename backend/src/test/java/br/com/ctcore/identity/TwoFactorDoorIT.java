@@ -102,7 +102,7 @@ class TwoFactorDoorIT extends AuthBase {
         assertThat(r.getResponse().getStatus()).isEqualTo(200);
         assertThat(body(r).path("twoFactorRequired").asBoolean()).isTrue();
         assertThat(r.getResponse().getCookie("SESSION")).isNull();
-        assertThat(r.getResponse().getHeader("Set-Cookie") == null || !r.getResponse().getHeader("Set-Cookie").contains("SESSION=")).isTrue();
+        assertThat(r.getResponse().getHeaders("Set-Cookie")).noneMatch(c -> c.contains("SESSION="));
         assertThat(body(r).has("account")).isFalse();
         return body(r).path("ticket").asText();
     }

@@ -1,4 +1,4 @@
-import { test, type Page, type Response } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
 import { conferir } from "./contrato";
 
 // Recusas que são regra do sistema, não defeito.
@@ -6,16 +6,6 @@ const REGRAS: { metodo: string; caminho: RegExp; status: number }[] = [
   { metodo: "GET", caminho: /^\/auth\/session$/, status: 401 }, // antes do login
   { metodo: "GET", caminho: /^\/postal-codes\//, status: 404 }, // o CEP simulado só conhece alguns
 ];
-
-/**
- * Defeito da #1198: o servidor troca o XSRF-TOKEN a cada resposta, e a escrita feita junto com leituras leva um token já trocado e recebe 403, ao acaso.
- * Só esse caso é tolerado (cookie e cabeçalho diferentes no mesmo pedido); a exceção em fluxos.fumaca.ts reprova quando o servidor parar de trocar. Apagar junto.
- */
-async function tokenTrocado(r: Response) {
-  if (r.status() !== 403 || r.request().method() === "GET") return false;
-  const h = await r.request().allHeaders();
-  return !!h["x-xsrf-token"] && !(h.cookie ?? "").includes(`XSRF-TOKEN=${h["x-xsrf-token"]}`);
-}
 
 /** Espera a tela parar de falar com a API. O "networkidle" do Playwright só vale para a carga da página, não para o que um clique pede. */
 export async function quieta(page: Page) {
@@ -39,7 +29,7 @@ export function vigiar(page: Page) {
     if (!url.pathname.startsWith("/api/v1/")) return;
     const metodo = r.request().method(), caminho = url.pathname.slice("/api/v1".length), status = r.status();
     const recusa = status >= 400 && !REGRAS.some((x) => x.metodo === metodo && x.status === status && x.caminho.test(caminho));
-    if (recusa) pendentes.push(tokenTrocado(r).then((sim) => void (sim || achados.push(`${metodo} ${caminho}${url.search} respondeu ${status}`))));
+    if (recusa) achados.push(`${metodo} ${caminho}${url.search} respondeu ${status}`);
     const json = (r.headers()["content-type"] ?? "").includes("json");
     pendentes.push(
       (json ? r.json() : Promise.resolve(undefined)).then(

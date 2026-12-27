@@ -125,6 +125,13 @@ class OverdueChargesIT extends ChargeActionsBase {
         assertThat(body.get("items").findValues("amountCents")).extracting(JsonNode::asInt).containsExactly(25, 30);
         assertThat(body.get("total").asInt()).isEqualTo(2);
         assertThat(body.get("totals").get("count").asInt()).isEqualTo(2);
+
+        // RN-INA-03 (#1198 CA16): a modalidade que não está ativa não tem mais o que bloquear, e a cobrança segue em atraso.
+        for (String status : new String[] {"BLOCKED_OVERDUE", "BLOCKED_MANAGEMENT", "ENDED"}) {
+            adminJdbc().update("update enrollment_modality set status = ?, ended_at = case when ? = 'ENDED' then now() end where student_id = ?", status, status, s);
+            assertThat(items("?faixa=BLOCKING_SOON", coordinator)).as(status).isEmpty();
+            assertThat(items("", coordinator)).as(status).hasSize(5);
+        }
     }
 
     @Test

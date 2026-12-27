@@ -35,6 +35,22 @@ test("@critical Professor: abas Início, Agenda e Avisos na moldura do portal, s
   await expect(page.getByRole("heading", { name: "Comunicados", level: 2 })).toBeVisible();
 });
 
+// Issue 1188 (RN-COM-01): o Professor abre o comunicado da turma dele e lê o texto. A lista é fixa: o relógio deste arquivo deixa a do simulado fora dos 30 dias.
+test("Professor: em Avisos, abre o comunicado e lê o texto", async ({ page, msw }) => {
+  const item = {
+    id: "00000000-0000-0000-0000-000000000a01", date: "2026-11-20T13:00:00Z", target: { kind: "CLASS", id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto" }, title: "Aula de sexta cancelada", type: "CANCELED_CLASS",
+    author: "Ana", status: "SENT", recipients: 12, reads: 5, pinnedUntil: null, estimatedRecipients: null, editable: false, body: "Não haverá aula na sexta.\n- O treino volta na segunda",
+  };
+  await msw.override({ method: "get", path: "/announcements", status: 200, body: { items: [item], page: 1, size: 25, total: 1 } });
+  await login(page);
+  await page.getByRole("navigation", { name: "Portal" }).getByRole("link", { name: "Avisos" }).click();
+  const row = page.getByRole("button", { name: /Aula de sexta cancelada/ });
+  await expect(page.getByText("O treino volta na segunda")).toHaveCount(0);
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("O treino volta na segunda")).toBeVisible();
+});
+
 test("@critical Professor: endereço de gestão leva ao Início e o que não existe mostra a página não encontrada na moldura", async ({ page }) => {
   await login(page);
   for (const path of ["/alunos", "/turmas", "/cobrancas", "/professores", "/configuracoes", "/operacao/comunicados", "/operacao/comunicados/novo", "/comunicados/novo"]) {

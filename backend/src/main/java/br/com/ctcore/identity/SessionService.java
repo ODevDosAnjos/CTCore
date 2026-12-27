@@ -11,11 +11,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.storage.FileStorage;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.UrlPathHelper;
 
 /** RN-ACE-19 and RN-ACE-20: server-side sessions. Only the SHA-256 of the cookie value is stored. */
 @Service
@@ -25,6 +28,13 @@ public class SessionService {
     static final Duration WRITE_EVERY = Duration.ofMinutes(1);
     /** RF-ACE-07: how often the use of an open session moves the last access of its link. */
     static final Duration LINK_ACCESS_EVERY = Duration.ofMinutes(15);
+
+    /**
+     * RN-ACE-19 (issue 1198): what an open screen reads by itself, on a timer, is not use and never renews the session. The server decides by the
+     * route, so no page can leave a mark out. A new timed read goes in here ({@code consultaAutomatica.test.ts} in the front reminds of it).
+     */
+    private static final Pattern POLLED = Pattern.compile(
+            "/api/v1/(notifications/unread-count|portal/shell|subscription/payments/[^/]+|portal/payments/(?!options$)[^/]+)");
 
     public record Created(UUID accountId, String token, UUID activeLinkId) {}
     public record AccountView(UUID id, String email, String name, OffsetDateTime passwordChangedAt, String phone, String photoUrl,
@@ -160,13 +170,19 @@ public class SessionService {
         }
     }
 
-    /** The principal of a valid session, renewing it (write at most once a minute); empty when unknown, expired or inactive. */
+    /** The path is the decoded one, as the routes see it. */
+    private static boolean polled(HttpServletRequest request) {
+        return request != null && "GET".equals(request.getMethod())
+                && POLLED.matcher(UrlPathHelper.defaultInstance.getPathWithinApplication(request)).matches();
+    }
+
+    /** The principal of a valid session, renewing it (write at most once a minute, never for a {@link #POLLED} read); empty when unknown, expired or inactive. */
     public Optional<AccountPrincipal> authenticate(String token) {
         return authenticate(token, null);
     }
 
     /** Same, flagging {@code request} when the session was ended by another device, so the 401 can say so. */
-    public Optional<AccountPrincipal> authenticate(String token, jakarta.servlet.http.HttpServletRequest request) {
+    public Optional<AccountPrincipal> authenticate(String token, HttpServletRequest request) {
         Row s = jdbc.sql("select s.id, s.account_id, s.active_link_id, s.last_used_at, s.expires_at, a.status, s.ended_reason "
                 + "from account_session s join account a on a.id = s.account_id where s.token_hash = :h")
                 .param("h", Codes.hash(token))
@@ -189,7 +205,7 @@ public class SessionService {
         }
         return Optional.of(accountTx.forAccount(s.accountId(), () -> {
             List<Link> links = activeLinks(s.accountId());
-            if (!s.lastUsedAt().plus(WRITE_EVERY).isAfter(now)) {
+            if (!s.lastUsedAt().plus(WRITE_EVERY).isAfter(now) && !polled(request)) {
                 jdbc.sql("update account_session set last_used_at = :now, expires_at = :exp where id = :id")
                         .param("now", now).param("exp", now.plus(idle(links))).param("id", s.id()).update();
                 // Inside the renewal on purpose: a request that does not renew the session is not an access either.

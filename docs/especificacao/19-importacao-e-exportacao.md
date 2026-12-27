@@ -12,12 +12,14 @@ Trazer uma academia que já existe em planilha ou outro sistema em uma tarde, e 
 
 | Tipo | Campos do modelo |
 | --- | --- |
-| Alunos e responsáveis | Nome, CPF, e-mail, telefone, nascimento, endereço, sexo/gênero, responsável (nome, CPF, e-mail, telefone), modalidade, turma, nível e grau, plano, dia de vencimento |
+| Alunos e responsáveis | Nome, CPF, e-mail, telefone, nascimento, endereço, sexo/gênero, responsável (nome, CPF, e-mail, telefone), modalidade, turma, nível e grau, plano |
 | Dívidas antigas (arquivo à parte, opcional) | CPF do aluno, modalidade, referência, valor, vencimento original |
 | Professores | Nome, e-mail, telefone, modalidades, nível e grau |
-| Turmas | Nome, modalidade, faixa etária, dias e horários, professor, capacidade |
-| Planos | Modalidade, nome, valor, frequência |
+| Turmas | Modalidade, faixa etária, variação, dias e horários, professor, capacidade |
+| Planos | Modalidade, faixa etária, valor, frequência |
 | Histórico de graduações | CPF do aluno, modalidade, nível, grau, data |
+
+Turma e plano são indicados pelo nome que o sistema gera (RN-TUR-01, RN-PLA-07); o dia de vencimento é o da unidade (RN-COB-01). (Issue 1198.)
 
 ### Regras
 
