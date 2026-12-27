@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { consultaInvalida } from "@/mocks/consultaInvalida";
 import { server } from "@/mocks/server";
 import { usePendingRequests } from "./usePendingRequests";
 
@@ -21,6 +22,8 @@ describe("usePendingRequests", () => {
     render(<Probe />);
     expect(await screen.findByText("3")).toBeInTheDocument();
     expect(url).toContain("size=25");
+    // #1194: o servidor recusa outro tamanho, e o contador sumia do menu.
+    expect(consultaInvalida("/portal-requests", new URL(url).searchParams)).toBeNull();
   });
 
   it("CA2: 403 deixa zero", async () => {

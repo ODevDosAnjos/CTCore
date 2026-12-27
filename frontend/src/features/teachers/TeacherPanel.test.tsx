@@ -45,6 +45,7 @@ const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   directoryConsent: true,
   remuneration: null,
   consentDeclaredByManagement: true,
+  canChangeIdentity: true,
   status: "ACTIVE",
   modalities: [{ id: "m1", name: "Jiu-Jitsu", levelId: "l1", level: "Roxa", degree: 2, levelColor: "#7E22CE", levelSecondaryColor: null }],
   units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }],
@@ -312,6 +313,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
   });
 });
 
+const FREE = { blockedBy: null, managementUnits: [], managementName: null, unitsWithoutAdministrator: [], coordinator: false };
 describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
   let preview: () => Response | Promise<Response>;
   let deactivated: number;
@@ -321,7 +323,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
   const open = async (user: ReturnType<typeof userEvent.setup>, teacher = detail()) => {
     current = teacher;
     deactivated = 0;
-    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: true });
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: true, ...FREE });
     setup(() => HttpResponse.json(current));
     server.use(
       http.get("/api/v1/teachers/t1/deactivation", () => preview()),
@@ -344,6 +346,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await loaded(dialog);
     expect(within(dialog).queryByText(/ficam? sem titular/)).toBeNull();
     expect(within(dialog).getByText(/O acesso dele é desligado agora/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Se ele também é aluno ou responsável, esse acesso continua/)).toBeInTheDocument();
     await pickReason(user, within(dialog), "RESIGNED");
     await user.click(within(dialog).getByRole("button", { name: "Inativar professor" }));
     expect(await screen.findByText("Professor inativado.")).toBeInTheDocument();
@@ -366,6 +369,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
         ],
         assistantClasses: [{ id: "c3", name: "Jiu-Jitsu Adulto", role: "ASSISTANT", unitName: "Norte" }],
         canDeactivate: true,
+        ...FREE,
       });
     await pick(user, "Inativar");
     const again = await screen.findByRole("dialog");
@@ -387,13 +391,44 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
   it("CA9: Administrador fora do alcance vê o aviso e não confirma", async () => {
     const user = userEvent.setup();
     const dialog = await open(user);
-    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false });
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false, ...FREE, blockedBy: "OUT_OF_REACH" });
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await pick(user, "Inativar");
     const again = await screen.findByRole("dialog");
     expect(await within(again).findByText(/Só o Coordenador inativa este professor/)).toBeInTheDocument();
     expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeDisabled();
     expect(deactivated).toBe(0);
+  });
+
+  const CENTRO = { id: "u1", name: "Centro" }, NORTE = { id: "u2", name: "Norte" };
+  it.each([
+    ["CA1: a gestão que acaba, por unidade, sem devolução", { managementUnits: [CENTRO, NORTE] }, /Ele também deixa de administrar: Centro e Norte\. Não há devolução/, true],
+    ["CA7: achado só pelo e-mail, de quem é o acesso", { managementUnits: [CENTRO], managementName: "Caio Lima" }, /de Caio Lima, que tem o mesmo e-mail deste professor, também acaba em: Centro\. Confira se é a mesma pessoa/, true],
+    ["CA4: o Coordenador continua", { coordinator: true }, /Ele continua Coordenador da academia\./, true],
+    ["CA3: o único Administrador", { blockedBy: "LAST_ADMINISTRATOR", managementUnits: [NORTE], unitsWithoutAdministrator: [NORTE] }, /Norte ficaria sem Administrador\. Indique outro em Pessoas › Administradores/, false],
+    ["CA6: quem também faz gestão", { blockedBy: "MANAGEMENT" }, /também faz gestão\. Só o Coordenador/, false],
+    ["quem dá aula fora do alcance", { blockedBy: "OUT_OF_REACH" }, /porque ele também dá aula em outra unidade/, false],
+    ["já inativo", { blockedBy: "INACTIVE" }, /Este professor já está inativo\./, false],
+  ])("issue 1184, %s", async (_n, extra, text, allowed) => {
+    const user = userEvent.setup();
+    const dialog = await open(user);
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: allowed, ...FREE, ...extra });
+    await pick(user, "Inativar");
+    const again = await screen.findByRole("dialog");
+    expect(await within(again).findByText(text)).toBeInTheDocument();
+    if (allowed) expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeEnabled();
+    else expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeDisabled();
+  });
+
+  it("issue 1184: o 409 do único Administrador, que surgiu depois da prévia, aparece na janela", async () => {
+    const user = userEvent.setup();
+    const dialog = await open(user);
+    await loaded(dialog);
+    server.use(http.post("/api/v1/teachers/t1/deactivate", () => HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", message: "x", fields: [] }, { status: 409 })));
+    await pickReason(user, within(dialog), "RESIGNED");
+    await user.click(within(dialog).getByRole("button", { name: "Inativar professor" }));
+    expect(await within(dialog).findByText(/ficaria sem Administrador\. Indique outro/)).toBeInTheDocument();
   });
 
   it("CA9: erro da pré-visualização mostra Tentar de novo; 409 e 403 do servidor aparecem na janela", async () => {
@@ -405,7 +440,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await pick(user, "Inativar");
     const failed = await screen.findByRole("dialog");
     expect(await within(failed).findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
-    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: true });
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: true, ...FREE });
     await user.click(within(failed).getByRole("button", { name: "Tentar de Novo" }));
     await loaded(failed);
     server.use(http.post("/api/v1/teachers/t1/deactivate", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
@@ -426,6 +461,11 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     const user = userEvent.setup();
     const dialog = await open(user, detail({ access: "ACTIVE" }));
     await loaded(dialog);
+    expect(await axeViolations(document.body)).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false, ...FREE, blockedBy: "LAST_ADMINISTRATOR", managementUnits: [CENTRO], unitsWithoutAdministrator: [CENTRO] });
+    await pick(user, "Inativar");
+    await within(await screen.findByRole("dialog")).findByText(/ficaria sem Administrador/);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });

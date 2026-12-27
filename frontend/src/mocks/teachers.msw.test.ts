@@ -168,7 +168,7 @@ describe("cadastro e edição do professor x OpenAPI (RF-PRO-03, CA13)", () => {
   it("Administrador só cria com a unidade dele (403 fora) e PUT mantém as unidades de fora do alcance", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await send("POST", "", valid({ unitIds: ["00000000-0000-0000-0000-000000000022"] }))).status).toBe(403);
-    const res = await send("PUT", `/${JOAO}`, valid({ name: "João P.", modalities: [{ modalityId: JUDO, levelId: null, degree: null }, { modalityId: JIU, levelId: null, degree: null }] }));
+    const res = await send("PUT", `/${JOAO}`, valid({ name: "João P.", email: "joao.pereira@alfa.test", modalities: [{ modalityId: JUDO, levelId: null, degree: null }, { modalityId: JIU, levelId: null, degree: null }] }));
     expect(res.status).toBe(200);
     expect((await res.json()).units.map((u: { id: string }) => u.id).sort()).toEqual([CENTRO, "00000000-0000-0000-0000-000000000022"]);
     expect((await send("PUT", `/${MARCOS}`, valid())).status).toBe(404);
@@ -373,6 +373,71 @@ describe("chave de gestão do professor x OpenAPI (RN-ACE-27, CA1, CA3, CA8, CA9
     expect((await put(JOAO, CENTRO, true)).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await put(JOAO, CENTRO, true)).status).toBe(403);
+  });
+});
+
+describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
+  const NORTE = "00000000-0000-0000-0000-000000000022";
+  const ADMIN_LINK = "00000000-0000-0000-0000-000000000011";
+  const call = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
+  const joao = { name: "João Pereira", email: "joao.pereira@alfa.test", unitIds: [CENTRO, NORTE], modalities: [{ modalityId: JIU, levelId: null, degree: null }, { modalityId: JUDO, levelId: null, degree: null }] };
+  const manage = (id: string, unit: string) => call("PUT", `/teachers/${id}/units/${unit}/management`, { enabled: true });
+  const preview = async (id: string) => (await call("GET", `/teachers/${id}/deactivation`)).json();
+
+  it("inativar acaba com a gestão também, e a prévia diz onde", async () => {
+    await login("ana@exemplo.com");
+    await manage(ANA, CENTRO);
+    expect(await preview(ANA)).toMatchObject({ canDeactivate: true, blockedBy: null, managementUnits: [{ id: CENTRO }], unitsWithoutAdministrator: [] });
+    await call("POST", `/teachers/${ANA}/deactivate`, { reason: "RESIGNED" });
+    expect((await (await call("GET", "/users")).json()).some((s: { email: string }) => s.email === "ana.souza@alfa.test")).toBe(false);
+    expect((await preview(ANA)).blockedBy).toBe("INACTIVE");
+  });
+
+  it("o Administrador não inativa quem faz gestão, e o único Administrador não é inativado", async () => {
+    await login("ana@exemplo.com");
+    await manage(ANA, CENTRO);
+    const bruno = (await (await call("GET", "/users")).json()).find((s: { name: string }) => s.name === "Bruno");
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect(await preview(ANA)).toMatchObject({ canDeactivate: false, blockedBy: "MANAGEMENT", managementUnits: [] });
+    expect((await call("POST", `/teachers/${ANA}/deactivate`, { reason: "RESIGNED" })).status).toBe(403);
+    expect((await preview(JOAO)).blockedBy).toBe("OUT_OF_REACH");
+    await login("ana@exemplo.com");
+    expect((await call("DELETE", `/users/${bruno.linkId}`)).status).toBeLessThan(300);
+    expect(await preview(ANA)).toMatchObject({ canDeactivate: false, blockedBy: "LAST_ADMINISTRATOR", unitsWithoutAdministrator: [{ id: CENTRO }] });
+    const last = await call("POST", `/teachers/${ANA}/deactivate`, { reason: "RESIGNED" });
+    expect(last.status).toBe(409);
+    expect((await last.json()).code).toBe("LAST_UNIT_ADMINISTRATOR");
+  });
+
+  it("tirar unidade com turma ativa dá 409 com turma e unidade; sem turma, sai do acesso", async () => {
+    await login("ana@exemplo.com");
+    const inUse = await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [NORTE] });
+    expect(inUse.status).toBe(409);
+    expect(await inUse.json()).toMatchObject({ code: "TEACHER_UNIT_IN_USE", fields: [{ field: "class", message: "Jiu-Jitsu Adulto · Unidade Centro" }, { field: "class", message: "Judô Infantil · Unidade Centro" }] });
+    expect(openapi.components.schemas.Error.properties.code.enum).toContain("TEACHER_UNIT_IN_USE");
+    await call("POST", `/teachers/${JOAO}/access`, { unitIds: [NORTE] });
+    expect((await (await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [CENTRO] })).json()).access).toBe("ENDED");
+  });
+
+  it("CPF ou e-mail de outro professor ativo dá 409 no campo; o de quem está inativo, não", async () => {
+    expect(Object.keys(openapi.paths["/teachers"].post.responses)).toContain("409");
+    await login("ana@exemplo.com");
+    const body = { name: "Nova Professora", unitIds: [CENTRO], modalities: [], email: "ANA.souza@alfa.test" };
+    const taken = await call("POST", "/teachers", body);
+    expect(taken.status).toBe(409);
+    expect(await taken.json()).toMatchObject({ code: "CONFLICT", fields: [{ field: "email", message: expect.stringContaining("Ana Souza") }] });
+    await call("POST", `/teachers/${ANA}/deactivate`, { reason: "RESIGNED" });
+    expect((await call("POST", "/teachers", body)).status).toBe(201);
+  });
+
+  it("e-mail e CPF de quem dá aula fora do alcance só o Coordenador muda; trocar o e-mail cancela o convite", async () => {
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await (await call("GET", `/teachers/${JOAO}`)).json()).canChangeIdentity).toBe(false);
+    expect((await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [CENTRO], email: "outro@alfa.test" })).status).toBe(403);
+    await login("ana@exemplo.com");
+    await call("POST", `/teachers/${JOAO}/access`, {});
+    const changed = await (await call("PUT", `/teachers/${JOAO}`, { ...joao, email: "outro@alfa.test" })).json();
+    expect(changed).toMatchObject({ access: "NONE", canChangeIdentity: true });
   });
 });
 

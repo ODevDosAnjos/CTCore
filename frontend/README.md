@@ -17,6 +17,8 @@ Precisa do Node 24 e do npm. Rode os comandos de dentro de `frontend/`.
 | Ponta a ponta, só `@critical` (Playwright; 1ª vez: `npx playwright install chromium`) | `npm run e2e` |
 | Porta do e2e fora do CI: `E2E_PORT=<porta> npm run e2e`; sem ela, 5200 a 5299 derivada da pasta (no CI, 5173) | `npm run e2e` |
 | Ponta a ponta, suíte completa | `npm run e2e:full` |
+| Teste de fumaça: front sem mock, servidor e banco de verdade (Docker e Java 21) | `npm run fumaca` |
+| Atualizar as regras de consulta do mock, depois de mudar `docs/openapi.yaml` | `npm run contrato:mock` |
 | Teste visual, no container do CI (gera/atualiza as referências com `-- --update-snapshots`) | `npm run test:visual:docker` |
 | Teste visual direto (só vale no container do CI; ver "Teste visual") | `npm run test:visual` |
 | Dependências com falha conhecida (alta ou crítica) | `npm run audit` |
@@ -87,6 +89,17 @@ test("sino 99+", async ({ page, msw }) => {
   await expect(page.getByRole("button", { name: /99\+/ })).toBeVisible();
 });
 ```
+
+## Teste de fumaça
+
+`npm run fumaca` (`fumaca/rodar.mjs`) sobe um PostgreSQL próprio, o servidor, que ao subir migra, aplica `infra/seed` e gera as aulas, e o build de produção do front, sem mock. Num navegador só, entra com cada perfil do seed, abre todas as telas dele e compara as respostas com `docs/openapi.yaml`; no fim desmonta tudo, também com Ctrl+C. Roda ao lado do ambiente de desenvolvimento: usa o projeto `ctcore-fumaca` do Docker, com volume próprio, e as portas 56432, 58180, 58181, 58182 e 5188. Precisa do Docker, do Java 21 e, na primeira vez, de `npx playwright install chromium`. No CI é o job `smoke`.
+
+- **Um teste só:** `npm run fumaca -- -g "coordenador"`. Entra na fila dos testes pesados.
+- **Investigar:** `FUMACA_MANTER=1 npm run fumaca` deixa tudo de pé e diz como desmontar. `FUMACA_JAR=<jar>` pula a compilação do servidor. O log do servidor fica em `.fumaca/servidor.log`; o rastro de cada falha, em `.fumaca/resultados/`.
+- **Tela nova** entra sozinha, por `src/routes.ts`. Se o endereço tem parâmetro, diga em `ORIGEM` (`telas.fumaca.ts`) de onde ele sai. **GET novo** com parâmetro entra em `contrato.fumaca.ts`.
+- **Defeito conhecido** é uma `excecao(...)`, com o número da issue, o que o sistema faz hoje e o certo. Corrigido o defeito, a fumaça reprova até a exceção ser apagada, no mesmo PR da correção.
+
+**Consultas no mock.** O mock recusa a consulta que o servidor recusa (página, tamanho, ordem, valor de lista, data e identificador), pelas regras de `src/mocks/contratoConsultas.json`, geradas do contrato. Em teste, use UUID nos identificadores que vão na consulta.
 
 ## Site pré-renderizado
 

@@ -204,6 +204,8 @@ Feito como no plano, com estes acréscimos, achados na releitura do código:
 
 **Depois do código**: `test-compile`, `typecheck`, `lint` e `numeracao.sh` passaram; o gitleaks 8.30.1 não achou nada no que entra em cada commit. Nenhum teste rodou com o código novo.
 
+**Junção com a branch do épico** (`987db6b0`, com #1194 e #1184): um conflito, no teste do contador, resolvido com a versão da #1194, que contém a daqui. O contador ficou igual nos dois lados e a fumaça não tem exceção desta issue. `test-compile`, `typecheck` e `lint` passaram de novo no resultado.
+
 **Não executado; roda no PR final:**
 
 - `lib/api.test.ts`, `auth/SessionExpired.test.tsx`, `auth/LogoutButton.test.tsx`, `account/PrivacyTab.test.tsx`, `account/AccountPage.test.tsx` e `permissions/usePendingRequests.test.tsx`;

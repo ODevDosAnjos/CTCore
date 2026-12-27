@@ -92,6 +92,18 @@ test("passou do limite: sai com 124, encerra também o neto e solta a vez", asyn
   assert.equal((await fila(porta, "").fim).code, 0);
 });
 
+test("a fumaça recebe o sinal e tem tempo de desmontar; os demais são encerrados na hora", async () => {
+  for (const [nome, esperado] of [["fumaca", "desmontou"], ["e2e", ""]]) {
+    const log = join(pasta, `sinal-${nome}`), pronto = join(pasta, `pronto-${nome}`);
+    const codigo = `const fs=require("fs");process.on("SIGTERM",()=>setTimeout(()=>{fs.writeFileSync(${JSON.stringify(log)},"desmontou");process.exit(1)},500));fs.writeFileSync(${JSON.stringify(pronto)},"x");setInterval(()=>{},1000)`;
+    const r = fila(await portaLivre(), codigo, { nome });
+    await ate(() => le(pronto));
+    r.p.kill("SIGINT");
+    assert.equal((await r.fim).code, 130);
+    assert.equal(le(log), esperado);
+  }
+});
+
 test("quem tem a vez morre à força: o próximo entra sem limpeza manual", async () => {
   const porta = await portaLivre();
   const pronto = join(pasta, "prontoKill");

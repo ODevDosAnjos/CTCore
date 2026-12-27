@@ -1738,6 +1738,8 @@
       "name": "Nome Completo",
       "email": "E-mail",
       "emailHelp": "Recebe o convite de acesso (vale 7 dias)",
+      "identityLocked": "Este professor também dá aula em outra unidade. Peça ao Coordenador para mudar o e-mail ou o CPF.",
+      "inviteDropped": "O convite anterior deixa de valer. Depois de salvar, dê o acesso de novo.",
       "phone": "Celular",
       "bio": "Apresentação",
       "bioCount": "{{used}} de {{max}}",
@@ -1746,6 +1748,7 @@
       "graduation": "Graduação · {{name}}",
       "modalities": "Modalidades que Ensina",
       "noModalities": "Nenhuma modalidade ativa na organização.",
+      "modalitiesKept": "Desativada na academia, continua no cadastro: {{names}}.",
       "level": "Nível em {{name}}",
       "levelChoose": "Escolha o Nível",
       "degree": "Grau em {{name}}",
@@ -1794,10 +1797,15 @@
       },
       "inviteFailed": "O cadastro foi salvo, mas o convite não foi enviado.",
       "inviteRetry": "Tentar de Novo",
+      "inviteFix": "Corrigir o E-mail",
       "leaves": "O {{modality}} não pode sair do {{name}}",
       "leavesHead": "Titular: {{classes}} ({{units}})",
       "leavesAssistant": "Auxiliar: {{classes}} ({{units}})",
       "leavesHelp": "Troque o professor dessas turmas antes.",
+      "leavesUnit": "{{name}} não pode sair da unidade {{unit}}",
+      "leavesUnitHead": "Titular: {{classes}}",
+      "leavesUnitAssistant": "Auxiliar: {{classes}}",
+      "managementStays": "A gestão de {{units}} continua ligada. Para tirar, use Pessoas › Administradores.",
       "photo": "Foto (Opcional)",
       "photoHint": "Imagem quadrada de 512 x 512 pixels, recortada aqui.",
       "photoChosen": "Foto escolhida. Ela é enviada ao salvar.",
@@ -1862,14 +1870,24 @@
         "newHeadFor": "Novo titular de {{name}}",
         "chooseLater": "Escolher Depois",
         "leavesClass": "sai da turma",
-        "accessEnds": "O acesso dele é desligado agora. O histórico de aulas e graduações continua.",
+        "accessEnds": "O acesso dele como professor é desligado agora. O histórico de aulas e graduações continua. Se ele também é aluno ou responsável, esse acesso continua.",
         "confirmYes": "Sim, inativar",
         "confirmLabel": "Inativar professor",
-        "outOfReach": "Só o Coordenador inativa este professor; tire as suas unidades em Editar.",
+        "managementEnds": "Ele também deixa de administrar: {{units}}. Não há devolução do valor do ciclo em andamento.",
+        "managementEndsOf": "O acesso de gestão de {{name}}, que tem o mesmo e-mail deste professor, também acaba em: {{units}}. Confira se é a mesma pessoa antes de inativar. Não há devolução do valor do ciclo em andamento.",
+        "staysCoordinator": "Ele continua Coordenador da academia.",
+        "blocked": {
+          "INACTIVE": "Este professor já está inativo.",
+          "OUT_OF_REACH": "Só o Coordenador inativa este professor, porque ele também dá aula em outra unidade.",
+          "MANAGEMENT": "Este professor também faz gestão. Só o Coordenador pode inativá-lo.",
+          "LAST_ADMINISTRATOR_one": "{{units}} ficaria sem Administrador. Indique outro em Pessoas › Administradores antes de inativar.",
+          "LAST_ADMINISTRATOR_other": "{{units}} ficariam sem Administrador. Indique outro em Pessoas › Administradores antes de inativar."
+        },
         "done": "Professor inativado.",
         "errors": {
           "FORBIDDEN": "Você não tem permissão para inativar este professor.",
           "CONFLICT": "Este professor já está inativo.",
+          "LAST_UNIT_ADMINISTRATOR": "Uma unidade ficaria sem Administrador. Indique outro em Pessoas › Administradores antes de inativar.",
           "generic": "Não foi possível inativar o professor. Tente de novo."
         }
       },
@@ -7530,6 +7548,13 @@
     },
     "TEACHER_MODALITY_IN_USE": {
       "message": "O professor é titular ou auxiliar de turmas ativas desta modalidade. Nada foi salvo.",
+      "steps": {
+        "1": "Troque o professor nessas turmas ou desative-as.",
+        "2": "Tente de novo."
+      }
+    },
+    "TEACHER_UNIT_IN_USE": {
+      "message": "O professor é titular ou auxiliar de turmas ativas desta unidade. Nada foi salvo.",
       "steps": {
         "1": "Troque o professor nessas turmas ou desative-as.",
         "2": "Tente de novo."
