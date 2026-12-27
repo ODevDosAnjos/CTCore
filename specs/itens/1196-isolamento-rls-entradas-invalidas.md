@@ -1,7 +1,7 @@
 # 1196 — Técnica: isolamento e entradas inválidas (tabelas sem RLS e erros 500)
 
 Origem: issue #1196 (épico #1170, chave G7; achados ISO-02, 03, 04, 06, COB-08, CTR-03, CTR-05, PAG-06, DOCS-12). Branch `item/1196-isolamento-rls-entradas-invalidas`, sobre `origin/epico/1170-correcoes`.
-Tempos: especificar não medido · construir X · verificar — · entregar —
+Tempos: especificar não medido · construir 50, com a espera da fila de testes · verificar — · entregar —
 
 > **Muda o visível, em dois pontos:**
 > - **D3:** data antes de 01/01/1900 ou depois de 31/12/2199 passa a dar erro no campo, em todas as telas e rotas que recebem data.
@@ -50,7 +50,7 @@ Fora do escopo:
 - **CA6 [falha hoje].** Dadas uma `PENDING` em A e uma em B, quando um envio acontece dentro da transação de A, então o medidor `ctcore.email.queue.pending` marca as duas. (Hoje marca só as de A até a rodada seguinte.)
 - **CA7.** Devolução e abertura, chamadas só com o id e sem contexto, atualizam a mensagem da organização.
 - **CA8.** As funções novas funcionam com dono sem superusuário e sem `BYPASSRLS`.
-- **CA9.** Catálogo: as tabelas com `organization_id` sem RLS ativa **e forçada** são exatamente `signup` e `suggestion`; nenhuma política libera linha quando o contexto está vazio.
+- **CA9.** Catálogo: as tabelas com `organization_id` sem RLS ativa **e forçada** são exatamente `signup` e `suggestion` (e `admin_seat_log`, que tem RLS ativa sem forçar, ver Construção); nenhuma política libera linha quando o contexto está vazio.
 - **CA10 [falha hoje].** `+999999999-12-31` responde 400 (422 onde a rota já usa 422), com o campo e sem gravar, em: cobrança avulsa, renegociação, conta a pagar, evento, aula, dia sem aula, benefício e nascimento.
 - **CA11 [falha hoje].** `0001-01-01` em conta a pagar: erro em `dueOn`. **CA12.** Nascimento em `1900-01-01` e graduação antiga são aceitos.
 - **CA13 [falha hoje].** Com uma cobrança `due_on = 'infinity'` em A (gravada direto no banco) e uma que vence em 3 dias em B, `ReminderJob.runOnce()` não lança, envia o de B e registra a falha de A só com a classe do erro.
@@ -251,17 +251,17 @@ Os demais testes leem `email_message` com o papel administrativo, que ignora a R
 Prova do back-end: `./backend/mvnw -f backend/pom.xml verify -Dtest=<unitários> -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=<ITs>" -Djacoco.skip=true`, pela fila `pesada.sh`. Escrever os testes das três etapas antes e vê-los falhar numa rodada só.
 
 **Etapa 1**
-- [ ] T1: testes. `db/OrganizationScopeCatalogIT` (novo: CA9 e a fonte de `suggestion`), `mail/EmailScopeIT` (novo: CA1 a CA4, CA6, CA7), `EmailHistoryIT` e `EmailServiceIT` ajustados; CA5 em `ReceiptEmailIT`; CA8 em `seed/HomologationSeedIT`, que já migra com dono sem superusuário nem `BYPASSRLS`: com o papel da aplicação, `email_messages_due` devolve uma mensagem de organização.
-- [ ] T2: migração, `EmailService`, `EmailRetryJob`, `ReceiptMailer`, `EmailBounces`, `EmailOpens` — ITs: `OrganizationScopeCatalogIT,EmailScopeIT,EmailHistoryIT,EmailServiceIT,EmailRegistryIT,EmailBouncesIT,EmailOpensIT,ReceiptEmailIT,PaymentConfirmationsIT,ChargeNoticeIT,ReminderJobIT,BlockWarningIT,AnnouncementSendJobIT,CoordinationTransferIT,MajorityNoticeJobIT,StudentGuardiansIT,EnrollmentConclusionIT,OnboardingMailJobIT,SituationNoticeIT,NotificationsIT,PlatformOverviewIT,HomologationSeedIT,SuggestionIT,PlatformSuggestionsIT`.
+- [x] T1: testes. `db/OrganizationScopeCatalogIT` (novo: CA9 e a fonte de `suggestion`), `mail/EmailScopeIT` (novo: CA1 a CA4, CA6, CA7), `EmailHistoryIT` e `EmailServiceIT` ajustados; CA5 em `ReceiptEmailIT`; CA8 em `seed/HomologationSeedIT`, que já migra com dono sem superusuário nem `BYPASSRLS`: com o papel da aplicação, `email_messages_due` devolve uma mensagem de organização.
+- [x] T2: migração, `EmailService`, `EmailRetryJob`, `ReceiptMailer`, `EmailBounces`, `EmailOpens` — ITs: `OrganizationScopeCatalogIT,EmailScopeIT,EmailHistoryIT,EmailServiceIT,EmailRegistryIT,EmailBouncesIT,EmailOpensIT,ReceiptEmailIT,PaymentConfirmationsIT,ChargeNoticeIT,ReminderJobIT,BlockWarningIT,AnnouncementSendJobIT,CoordinationTransferIT,MajorityNoticeJobIT,StudentGuardiansIT,EnrollmentConclusionIT,OnboardingMailJobIT,SituationNoticeIT,NotificationsIT,PlatformOverviewIT,HomologationSeedIT,SuggestionIT,PlatformSuggestionsIT`.
 
 **Etapa 2**
-- [ ] T3: `api/DatesTest` e `api/DatesSourceTest` (novos); `api/DateLimitsIT` (novo: CA10 a CA12 pelas rotas); CA13 em `ReminderJobIT`. O CA13 confere que `runOnce` **não lança**, porque a ordem das organizações não é garantida e só "B recebeu" poderia passar por sorte.
-- [ ] T4: `Dates`, `DatesJson`, as trocas de 4.3, `ReminderJob` — ITs: `DateLimitsIT,ReminderJobIT,OneOffChargeIT,PaymentLockOrderIT` e os das telas tocadas (agenda, contas a pagar, comunicados, benefício, graduação).
+- [x] T3: `api/DatesTest` e `api/DatesSourceTest` (novos); `api/DateLimitsIT` (novo: CA10 a CA12 pelas rotas); CA13 em `ReminderJobIT`. O CA13 confere que `runOnce` **não lança**, porque a ordem das organizações não é garantida e só "B recebeu" poderia passar por sorte.
+- [x] T4: `Dates`, `DatesJson`, as trocas de 4.3, `ReminderJob` — ITs: `DateLimitsIT,ReminderJobIT,OneOffChargeIT,PaymentLockOrderIT` e os das telas tocadas (agenda, contas a pagar, comunicados, benefício, graduação).
 
 **Etapa 3**
-- [ ] T5: testes. `LogoImageTest` (CA14: PNG com cabeçalho de 10000 x 10000 e **sem dados de pixel**; se decodificasse, a mensagem seria "corrompida"); `ApiExceptionHandlerTest` (as duas exceções); CA15 no servidor real em `SessionCookieCsrfTest` (rota de envio no `Probe`, corpo montado byte a byte) e na rota de importação; CA16 no IT do pagamento do portal; CA17 em `PublicReceiptIT` e `SignupIT`; CA18 em `DailyCatchUpIT` (varre `@Scheduled` dos beans, cron com hora fixa e dia `*`, contra a lista real).
-- [ ] T6: `LogoImage`, `ApiExceptionHandler`, `PaymentProofs`, os três filtros, `DailyCatchUp` — testes: os da T5 e `OrganizationProfileIT,UnitPhotosIT,AccountProfileIT,TwoFactorGateIT,SubscriptionGuardIT,SubscriptionGuardFilterTest,PublicTrialIT,SeedDataIT`.
-- [ ] T7: contrato, especificação e README — `OpenApiContractTest,ContractRoutesTest` e `bash infra/scripts/numeracao.sh`.
+- [x] T5: testes. `LogoImageTest` (CA14: PNG com cabeçalho de 10000 x 10000 e **sem dados de pixel**; se decodificasse, a mensagem seria "corrompida"); `ApiExceptionHandlerTest` (as duas exceções); CA15 no servidor real em `SessionCookieCsrfTest` (rota de envio no `Probe`, corpo montado byte a byte) e na rota de importação; CA16 no IT do pagamento do portal; CA17 em `PublicReceiptIT` e `SignupIT`; CA18 em `DailyCatchUpIT` (varre `@Scheduled` dos beans, cron com hora fixa e dia `*`, contra a lista real).
+- [x] T6: `LogoImage`, `ApiExceptionHandler`, `PaymentProofs`, os três filtros, `DailyCatchUp` — testes: os da T5 e `OrganizationProfileIT,UnitPhotosIT,AccountProfileIT,TwoFactorGateIT,SubscriptionGuardIT,SubscriptionGuardFilterTest,PublicTrialIT,SeedDataIT`.
+- [x] T7: contrato, especificação e README — `OpenApiContractTest,ContractRoutesTest` e `bash infra/scripts/numeracao.sh`.
 
 ## 6. Decisões
 
@@ -271,3 +271,31 @@ Prova do back-end: `./backend/mvnw -f backend/pom.xml verify -Dtest=<unitários>
 - **D4. Data fora do intervalo em JSON responde `VALIDATION_ERROR` com o campo**; data malformada continua `MALFORMED_REQUEST`, como hoje.
 - **D5. Id nulo em `chargeIds` responde 422, não 400.** A issue pede 400, mas o contrato dessa rota já usa 422 em `chargeIds` para seleção inválida. O campo vai na resposta.
 - **D6. Liberar `/public/` também nos filtros de duas etapas e de assinatura.** Sem isso o "funciona com qualquer sessão" não fecha. **Muda o visível:** Coordenador de organização suspensa passa a abrir recibo público logado, o que sem sessão já podia.
+
+## Construção
+
+Teste primeiro: a rodada sem as correções teve 22 falhas nas classes novas e alteradas (5 nos testes rápidos, 17 nos de banco) e 2 erros, dos critérios marcados "falha hoje" e do CA8. Dois deles eram defeito do próprio teste (a tabela `admin_seat_log` e a espera de 60 s do reenvio, no `SignupIT`), então o teste do cadastro com sessão não chegou a ser visto falhar pelo motivo certo. O CA2, o CA4, o CA5, o CA7 e o CA12 já passavam, como previsto: são a guarda contra e-mail parado e contra recusar data legítima.
+
+| Critério | Prova |
+| --- | --- |
+| CA1 a CA4, CA6, CA7 | `mail/EmailScopeIT` (7 casos, com o papel da aplicação) |
+| CA5 | `EmailScopeIT` (três formas de envio) e `payment/ReceiptEmailIT` (recibo do balcão) |
+| CA8 | `seed/HomologationSeedIT`, banco com dono sem superusuário nem `BYPASSRLS` |
+| CA9 e `suggestion` (D2) | `db/OrganizationScopeCatalogIT` |
+| CA10 a CA12 | `api/DateLimitsIT` (10 rotas), `api/DatesTest`, `api/DatesSourceTest`, `student/PortalScheduleIT` (`week`) |
+| CA13 | `billing/ReminderJobIT` |
+| CA14 | `organization/LogoImageTest` |
+| CA15 | `security/SessionCookieCsrfTest` (servidor real), `api/error/ApiExceptionHandlerTest`, `imports/ImportFileIT` |
+| CA16 | `payment/PortalPaymentsIT` |
+| CA17 (D6) | `security/PublicRoutesIT` |
+| CA18 | `scheduling/DailyCatchUpIT` |
+
+Condições da coordenação:
+- **O prefixo público não abre rota protegida.** Os três filtros continuam comparando o endereço como antes; só o prefixo mudou. `PublicRoutesIT` percorre as rotas registradas sob `/api/v1/public/` e confere que todas dispensam a sessão. `TwoFactorGateIT` e `SubscriptionGuardIT` conferem que endereço que começa pelo prefixo e aponta para outra rota não passa.
+- **O cadastro não toca na organização da sessão.** `SignupIT` faz o cadastro inteiro, até a ativação, com a sessão de um Coordenador: a academia nova nasce, o conteúdo de todas as tabelas da organização da sessão fica idêntico e nenhuma resposta traz dado dela.
+- **`SeedDataIT`** passou sem mudar nenhuma contagem com as duas tarefas novas na partida.
+
+Diferenças para o plano:
+- CA9: `admin_seat_log` tem RLS ativa, mas não forçada, desde a #127: quem grava é um gatilho do dono, e o papel da aplicação só lê, pela política. O teste a cita à parte, em vez de mudar a tabela.
+- O CA17 e a varredura do prefixo ficaram numa classe nova (`PublicRoutesIT`), em vez de `PublicReceiptIT` e `SignupIT`.
+- O CA12 é provado por rota no nascimento; para graduação antiga, só pelo `DatesTest`, porque a leitura da data é a mesma.
