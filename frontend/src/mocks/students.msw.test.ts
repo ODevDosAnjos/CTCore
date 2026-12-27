@@ -184,6 +184,14 @@ describe("lista de alunos x OpenAPI (RF-ALU-01, CA11)", () => {
     expect(await names(`?ageRangeId=${adulto}`)).toEqual(["Aluno Adulto Fictício"]);
   });
 
+  it("#1180: a busca acha por CPF, e-mail e telefone, com ou sem pontuação, como o servidor", async () => {
+    await login("ana@exemplo.com");
+    expect((await send("POST", "/students", adultBody({ email: "Novo1@alfa.test" }))).status).toBe(201);
+    const names = async (q: string) => ((await (await send("GET", `/students?q=${encodeURIComponent(q)}`)).json()).items as { name: string }[]).map((s) => s.name);
+    for (const q of ["111.444.777-35", "111.444", "NOVO1@alfa", "(21) 91234-5678", "91234", "+55 21 91234-5678"]) expect(await names(q), q).toEqual(["Novo Aluno"]);
+    for (const q of ["444.777", "21", "%111"]) expect(await names(q), q).toEqual([]);
+  });
+
   it("selos (RF-ALU-02): adulto sem e-mail é incompleto, menor com financeiro completo não tem selo, aniversariante de hoje, filtro e 400", async () => {
     await login("ana@exemplo.com");
     const rows = async (qs = "") => (await (await send("GET", `/students${qs || "?sort=name"}`)).json()).items as { name: string; seals: string[] }[];
@@ -244,6 +252,12 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
     expect(await ids(`modalityId=${BJJ}&classId=${JUDO_CLASS}`)).toEqual([]);
     expect(await ids(`seal=NEW&unitId=${CENTRO}`)).toEqual([ADULT]);
     expect(await ids(`levelId=${UNKNOWN}`)).toEqual([]);
+    // #1180: o nível é a faixa atual (Azul), na mesma linha da modalidade e da turma, e a faixa antiga não conta.
+    const blue = adult.modalities[0].level.id as string;
+    expect(await ids(`levelId=${blue}`)).toEqual([ADULT]);
+    expect(await ids(`modalityId=${BJJ}&levelId=${blue}`)).toEqual([ADULT]);
+    expect(await ids(`classId=${JUDO_CLASS}&levelId=${blue}`)).toEqual([]);
+    expect(await ids("levelId=00000000-0000-0000-0000-000000000b01")).toEqual([]);
     // As contagens ignoram o filtro rápido e os demais filtros, e acompanham a unidade.
     expect((await (await send("GET", "/students?status=FORMER")).json()).counts).toEqual({ active: 1, former: 0, overdue: 0, blocked: 0 });
     expect((await send("GET", `/students?classId=${UNKNOWN}`)).status).toBe(404);
