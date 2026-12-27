@@ -1928,29 +1928,32 @@ const nextChargeFor = (studentId: string, rowId: string) => {
   return { row, ref: nextRefOf(row) };
 };
 const plusDays = (iso: string, days: number) => isoDay(new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000));
-// RN-MAT-22: a primeira data com o dia de vencimento da unidade a pelo menos 15 dias da matrícula.
+// RN-MAT-22: o primeiro vencimento da unidade depois do mês da matrícula (que já é a primeira cobrança) e a pelo menos 15 dias dela.
 const suggestSecond = (today: string, dueDay: number) => {
-  const min = plusDays(today, 15);
-  const [y, m] = min.split("-").map(Number);
-  const same = `${y}-${String(m).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
-  if (same >= min) return same;
-  const next = new Date(Date.UTC(y, m, 1));
-  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
+  const [y, m] = today.split("-").map(Number);
+  const next = isoDay(new Date(Date.UTC(y, m, dueDay, 12)));
+  return next < plusDays(today, 15) ? isoDay(new Date(Date.UTC(y, m + 1, dueDay, 12))) : next;
 };
+// RN-ALU-06 (#1179): na matrícula o alcance é o da unidade do pedido, não o do aluno; aqui só precisa ser da organização.
+const enrollingStudent = (id: string) => studentAccess() ?? mockStudents.find((s) => s.id === id) ?? error(404, "NOT_FOUND", "Não encontrado.");
+const unitDenied = (unitId: string | undefined) => (activeRole() !== "COORDINATOR" && unitId !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null);
 function mockPreview(found: StudentDetail, body: ConclusionBody) {
   const asked = body.modalities;
   if (!Array.isArray(asked) || asked.length === 0) return studentBad("modalities", "obrigatório");
   for (const m of asked) for (const k of ["unitId", "modalityId", "primaryClassId", "planId"] as const) if (!m?.[k]) return studentBad(k, "obrigatório");
+  for (const m of asked) {
+    if (!units.some((u) => u.id === m.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
+    const denied = unitDenied(m.unitId);
+    if (denied) return denied;
+  }
   const current = mockEnrollments[found.id];
   const activeRows = current?.modalities.filter((m) => m.status === "ACTIVE") ?? [];
   const returning = Boolean(current) && activeRows.length === 0;
   const modalities: { unitId: string; modalityId: string; planId: string; planName: string; planCents: number; discountCents: number; monthlyCents: number }[] = [];
   const monthlyByUnit = new Map<string, number>();
   for (const m of asked) {
-    if (!units.some((u) => u.id === m.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
     const tooOld = ageRefused(found, m.primaryClassId, m.otherClassIds ?? []);
     if (tooOld) return tooOld;
-    if (activeRole() !== "COORDINATOR" && m.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
     if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
@@ -1986,9 +1989,15 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
       }
     }
     const second = suggestSecond(today, dueDay); // RN-MAT-22: secondDueOn enviado é ignorado
+    // RN-COB-04: a mensalidade no dia 1º do mês da segunda; o benefício vencido até lá já não vale.
+    const secondCents = asked.reduce((n, m, i) => {
+      if (m.unitId !== unitId) return n;
+      const until = m.benefit?.validUntil;
+      return n + (until && until < firstOfMonth(second) ? modalities[i].planCents : modalities[i].monthlyCents);
+    }, 0);
     summaries.push({
       unitId, unitName: units.find((u) => u.id === unitId)?.name ?? "", dueDay, firstDueOn: today, toleranceDays: 5, feeCents: fee, feeExempt: reason !== null, feeExemptReason: reason?.reason ?? null, feeExemptReasonText: reason?.reasonText ?? null,
-      firstChargeCents: (monthlyByUnit.get(unitId) ?? 0) + fee, secondDueOn: second,
+      firstChargeCents: (monthlyByUnit.get(unitId) ?? 0) + fee, secondDueOn: second, secondChargeCents: secondCents,
     });
   }
   const asking = new Set(asked.map((m) => m.unitId));
@@ -2012,6 +2021,10 @@ function checkOrigin(studentId: string, m: NonNullable<ConclusionBody["modalitie
 // RN-MAT-01, 02, 03, 04, 19: valida e grava as modalidades do pedido (tudo ou nada); devolve a resposta de recusa ou as linhas criadas.
 function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Response | MockEnrollmentModality[] {
   for (const m of asked) for (const k of ["unitId", "modalityId", "primaryClassId", "planId"] as const) if (!m?.[k]) return studentBad(k, "obrigatório");
+  for (const m of asked) {
+    const denied = unitDenied(m.unitId);
+    if (denied) return denied;
+  }
   const current = mockEnrollments[found.id];
   const active = current?.modalities.filter((m) => m.status === "ACTIVE") ?? [];
   const kinds = new Set(active.map((m) => m.modalityId));
@@ -2022,7 +2035,6 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
   if (active.length + asked.length > 10) return rule("modalities", "no máximo 10 modalidades ativas");
   const rows: MockEnrollmentModality[] = [];
   for (const m of asked) {
-    if (activeRole() !== "COORDINATOR" && m.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
     const unit = units.find((u) => u.id === m.unitId);
     const klass = mockClasses.find((c) => c.id === m.primaryClassId);
     const plan = mockPlans.find((p) => p.id === m.planId);
@@ -6259,7 +6271,7 @@ export const routes: Route[] = [
     method: "post",
     path: "/students/{id}/modalities",
     resolver: async ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       const body = ((await request.json().catch(() => ({}))) as { modalities?: ModalityBody[] }) ?? {};
       const asked = body.modalities;
@@ -6378,7 +6390,7 @@ export const routes: Route[] = [
     method: "post",
     path: "/students/{id}/enrollment/preview",
     resolver: async ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       const preview = mockPreview(found, ((await request.json().catch(() => ({}))) as ConclusionBody) ?? {});
       return preview instanceof Response ? preview : HttpResponse.json(preview);
@@ -6389,12 +6401,14 @@ export const routes: Route[] = [
     method: "get",
     path: "/students/{id}/enrollment/class-warnings",
     resolver: ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       const classId = new URL(request.url).searchParams.get("classId");
       if (!classId || !/^[0-9a-f-]{36}$/i.test(classId)) return error(400, "BAD_REQUEST", "classId inválido.");
-      const klass = classFor(classId);
-      if (klass instanceof Response) return klass;
+      const klass = mockClasses.find((c) => c.id === classId);
+      if (!klass) return error(404, "NOT_FOUND", "Não encontrado.");
+      const outside = unitDenied(klass.unitId);
+      if (outside) return outside;
       const row = classRow(klass);
       const studentAge = ageOf(found.birthDate);
       const inClass = (e: MockEnrollment | undefined) => (e?.modalities ?? []).some((m) => m.status === "ACTIVE" && (m.primaryClassId === classId || m.otherClassIds.includes(classId)));
@@ -6415,7 +6429,7 @@ export const routes: Route[] = [
     method: "post",
     path: "/students/{id}/enrollment/conclude",
     resolver: async ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       return concludeMock(found, ((await request.json().catch(() => ({}))) as ConclusionBody) ?? {}, found.id);
     },
@@ -6964,7 +6978,7 @@ export const routes: Route[] = [
     method: "post",
     path: "/students/{id}/enrollment/origin-proof",
     resolver: async ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       return storeProof(request, found.id);
     },
