@@ -7735,8 +7735,9 @@
     "SIGNUP_DOCUMENT_EXISTS": {
       "message": "Já existe uma academia cadastrada com esse CPF ou CNPJ.",
       "steps": {
-        "1": "Confira o número digitado.",
-        "2": "Se for mesmo outra academia, confirme o cadastro."
+        "1": "Se a academia já está ativa, entre com o seu e-mail e senha.",
+        "2": "Se for outra academia com o mesmo documento, faça o cadastro de novo e confirme.",
+        "3": "Se você já pagou este cadastro, o valor será devolvido."
       }
     },
     "SIGNUP_EMAIL_PENDING": {
@@ -7744,6 +7745,14 @@
       "steps": {
         "1": "Abra o e-mail de confirmação e clique no link.",
         "2": "Volte a esta tela e tente de novo."
+      }
+    },
+    "SIGNUP_ACCOUNT_UNAVAILABLE": {
+      "message": "Não é possível abrir uma academia com este e-mail.",
+      "steps": {
+        "1": "Faça o cadastro de novo com outro e-mail.",
+        "2": "Se você já pagou este cadastro, o valor será devolvido.",
+        "3": "Se achar que é um engano, fale com o suporte."
       }
     },
     "PAYMENT_PENDING": {
@@ -7754,10 +7763,10 @@
       }
     },
     "COUPON_INVALID": {
-      "message": "O cupom informado não pode ser usado.",
+      "message": "O cupom não pode mais ser usado: atingiu o limite de usos ou já foi usado com este CPF ou CNPJ. Nada foi cobrado.",
       "steps": {
-        "1": "Confira o código e a validade do cupom.",
-        "2": "Ou continue sem cupom."
+        "1": "Atualize a página para ver o valor sem o desconto.",
+        "2": "Se concordar com o valor, aceite os documentos e pague."
       }
     },
     "MINOR_HAS_NO_ACCOUNT": {

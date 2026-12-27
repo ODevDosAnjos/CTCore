@@ -37,6 +37,16 @@ function site() {
 
 function aplicativo() {
   return {
+    // #1177: a API só conta o endereço do visitante quando sabe que a chamada passou por aqui. O valor fica só no painel.
+    routes: [
+      {
+        src: "/api/(.*)",
+        continue: true,
+        transforms: [
+          { type: "request.headers", op: "set", target: { key: "X-Front-Proxy-Secret" }, args: "$FRONT_PROXY_SECRET", env: ["FRONT_PROXY_SECRET"] },
+        ],
+      },
+    ],
     rewrites: [
       { source: "/api/:path*", destination: "https://ctcore.onrender.com/api/:path*" },
       { source: "/(.*)", destination: "/index.html" },

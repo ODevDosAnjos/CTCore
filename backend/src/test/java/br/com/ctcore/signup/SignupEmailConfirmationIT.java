@@ -56,6 +56,7 @@ class SignupEmailConfirmationIT extends SignupBase {
     void sendsLink() {
         assertThat(outbox.list()).hasSize(1);
         assertThat(outbox.list().get(0).recipient()).isEqualTo("maria@exemplo.test");
+        assertThat(outbox.list().get(0).content()).contains("Se não foi você quem começou este cadastro, ignore este e-mail."); // issue 1175 (D9)
         String code = code(0);
         var row = admin.queryForMap("select * from signup_confirmation");
         assertThat(row.get("code_hash")).isNotEqualTo(code);
