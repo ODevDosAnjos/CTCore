@@ -265,11 +265,11 @@ Testes são indispensáveis em todo o sistema. Toda mudança vem com teste.
 - **RNF-29.** Unitários para toda regra de negócio.
 - **RNF-30.** Integração com PostgreSQL real (Testcontainers), incluindo migrações e row-level security.
 - **RNF-31.** Isolamento: para cada rota, um teste prova que um usuário da organização A não lê nem altera dados da organização B, e que um perfil não alcança o que não deve.
-- **RNF-32.** Contrato da API contra o OpenAPI.
+- **RNF-32.** Contrato da API contra o OpenAPI: as rotas, o status e o corpo das respostas do servidor, e os parâmetros de consulta que o mock do front aceita.
 - **RNF-33.** Componentes e telas (Vitest e Testing Library com MSW): carregando, vazio, erro e permissões por perfil.
 - **RNF-34.** Acessibilidade automática (axe) em todas as telas, nos dois temas.
 - **RNF-35.** Segurança: varredura de dependências com falha conhecida e de segredos no código a cada PR.
-- **RNF-36.** Ponta a ponta (Playwright) nos fluxos críticos a cada PR, e a suíte completa antes de levar `dev` para `main`.
+- **RNF-36.** Ponta a ponta (Playwright) nos fluxos críticos a cada PR, um teste de fumaça que abre as telas de cada perfil com o servidor e o banco de verdade, sem mock, também a cada PR, e a suíte completa antes de levar `dev` para `main`.
 - **RNF-37.** Cobertura mínima de 80%; o PR falha abaixo disso. Cobrança, pagamentos, assinatura, inativação e isolamento exigem 100% das regras com teste.
 - **RNF-38.** Desempenho medido contra RNF-01 antes de cada ida para `main` que mexa em consultas.
 
