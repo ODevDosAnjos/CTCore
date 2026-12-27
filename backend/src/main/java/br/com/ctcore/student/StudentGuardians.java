@@ -18,14 +18,17 @@ import br.com.ctcore.reason.Reasons;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -153,7 +156,10 @@ public class StudentGuardians {
                     .query((rs, n) -> new Existing(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class))).optional().orElse(null);
             UUID byCpf = jdbc.sql("select id from guardian where organization_id = :org and cpf = :cpf").param("org", org).param("cpf", g.cpf())
                     .query(UUID.class).optional().orElse(null);
-            if ((byEmail != null && !byEmail.cpf().equals(g.cpf())) || (byCpf != null && (byEmail == null || !byCpf.equals(byEmail.id())))) {
+            // RN-RSP-08: o cadastro sem nenhum aluno volta com o mesmo CPF e outro e-mail
+            boolean reused = byEmail == null && byCpf != null && withoutStudents(org, byCpf);
+            if ((byEmail != null && !byEmail.cpf().equals(g.cpf())) || (byCpf != null && !reused && (byEmail == null || !byCpf.equals(byEmail.id())))
+                    || (byEmail == null && access.accountOf(g.email()).filter(a -> ofAnotherStudent(org, a, g.cpf())).isPresent())) {
                 throw new ApiStatusException(ErrorCode.GUARDIAN_CONFLICT);
             }
             UUID guardianId;
@@ -169,6 +175,10 @@ public class StudentGuardians {
                 if (!status.equals("ACTIVE") && !status.equals("PENDING")) {
                     issued = invites.inviteGuardian(inviter(who), org, g.email(), g.name());
                 }
+            } else if (reused) {
+                issued = invites.inviteGuardian(inviter(who), org, g.email(), g.name());
+                guardianId = byCpf;
+                save(org, guardianId, g, issued.accountId(), true);
             } else {
                 issued = invites.inviteGuardian(inviter(who), org, g.email(), g.name());
                 guardianId = UUID.randomUUID();
@@ -189,6 +199,29 @@ public class StudentGuardians {
         } catch (DuplicateKeyException e) {
             throw new ApiStatusException(ErrorCode.GUARDIAN_CONFLICT);
         }
+    }
+
+    /** Trava o cadastro antes de contar: um aluno que está sendo ligado a ele agora também conta. */
+    private boolean withoutStudents(UUID org, UUID guardianId) {
+        jdbc.sql("select id from guardian where organization_id = :org and id = :g for update").param("org", org).param("g", guardianId).query(UUID.class).single();
+        return linkedStudents(org, guardianId).isEmpty();
+    }
+
+    private List<UUID> linkedStudents(UUID org, UUID guardianId) {
+        return jdbc.sql("select student_id from student_guardian where organization_id = :org and guardian_id = :g order by student_id").param("org", org)
+                .param("g", guardianId).query(UUID.class).list();
+    }
+
+    /** A conta é o login de um aluno com outro CPF, ou seja, de outra pessoa. Sem CPF no aluno não há como saber. */
+    private boolean ofAnotherStudent(UUID org, UUID account, String cpf) {
+        return jdbc.sql("select exists (select 1 from student where organization_id = :org and account_id = :a and cpf is not null and cpf <> :cpf)").param("org", org)
+                .param("a", account).param("cpf", cpf).query(Boolean.class).single();
+    }
+
+    private void save(UUID org, UUID guardianId, Clean g, UUID account, boolean newEmail) {
+        jdbc.sql("update guardian set name = :n, cpf = :cpf, phone = :p, account_id = :a, email_problem_at = case when :new then null else email_problem_at end "
+                + "where organization_id = :org and id = :g").param("n", g.name()).param("cpf", g.cpf()).param("p", g.phone()).param("a", account)
+                .param("new", newEmail).param("org", org).param("g", guardianId).update();
     }
 
     private int count(UUID org, UUID studentId) {
@@ -288,15 +321,36 @@ public class StudentGuardians {
                 + "and status in ('PENDING', 'ACTIVE')").param("d", LocalDate.ofInstant(clock.instant(), students.studentZone(org, studentId))).param("a", accountId).param("org", org).update();
     }
 
+    /** RN-ACE-13: reenvia o convite pendente; sem acesso (tirado pela gestão, RN-ACE-29), convida de novo o mesmo e-mail. */
     public void resendInvite(AccountPrincipal who, UUID studentId, UUID guardianId, String ip) {
-        UUID accountId = guardianAccount(who, studentId, guardianId);
-        invites.resendGuardian(inviter(who), who.organizationId(), accountId);
+        students.requireAccess(who);
+        UUID org = who.organizationId();
+        List<Mail> mails = new ArrayList<>();
+        UUID pending = transactions.execute(() -> {
+            Registered g = notActive(who, studentId, guardianId);
+            if (g.status().equals("PENDING")) return g.accountId();
+            if (g.status().equals("EXPIRED")) throw new ApiStatusException(ErrorCode.CONFLICT);
+            access.requireInviteQuota(org, g.accountId());
+            mails.add(new Mail(g.email(), invites.inviteGuardian(inviter(who), org, g.email(), g.name()).code()));
+            auditResendInside(who, studentId, guardianId, "email", ip);
+            return null;
+        });
+        if (pending == null) {
+            send(org, mails);
+            return;
+        }
+        invites.resendGuardian(inviter(who), org, pending);
         auditResend(who, studentId, guardianId, "email", ip);
     }
 
     /** RN-ACE-26: convite novo sem e-mail; o link volta uma única vez, na resposta. */
     public InviteLink copyInviteLink(AccountPrincipal who, UUID studentId, UUID guardianId, String ip) {
-        UUID accountId = guardianAccount(who, studentId, guardianId);
+        students.requireAccess(who);
+        UUID accountId = transactions.execute(() -> {
+            Registered g = notActive(who, studentId, guardianId);
+            if (!g.status().equals("PENDING")) throw new ApiStatusException(ErrorCode.CONFLICT);
+            return g.accountId();
+        });
         var issued = invites.copyGuardianLink(inviter(who), who.organizationId(), accountId);
         return linkResponse(who, studentId, guardianId, issued, ip);
     }
@@ -349,18 +403,135 @@ public class StudentGuardians {
         });
     }
 
-    private UUID guardianAccount(AccountPrincipal who, UUID studentId, UUID guardianId) {
+    /**
+     * O responsável, o acesso dele e o que quem chama pode mudar. {@code everyStudent}: alcança todos os alunos ligados. {@code trains}: a conta também é de um
+     * aluno da academia ({@code trainsActive}, com acesso ativo).
+     */
+    private record Registered(String name, String cpf, String email, String phone, UUID accountId, String status, int students, boolean everyStudent, boolean trains,
+            boolean trainsActive) {
+        boolean canChangeEmail() {
+            return everyStudent && !status.equals("ACTIVE") && !status.equals("EXPIRED") && !trainsActive;
+        }
+
+        /** Quem também treina continuaria vendo os filhos pela conta: para essa pessoa, o caminho é desligar do aluno. */
+        boolean canRemoveAccess() {
+            return everyStudent && status.equals("ACTIVE") && !trains;
+        }
+    }
+
+    /** RN-RSP-08: os dados para a correção; o CPF só sai aqui. Sem dizer quais são os outros alunos. */
+    public record Data(String name, String cpf, String email, String phone, String access, int otherStudents, boolean canChangeIdentity, boolean canChangeEmail,
+            boolean canRemoveAccess) {}
+
+    /** Dentro da transação: trava o aluno e o responsável, que precisa ser dele (senão 404). */
+    private Registered registered(AccountPrincipal who, UUID studentId, UUID guardianId) {
+        lock(who, studentId);
+        requireLinked(who, studentId, guardianId);
+        UUID org = who.organizationId();
+        jdbc.sql("select id from guardian where organization_id = :org and id = :g for no key update").param("org", org).param("g", guardianId).query(UUID.class).single();
+        boolean admin = who.role() == Role.ADMINISTRATOR;
+        String linked = "from student_guardian sg join student s on s.organization_id = sg.organization_id and s.id = sg.student_id where sg.organization_id = g.organization_id "
+                + "and sg.guardian_id = g.id";
+        String trains = "exists (select 1 from student t where t.organization_id = g.organization_id and t.account_id = g.account_id)";
+        var query = jdbc.sql("select g.name, g.cpf, a.email, g.phone, g.account_id, " + StudentAccess.status("l", "NONE") + ", (select count(*) " + linked + "), "
+                + (admin ? "not exists (select 1 " + linked + " and not " + Students.inUnits(":reach") + ")" : "true") + ", " + trains + ", " + trains
+                + " and exists (select 1 from account_link own where own.organization_id = g.organization_id and own.account_id = g.account_id and own.role = 'STUDENT' "
+                + "and own.status = 'ACTIVE') from guardian g join account a on a.id = g.account_id left join account_link l on l.account_id = g.account_id "
+                + "and l.organization_id = g.organization_id and l.role = 'GUARDIAN' where g.organization_id = :org and g.id = :g").param("org", org).param("g", guardianId);
+        if (admin) query = query.param("reach", who.units());
+        return query.query((rs, n) -> new Registered(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, UUID.class), rs.getString(6),
+                rs.getInt(7), rs.getBoolean(8), rs.getBoolean(9), rs.getBoolean(10))).single();
+    }
+
+    private Registered notActive(AccountPrincipal who, UUID studentId, UUID guardianId) {
+        Registered g = registered(who, studentId, guardianId);
+        if (g.status().equals("ACTIVE")) throw new IdentityException(IdentityException.Code.ALREADY_LINKED, null);
+        return g;
+    }
+
+    public Data data(AccountPrincipal who, UUID studentId, UUID guardianId) {
         students.requireAccess(who);
         return transactions.execute(() -> {
-            lock(who, studentId);
-            requireLinked(who, studentId, guardianId);
-            UUID account = jdbc.sql("select account_id from guardian where organization_id = :org and id = :g").param("org", who.organizationId())
-                    .param("g", guardianId).query(UUID.class).single();
-            String status = jdbc.sql("select status from account_link where account_id = :a and organization_id = :org and role = 'GUARDIAN'")
-                    .param("a", account).param("org", who.organizationId()).query(String.class).optional().orElse("NONE");
-            if (status.equals("ACTIVE")) throw new IdentityException(IdentityException.Code.ALREADY_LINKED, null);
-            return account;
+            Registered g = registered(who, studentId, guardianId);
+            return new Data(g.name(), g.cpf(), g.email(), g.phone(), g.status().equals("NONE") ? "PENDING" : g.status(), g.students() - 1, g.everyStudent(), g.canChangeEmail(),
+                    g.canRemoveAccess());
         });
+    }
+
+    /**
+     * RN-RSP-08: corrige os dados do responsável, para todos os alunos dele. O e-mail é o da conta: trocá-lo aponta o cadastro para outra conta, com convite
+     * novo, e nunca altera a conta de ninguém.
+     */
+    public Students.Detail updateData(AccountPrincipal who, UUID studentId, UUID guardianId, Input body, String ip) {
+        students.requireAccess(who);
+        Clean in = clean(body, false);
+        UUID org = who.organizationId();
+        List<Mail> mails = new ArrayList<>();
+        Students.Detail detail = transactions.execute(() -> {
+            Registered old = registered(who, studentId, guardianId);
+            boolean newCpf = !in.cpf().equals(old.cpf()), newEmail = !in.email().equalsIgnoreCase(old.email());
+            Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
+            // Dado pessoal vai só como "alterado" (RN-LGP-03).
+            if (!in.name().equals(old.name())) after.put("name", "alterado");
+            if (newCpf) after.put("cpf", "alterado");
+            if (newEmail) after.put("email", "alterado");
+            if (!in.phone().equals(old.phone())) after.put("phone", "alterado");
+            if (after.isEmpty()) return students.detail(who, studentId);
+            if ((newCpf || newEmail) && !old.everyStudent()) throw new AccessDeniedException("Guardian has students out of reach");
+            if (newEmail && !old.canChangeEmail()) throw new ApiStatusException(ErrorCode.CONFLICT);
+            UUID account = old.accountId();
+            try {
+                if (newCpf || newEmail) requireFree(org, guardianId, in.cpf(), newEmail ? access.accountOf(in.email()) : Optional.of(account));
+                if (newEmail) {
+                    access.accountOf(in.email()).ifPresent(a -> access.requireInviteQuota(org, a));
+                    boolean closed = access.close(who, account, Role.GUARDIAN, true).isPresent();
+                    if (old.status().equals("PENDING") && !closed) throw new ApiStatusException(ErrorCode.CONFLICT); // aceitou agora: o e-mail passou a ser da pessoa
+                    InviteService.Issued issued = invites.inviteGuardian(inviter(who), org, in.email(), in.name());
+                    if (issued.code() != null) mails.add(new Mail(in.email(), issued.code()));
+                    before.put("accountId", account.toString());
+                    after.put("accountId", issued.accountId().toString());
+                    account = issued.accountId();
+                }
+                save(org, guardianId, in, account, newEmail);
+            } catch (DuplicateKeyException e) {
+                throw new ApiStatusException(ErrorCode.GUARDIAN_CONFLICT);
+            }
+            after.put("guardianId", guardianId.toString());
+            auditEveryStudent(who, guardianId, "student.guardian_updated", before.isEmpty() ? null : before, after, ip);
+            return students.detail(who, studentId);
+        });
+        send(org, mails);
+        return detail;
+    }
+
+    /** CPF ou conta que já são de outro responsável, ou conta de aluno com outro CPF: juntaria duas pessoas. A resposta não diz de quem são. */
+    private void requireFree(UUID org, UUID guardianId, String cpf, Optional<UUID> account) {
+        boolean taken = jdbc.sql("select exists (select 1 from guardian where organization_id = :org and id <> :g and cpf = :cpf)").param("org", org).param("g", guardianId)
+                .param("cpf", cpf).query(Boolean.class).single()
+                || account.filter(a -> ofAnotherStudent(org, a, cpf) || jdbc.sql("select exists (select 1 from guardian where organization_id = :org and id <> :g and account_id = :a)")
+                        .param("org", org).param("g", guardianId).param("a", a).query(Boolean.class).single()).isPresent();
+        if (taken) throw new ApiStatusException(ErrorCode.GUARDIAN_CONFLICT);
+    }
+
+    /** RN-ACE-29: tira o acesso ativo do responsável. O vínculo com os alunos, o papel financeiro e os e-mails de cobrança continuam. */
+    public Students.Detail removeGuardianAccess(AccountPrincipal who, UUID studentId, UUID guardianId, String ip) {
+        students.requireAccess(who);
+        return transactions.execute(() -> {
+            Registered g = registered(who, studentId, guardianId);
+            if (!g.everyStudent()) throw new AccessDeniedException("Guardian has students out of reach");
+            if (!g.canRemoveAccess()) throw new ApiStatusException(ErrorCode.CONFLICT);
+            UUID link = access.close(who, g.accountId(), Role.GUARDIAN, false).orElseThrow(() -> new ApiStatusException(ErrorCode.CONFLICT));
+            auditEveryStudent(who, guardianId, "student.guardian_access_removed", Map.of("accountId", g.accountId().toString(), "linkId", link.toString()),
+                    Map.of("guardianId", guardianId.toString()), ip);
+            return students.detail(who, studentId);
+        });
+    }
+
+    /** O dado é do responsável, então a ficha de cada aluno dele mostra a mudança. */
+    private void auditEveryStudent(AccountPrincipal who, UUID guardianId, String action, Map<String, Object> before, Map<String, Object> after, String ip) {
+        for (UUID student : linkedStudents(who.organizationId(), guardianId)) {
+            audit.record(new AuditEntry(actor(who), action, "student", student.toString(), null, before, after, null, ip));
+        }
     }
 
     private InviteLink linkResponse(AccountPrincipal who, UUID studentId, UUID guardianId, InviteService.Issued issued, String ip) {

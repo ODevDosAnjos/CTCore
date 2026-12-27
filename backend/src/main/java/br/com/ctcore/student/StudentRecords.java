@@ -52,7 +52,8 @@ public class StudentRecords {
     /** Ações de auditoria que alteram o cadastro do aluno (as de e-mail, aviso e rascunho não contam). */
     static final List<String> LAST_CHANGE_ACTIONS = List.of("student.created", "student.updated", "student.photo_updated", "student.photo_removed",
             "student.modality_added", "student.modality_ended", "student.class_changed", "student.plan_changed", "student.modality_transferred",
-            "student.guardian_linked", "student.guardian_unlinked", "student.guardian_financial_changed", "student.enrolled", "student.anonymized");
+            "student.guardian_linked", "student.guardian_unlinked", "student.guardian_financial_changed", "student.guardian_updated",
+            "student.enrolled", "student.anonymized");
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
