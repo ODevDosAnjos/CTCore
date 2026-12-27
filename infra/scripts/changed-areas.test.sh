@@ -9,7 +9,8 @@ mkdir -p backend frontend docs .github docs
 mkdir -p infra/seed; for f in backend/a frontend/a infra/seed/x.sql docs/openapi.yaml docs/x.md .github/w \
   backend/src/main/A.java backend/src/test/A.java backend/src/test/resources/permission-table.csv \
   docs/especificacao/02-contas-e-acesso.md docs/design/README.md docs/especificacao/03-auditoria-e-lgpd.md \
-  docs/operacao/incidente-de-seguranca.md infra/storage/s3.json .dockerignore; do mkdir -p "$(dirname "$f")"; echo 0 > "$f"; done
+  docs/operacao/incidente-de-seguranca.md infra/storage/s3.json .dockerignore \
+  infra/docker-compose.yml infra/scripts/prepare-runtime-db.sh; do mkdir -p "$(dirname "$f")"; echo 0 > "$f"; done
 git add . && git commit -qm base
 
 check() { # nome, arquivo alterado, alvo, esperado
@@ -39,6 +40,9 @@ check "especificação 03"  docs/especificacao/03-auditoria-e-lgpd.md dev "backe
 check "roteiro de incidente" docs/operacao/incidente-de-seguranca.md dev "backend=true frontend=false frontend_tests=false"
 check "armazenamento S3"  infra/storage/s3.json dev "backend=true frontend=false frontend_tests=false"
 check "dockerignore da raiz" .dockerignore dev "backend=true frontend=false frontend_tests=false"
+# Arquivos que sobem o banco da fumaça (#1194)
+check "compose do ambiente" infra/docker-compose.yml dev "backend=true frontend=false frontend_tests=false"
+check "papéis do banco"   infra/scripts/prepare-runtime-db.sh dev "backend=true frontend=false frontend_tests=false"
 
 # Arquivo movido conta na pasta de origem (#1193)
 moved() { # nome, arquivo movido para docs/, esperado

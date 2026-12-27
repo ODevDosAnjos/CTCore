@@ -19,3 +19,13 @@ on conflict do nothing;
 insert into announcement_class (organization_id, announcement_id, class_id)
 select md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-announcement-4')::uuid, md5('ctcore-seed-class-1-' || k)::uuid from generate_series(1, 2) as c(k)
 on conflict do nothing;
+
+-- #1194: o destino CLASSES só nasce do Recesso (RN-AGE-10): o comunicado fica ligado ao feriado da unidade, que vale só para as duas turmas e está com o aviso agendado.
+insert into no_class_day_class (organization_id, no_class_day_id, class_id)
+select md5('ctcore-seed-org-1')::uuid, d.id, md5('ctcore-seed-class-1-' || k)::uuid
+from no_class_day d, generate_series(1, 2) as c(k) where d.id = md5('ctcore-seed-noclass-h' || md5('ctcore-seed-unit-1')::uuid)::uuid
+on conflict do nothing;
+update announcement set no_class_day_id = md5('ctcore-seed-noclass-h' || md5('ctcore-seed-unit-1')::uuid)::uuid
+where id = md5('ctcore-seed-announcement-4')::uuid and no_class_day_id is null;
+update no_class_day d set notice_mode = 'SCHEDULED', notice_at = a.scheduled_for, notice_status = 'Agendado'
+from announcement a where a.id = md5('ctcore-seed-announcement-4')::uuid and a.no_class_day_id = d.id and d.notice_mode = 'NONE';
