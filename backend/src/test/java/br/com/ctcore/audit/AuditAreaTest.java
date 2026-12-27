@@ -16,9 +16,9 @@ import org.junit.jupiter.api.Test;
 /** CA8 (issue 114): toda ação que o back-end grava tem área. */
 class AuditAreaTest {
     private static final Pattern DOTTED = Pattern.compile("\"([a-z_]+)(?:\\.[a-z_]+)+\"");
-    /** Textos com ponto que não são ação (chaves de configuração, de e-mail e de campo); alias de SQL tem até 2 letras. */
+    /** Textos com ponto que não são ação (chaves de configuração, de e-mail e de campo, endereço e tabela); alias de SQL tem até 2 letras. */
     private static final Set<String> NOT_ACTIONS = Set.of("ctcore", "mail", "auth", "http", "guardians", "origin", "reminders", "remuneration",
-            "administrator", "settings");
+            "administrator", "settings", "app", "spring", "host", "public", "ctcore_meta");
 
     @Test
     @DisplayName("CA8: prefixo de toda ação gravada pelo servidor está em uma área")

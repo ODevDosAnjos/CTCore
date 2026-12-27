@@ -18,7 +18,7 @@ async function comeBack(page: Page, email: string) {
   await expect(box.getByLabel("E-mail")).toHaveValue(email);
   await expect(box.getByLabel("Senha")).toBeFocused();
   await box.getByLabel("Senha").fill("segredo123");
-  await box.getByRole("button", { name: "Entrar" }).click();
+  await box.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 
 test("@critical gestão: a lista volta com os filtros do endereço", async ({ page }) => {

@@ -547,7 +547,7 @@ describe("LessonPanelPage", () => {
       ]);
     });
 
-    it("CA11, D4: cancelar pede o texto em Outro, envia os canais e o painel mostra Cancelada, o motivo e o aviso pronto", async () => {
+    it("CA11, D4: cancelar diz que a turma é avisada por e-mail, pede o texto em Outro e o painel mostra Cancelada, o motivo e o aviso pronto", async () => {
       const user = userEvent.setup();
       setup();
       const sent = stateful(
@@ -556,7 +556,8 @@ describe("LessonPanelPage", () => {
       await ready();
       await pick(user, /^Cancelar Aula$/i);
       const dialog = await screen.findByRole("dialog", { name: /^Cancelar Aula$/i });
-      expect(within(dialog).getByRole("checkbox", { name: /^Portal$/i })).toBeDisabled();
+      expect(within(dialog).getByText(/recebem um e-mail avisando do cancelamento/)).toBeInTheDocument();
+      expect(within(dialog).queryByRole("checkbox")).toBeNull();
       await user.click(within(dialog).getByRole("button", { name: /^Cancelar Aula$/i }));
       expect(await within(dialog).findByText("Escolha o motivo.")).toBeInTheDocument();
       await pickReason(user, within(dialog), "OTHER");

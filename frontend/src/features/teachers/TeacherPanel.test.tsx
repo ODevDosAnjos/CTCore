@@ -344,7 +344,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     const dialog = await open(user);
     await loaded(dialog);
     expect(within(dialog).queryByText(/ficam? sem titular/)).toBeNull();
-    expect(within(dialog).getByText(/O acesso dele é desligado agora/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/O acesso dele como professor é desligado agora/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Se ele também é aluno ou responsável, esse acesso continua/)).toBeInTheDocument();
     await pickReason(user, within(dialog), "RESIGNED");
     await user.click(within(dialog).getByRole("button", { name: "Inativar professor" }));
@@ -376,7 +376,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     for (const h of ["Turma", "Papel", "Novo Titular"]) expect(within(again).getByRole("columnheader", { name: h })).toBeInTheDocument();
     expect(within(again).getByText("Jiu-Jitsu Noite (Centro)")).toBeInTheDocument();
     expect(within(again).getByText("sai da turma")).toBeInTheDocument();
-    expect(within(again).getByText(/O acesso dele é desligado agora/)).toBeInTheDocument();
+    expect(within(again).getByText(/O acesso dele como professor é desligado agora/)).toBeInTheDocument();
     // sem motivo o botão não chama a API; com motivo e um novo titular a chamada leva reason e replacements só das turmas escolhidas
     await user.click(within(again).getByRole("button", { name: "Inativar professor" }));
     expect(deactivated).toBe(0);
@@ -416,6 +416,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await pick(user, "Inativar");
     const again = await screen.findByRole("dialog");
     expect(await within(again).findByText(text)).toBeInTheDocument();
+    await pickReason(user, within(again), "RESIGNED");
     if (allowed) expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeEnabled();
     else expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeDisabled();
   });

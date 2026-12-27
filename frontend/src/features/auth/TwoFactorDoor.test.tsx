@@ -97,7 +97,7 @@ describe.each(flows)("RN-ACE-17: segundo passo depois de $from", ({ path, text, 
     await user.type(code, "123456");
     expect(await screen.findByRole("alert")).toHaveTextContent("A verificação venceu");
     expect(screen.getByLabelText("Senha")).toBeInTheDocument();
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/entrar$/);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/entrar$/));
   });
 
   it("CA18: navegador que ainda se acha logado também pede o código", async () => {
@@ -149,6 +149,6 @@ describe("RN-ACE-17: bilhete no estado do roteador", () => {
     await user.type(await screen.findByLabelText("Código"), "123456");
     expect(await screen.findByText(/A verificação venceu/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText("Senha")).toBeInTheDocument());
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/entrar$/);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/entrar$/));
   });
 });

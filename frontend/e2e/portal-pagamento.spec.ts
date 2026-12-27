@@ -146,7 +146,7 @@ test.describe("pagamento pelo portal a 360 px", () => {
     await expect(dialog.getByText("Pagamento Recebido, Sem Baixa")).toBeVisible();
     await expect(dialog).not.toContainText(/Confirmado|lista do Financeiro/);
     await expect(dialog.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
-    await expect(page.getByRole("navigation", { name: "Portal" })).toHaveCount(1);
+    await expect(page.locator('nav[aria-label="Portal"]')).toHaveCount(1); // atrás da janela, fora da árvore de acessibilidade
     expect(await noOverflow(page)).toBe(true);
     expect(await violations(page)).toEqual([]);
   });

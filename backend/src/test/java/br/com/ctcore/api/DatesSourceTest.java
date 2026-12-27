@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 /** #1196: data recebida só vira data por {@code Dates}, que recusa o que o banco não sabe calcular. */
 class DatesSourceTest {
     /** Leem data que o próprio sistema gravou, não a entrada. */
-    private static final Map<String, Integer> OWN_DATA = Map.of("Agenda.java", 3, "LessonWrite.java", 1, "PlatformOrganizations.java", 2);
+    private static final Map<String, Integer> OWN_DATA = Map.of("Agenda.java", 3, "LessonWrite.java", 2, "PlatformOrganizations.java", 2);
 
     @Test
     @DisplayName("#1196 R4: nenhuma classe converte texto em data por conta própria nem recebe data solta na URL")

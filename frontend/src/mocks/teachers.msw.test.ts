@@ -411,11 +411,13 @@ describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
 
   it("tirar unidade com turma ativa dá 409 com turma e unidade; sem turma, sai do acesso", async () => {
     await login("ana@exemplo.com");
-    const inUse = await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [NORTE] });
+    const { unit } = await (await call("POST", "/units", { name: "Unidade Fictícia" })).json(); // a Norte está desativada
+    const inUse = await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [unit.id] });
     expect(inUse.status).toBe(409);
     expect(await inUse.json()).toMatchObject({ code: "TEACHER_UNIT_IN_USE", fields: [{ field: "class", message: "Jiu-Jitsu Adulto · Unidade Centro" }, { field: "class", message: "Judô Infantil · Unidade Centro" }] });
     expect(openapi.components.schemas.Error.properties.code.enum).toContain("TEACHER_UNIT_IN_USE");
-    await call("POST", `/teachers/${JOAO}/access`, { unitIds: [NORTE] });
+    await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [CENTRO, unit.id] });
+    await call("POST", `/teachers/${JOAO}/access`, { unitIds: [unit.id] });
     expect((await (await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [CENTRO] })).json()).access).toBe("ENDED");
   });
 
@@ -436,7 +438,7 @@ describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
     expect((await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [CENTRO], email: "outro@alfa.test" })).status).toBe(403);
     await login("ana@exemplo.com");
     await call("POST", `/teachers/${JOAO}/access`, {});
-    const changed = await (await call("PUT", `/teachers/${JOAO}`, { ...joao, email: "outro@alfa.test" })).json();
+    const changed = await (await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [CENTRO], email: "outro@alfa.test" })).json();
     expect(changed).toMatchObject({ access: "NONE", canChangeIdentity: true });
   });
 

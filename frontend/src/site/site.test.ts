@@ -111,7 +111,9 @@ describe("site: regras (RNF-03, RN-SIT)", () => {
     expect(readFileSync(join(raiz, "index.html"), "utf8")).toContain('<meta name="robots" content="noindex"');
     const nginx = readFileSync(join(raiz, "nginx.conf"), "utf8");
     expect(nginx.match(/add_header X-Robots-Tag "noindex" always;/g)!.length).toBeGreaterThanOrEqual(3); // server e os dois location com outros cabeçalhos
+    vi.stubEnv("CTCORE_API_URL", "https://api.exemplo.example"); // #1195: sem ela a publicação falha
     const { config } = await import("../../vercel");
+    vi.unstubAllEnvs();
     expect(config.headers).toEqual([
       { source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
     ]);

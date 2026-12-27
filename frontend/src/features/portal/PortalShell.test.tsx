@@ -188,6 +188,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
 
   it.each(["/portal/agenda", "/portal/avisos"])("issue 1200 CA5: a gestão em %s vê que a área não é do perfil dela, sem erro do servidor", async (path) => {
     let calls = 0;
+    server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })));
     setup(path, { role: "COORDINATOR", shell: () => (calls += 1, HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })) });
     expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
     expect(calls).toBe(0);

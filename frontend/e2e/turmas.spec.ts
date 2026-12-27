@@ -196,7 +196,8 @@ test("@critical Coordenador resolve uma turma sem professor ativo a partir do In
   await expect(pendencia).toHaveCount(0);
 
   await open(page, "/professores/00000000-0000-0000-0000-000000000501");
-  await page.getByRole("button", { name: /^Ações de / }).click();
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Ações de Ana Souza" }).click();
   await page.getByRole("menuitem", { name: "Inativar" }).click();
   const dialog = page.getByRole("dialog", { name: "Inativar Ana Souza" });
   await dialog.getByLabel("Motivo *").selectOption("RESIGNED");

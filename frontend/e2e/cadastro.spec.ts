@@ -21,5 +21,5 @@ test("@critical cadastro: preenche, confere o cupom e envia", async ({ page }) =
 
   await page.getByRole("button", { name: "Enviar Cadastro" }).click();
   await expect(page.getByRole("heading", { name: "Confirme Seu E-mail" })).toBeVisible();
-  await expect(page).toHaveURL(/\/cadastro$/);
+  await expect(page).toHaveURL(/\/cadastro\/email\/[0-9a-f-]+$/);
 });

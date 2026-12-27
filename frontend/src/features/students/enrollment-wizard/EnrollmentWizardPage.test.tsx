@@ -537,9 +537,9 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
   });
 
   it.each([
-    ["planId", "plano recusado pelo servidor"],
-    ["origin.proofKey", "comprovante recusado pelo servidor"],
-  ])("CA22: recusa em %s volta a Modalidades com a mensagem, mesmo com os cartões fechados", async (field, message) => {
+    ["planId", "plano recusado pelo servidor", "Plano recusado pelo servidor."],
+    ["origin.proofKey", "comprovante recusado pelo servidor", "Comprovante recusado pelo servidor."],
+  ])("CA22: recusa em %s volta a Modalidades com a mensagem, mesmo com os cartões fechados", async (field, message, shown) => {
     const user = userEvent.setup();
     await toSummary(user);
     await screen.findByRole("heading", { name: /^Termo de Matrícula$/i });
@@ -549,7 +549,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       ),
     );
     await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
-    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(await screen.findByText(shown)).toBeInTheDocument();
     expect(screen.getByText(/Etapa 2 de 4/)).toBeInTheDocument();
   });
 

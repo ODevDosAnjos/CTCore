@@ -72,7 +72,7 @@ describe("api", () => {
       http.get("/api/v1/e", () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "a", message: "m" }] }, { status: 400 })),
       http.get("/api/v1/h", () => new HttpResponse("<html>", { status: 502 })),
     );
-    await expect(api("/e")).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR", fields: [{ field: "a", message: "m" }] });
+    await expect(api("/e")).rejects.toMatchObject({ status: 400, code: "VALIDATION_ERROR", fields: [{ field: "a", message: "M." }] });
     await expect(api("/h")).rejects.toMatchObject({ status: 502, code: "SERVER_DOWN" });
   });
 

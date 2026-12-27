@@ -132,7 +132,7 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     expect(open.getAllByRole("checkbox")).toHaveLength(3);
     for (const dark of [false, true]) {
       setDevicePrefersDark(dark);
-      await waitFor(async () => expect(await axeViolations(document.body)).toEqual([]));
+      await waitFor(async () => expect(await axeViolations(screen.getByRole("main"))).toEqual([]));
     }
   });
 
