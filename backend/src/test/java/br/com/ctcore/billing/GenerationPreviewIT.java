@@ -217,4 +217,37 @@ class GenerationPreviewIT extends OrganizationBase {
         assertThat(preview.count()).isEqualTo(1);
         assertThat(preview.totalCents()).isEqualTo(15000);
     }
+
+    @Test
+    @DisplayName("#1186 CA1, CA2: o benefício é o do dia 1º: o que vence em 31/03 não entra na prévia de abril (nem a bolsa de 100%), o que vence em 01/04 entra; a tarefa gera igual")
+    void benefitOfTheGenerationDay() {
+        var t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID ending = row(t, 10, 20000), lasting = row(t, 10, 20000), full = row(t, 10, 20000);
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(ending), ending, "PERCENT", 50, "2027-03-31", "ACTIVE");
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(lasting), lasting, "PERCENT", 50, "2027-04-01", "ACTIVE");
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(full), full, "PERCENT", 100, "2027-03-31", "ACTIVE");
+
+        var preview = preview(admin, t.unitId());
+
+        assertThat(preview.skipped()).isEmpty();
+        var previewed = preview.days().get(0).lines().stream().map(l -> l.modalityRowId() + ":" + l.discountCents() + ":" + l.amountCents()).toList();
+        assertThat(previewed).containsExactlyInAnyOrder(ending + ":0:20000", lasting + ":10000:10000", full + ":0:20000");
+        transactions.provision(t.orgId(), () -> generation("2027-04-01T05:00:00Z").runUnit(t.orgId(), t.unitId()));
+        assertThat(generated()).containsExactlyInAnyOrderElementsOf(previewed);
+    }
+
+    @Test
+    @DisplayName("#1186 CA3: a tarefa atrasada para 05/04 usa o benefício válido em 05/04, não o do dia 1º")
+    void lateRunUsesItsOwnDay() {
+        var t = tenant();
+        UUID ended = row(t, 10, 20000);
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(ended), ended, "PERCENT", 50, "2027-04-03", "ACTIVE");
+        transactions.provision(t.orgId(), () -> generation("2027-04-05T05:00:00Z").runUnit(t.orgId(), t.unitId()));
+        assertThat(generated()).containsExactly(ended + ":0:20000");
+    }
+
+    private List<String> generated() {
+        return adminJdbc().queryForList("select enrollment_modality_id || ':' || benefit_cents || ':' || amount_cents from charge where reference_month = date '2027-04-01'", String.class);
+    }
 }

@@ -119,12 +119,15 @@ public class Charges {
         return "exists (select 1 from unit_payment_account upa where upa.unit_id = " + settings + ".unit_id and upa.state in ('CONNECTED', 'NOT_USED'))";
     }
 
+    /** RN-INA-01, 02: tipos que contam para o bloqueio, presos a uma modalidade; a parcela de avulsa ou de taxa não tem modalidade e não conta. Alias {@code c}. */
+    static final String BLOCKING_TYPE = "(c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and c.enrollment_modality_id is not null)";
+
     /**
-     * RN-INA-01, 02: a cobrança conta para o bloqueio (mensalidade, parcela ou diferença de reajuste em atraso, com meio de pagamento na unidade). Aliases
+     * RN-INA-01, 02: a cobrança conta para o bloqueio (tipo de {@link #BLOCKING_TYPE} em atraso, com meio de pagamento na unidade). Aliases
      * {@code c}, {@code u} e {@code us} (unit_settings).
      */
     public static String blocking() {
-        return "(" + overdue("c", "u") + " and c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and " + canBlock("us") + ")";
+        return "(" + overdue("c", "u") + " and " + BLOCKING_TYPE + " and " + canBlock("us") + ")";
     }
 
     /**

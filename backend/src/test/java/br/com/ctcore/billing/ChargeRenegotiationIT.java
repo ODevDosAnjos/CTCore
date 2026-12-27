@@ -195,4 +195,32 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         assertThat(count("select count(*) from charge where origin_charge_id = ?", id)).isEqualTo(3);
         assertThat(audits(t, "charge.renegotiated")).isEqualTo(1);
     }
+
+    @Test
+    @DisplayName("#1186 CA6, CA7: modalidades diferentes, ou mensalidade com avulsa mais antiga, dão 400 e nada muda; mesma modalidade, ou avulsa com taxa, podem ir juntas")
+    void oneModalityAtATime() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID s = student(t);
+        String first = today().plusDays(7).toString();
+        UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 10, 10000);
+        UUID otherRow = br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, t.unitId(), "ACTIVE", 1, null).row();
+        UUID monthly = open(t, s, 10000), second = open(t, s, 5000), other = open(t, s, 8000);
+        for (UUID id : new UUID[] {monthly, second}) adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where id = ?", row, id);
+        adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where id = ?", otherRow, other);
+        UUID oneOff = charge(t, t.unitId(), s, today().minusDays(30), 100, "OPEN"), fee = open(t, s, 900);
+        adminJdbc().update("update charge set type = 'ENROLLMENT_FEE' where id = ?", fee);
+
+        bad(renegotiation(ids(monthly, other), null, first, 2, "DUE_DATE_CHANGE"), admin, "chargeIds");
+        bad(renegotiation(ids(monthly, oneOff), null, first, 1, "DUE_DATE_CHANGE"), admin, "chargeIds");
+        bad(renegotiation(ids(fee, monthly), null, first, 1, "DUE_DATE_CHANGE"), admin, "chargeIds");
+        for (UUID id : new UUID[] {monthly, second, other, oneOff, fee}) assertThat(status(id)).isEqualTo("OPEN");
+        assertThat(count("select count(*) from charge where type = 'INSTALLMENT'")).isZero();
+        assertThat(audits(t, "charge.renegotiated")).isZero();
+
+        assertThat(renegotiate(renegotiation(ids(monthly, second), null, first, 2, "DUE_DATE_CHANGE"), admin, 201)).hasSize(2);
+        assertThat(count("select count(*) from charge where type = 'INSTALLMENT' and enrollment_modality_id = ?", row)).isEqualTo(2);
+        assertThat(renegotiate(renegotiation(ids(oneOff, fee), null, first, 1, "DUE_DATE_CHANGE"), admin, 201)).hasSize(1);
+        assertThat(count("select count(*) from charge where type = 'INSTALLMENT' and enrollment_modality_id is null")).isEqualTo(1);
+    }
 }

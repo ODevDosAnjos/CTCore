@@ -1,12 +1,15 @@
 package br.com.ctcore.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import br.com.ctcore.identity.Role;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.zaxxer.hikari.HikariDataSource;
+import java.sql.Connection;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -15,15 +18,21 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 
 /** RF-COB-06, RF-COB-02 (#79): lembrete manual por e-mail e histórico no painel. */
 @Import(ChargePanelIT.FixedClock.class)
 class ChargeReminderSendIT extends ChargeActionsBase {
+    @Autowired HikariDataSource pool;
+
     @Override
     protected LocalDate today() {
         return LocalDate.ofInstant(ChargePanelIT.NOW, ZoneId.of("America/Sao_Paulo"));
@@ -157,5 +166,41 @@ class ChargeReminderSendIT extends ChargeActionsBase {
         assertThat(d.get("reminders").get(1).get("kind").asText()).isEqualTo("SCHEDULED");
         assertThat(d.get("reminders").get(1).get("sentBy").isNull()).isTrue();
         assertThat(d.get("actions").has("sendReminder")).isFalse();
+    }
+
+    @Test
+    @DisplayName("#1186 CA8: seis pedidos ao mesmo tempo da mesma cobrança: um SENT e cinco RECENT, um e-mail, uma linha e uma auditoria")
+    void simultaneous() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID c = charge(t, student(t, "man-juntos"), -2, "OPEN");
+        pool.getHikariConfigMXBean().setMaximumPoolSize(6); // nos testes o pool é de uma conexão, e um pedido esperaria o outro fora do banco
+        try (var flows = Executors.newFixedThreadPool(6); Connection other = adminJdbc().getDataSource().getConnection()) {
+            other.setAutoCommit(false);
+            try (var st = other.prepareStatement("select 1 from charge where id = ? for update")) {
+                st.setObject(1, c);
+                st.execute();
+            }
+            List<Future<String>> running = new ArrayList<>();
+            try {
+                for (int i = 1; i <= 6; i++) { // um de cada vez, para o pool criar uma conexão por pedido
+                    int waiting = i;
+                    running.add(flows.submit(() -> ok(send(HttpMethod.POST, "/charges/reminders", body(c), admin), 200).get("results").get(0).get("result").asText()));
+                    await("pedido " + i + " parado na trava").atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(20))
+                            .until(() -> count("select count(*) from pg_stat_activity where usename = 'ctcore_app' and wait_event_type = 'Lock'") == waiting);
+                }
+            } finally {
+                other.rollback();
+            }
+            List<String> results = new ArrayList<>();
+            for (Future<String> f : running) results.add(f.get(30, TimeUnit.SECONDS));
+            assertThat(results).containsExactlyInAnyOrder("SENT", "RECENT", "RECENT", "RECENT", "RECENT", "RECENT");
+        } finally {
+            pool.getHikariConfigMXBean().setMaximumPoolSize(1);
+            pool.getHikariPoolMXBean().softEvictConnections();
+        }
+        assertThat(templates("man-juntos%")).hasSize(1);
+        assertThat(count("select count(*) from charge_reminder where charge_id = ?", c)).isEqualTo(1);
+        assertThat(audits(t, "charge.reminder_sent")).isEqualTo(1);
     }
 }
