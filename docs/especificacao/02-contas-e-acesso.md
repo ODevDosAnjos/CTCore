@@ -22,7 +22,7 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 - **RN-ACE-02.** A mesma conta pode ter vários vínculos, na mesma organização ou em outras. Exemplo: professor em uma unidade e aluno em outra organização. Não existe segunda conta para segundo papel.
 - **RN-ACE-03.** Quem tem um vínculo só vai direto para a sua área depois do login. Quem tem mais de um escolhe organização e área num modal logo após o login, e pode reabri-lo pelo menu sem novo login.
 - **RN-ACE-04.** Não existe cadastro aberto para gestão nem portal. Toda conta nasce de um convite, do autocadastro aprovado (`20`) ou do cadastro da organização (`18`).
-- **RN-ACE-05.** Convites em cascata: o Coordenador convida Administradores; o Administrador convida Professores da própria unidade; o convite do portal sai ao concluir a matrícula (ver `09`).
+- **RN-ACE-05.** Convites em cascata: o Coordenador convida Administradores; o Administrador convida Professores da própria unidade; o convite do portal sai ao concluir a matrícula, para o aluno adulto, e na hora do vínculo, para o responsável (`09` e RN-RSP-06).
 - **RN-ACE-06.** Aluno menor de idade não tem conta. O acesso é do responsável. Aos 18 anos, o sistema avisa o Administrador e o responsável, e a academia decide se convida o aluno.
 - **RN-ACE-07.** Se o e-mail convidado já tem conta, o convite cria só o novo vínculo, e a pessoa aceita com a senha que já tem. Com as duas etapas ligadas (RN-ACE-17), a senha certa aceita o convite e o vínculo passa a valer, mas a entrada só acontece depois do código; quem não informa o código continua com o vínculo e entra depois pelo login. Se outra conta está aberta no navegador, a tela do convite avisa, antes do botão, que ao aceitar ele passa para a conta convidada. (Issue 1200.)
 - **RN-ACE-27.** Em Pessoas › Professores, cada professor tem, por unidade, a chave "Também faz gestão nesta unidade". Só o Coordenador vê e muda; o Administrador vê o estado em leitura. Antes de ligar, a janela de confirmação diz "+R$ 50/mês por unidade, a partir da próxima fatura" (RN-ASS-21), que o professor terá de ativar a verificação em duas etapas (RN-ACE-24) e que desligar no meio do ciclo não devolve valor (RN-ASS-23). Ligar cria o vínculo de Administrador daquela unidade para a mesma conta (convite, se a conta ainda não aceitou); desligar desativa esse vínculo e mantém o de Professor. O vínculo aparece também em Pessoas › Administradores, com o custo (RF-ACE-06), e a pessoa troca entre Professor e Administrador pelo menu do avatar (RF-ACE-10). Ligar e desligar vão para a auditoria. (Decisão do dono de 28/11/2026.)
@@ -95,7 +95,7 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Turmas: ver lista e painel, criar, editar e desativar | ● | U | — |
 | Agenda: ver | ● | U | T |
 | Agenda: editar e cancelar aula | ● | U | T* |
-| Eventos da agenda (criar, editar e cancelar, inclusive Recesso) | ● (Recesso em várias unidades de uma vez) | U | — |
+| Eventos da agenda (criar, editar e cancelar, inclusive Recesso; no tipo Aula, o Professor segue a RN-AGE-07) | ● (Recesso em várias unidades de uma vez) | U | — |
 | Graduação: registrar | ● | U | — (consulta T) |
 | Comunicados (enviar) | ● (todas as unidades) | U | — |
 | Aulas experimentais | ● | U | T* (ver) |
@@ -119,7 +119,7 @@ Professor na moldura do portal: o vínculo de Professor entra pela moldura do po
 
 Permissões do Professor por unidade, ligadas ou desligadas pelo Administrador da unidade: **editar e cancelar aulas**, **ver contatos** e **ver aulas experimentais** (as três ligadas por padrão) e **ver ficha do aluno** (desligada por padrão). A permissão de enviar comunicado saiu em 09/12/2026 (decisão 51). Ligada, o Professor abre a ficha dos alunos das suas turmas; desligada, não abre a ficha, mas continua vendo os alunos da turma ou da aula como lista simples, e isso não depende de chave. Contatos e emergência continuam sendo a chave própria "ver contatos", também na ficha.
 
-O Professor nunca vê valores em reais, plano, benefício, CPF, endereço nem situação financeira, nem na ficha. Na lista simples vê o nome e se o aluno está ativo ou bloqueado na modalidade (nas telas do Início, também foto e faixa, RF-INI-03). A lista simples só passa a existir com a matrícula (Sprint 07), dentro da turma e da aula. Ele não tem lista nem painel de turma (ver `06`): vê os alunos pela agenda, pela aula e pelo Início.
+O Professor nunca vê valores em reais, plano, benefício, CPF, endereço nem situação financeira, nem na ficha. Na lista simples vê o nome e se o aluno está ativo ou bloqueado na modalidade (nas telas do Início, também foto e faixa, RF-INI-03). A lista simples aparece dentro da turma e da aula. Ele não tem lista nem painel de turma (ver `06`): vê os alunos pela agenda, pela aula e pelo Início.
 
 ## Pronto quando
 
