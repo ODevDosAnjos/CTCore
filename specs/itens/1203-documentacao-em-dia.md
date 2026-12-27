@@ -223,7 +223,10 @@ Todas são decisões do agente e vão ao corpo do PR. A que muda comportamento �
 
 | Critério | Prova |
 | --- | --- |
-| CA1 a CA4 | esperam a #1201 (READMEs e AGENTS.md) |
+| CA1 | a busca por "painel de registro é rota-filha" não acha nada no AGENTS.md; `git diff` dele com cinco linhas, só as aprovadas |
+| CA2 | os três textos citam os seis pacotes, iguais aos de `backend/pom.xml` |
+| CA3 | a busca do critério não acha nada no `backend/README.md`; `PayableIsolationIT`, `PermissionRouteIT` e `Permissions.require` existem |
+| CA4 | as duas ocorrências de `--update-snapshots` no `frontend/README.md` trazem `-g "<caso>"`; a segunda traz também a exceção da moldura |
 | CA5, CA6 | cada troca feita por texto exato e única no arquivo; as promessas citam #1238, #1239 ou dizem "ainda não feito" |
 | CA7 | `EnrollmentIT.lookup` e `EnrollmentIT.returns`, `StudentRegistrationIT.lookup`: conjunto exato de campos para aluno sem matrícula, ativo de outra unidade e ex-aluno. Escritos, não executados; rodam no PR final |
 | CA8, CA9 | `StepStudent.test.tsx`, `EnrollmentWizardPage.test.tsx`, `enrollment.msw.test.ts`, `students.msw.test.ts`, `e2e/matricula.spec.ts`. Não executados; rodam no PR final |
@@ -235,8 +238,17 @@ Antes de cada commit: `lint` e `typecheck` (e `test-compile` quando há Java), p
 
 **A gerar no PR final:** nenhuma referência visual prevista.
 
+### Linhas 1 a 28, depois da #1201
+
+- **Já resolvida pela #1201, sem edição:** linha 8 ("Aulas na Agenda" manda reiniciar o back-end depois do seed). As outras 27 foram aplicadas.
+- **Linhas 20 e 21**, escritas depois de ler `IntegrationProperties`, `IntegrationConfig`, as versões simulada e real do CEP, `PaymentGateway`, `PaymentStatus` e `SimulatedPaymentGateway`.
+- **RNF-40:** o texto da #1201 ficou inteiro depois da mesclagem.
+
 ### Desvios do plano
 
+- **Linha 15:** o exemplo de uso da base opcional é o `PermissionRouteIT`, que confere a permissão de verdade; o comentário de `RouteIsolationModelIT` mudou junto (só comentário).
+- **Linha 16:** o texto cita também o primeiro Dono (`FirstOwnerBootstrap`), que cria conta e não estava no plano.
+- **Linha 21:** a linha do `PaymentGateway` na tabela de portas também mudou: o que é idempotente é o link, não a cobrança.
 - **Regra do dono que o código não cumpre não muda.** Além da RN-ALU-09, mudaram por isso: linha 42 (as notas de versão continuam na definição de pronto, com nota de onde são publicadas), linha 49 (o limite de 60 para o nome da unidade fica) e linha 68 (a tabela fica, com o que falta marcado). A troca da RNF-36 e de `plano-de-sprints.md:80` não foi feita: a regra é cumprida como está.
 - **D5:** o texto diz que nada registra a abertura hoje e qual é o único uso previsto; a frase do dono, "não se rastreia", ficou inteira.
 - **Linha 38:** a gaveta da cobrança também abre de dentro da ficha do aluno, como estado interno; o guia de design cita os dois casos.

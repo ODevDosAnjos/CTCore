@@ -20,8 +20,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Molde de teste de isolamento e permissao (RNF-05, RNF-31). Para copiar para uma rota nova,
- * veja "Teste-modelo de isolamento" em backend/README.md: estenda esta classe, importe o controller
+ * Base opcional de teste de isolamento e permissao (RNF-05, RNF-31); veja "Teste-modelo de
+ * isolamento" em backend/README.md. Para usar: estenda esta classe, importe o controller
  * da rota com @Import e implemente apenas os pontos de extensao abaixo.
  */
 @AutoConfigureMockMvc
