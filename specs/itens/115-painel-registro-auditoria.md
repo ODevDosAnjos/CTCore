@@ -328,6 +328,8 @@ Comandos: `lint`, `typecheck`, `build` com saída 0; `test:estrutura` 1057 de 10
 
 CI pegou o que o local não pegou: a fumaça (#1194, nova na base) exige a origem do `:id` de cada rota, e `/audit/{id}` e `auditRecord` não estavam cadastrados. Corrigido em `contrato.fumaca.ts` e `telas.fumaca.ts`; `npm run fumaca` local, 13 de 13.
 
+Correção de teste instável no mesmo PR (#1247, bloqueava a `dev`): `fumaca/vigia.ts` esperava para sempre o corpo de uma resposta interrompida pela troca de página. `npm run fumaca` local, 13 de 13.
+
 ## Entrega
 
 O que muda: painel de registro da auditoria (RF-AUD-02). Na aba Auditoria, abrir um registro mostra, campo a campo, o valor antes e depois, o motivo e um atalho para o item alterado. O servidor troca identificadores por nomes (`AuditLog.named`); o front dá rótulo e formato aos campos (`auditFields.ts`, `AuditRecordPage.tsx`). Registro anonimizado não mostra valores nem motivo (D4).
