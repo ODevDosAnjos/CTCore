@@ -59,6 +59,11 @@ public enum EmailTemplate {
     MODALITY_BLOCKED("mail.modality-blocked", false, false, Kind.ALWAYS),
     MODALITY_REACTIVATED("mail.modality-reactivated", false, false, Kind.ALWAYS),
     MODALITY_ENDED("mail.modality-ended", false, false, Kind.ALWAYS),
+    /** RN-COM-11 (issue 1183): avisos de aula e do termo nunca aceito; assunto e texto vêm prontos (chaves {@code mail.lesson-canceled.*} etc.), pela fila. */
+    LESSON_CANCELED("mail.lesson-canceled", false, false, Kind.ALWAYS),
+    CLASS_CHANGED("mail.class-changed", false, false, Kind.ALWAYS),
+    CLASS_CLOSED("mail.class-closed", false, false, Kind.ALWAYS),
+    TERM_PENDING("mail.term-pending", false, false, Kind.ALWAYS),
     /** RF-AJU-06 (issue 797): sugestão da gestão para a plataforma (organização, conta, área, texto). */
     SUGGESTION("mail.suggestion", false, false, Kind.ALWAYS);
 
