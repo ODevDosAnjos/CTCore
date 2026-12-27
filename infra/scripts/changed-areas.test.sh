@@ -8,7 +8,8 @@ git init -q . && git config user.email t@t && git config user.name t
 mkdir -p backend frontend docs .github docs
 mkdir -p infra/seed; for f in backend/a frontend/a infra/seed/x.sql docs/openapi.yaml docs/x.md .github/w \
   backend/src/main/A.java backend/src/test/A.java backend/src/test/resources/permission-table.csv \
-  docs/especificacao/02-contas-e-acesso.md docs/design/README.md; do mkdir -p "$(dirname "$f")"; echo 0 > "$f"; done
+  docs/especificacao/02-contas-e-acesso.md docs/design/README.md docs/especificacao/03-auditoria-e-lgpd.md \
+  docs/operacao/incidente-de-seguranca.md infra/storage/s3.json .dockerignore; do mkdir -p "$(dirname "$f")"; echo 0 > "$f"; done
 git add . && git commit -qm base
 
 check() { # nome, arquivo alterado, alvo, esperado
@@ -32,6 +33,23 @@ check "outro teste do back-end" backend/src/test/A.java dev "backend=true fronte
 check "tabela de permissões" backend/src/test/resources/permission-table.csv dev "backend=true frontend=false frontend_tests=true"
 check "especificação 02"  docs/especificacao/02-contas-e-acesso.md dev "backend=false frontend=false frontend_tests=true"
 check "README do design"  docs/design/README.md dev "backend=false frontend=false frontend_tests=true"
+
+# Arquivos de fora de backend/ lidos por testes do back-end ou pela imagem dele (#1193)
+check "especificação 03"  docs/especificacao/03-auditoria-e-lgpd.md dev "backend=true frontend=false frontend_tests=false"
+check "roteiro de incidente" docs/operacao/incidente-de-seguranca.md dev "backend=true frontend=false frontend_tests=false"
+check "armazenamento S3"  infra/storage/s3.json dev "backend=true frontend=false frontend_tests=false"
+check "dockerignore da raiz" .dockerignore dev "backend=true frontend=false frontend_tests=false"
+
+# Arquivo movido conta na pasta de origem (#1193)
+moved() { # nome, arquivo movido para docs/, esperado
+  git mv "$2" docs/movido && git commit -qm m
+  got="$(bash "$script" HEAD~1 HEAD dev | tr '\n' ' ')"
+  git reset -q --hard HEAD~1
+  [ "$got" = "$3 " ] || { echo "FALHOU $1: obtido '$got', esperado '$3'"; exit 1; }
+  echo "ok  $1"
+}
+moved "frontend movido para fora" frontend/a "backend=false frontend=true frontend_tests=true"
+moved "backend movido para fora"  backend/a  "backend=true frontend=false frontend_tests=false"
 
 # Lista maior que o buffer do pipe (64 KiB): os acertos vêm primeiro e o resto não pode apagá-los.
 mkdir zz; for i in {1..1000}; do printf -v n '%0150d' "$i"; : > "zz/$n"; done

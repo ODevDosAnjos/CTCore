@@ -1,5 +1,7 @@
 # Imagem do front-end (#11): só o `dist` servido por nginx, sem código-fonte nem node_modules.
-FROM public.ecr.aws/docker/library/node:24-alpine AS build
+# Registro das imagens base; image-build.sh troca por um espelho quando ele recusa (#1193).
+ARG BASE_REGISTRY=public.ecr.aws/docker/library
+FROM ${BASE_REGISTRY}/node:24-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
