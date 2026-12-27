@@ -10,6 +10,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.communication.ClassNotices;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -69,9 +70,12 @@ public class TrainingClassWrite {
     private final LessonGenerator lessons;
     private final Clock clock;
     private final FutureLessons future;
+    private final ClassNotices notices;
 
     public TrainingClassWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, TrainingClasses classes,
-            ClassScheduleChange scheduleChange, AuditService audit, LessonGenerator lessons, Clock clock, FutureLessons future) {
+            ClassScheduleChange scheduleChange, AuditService audit, LessonGenerator lessons, Clock clock, FutureLessons future,
+            ClassNotices notices) {
+        this.notices = notices;
         this.future = future;
         this.lessons = lessons;
         this.clock = clock;
@@ -185,13 +189,14 @@ public class TrainingClassWrite {
             boolean newHead = !before.head().id().equals(c.headId());
             int toNewHead = newHead ? future.headChanged(who.organizationId(), id, c.headId()) : 0; // antes de refazer o horário
             boolean changed = !before.schedule().equals(c.schedule());
-            boolean notify = changed && !Boolean.FALSE.equals(c.notifyClass());
+            boolean notify = (changed || newHead) && !Boolean.FALSE.equals(c.notifyClass());
             if (changed) scheduleChange.changed(id, before.schedule(), c.schedule(), actor(who), ip);
+            if (notify) notices.classChanged(who.organizationId(), id, changed, toNewHead > 0); // RN-AGE-02: depois das aulas refeitas, um e-mail só
             Set<UUID> oldAssistants = new LinkedHashSet<>(before.assistants().stream().map(TrainingClasses.Ref::id).toList());
             Map<String, Object> old = snapshot(before.name(), before.variation(), before.modality().id(), before.ageRange() == null ? null : before.ageRange().id(),
                     before.schedule(), before.capacity(), before.head().id(), oldAssistants);
             Map<String, Object> next = snapshot(name, c.variation(), c.modalityId(), c.ageRangeId(), c.schedule(), c.capacity(), c.headId(), c.assistants());
-            if (changed) next.put("notifyClass", notify);
+            if (changed || newHead) next.put("notifyClass", notify);
             if (newHead) next.put("lessonsToNewHead", toNewHead);
             audit.record(new AuditEntry(actor(who), "class.updated", "training_class", id.toString(), unit, old, next, null, ip));
             return classes.get(who, id).withScheduleChanged(changed);
@@ -215,6 +220,7 @@ public class TrainingClassWrite {
         jdbc.sql("delete from training_class_assistant where organization_id = :org and class_id = :id and teacher_id = :t")
                 .param("org", who.organizationId()).param("id", classId).param("t", newHeadId).update();
         int toNewHead = future.headChanged(who.organizationId(), classId, newHeadId);
+        notices.classChanged(who.organizationId(), classId, false, toNewHead > 0);
         audit.record(new AuditEntry(actor(who), "class.updated", "training_class", classId.toString(), row.unit(),
                 Map.of("headTeacherId", row.head().toString()), Map.of("headTeacherId", newHeadId.toString(), "lessonsToNewHead", toNewHead), null, ip));
     }

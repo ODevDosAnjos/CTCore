@@ -2714,7 +2714,7 @@
       "deactivateDialog": {
         "title": "Desativar Turma",
         "subtitle": "{{name}} · {{unit}}",
-        "explain": "A turma sai da matrícula e da agenda e fica só no histórico. Não dá para reativar.",
+        "explain": "A turma sai da matrícula e da agenda e fica só no histórico. Os alunos que ainda têm aula nela recebem um e-mail. Não dá para reativar.",
         "blockedHead": "Ainda há alunos com esta turma como principal",
         "more_one": "e mais {{count}} aluno",
         "more_other": "e mais {{count}} alunos",
