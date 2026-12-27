@@ -24,6 +24,8 @@ export interface TrainingClass {
   capacity: number | null;
   overCapacity: boolean;
   status: "ACTIVE" | "INACTIVE";
+  // RN-PRO-05: turma ativa com o titular inativo; `head` continua com o nome dele.
+  withoutActiveHead: boolean;
 }
 
 // Query da tela (RNF-27) -> GET /classes. A ordem "name" ou "-name" vira sort=name,asc|desc; erro sobe com o status (403 vira "sem permissão").

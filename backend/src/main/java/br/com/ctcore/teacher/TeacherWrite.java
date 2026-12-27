@@ -44,6 +44,8 @@ import org.springframework.stereotype.Service;
 public class TeacherWrite {
     private static final Logger LOG = LoggerFactory.getLogger(TeacherWrite.class);
 
+    private static final String NO_UNIT = "escolha ao menos uma unidade";
+
     public record ModalityInput(UUID modalityId, UUID levelId, Integer degree) {}
 
     public record Input(String name, String email, String phone, String bio, Boolean directoryConsent, Boolean consentDeclaredByManagement,
@@ -106,7 +108,7 @@ public class TeacherWrite {
         boolean declared = Boolean.TRUE.equals(in.consentDeclaredByManagement());
         if (consent && !declared) throw new ApiValidationException("consentDeclaredByManagement", "declare que o professor autorizou");
         Set<UUID> units = new LinkedHashSet<>(in.unitIds() == null ? List.of() : in.unitIds());
-        if (units.isEmpty() || units.contains(null)) throw new ApiValidationException("unitIds", "escolha ao menos uma unidade");
+        if (units.contains(null)) throw new ApiValidationException("unitIds", NO_UNIT);
         List<ModalityInput> modalities = in.modalities() == null ? List.of() : in.modalities();
         Set<UUID> seen = new HashSet<>();
         for (ModalityInput m : modalities) {
@@ -144,6 +146,7 @@ public class TeacherWrite {
         teachers.requireAccess(who);
         Clean c = clean(input);
         requirePayAccess(who, input);
+        if (c.unitIds().isEmpty()) throw new ApiValidationException("unitIds", NO_UNIT);
         return transactions.execute(() -> {
             lock(who);
             checkUnits(who, c.unitIds());
@@ -169,6 +172,7 @@ public class TeacherWrite {
         });
     }
 
+    /** Nulo quando o Administrador tirou o professor de todas as unidades dele e deixou de alcançar o cadastro (RN-PRO-05). */
     public Teachers.Detail update(AccountPrincipal who, UUID id, Input input, String ip) {
         teachers.requireAccess(who);
         Clean c = clean(input);
@@ -187,6 +191,8 @@ public class TeacherWrite {
             if (admin(who)) next.removeAll(reach(who));
             else next.clear();
             next.addAll(c.unitIds());
+            // RN-PRO-05: vazia só quando o Administrador tira o professor das unidades dele e sobra outra ativa, com quem o alcance.
+            if (c.unitIds().isEmpty() && !(admin(who) && anyActive(who, next))) throw new ApiValidationException("unitIds", NO_UNIT);
             Set<UUID> lost = minus(current, next), gained = minus(next, current);
             boolean active = old.status().equals("ACTIVE");
             boolean newEmail = c.email() == null ? old.email() != null : !c.email().equalsIgnoreCase(old.email());
@@ -219,7 +225,8 @@ public class TeacherWrite {
                 UUID paying = pay.payingUnit(who.organizationId(), id);
                 if (paying != null && !unitIds(who, id).contains(paying)) pay.stop(who, id, ip);
             }
-            return new Result(teachers.detail(who, id), ended);
+            // Sem unidade em comum, quem salvou deixou de alcançar o cadastro: não há o que devolver.
+            return new Result(c.unitIds().isEmpty() ? null : teachers.detail(who, id), ended);
         });
         if (r.ended() != null) links.sessionsAfter(actor(who), r.ended());
         return r.detail();
@@ -311,10 +318,16 @@ public class TeacherWrite {
 
     /** 403 para unidade fora do alcance do Administrador; 400 para unidade de outra organização, inativa ou inexistente. */
     private void checkUnits(AccountPrincipal who, Set<UUID> asked) {
+        if (asked.isEmpty()) return;
         if (admin(who) && !reach(who).containsAll(asked)) throw new AccessDeniedException("Unit out of reach");
         int found = jdbc.sql("select count(*) from unit where organization_id = :org and active and id in (:ids)")
                 .param("org", who.organizationId()).param("ids", asked).query(Integer.class).single();
         if (found != asked.size()) throw new ApiValidationException("unitIds", "escolha unidades ativas da organização");
+    }
+
+    private boolean anyActive(AccountPrincipal who, Set<UUID> units) {
+        return !units.isEmpty() && jdbc.sql("select exists (select 1 from unit where organization_id = :org and active and id in (:ids))")
+                .param("org", who.organizationId()).param("ids", units).query(Boolean.class).single();
     }
 
     /** O Coordenador troca o conjunto inteiro; o Administrador, só as unidades dele: as de fora do alcance ficam (D4). */

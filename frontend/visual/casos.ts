@@ -362,6 +362,8 @@ export const casos: Caso[] = [
   { nome: "turma-nova", rota: "/turmas/nova", perfil: ana },
   { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601/editar", perfil: ana, passos: [{ preencher: ["Término", "21:00"] }] },
   { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607/editar", perfil: ana, titularInativo: true },
+  { nome: "turmas-sem-professor", rota: "/turmas?withoutActiveHead=true", perfil: ana, titularInativo: true }, // #1185
+  { nome: "turma-painel-sem-professor", rota: "/turmas/00000000-0000-0000-0000-000000000607", perfil: ana, titularInativo: true }, // #1185
   { nome: "turma-painel", rota: "/turmas/00000000-0000-0000-0000-000000000601", perfil: ana },
   { nome: "turma-painel-alunos", rota: "/turmas/00000000-0000-0000-0000-000000000601?aba=alunos", perfil: ana }, // sem canvas
   { nome: "agenda-novo-evento", rota: "/agenda", perfil: ana, passos: [{ clicar: "Novo evento" }] },

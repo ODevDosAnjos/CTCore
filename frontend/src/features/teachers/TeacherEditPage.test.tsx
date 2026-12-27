@@ -295,6 +295,40 @@ describe("TeacherEditPage, acesso, unidades e cadastro (issue 1184)", () => {
     expect(sent[0]).toMatchObject({ method: "PUT", body: { email: null, cpf: null } });
   });
 
+  it("#1185 CA11 (RN-PRO-05): tirar de todas as minhas unidades avisa antes, salva sem foto nem convite e volta à lista com confirmação", async () => {
+    const user = await editing({ canChangeIdentity: false, access: "ENDED" }, "ADMINISTRATOR");
+    server.use(
+      http.put("/api/v1/teachers/t1", async ({ request }) => {
+        sent.push({ method: "PUT", url: "/teachers/t1", body: await request.json() });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    expect(screen.queryByText(/deixa de ver este cadastro/)).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Centro" }));
+    expect(screen.getByText("Ao salvar, Ana sai das suas unidades e você deixa de ver este cadastro. As turmas dele nas outras unidades não mudam. Só o Coordenador pode trazê-lo de volta.")).toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/professores"));
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Ana Souza saiu das suas unidades.");
+    expect(sent).toEqual([expect.objectContaining({ method: "PUT", body: expect.objectContaining({ unitIds: [] }) })]);
+  });
+
+  it("#1185 CA11: quem alcança todas as unidades continua obrigado a escolher uma", async () => {
+    const user = await editing({});
+    await user.click(screen.getByRole("checkbox", { name: "Centro" }));
+    expect(screen.queryByText(/deixa de ver este cadastro/)).toBeNull();
+    await user.click(save());
+    expect(sent).toEqual([]);
+    expect(within(screen.getByRole("region", { name: "Unidades" })).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
+  });
+
+  it("#1185 CA9: com turma ativa na unidade, o aviso é o das turmas e o Salvar trava", async () => {
+    const user = await editing({ canChangeIdentity: false, classes: [{ ...klass, unitName: "Centro" }] }, "ADMINISTRATOR");
+    await user.click(screen.getByRole("checkbox", { name: "Centro" }));
+    expect(screen.getByText("Ana não pode sair da unidade Centro")).toBeInTheDocument();
+    expect(screen.queryByText(/deixa de ver este cadastro/)).toBeNull();
+    expect(save()).toBeDisabled();
+  });
+
   it.each([
     ["claro", false],
     ["escuro", true],
