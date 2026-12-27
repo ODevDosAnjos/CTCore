@@ -21,7 +21,7 @@ export interface ScheduleLesson {
   noticeId: string | null;
   modality: { id: string; name: string };
   unit: { id: string; name: string };
-  teacherName: string;
+  teacherName: string | null;
 }
 export interface ScheduleNoClassDay {
   date: string;

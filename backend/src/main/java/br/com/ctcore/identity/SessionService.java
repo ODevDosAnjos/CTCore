@@ -83,8 +83,16 @@ public class SessionService {
         return !links.isEmpty() && links.stream().noneMatch(l -> l.role().management()) ? PORTAL_IDLE : MANAGEMENT_IDLE;
     }
 
-    /** Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. */
-    public Created create(UUID accountId, String ip, String device) {
+    /** For who already proved all the account asks. Fails closed with two-step on (RN-ACE-17); only AuthService.open calls it. */
+    Created create(UUID accountId, String ip, String device) {
+        if (twoFactor.enabled(accountId)) {
+            throw new IllegalStateException("Two-step is on: a session only opens after the code");
+        }
+        return createAfterCode(accountId, ip, device);
+    }
+
+    /** Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. Outside {@link #create}, only after the right code. */
+    Created createAfterCode(UUID accountId, String ip, String device) {
         int[] replaced = {0};
         Created created = accountTx.forAccount(accountId, () -> {
             List<Link> links = activeLinks(accountId);

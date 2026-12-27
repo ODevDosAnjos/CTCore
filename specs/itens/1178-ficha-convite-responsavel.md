@@ -289,6 +289,8 @@ Não executado; roda no PR final:
 - o teste visual;
 - qualquer teste depois de trazer a branch do épico para esta.
 
+Depois da mescla da branch do épico (`a3410618`, com a #1171, a #1179, a #1180 e a #1182), só foram conferidos a compilação do servidor e dos testes, o lint, os tipos, a numeração e o gitleaks. No `InviteService.accept` da #1171 a ordem continua convite e depois vínculo, de que dependem o CA3 e a troca de e-mail do responsável; as duas etapas entram depois do aceite. A #1194 ainda não tinha entrado: quem vier depois inclui as cinco rotas novas no que ela exigir.
+
 ### A gerar no PR final
 
 Referências visuais, todas da ficha do aluno. A diferença ainda não foi conferida.

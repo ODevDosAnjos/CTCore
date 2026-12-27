@@ -178,6 +178,9 @@ paths:
   /auth/invitations/{code}/accept:
     post:
       summary: Aceita o convite e inicia a sessão (RN-ACE-07, RN-ACE-13). Rota pública.
+      description: |
+        Com a senha certa, o convite é usado e o vínculo passa a valer. Conta com duas etapas ligadas não ganha sessão: recebe
+        `{twoFactorRequired:true, ticket}` e conclui em `POST /auth/login/two-factor`; sem o código, o vínculo continua valendo (RN-ACE-17).
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -185,8 +188,13 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/AcceptInviteRequest' } } }
       responses:
         '200':
-          description: Vínculo ativado e sessão iniciada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
+          description: Vínculo ativado e sessão iniciada (cookie SESSION na resposta) ou, com duas etapas ligadas, o bilhete do segundo passo (sem cookie).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SessionView'
+                  - $ref: '#/components/schemas/TwoFactorRequired'
         '400': { description: "Senha fraca ou conhecida demais (PASSWORD_WEAK, PASSWORD_LEAKED) ou dados inválidos.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: "Senha atual incorreta (INVALID_CREDENTIALS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: "Convite inválido (INVITE_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -207,6 +215,9 @@ paths:
   /auth/password-reset/{code}:
     post:
       summary: Define a nova senha pelo link e inicia a sessão (RN-ACE-14). Rota pública.
+      description: |
+        A senha nova vale na hora: o link é consumido, todas as sessões da conta caem e o e-mail de aviso sai (RN-ACE-20). Conta com duas etapas
+        ligadas não ganha sessão: recebe `{twoFactorRequired:true, ticket}` e conclui em `POST /auth/login/two-factor` (RN-ACE-17).
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -214,8 +225,13 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/PasswordResetBody' } } }
       responses:
         '200':
-          description: Senha trocada, outras sessões encerradas e sessão iniciada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
+          description: Senha trocada, outras sessões encerradas e sessão iniciada (cookie SESSION na resposta) ou, com duas etapas ligadas, o bilhete do segundo passo (sem cookie).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SessionView'
+                  - $ref: '#/components/schemas/TwoFactorRequired'
         '400': { description: "Senha fraca ou conhecida demais (PASSWORD_WEAK, PASSWORD_LEAKED) ou dados inválidos; o link não é consumido.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '410': { description: "Link inválido, vencido ou já usado (RESET_LINK_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/password:
@@ -234,7 +250,7 @@ paths:
     post:
       summary: Segundo passo do login com duas etapas (RN-ACE-17). Rota pública.
       description: |
-        Recebe o bilhete do login e um código TOTP de 6 dígitos ou um código de reserva. O bilhete vale 5 minutos, é de uso único e
+        Recebe o bilhete devolvido pelo login, pela nova senha ou pelo aceite de convite e um código TOTP de 6 dígitos ou um código de reserva. O bilhete vale 5 minutos, é de uso único e
         morre depois de 5 erros. A resposta de erro é a mesma para código errado, usado ou vencido (INVALID_TWO_FACTOR_CODE).
         Os erros contam na trava de 15 minutos do e-mail e no limite por IP (TOO_MANY_REQUESTS, 429).
       requestBody:
@@ -3329,7 +3345,9 @@ paths:
         `startsAt` e `endsAt` são iguais em todos os itens de `schedule` (senão 400 em `schedule`).
         Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Capacidade abaixo dos alunos ativos salva
         (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro e `notifyClass` (padrão verdadeiro) vai para a
-        auditoria; as aulas futuras e o comunicado são de outros itens. Grava `class.updated`, sem o link do grupo.
+        auditoria. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário, são refeitas, menos as canceladas à mão,
+        as alteradas e as com substituto (RN-AGE-02); mudou o titular, passam a ele, menos as com substituto. O comunicado é de outro item.
+        Trocar `modalityId` de turma com aluno (matrícula não encerrada, na turma principal ou em outro horário) dá 409 em `modalityId` (RN-TUR-01). Grava `class.updated`, sem o link do grupo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3345,7 +3363,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Turma desativada, ou o nome gerado já é de outra turma ativa da unidade (sem `fields`). O nome é recalculado a cada edição.
+          description: Turma desativada, ou o nome gerado já é de outra turma ativa da unidade (sem `fields`); ou troca da modalidade de turma com aluno (`fields[0].field` = `modalityId`). O nome é recalculado a cada edição.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
     get:
       summary: Painel da turma (RF-TUR-02). Coordenador e Administrador.
@@ -3368,7 +3386,7 @@ paths:
     post:
       summary: Desativa a turma (RN-TUR-03). Coordenador e Administrador.
       description: |
-        Só muda `status` para `INACTIVE`; nada é apagado e a turma continua na lista e no painel. Com aluno que a tem como turma principal,
+        Muda `status` para `INACTIVE` e apaga, na mesma transação, as aulas da turma que ainda não começaram (RN-TUR-03); as demais ficam e a turma continua na lista e no painel. Com aluno que a tem como turma principal,
         409 `HAS_PRIMARY_STUDENTS` com `primaryStudents` em `fields` e até 5 campos `student` (`message` = "Nome · Modalidade", por nome); turma já desativada, 409. Sem corpo. Mesmo alcance do painel.
         Grava `class.deactivated`, sem dado pessoal.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -3701,7 +3719,8 @@ paths:
         Muda a situação para `INACTIVE`, encerra o vínculo de Professor na organização (convite pendente é cancelado) e as sessões que
         dependiam dele; a conta e o cadastro continuam. O corpo traz `reason` (obrigatório, um código de RESIGNED, DISMISSED, CONTRACT_ENDED, LEAVE ou OTHER, com `reasonText` de 3 a 200 só no OTHER; só na auditoria) e `replacements`
         (opcional): para cada item, a turma tem o titular trocado por `teacherId` (ativo, da unidade da turma, que ensina a modalidade) e deixa de
-        ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05). O professor sai das turmas em que era auxiliar. Tudo na
+        ser "turma sem professor ativo"; as turmas sem item ficam sem titular (RN-PRO-05). As aulas que ainda não começaram passam ao novo titular ou,
+        sem ele, ficam com `teacher` nulo, como as substituições e os Eventos do tipo Aula do inativado. O professor sai das turmas em que era auxiliar. Tudo na
         mesma transação. `reason` ausente ou fora da lista: 400 em `reason`; `reasonText` fora de 3 a 200 com OTHER: 400 em `reasonText`; `teacherId` inválido: 400 em `replacements`; `classId` que não é
         turma ativa dele como titular (ou é de outra organização): 400 em `replacements`, sem revelar a existência. O Coordenador inativa qualquer
         professor; o Administrador só quem tem todas as unidades entre as dele (senão 403). Professor já inativo: 409. Grava `teacher.deactivated`
@@ -4006,7 +4025,7 @@ paths:
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
-        - { name: type, in: query, required: false, schema: { type: string, enum: [PERCENT, AMOUNT] } }
+        - { name: type, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, enum: [PERCENT, AMOUNT] } } }
         - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, EXPIRED, ENDED, CLOSED], description: '`CLOSED` junta encerrados e vencidos.' } }
@@ -4299,7 +4318,8 @@ paths:
       description: |
         Ordenada pela criação, mais recente primeiro (RNF-51); `sort=name` ordena pelo nome (sem acento nem caixa); o id desempata. O Coordenador vê todos; o Administrador só os alunos
         dentro das suas unidades (RN-ALU-07: o aluno com modalidade, ativa ou encerrada, numa unidade do alcance; sem nenhuma, a unidade de cadastro); `unitId` fora do alcance dele devolve lista vazia; `unitId` ou `classId` que não existe na organização, 404. A linha traz `status` e as `modalities` não encerradas, com `blocked` (RF-ALU-01); `counts` traz as contagens de `status=ACTIVE`, `status=FORMER` e `status=BLOCKED`. Professor, Aluno e
-        Responsável recebem 403. `q` ignora acento e maiúsculas; `ageRangeId` devolve quem tem hoje idade dentro da faixa (`minAge` até `maxAge`,
+        Responsável recebem 403. `q` acha por nome e e-mail (trecho, sem acento nem maiúsculas) e, quando o termo só tem números e pontuação, com 3 dígitos
+        ou mais, também pelo início do CPF e por trecho do telefone do aluno, sempre dentro do mesmo alcance; `ageRangeId` devolve quem tem hoje idade dentro da faixa (`minAge` até `maxAge`,
         sem teto quando nulo); faixa de outra organização, 404. Os filtros combinam (E). `ageRange` da linha é a faixa de maior `minAge` que cobre a
         idade, ou nulo. `photoUrl` é uma URL temporária assinada. `seals` são os selos calculados na leitura (RF-ALU-02), em ordem fixa; `seal` filtra por
         um deles (E com os demais; valor desconhecido, 400). A resposta nunca traz CPF, e-mail, telefone, endereço nem contato de emergência.
@@ -4311,7 +4331,7 @@ paths:
         - { name: seal, in: query, required: false, schema: { $ref: '#/components/schemas/StudentSeal' } }
         - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400). Quem tem alguma destas modalidades ativas.", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: classId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400). Quem tem a turma como principal ou outro horário numa modalidade ativa; turma inexistente ou de outra organização dá 404.", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
-        - { name: levelId, in: query, required: false, schema: { type: string, format: uuid }, description: Nível de graduação; aceito e sem resultado até a graduação. }
+        - { name: levelId, in: query, required: false, schema: { type: string, format: uuid }, description: "Faixa atual do aluno numa modalidade não encerrada, a mesma de `level` na linha; combina com `modalityId` e `classId` na mesma modalidade. Nível inexistente ou de outra organização, lista vazia." }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, FORMER, BLOCKED] }, description: "Filtro rápido Ativos, Ex-alunos ou Bloqueados (ao menos uma modalidade bloqueada)." }
         - { name: financial, in: query, required: false, schema: { type: string, enum: [OVERDUE] }, description: "Filtro rápido Em atraso (cobrança aberta vencida mais a tolerância); outro valor, 400." }
         - { $ref: '#/components/parameters/Page' }
@@ -7149,7 +7169,7 @@ components:
       properties:
         twoFactorRequired: { type: boolean, enum: [true] }
         ticket: { type: string, description: "Bilhete de uso único, 5 minutos, para POST /auth/login/two-factor." }
-        backupCodesRemaining: { type: integer, minimum: 0, description: "Códigos de reserva ainda não usados da conta (a senha já foi conferida)." }
+        backupCodesRemaining: { type: integer, minimum: 0, description: "Códigos de reserva ainda não usados da conta (a senha ou o link já foi conferido)." }
     TwoFactorLoginRequest:
       type: object
       required: [ticket, code]
@@ -7743,7 +7763,7 @@ components:
         title: { type: string, nullable: true, description: Título da aula avulsa; nulo na aula de turma. }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        teacher: { $ref: '#/components/schemas/ClassRef' }
+        teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
         activeStudents: { type: integer, minimum: 0, description: Alunos ativos da turma; 0 na aula avulsa. }
     PlatformOrganizationRow:
       type: object
@@ -8777,7 +8797,7 @@ components:
         title: { type: string, nullable: true, description: Título da aula avulsa; nulo na aula de turma. }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        teacher: { $ref: '#/components/schemas/ClassRef', description: Professor da aula. }
+        teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
         substitute: { type: boolean }
         canEdit: { type: boolean }
         canCancel: { type: boolean }
@@ -8799,7 +8819,7 @@ components:
         visibilityClass: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Turma que vê a aula avulsa no portal; nula = todas as turmas da unidade. }
         unit: { $ref: '#/components/schemas/ClassRef' }
         modality: { $ref: '#/components/schemas/ClassRef' }
-        teacher: { $ref: '#/components/schemas/ClassRef', description: Professor da aula. }
+        teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
         head: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Titular da turma; só na substituição. }
         substitute: { type: boolean }
         activeStudents: { type: integer, minimum: 0 }
@@ -8931,7 +8951,7 @@ components:
                 date: { type: string, format: date }
                 startsAt: { type: string, example: '19:00' }
                 endsAt: { type: string, example: '20:00' }
-                teacher: { $ref: '#/components/schemas/ClassRef' }
+                teacher: { allOf: [{ $ref: '#/components/schemas/ClassRef' }], nullable: true, description: Professor da aula; nulo enquanto ninguém foi escolhido (RN-PRO-05). }
             students: { type: array, items: { $ref: '#/components/schemas/ClassStudent' } }
             deactivation:
               type: object
@@ -11226,7 +11246,7 @@ components:
         startsAt: { type: string, example: '19:00' }
         endsAt: { type: string, example: '20:00' }
         title: { type: string, description: 'Na aula de turma, modalidade, faixa e variação, sem dias nem hora; na avulsa, o título dela.' }
-        teacherName: { type: string, description: Só o nome (RN-POR-06a). }
+        teacherName: { type: string, nullable: true, description: 'Só o nome (RN-POR-06a); nulo enquanto ninguém foi escolhido (RN-PRO-05).' }
         status: { type: string, enum: [SCHEDULED, CANCELLED] }
         cancelReason: { type: string, nullable: true }
         changed: { type: boolean, description: Com professor substituto ou alterada à mão. }
@@ -11679,7 +11699,7 @@ components:
               noticeId: { type: string, format: uuid, nullable: true }
               modality: { $ref: '#/components/schemas/PortalHomeRef' }
               unit: { $ref: '#/components/schemas/PortalHomeRef' }
-              teacherName: { type: string, description: 'Nome do professor que dá a aula (o substituto, quando há); nada mais do professor.' }
+              teacherName: { type: string, nullable: true, description: 'Nome do professor que dá a aula (o substituto, quando há); nada mais do professor. Nulo enquanto ninguém foi escolhido (RN-PRO-05).' }
         noClassDays:
           type: array
           items:

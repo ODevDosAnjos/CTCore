@@ -131,6 +131,12 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     for (const absent of ["Alunos Ativos", "Recebido no Mês", "Em Atraso", "Experimentais"]) expect(text).not.toContain(absent);
   });
 
+  it("CA17 (#1182): aula de hoje sem professor mostra Professor a Definir", async () => {
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ lessonsToday: [lesson({ teacher: null })] })));
+    await ready();
+    expect(within(row("Judô Adulto")).getByText("Professor a Definir")).toBeInTheDocument();
+  });
+
   it("RF-CAD-05: com tudo feito o cartão não aparece; o erro nele não derruba o Início e tem nova tentativa", async () => {
     setup("ADMINISTRATOR", undefined, () => passos(true));
     await ready();

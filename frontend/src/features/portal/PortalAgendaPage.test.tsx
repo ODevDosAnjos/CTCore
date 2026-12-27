@@ -136,6 +136,14 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     await waitFor(() => expect(asked.at(-1)).toBe("?week=2026-11-01"));
   });
 
+  it("CA17 (#1182): aula sem professor mostra Professor a Definir, sem a linha do substituto", async () => {
+    serve(schedule({ lessons: [lesson({ id: "b", changed: true, substitute: true, teacherName: null })] }));
+    setup();
+    await screen.findByRole("region", { name: "Ter 27/10" });
+    expect(screen.getByText("Professor a Definir")).toBeInTheDocument();
+    expect(screen.queryByText(/Professor substituto/)).toBeNull();
+  });
+
   it("controles (CA1, CA2, CA8, CA9): escopo, semana, Hoje e aluno refazem a leitura e mantêm os outros parâmetros", async () => {
     viewport(true);
     const asked: string[] = [];

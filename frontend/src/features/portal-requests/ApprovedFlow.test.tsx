@@ -18,6 +18,7 @@ vi.mock("@/features/students/enrollment-wizard/EnrollmentWizardPage", () => ({
     <div>
       <p>{[embedded.studentId, embedded.unitId, embedded.modalityId].join("/")}</p>
       <p>{embedded.requestId}</p>
+      <p>{embedded.studentName}</p>
       <button onClick={() => embedded.onExit()}>sair</button>
       <button onClick={() => embedded.onExit({} as never)}>concluir</button>
     </div>
@@ -100,6 +101,7 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Nova Matrícula" });
     expect(within(dialog).getByText("s1/u1/mod1")).toBeInTheDocument();
     expect(within(dialog).getByText("r1")).toBeInTheDocument(); // o pedido segue com o assistente e só é aprovado ao concluir
+    expect(within(dialog).getByText("Aluno Teste")).toBeInTheDocument(); // #1179: o nome vem do pedido, sem ler a ficha
     await user.click(within(dialog).getByRole("button", { name: "sair" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();

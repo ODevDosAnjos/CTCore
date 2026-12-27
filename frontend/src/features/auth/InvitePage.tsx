@@ -13,6 +13,7 @@ import { formatDate } from "@/lib/format";
 import { PasswordFields, PasswordInput } from "./PasswordFields";
 import { isStrongPassword } from "./PasswordRules";
 import { useSession, type SessionView } from "./SessionProvider";
+import type { SecondStepState, TwoFactorRequired } from "./TwoFactorStep";
 import { ActionError } from "@/components/errors/ActionError";
 
 interface InviteInfo {
@@ -70,7 +71,12 @@ export function InvitePage() {
     setFieldError(null);
     setSending(true);
     try {
-      setSession(await api<SessionView>(`/auth/invitations/${encodeURIComponent(code)}/accept`, { method: "POST", body: { password } }));
+      const res = await api<SessionView | TwoFactorRequired>(`/auth/invitations/${encodeURIComponent(code)}/accept`, { method: "POST", body: { password } });
+      if ("twoFactorRequired" in res) {
+        navigate("/entrar", { replace: true, state: { secondStep: res, after: "invite" } satisfies SecondStepState });
+        return;
+      }
+      setSession(res);
       navigate("/", { replace: true });
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;

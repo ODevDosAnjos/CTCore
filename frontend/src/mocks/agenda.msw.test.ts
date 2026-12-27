@@ -318,4 +318,28 @@ describe("aula avulsa x OpenAPI (RF-AGE-04)", () => {
     const cancelled = await fetch(`/api/v1/agenda/lessons/${id}/cancel`, { method: "POST", headers: json, body: JSON.stringify({ reason: "HOLIDAY", channels: [] }) });
     expect((await cancelled.json()).status).toBe("CANCELLED");
   });
+
+  it("CA18 (#1182): professor inativado sai das aulas que ainda não começaram; as passadas mantêm o nome; editar escolhe outro", async () => {
+    await login("ana@exemplo.com");
+    const joao = "00000000-0000-0000-0000-000000000502";
+    const head = (await (await fetch(`/api/v1/teachers/${joao}`)).json()) as { name: string };
+    const range = `from=${addDays(todayIso(), -7)}&to=${addDays(todayIso(), 14)}`;
+    type Row = { id: string; date: string; startsAt: string; endsAt: string; status: string; class: { name: string }; teacher: { id: string; name: string } | null };
+    const kids = async () => ((await (await get(range)).json()).lessons as Row[]).filter((l) => l.class?.name === "Judô Infantil");
+    expect((await kids()).every((l) => l.teacher?.id === joao)).toBe(true);
+    expect((await fetch(`/api/v1/teachers/${joao}/deactivate`, { method: "POST", headers: json, body: JSON.stringify({ reason: "RESIGNED" }) })).status).toBe(200);
+    const after = await kids();
+    const ahead = after.filter((l) => l.date > todayIso());
+    const past = after.filter((l) => l.date < todayIso());
+    expect(ahead.length).toBeGreaterThan(0);
+    expect(past.length).toBeGreaterThan(0);
+    expect(ahead.every((l) => l.teacher === null)).toBe(true);
+    expect(past.every((l) => l.teacher?.name === head.name)).toBe(true);
+    expect(openapi.components.schemas.AgendaLesson.properties.teacher.nullable).toBe(true);
+    const open = ahead.find((l) => l.status === "SCHEDULED")!;
+    const chosen = (await (await get(range)).json()).teachers[0] as { id: string };
+    const saved = await fetch(`/api/v1/agenda/lessons/${open.id}`, { method: "PUT", headers: json, body: JSON.stringify({ scope: "THIS", date: open.date, startsAt: open.startsAt, endsAt: open.endsAt, teacherId: chosen.id }) });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ teacher: { id: chosen.id }, substitute: true });
+  });
 });

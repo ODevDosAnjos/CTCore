@@ -198,7 +198,7 @@ class HolidayDaysIT extends NoClassDayBase {
         assertThat(notices(day)).isEmpty();
         assertThat(adminJdbc().queryForObject("select notice_status from no_class_day where id = ?", String.class, day)).isEqualTo("Ainda não avisado");
 
-        // RN-AGE-02: a mudança de horário refaz as aulas futuras não alteradas à mão; a do feriado com "Dar aula mesmo assim" fica Agendada.
+        // RN-AGE-01, RN-AGE-02 (#1182): a mudança de horário refaz as aulas em que ninguém mexeu; a do feriado com "Dar aula mesmo assim" fica Agendada e é a única do dia.
         Map<String, Object> slot = new LinkedHashMap<>();
         slot.put("weekday", FRIDAY);
         slot.put("startsAt", "18:00");
@@ -212,7 +212,7 @@ class HolidayDaysIT extends NoClassDayBase {
         klass.put("notifyClass", false);
         assertThat(send(MockMvcRequestBuilders.put("/api/v1/classes/" + s.a()), klass, coord).getStatus()).isEqualTo(200);
         assertThat(status(la)).isEqualTo("SCHEDULED");
-        assertThat(adminJdbc().queryForObject("select cancelled from lesson where class_id = ? and lesson_date = ? and starts_at = '18:00'", Boolean.class, s.a(), CHRISTMAS)).isTrue();
+        assertThat(lessonOn(s.a(), CHRISTMAS)).isEqualTo(la);
     }
 
     @Test

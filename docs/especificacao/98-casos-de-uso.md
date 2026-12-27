@@ -11,7 +11,7 @@ Os fluxos que atravessam vários módulos. Cada um é também um teste de ponta 
 3. Se for Coordenador, configura as duas etapas e guarda os códigos de reserva (RN-ACE-17, RN-ACE-18).
 4. Entra direto na sua área. Aluno ou responsável aceita o termo de matrícula antes de qualquer tela (RN-MAT-11).
 
-**Variações:** convite vencido, usado ou cancelado: a tela explica e orienta pedir outro. E-mail que já tem conta: aceita com a senha atual e ganha só o novo vínculo (RN-ACE-07).
+**Variações:** convite vencido, usado ou cancelado: a tela explica e orienta pedir outro. E-mail que já tem conta: aceita com a senha atual e ganha só o novo vínculo (RN-ACE-07); com as duas etapas ligadas, entra depois do código (RN-ACE-17).
 
 ## UC-02 · Login com vários vínculos
 

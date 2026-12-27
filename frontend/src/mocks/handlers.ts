@@ -167,6 +167,11 @@ let loggedIn = false;
 let backupRemaining = 8;
 let replacePending = false;
 let ticketAccount: string | null = null;
+/** Conta com as duas etapas ligadas: login, nova senha e aceite de convite respondem o mesmo bilhete, sem sessão (RN-ACE-17). */
+const secondStep = (email: string) => {
+  ticketAccount = email;
+  return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8 });
+};
 
 // Cenários (#449): massa de dados fictícios para `npm run dev` e o teste visual. Desligado por padrão; os dados entram em `cenarios/`.
 let scenariosOn = false;
@@ -1167,10 +1172,11 @@ const unitSettingsAccess = (id: string) => {
   return activeRole() === "ADMINISTRATOR" && id !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null;
 };
 
-// Convites simulados: "valido" (conta nova), "existente" (já tem senha), "vencido", "usado", "cancelado"; outro código é desconhecido.
+// Convites simulados: "valido" (conta nova), "existente" (já tem senha), "duas-etapas" (já tem senha e as duas etapas), "vencido", "usado", "cancelado"; outro código é desconhecido.
 const invites: Record<string, { email: string; name: string | null; existingAccount: boolean; organizationName: string; invitedByName: string | null; unitNames: string[] }> = {
   valido: { email: "novo@exemplo.com", name: "Nova Pessoa", existingAccount: false, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro"] },
   existente: { email: "ana@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro", "Norte"] },
+  "duas-etapas": { email: "duas@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro"] },
 };
 const reasons: Record<string, string> = { vencido: "EXPIRED", usado: "USED", cancelado: "CANCELED" };
 const gone = (code: string) =>
@@ -1318,6 +1324,12 @@ const classRow = (c: MockClass) => {
 };
 // RF-TUR-02: painel; alunos e próxima aula vazios até a matrícula e a agenda (D1). Faixa e graus por aluno: o quinto de cada cinco não tem graduação.
 const classBlockers = (c: MockClass) => (c.blockers ?? []).slice(0, 5).map(({ id, name, modality }) => ({ id, name, modality }));
+// RN-PRO-05 (#1182): a aula que ainda não começou não fica com professor inativo (nulo: "Professor a Definir"); a passada mantém o nome.
+type LessonTeacher = { id: string; name: string } | null;
+const lessonTeacher = (id: string, ahead: boolean): LessonTeacher => {
+  const teacher = mockTeachers.find((t) => t.id === id)!;
+  return ahead && teacher.status === "INACTIVE" ? null : { id: teacher.id, name: teacher.name };
+};
 // Próxima aula pela grade da turma, a partir de agora (só turma ativa); o professor é o titular.
 const nextClassOf = (c: MockClass) => {
   if (c.status !== "ACTIVE") return null;
@@ -1328,7 +1340,7 @@ const nextClassOf = (c: MockClass) => {
     const date = addDays(today, i);
     const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
     const slot = c.schedule.find(([d, from]) => d === weekday && (i > 0 || from > clock));
-    if (slot) return { date, startsAt: slot[1], endsAt: slot[2], teacher: { id: c.head, name: mockTeachers.find((t) => t.id === c.head)!.name } };
+    if (slot) return { date, startsAt: slot[1], endsAt: slot[2], teacher: lessonTeacher(c.head, true) };
   }
   return null;
 };
@@ -1395,7 +1407,6 @@ const holidayById = (id: string) => {
 const adhocTitle = (modalityId: string, date: string) => `${modalityCatalog.find((m) => m.id === modalityId)?.name ?? ""} · ${date.slice(8, 10)}/${date.slice(5, 7)}`;
 const adhocLesson = (a: MockAdhoc, today: string) => {
   const unit = units.find((u) => u.id === a.unitId)!;
-  const teacher = mockTeachers.find((t) => t.id === a.teacherId)!;
   const future = a.date >= today;
   const day = coveringDay(a.unitId, a.date, null, today);
   return {
@@ -1410,7 +1421,7 @@ const adhocLesson = (a: MockAdhoc, today: string) => {
     title: a.title as string | null,
     unit: { id: unit.id, name: unit.name },
     modality: { id: a.modalityId, name: modalityCatalog.find((m) => m.id === a.modalityId)!.name },
-    teacher: { id: teacher.id, name: teacher.name },
+    teacher: lessonTeacher(a.teacherId, future),
     substitute: false,
     canEdit: !day,
     canCancel: future && !day,
@@ -1418,16 +1429,15 @@ const adhocLesson = (a: MockAdhoc, today: string) => {
     trialClasses: 0,
   };
 };
-const applyEdit = <T extends { id: string; date: string; startsAt: string; endsAt: string; teacher: { id: string; name: string }; substitute: boolean; status: string; cancelReason: string | null; cancelReasonCode: string | null; canEdit: boolean; canCancel: boolean }>(l: T): T => {
+const applyEdit = <T extends { id: string; date: string; startsAt: string; endsAt: string; teacher: LessonTeacher; substitute: boolean; status: string; cancelReason: string | null; cancelReasonCode: string | null; canEdit: boolean; canCancel: boolean }>(l: T): T => {
   const e = lessonEdits.get(l.id);
   if (!e) return l;
-  const teacher = e.teacherId ? mockTeachers.find((x) => x.id === e.teacherId) : undefined;
   return {
     ...l,
     date: e.date ?? l.date,
     startsAt: e.startsAt ?? l.startsAt,
     endsAt: e.endsAt ?? l.endsAt,
-    teacher: teacher ? { id: teacher.id, name: teacher.name } : l.teacher,
+    teacher: e.teacherId ? lessonTeacher(e.teacherId, l.status === "SCHEDULED" || l.date > todayLocal()) : l.teacher,
     substitute: e.substitute ?? l.substitute,
     ...(e.cancelCode ? { status: "CANCELLED", cancelReason: e.cancelText ?? null, cancelReasonCode: e.cancelCode, canEdit: false, canCancel: false } : {}),
   };
@@ -1435,7 +1445,6 @@ const applyEdit = <T extends { id: string; date: string; startsAt: string; endsA
 const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: string, wd: number, startsAt: string, endsAt: string, today: string) => {
   const row = classRow(c);
   const substitute = c.id.endsWith("601") && wd === 3;
-  const teacher = substitute ? { id: TEACHER_JOAO, name: mockTeachers.find((x) => x.id === TEACHER_JOAO)!.name } : row.head;
   const id = `${c.id}-${date}-${startsAt}`;
   const holiday = holidayCancels(id, date, today) ? holidayOn(date, today) : undefined;
   const day = holiday ? undefined : coveringDay(unit.id, date, c.id, today);
@@ -1453,7 +1462,7 @@ const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: stri
     title: null as string | null,
     unit: { id: unit.id, name: unit.name },
     modality: row.modality,
-    teacher,
+    teacher: lessonTeacher(substitute ? TEACHER_JOAO : c.head, future),
     substitute,
     canEdit: !cancelled,
     canCancel: !cancelled && future,
@@ -1462,7 +1471,7 @@ const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: stri
   };
 };
 // RN-AGE-07: o Professor só alcança a aula em que é o professor, ou da turma da qual é titular ou auxiliar (o do mock é sempre o TEACHER_ANA).
-const teachesLesson = (klass: MockClass | null, teacherId: string) =>
+const teachesLesson = (klass: MockClass | null, teacherId: string | undefined) =>
   teacherId === TEACHER_ANA || (!!klass && (klass.head === TEACHER_ANA || klass.assistants.includes(TEACHER_ANA)));
 const classFor = (id: string) => {
   if (!loggedIn) return unauthenticated();
@@ -1479,7 +1488,7 @@ const lessonView = (id: string) => {
   if (adhoc) {
     const today = todayLocal();
     const { canEdit, canCancel, ...lesson } = applyEdit(adhocLesson(adhoc, today));
-    if (role === "TEACHER" && !teachesLesson(null, lesson.teacher.id)) return error(404, "NOT_FOUND", "Não encontrado.");
+    if (role === "TEACHER" && !teachesLesson(null, lesson.teacher?.id)) return error(404, "NOT_FOUND", "Não encontrado.");
     const visible = adhoc.visibilityClassId ? mockClasses.find((k) => k.id === adhoc.visibilityClassId) : undefined;
     const detail = {
       ...lesson,
@@ -1505,7 +1514,7 @@ const lessonView = (id: string) => {
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const { canEdit, canCancel, ...lesson } = applyEdit(mockLesson(c, unit, m[2], slot[0], slot[1], slot[2], today));
-  if (role === "TEACHER" && !teachesLesson(c, lesson.teacher.id)) return error(404, "NOT_FOUND", "Não encontrado.");
+  if (role === "TEACHER" && !teachesLesson(c, lesson.teacher?.id)) return error(404, "NOT_FOUND", "Não encontrado.");
   // RF-AGE-02: aulas da série nas próximas 12 semanas (a atual conta 1) e a data da última.
   const following: string[] = [];
   for (let i = 1; i <= 84; i++) {
@@ -2947,6 +2956,11 @@ const rowBelt = (studentId: string, modalityId: string) => {
   const level = now && levels.find((l) => l.id === now.levelId);
   return now && level ? { id: level.id, name: level.name, color: level.color, secondaryColor: level.secondaryColor, degree: now.degree } : null;
 };
+// RF-ALU-01: a busca da lista, como no servidor: nome e e-mail por trecho; CPF (pelo início) e telefone só com termo de 3 dígitos ou mais e pontuação.
+const studentMatches = (s: StudentDetail, q: string) => {
+  const digits = /^[\d\s().+/-]+$/.test(q) ? q.replace(/\D/g, "").replace(/^55(?=\d{10,})/, "") : "";
+  return teacherKey(s.name).includes(q) || (s.email ?? "").toLowerCase().includes(q) || (digits.length >= 3 && ((s.cpf ?? "").startsWith(digits) || (s.phone ?? "").includes(digits)));
+};
 const studentRowOf = (s: StudentDetail): StudentRow => {
   const age = ageOf(s.birthDate);
   const own = [...ageRanges].filter((r) => covers(r, age)).sort((a, b) => b.minAge - a.minAge)[0];
@@ -3326,10 +3340,7 @@ export const routes: Route[] = [
       if (password === "limite") return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
       if (password === "errada") return error(401, "INVALID_CREDENTIALS", "E-mail ou senha incorretos.");
       const account = accounts[email ?? ""];
-      if (account?.twoFactor.enabled) {
-        ticketAccount = account.account.email;
-        return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8 });
-      }
+      if (account?.twoFactor.enabled) return secondStep(account.account.email);
       loggedIn = true;
       newOnboardingSession();
       current = account ?? (email === many.account.email ? { ...many } : session);
@@ -3593,6 +3604,7 @@ export const routes: Route[] = [
       if (invite.existingAccount) {
         if (password === "limite") return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
         if (password === "errada") return error(401, "INVALID_CREDENTIALS", "E-mail ou senha incorretos.");
+        if (accounts[invite.email]?.twoFactor.enabled) return secondStep(invite.email);
       } else {
         if (password === "Password1") return error(400, "PASSWORD_LEAKED", "Senha conhecida demais.");
         if (!password || !isStrongPassword(password)) return error(400, "PASSWORD_WEAK", "Senha fraca.");
@@ -3611,16 +3623,20 @@ export const routes: Route[] = [
       return HttpResponse.json({ message: "Se esse e-mail tiver uma conta, você vai receber um link em instantes." });
     },
   },
-  // Links de recuperação: "valido" aceita senha forte; "fraca" e "vazada" sempre dão 400; outro código (ex.: "vencido") é 410.
+  // Links de recuperação: "valido" aceita senha forte; "duas-etapas" também, e pede o código; "fraca" e "vazada" sempre dão 400; outro código (ex.: "vencido") é 410.
   {
     method: "post",
     path: "/auth/password-reset/{code}",
     resolver: async ({ params, request }) => {
       const code = String(params.code);
-      if (!["valido", "fraca", "vazada"].includes(code)) return error(410, "RESET_LINK_INVALID", "Link inválido.");
+      if (!["valido", "duas-etapas", "fraca", "vazada"].includes(code)) return error(410, "RESET_LINK_INVALID", "Link inválido.");
       const { password } = (await request.json()) as { password?: string };
       if (code === "vazada" || password === "Password1") return error(400, "PASSWORD_LEAKED", "Senha conhecida demais.");
       if (code === "fraca" || !password || !isStrongPassword(password)) return error(400, "PASSWORD_WEAK", "Senha fraca.");
+      if (code === "duas-etapas") {
+        loggedIn = false; // a senha nova encerra todas as sessões; a próxima só depois do código
+        return secondStep("duas@exemplo.com");
+      }
       loggedIn = true;
       current = session;
       return HttpResponse.json(sessionView(session));
@@ -4982,18 +4998,18 @@ export const routes: Route[] = [
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
       const p = new URL(request.url).searchParams;
-      const type = p.get("type");
+      const type = multi(p, "type");
       const status = p.get("status");
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
       const bad: { field: string; message: string }[] = [];
-      if (type !== null && !["PERCENT", "AMOUNT"].includes(type)) bad.push({ field: "type", message: "valor inválido" });
+      if (type?.some((v) => !["PERCENT", "AMOUNT"].includes(v))) bad.push({ field: "type", message: "valor inválido" });
       if (status !== null && !["ACTIVE", "EXPIRED", "ENDED", "CLOSED"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       const studentId = p.get("studentId");
       if (studentId !== null && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(studentId)) bad.push({ field: "studentId", message: "valor inválido" });
-      bad.push(...multiBad(p, ["modalityId", "unitId"]), ...periodBad(p));
+      bad.push(...multiBad(p, ["type", "modalityId", "unitId"]), ...periodBad(p));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
@@ -5001,7 +5017,7 @@ export const routes: Route[] = [
       const from = p.get("from"), to = p.get("to");
       // RF-BEN-01: as contagens das abas usam busca, tipo, modalidade e unidade, sem a situação.
       const scoped = visibleBenefits(role, studentId)
-        .filter((b) => teacherKey(b.student.name).includes(q) && (!type || b.type === type))
+        .filter((b) => teacherKey(b.student.name).includes(q) && (!type || type.includes(b.type)))
         .filter((b) => !modalityId || modalityId.includes(b.modality.id))
         .filter((b) => !unitId || unitId.includes(b.unit.id));
       const counts = { active: scoped.filter((b) => b.status === "ACTIVE").length, closed: scoped.filter((b) => b.status !== "ACTIVE").length };
@@ -5333,6 +5349,10 @@ export const routes: Route[] = [
       if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       const made = classFromInput(body, found.unitId, found);
       if (made instanceof Response) return made;
+      // RN-TUR-01 (#1182): turma com aluno não troca de modalidade.
+      if (made.modalityId !== found.modalityId && (found.blocking || found.scenario?.activeStudents)) {
+        return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "modalityId", message: "a turma tem alunos; a modalidade não muda" }]);
+      }
       const changed = JSON.stringify(found.schedule) !== JSON.stringify(made.schedule);
       Object.assign(found, made, { lastChange: changedNow() });
       return HttpResponse.json({ ...classDetail(found), scheduleChanged: changed });
@@ -5383,16 +5403,16 @@ export const routes: Route[] = [
         for (const c of mockClasses.filter((k) => k.status === "ACTIVE" && k.unitId === unit.id)) {
           for (const [wd, startsAt, endsAt] of c.schedule.filter(([d]) => d === weekday)) {
             const lesson = applyEdit(mockLesson(c, unit, date, wd, startsAt, endsAt, today));
-            if ((teacherId && !teacherId.includes(lesson.teacher.id)) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
-            if (role === "TEACHER" && !teachesLesson(c, lesson.teacher.id)) continue;
+            if ((teacherId && !teacherId.includes(lesson.teacher?.id ?? "")) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
+            if (role === "TEACHER" && !teachesLesson(c, lesson.teacher?.id)) continue;
             lessons.push(lesson);
           }
         }
       }
       for (const a of mockAdhoc.filter((x) => x.unitId === unit.id && x.date >= from && x.date <= to)) {
         const lesson = applyEdit(adhocLesson(a, today));
-        if ((teacherId && !teacherId.includes(lesson.teacher.id)) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
-        if (role === "TEACHER" && !teachesLesson(null, lesson.teacher.id)) continue;
+        if ((teacherId && !teacherId.includes(lesson.teacher?.id ?? "")) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
+        if (role === "TEACHER" && !teachesLesson(null, lesson.teacher?.id)) continue;
         lessons.push(lesson);
       }
       const holiday = syntheticHoliday();
@@ -6150,18 +6170,18 @@ export const routes: Route[] = [
       const q = teacherKey((p.get("q") ?? "").trim());
       const inScope = mockStudents.filter((s) => (role === "COORDINATOR" || studentInUnit(s, ADMIN_UNIT)) && (!unitIds || unitIds.some((id) => studentInUnit(s, id))));
       const counts = { active: inScope.filter((s) => enrollmentStatus(s.id) === "ACTIVE").length, former: inScope.filter((s) => enrollmentStatus(s.id) === "FORMER").length, overdue: inScope.filter((s) => studentOverdue(s.id)).length, blocked: inScope.filter((s) => blockedStudent(s.id)).length };
-      // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário); o nível não existe até a graduação (D13).
+      // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário), e o nível é a faixa atual dela.
+      const levelId = p.get("levelId");
       const sameRow = (s: StudentDetail) =>
-        (mockEnrollments[s.id]?.modalities ?? []).some((m) => (classIds ? m.status === "ACTIVE" : openRow(m)) && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))));
+        (mockEnrollments[s.id]?.modalities ?? []).some((m) => (classIds ? m.status === "ACTIVE" : openRow(m)) && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))) && (!levelId || rowBelt(s.id, m.modalityId)?.id === levelId));
       const from = p.get("from"), to = p.get("to");
       const byName = sort === "name" || sort?.startsWith("name,");
       const dir = sort?.endsWith(",asc") || sort === "name" ? 1 : -1;
       const found = inScope
-        .filter((s) => teacherKey(s.name).includes(q))
+        .filter((s) => studentMatches(s, q))
         .filter((s) => !rangesPicked.length || rangesPicked.some((r) => covers(r!, ageOf(s.birthDate))))
         .filter((s) => !seal || sealsOf(s).includes(seal as StudentSeal))
-        .filter((s) => (!modalityIds && !classIds) || sameRow(s))
-        .filter(() => !p.get("levelId"))
+        .filter((s) => (!modalityIds && !classIds && !levelId) || sameRow(s))
         .filter((s) => !quick || (quick === "BLOCKED" ? blockedStudent(s.id) : enrollmentStatus(s.id) === quick))
         .filter((s) => !financial || studentOverdue(s.id))
         .filter((s) => (!from || studentRowOf(s).createdAt.slice(0, 10) >= from) && (!to || studentRowOf(s).createdAt.slice(0, 10) <= to))

@@ -26,16 +26,18 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const { t } = useTranslation();
   const formId = useId();
   const options = useUnitTeachers(lesson.unit.id, lesson.date);
-  const [teacherId, setTeacherId] = useState(lesson.teacher.id);
+  const [teacherId, setTeacherId] = useState(lesson.teacher?.id ?? "");
   const [reason, setReason] = useState(EMPTY_REASON);
   const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const teachers = options.teachers.some((x) => x.id === lesson.teacher.id) ? options.teachers : [lesson.teacher, ...options.teachers];
+  const current = lesson.teacher;
+  const teachers = !current || options.teachers.some((x) => x.id === current.id) ? options.teachers : [current, ...options.teachers];
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
+    if (!teacherId) found.teacherId = t("agenda.edit.teacherRequired");
     if (!reason.code) found.reason = t("agenda.correct.reasonRequired");
     else if (!reasonValid(reason)) found.reasonText = t("reasons.textError");
     return found;
@@ -104,6 +106,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
           <Field label={t("agenda.correct.teacher")} error={errors.teacherId}>
             {(c) => (
               <Select {...c} className="min-h-11" value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
+                {!current && <option value="">{t("agenda.teacherPending")}</option>}
                 {teachers.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}

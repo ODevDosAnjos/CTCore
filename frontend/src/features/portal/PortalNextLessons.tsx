@@ -70,7 +70,7 @@ export function PortalNextLesson({ lesson, agenda, heading = "h2", labelledBy }:
       </div>
       <p className="mt-1 break-words font-medium">{lesson.title}</p>
       <p className="break-words text-sm text-muted-foreground">
-        {lesson.teacherName} · {place(lesson)}
+        {lesson.teacherName ?? t("agenda.teacherPending")} · {place(lesson)}
       </p>
     </Card>
   );

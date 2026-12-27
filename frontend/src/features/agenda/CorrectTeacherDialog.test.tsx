@@ -13,9 +13,9 @@ const teachers = [
   { id: "t2", name: "João Pereira" },
 ];
 let sent: unknown[] = [];
-function open(opts: { agenda?: number; put?: number } = {}) {
+function open(opts: { agenda?: number; put?: number; teacher?: null } = {}) {
   sent = [];
-  const lesson = lessonFixture({ status: "COMPLETED" });
+  const lesson = lessonFixture({ status: "COMPLETED", ...(opts.teacher === null ? { teacher: null } : {}) });
   server.use(
     http.get("/api/v1/agenda", () =>
       opts.agenda ? HttpResponse.json({ code: "X" }, { status: opts.agenda }) : HttpResponse.json({ units: [], unit: { id: "u1", name: "Centro" }, teachers, modalities: [], lessons: [], noClassDays: [] }),
@@ -49,6 +49,22 @@ describe("CorrectTeacherDialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar Correção" }));
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(sent).toEqual([{ scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t2", reason: "OTHER", reasonText: "Troca registrada" }]);
+  });
+
+  it("CA17 (#1182): aula que passou sem professor exige escolher quem deu a aula", async () => {
+    const user = userEvent.setup();
+    const { dialog, onSaved } = open({ teacher: null });
+    await ready();
+    const field = within(dialog).getByLabelText("Professor que Deu a Aula");
+    expect(field).toHaveValue("");
+    await pickReason(user, within(dialog), "OTHER", "Professor saiu");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar Correção" }));
+    expect(await within(dialog).findByText("Escolha o professor da aula.")).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    await user.selectOptions(field, "t2");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar Correção" }));
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(sent).toEqual([expect.objectContaining({ teacherId: "t2" })]);
   });
 
   it("CA7: fora dos 30 dias o servidor devolve 409 e a janela mostra a mensagem", async () => {

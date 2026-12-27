@@ -35,7 +35,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function nextClassText(t: TFunction, next: NonNullable<ClassDetail["nextClass"]>) {
   const days = relativeDay(next.date);
   const day = days === 0 ? t("classes.panel.today") : days === -1 ? t("classes.panel.tomorrow") : formatDate(next.date).slice(0, 5);
-  return t("classes.panel.nextLine", { day, time: hourText(next.startsAt), teacher: next.teacher.name });
+  return t("classes.panel.nextLine", { day, time: hourText(next.startsAt), teacher: next.teacher?.name ?? t("agenda.teacherPending") });
 }
 
 // Alunos mostrados no painel; o restante vai por "Ver todos os alunos" (D5).

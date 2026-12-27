@@ -25,3 +25,5 @@ f01730ec067a32c71ecd7d3674d8487839345799:backend/src/test/java/br/com/ctcore/sig
 97bcab2784cf5fa72b9733bb9dbdd26d8b181a4b:backend/src/test/java/br/com/ctcore/signup/SignupBase.java:generic-api-key:37
 # Cupons do painel (#1011): senha fictícia de teste, não é segredo. Literal trocado na correção; o commit antigo continua na história do PR #1099.
 72270efc390a95097675385a6707ee4eab83dd65:backend/src/test/java/br/com/ctcore/identity/PlatformCouponsIT.java:generic-api-key:88
+# Portal do adulto (#1172): senha fictícia de teste, não é segredo. Literal trocado na correção; o commit antigo continua na história da branch do épico #1170.
+b6597698fcce54602d6d934df4b0f45cf2737762:backend/src/test/java/br/com/ctcore/student/AdultPortalAccountIT.java:generic-api-key:38

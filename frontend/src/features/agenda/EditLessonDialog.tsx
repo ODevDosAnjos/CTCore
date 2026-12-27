@@ -45,14 +45,15 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const [date, setDate] = useState(lesson.date);
   const [from, setFrom] = useState(lesson.startsAt);
   const [to, setTo] = useState(lesson.endsAt);
-  const [teacherId, setTeacherId] = useState(lesson.teacher.id);
+  const [teacherId, setTeacherId] = useState(lesson.teacher?.id ?? "");
   const [notify, setNotify] = useState(false);
   // issue 904 (RF-AGE-03): quem não envia comunicado (o Professor) não vê a chave "Avisar a turma".
   const canNotify = useOptionalPermissions()?.permissions?.ANNOUNCEMENTS !== "NONE";
   const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const teachers = options.teachers.some((x) => x.id === lesson.teacher.id) ? options.teachers : [lesson.teacher, ...options.teachers];
+  const current = lesson.teacher;
+  const teachers = !current || options.teachers.some((x) => x.id === current.id) ? options.teachers : [current, ...options.teachers];
   const following = scope === "FOLLOWING";
   const shift = date ? Math.abs(daysBetween(lesson.date, date)) : 0;
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
@@ -60,13 +61,14 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const summary = [
     shift > 0 ? t("agenda.edit.shift", { count: shift }) : t("agenda.edit.shiftNone"),
     t("agenda.edit.reach", { count: lesson.followingCount, until: lesson.followingUntil ? br(lesson.followingUntil).slice(0, 5) : "" }),
-    ...(teacherId !== lesson.teacher.id ? [t("agenda.edit.substitution")] : []),
+    ...(teacherId && teacherId !== current?.id ? [t("agenda.edit.substitution")] : []),
   ];
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
     if (!date) found.date = t("agenda.edit.dateRequired");
     if (!from || !to || to <= from) found.endsAt = t("agenda.edit.timeOrder");
+    if (!teacherId) found.teacherId = t("agenda.edit.teacherRequired");
     return found;
   }
 
@@ -83,7 +85,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     try {
       await editLesson(lesson.id, { scope, date, startsAt: from, endsAt: to, teacherId });
       onClose();
-      onSaved({ teacherChanged: teacherId !== lesson.teacher.id, timeChanged: date !== lesson.date || from !== lesson.startsAt || to !== lesson.endsAt, notify: canNotify && notify, date, startsAt: from });
+      onSaved({ teacherChanged: teacherId !== current?.id, timeChanged: date !== lesson.date || from !== lesson.startsAt || to !== lesson.endsAt, notify: canNotify && notify, date, startsAt: from });
     } catch (e) {
       const next: Record<string, string> = {};
       if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[f.field] = f.message;
@@ -144,6 +146,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
           <Field label={t("agenda.edit.teacher")} hint={t("agenda.edit.teacherHelp", { modality: lesson.modality.name })} error={errors.teacherId}>
             {(c) => (
               <Select {...c} className="min-h-11" value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
+                {!current && <option value="">{t("agenda.teacherPending")}</option>}
                 {teachers.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}

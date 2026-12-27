@@ -376,6 +376,10 @@
       "title": "Duas Etapas",
       "backupTitle": "Código de Reserva",
       "intro": "Digite o código de 6 números do seu app autenticador.",
+      "introAfter": {
+        "reset": "Senha nova criada. Para entrar, digite o código de 6 números do seu app autenticador.",
+        "invite": "Convite aceito. Para entrar, digite o código de 6 números do seu app autenticador."
+      },
       "introBackup": "Use um dos 10 códigos que você guardou ao ativar as duas etapas.",
       "backupHint": "Cada código vale uma vez.",
       "backupInfo": "Depois de entrar, gere códigos novos em Minha conta: restam {{n}}.",
@@ -2041,6 +2045,7 @@
     "nextWeek": "Próxima Semana",
     "noClass": "Sem Aula",
     "cancelled": "Cancelada",
+    "teacherPending": "Professor a Definir",
     "substitute": "Substituição",
     "adhoc": "Avulsa",
     "new": {
@@ -2154,6 +2159,7 @@
       "substitution": "O titular da turma não muda; a aula vira “Substituição”.",
       "notify": "Avisar a Turma",
       "notifyHelp": "Abre o comunicado pronto depois de salvar",
+      "teacherRequired": "Escolha o professor da aula.",
       "dateRequired": "Informe a data.",
       "timeOrder": "Informe início e término, com o término depois do início.",
       "save": "Salvar",

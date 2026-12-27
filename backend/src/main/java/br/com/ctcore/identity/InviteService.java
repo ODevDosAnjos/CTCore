@@ -31,7 +31,7 @@ public class InviteService {
     static final int MAX_RESENDS_PER_DAY = 3;
 
     public record Issued(UUID inviteId, UUID linkId, UUID accountId, String code) {}
-    public record Accepted(UUID accountId, UUID linkId, UUID organizationId) {}
+    public record Accepted(UUID accountId, UUID linkId, UUID organizationId, String email) {}
 
     private record Target(UUID accountId, String email, Role role, Set<UUID> units) {}
     private record Found(UUID inviteId, UUID accountId, UUID linkId, UUID organizationId, String email, String name, String status,
@@ -379,7 +379,7 @@ public class InviteService {
 
     /**
      * Accepts with the invite code (RN-ACE-07): a new account sets its password (RN-ACE-08), an existing one proves it.
-     * Single use is enforced by the conditional update; wrong password counts as a failed login (CA5).
+     * Single use is enforced by the conditional update; wrong password counts as a failed login (CA5). Opens no session: AuthService does.
      */
     public Accepted accept(String code, String password, String ip) {
         Found f = usable(code);
@@ -398,7 +398,6 @@ public class InviteService {
                 attempts.record(f.email(), ip, LoginAttempts.Result.WRONG_PASSWORD);
                 throw new IdentityException(Code.INVALID_CREDENTIALS, null);
             }
-            attempts.record(f.email(), ip, LoginAttempts.Result.SUCCESS);
         }
         String hashToSet = newHash;
         accountTx.forAccount(f.accountId(), () -> {
@@ -419,6 +418,6 @@ public class InviteService {
                     null, Map.of("status", "PENDING"), Map.of("status", "ACTIVE"), null, ip));
             return null;
         });
-        return new Accepted(f.accountId(), f.linkId(), f.organizationId());
+        return new Accepted(f.accountId(), f.linkId(), f.organizationId(), f.email());
     }
 }
