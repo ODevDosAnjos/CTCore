@@ -128,10 +128,14 @@ describe("PermissionsTablePage", () => {
     expect(await screen.findByRole("table")).toBeInTheDocument();
   });
 
-  it.each([403, 404])("CA8: %s da unidade vira sem permissão", async (status) => {
+  it.each([
+    [403, "Você Não Tem Acesso"],
+    [404, "Unidade Não Encontrada"], // issue 1200 CA6
+  ])("CA8: %s da unidade mostra %s", async (status, title) => {
     setup();
     server.use(http.get("/api/v1/units/u1", () => new HttpResponse(null, { status })));
-    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tentar de Novo" })).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
   });
 

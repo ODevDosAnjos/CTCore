@@ -103,14 +103,14 @@ export function PlatformNoticesPage() {
   };
 
   const noticesTab = (
-    <Section title={t("platform.notices.tabs.avisos")} heading="h2" action={<Button onClick={() => setNoticeForm(false)}>{t("platform.notices.newNotice")}</Button>}>
+    <Section title={t("platform.notices.tabs.avisos")} heading="h2" action={notices.status !== "forbidden" && <Button onClick={() => setNoticeForm(false)}>{t("platform.notices.newNotice")}</Button>}>
       <Body q={notices} empty={{ title: t("platform.notices.empty.avisos.title"), text: t("platform.notices.empty.avisos.text"), action: null }}>
         {(rows) => <DataTable columns={noticeColumns(t, setNoticeForm, setEnding)} rows={rows} rowKey={(n) => n.id} order="" onOrder={() => {}} />}
       </Body>
     </Section>
   );
   const notesTab = (
-    <Section title={t("platform.notices.tabs.notas")} heading="h2" action={<Button onClick={() => setNoteForm(false)}>{t("platform.notices.newNote")}</Button>}>
+    <Section title={t("platform.notices.tabs.notas")} heading="h2" action={notes.status !== "forbidden" && <Button onClick={() => setNoteForm(false)}>{t("platform.notices.newNote")}</Button>}>
       <Body q={notes} empty={{ title: t("platform.notices.empty.notas.title"), text: t("platform.notices.empty.notas.text"), action: null }}>
         {(rows) => <DataTable columns={noteColumns(t, setNoteForm, setDeleting)} rows={rows} rowKey={(n) => n.id} order="" onOrder={() => {}} />}
       </Body>

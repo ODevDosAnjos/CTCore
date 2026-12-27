@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import { mockPermissions } from "@/mocks/permissions";
+import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -479,8 +480,13 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await ready();
   });
 
-  it("CA18: unidade não encontrada mostra Você não tem acesso", async () => {
+  it("issue 1200 CA6: unidade que não existe diz isso, sem Tentar de Novo; fora do alcance segue sem permissão", async () => {
     setup("COORDINATOR", { read: () => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 }) });
+    expect(await screen.findByRole("heading", { name: "Unidade Não Encontrada" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Tentar de Novo" })).toBeNull();
+    cleanup();
+    queryClient.clear();
+    setup("COORDINATOR", { read: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
   });
 

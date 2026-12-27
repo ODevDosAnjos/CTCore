@@ -5,7 +5,7 @@ import { CircleAlert } from "lucide-react";
 import { EditConflictDialog, type Difference } from "@/components/EditConflictDialog";
 import { LastChange } from "@/components/LastChange";
 import { isValidCnpj, isValidPhone, onlyDigits } from "@/components/fields/masks";
-import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs } from "@/components/ui/tabs";
@@ -294,6 +294,7 @@ function Detail({ id }: { id: string }) {
       />
       {api.status === "loading" && <LoadingState />}
       {api.status === "forbidden" && <ForbiddenState />}
+      {api.status === "notFound" && <EmptyState title={t("unitSettings.notFoundTitle")} text={t("unitSettings.notFoundText")} />}
       {api.status === "error" && <ErrorState onRetry={api.retry} />}
       {d && <Form key={d.id} detail={d} api={api} />}
     </>

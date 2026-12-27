@@ -2531,7 +2531,8 @@
     },
     "inspect": {
       "title": "Plano",
-      "badge": "Desativado",
+      "notFoundTitle": "Plano Não Encontrado",
+      "notFoundText": "Ele não existe ou não está ao seu alcance.",
       "subtitle": "{{unit}} · {{value}} · {{frequency}}",
       "notice": "Plano desativado: só consulta. Reative para editar ou voltar a oferecer.",
       "students": "Alunos que Ainda Usam",
@@ -3200,6 +3201,8 @@
   },
   "unitSettings": {
     "generalTitle": "Configurações da Unidade",
+    "notFoundTitle": "Unidade Não Encontrada",
+    "notFoundText": "Ela não existe nesta organização.",
     "unitWord": "Unidade",
     "tabsLabel": "Seções da Unidade",
     "tabs": {
