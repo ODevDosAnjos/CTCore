@@ -112,6 +112,39 @@ test("Ficha do aluno: benefícios ativos e aba Matrícula com ações no ⋯, a 
   }
 });
 
+// Issue 1178 (RN-ACE-29, RN-RSP-08): a gestão convida o adulto pela ficha e corrige o e-mail do responsável, a 360 px nos dois temas.
+test("Ficha do aluno: convidar o adulto, cancelar o convite e corrigir o responsável", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await entrar(page);
+  await page.evaluate(async (id) => {
+    const atual = (await (await fetch(`/api/v1/students/${id}`)).json()) as Record<string, unknown>;
+    const r = await fetch(`/api/v1/students/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...atual, email: "adulto@alfa.test" }) });
+    if (!r.ok) throw new Error(String(r.status));
+  }, ADULTO);
+  await abrir(page, `/alunos/${ADULTO}`);
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "Enviar Convite" }).click();
+  await expect(main.getByText("Acesso Pendente")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Copiar link do convite" })).toBeVisible();
+  await main.getByRole("button", { name: "Cancelar Convite" }).click();
+  await page.getByRole("button", { name: "Sim, cancelar" }).click();
+  await expect(main.getByText("Sem Acesso")).toBeVisible();
+
+  await abrir(page, `/alunos/${MENOR}?aba=responsaveis`);
+  await main.getByRole("button", { name: "Corrigir Dados" }).click();
+  const janela = page.getByRole("dialog", { name: "Corrigir Dados do Responsável" });
+  await janela.getByLabel("E-mail").fill("corrigido@alfa.test");
+  await expect(janela.getByText("O convite anterior deixa de valer", { exact: false })).toBeVisible();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+    expect(await violations(page)).toEqual([]);
+  }
+  await janela.getByRole("button", { name: "Salvar" }).click();
+  await expect(janela).toHaveCount(0);
+  await expect(main.getByText("corrigido@alfa.test", { exact: false })).toBeVisible();
+});
+
 // Issue 109 (RF-INA-01): a situação de cada modalidade e o "Bloqueia em" no cabeçalho, no Resumo e na Matrícula.
 test("Ficha do aluno: modalidade bloqueada e Bloqueia em, a 360 px nos dois temas", async ({ page, msw }) => {
   const row = (id: string, name: string, over: object) => ({

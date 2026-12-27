@@ -193,4 +193,19 @@ class PlatformOrganizationDetailIT extends PlatformBase {
         assertThat(d.featureCatalog()).containsExactly("alfa", "zeta");
         admin.update("delete from platform_feature");
     }
+
+    @Test
+    @DisplayName("RF-CAD-05: CA8: a ficha traz os primeiros passos só da organização pedida")
+    void gettingStarted() {
+        UUID o = org("Passos", "2026-12-10T12:00:00Z"), other = org("Outra", "2026-12-10T12:00:00Z");
+        unit(o, "Sede", "Rio", true, null, null, null);
+        unit(other, "Sede 2", "Rio", true, "ref", null, null);
+        admin.update("update organization set logo_url = 'logo-x.png' where id = ?", other);
+
+        var steps = detail(o).gettingStarted();
+        assertThat(steps).extracting(PlatformOrganizations.Progress::id).containsExactly(br.com.ctcore.home.GettingStarted.Id.values());
+        assertThat(steps).noneMatch(PlatformOrganizations.Progress::done);
+        assertThat(detail(other).gettingStarted()).filteredOn(PlatformOrganizations.Progress::done).extracting(PlatformOrganizations.Progress::id)
+                .containsExactly(br.com.ctcore.home.GettingStarted.Id.LOGO, br.com.ctcore.home.GettingStarted.Id.PAYMENT_ACCOUNT);
+    }
 }

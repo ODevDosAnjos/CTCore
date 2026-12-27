@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fetchAnnouncements } from "@/features/announcements/useAnnouncements";
 import type { AnnouncementItem } from "@/features/announcements/types";
@@ -10,12 +10,13 @@ import { NotificationGroups } from "@/features/notifications/NotificationList";
 import { useNotificationPanel } from "@/features/notifications/useNotifications";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { PortalHeading } from "./PortalHeading";
 import { refreshPortalShell } from "./usePortalShell";
 
 type Loaded = { tick: number; rows?: AnnouncementItem[]; forbidden?: boolean };
 
-// Comunicados que o Professor vê (RN-COM-01): os que enviou e os das turmas dele; só leitura, a primeira página, mais recentes primeiro.
+// Comunicados que o Professor vê (RN-COM-01): os que enviou e os das turmas dele, já enviados e com o texto; só leitura, a primeira página, mais recentes primeiro.
 function useTeacherAnnouncements() {
   const [tick, setTick] = useState(0);
   const [done, setDone] = useState<Loaded>();
@@ -34,18 +35,28 @@ function useTeacherAnnouncements() {
   return { status, rows: current?.rows ?? [], retry: () => setTick((n) => n + 1) } as const;
 }
 
+// A linha abre o texto logo abaixo, fora do botão, para poder ser selecionado. Entra como texto, nunca como HTML.
 function AnnouncementRow({ a }: { a: AnnouncementItem }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <li className="flex flex-col gap-1.5 px-4 py-3">
-      <span className="flex flex-wrap gap-1.5">
-        <Badge tone="neutral">{t(`announcements.types.${a.type}`)}</Badge>
-        <StatusBadge status={a.status} label={t(`announcements.status.${a.status}`)} />
-      </span>
-      <span className="font-semibold">{a.title}</span>
-      <span className="text-sm text-muted-foreground">
-        {t(`announcements.targetList.${a.target.kind}`, { name: a.target.name })} · {formatDate(a.date)}
-      </span>
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <span className="flex min-w-0 grow flex-col items-start gap-1.5">
+          <Badge tone="neutral">{t(`announcements.types.${a.type}`)}</Badge>
+          <span className="max-w-full break-words font-semibold">{a.title}</span>
+          <span className="max-w-full break-words text-sm text-muted-foreground">
+            {t(`announcements.targetList.${a.target.kind}`, { name: a.target.name })} · {formatDate(a.date)}
+          </span>
+        </span>
+        <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+      </button>
+      {open && <p className="whitespace-pre-wrap break-words px-4 pb-4">{a.body}</p>}
     </li>
   );
 }

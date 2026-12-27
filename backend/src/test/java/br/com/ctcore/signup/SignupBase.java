@@ -69,7 +69,7 @@ abstract class SignupBase extends PostgresIT {
 
     @AfterEach
     void clean() {
-        truncateCascade(admin, "signup", "signup_attempt", "coupon", "organization", "account", "subscription_refund");
+        truncateCascade(admin, "signup", "signup_attempt", "login_attempt", "coupon", "organization", "account", "subscription_refund");
     }
 
     Map<String, Object> body() {
@@ -99,11 +99,24 @@ abstract class SignupBase extends PostgresIT {
 
     /** Cadastro de e-mail confirmado (RF-CAD-02), com o cupom (ou sem). */
     UUID confirmedSignup(String couponCode) throws Exception {
+        return confirmedSignup(DOCUMENT, "maria@exemplo.test", "Academia Fictícia", couponCode);
+    }
+
+    /** O mesmo, com outro documento, outro e-mail e outro nome de academia (issue 1175). */
+    UUID confirmedSignup(String document, String email, String academyName, String couponCode) throws Exception {
         Map<String, Object> b = body();
+        b.put("document", document);
+        b.put("email", email);
+        b.put("academyName", academyName);
         if (couponCode != null) b.put("couponCode", couponCode);
         UUID id = UUID.fromString(read(post("/api/v1/public/signup", b)).path("signupId").asText());
         admin.update("update signup set email_confirmed_at = now() where id = ?", id);
         return id;
+    }
+
+    /** Entra com e-mail e senha; devolve o status da resposta. */
+    int login(String email, String password) throws Exception {
+        return post("/api/v1/auth/login", Map.of("email", email, "password", password, "challengeToken", "t")).getResponse().getStatus();
     }
 
     Map<String, Object> accepted() {
@@ -151,13 +164,22 @@ abstract class SignupBase extends PostgresIT {
                 code, kind, value, validUntil, maxUses, active);
     }
 
+    /** Quantas organizações usaram o cupom, como o painel conta. */
+    int uses(String code) {
+        return admin.queryForObject("select jsonb_array_length(organizations) from platform_coupons() where code = ?", Integer.class, code);
+    }
+
     /** Organização que usou o cupom; {@code paid} diz se a assinatura já teve o primeiro pagamento (RN-CAD-08 só conta depois dele). */
     void usage(String code, String document, boolean paid) {
+        usage(admin, code, document, paid);
+    }
+
+    static void usage(JdbcTemplate jdbc, String code, String document, boolean paid) {
         UUID org = UUID.randomUUID();
-        admin.update("insert into organization (id, name, holder_document) values (?, 'Usou', ?)", org, document);
-        admin.update("insert into subscription (organization_id, status, cycle_start, cycle_end, cycle_anchor_day, status_changed_at, activated_at) "
+        jdbc.update("insert into organization (id, name, holder_document) values (?, 'Usou', ?)", org, document);
+        jdbc.update("insert into subscription (organization_id, status, cycle_start, cycle_end, cycle_anchor_day, status_changed_at, activated_at) "
                 + "values (?, 'ACTIVE', date '2026-12-01', date '2027-01-01', 1, now(), " + (paid ? "now()" : "null") + ")", org);
-        admin.update("insert into subscription_discount (organization_id, kind, value, source, coupon_id) "
+        jdbc.update("insert into subscription_discount (organization_id, kind, value, source, coupon_id) "
                 + "select ?, 'PERCENT', 10, 'COUPON', id from coupon where lower(code) = lower(?)", org, code);
     }
 

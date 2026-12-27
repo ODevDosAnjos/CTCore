@@ -126,6 +126,23 @@ class ReminderJobIT extends ReminderBase {
     }
 
     @Test
+    @DisplayName("Issue 1147 CA1, CA2: adulto com cobrança que guarda responsável que não é mais o financeiro (desligado ou trocado): vai ao aluno")
+    void adultFormerPayer() {
+        var t = tenant();
+        UUID unlinked = adult(t, "rem-desligado@example.com"), swapped = adult(t, "rem-trocado@example.com");
+        UUID gone = BillingFixtures.guardian(adminJdbc(), t.orgId(), unlinked, true);
+        UUID former = BillingFixtures.guardian(adminJdbc(), t.orgId(), swapped, false);
+        BillingFixtures.guardian(adminJdbc(), t.orgId(), swapped, true);
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", gone, charge(t, unlinked, "2026-10-08", "OPEN"));
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", former, charge(t, swapped, "2026-10-08", "OPEN"));
+        adminJdbc().update("delete from student_guardian where student_id = ?", unlinked);
+        assertThat(job().runOnce()).isEqualTo(2);
+        assertThat(mails("rem-desligado%")).hasSize(1);
+        assertThat(mails("rem-trocado%")).hasSize(1);
+        assertThat(mails("gen-%")).isEmpty();
+    }
+
+    @Test
     @DisplayName("CA6: sem endereço registra NO_ADDRESS sem mensagem; com endereço marcado Com problema a mensagem fica SKIPPED e o histórico EMAIL_PROBLEM")
     void noAddressAndProblem() {
         var t = tenant();
@@ -163,12 +180,30 @@ class ReminderJobIT extends ReminderBase {
                 ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(EmailTemplate.class), ArgumentMatchers.any(), ArgumentMatchers.any());
         var logs = captureLogs();
         try {
-            new ReminderJob(transactions, jdbc, failing, new BlockWarningSms(jdbc, sms, messages, clock), clock).runOnce();
+            new ReminderJob(transactions, jdbc, organizations, failing, new BlockWarningSms(jdbc, sms, messages, clock), clock).runOnce();
         } finally {
             release(logs);
         }
         assertThat(history(bad)).isEmpty();
         assertThat(history(good)).hasSize(1);
         assertThat(logs.list).anyMatch(e -> e.getFormattedMessage().contains("IllegalStateException")).noneMatch(e -> e.getFormattedMessage().contains("rem-erro"));
+    }
+
+    @Test
+    @DisplayName("#1196 CA13: data que o banco não sabe calcular numa organização vai ao log só com a classe e não para os lembretes das outras")
+    void searchErrorIsolated() {
+        var broken = tenant();
+        var fine = tenant();
+        charge(broken, adult(broken, "rem-infinita@example.com"), "infinity", "OPEN");
+        UUID good = charge(fine, adult(fine, "rem-vizinha@example.com"), "2026-10-08", "OPEN");
+        var logs = captureLogs();
+        try {
+            assertThat(job().runOnce()).isEqualTo(1);
+        } finally {
+            release(logs);
+        }
+        assertThat(history(good)).hasSize(1);
+        assertThat(logs.list).filteredOn(e -> e.getFormattedMessage().contains(broken.orgId().toString())).singleElement()
+                .satisfies(e -> assertThat(e.getFormattedMessage()).startsWith("charge reminders failed").doesNotContain("infinit", "@"));
     }
 }

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { PendingBoleto } from "./usePortalPayment";
 
-export type PaymentOutcome = "PAID" | "WAITING" | "NOT_COMPLETED";
+/** Os dois últimos só vêm no portal (issue 1187). */
+export type PaymentOutcome = "PAID" | "WAITING" | "NOT_COMPLETED" | "UNDER_REVIEW" | "REFUNDED";
 /** O que a volta da página precisa saber de uma tentativa (portal e assinatura). */
 export interface ReturnedAttempt {
   status: string;
@@ -26,7 +27,8 @@ export function useReturnPhase(result: PaymentOutcome | null | undefined, boleto
     const timer = setTimeout(() => setSlow(true), PAYMENT_SLOW_MS);
     return () => clearTimeout(timer);
   }, []);
-  if (result === "PAID") return "paid";
+  // Dinheiro que entrou, com ou sem baixa, ou que já voltou: quem desenha é a tela, e não há o que tentar de novo.
+  if (result === "PAID" || result === "UNDER_REVIEW" || result === "REFUNDED") return "paid";
   if (result === "NOT_COMPLETED" || (!boleto && (resultado === "falha" || resultado === "abandono"))) return "failed";
   return boleto || slow ? "waiting" : "confirming";
 }

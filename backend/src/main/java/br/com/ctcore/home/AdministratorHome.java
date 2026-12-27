@@ -40,7 +40,7 @@ public class AdministratorHome {
             @JsonProperty("class") Ref trainingClass, String title, Ref unit, Ref modality, Ref teacher, int activeStudents) {}
 
     public record UnitPendings(UUID id, String name, long overdueCount, long pendingProofs, long blockingSoonCount, long openRequests,
-            long termPendingCount, long incompleteCount, long emailProblemCount) {}
+            long termPendingCount, long incompleteCount, long emailProblemCount, long classesWithoutHeadCount) {}
 
     public record View(long receivedTodayCents, long receivedTodayCount, long dueTodayCents, long dueTodayCount, long termPendingCount,
             long incompleteCount, long emailProblemCount, List<UnitPendings> units, List<Lesson> lessonsToday) {}
@@ -69,7 +69,8 @@ public class AdministratorHome {
         if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, List.of(), List.of());
         List<UnitPendings> pendings = aggregates.perUnit(who, units).units().stream().map(u -> new UnitPendings(u.id(), u.name(), u.overdueCount(),
-                u.pendingProofs(), u.blockingSoonCount(), u.openRequests(), u.termPendingCount(), u.incompleteCount(), u.emailProblemCount())).toList();
+                u.pendingProofs(), u.blockingSoonCount(), u.openRequests(), u.termPendingCount(), u.incompleteCount(), u.emailProblemCount(),
+                u.classesWithoutHeadCount())).toList();
         // O aluno de duas unidades conta uma vez no total, como na lista.
         long[] seals = aggregates.seals(who, units.stream().map(UnitScope.Reachable::id).toList());
         Instant now = clock.instant();
@@ -87,7 +88,7 @@ public class AdministratorHome {
             List<Lesson> lessons = jdbc.sql("select l.id, l.lesson_date, l.starts_at, l.ends_at, l.cancelled, c.id, c.name, l.title, u.id, u.name, m.id, m.name, "
                     + "t.id, t.name, u.timezone from lesson l join unit u on u.id = l.unit_id and u.organization_id = l.organization_id "
                     + "left join training_class c on c.id = l.class_id and c.organization_id = l.organization_id "
-                    + "join modality m on m.id = coalesce(l.modality_id, c.modality_id) join teacher t on t.id = l.teacher_id and t.organization_id = l.organization_id "
+                    + "join modality m on m.id = coalesce(l.modality_id, c.modality_id) left join teacher t on t.id = l.teacher_id and t.organization_id = l.organization_id "
                     + "where l.organization_id = :org and l.unit_id in (:units) and l.lesson_date = " + Charges.today("u")
                     + " order by l.starts_at, u.name, coalesce(c.name_key, l.title), l.id")
                     .params(params).query((rs, i) -> {
@@ -100,7 +101,7 @@ public class AdministratorHome {
                         return new Lesson(rs.getObject(1, UUID.class), day.toString(), from.toString(), to.toString(), cancelled, status,
                                 classId == null ? null : new Ref(classId, rs.getString(7)), rs.getString(8),
                                 new Ref(rs.getObject(9, UUID.class), rs.getString(10)), new Ref(rs.getObject(11, UUID.class), rs.getString(12)),
-                                new Ref(rs.getObject(13, UUID.class), rs.getString(14)),
+                                rs.getObject(13) == null ? null : new Ref(rs.getObject(13, UUID.class), rs.getString(14)),
                                 classId == null ? 0 : activeByClass.computeIfAbsent(classId, classes::activeStudentsOf));
                     }).list();
             return new View(received[0], received[1], due[0], due[1], seals[0], seals[1], seals[2], pendings, lessons);

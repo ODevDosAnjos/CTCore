@@ -49,7 +49,7 @@ describe("PaymentAccountsTab (RF-PAG-01)", () => {
     expect(card("Matriz")).toHaveTextContent("Usada por:");
 
     await connect(user, "matriz");
-    expect(await screen.findByText("já existe uma conta com este apelido")).toBeInTheDocument();
+    expect(await screen.findByText("Já existe uma conta com este apelido.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
 
     await connect(user, "Filial");

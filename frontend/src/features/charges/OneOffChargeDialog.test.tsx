@@ -156,7 +156,7 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     setup({ post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "dueOn", message: "não pode ser anterior a hoje" }] }, { status: 400 }) });
     await fill(user);
     await user.click(screen.getByRole("button", { name: /^Criar cobrança$/i }));
-    expect(await screen.findByText("não pode ser anterior a hoje")).toBeInTheDocument();
+    expect(await screen.findByText("Não pode ser anterior a hoje.")).toBeInTheDocument();
   });
 
   it("estados da busca: carregando, vazio, erro com nova tentativa e sem permissão", async () => {

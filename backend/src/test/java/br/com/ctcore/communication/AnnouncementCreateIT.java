@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 /** RF-COM-02 (#82, R3, R4, R7 a R10): criar e enviar o comunicado, validações, permissão por destino, limite do dia. */
 class AnnouncementCreateIT extends AnnouncementBase {
     @Autowired Outbox outbox;
+    @Autowired br.com.ctcore.mail.EmailRetryJob queue;
 
     @AfterEach
     void clearOutbox() {
@@ -66,8 +67,11 @@ class AnnouncementCreateIT extends AnnouncementBase {
         assertThat(adminJdbc().queryForObject("select array_to_string(channels, ',') from announcement where id = ?", String.class, id)).isEqualTo("PORTAL,EMAIL");
         assertThat(count("select count(*) from email_message where organization_id = ? and template = 'ANNOUNCEMENT'", t.orgId())).isEqualTo(3);
         assertThat(count("select count(*) from email_message where organization_id = ? and template = 'ANNOUNCEMENT' and status = 'SKIPPED' and last_error = 'OPT_OUT'", t.orgId())).isEqualTo(1);
+        assertThat(outbox.list()).as("#1183: o pedido só põe na fila").isEmpty();
+        assertThat(count("select count(*) from email_message where announcement_id = ?", id)).isEqualTo(3);
+        queue.run();
         var sent = outbox.list().stream().filter(m -> m.recipient().equals("envio-1@example.test")).findFirst().orElseThrow().content();
-        assertThat(sent).contains("Atenção", "Reunião de pais", "o site (https://exemplo.test/x)", "&lt;b&gt;", "&amp;").doesNotContain("**");
+        assertThat(sent).contains("Atenção", "Reunião de pais<br><br>Atenção", "o site (https://exemplo.test/x)", "&lt;b&gt;", "&amp;").doesNotContain("**");
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'announcement.create' and after_data::text not like '%Texto%' "
                 + "and after_data::text not like '%exemplo.test%' and after_data::text like '%Reunião de pais%'", t.orgId())).isEqualTo(1);
         assertThat(titles("", admin)).containsExactly("Reunião de pais");

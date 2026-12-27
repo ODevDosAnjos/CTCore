@@ -106,7 +106,7 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
       expect(res.status).toBe(400);
       return (await res.json()).fields[0].field;
     };
-    expect(await field(await reneg([ids[0], ids[1]], { amountCents: 14000 }))).toBe("amountCents");
+    expect(await field(await reneg([ids[1], ids[2]], { amountCents: 14000 }))).toBe("amountCents");
     expect(await field(await reneg([ids[0]], { installments: 0 }))).toBe("installments");
     expect(await field(await reneg([ids[0]], { installments: 7 }))).toBe("installments");
     expect(await field(await reneg([ids[0]], { firstDueOn: "2020-01-01" }))).toBe("firstDueOn");
@@ -119,10 +119,12 @@ describe("painel, cancelar e renegociar x OpenAPI (RF-COB-02, #73, CA21)", () =>
     expect(await field(await reneg([ids[0], ids[0]]))).toBe("chargeIds");
     expect(await field(await reneg([ids[0]], { reason: "HOLIDAY" }))).toBe("reason");
     expect((await detail(ids[0])).charge.status).not.toBe("RENEGOTIATED");
-    const sum = await reneg([ids[0], ids[1]], { installments: 2 });
+    // #1186: ids[0] é mensalidade; ids[1] e ids[2], avulsas.
+    expect(await field(await reneg([ids[0], ids[1]]))).toBe("chargeIds");
+    const sum = await reneg([ids[1], ids[2]], { installments: 2 });
     expect(sum.status).toBe(201);
     expect((await sum.json()).reduce((t: number, c: { amountCents: number }) => t + c.amountCents, 0)).toBe(40000);
-    const single = await (await reneg([ids[2]], { amountCents: 8000, installments: 1 })).json();
+    const single = await (await reneg([ids[0]], { amountCents: 8000, installments: 1 })).json();
     expect(single).toHaveLength(1);
     expect(single[0]).toMatchObject({ amountCents: 8000, dueOn: "2099-01-31" });
   });

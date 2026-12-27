@@ -25,7 +25,7 @@ function semMockNoBuild(): Plugin {
 export default defineConfig({
   plugins: [siteTokens(), react(), tailwindcss(), semMockNoBuild(), siteDev()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  server: { proxy: { "/api": "http://localhost:8080" } },
+  server: { proxy: { "/api": process.env.API_PROXY ?? "http://localhost:8080" } },
   test: {
     globals: true,
     environment: "jsdom",

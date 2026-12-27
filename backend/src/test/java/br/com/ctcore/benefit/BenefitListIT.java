@@ -156,6 +156,14 @@ class BenefitListIT extends OrganizationBase {
         assertThat(names(list("?type=AMOUNT&modalityId=" + jiu, coord))).containsExactly("Pedro");
         assertThat(names(list("?type=AMOUNT&modalityId=" + jiu + "&unitId=" + t.unitId(), coord))).isEmpty();
         assertThat(status("?type=X", coord)).isEqualTo(400);
+        // #1180 (RNF-51): os dois tipos juntos, também nas contagens das abas; vazio é "sem filtro".
+        var both = list("?type=PERCENT,AMOUNT", coord);
+        assertThat(names(both)).containsExactly("Pedro", "Maria", "João");
+        assertThat(both.get("total").asInt()).isEqualTo(3);
+        assertThat(both.get("counts").get("active").asInt()).isEqualTo(3);
+        assertThat(names(list("?type=PERCENT,AMOUNT&unitId=" + second, coord))).containsExactly("Pedro");
+        assertThat(names(list("?type=", coord))).hasSize(3);
+        assertThat(status("?type=PERCENT,X", coord)).isEqualTo(400);
         assertThat(status("?status=XYZ", coord)).isEqualTo(400);
     }
 

@@ -23,7 +23,8 @@ export interface InfoUnit {
 }
 export interface InfoClass {
   clazz: { id: string; name: string };
-  teacherName: string;
+  // Nulo: o titular está inativo (RN-PRO-05).
+  teacherName: string | null;
   schedule: { weekday: number; startsAt: string; endsAt: string }[];
 }
 export interface InfoLevel {

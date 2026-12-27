@@ -212,7 +212,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     await user.clear(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"));
     await user.type(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"), "1");
     await user.click(save());
-    expect(await screen.findByText("limite recusado pelo servidor")).toBeInTheDocument();
+    expect(await screen.findByText("Limite recusado pelo servidor.")).toBeInTheDocument();
     expect(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula")).toHaveAttribute("aria-invalid", "true");
   });
 

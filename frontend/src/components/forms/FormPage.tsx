@@ -3,10 +3,10 @@ import { Section } from "@/components/Card";
 import { FormFooter } from "@/components/ui/form-footer";
 import { Button } from "@/components/ui/button";
 
-/** Modelo Formulário (RNF-59, R11): os blocos e, fixos embaixo, Cancelar e a ação principal. */
-export function FormPage({ children, footer }: { children: ReactNode; footer: ReactNode }) {
+/** Modelo Formulário (RNF-59, R11): os blocos e, fixos embaixo, Cancelar e a ação principal. `busy`: a gravação em curso, na tela sem `<form>`. */
+export function FormPage({ children, footer, busy }: { children: ReactNode; footer: ReactNode; busy?: boolean }) {
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" aria-busy={busy}>
       {children}
       <FormFooter>{footer}</FormFooter>
     </div>

@@ -55,6 +55,7 @@ class CheckoutBoletoIT extends PortalPaymentBase {
         assertThat(s.get("status").asText()).isEqualTo("CREATED");
         assertThat(s.get("boleto").get("dueOn").asText()).isEqualTo("2026-12-11");
         assertThat(s.get("boleto").get("url").asText()).isNotBlank();
+        assertThat(s.get("boleto").get("outdated").asBoolean()).isFalse();
         assertThat(json(options(f.who(), ids(f.a()))).get("pendingBoleto").get("dueOn").asText()).isEqualTo("2026-12-11");
         assertThat(onFinance(f, f.a()).get("dueOn").asText()).isEqualTo("2026-12-11");
         assertThat(onFinance(f, f.b()).isNull()).isTrue();
@@ -77,10 +78,52 @@ class CheckoutBoletoIT extends PortalPaymentBase {
         adminJdbc().update("update provider_payment set boleto_due_on = date '2026-12-07' where reference = ?", id);
         reconciliation.runHourly();
         assertThat(adminJdbc().queryForObject("select status from payment_attempt where id = ?", String.class, id)).isEqualTo("EXPIRED");
+        assertThat(json(status(f.who(), id)).get("result").asText()).isEqualTo("NOT_COMPLETED");
         assertThat(json(options(f.who(), ids(f.a()))).get("pendingBoleto").isNull()).isTrue();
         assertThat(onFinance(f, f.a()).isNull()).isTrue();
         assertThat(count("select count(*) from payment_alert")).isZero();
         assertThat(count("select count(*) from email_message where template = 'PAYMENT_REFUSED'")).isZero();
+    }
+
+    /** O boleto que não vale mais: com o vencimento, sem o endereço. */
+    private static void outdated(JsonNode boleto) {
+        assertThat(boleto.get("outdated").asBoolean()).as(boleto.toString()).isTrue();
+        assertThat(boleto.get("url").isNull()).isTrue();
+        assertThat(boleto.get("dueOn").asText()).isEqualTo("2026-12-11");
+    }
+
+    @Test
+    @DisplayName("#1187 CA5: a cobrança muda de valor: o boleto antigo não é oferecido na situação, nas opções nem no Financeiro; o boleto novo, sim")
+    void repriced() throws Exception {
+        Fx f = family("resp@portal.example");
+        UUID id = boleto(f);
+        adminJdbc().update("update charge set amount_cents = 12000 where id = ?", f.a());
+        outdated(json(status(f.who(), id)).get("boleto"));
+        outdated(json(options(f.who(), ids(f.a()))).get("pendingBoleto"));
+        outdated(onFinance(f, f.a()));
+
+        UUID next = boleto(f);
+        assertThat(next).isNotEqualTo(id);
+        for (JsonNode b : new JsonNode[] {json(status(f.who(), next)).get("boleto"), json(options(f.who(), ids(f.a()))).get("pendingBoleto"), onFinance(f, f.a())}) {
+            assertThat(b.get("outdated").asBoolean()).isFalse();
+            assertThat(b.get("url").asText()).isNotBlank();
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"PAID", "CANCELED", "RENEGOTIATED"})
+    @DisplayName("#1187 CA7: boleto de duas cobranças em que uma saiu de aberta não vale mais para a outra; em conferência de comprovante, vale")
+    void siblingChanged(String state) throws Exception {
+        Fx f = family("resp@portal.example");
+        UUID id = UUID.randomUUID();
+        assertThat(pay(f.who(), id, f.a(), f.b()).getStatus()).isEqualTo(201);
+        assertThat(notice(onPage(id, BOLETO, PENDING))).isEqualTo(200);
+        adminJdbc().update("update charge set status = 'IN_REVIEW' where id = ?", f.a());
+        assertThat(onFinance(f, f.b()).get("outdated").asBoolean()).isFalse();
+        adminJdbc().update("update charge set status = ? where id = ?", state, f.a());
+        outdated(onFinance(f, f.b()));
+        outdated(json(options(f.who(), ids(f.b()))).get("pendingBoleto"));
+        outdated(json(status(f.who(), id)).get("boleto"));
     }
 
     @Test

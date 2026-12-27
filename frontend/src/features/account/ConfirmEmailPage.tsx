@@ -4,7 +4,6 @@ import { Link, useParams } from "react-router";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { useSession } from "@/features/auth/SessionProvider";
 import { ApiError, api } from "@/lib/api";
 import { useReloadSession } from "./useAccount";
 import { ActionError } from "@/components/errors/ActionError";
@@ -14,7 +13,6 @@ import { ActionError } from "@/components/errors/ActionError";
 export function ConfirmEmailPage() {
   const { t } = useTranslation();
   const { code = "" } = useParams();
-  const { refresh } = useSession();
   const reload = useReloadSession();
   const [failure, setFailure] = useState<unknown>(null);
   const [phase, setPhase] = useState<
@@ -32,11 +30,8 @@ export function ConfirmEmailPage() {
       setPhase("done");
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
-      if (status === 401) void refresh();
-      else {
-        setFailure(err);
-        setPhase(status === 410 ? "invalid" : "failed");
-      }
+      setFailure(err);
+      setPhase(status === 410 ? "invalid" : "failed");
     }
   }
 

@@ -25,7 +25,8 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
     expect(Object.keys(openapi.paths["/students/{id}/modalities"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "401", "403", "404", "409", "422"]));
     expect(Object.keys(openapi.paths["/students/{id}/enrollment"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
     expect(openapi.paths["/students/lookup"].get.parameters.map((p: { name: string }) => p.name)).toEqual(["cpf", "email"]);
-    expect(openapi.components.schemas.StudentLookup.required).toContain("enrollmentStatus");
+    // #1203: a busca não devolve a situação da matrícula (RN-ALU-06).
+    expect(Object.keys(openapi.components.schemas.StudentLookup.properties)).toEqual(["id", "name", "photoUrl", "draftStep"]);
   });
 
   it("sem sessão 401; Professor 403; aluno de outra unidade do Administrador, 404", async () => {

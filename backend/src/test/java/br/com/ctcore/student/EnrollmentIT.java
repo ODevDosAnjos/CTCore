@@ -284,7 +284,8 @@ class EnrollmentIT extends OrganizationBase {
         UUID first = UUID.fromString(ok(enroll(s, body(input(bjj, 5)), coordinator(t)), 201).get("id").asText());
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where student_id = ?", s);
         assertThat(ok(send(HttpMethod.GET, "/" + s + "/enrollment", null, coordinator(t)), 200).get("status").asText()).isEqualTo("FORMER");
-        assertThat(ok(send(HttpMethod.GET, "/lookup?cpf=52998224725", null, coordinator(t)), 200).get("enrollmentStatus").asText()).isEqualTo("FORMER");
+        // #1203: a busca não diz que é ex-aluno
+        assertThat(ok(send(HttpMethod.GET, "/lookup?cpf=52998224725", null, coordinator(t)), 200).fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "draftStep");
 
         JsonNode back = ok(enroll(s, body(input(judo, 10)), coordinator(t)), 201);
         assertThat(back.get("id").asText()).isEqualTo(first.toString());
@@ -315,7 +316,7 @@ class EnrollmentIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA10 (RN-ALU-06): busca por CPF ou e-mail devolve só id, nome, foto e situação; sem ou com os dois, 400; outra organização, 404")
+    @DisplayName("CA10 (RN-ALU-06): busca por CPF ou e-mail devolve só id, nome, foto e etapa do rascunho, nunca a situação (#1203); sem ou com os dois, 400; outra organização, 404")
     void lookup() throws Exception {
         Tenant t = tenant();
         Offer bjj = offer(t, t.unitId(), 0);
@@ -324,10 +325,11 @@ class EnrollmentIT extends OrganizationBase {
         for (String query : new String[] {"?cpf=52998224725", "?email=SEM@ficticia.example"}) {
             JsonNode found = ok(send(HttpMethod.GET, "/lookup" + query, null, admin(t, unit(t, true))), 200);
             assertThat(found.get("id").asText()).isEqualTo(none.toString());
-            assertThat(found.get("enrollmentStatus").asText()).isEqualTo("NONE");
-            assertThat(found.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "enrollmentStatus", "draftStep");
+            assertThat(found.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "draftStep");
         }
-        assertThat(ok(send(HttpMethod.GET, "/lookup?email=ativo@ficticia.example", null, coordinator(t)), 200).get("enrollmentStatus").asText()).isEqualTo("ACTIVE");
+        JsonNode enrolled = ok(send(HttpMethod.GET, "/lookup?email=ativo@ficticia.example", null, admin(t, unit(t, true))), 200);
+        assertThat(enrolled.get("id").asText()).isEqualTo(active.toString());
+        assertThat(enrolled.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "draftStep");
         assertThat(send(HttpMethod.GET, "/lookup", null, coordinator(t)).getStatus()).isEqualTo(400);
         assertThat(send(HttpMethod.GET, "/lookup?cpf=52998224725&email=sem@ficticia.example", null, coordinator(t)).getStatus()).isEqualTo(400);
         assertThat(send(HttpMethod.GET, "/lookup?email=sem@ficticia.example", null, coordinator(tenant())).getStatus()).isEqualTo(404);

@@ -29,6 +29,8 @@ import { ListSummary } from "@/components/query/ListSummary";
 import { TotalsCards } from "@/components/query/TotalsCards";
 import { ListFooter } from "@/components/query/ListFooter";
 import { PeriodFilter } from "@/components/query/PeriodFilter";
+import { ReportChart } from "@/components/report/ReportChart";
+import { ReportExport } from "@/components/report/ReportExport";
 import { RowMenu } from "@/components/query/RowMenu";
 import { SelectionBar } from "@/components/query/SelectionBar";
 import { BlockedState, EmptyState, ErrorState, ForbiddenState, LinkExpiredState, LoadingState } from "@/components/states";
@@ -126,6 +128,31 @@ function ValueFields({ theme }: { theme: string }) {
   );
 }
 
+// Peças dos relatórios (issue 163). Dia fixo, para os atalhos não mudarem com o relógio.
+const REPORT_DAY = () => new Date("2026-10-26T15:00:00Z");
+const REPORT_MONTHS = [
+  { key: "2026-08", label: "ago/2026" },
+  { key: "2026-09", label: "set/2026" },
+  { key: "2026-10", label: "out/2026", inProgress: true },
+];
+
+function ReportPieces({ theme }: { theme: string }) {
+  const [period, setPeriod] = useState<[string, string]>(["", ""]);
+  const centro = { name: "Centro", values: [18, 24, 12] };
+  return (
+    <Section heading="h2" title={`Relatórios (${theme})`}>
+      <div className="flex min-w-0 flex-col gap-4">
+        <PeriodFilter variant="report" now={REPORT_DAY} from={period[0]} to={period[1]} onChange={(a, b) => setPeriod([a, b])} />
+        <ReportChart title={`Matrículas, uma unidade (${theme})`} categories={REPORT_MONTHS} series={[centro]} format={String} />
+        <ReportChart title={`Matrículas, duas unidades (${theme})`} categories={REPORT_MONTHS} series={[centro, { name: "Zona Sul", values: [9, 15, 7] }]} format={String} total />
+        <div>
+          <ReportExport summary="Os meses e as unidades da tela." onExport={async () => ({ fileName: "exemplo.csv", header: ["Mês"], rows: [] })} />
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 function Pieces({ theme, first }: { theme: string; first: boolean }) {
   const [on, setOn] = useState(true);
   const [choice, setChoice] = useState("a");
@@ -193,6 +220,7 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
           <BlockerChecklist className="mt-3" label="O que impede agora" items={[{ text: "2 alunos com modalidade ativa", link: { to: "/alunos", label: "Ver alunos" } }, { text: "Nenhuma turma ativa", ok: true }]} />
         </MaybeRouter>
       </Section>
+      <ReportPieces theme={theme} />
       <Section heading="h2" title={`Campos (${theme})`}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Nome" required hint="Como no documento" error="Campo obrigatório">

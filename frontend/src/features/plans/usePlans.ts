@@ -63,7 +63,7 @@ export const fetchPlanDetail = (id: string) => api<PlanDetail>(`/plans/${id}`);
 export function usePlanDetail(id: string | undefined) {
   const q = useApiQuery<PlanDetail>(id ? `/plans/${id}` : null);
   return {
-    status: q.status === "notFound" ? "error" : q.status,
+    status: q.status,
     detail: q.data,
     retry: q.reload,
   } as const;

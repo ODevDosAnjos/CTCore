@@ -72,10 +72,13 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
 
     expect(block("Dados da Organização").getByText("CNPJ 12.345.678/0001-99")).toBeInTheDocument();
     expect(block("Dados da Organização").getByText("Marcos Rocha")).toBeInTheDocument();
+    expect(block("Primeiros Passos").getByText("5 de 10")).toBeInTheDocument();
+    expect(block("Primeiros Passos").queryByRole("link")).not.toBeInTheDocument();
     expect(block("Unidades").getAllByRole("row")).toHaveLength(4);
     const people = block("Equipe e Vagas");
     expect(people.getByText("Vagas de Administrador: 4 hoje · pico 6")).toBeInTheDocument();
     expect(people.getByText("Convite pendente")).toBeInTheDocument();
+    expect(people.getByText("Sem registro")).toBeInTheDocument();
     expect(block("Assinatura").getByText("Ativa")).toBeInTheDocument();
     expect(block("Assinatura").getByText(/R\$\s280,00/)).toBeInTheDocument();
     expect(block("Desconto e Cupom").getByText(/20% · 1 de 3 ciclos · Cupom/)).toBeInTheDocument();
@@ -90,6 +93,7 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     setup(ID(7));
     await ready("Nova Academia");
     expect(block("Unidades").getByText("Nenhuma unidade cadastrada.")).toBeInTheDocument();
+    expect(block("Dados da Organização").getByText("Sem registro")).toBeInTheDocument();
     expect(block("Assinatura").getByText("Sem assinatura.")).toBeInTheDocument();
     expect(block("Desconto e Cupom").getByText("Nenhum desconto ativo.")).toBeInTheDocument();
     expect(block("Desconto e Cupom").getByText("Nenhum cupom usado.")).toBeInTheDocument();

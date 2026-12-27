@@ -3,6 +3,7 @@ package br.com.ctcore.payment;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentGateway;
+import br.com.ctcore.monitoring.OperationalMetrics;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -33,8 +34,11 @@ public class PaymentNotices {
     private final Clock clock;
 
     private final List<PaymentOwner> owners;
+    private final OperationalMetrics metrics;
 
-    public PaymentNotices(@Lazy JdbcClient jdbc, PaymentConfirmations confirmations, PaymentGateway gateway, Clock clock, List<PaymentOwner> owners) {
+    public PaymentNotices(@Lazy JdbcClient jdbc, PaymentConfirmations confirmations, PaymentGateway gateway, Clock clock, List<PaymentOwner> owners,
+            OperationalMetrics metrics) {
+        this.metrics = metrics;
         this.owners = owners;
         this.gateway = gateway;
         this.jdbc = jdbc;
@@ -49,11 +53,21 @@ public class PaymentNotices {
 
     /**
      * {@code accountId}: a conta da academia a que o aviso se refere (issue 1006, D9); nulo é a da plataforma. Conta desconhecida não encontra pagamento
-     * e não faz nada. Falha ao processar propaga (o provedor repete, e a conciliação recupera) depois de gravar o aviso como FAILED e abrir o alerta.
+     * e não faz nada. Falha ao processar conta na métrica e propaga (o provedor repete, e a conciliação recupera) depois de gravar o aviso como FAILED e, na
+     * cobrança, abrir o alerta.
      */
     public void receive(String providerId, UUID accountId) {
         if (providerId == null || providerId.isBlank() || providerId.length() > MAX_ID) throw new ApiValidationException("id", "valor inválido");
         if (!gateway.isEnabled()) return;
+        try {
+            process(providerId, accountId);
+        } catch (RuntimeException e) {
+            metrics.webhookFailed();
+            throw e;
+        }
+    }
+
+    private void process(String providerId, UUID accountId) {
         PaymentCharge payment;
         UUID reference;
         try {
@@ -71,13 +85,14 @@ public class PaymentNotices {
         UUID org = owner.organization();
         if (!"CHARGE".equals(owner.kind())) {
             // Fatura e cadastro: a falha propaga, o provedor repete e a conciliação recupera. O cadastro não tem organização para gravar o aviso.
-            var result = owners.stream().filter(o -> o.kind().equals(owner.kind())).findFirst().orElseThrow().apply(org, reference);
-            if (org != null) {
-                confirmations.inOrganization(org, () -> {
-                    record(org, providerId, result.name());
-                    return null;
-                });
+            PaymentConfirmations.Result result;
+            try {
+                result = owners.stream().filter(o -> o.kind().equals(owner.kind())).findFirst().orElseThrow().apply(org, reference);
+            } catch (RuntimeException e) {
+                if (org != null) recordIn(org, providerId, "FAILED");
+                throw e;
             }
+            if (org != null) recordIn(org, providerId, result.name());
             return;
         }
         PaymentConfirmations.Result result;
@@ -94,8 +109,12 @@ public class PaymentNotices {
             });
             throw e;
         }
+        recordIn(org, providerId, result.name());
+    }
+
+    private void recordIn(UUID org, String providerId, String result) {
         confirmations.inOrganization(org, () -> {
-            record(org, providerId, result.name());
+            record(org, providerId, result);
             return null;
         });
     }

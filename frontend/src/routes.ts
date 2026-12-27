@@ -155,7 +155,7 @@ export const routes: AppRoute[] = [
 
   // `/configuracoes` não é item do menu: nenhum item fica marcado nela.
   { id: "settings", path: "/configuracoes", area: "management", permission: "UNIT_SETTINGS" },
-  // RF-ORG-10: primeiro item de Configurações.
+  // RF-ORG-09: primeiro item de Configurações.
   m("organizationSettings", "/configuracoes/organizacao", "ORGANIZATION_SETTINGS", "settings", "Building"),
   m("units", "/configuracoes/unidades", "UNIT_SETTINGS", "settings", "MapPin"),
   sub("newUnit", "/configuracoes/unidades/nova", "units", "UNITS", { trail: "units.new.title" }),
@@ -173,7 +173,7 @@ export const routes: AppRoute[] = [
   sub("permissionsTableLegacy", "/configuracoes/unidade/permissoes", "units", "UNIT_SETTINGS"),
   sub("permissionsTable", "/configuracoes/unidades/:id/permissoes", "units", "UNIT_SETTINGS", { trail: "permissionsTable.title" }),
   m("subscription", "/configuracoes/assinatura", "SUBSCRIPTION", "settings", "CreditCard"),
-  // #628: a única aba pronta é Duas etapas, só do Coordenador.
+  // RF-ORG-09: abas Auditoria, Importar e exportar e Duas etapas, cada uma pela permissão dela.
   m("dataSecurity", "/configuracoes/dados-e-seguranca", "AUDIT", "settings", "ScrollText"),
   // RF-AUD-02: o registro, em gaveta sobre a lista da aba Auditoria.
   sub("auditRecord", "/configuracoes/dados-e-seguranca/registros/:id", "dataSecurity", "AUDIT", { parent: "dataSecurity" }),

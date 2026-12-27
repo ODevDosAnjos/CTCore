@@ -1,5 +1,8 @@
+import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
 import { openAllSections } from "./support/filtros";
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -180,3 +183,70 @@ test("Nova turma e ficha da turma a 360 px sem rolagem lateral", async ({ page }
   await expect(page.getByRole("heading", { name: "Judô Infantil", level: 1 })).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });
+
+// Issue 1185 (RN-PRO-05): inativar o titular sem escolher outro põe a turma no Início; dali se chega à lista, à ficha e ao novo titular, e ela some do Início.
+test("@critical Coordenador resolve uma turma sem professor ativo a partir do Início", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  const pendencia = page.getByRole("button", { name: "Turmas sem professor ativo: 1" });
+  await expect(page.getByRole("button", { name: /^Cobranças em atraso: / })).toBeVisible();
+  await expect(pendencia).toHaveCount(0);
+
+  await open(page, "/professores/00000000-0000-0000-0000-000000000501");
+  await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Ações de Ana Souza" }).click();
+  await page.getByRole("menuitem", { name: "Inativar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Inativar Ana Souza" });
+  await dialog.getByLabel("Motivo *").selectOption("RESIGNED");
+  await dialog.getByRole("button", { name: "Inativar professor" }).click();
+  await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();
+
+  await open(page, "/");
+  await pendencia.click();
+  await expect(page).toHaveURL(/\/turmas\?withoutActiveHead=true$/);
+  await expect(page.getByText("Sem Professor Ativo").first()).toBeVisible();
+  await expect(page.getByText("Judô Infantil")).toHaveCount(0);
+  await page.getByRole("link", { name: "Jiu-Jitsu Adulto" }).click();
+  await expect(page.getByText("Ana Souza está inativo. As próximas aulas desta turma estão sem professor.")).toBeVisible();
+  await page.getByRole("button", { name: "Escolher Titular" }).click();
+  await page.getByLabel("Professor Titular").selectOption({ label: "João Pereira" });
+  await page.getByRole("button", { name: "Salvar turma" }).click();
+  await expect(page.getByText("João Pereira (titular)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Escolher Titular" })).toHaveCount(0);
+
+  await open(page, "/");
+  await expect(page.getByRole("button", { name: /^Cobranças em atraso: / })).toBeVisible();
+  await expect(pendencia).toHaveCount(0);
+});
+
+// Issue 1200 (CA14, TEL-14): a turma desativada e o cartão de plano passam no axe a 390 px, nos dois temas.
+for (const scheme of ["light", "dark"] as const) {
+  test(`Turmas e Planos sem falha no axe a 390 px (${scheme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("ana@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+    // a turma desativada do mock é da Unidade Norte, também desativada, e a lista já entra na única unidade ativa: desativa uma na Centro
+    const closed = await page.evaluate(async () => {
+      const send = async (path: string, body?: object) => (await fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json() as Promise<{ id: string; name: string }>;
+      const made = await send("/classes", {
+        unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:30" }],
+        capacity: 20, headTeacherId: "00000000-0000-0000-0000-000000000501", assistantIds: [],
+      });
+      return (await send(`/classes/${made.id}/deactivate`)).name;
+    });
+    for (const [path, title, inactive] of [["/turmas", "Turmas", closed], ["/planos", "Planos", "Judô Antigo"]]) {
+      await open(page, path);
+      await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+      await expect(page.getByText(inactive, { exact: true }).first()).toBeVisible();
+      await page.addScriptTag({ path: axePath });
+      expect(await page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations), path).toEqual([]);
+    }
+  });
+}

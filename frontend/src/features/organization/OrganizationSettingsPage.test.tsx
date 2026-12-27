@@ -117,7 +117,7 @@ describe("OrganizationSettingsPage", () => {
     await user.clear(screen.getByLabelText(/^Nome da organização/i));
     await user.type(screen.getByLabelText(/^Nome da organização/i), "Recusado");
     await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
-    expect(await screen.findByText("nome recusado pelo servidor")).toBeInTheDocument();
+    expect(await screen.findByText("Nome recusado pelo servidor.")).toBeInTheDocument();
     expect(screen.getByLabelText(/^Nome da organização/i)).toHaveAttribute("aria-invalid", "true");
   });
 

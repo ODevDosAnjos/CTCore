@@ -4,6 +4,7 @@ import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.api.page.PageRequest;
+import br.com.ctcore.home.GettingStarted;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.PlatformStaff;
 import br.com.ctcore.modality.Modalities;
@@ -51,8 +52,11 @@ public class PlatformOrganizations {
     public record CouponUsed(String code, String kind, long value, Integer cyclesTotal) {}
     public record Invoice(java.time.LocalDate cycleStart, java.time.LocalDate cycleEnd, java.time.LocalDate dueDate, long baseCents, int seats, long discountCents,
             long totalCents, String status, OffsetDateTime paidAt, String paymentMethod) {}
+    /** RF-CAD-05 na ficha: sem unidade nem atalho (D5). */
+    public record Progress(GettingStarted.Id id, boolean done) {}
     public record Detail(Row organization, Document document, List<DetailUnit> units, List<Person> people, SubscriptionInfo subscription, ActiveDiscount activeDiscount,
-            CouponUsed coupon, List<Invoice> invoices, List<String> features, List<String> featureCatalog) {}
+            CouponUsed coupon, List<Invoice> invoices, List<String> features, List<String> featureCatalog,
+            List<Progress> gettingStarted) {}
 
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
@@ -62,11 +66,13 @@ public class PlatformOrganizations {
     private final JdbcClient jdbc;
     private final Clock clock;
     private final PlatformStaff staff;
+    private final GettingStarted gettingStarted;
 
-    public PlatformOrganizations(@Lazy JdbcClient jdbc, Clock clock, PlatformStaff staff) {
+    public PlatformOrganizations(@Lazy JdbcClient jdbc, Clock clock, PlatformStaff staff, GettingStarted gettingStarted) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.staff = staff;
+        this.gettingStarted = gettingStarted;
     }
 
     public OrganizationList list(AccountPrincipal who, String q, String filter, String sort, Integer pageNumber, Integer size) {
@@ -124,7 +130,8 @@ public class PlatformOrganizations {
         j.path("invoices").forEach(v -> invoices.add(new Invoice(date(v, "cycle_start"), date(v, "cycle_end"), date(v, "due_date"), v.path("base_cents").asLong(),
                 v.path("seats").asInt(), v.path("discount_cents").asLong(), v.path("total_cents").asLong(), text(v, "status"), time(v, "paid_at"),
                 text(v, "payment_method"))));
-        return new Detail(row, document(text(j, "document")), units, people, subscription, discount, coupon, invoices, strings(j.path("features")), strings(j.path("feature_catalog")));
+        return new Detail(row, document(text(j, "document")), units, people, subscription, discount, coupon, invoices, strings(j.path("features")), strings(j.path("feature_catalog")),
+                gettingStarted.ofOrganization(id).stream().map(s -> new Progress(s.id(), s.done())).toList());
     }
 
     /** CNPJ inteiro; CPF só com os dois dígitos finais (RN-PNL-01). */

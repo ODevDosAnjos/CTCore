@@ -1,5 +1,5 @@
 import type { ReasonValue } from "@/features/reasons/reasons";
-import type { Enrollment, EnrollmentStatus, StudentInput } from "../types";
+import type { Enrollment, StudentInput } from "../types";
 
 // Espelha EnrollmentConclusionRequest, EnrollmentPreview, EnrollmentConcluded e OriginProofStored do OpenAPI (RF-MAT-01, #67). Valores em centavos.
 export interface BenefitInput {
@@ -56,6 +56,8 @@ export interface PreviewUnit {
   feeExemptReasonText: string | null;
   firstChargeCents: number;
   secondDueOn: string;
+  /** Soma das mensalidades do mês da segunda cobrança; 0 quando nenhuma será gerada (RN-MAT-22). */
+  secondChargeCents: number;
 }
 export interface OpenDebt {
   count: number;
@@ -75,7 +77,7 @@ export interface EnrollmentCharge {
   toleranceDays: number;
   amountCents: number;
 }
-export type InviteStatus = "SENT" | "FAILED" | "MINOR" | "EXISTING_ACCOUNT" | "NO_EMAIL";
+export type InviteStatus = "SENT" | "FAILED" | "MINOR" | "EXISTING_ACCOUNT" | "NO_EMAIL" | "EMAIL_IN_USE";
 export interface EnrollmentConcluded {
   studentId: string;
   enrollment: Enrollment;
@@ -123,7 +125,6 @@ export interface WizardStudent {
   id: string;
   name: string;
   photoUrl: string | null;
-  enrollmentStatus: EnrollmentStatus;
   /** Etapa do rascunho guardado (RN-MAT-24); nulo sem rascunho. */
   draftStep?: DraftStep | null;
 }

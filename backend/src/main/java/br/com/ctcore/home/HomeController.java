@@ -12,11 +12,13 @@ class HomeController {
     private final CoordinatorHome coordinator;
     private final AdministratorHome administrator;
     private final TeacherHome teacher;
+    private final GettingStarted gettingStarted;
 
-    HomeController(CoordinatorHome coordinator, AdministratorHome administrator, TeacherHome teacher) {
+    HomeController(CoordinatorHome coordinator, AdministratorHome administrator, TeacherHome teacher, GettingStarted gettingStarted) {
         this.coordinator = coordinator;
         this.administrator = administrator;
         this.teacher = teacher;
+        this.gettingStarted = gettingStarted;
     }
 
     // RF-INI-01
@@ -35,5 +37,11 @@ class HomeController {
     @GetMapping("/api/v1/home/teacher")
     TeacherHome.View teacher(@AuthenticationPrincipal AccountPrincipal who) {
         return teacher.read(who);
+    }
+
+    // RF-CAD-05
+    @GetMapping("/api/v1/home/getting-started")
+    GettingStarted.View gettingStarted(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
+        return gettingStarted.read(who, unitId);
     }
 }

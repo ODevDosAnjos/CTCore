@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,7 +40,12 @@ public class TrainingClasses {
     static final int BLOCKERS = 5;
     private static final Set<String> STATUSES = Set.of("ACTIVE", "INACTIVE");
 
-    public record Filter(String q, List<UUID> modalityId, List<UUID> teacherId, List<UUID> ageRangeId, List<Integer> weekday, List<UUID> unitId, String status) {}
+    /** RN-PRO-05: turma ativa cujo titular está inativo. Única definição: lista, ficha, Inícios e notificação. */
+    private static final String NO_ACTIVE_HEAD = "(c.status = 'ACTIVE' and exists (select 1 from teacher ht "
+            + "where ht.organization_id = c.organization_id and ht.id = c.head_teacher_id and ht.status <> 'ACTIVE'))";
+
+    public record Filter(String q, List<UUID> modalityId, List<UUID> teacherId, List<UUID> ageRangeId, List<Integer> weekday, List<UUID> unitId, String status,
+            Boolean withoutActiveHead) {}
 
     public record Ref(UUID id, String name) {}
 
@@ -48,7 +54,10 @@ public class TrainingClasses {
     public record Slot(int weekday, String startsAt, String endsAt) {}
 
     public record Row(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, String variation, List<Slot> schedule, Ref head,
-            List<Ref> assistants, int activeStudents, Integer capacity, boolean overCapacity, String status) {}
+            List<Ref> assistants, int activeStudents, Integer capacity, boolean overCapacity, String status, boolean withoutActiveHead) {}
+
+    /** Turma que ficou sem professor ativo quando o titular foi inativado. */
+    public record Orphan(UUID id, String name, UUID unitId) {}
 
     public record NextClass(String date, String startsAt, String endsAt, Ref teacher) {}
 
@@ -62,17 +71,18 @@ public class TrainingClasses {
 
     public record ClassList(List<Row> items, int page, int size, long total, Counts counts) {}
 
-    public record Detail(UUID id, String name, String status, Ref unit, Ref modality, AgeRangeRef ageRange, String variation, List<Slot> schedule, Ref head,
+    public record Detail(UUID id, String name, String status, boolean withoutActiveHead, Ref unit, Ref modality, AgeRangeRef ageRange, String variation, List<Slot> schedule, Ref head,
             List<Ref> assistants, Integer capacity, int activeStudents, boolean overCapacity, NextClass nextClass,
             List<Student> students, Deactivation deactivation,
             LastChange lastChange, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean scheduleChanged) {
         Detail withScheduleChanged(boolean changed) {
-            return new Detail(id, name, status, unit, modality, ageRange, variation, schedule, head, assistants, capacity, activeStudents, overCapacity,
+            return new Detail(id, name, status, withoutActiveHead, unit, modality, ageRange, variation, schedule, head, assistants, capacity, activeStudents, overCapacity,
                     nextClass, students, deactivation, lastChange, changed);
         }
     }
 
-    private record Head(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, Ref head, Integer capacity, String status, String variation) {}
+    private record Head(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, Ref head, Integer capacity, String status, String variation,
+            boolean withoutActiveHead) {}
 
     private record Loaded(long total, long active, long inactive, List<Head> heads, Map<UUID, List<Slot>> schedule, Map<UUID, List<Ref>> assistants, Map<UUID, Integer> students) {}
 
@@ -133,6 +143,7 @@ public class TrainingClasses {
             where.append(" and c.status = :status");
             params.put("status", st);
         }
+        if (Boolean.TRUE.equals(f.withoutActiveHead())) where.append(" and ").append(NO_ACTIVE_HEAD);
         if (admin) {
             where.append(" and c.unit_id in (:reach)");
             params.put("reach", reach);
@@ -144,7 +155,7 @@ public class TrainingClasses {
 
         Loaded loaded = transactions.execute(() -> {
             long total = jdbc.sql("select count(*) from training_class c where " + where).params(params).query(Long.class).single();
-            List<Head> heads = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.capacity, c.status, c.variation "
+            List<Head> heads = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.capacity, c.status, c.variation, " + NO_ACTIVE_HEAD + " "
                     + "from training_class c join unit u on u.id = c.unit_id join modality m on m.id = c.modality_id "
                     + "left join age_range r on r.id = c.age_range_id join teacher h on h.id = c.head_teacher_id "
                     + "where " + where + " order by " + order + " limit :limit offset :offset")
@@ -153,7 +164,7 @@ public class TrainingClasses {
                             new Ref(rs.getObject(3, UUID.class), rs.getString(4)), new Ref(rs.getObject(5, UUID.class), rs.getString(6)),
                             rs.getObject(7, UUID.class) == null ? null
                                     : new AgeRangeRef(rs.getObject(7, UUID.class), rs.getString(8), rs.getInt(9), (Integer) rs.getObject(10)),
-                            new Ref(rs.getObject(11, UUID.class), rs.getString(12)), (Integer) rs.getObject(13), rs.getString(14), rs.getString(15))).list();
+                            new Ref(rs.getObject(11, UUID.class), rs.getString(12)), (Integer) rs.getObject(13), rs.getString(14), rs.getString(15), rs.getBoolean(16))).list();
             List<UUID> ids = heads.stream().map(Head::id).toList();
             Map<UUID, List<Slot>> schedule = new HashMap<>();
             Map<UUID, List<Ref>> assistants = new HashMap<>();
@@ -173,7 +184,8 @@ public class TrainingClasses {
         List<Row> rows = loaded.heads().stream().map(h -> {
             int students = loaded.students().get(h.id());
             return new Row(h.id(), h.name(), h.unit(), h.modality(), h.ageRange(), h.variation(), loaded.schedule().getOrDefault(h.id(), List.of()), h.head(),
-                    loaded.assistants().getOrDefault(h.id(), List.of()), students, h.capacity(), overCapacity(students, h.capacity()), h.status());
+                    loaded.assistants().getOrDefault(h.id(), List.of()), students, h.capacity(), overCapacity(students, h.capacity()), h.status(),
+                    h.withoutActiveHead());
         }).toList();
         return new ClassList(rows, page.page(), page.size(), loaded.total(), new Counts(loaded.active(), loaded.inactive()));
     }
@@ -198,6 +210,21 @@ public class TrainingClasses {
         }
     }
 
+    /** RN-PRO-05: quantas turmas sem professor ativo há em cada unidade; sem nenhuma, a unidade não vem. Roda na transação da organização. */
+    public Map<UUID, Long> withoutActiveHeadByUnit(UUID org, Collection<UUID> units) {
+        Map<UUID, Long> counts = new HashMap<>();
+        jdbc.sql("select c.unit_id, count(*) from training_class c where c.organization_id = :org and c.unit_id in (:units) and " + NO_ACTIVE_HEAD + " group by c.unit_id")
+                .param("org", org).param("units", units).query((rs, n) -> counts.put(rs.getObject(1, UUID.class), rs.getLong(2))).list();
+        return counts;
+    }
+
+    /** RN-PRO-05: turmas que este professor, já inativado, deixou sem titular. Roda na transação da organização. */
+    public List<Orphan> orphansOf(UUID org, UUID teacherId) {
+        return jdbc.sql("select c.id, c.name, c.unit_id from training_class c where c.organization_id = :org and c.head_teacher_id = :teacher and " + NO_ACTIVE_HEAD
+                + " order by c.name_key, c.id").param("org", org).param("teacher", teacherId)
+                .query((rs, n) -> new Orphan(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class))).list();
+    }
+
     /** RF-TUR-02: painel da turma. Fora do alcance do Administrador ou de outra organização, 404. */
     public Detail get(AccountPrincipal who, UUID id) {
         requireAccess(who);
@@ -205,7 +232,7 @@ public class TrainingClasses {
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         if (admin && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         return transactions.execute(() -> {
-            var query = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.capacity, c.status, c.variation "
+            var query = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.capacity, c.status, c.variation, " + NO_ACTIVE_HEAD + " "
                     + "from training_class c join unit u on u.id = c.unit_id join modality m on m.id = c.modality_id "
                     + "left join age_range r on r.id = c.age_range_id join teacher h on h.id = c.head_teacher_id "
                     + "where c.organization_id = :org and c.id = :id" + (admin ? " and c.unit_id in (:reach)" : ""))
@@ -215,7 +242,7 @@ public class TrainingClasses {
                     new Ref(rs.getObject(3, UUID.class), rs.getString(4)), new Ref(rs.getObject(5, UUID.class), rs.getString(6)),
                     rs.getObject(7, UUID.class) == null ? null
                             : new AgeRangeRef(rs.getObject(7, UUID.class), rs.getString(8), rs.getInt(9), (Integer) rs.getObject(10)),
-                    new Ref(rs.getObject(11, UUID.class), rs.getString(12)), (Integer) rs.getObject(13), rs.getString(14), rs.getString(15)))
+                    new Ref(rs.getObject(11, UUID.class), rs.getString(12)), (Integer) rs.getObject(13), rs.getString(14), rs.getString(15), rs.getBoolean(16)))
                     .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             Map<UUID, List<Slot>> schedule = new HashMap<>();
             Map<UUID, List<Ref>> assistants = new HashMap<>();
@@ -223,7 +250,7 @@ public class TrainingClasses {
             int students = activeStudents(id);
             int blocking = primaryStudents(id);
             LastChange last = LastChange.find(jdbc, who.organizationId(), "training_class", id, List.of("class.created", "class.updated", "class.deactivated"));
-            return new Detail(h.id(), h.name(), h.status(), h.unit(), h.modality(), h.ageRange(), h.variation(), schedule.getOrDefault(id, List.of()), h.head(),
+            return new Detail(h.id(), h.name(), h.status(), h.withoutActiveHead(), h.unit(), h.modality(), h.ageRange(), h.variation(), schedule.getOrDefault(id, List.of()), h.head(),
                     assistants.getOrDefault(id, List.of()), h.capacity(), students, overCapacity(students, h.capacity()), nextClass(id),
                     students(id, h.modality().id()), new Deactivation(h.status().equals("ACTIVE") && blocking == 0, blocking, primaryStudentList(id, BLOCKERS)), last, null);
         });
@@ -232,13 +259,13 @@ public class TrainingClasses {
     /** RF-TUR-02: primeira aula não cancelada que ainda não terminou, pelo relógio no fuso da unidade; nula se não houver. */
     NextClass nextClass(UUID classId) {
         return jdbc.sql("select l.lesson_date, l.starts_at, l.ends_at, t.id, t.name from lesson l join unit u on u.id = l.unit_id and u.organization_id = l.organization_id "
-                + "join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id "
+                + "left join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id "
                 + "where l.class_id = :id and not l.cancelled and (l.lesson_date + l.ends_at) > (cast(:now as timestamptz) at time zone u.timezone) "
                 + "order by l.lesson_date, l.starts_at limit 1")
                 .param("id", classId).param("now", java.time.OffsetDateTime.ofInstant(clock.instant(), java.time.ZoneOffset.UTC))
                 .query((rs, n) -> new NextClass(rs.getObject(1, LocalDate.class).toString(), rs.getObject(2, LocalTime.class).toString(),
                         rs.getObject(3, LocalTime.class).toString(),
-                        new Ref(rs.getObject(4, UUID.class), rs.getString(5))))
+                        rs.getObject(4) == null ? null : new Ref(rs.getObject(4, UUID.class), rs.getString(5))))
                 .optional().orElse(null);
     }
 
@@ -266,6 +293,13 @@ public class TrainingClasses {
     int primaryStudents(UUID classId) {
         return jdbc.sql("select count(*) from enrollment_modality where primary_class_id = :class and status <> 'ENDED'")
                 .param("class", classId).query(Integer.class).single();
+    }
+
+    /** RN-TUR-01: alguém tem a turma, principal ou outro horário, em matrícula não encerrada; o bloqueado continua na turma. */
+    boolean hasStudents(UUID classId) {
+        return jdbc.sql("select exists (select 1 from enrollment_modality m where m.status <> 'ENDED' and (m.primary_class_id = :class "
+                + "or exists (select 1 from enrollment_modality_class o where o.organization_id = m.organization_id and o.modality_row_id = m.id "
+                + "and o.class_id = :class)))").param("class", classId).query(Boolean.class).single();
     }
 
     /** RN-TUR-04: a turma é a principal do aluno na modalidade; nas demais, é outro horário. */
@@ -301,11 +335,8 @@ public class TrainingClasses {
                 .forEach(s -> byStart.computeIfAbsent(s.startsAt(), k -> new ArrayList<>()).add(s.weekday()));
         List<String> groups = new ArrayList<>();
         byStart.forEach((start, days) -> {
-            List<String> names = days.stream().map(d -> DAYS[d - 1]).toList();
-            String list = names.size() == 1 ? names.get(0)
-                    : String.join(", ", names.subList(0, names.size() - 1)) + " e " + names.get(names.size() - 1);
             LocalTime t = LocalTime.parse(start);
-            groups.add(list + " " + t.getHour() + "h" + (t.getMinute() == 0 ? "" : String.format("%02d", t.getMinute())));
+            groups.add(weekdays(days) + " " + t.getHour() + "h" + (t.getMinute() == 0 ? "" : String.format("%02d", t.getMinute())));
         });
         List<String> parts = new ArrayList<>();
         parts.add(modality);
@@ -313,6 +344,12 @@ public class TrainingClasses {
         if (variation != null) parts.add(VARIATIONS.get(variation));
         if (!groups.isEmpty()) parts.add(String.join(", ", groups));
         return String.join(" · ", parts);
+    }
+
+    /** "Seg, Qua e Sex", de 1 (segunda) a 7. */
+    public static String weekdays(List<Integer> days) {
+        List<String> names = days.stream().map(d -> DAYS[d - 1]).toList();
+        return names.size() == 1 ? names.get(0) : String.join(", ", names.subList(0, names.size() - 1)) + " e " + names.get(names.size() - 1);
     }
 
     /** RN-TUR-02: a capacidade só avisa. */

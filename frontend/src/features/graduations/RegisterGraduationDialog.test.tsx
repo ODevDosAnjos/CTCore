@@ -135,7 +135,7 @@ describe("Registrar graduação (RF-GRA-02)", () => {
     await up();
     await pick(/Professor que Graduou/, "t1");
     await user().click(submit());
-    expect(await screen.findByText("a data não pode ser futura")).toBeInTheDocument();
+    expect(await screen.findByText("A data não pode ser futura.")).toBeInTheDocument();
     expect(done).not.toHaveBeenCalled();
   });
 

@@ -1,3 +1,4 @@
+import { gettingStartedSteps } from "./gettingStarted";
 // RF-PNL-01: dados fictícios do Início da plataforma (GET /platform/overview), na forma do contrato. Só números e nomes de organização (RN-PNL-01).
 export const platformOverview = {
   revenue: { forecastCents: 3_148_000, previousForecastCents: 2_970_000, variationPercent: 6, payingOrganizations: 142, signups: 9, cancellations: 3 },
@@ -148,6 +149,7 @@ export function platformOrganizationDetail(id: string): { status: number; body: 
       invoices,
       features: p.features ?? (n === 1 ? ["reports", "student_portal"] : []),
       featureCatalog: FEATURE_CATALOG,
+      gettingStarted: gettingStartedSteps("COORDINATOR", id).map(({ id: step, done }) => ({ id: step, done })),
     },
   };
 }

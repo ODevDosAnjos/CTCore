@@ -96,6 +96,21 @@ class CheckoutFlowIT extends PortalPaymentBase {
     }
 
     @Test
+    @DisplayName("Issue 1189 (RN-LGP-05): a recusa de quem teve o login apagado depois de tentar pagar não manda e-mail ao endereço sem identificação")
+    void refusedAfterTheLoginIsErased() throws Exception {
+        Fx f = family("apagado@portal.example");
+        UUID refused = started(f, f.a());
+        assertThat(notice(onPage(refused, CREDIT_CARD, REFUSED))).isEqualTo(200);
+        // O estado que a anonimização deixa: responsável sem aluno e conta sem identificação.
+        adminJdbc().update("delete from student_guardian where organization_id = ?", f.t().orgId());
+        adminJdbc().update("update account set email = 'anonimizado-' || id || '@anonimizado.invalid', status = 'DEACTIVATED' where id = ?", f.account());
+        expire(refused);
+        reconciliation.runHourly();
+        assertThat(attemptState(refused)).isEqualTo("REFUSED");
+        assertThat(refusalMails()).isZero();
+    }
+
+    @Test
     @DisplayName("CA9: recusa e link vencido: um e-mail e um aviso de recusa, uma vez; vencido sem tentar pagar, EXPIRED e sem e-mail")
     void refusedAndExpired() throws Exception {
         Fx f = family("recusa@portal.example");

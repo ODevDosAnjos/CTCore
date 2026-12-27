@@ -485,13 +485,13 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(uploads).toBe(0);
   });
 
-  it("R14/R15: a coluna Prévia mostra como aparece no portal; Portal é travado", async () => {
+  it("R14/R15: a coluna Prévia mostra como aparece no portal, sem os sinais do formato (issue 1188); Portal é travado", async () => {
     const user = userEvent.setup();
     setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
     await screen.findByRole("combobox", { name: /^Unidade$/i });
     await user.type(screen.getByLabelText("Título"), "Seminário");
-    await user.type(screen.getByLabelText("Texto"), "Sábado tem seminário de raspagens com o professor Rafael, aberto a todas as faixas.");
+    await user.type(screen.getByLabelText("Texto"), "Sábado tem **seminário** de raspagens com o professor Rafael, aberto a todas as faixas.");
     const preview = screen.getByRole("complementary", { name: /^Prévia$/i });
     expect(within(preview).getByText("Seminário")).toBeInTheDocument();
     expect(within(preview).getByText(/^Sábado tem seminário de raspagens.*…$/)).toBeInTheDocument();

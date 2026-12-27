@@ -6,8 +6,12 @@ async function open(page: Page, path: string) {
 
 // Issue 893: "Editar" é a única ação visível da ficha; o resto fica no "⋯" ("Ações de <nome>").
 async function pick(page: Page, name: string) {
-  await page.getByRole("button", { name: /^Ações de / }).click();
-  await page.getByRole("menuitem", { name }).click();
+  const item = page.getByRole("menuitem", { name });
+  // issue 856: o menu "⋯" fecha com rolagem atrasada; reabre e clica de novo
+  await expect(async () => {
+    if (!(await item.isVisible())) await page.getByRole("button", { name: /^Ações de / }).click({ timeout: 2000 });
+    await item.click({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 // RF-PRO-01: o Coordenador abre Pessoas › Professores, vê a lista e filtra pelo nome.
@@ -118,6 +122,48 @@ test("@critical Coordenador inativa um professor", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Ações de / })).toHaveCount(0); // inativo: sem Inativar nem acesso, e sem ⋯ (nada desabilitado)
   await expect(page.getByRole("dialog", { name: "Inativar João Pereira" })).toHaveCount(0);
   await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();
+});
+
+async function signIn(page: Page) {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+}
+
+// Issue 1184 (RN-PRO-05): inativar quem também faz gestão avisa o que acaba e tira a pessoa de Pessoas › Administradores.
+test("@critical Coordenador inativa um professor que também faz gestão", async ({ page }) => {
+  await signIn(page);
+  await open(page, `/professores/${ANA_SOUZA}`);
+  await page.getByRole("switch", { name: "Unidade Centro: também faz gestão nesta unidade" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ligar" }).click();
+  await expect(page.getByTestId("toast-live").getByText("Gestão atualizada.")).toBeVisible();
+  await pick(page, "Inativar");
+  const dialog = page.getByRole("dialog", { name: "Inativar Ana Souza" });
+  await expect(dialog.getByText(/também deixa de administrar: Unidade Centro/)).toBeVisible();
+  await dialog.getByLabel("Motivo *").selectOption("RESIGNED");
+  await dialog.getByRole("button", { name: "Inativar professor" }).click();
+  await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();
+  await open(page, "/administradores");
+  await expect(page.getByText("Bruno").first()).toBeVisible();
+  await expect(page.getByText("ana.souza@alfa.test")).toHaveCount(0);
+});
+
+// Issue 1184 (RN-PRO-01): e-mail que já é de outro professor aparece no campo; corrigido, o cadastro segue.
+test("@critical E-mail repetido no cadastro do professor é corrigido no campo", async ({ page }) => {
+  await signIn(page);
+  await open(page, "/professores/novo");
+  const form = page.locator("#teacher-form");
+  await form.getByLabel("Nome Completo *").fill("Paula Nogueira");
+  await form.getByLabel("E-mail *").fill("ana.souza@alfa.test");
+  await form.getByLabel("Celular *").fill("11999990000");
+  await form.getByText("Unidade Centro", { exact: true }).click();
+  await page.getByRole("button", { name: "Salvar e Enviar Convite" }).click();
+  await expect(form.getByText("Este e-mail já é de Ana Souza. Edite o cadastro que já existe.")).toBeVisible();
+  await form.getByLabel("E-mail *").fill("paula@exemplo.test");
+  await page.getByRole("button", { name: "Salvar e Enviar Convite" }).click();
+  await expect(page.getByRole("heading", { name: "Paula Nogueira", level: 1 })).toBeVisible();
 });
 
 // #458 CA6: a 360 px a lista vira cartões e não há rolagem lateral.
@@ -282,3 +328,22 @@ test("@critical Coordenador informa a remuneração do professor", async ({ page
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
 });
+
+// Issue 1200 (CA2): sem unidade escolhida, salvar leva à primeira opção de Unidades, à vista acima do rodapé fixo.
+for (const width of [1440, 390]) {
+  test(`Novo professor sem unidade mostra o erro à vista (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("ana@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+    await open(page, "/professores/novo");
+    await page.getByLabel("Nome Completo").fill("Pessoa Fictícia");
+    await page.getByLabel("E-mail").fill("pessoa.ficticia@alfa.test");
+    await page.getByLabel("Celular").fill("11900000000");
+    await page.getByRole("button", { name: "Salvar e Enviar Convite" }).click();
+    await expect(page.getByText("Escolha ao menos uma unidade.")).toBeInViewport();
+    await expect(page.getByRole("group", { name: "Unidades" }).getByRole("checkbox").first()).toBeFocused();
+  });
+}

@@ -5,7 +5,7 @@ import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { MAX_LEVELS, MAX_NAME, neutralColor, toRow } from "@/features/modalities/GraduationDialog";
+import { MAX_LEVELS, MAX_NAME, MIN_NAME, neutralColor, toRow } from "@/features/modalities/GraduationDialog";
 import { ColorSequence, groupLevels, LevelGroups, num, type Row } from "@/features/modalities/LevelGroups";
 import { ApiError } from "@/lib/api";
 import { usePlatformCatalogActions, type PlatformModality } from "./usePlatformCatalog";
@@ -41,7 +41,7 @@ export function PlatformGraduationDialog({ modality, onClose, onSaved }: { modal
     const found: Record<string, string> = {};
     rows.forEach((r, i) => {
       const name = r.name.trim();
-      if (name.length < 1 || name.length > MAX_NAME) found[`levels[${i}].name`] = t("modalities.graduation.nameInvalid");
+      if (name.length < MIN_NAME || name.length > MAX_NAME) found[`levels[${i}].name`] = t("modalities.graduation.nameInvalid");
     });
     if (show(found)) return;
     setBusy(true);

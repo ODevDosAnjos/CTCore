@@ -71,6 +71,8 @@ export interface TeacherDetail extends TeacherPersonal {
   substitutions: { classId: string; name: string; startsAt: string }[];
   lastAccessAt: string | null;
   access: Teacher["access"];
+  // Falso para quem não alcança todas as unidades dele: e-mail e CPF só de leitura.
+  canChangeIdentity: boolean;
   management: TeacherManagement;
   // RN-PRO-10: nulo para quem não é Coordenador.
   remuneration: TeacherRemuneration | null;
@@ -120,7 +122,8 @@ export interface TeacherOptions {
 }
 
 export const createTeacher = (input: TeacherInput) => api<TeacherDetail>("/teachers", { method: "POST", body: input });
-export const updateTeacher = (id: string, input: TeacherInput) => api<TeacherDetail>(`/teachers/${id}`, { method: "PUT", body: input });
+// 204 (sem corpo): o Administrador tirou o professor de todas as unidades dele e deixou de alcançar o cadastro (RN-PRO-05).
+export const updateTeacher = (id: string, input: TeacherInput) => api<TeacherDetail | undefined>(`/teachers/${id}`, { method: "PUT", body: input });
 export const uploadTeacherPhoto = (id: string, photo: Blob) => {
   const form = new FormData();
   form.append("file", photo, "foto.png");
@@ -138,6 +141,12 @@ export interface DeactivationPreview {
   headClasses: { id: string; name: string; role: "HEAD"; unitName: string; candidates: { id: string; name: string }[] }[];
   assistantClasses: { id: string; name: string; role: "ASSISTANT"; unitName: string }[];
   canDeactivate: boolean;
+  blockedBy: "INACTIVE" | "OUT_OF_REACH" | "MANAGEMENT" | "LAST_ADMINISTRATOR" | null;
+  managementUnits: Choice[];
+  // De quem é o acesso de gestão, só quando ele foi achado pelo e-mail do cadastro.
+  managementName: string | null;
+  unitsWithoutAdministrator: Choice[];
+  coordinator: boolean;
 }
 export const fetchDeactivationPreview = (id: string) => api<DeactivationPreview>(`/teachers/${id}/deactivation`);
 export const deactivateTeacher = (id: string, body: { reason: string; reasonText?: string; replacements?: { classId: string; teacherId: string }[] }) => api<TeacherDetail>(`/teachers/${id}/deactivate`, { method: "POST", body });

@@ -71,6 +71,22 @@ class PortalScheduleIT extends PortalTermBase {
     }
 
     @Test
+    @DisplayName("#1196 CA10: semana fora do intervalo aceito responde 400 em week")
+    void weekOutOfRange() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("semana@portal.example");
+        enroll(t, student(t, "Aluno Um", "1990-01-01", acc), "ACTIVE", 0);
+        for (String week : new String[] {"0001-01-01", "%2B999999999-12-31"}) {
+            var r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(java.net.URI.create("/api/v1/portal/schedule?week=" + week)).secure(true)
+                    .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(
+                            org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(portal(t, acc, Role.STUDENT), "synthetic",
+                                    org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_STUDENT"))))).andReturn().getResponse();
+            assertThat(r.getStatus()).as(week).isEqualTo(400);
+            assertThat(body(r).get("fields").get(0).get("field").asText()).isEqualTo("week");
+        }
+    }
+
+    @Test
     @DisplayName("Issue 909 CA4, CA5: Seminário e Outro da unidade chegam ao portal; Reunião e evento de outra unidade nunca")
     void events() throws Exception {
         Tenant t = tenant();
@@ -201,6 +217,18 @@ class PortalScheduleIT extends PortalTermBase {
         assertThat(list.toString()).doesNotContain(e.teacher().toString(), sub.toString());
         assertThat(withoutRandom(list.toString())).doesNotContain("foto", "prof.example", "1199999", "bio-secreta", "photo", "email", "phone", "graduation");
         assertThat(list.toString()).doesNotContain(notMine.toString());
+    }
+
+    @Test
+    @DisplayName("#1182 CA4 (RN-PRO-05): aula sem professor aparece na agenda do portal, com teacherName nulo")
+    void withoutTeacher() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        var e = enroll(t, student(t, "Aluno Um", "1990-01-01", acc), "ACTIVE", 0);
+        UUID waiting = lesson(t, e.klass(), null, "2026-11-03", "19:00", "20:00");
+        JsonNode l = byId(schedule(t, acc, Role.STUDENT, "?week=" + WEEK).get("lessons"), waiting);
+        assertThat(l.has("teacherName")).isTrue();
+        assertThat(l.get("teacherName").isNull()).isTrue();
     }
 
     @Test

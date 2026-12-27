@@ -11,11 +11,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.storage.FileStorage;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.UrlPathHelper;
 
 /** RN-ACE-19 and RN-ACE-20: server-side sessions. Only the SHA-256 of the cookie value is stored. */
 @Service
@@ -23,6 +26,15 @@ public class SessionService {
     static final Duration PORTAL_IDLE = Duration.ofDays(30);
     static final Duration MANAGEMENT_IDLE = Duration.ofHours(12);
     static final Duration WRITE_EVERY = Duration.ofMinutes(1);
+    /** RF-ACE-07: how often the use of an open session moves the last access of its link. */
+    static final Duration LINK_ACCESS_EVERY = Duration.ofMinutes(15);
+
+    /**
+     * RN-ACE-19 (issue 1198): what an open screen reads by itself, on a timer, is not use and never renews the session. The server decides by the
+     * route, so no page can leave a mark out. A new timed read goes in here ({@code consultaAutomatica.test.ts} in the front reminds of it).
+     */
+    private static final Pattern POLLED = Pattern.compile(
+            "/api/v1/(notifications/unread-count|portal/shell|subscription/payments/[^/]+|portal/payments/(?!options$)[^/]+)");
 
     public record Created(UUID accountId, String token, UUID activeLinkId) {}
     public record AccountView(UUID id, String email, String name, OffsetDateTime passwordChangedAt, String phone, String photoUrl,
@@ -83,10 +95,30 @@ public class SessionService {
         return !links.isEmpty() && links.stream().noneMatch(l -> l.role().management()) ? PORTAL_IDLE : MANAGEMENT_IDLE;
     }
 
-    /** Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. */
-    public Created create(UUID accountId, String ip, String device) {
+    /** For who already proved all the account asks. Fails closed with two-step on (RN-ACE-17); only AuthService.open calls it. */
+    Created create(UUID accountId, String ip, String device) {
+        return create(accountId, null, ip, device);
+    }
+
+    /**
+     * {@code provenHash}: the hash the password matched (null when there is nothing to check). The account row stays locked until the session is
+     * saved, so whoever replaces the password (RN-ACE-18) either is seen here or finds the session and ends it.
+     */
+    Created create(UUID accountId, String provenHash, String ip, String device) {
+        if (twoFactor.enabled(accountId)) {
+            throw new IllegalStateException("Two-step is on: a session only opens after the code");
+        }
+        return createAfterCode(accountId, provenHash, ip, device);
+    }
+
+    /** Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. Outside {@link #create}, only after the right code. */
+    Created createAfterCode(UUID accountId, String provenHash, String ip, String device) {
         int[] replaced = {0};
         Created created = accountTx.forAccount(accountId, () -> {
+            if (provenHash != null && jdbc.sql("select id from account where id = :a and password_hash = :h for no key update").param("a", accountId)
+                    .param("h", provenHash).query(UUID.class).optional().isEmpty()) {
+                throw new IdentityException(IdentityException.Code.INVALID_CREDENTIALS, null);
+            }
             List<Link> links = activeLinks(accountId);
             String token = Codes.random();
             UUID active = links.size() == 1 ? links.get(0).id() : null;
@@ -101,6 +133,9 @@ public class SessionService {
             // RN-ACE-25 (D1): every session opened is a "signed in" line of the account's recent activity.
             attempts.record(emailOf(accountId), ip, device, LoginAttempts.Result.SIGNED_IN);
             jdbc.sql("update account set last_access_at = :now where id = :a").param("now", now).param("a", accountId).update();
+            if (active != null) {
+                touchLink(accountId, active, now, Duration.ZERO);
+            }
             return new Created(accountId, token, active);
         });
         auditReplaced(accountId, replaced[0], ip);
@@ -135,13 +170,19 @@ public class SessionService {
         }
     }
 
-    /** The principal of a valid session, renewing it (write at most once a minute); empty when unknown, expired or inactive. */
+    /** The path is the decoded one, as the routes see it. */
+    private static boolean polled(HttpServletRequest request) {
+        return request != null && "GET".equals(request.getMethod())
+                && POLLED.matcher(UrlPathHelper.defaultInstance.getPathWithinApplication(request)).matches();
+    }
+
+    /** The principal of a valid session, renewing it (write at most once a minute, never for a {@link #POLLED} read); empty when unknown, expired or inactive. */
     public Optional<AccountPrincipal> authenticate(String token) {
         return authenticate(token, null);
     }
 
     /** Same, flagging {@code request} when the session was ended by another device, so the 401 can say so. */
-    public Optional<AccountPrincipal> authenticate(String token, jakarta.servlet.http.HttpServletRequest request) {
+    public Optional<AccountPrincipal> authenticate(String token, HttpServletRequest request) {
         Row s = jdbc.sql("select s.id, s.account_id, s.active_link_id, s.last_used_at, s.expires_at, a.status, s.ended_reason "
                 + "from account_session s join account a on a.id = s.account_id where s.token_hash = :h")
                 .param("h", Codes.hash(token))
@@ -164,15 +205,29 @@ public class SessionService {
         }
         return Optional.of(accountTx.forAccount(s.accountId(), () -> {
             List<Link> links = activeLinks(s.accountId());
-            if (!s.lastUsedAt().plus(WRITE_EVERY).isAfter(now)) {
+            if (!s.lastUsedAt().plus(WRITE_EVERY).isAfter(now) && !polled(request)) {
                 jdbc.sql("update account_session set last_used_at = :now, expires_at = :exp where id = :id")
                         .param("now", now).param("exp", now.plus(idle(links))).param("id", s.id()).update();
+                // Inside the renewal on purpose: a request that does not renew the session is not an access either.
+                if (s.activeLinkId() != null) {
+                    touchLink(s.accountId(), s.activeLinkId(), now, LINK_ACCESS_EVERY);
+                }
             }
             Link active = links.stream().filter(l -> l.id().equals(s.activeLinkId())).findFirst().orElse(null);
             Set<UUID> units = active == null ? Set.of() : unitsOf(active.id());
             return new AccountPrincipal(s.accountId(), s.id(), active == null ? null : active.id(),
                     active == null ? null : active.organizationId(), active == null ? null : active.role(), units);
         }));
+    }
+
+    /**
+     * RF-ACE-07: the last access of an active link, written at most once per {@code every}. It is the last write of its transaction and skips a locked row, so
+     * it never waits for (nor deadlocks with) whoever is changing the link; the next use writes it.
+     */
+    private void touchLink(UUID accountId, UUID linkId, OffsetDateTime now, Duration every) {
+        jdbc.sql("update account_link set last_access_at = :now where id = (select id from account_link where id = :l and account_id = :a and status = 'ACTIVE' "
+                + "and (last_access_at is null or last_access_at <= :before) for no key update skip locked)")
+                .param("now", now).param("before", now.minus(every)).param("l", linkId).param("a", accountId).update();
     }
 
     private Set<UUID> unitsOf(UUID linkId) {
@@ -238,9 +293,9 @@ public class SessionService {
                     .orElseThrow(() -> new IdentityException(Code.LINK_NOT_FOUND, null));
             jdbc.sql("update account_session set active_link_id = :l, area = :area where id = :s and account_id = :a")
                     .param("l", linkId).param("area", areaOf(role)).param("s", sessionId).param("a", accountId).update();
-            jdbc.sql("update account_link set last_access_at = :now where id = :l and account_id = :a")
-                    .param("now", now()).param("l", linkId).param("a", accountId).update();
-            return role.management() ? replaceManagement(accountId, sessionId, now()) : 0;
+            int ended = role.management() ? replaceManagement(accountId, sessionId, now()) : 0;
+            touchLink(accountId, linkId, now(), Duration.ZERO);
+            return ended;
         });
         auditReplaced(accountId, replaced, ip);
     }

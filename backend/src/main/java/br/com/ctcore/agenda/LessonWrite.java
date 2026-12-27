@@ -2,6 +2,7 @@ package br.com.ctcore.agenda;
 
 import br.com.ctcore.agenda.Agenda.Loaded;
 import br.com.ctcore.agenda.Agenda.Status;
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
@@ -9,6 +10,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.communication.ClassNotices;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -28,7 +30,6 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,12 +48,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class LessonWrite {
     private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
-    private static final Set<String> CHANNELS = Set.of("EMAIL");
     private static final Set<String> TRIAL_DECISIONS = Set.of("REBOOK", "CANCEL_TRIALS");
 
     public record EditInput(String scope, String date, String startsAt, String endsAt, UUID teacherId, String reason, String reasonText) {}
 
-    public record CancelInput(String reason, String reasonText, List<String> channels, String trialDecision) {}
+    public record CancelInput(String reason, String reasonText, String trialDecision) {}
 
     private record Edit(boolean following, LocalDate date, LocalTime start, LocalTime end, UUID teacherId, Clean reason) {}
 
@@ -66,9 +66,13 @@ public class LessonWrite {
     private final Clock clock;
     private final Permissions permissions;
     private final HolidayDays holidays;
+    private final FutureLessons future;
+    private final ClassNotices notices;
 
     public LessonWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Agenda agenda, AuditService audit, Clock clock,
-            Permissions permissions, HolidayDays holidays) {
+            Permissions permissions, HolidayDays holidays, FutureLessons future, ClassNotices notices) {
+        this.notices = notices;
+        this.future = future;
         this.holidays = holidays;
         this.permissions = permissions;
         this.jdbc = jdbc;
@@ -85,7 +89,7 @@ public class LessonWrite {
     private static LocalDate date(String raw) {
         try {
             if (raw == null || raw.isBlank()) throw new ApiValidationException("date", "obrigatório");
-            return LocalDate.parse(raw);
+            return Dates.parse(raw);
         } catch (DateTimeParseException e) {
             throw new ApiValidationException("date", "data inválida, use yyyy-MM-dd");
         }
@@ -159,6 +163,7 @@ public class LessonWrite {
                     .param("org", org).param("unit", in.unitId()).param("m", in.modalityId()).query(String.class).optional()
                     .orElseThrow(() -> unprocessable("modalityId", "escolha uma modalidade ativa oferecida pela unidade"));
             String title = adhocTitle(modality, date);
+            future.lock(org); // a inativação do professor em curso termina antes da conferência
             checkTeacher(org, in.teacherId(), in.modalityId());
             if (in.visibilityClassId() != null) {
                 String cls = jdbc.sql("select unit_id, status, modality_id from training_class where id = :id and organization_id = :org")
@@ -190,6 +195,7 @@ public class LessonWrite {
         Edit e = clean(input);
         return transactions.execute(() -> {
             UUID org = who.organizationId();
+            future.lockLesson(org, id);
             Loaded l = agenda.load(who, id); // permissão de ver, alcance e 404
             requireAllowed(l, true);
             Agenda.LessonDetail before = l.detail();
@@ -247,7 +253,7 @@ public class LessonWrite {
                 jdbc.sql("update lesson set title = :t where id = :id and organization_id = :org").param("t", adhocTitle(before.modality().name(), e.date()))
                         .param("id", id).param("org", org).update();
             }
-            Map<String, Object> old = snapshot(before.date(), before.startsAt(), before.endsAt(), before.teacher().id(), before.substitute());
+            Map<String, Object> old = snapshot(before.date(), before.startsAt(), before.endsAt(), before.teacher() == null ? null : before.teacher().id(), before.substitute());
             Map<String, Object> next = snapshot(e.date().toString(), e.start().toString(), e.end().toString(), e.teacherId(), substitute);
             next.put("scope", e.following() ? "FOLLOWING" : "THIS");
             next.put("lessons", rows.size());
@@ -261,7 +267,7 @@ public class LessonWrite {
         m.put("date", date);
         m.put("startsAt", start);
         m.put("endsAt", end);
-        m.put("teacherId", teacher.toString());
+        m.put("teacherId", teacher == null ? null : teacher.toString());
         m.put("substitute", substitute);
         return m;
     }
@@ -288,14 +294,10 @@ public class LessonWrite {
     public Agenda.LessonDetail cancel(AccountPrincipal who, UUID id, CancelInput in, String ip) {
         Clean why = Reasons.validate(Context.CANCEL_LESSON, in == null ? null : in.reason(), in == null ? null : in.reasonText());
         String text = why.text();
-        Set<String> channels = new LinkedHashSet<>();
-        for (String c : in.channels() == null ? List.<String>of() : in.channels()) {
-            if (c == null || !CHANNELS.contains(c)) throw new ApiValidationException("channels", "use EMAIL");
-            channels.add(c);
-        }
         if (in.trialDecision() != null && !TRIAL_DECISIONS.contains(in.trialDecision())) throw new ApiValidationException("trialDecision", "valor inválido");
         String cancelText = text;
         return transactions.execute(() -> {
+            future.lockLesson(who.organizationId(), id);
             Loaded l = agenda.load(who, id);
             requireAllowed(l, false);
             requireTrialDecision(l.detail().trialClasses(), in.trialDecision());
@@ -308,11 +310,12 @@ public class LessonWrite {
             next.put("cancelled", true);
             next.put("reasonCode", in.reason());
             if (cancelText != null) next.put("reasonText", cancelText);
-            List<String> all = new ArrayList<>(List.of("PORTAL")); // o portal sempre recebe o aviso (RN-COM-03)
-            all.addAll(channels);
-            next.put("channels", all);
             if (in.trialDecision() != null) next.put("trialDecision", in.trialDecision());
             audit.record(AuditEntry.coded(actor(who), "lesson.cancelled", "lesson", id.toString(), l.detail().unit().id(), old, next, why, ip));
+            var d = l.detail(); // RN-AGE-05: avisa sozinho, também quando quem cancela é o Professor
+            var target = d.trainingClass() != null ? d.trainingClass() : d.visibilityClass();
+            notices.lessonCanceled(who.organizationId(), d.unit().id(), target == null ? null : target.id(), d.trainingClass() != null ? null : d.modality().name(),
+                    LocalDate.parse(d.date()), d.startsAt(), d.endsAt(), why.display());
             return agenda.load(who, id, false).detail();
         });
     }
@@ -327,6 +330,7 @@ public class LessonWrite {
             throw new AccessDeniedException("Permission denied");
         }
         return transactions.execute(() -> {
+            future.lockLesson(who.organizationId(), id);
             Loaded l = agenda.load(who, id);
             UUID unit = l.detail().unit().id();
             if (permissions.grant(who, Permission.NO_CLASS_DAYS, unit) == Access.NONE) throw new AccessDeniedException("Permission denied");

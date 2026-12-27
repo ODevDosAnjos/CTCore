@@ -6,6 +6,8 @@ Entrega 1 · Fase 20 · Depende de: 06, 09, 13 · Código: AEX, AUT
 
 Trazer gente nova para a unidade: pedido de aula experimental e autocadastro por link (Instagram, QR na recepção, diretório), sempre com a unidade decidindo.
 
+O WhatsApp da gestão (RN-AEX-03, RF-AEX-03 e RF-AEX-04) volta junto com essas telas, depois da 1.0 (RNF-42).
+
 ## Links públicos da unidade
 
 | Link | Endereço | Liga/desliga |
@@ -13,13 +15,13 @@ Trazer gente nova para a unidade: pedido de aula experimental e autocadastro por
 | Aula experimental | `ctcore.com.br/aula/{unidade}` | Configurações › Unidades › [unidade] (a aba Divulgação saiu em 10/12/2026, decisão 65; o lugar do link é definido na issue de tela) |
 | Autocadastro | `ctcore.com.br/matricula/{unidade}` | Configurações › Unidades › [unidade] (idem) |
 
-São páginas simples, com logo, cor e nome da organização e da unidade, endereço e contato. Ao serem compartilhadas, mostram logo e nome (prévia de link). Desligado, o link mostra "Esta unidade não está recebendo pedidos por aqui" com o contato.
+São páginas simples, com logo e nome da organização e da unidade, endereço e contato. Ao serem compartilhadas, mostram logo e nome (prévia de link). Desligado, o link mostra "Esta unidade não está recebendo pedidos por aqui" com o contato.
 
 ## Aula experimental
 
 ### Dados
 
-Pessoa (nome, telefone/WhatsApp), para quem (para mim, para filho ou filha com nome e idade), modalidade (ou "Ainda não sei"), faixa etária, períodos preferidos (manhã, tarde, noite), mensagem, origem (link, diretório, gestão), aula agendada, situação, matrícula gerada, aceite da política de privacidade.
+Pessoa (nome, telefone), para quem (para mim, para filho ou filha com nome e idade), modalidade (ou "Ainda não sei"), faixa etária, períodos preferidos (manhã, tarde, noite), mensagem, origem (link, diretório, gestão), aula agendada, situação, matrícula gerada, aceite da política de privacidade.
 
 ### Situações
 
@@ -36,14 +38,14 @@ Pessoa (nome, telefone/WhatsApp), para quem (para mim, para filho ou filha com n
 ### Regras
 
 - **RN-AEX-01.** Sempre gratuita.
-- **RN-AEX-02.** Limite por pessoa e por unidade, configurado em cada unidade (RF-ORG-04; a aba Divulgação saiu, decisão 65): padrão 2, ajustável de 1 a 3, contado pelo telefone e somando as modalidades. O pedido acima do limite entra com o selo "Limite atingido" e só é agendado se a gestão usar "Liberar mais uma".
+- **RN-AEX-02.** Limite por pessoa e por unidade, configurado em cada unidade (RF-ORG-04; a aba Divulgação saiu, decisão 65): padrão 2, ajustável de 1 a 3, contado pelo telefone e somando as modalidades; contam os pedidos anteriores que não estejam cancelados nem "Sem retorno". O pedido acima do limite entra com o selo "Limite atingido" e só é agendado se a gestão usar "Liberar mais uma".
 - **RN-AEX-03.** O pedido não marca a aula. A unidade confirma com a pessoa pelo WhatsApp (mensagem pronta) e agenda na gestão. O sistema não envia mensagem automática ao visitante.
 - **RN-AEX-04.** Obrigatórios: nome e telefone; para criança, nome e idade dela. Não pede e-mail, documento nem endereço. Pedido de criança é feito por um adulto.
 - **RN-AEX-05.** Quem faz aula experimental não é aluno: não tem cobrança, plano nem portal.
 - **RN-AEX-06.** "Registrar como aluno" abre a nova matrícula preenchida e guarda a origem. Matrícula com o mesmo telefone até 60 dias depois é ligada automaticamente.
 - **RN-AEX-07.** Aula cancelada com experimental marcada exige reagendar ou cancelar a experimental (RN-AGE-06).
 - **RN-AEX-08.** O Professor vê as experimentais das suas aulas com a permissão "ver aulas experimentais" e pode marcar "Não compareceu".
-- **RN-AEX-09.** Experimental não convertida é anonimizada no prazo da organização (padrão 6 meses).
+- **RN-AEX-09.** Experimental não convertida é anonimizada no prazo da organização (padrão 6 meses), como diz a RN-LGP-07. O pedido anonimizado deixa de contar no limite da RN-AEX-02.
 - **RN-AEX-10.** Formulário com limite por IP, desafio invisível e aceite da política de privacidade.
 
 ### Requisitos

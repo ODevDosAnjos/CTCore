@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
@@ -36,7 +36,7 @@ const lesson = (over: Partial<AdministratorHomeLesson>): AdministratorHomeLesson
   ...over,
 });
 const unit = (id: string, name: string, over: Partial<AdministratorHomeData["units"][number]> = {}) => ({
-  id, name, overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, ...over,
+  id, name, overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0, ...over,
 });
 const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData => ({
   receivedTodayCents: 54000,
@@ -70,7 +70,8 @@ function Where() {
 
 const calls: string[] = [];
 const coordinatorCalls: string[] = [];
-function setup(role = "ADMINISTRATOR", home: (url: URL) => Response | Promise<Response> = () => HttpResponse.json(view())) {
+const passos = (done: boolean) => HttpResponse.json({ steps: [{ id: "STUDENTS", done, unitId: done ? null : A }] });
+function setup(role = "ADMINISTRATOR", home: (url: URL) => Response | Promise<Response> = () => HttpResponse.json(view()), gettingStarted: () => Response = () => passos(false)) {
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   calls.length = 0;
   coordinatorCalls.length = 0;
@@ -85,6 +86,7 @@ function setup(role = "ADMINISTRATOR", home: (url: URL) => Response | Promise<Re
       calls.push(url.search);
       return home(url);
     }),
+    http.get("/api/v1/home/getting-started", gettingStarted),
     http.get("/api/v1/home/coordinator", ({ request }) => {
       coordinatorCalls.push(new URL(request.url).search);
       return HttpResponse.json({ activeStudents: 0, receivedCents: 0, receivableCents: 0, overdueCents: 0, overdueCount: 0, units: [] });
@@ -115,6 +117,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("AdministratorHomePage (RF-INI-02)", () => {
+  it("#1185 CA2: turmas sem professor ativo entram no Precisa de Atenção e abrem a lista filtrada", async () => {
+    const user = userEvent.setup();
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra", { classesWithoutHeadCount: 1 }), unit(B, "Tijuca")] })));
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Turmas sem professor ativo: 1" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/turmas?withoutActiveHead=true");
+  });
+
   it("CA7, CA9: saudação, data, ordem da tela e aniversariantes numa linha", async () => {
     setup();
     await ready();
@@ -123,10 +133,34 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     expect(calls).toHaveLength(1);
     expect(await screen.findByText("Aniversariantes de hoje: Ana Souza (35 anos)")).toBeInTheDocument();
     const text = screen.getByRole("main").textContent ?? "";
-    const at = ["Precisa de Atenção", "Recebido Hoje", "Vencem Hoje", "Aulas Hoje", "Aulas de Hoje", "Aniversariantes de hoje"].map((s) => text.indexOf(s));
+    const at = ["Precisa de Atenção", "Primeiros Passos", "Recebido Hoje", "Vencem Hoje", "Aulas Hoje", "Aulas de Hoje", "Aniversariantes de hoje"].map((s) => text.indexOf(s));
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(at).not.toContain(-1);
-    for (const absent of ["Alunos Ativos", "Recebido no Mês", "Em Atraso", "Primeiros passos", "Experimentais"]) expect(text).not.toContain(absent);
+    for (const absent of ["Alunos Ativos", "Recebido no Mês", "Em Atraso", "Experimentais"]) expect(text).not.toContain(absent);
+  });
+
+  it("CA17 (#1182): aula de hoje sem professor mostra Professor a Definir", async () => {
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ lessonsToday: [lesson({ teacher: null })] })));
+    await ready();
+    expect(within(row("Judô Adulto")).getByText("Professor a Definir")).toBeInTheDocument();
+  });
+
+  it("RF-CAD-05: com tudo feito o cartão não aparece; o erro nele não derruba o Início e tem nova tentativa", async () => {
+    setup("ADMINISTRATOR", undefined, () => passos(true));
+    await ready();
+    expect(screen.queryByRole("region", { name: "Primeiros Passos" })).not.toBeInTheDocument();
+    cleanup();
+
+    server.use(http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })));
+    let fail = true;
+    const user = userEvent.setup();
+    setup("ADMINISTRATOR", undefined, () => (fail ? HttpResponse.json({ code: "X" }, { status: 500 }) : passos(false)));
+    await ready();
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
+    expect(screen.getByText("Recebido Hoje")).toBeInTheDocument();
+    fail = false;
+    await user.click(retry);
+    expect(await screen.findByRole("link", { name: "Cadastrar alunos" })).toHaveAttribute("href", "/alunos/nova-matricula");
   });
 
   it("CA4: grupos com contagem, sem os zerados e sem vencimentos de hoje; total abre a lista filtrada", async () => {
@@ -236,6 +270,7 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
 
   it("CA11: erro com Tentar de novo, que refaz a chamada", async () => {
     const user = userEvent.setup();
+    server.use(http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })));
     let fail = true;
     setup("ADMINISTRATOR", () => (fail ? HttpResponse.json({ code: "INTERNAL", message: "x" }, { status: 500 }) : HttpResponse.json(view())));
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });

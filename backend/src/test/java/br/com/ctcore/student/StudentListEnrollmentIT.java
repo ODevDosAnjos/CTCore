@@ -121,7 +121,7 @@ class StudentListEnrollmentIT extends OrganizationBase {
         assertThat(names(body("?modalityId=" + m0 + "&classId=" + k1, c))).isEmpty();
         assertThat(names(body("?modalityId=" + m0 + "&q=an", c))).containsExactly("Ana");
         assertThat(body("?modalityId=" + m1, c).get("total").asLong()).isEqualTo(2);
-        // D13: o nível é aceito e, até a graduação, ninguém o tem.
+        // Nível que não existe: lista vazia, sem erro.
         assertThat(names(body("?levelId=" + UUID.randomUUID(), c))).isEmpty();
 
         UUID foreignClass = EnrollmentFixtures.klass(adminJdbc(), other.orgId(), other.unitId(), EnrollmentFixtures.modality(adminJdbc(), other.orgId(), 0),
@@ -177,6 +177,44 @@ class StudentListEnrollmentIT extends OrganizationBase {
             }
         }
         assertThat(item(b, "Bia").get("modalities").get(0).get("level").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("#1180 CA1 a CA4 (RF-ALU-01): o nível filtra pela faixa atual, na mesma linha da modalidade e da turma, como a linha mostra")
+    void levelFilter() throws Exception {
+        Tenant t = tenant(), other = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID acc = admin(t).accountId();
+        UUID ana = student(t, t.unitId(), "Ana"), bia = student(t, t.unitId(), "Bia"), caio = student(t, t.unitId(), "Caio"), dani = student(t, t.unitId(), "Dani");
+        UUID jm = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 0), dm = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 1);
+        UUID teacher = EnrollmentFixtures.teacher(adminJdbc(), t.orgId(), null);
+        UUID jk = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), jm, teacher), dk = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), dm, teacher);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), ana, t.unitId(), "ACTIVE", jm, jk, null, teacher);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), ana, t.unitId(), "ACTIVE", dm, dk, null, teacher);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), bia, t.unitId(), "ACTIVE", jm, jk, null, teacher);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), caio, t.unitId(), "ENDED", jm, jk, null, teacher);
+        var blocked = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), dani, t.unitId(), "ACTIVE", jm, jk, null, teacher);
+        adminJdbc().update("update enrollment_modality set status = 'BLOCKED_MANAGEMENT' where id = ?", blocked.row());
+        UUID white = level(t, jm, "Branca", 0), blue = level(t, jm, "Azul", 1), purple = level(t, jm, "Roxa", 2), yellow = level(t, dm, "Amarela", 0);
+        adminJdbc().update("update organization_modality set graduation_enabled = true where organization_id = ? and modality_id = ?", t.orgId(), jm);
+        adminJdbc().update("update organization_modality set graduation_enabled = false where organization_id = ? and modality_id = ?", t.orgId(), dm);
+        graduate(t, ana, jm, white, 0, "2024-01-10", false, acc);
+        graduate(t, ana, jm, blue, 2, "2025-03-10", false, acc);
+        graduate(t, ana, jm, purple, 1, "2026-01-10", true, acc);
+        graduate(t, ana, dm, yellow, 0, "2025-03-10", false, acc);
+        graduate(t, caio, jm, blue, 0, "2025-03-10", false, acc);
+        graduate(t, dani, jm, blue, 0, "2025-03-10", false, acc);
+
+        assertThat(names(body("?modalityId=" + jm + "&levelId=" + blue, c))).containsExactly("Ana", "Dani");
+        assertThat(body("?levelId=" + blue, c).get("total").asLong()).isEqualTo(2);
+        assertThat(names(body("?levelId=" + white, c))).as("faixa antiga").isEmpty();
+        assertThat(names(body("?levelId=" + purple, c))).as("registro corrigido").isEmpty();
+        assertThat(names(body("?levelId=" + yellow, c))).as("graduação desligada").isEmpty();
+        assertThat(names(body("?modalityId=" + dm + "&levelId=" + blue, c))).as("outra modalidade").isEmpty();
+        assertThat(names(body("?classId=" + dk + "&levelId=" + blue, c))).as("turma de outra modalidade").isEmpty();
+        assertThat(names(body("?classId=" + jk + "&levelId=" + blue, c))).as("com a turma, só a ativa").containsExactly("Ana");
+        assertThat(names(body("?levelId=" + blue, who(other, Role.COORDINATOR)))).isEmpty();
+        assertThat(get("?levelId=x", c).getStatus()).isEqualTo(400);
     }
 
     @Test

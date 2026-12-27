@@ -39,6 +39,7 @@ const klass = (over: Partial<TrainingClass>): TrainingClass => ({
   capacity: 30,
   overCapacity: true,
   status: "ACTIVE",
+  withoutActiveHead: false,
   ...over,
 });
 const all = [
@@ -100,6 +101,35 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
 const ready = () => screen.findByRole("heading", { name: /^Turmas$/i, level: 1 });
 
 describe("ClassesPage", () => {
+  it.each([
+    ["tabela", false],
+    ["cartão", true],
+  ])("#1185 CA5 (RN-PRO-05): %s marca só a turma sem professor ativo, com o nome mantido", async (_n, narrow) => {
+    setDeviceNarrow(narrow);
+    try {
+      const items = [klass({ id: "c8", name: "Sem Titular", withoutActiveHead: true }), klass({ id: "c9", name: "Com Titular" })];
+      setup("COORDINATOR", () => HttpResponse.json({ items, page: 1, size: 25, total: 2, counts: { active: 2, inactive: 0 } }));
+      expect(await screen.findAllByText("Sem Professor Ativo")).toHaveLength(1);
+      expect(screen.getAllByText(/Rafael Duarte/).length).toBeGreaterThanOrEqual(2);
+    } finally {
+      setDeviceNarrow(false);
+    }
+  });
+
+  it("#1185 CA1: o filtro Sem Professor Ativo vai para o endereço e para o servidor, e o endereço do Início abre filtrado", async () => {
+    const user = userEvent.setup();
+    const { unmount } = setup();
+    await ready();
+    const menu = await openFilters(user);
+    await check(user, menu, "Titular", "Sem Professor Ativo");
+    await waitFor(() => expect(calls.at(-1)!.get("withoutActiveHead")).toBe("true"));
+    expect(currentLocation().search).toContain("withoutActiveHead=true");
+    unmount();
+    setup("COORDINATOR", undefined, undefined, "/turmas?withoutActiveHead=true");
+    await ready();
+    await waitFor(() => expect(calls.at(-1)?.get("withoutActiveHead")).toBe("true"));
+  });
+
   it("#801 CA6: a ficha abre como tela (sem gaveta) com o filtro no endereço; \"Turmas\" na trilha e voltar levam à lista com o filtro", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", undefined, undefined, "/turmas?status=INACTIVE&pagina=1");
@@ -176,7 +206,8 @@ describe("ClassesPage", () => {
   it("CA3, CA4: a desativada fica esmaecida com o selo Desativada; horários diferentes entre dias viram trechos", async () => {
     setup();
     const old = (await screen.findByText("Boxe Antigo")).closest("tr")!;
-    expect(old).toHaveClass("opacity-60");
+    expect(old).toHaveClass("text-muted-foreground");
+    expect(old.className).not.toMatch(/opacity/); // #1200 CA14: a opacidade derruba o contraste do selo
     expect(within(old).getByText("Desativada")).toBeInTheDocument();
     expect(within(old).getByText("Ter · 7h–8h30 · Qui · 17h–18h")).toBeInTheDocument();
   });

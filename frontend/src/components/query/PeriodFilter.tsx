@@ -11,7 +11,17 @@ const SHORTCUTS = [
   { key: "d30", back: 0, days: 30 },
 ] as const;
 
-type ShortcutKey = (typeof SHORTCUTS)[number]["key"];
+/** Atalhos dos relatórios (RN-REL-02, issue 163): meses inteiros para trás (`back`), o mês atual até hoje incluído. */
+const REPORT_SHORTCUTS = [
+  { key: "thisMonth", back: 0 },
+  { key: "lastMonth", back: 1 },
+  { key: "m3", back: 2 },
+  { key: "m6", back: 5 },
+  { key: "m12", back: 11 },
+  { key: "year", back: 0 },
+] as const;
+
+type ShortcutKey = (typeof SHORTCUTS)[number]["key"] | (typeof REPORT_SHORTCUTS)[number]["key"];
 
 /** Hoje no fuso da unidade; o relógio entra por `now` para o teste fixá-lo. */
 export const todayInUnit = (now: () => Date = () => new Date()) => now().toLocaleDateString("sv-SE", { timeZone: DEFAULT_TZ });
@@ -24,6 +34,13 @@ const shift = (iso: string, days: number) => {
 
 /** Início e fim de cada atalho: "7 dias" é hoje menos 6 dias até hoje; "Hoje" e "Ontem" valem um dia. */
 export function shortcutRange(key: ShortcutKey, today: string): [string, string] {
+  const report = REPORT_SHORTCUTS.find((x) => x.key === key);
+  if (report) {
+    const [y, m] = today.split("-").map(Number);
+    const first = (back: number) => new Date(Date.UTC(y, m - 1 - back, 1)).toISOString().slice(0, 10);
+    if (key === "lastMonth") return [first(1), shift(first(0), -1)];
+    return [key === "year" ? `${y}-01-01` : first(report.back), today];
+  }
   const s = SHORTCUTS.find((x) => x.key === key)!;
   const end = shift(today, -s.back);
   return [shift(end, -(s.days - 1)), end];
@@ -32,18 +49,23 @@ export function shortcutRange(key: ShortcutKey, today: string): [string, string]
 const CHIP =
   "min-h-11 rounded-full border border-input bg-card px-3 text-sm hover:bg-surface-soft aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** Filtro de período único (RNF-51): atalhos e "Escolher datas". Grava `from` e `to` no endereço pelo `onChange`. */
-export function PeriodFilter({ from, to, onChange, now }: { from: string; to: string; onChange: (from: string, to: string) => void; now?: () => Date }) {
+/**
+ * Filtro de período único (RNF-51): atalhos e "Escolher datas". Grava `from` e `to` no endereço pelo `onChange`.
+ * `variant="report"` troca os atalhos pelos dos relatórios; sem período, vale "6 Meses", o mesmo padrão do servidor.
+ */
+export function PeriodFilter({ from, to, onChange, now, variant }: { from: string; to: string; onChange: (from: string, to: string) => void; now?: () => Date; variant?: "report" }) {
   const { t } = useTranslation();
   const today = todayInUnit(now);
-  const current = SHORTCUTS.find((s) => shortcutRange(s.key, today).join() === `${from},${to}`)?.key;
-  const [custom, setCustom] = useState(Boolean(from || to) && !current);
+  const shortcuts: readonly { key: ShortcutKey }[] = variant === "report" ? REPORT_SHORTCUTS : SHORTCUTS;
+  const match = shortcuts.find((s) => shortcutRange(s.key, today).join() === `${from},${to}`)?.key;
+  const [custom, setCustom] = useState(Boolean(from || to) && !match);
+  const current = variant === "report" && !from && !to && !custom ? "m6" : match;
   const bad = from && to && to < from ? t("query.periodInvalid") : undefined;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-medium text-muted-foreground">{t("query.period")}</legend>
       <div className="flex flex-wrap gap-2">
-        {SHORTCUTS.map((s) => (
+        {shortcuts.map((s) => (
           <button
             key={s.key}
             type="button"

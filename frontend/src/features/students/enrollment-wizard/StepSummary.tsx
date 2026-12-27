@@ -10,7 +10,6 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatPhoneDisplay } from "@/lib/format";
-import { scheduleText } from "../modalityDialogSummary";
 import { useClassChoices } from "../ModalityPickers";
 
 import { useResource } from "../useStudentRecord";
@@ -149,11 +148,13 @@ function UnitBlock({
           {draft.feeExempt && <ReasonSelect context="FEE_EXEMPT" label={t(`${k}exemptReason`)} value={draft.feeExemptReason} onChange={(v) => set({ feeExemptReason: v })} note={t(`${k}exemptReasonHelp`)} error={errors.feeExemptReason} textError={errors.feeExemptReasonText} />}
         </div>
       )}
-      <div className="flex flex-col gap-3 rounded-lg border p-4">
-        <h2 className="font-medium">{t(`${k}secondCharge`)}</h2>
-        {/* RN-MAT-22: calculada pelo servidor, sem escolha. */}
-        <p className="text-sm text-muted-foreground">{u ? t(`${k}secondOn`, { date: formatDate(u.secondDueOn) }) : t(`${k}firstPending`)}</p>
-      </div>
+      {/* RN-MAT-22: calculada pelo servidor, sem escolha; sem mensalidade naquele mês (bolsa de 100%), não é anunciada. */}
+      {u?.secondChargeCents !== 0 && (
+        <div className="flex flex-col gap-3 rounded-lg border p-4">
+          <h2 className="font-medium">{t(`${k}secondCharge`)}</h2>
+          <p className="text-sm text-muted-foreground">{u ? t(`${k}secondOn`, { date: formatDate(u.secondDueOn) }) : t(`${k}firstPending`)}</p>
+        </div>
+      )}
     </section>
   );
 }
@@ -227,14 +228,13 @@ function ModalityCard({
   const level = graduation.data?.levels.find(
     (l) => l.id === draft.origin.levelId,
   )?.name;
-  const slots = scheduleText(t, klass?.schedule);
   return (
     <Card title={t(`${k}modality`)} onEdit={onEdit}>
       <Rows
         rows={[
           [
             t(`${k}modality`),
-            [klass?.name, slots, unitName].filter(Boolean).join(" · "),
+            [klass?.name, unitName].filter(Boolean).join(" · "),
           ],
           [t(`${k}plan`), `${planName} · ${formatMoney(planCents)}`],
           [t(`${k}benefit`), benefit],

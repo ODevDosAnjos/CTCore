@@ -11,6 +11,7 @@ import br.com.ctcore.organization.OrganizationBase;
 import br.com.ctcore.organization.UnitScope;
 import br.com.ctcore.student.EnrollmentFixtures;
 import br.com.ctcore.student.Students;
+import br.com.ctcore.trainingclass.TrainingClasses;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
@@ -36,6 +37,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     @Autowired UnitScope scope;
     @Autowired ObjectMapper json;
     @Autowired Students students;
+    @Autowired TrainingClasses classes;
 
     @BeforeEach
     @AfterEach
@@ -46,7 +48,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     private String now = "2026-10-15T12:00:00Z";
 
     private CoordinatorHome.View read(AccountPrincipal who, UUID unitId) {
-        var home = new CoordinatorHome(jdbc, transactions, scope, students, Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
+        var home = new CoordinatorHome(jdbc, transactions, scope, students, classes, Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
         try (var ignored = OrganizationContext.open(who)) {
             return home.read(who, unitId);
         }
@@ -171,13 +173,13 @@ class CoordinatorHomeIT extends OrganizationBase {
         adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta");
         UUID s = student(t, t.unitId(), "Ana");
-        enroll(t, s, t.unitId(), "ACTIVE", 0);
+        UUID row = enroll(t, s, t.unitId(), "ACTIVE", 0);
         charge(t, t.unitId(), s, "2026-10-15", 100, "OPEN", null);
         // Bloqueio em hoje (15/09 + 30), hoje + 5 (20/09), hoje + 6 (21/09) e no passado (14/09): só os dois primeiros.
         for (String due : new String[] {"2026-09-15", "2026-09-20", "2026-09-21", "2026-09-14"}) {
             charge(t, t.unitId(), s, due, 100, "OPEN", null);
         }
-        adminJdbc().update("update charge set type = 'MONTHLY' where organization_id = ? and due_on < '2026-10-15'", t.orgId());
+        adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where organization_id = ? and due_on < '2026-10-15'", row, t.orgId());
 
         var u = unit(read(who(t, Role.COORDINATOR), null), t.unitId());
         assertThat(u.dueTodayCount()).isEqualTo(1);
@@ -333,7 +335,8 @@ class CoordinatorHomeIT extends OrganizationBase {
                 "overdueCents", "overdueCount", "termPendingCount", "incompleteCount", "emailProblemCount", "units", "deletionRequests");
         assertThat(body.path("units").get(0).fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("id", "name", "activeStudents", "receivedCents", "receivedPreviousCents", "overdueCents", "overdueCount",
-                        "dueTodayCount", "pendingProofs", "blockingSoonCount", "openRequests", "termPendingCount", "incompleteCount", "emailProblemCount");
+                        "dueTodayCount", "pendingProofs", "blockingSoonCount", "openRequests", "termPendingCount", "incompleteCount", "emailProblemCount",
+                        "classesWithoutHeadCount");
         assertThat(body.toString()).doesNotContain(b.unitId().toString());
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {

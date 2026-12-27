@@ -110,7 +110,8 @@ function Content() {
     );
     if (!canManage) return body;
     return (
-      <button type="button" className="block w-full text-left" aria-label={t("plans.table.editFor", { name: r.name })} onClick={() => open(r)}>
+      <button type="button" className="block w-full text-left" onClick={() => open(r)}>
+        <span className="sr-only">{t("plans.table.editFor", { name: r.name })}</span>
         {body}
       </button>
     );

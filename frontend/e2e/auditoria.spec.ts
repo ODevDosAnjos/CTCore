@@ -35,10 +35,10 @@ test("Auditoria: abre na moldura, filtra por área no endereço e vira cartões 
   expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBeLessThanOrEqual(0);
 });
 
-test("Auditoria: o Administrador só vê a aba Auditoria, com os registros da unidade dele", async ({ page }) => {
+test("Auditoria: o Administrador não vê Duas etapas e só tem os registros da unidade dele", async ({ page }) => {
   await login(page, "admin@exemplo.com");
   await openFromMenu(page);
-  await expect(page.getByRole("tab")).toHaveCount(1);
+  await expect(page.getByRole("tab")).toHaveText(["Auditoria", "Importar e Exportar"]);
   await expect(page.getByRole("main").getByRole("cell", { name: "Cobrança Cancelada · Aluna Fictícia" })).toBeVisible();
   await expect(page.getByRole("main").getByText("Aulas Geradas")).toHaveCount(0);
 });

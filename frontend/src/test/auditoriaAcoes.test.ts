@@ -7,8 +7,8 @@ const java = join(__dirname, "..", "..", "..", "backend", "src", "main", "java")
 const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : n.endsWith(".java") ? [join(dir, n)] : []));
 const texts: Record<string, string> = { ...ptBR.students.record.history.actions, ...ptBR.audit.actions };
 
-// Textos com ponto que não são ação (chaves de configuração, de e-mail e de campo); alias de SQL tem até 2 letras.
-const NOT_PREFIXES = ["ctcore", "mail", "auth", "http", "guardians", "origin", "reminders", "remuneration", "administrator", "settings"];
+// Textos com ponto que não são ação (chaves de configuração, de e-mail e de campo, endereço e tabela); alias de SQL tem até 2 letras.
+const NOT_PREFIXES = ["ctcore", "mail", "auth", "http", "guardians", "origin", "reminders", "remuneration", "administrator", "settings", "app", "spring", "host", "public", "ctcore_meta"];
 const NOT_ACTIONS = ["notification.urgent"];
 // Montadas em tempo de execução ("payment_attempt." + situação): o teste não as lê no fonte.
 const DYNAMIC = ["approved", "refunded", "disputed", "charged_back", "expired", "refused"].map((s) => `payment_attempt.${s}`);

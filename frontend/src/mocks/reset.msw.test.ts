@@ -31,4 +31,15 @@ describe("recuperação de senha x OpenAPI (CA12)", () => {
       else expect(body.code).toBe(errorCode);
     }
   });
+
+  it("RN-ACE-17: CA22: conta com duas etapas responde o bilhete, não a sessão, e o contrato declara os dois", async () => {
+    const schema = openapi.paths["/auth/password-reset/{code}"].post.responses["200"].content["application/json"].schema;
+    expect(schema.oneOf.map((s: { $ref: string }) => s.$ref.split("/").pop())).toEqual(["SessionView", "TwoFactorRequired"]);
+    const res = await post("/duas-etapas", { password: "Senha123" });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    for (const k of openapi.components.schemas.TwoFactorRequired.required) expect(body).toHaveProperty(k);
+    expect(body).not.toHaveProperty("account");
+    expect((await fetch("/api/v1/auth/session")).status).toBe(401);
+  });
 });

@@ -83,7 +83,7 @@ describe("janela Encerrar benefício (RF-BEN-03, CA10, CA11)", () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "reason", message: "motivo inválido" }] }, { status: 400 }));
     await send(user);
-    expect(await screen.findByText("motivo inválido")).toBeInTheDocument();
+    expect(await screen.findByText("Motivo inválido.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 

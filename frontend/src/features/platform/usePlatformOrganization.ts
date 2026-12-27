@@ -1,3 +1,4 @@
+import type { GettingStartedStep } from "@/features/home/GettingStartedCard";
 import { useApiQuery } from "@/lib/useApiQuery";
 import type { PlatformOrganizationRow } from "./usePlatformOrganizations";
 
@@ -33,6 +34,8 @@ export interface PlatformOrganizationDetail {
     paidAt: string | null;
     paymentMethod: "PIX" | "CREDIT_CARD" | "DEBIT_CARD" | "BOLETO" | "MP_BALANCE" | null;
   }[];
+  /** Primeiros passos (RF-CAD-05). */
+  gettingStarted: GettingStartedStep[];
   features: string[];
   /** Recursos que a equipe liga e desliga por organização (RF-PNL-04). */
   featureCatalog: string[];

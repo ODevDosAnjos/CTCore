@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Aplica os dados fictícios (infra/seed/*.sql, em ordem do nome).
 # Sem argumentos: PostgreSQL do docker-compose local. Pré-requisito: ambiente de pé e back-end rodado ao menos uma vez (migrações). Idempotente.
-# Com --url <conexão>: banco remoto (homologação) pelo psql da máquina; recusa produção, não aplica os arquivos *-local.sql e recria do zero:
+# Com --url <conexão>: banco remoto (homologação) pelo psql da máquina; só roda em banco declarado (declarar-homologacao.sql), não aplica os arquivos *-local.sql e recria do zero:
 # apaga os dados de todas as tabelas (o esquema fica) e aplica o seed numa transação, sem o FORCE ROW LEVEL SECURITY só durante a aplicação
 # (mesmo tratamento do HomologationSeed da API, com a mesma chave de trava consultiva).
 set -euo pipefail
@@ -27,6 +27,15 @@ if [ -n "$url" ]; then
   psql_ -c 'select 1' >/dev/null || { echo "Não foi possível conectar ao banco da URL (erro do psql acima)." >&2; exit 1; }
   [ "$(psql_ -c "select coalesce(current_setting('ctcore.env', true), '')")" != production ] \
     || { echo "Recusado: o banco está marcado como produção (ctcore.env=production). Nada foi aplicado." >&2; exit 1; }
+  # Na dúvida, recusa (#1195). Mesma regra do HomologationSeed: a declaração no banco ou, sem ela, o histórico do seed da API.
+  declarado=""
+  if [ "$(psql_ -c "select to_regclass('ctcore_meta.environment') is not null")" = t ]; then
+    declarado="$(psql_ -c "select coalesce(string_agg(name, ','), '') from ctcore_meta.environment")"
+  elif [ "$(psql_ -c "select to_regclass('public.ctcore_seed_state') is not null")" = t ]; then
+    [ "$(psql_ -c "select count(*) > 0 from public.ctcore_seed_state")" != t ] || declarado=homologacao
+  fi
+  [ "$declarado" = homologacao ] \
+    || { echo "Recusado: o banco não se declara de homologação. Nada foi aplicado. Se os dados dele podem ser apagados, rode antes infra/scripts/declarar-homologacao.sql nele." >&2; exit 1; }
 else
   dc() { docker compose -f docker-compose.yml "$@"; }
   psql_() { dc exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -tA "$@"' sh "$@"; }

@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.communication.AnnouncementText;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -63,8 +64,8 @@ public class PortalAnnouncements {
             + "left join modality mc on mc.id = tc.modality_id "
             + "left join account au on au.id = a.author_account_id ";
 
-    /** Campos novos da lista e do detalhe: fixado até, resumo (início do texto, uma linha), modalidade e unidade do aviso. */
-    private static final String EXTRA = "a.pinned_until, left(btrim(regexp_replace(a.body, '\\s+', ' ', 'g')), 100), coalesce(md.name, mc.name), ua.name";
+    /** Campos novos da lista e do detalhe: fixado até, texto (o resumo sai dele, sem os sinais), modalidade e unidade do aviso. */
+    private static final String EXTRA = "a.pinned_until, a.body, coalesce(md.name, mc.name), ua.name";
     private static final String AUTHOR_ROLE = "(select l.role from account_link l where l.organization_id = a.organization_id and l.account_id = a.author_account_id "
             + "and l.role in ('COORDINATOR', 'ADMINISTRATOR', 'TEACHER') order by case l.role when 'COORDINATOR' then 1 when 'ADMINISTRATOR' then 2 else 3 end limit 1)";
 
@@ -115,7 +116,7 @@ public class PortalAnnouncements {
                     .param("org", org).param("sid", selected).param("acc", who.accountId()).param("mod", modality).param("now", now).param("limit", s)
                     .param("offset", (long) (p - 1) * s).query((rs, n) -> new Item(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                             rs.getObject(4, OffsetDateTime.class), rs.getBoolean(5), rs.getBoolean(6), destination(rs.getString(7), rs.getArray(8)), rs.getString(9),
-                            rs.getObject(10, LocalDate.class), rs.getString(11), rs.getString(12), rs.getString(13))).list();
+                            rs.getObject(10, LocalDate.class), AnnouncementText.summary(rs.getString(11)), rs.getString(12), rs.getString(13))).list();
             int unread = jdbc.sql("select count(*)" + FROM + " where a.organization_id = :org and a.sent_at is not null and exists (select 1 from enrollment_modality em where "
                     + PortalHome.ACTIVE_ROW + " and " + PortalShell.REACH + ") and " + PortalShell.unread(":sid")).param("org", org).param("sid", selected)
                     .param("acc", who.accountId()).query(Integer.class).single();
@@ -139,13 +140,13 @@ public class PortalAnnouncements {
         Detail detail = transactions.execute(() -> {
             UUID org = who.organizationId();
             if (shell.reduced(who)) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-            Detail found = jdbc.sql("select a.id, a.title, a.type, a.sent_at, " + PINNED + ", false, a.target_kind, " + DESTINATION + ", au.name, " + EXTRA + ", a.body, "
+            Detail found = jdbc.sql("select a.id, a.title, a.type, a.sent_at, " + PINNED + ", false, a.target_kind, " + DESTINATION + ", au.name, " + EXTRA + ", "
                     + AUTHOR_ROLE + ", coalesce(ua.timezone, su.timezone)" + FROM
                     + " where a.organization_id = :org and a.id = :id and a.sent_at is not null and exists (select 1 from enrollment_modality em where " + PortalHome.ACTIVE_ROW
                     + " and " + PortalShell.REACH + ")").param("org", org).param("sid", selected).param("id", id).param("now", now)
                     .query((rs, n) -> new Detail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, OffsetDateTime.class), rs.getBoolean(5),
-                            rs.getBoolean(6), destination(rs.getString(7), rs.getArray(8)), rs.getString(9), rs.getObject(10, LocalDate.class), rs.getString(11), rs.getString(12),
-                            rs.getString(13), rs.getString(14), rs.getString(15) == null ? null : Role.valueOf(rs.getString(15)), rs.getString(16))).optional()
+                            rs.getBoolean(6), destination(rs.getString(7), rs.getArray(8)), rs.getString(9), rs.getObject(10, LocalDate.class), AnnouncementText.summary(rs.getString(11)), rs.getString(12),
+                            rs.getString(13), AnnouncementText.plain(rs.getString(11)), rs.getString(14) == null ? null : Role.valueOf(rs.getString(14)), rs.getString(15))).optional()
                     .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             int inserted = jdbc.sql("insert into announcement_read (organization_id, announcement_id, student_id, account_id) values (:org, :id, :sid, :acc) on conflict do nothing")
                     .param("org", org).param("id", id).param("sid", selected).param("acc", who.accountId()).update();

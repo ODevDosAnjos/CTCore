@@ -48,6 +48,29 @@ describe("EditLessonDialog", () => {
     expect(sent).toEqual([{ scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t1" }]);
   });
 
+  // #1182 CA17: sem professor na aula, salvar exige escolher um.
+  it("CA17 (#1182): aula sem professor abre sem escolha, recusa salvar e, com a escolha, envia o professor", async () => {
+    const user = userEvent.setup();
+    const { dialog, onSaved } = open(lessonFixture({ teacher: null }));
+    await ready();
+    const field = within(dialog).getByLabelText("Professor da Aula");
+    expect(field).toHaveValue("");
+    expect(within(field).getByRole("option", { name: "Professor a Definir" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Salvar aula" }));
+    expect(await within(dialog).findByText("Escolha o professor da aula.")).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    await user.selectOptions(field, "t2");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar aula" }));
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ teacherChanged: true })));
+    expect(sent).toEqual([{ scope: "THIS", date: "2026-03-10", startsAt: "19:00", endsAt: "20:00", teacherId: "t2" }]);
+  });
+
+  it("CA17 (#1182): aula com professor não oferece a opção sem professor", async () => {
+    const { dialog } = open();
+    await ready();
+    expect(within(dialog).queryByRole("option", { name: "Professor a Definir" })).toBeNull();
+  });
+
   it("CA4: término antes do início mostra o erro; 409 mostra a mensagem", async () => {
     const user = userEvent.setup();
     const { dialog } = open(lessonFixture(), { put: 409 });

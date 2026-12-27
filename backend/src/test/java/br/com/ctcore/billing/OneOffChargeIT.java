@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-COB-11, RNF-12: cobrança avulsa, com validação, pagador, permissão, idempotência por requestId e auditoria. */
 class OneOffChargeIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
+    @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired Permissions permissions;
     @Autowired AuditService audit;
@@ -87,11 +88,12 @@ class OneOffChargeIT extends OrganizationBase {
         assertThat(row.get("description").asText()).isEqualTo("Kimono A2");
         assertThat(row.get("referenceMonth").isNull()).isTrue();
         assertThat(row.get("modality").isNull()).isTrue();
-        var stored = adminJdbc().queryForMap("select origin, tolerance_days, payer_guardian_id, plan_id, benefit_id, status from charge where id = ?::uuid", row.get("id").asText());
+        var stored = adminJdbc().queryForMap("select origin, tolerance_days, payer_guardian_id, plan_id, benefit_id, benefit_type, benefit_value, status from charge where id = ?::uuid", row.get("id").asText());
         assertThat(stored.get("origin")).isEqualTo("MANUAL");
         assertThat(stored.get("tolerance_days")).isEqualTo(0);
         assertThat(stored.get("payer_guardian_id")).isNull();
         assertThat(stored.get("plan_id")).isNull();
+        assertThat(stored).containsEntry("benefit_id", null).containsEntry("benefit_type", null).containsEntry("benefit_value", null); // #1174 CA4
         assertThat(stored.get("status")).isEqualTo("OPEN");
 
         var list = call(MockMvcRequestBuilders.get("/api/v1/charges?type=ONE_OFF"), admin).getResponse();
@@ -211,7 +213,7 @@ class OneOffChargeIT extends OrganizationBase {
         assertThat(post(student, body(null, t.unitId(), "Kimono", 100, due(1)), account(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(201);
         assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(LocalDate.parse("2026-11-01"));
 
-        var job = new ChargeGenerationJob(transactions, jdbc, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit,
+        var job = new ChargeGenerationJob(transactions, jdbc, organizations, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit,
                 Clock.fixed(Instant.parse("2026-11-10T12:00:00Z"), ZoneOffset.UTC)));
         job.runOnce();
         long monthly = adminJdbc().queryForObject("select count(*) from charge where type = 'MONTHLY'", Long.class);

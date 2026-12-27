@@ -20,6 +20,8 @@ export interface AnnouncementItem {
   estimatedRecipients: number | null;
   /** RN-COM-06: agendado que quem lista pode editar. */
   editable: boolean;
+  /** Texto sem os sinais do formato, só para o Professor (RN-COM-01); nulo para a gestão. */
+  body?: string | null;
 }
 
 // Espelha AnnouncementEditable do OpenAPI (issue 1112): o agendado como está gravado.

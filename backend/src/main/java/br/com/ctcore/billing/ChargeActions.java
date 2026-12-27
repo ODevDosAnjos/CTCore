@@ -1,5 +1,6 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
@@ -27,6 +28,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -120,11 +122,11 @@ public class ChargeActions {
 
     private Detail read(UUID org, UUID id) {
         Charges.Row row = charges.one(org, id);
-        Extra x = jdbc.sql("select c.tolerance_days, pl.name, c.plan_id, c.plan_cents, b.type, c.benefit_cents, g.id, g.name, c.origin_charge_id, c.reason, c.reason_code, "
+        Extra x = jdbc.sql("select c.tolerance_days, pl.name, c.plan_id, c.plan_cents, c.benefit_type, c.benefit_cents, g.id, g.name, c.origin_charge_id, c.reason, c.reason_code, "
                 + "c.canceled_at, c.canceled_by_account_id, a.name, c.status, c.renegotiation_id, (c.created_at at time zone u.timezone)::date, " + Charges.payerEmail("c", "s", "pa") + ", c.renegotiated_by_account_id, ra.name, c.renegotiated_at "
                 + "from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "left join plan pl on pl.id = c.plan_id "
-                + "left join benefit b on b.id = c.benefit_id left join guardian g on g.id = " + Charges.payerGuardian("c", "s") + " left join account pa on pa.id = g.account_id left join account a on a.id = c.canceled_by_account_id left join account ra on ra.id = c.renegotiated_by_account_id "
+                + "left join guardian g on g.id = " + Charges.payerGuardian("c", "s") + " left join account pa on pa.id = g.account_id left join account a on a.id = c.canceled_by_account_id left join account ra on ra.id = c.renegotiated_by_account_id "
                 + "where c.organization_id = :org and c.id = :id").param("org", org).param("id", id).param("now", OffsetDateTime.now(clock))
                 .query((rs, n) -> new Extra(rs.getInt(1), rs.getString(2), rs.getObject(3, UUID.class), rs.getLong(4), rs.getString(5), rs.getLong(6),
                         rs.getObject(7, UUID.class), rs.getString(8), rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), rs.getObject(12, OffsetDateTime.class),
@@ -252,18 +254,23 @@ public class ChargeActions {
         if (n < 1 || n > MAX_INSTALLMENTS) throw new ApiValidationException("installments", "de 1 a " + MAX_INSTALLMENTS);
         LocalDate first;
         try {
-            first = LocalDate.parse(in.firstDueOn());
+            first = Dates.parse(in.firstDueOn());
         } catch (DateTimeParseException | NullPointerException e) {
             throw new ApiValidationException("firstDueOn", "data inválida");
         }
         return transactions.execute(() -> {
             UUID org = who.organizationId();
+            ChargeLocks.lock(jdbc, org, in.chargeIds());
             List<Locked> found = lock(org, in.chargeIds());
             if (found.size() != in.chargeIds().size()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             for (Locked c : found) requireFull(who, c.unit());
             Locked head = found.stream().min(Comparator.comparing(Locked::dueOn).thenComparing(Locked::id)).orElseThrow();
             if (found.stream().anyMatch(c -> !c.unit().equals(head.unit()) || !c.student().equals(head.student()))) {
                 throw new ApiValidationException("chargeIds", "do mesmo aluno e da mesma unidade");
+            }
+            // RN-COB-09, RN-INA-01: as parcelas têm uma modalidade só; misturar tiraria dívida do bloqueio ou a passaria para outra modalidade.
+            if (found.stream().anyMatch(c -> !Objects.equals(c.modalityRow(), head.modalityRow()))) {
+                throw new ApiValidationException("chargeIds", "da mesma modalidade, sem misturar mensalidade com avulsa ou taxa");
             }
             long sum = found.stream().mapToLong(Locked::amount).sum();
             if (in.amountCents() != null && found.size() > 1 && in.amountCents() != sum) throw new ApiValidationException("amountCents", "só muda com uma cobrança");

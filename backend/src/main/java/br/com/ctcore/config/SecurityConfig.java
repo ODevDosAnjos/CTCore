@@ -24,6 +24,7 @@ import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 @Configuration
 @EnableMethodSecurity
@@ -33,6 +34,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, SecurityErrorHandlers errors,
             @Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, @Lazy SessionService sessions, @Lazy TwoFactorService twoFactor, @Lazy PlatformTerms platformTerms,
+            CsrfTokenRepository csrfTokens,
             @Value("${ctcore.security.require-https:true}") boolean requireHttps) throws Exception {
         http.addFilterBefore(new SessionAuthenticationFilter(sessions), AnonymousAuthenticationFilter.class)
                 .addFilterAfter(new TwoFactorGateFilter(twoFactor, errors), SessionAuthenticationFilter.class)
@@ -50,19 +52,30 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/login/two-factor", "/api/v1/auth/password-reset",
                                 "/api/v1/auth/password-reset/*", "/api/v1/auth/invitations/*/accept",
                                 "/api/v1/public/signup", "/api/v1/public/signup/coupon-check", "/api/v1/public/signup/email/confirm",
-                                "/api/v1/public/signup/*/email/resend", "/api/v1/public/signup/*/payment").permitAll()
+                                "/api/v1/public/signup/*/email/resend", "/api/v1/public/signup/*/payment",
+                                "/api/v1/public/trial/*/requests").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/invitations/*", "/api/v1/public/receipts/*", "/api/v1/public/receipts/*/pdf",
-                                "/api/v1/public/signup/options", "/api/v1/public/documents/*", "/api/v1/public/signup/*/email-status", "/api/v1/public/signup/*/first-invoice").permitAll()
+                                "/api/v1/public/signup/options", "/api/v1/public/documents/*", "/api/v1/public/signup/*/email-status", "/api/v1/public/signup/*/first-invoice",
+                                "/api/v1/public/trial/*").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 // D7: toda resposta garante o cookie XSRF-TOKEN; o SPA o lê e devolve em X-XSRF-TOKEN.
-                .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()).ignoringRequestMatchers("/api/v1/webhooks/payments", "/api/v1/simulator/**")
-                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+                .csrf(c -> c.csrfTokenRepository(csrfTokens).ignoringRequestMatchers("/api/v1/webhooks/payments", "/api/v1/simulator/**")
+                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
+                        // Issue 1198: com STATELESS, o Spring trata cada requisição autenticada como um login e trocaria o token em todas; a gravação
+                        // feita junto com uma leitura levaria o token antigo e receberia 403. Quem troca é o AuthController, ao entrar e ao sair.
+                        .sessionAuthenticationStrategy((authentication, request, response) -> {}))
                 .headers(h -> h.httpStrictTransportSecurity(s -> s.maxAgeInSeconds(31536000).includeSubDomains(true)));
         if (requireHttps) {
             http.requiresChannel(c -> c.requestMatchers(r -> !r.getRequestURI().startsWith("/actuator/")).requiresSecure());
         }
         return http.build();
+    }
+
+    /** O cookie XSRF-TOKEN, legível pelo SPA; o AuthController usa o mesmo para trocar o token ao entrar e ao sair. */
+    @Bean
+    CsrfTokenRepository csrfTokenRepository() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
     }
 
     /** Único codificador de senha da plataforma: Argon2id. */

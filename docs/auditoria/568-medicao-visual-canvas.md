@@ -1,5 +1,7 @@
 # #568 · Medição do limite do visual:canvas
 
+> **Histórico.** A comparação com o canvas acabou na #785 (decisão 39 de `decisoes-canvas.md`, 28/11/2026); o `visual:canvas` e a regra temporária do `AGENTS.md` não existem mais.
+
 Medição de 25/11/2026 sobre o commit `7907041b` (referências regeradas na #710): `frontend/visual/referencias` x `docs/design/prints`, 165 casos e variantes (tela, largura, tema). O script de medição foi descartável (não está no repositório). Nada no critério mudou.
 
 ## Decisão

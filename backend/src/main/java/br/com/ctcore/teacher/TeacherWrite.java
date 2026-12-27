@@ -8,6 +8,7 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.LinkService;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
@@ -24,6 +25,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -41,6 +43,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class TeacherWrite {
     private static final Logger LOG = LoggerFactory.getLogger(TeacherWrite.class);
+
+    private static final String NO_UNIT = "escolha ao menos uma unidade";
 
     public record ModalityInput(UUID modalityId, UUID levelId, Integer degree) {}
 
@@ -63,9 +67,13 @@ public class TeacherWrite {
     private final AuditService audit;
     private final FileStorage storage;
     private final TeacherPay pay;
+    private final TeacherAccess access;
+    private final LinkService links;
 
     public TeacherWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, AuditService audit,
-            FileStorage storage, TeacherPay pay) {
+            FileStorage storage, TeacherPay pay, TeacherAccess access, LinkService links) {
+        this.access = access;
+        this.links = links;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.teachers = teachers;
@@ -100,7 +108,7 @@ public class TeacherWrite {
         boolean declared = Boolean.TRUE.equals(in.consentDeclaredByManagement());
         if (consent && !declared) throw new ApiValidationException("consentDeclaredByManagement", "declare que o professor autorizou");
         Set<UUID> units = new LinkedHashSet<>(in.unitIds() == null ? List.of() : in.unitIds());
-        if (units.isEmpty() || units.contains(null)) throw new ApiValidationException("unitIds", "escolha ao menos uma unidade");
+        if (units.contains(null)) throw new ApiValidationException("unitIds", NO_UNIT);
         List<ModalityInput> modalities = in.modalities() == null ? List.of() : in.modalities();
         Set<UUID> seen = new HashSet<>();
         for (ModalityInput m : modalities) {
@@ -138,9 +146,12 @@ public class TeacherWrite {
         teachers.requireAccess(who);
         Clean c = clean(input);
         requirePayAccess(who, input);
+        if (c.unitIds().isEmpty()) throw new ApiValidationException("unitIds", NO_UNIT);
         return transactions.execute(() -> {
+            lock(who);
             checkUnits(who, c.unitIds());
-            List<ModalityInput> modalities = checkModalities(who, c.modalities());
+            List<ModalityInput> modalities = checkModalities(who, c.modalities(), List.of());
+            refuseDuplicates(who, null, c.cpf(), c.email());
             UUID id = UUID.randomUUID();
             jdbc.sql("insert into teacher (id, organization_id, name, name_key, email, phone, bio, directory_consent, "
                     + "consent_declared_by_management, cpf, postal_code, street, number, complement, district, city, state) values (:id, :org, "
@@ -161,26 +172,47 @@ public class TeacherWrite {
         });
     }
 
+    /** Nulo quando o Administrador tirou o professor de todas as unidades dele e deixou de alcançar o cadastro (RN-PRO-05). */
     public Teachers.Detail update(AccountPrincipal who, UUID id, Input input, String ip) {
         teachers.requireAccess(who);
         Clean c = clean(input);
         requirePayAccess(who, input);
-        return transactions.execute(() -> {
+        // O fim das sessões audita em outras organizações e por isso roda depois do commit desta.
+        record Result(Teachers.Detail detail, LinkService.Before ended) {}
+        Result r = transactions.execute(() -> {
+            lock(who);
             Teachers.Basic old = teachers.find(who, id);
             Set<UUID> current = unitIds(who, id);
             checkUnits(who, c.unitIds());
             List<ModalityInput> previous = currentModalities(who, id);
-            List<ModalityInput> modalities = keepHiddenLevels(checkModalities(who, c.modalities()), previous);
+            List<ModalityInput> modalities = keepHiddenLevels(checkModalities(who, c.modalities(), previous), previous);
             refuseDroppedModalities(id, previous, modalities);
+            Set<UUID> next = new LinkedHashSet<>(current);
+            if (admin(who)) next.removeAll(reach(who));
+            else next.clear();
+            next.addAll(c.unitIds());
+            // RN-PRO-05: vazia só quando o Administrador tira o professor das unidades dele e sobra outra ativa, com quem o alcance.
+            if (c.unitIds().isEmpty() && !(admin(who) && anyActive(who, next))) throw new ApiValidationException("unitIds", NO_UNIT);
+            Set<UUID> lost = minus(current, next), gained = minus(next, current);
+            boolean active = old.status().equals("ACTIVE");
+            boolean newEmail = c.email() == null ? old.email() != null : !c.email().equalsIgnoreCase(old.email());
+            boolean newCpf = !Objects.equals(old.cpf(), c.cpf());
+            if ((newEmail || newCpf) && !teachers.inReach(who, id)) throw new AccessDeniedException("Identity is for who reaches every unit of the teacher");
+            if (active) {
+                refuseDroppedUnits(id, lost);
+                refuseDuplicates(who, id, newCpf ? c.cpf() : null, newEmail ? c.email() : null);
+            }
             Map<String, Object> before = fields(old.name(), old.bio(), old.consent(), old.declared(), current, previous);
             jdbc.sql("update teacher set name = :name, name_key = :key, email = :email, phone = :phone, bio = :bio, "
                     + "directory_consent = :consent, consent_declared_by_management = :declared, cpf = :cpf, postal_code = :postal, street = :street, "
-                    + "number = :number, complement = :complement, district = :district, city = :city, state = :state "
+                    + "number = :number, complement = :complement, district = :district, city = :city, state = :state, legacy_duplicate = :legacy "
                     + "where organization_id = :org and id = :id")
                     .param("name", c.name()).param("key", Modalities.normalize(c.name())).param("email", c.email()).param("phone", c.phone())
                     .param("bio", c.bio()).param("consent", c.consent()).param("declared", c.declared()).param("org", who.organizationId())
-                    .param("id", id).params(personal(c)).update();
+                    .param("id", id).param("legacy", active && repeats(who, id, c.cpf(), c.email())).params(personal(c)).update();
             replaceUnits(who, id, c.unitIds());
+            LinkService.Before ended = active ? access.syncUnits(who, old, lost, gained) : null;
+            if (active && newEmail) access.emailChanged(who, old);
             replaceModalities(who, id, modalities);
             Map<String, Object> after = fields(c.name(), c.bio(), c.consent(), c.declared(), unitIds(who, id), modalities);
             if (!Objects.equals(old.email(), c.email())) after.put("email", "alterado");
@@ -193,8 +225,22 @@ public class TeacherWrite {
                 UUID paying = pay.payingUnit(who.organizationId(), id);
                 if (paying != null && !unitIds(who, id).contains(paying)) pay.stop(who, id, ip);
             }
-            return teachers.detail(who, id);
+            // Sem unidade em comum, quem salvou deixou de alcançar o cadastro: não há o que devolver.
+            return new Result(c.unitIds().isEmpty() ? null : teachers.detail(who, id), ended);
         });
+        if (r.ended() != null) links.sessionsAfter(actor(who), r.ended());
+        return r.detail();
+    }
+
+    /** Primeira trava, a mesma de quem grava turma e acesso: organização, turma, aula. */
+    private void lock(AccountPrincipal who) {
+        jdbc.sql("select id from organization where id = :org for update").param("org", who.organizationId()).query(UUID.class).single();
+    }
+
+    private static Set<UUID> minus(Set<UUID> from, Set<UUID> what) {
+        Set<UUID> left = new LinkedHashSet<>(from);
+        left.removeAll(what);
+        return left;
     }
 
     public Teachers.Detail replacePhoto(AccountPrincipal who, UUID id, byte[] content, String ip) {
@@ -272,10 +318,16 @@ public class TeacherWrite {
 
     /** 403 para unidade fora do alcance do Administrador; 400 para unidade de outra organização, inativa ou inexistente. */
     private void checkUnits(AccountPrincipal who, Set<UUID> asked) {
+        if (asked.isEmpty()) return;
         if (admin(who) && !reach(who).containsAll(asked)) throw new AccessDeniedException("Unit out of reach");
         int found = jdbc.sql("select count(*) from unit where organization_id = :org and active and id in (:ids)")
                 .param("org", who.organizationId()).param("ids", asked).query(Integer.class).single();
         if (found != asked.size()) throw new ApiValidationException("unitIds", "escolha unidades ativas da organização");
+    }
+
+    private boolean anyActive(AccountPrincipal who, Set<UUID> units) {
+        return !units.isEmpty() && jdbc.sql("select exists (select 1 from unit where organization_id = :org and active and id in (:ids))")
+                .param("org", who.organizationId()).param("ids", units).query(Boolean.class).single();
     }
 
     /** O Coordenador troca o conjunto inteiro; o Administrador, só as unidades dele: as de fora do alcance ficam (D4). */
@@ -290,10 +342,49 @@ public class TeacherWrite {
         }
     }
 
-    /** RN-PRO-03 (D3): dentro da transação; devolve as entradas com o grau já definido (0 sem graduação). */
-    private List<ModalityInput> checkModalities(AccountPrincipal who, List<ModalityInput> asked) {
-        List<ModalityInput> out = new ArrayList<>();
+    /** RN-PRO-01: quem mais, entre os professores ativos, tem este CPF ou este e-mail (no cadastro ou na conta). Com a trava da organização. */
+    private void refuseDuplicates(AccountPrincipal who, UUID self, String cpf, String email) {
+        List<ApiError.Field> taken = new ArrayList<>();
+        if (cpf != null) taken(who, self, "t.cpf = :v", cpf).ifPresent(o -> taken.add(new ApiError.Field("cpf", takenBy(who, "Este CPF", o))));
+        if (email != null) {
+            taken(who, self, "(lower(btrim(t.email)) = lower(btrim(:v)) or t.account_id in (select id from account where lower(btrim(email)) = lower(btrim(:v))))", email)
+                    .ifPresent(o -> taken.add(new ApiError.Field("email", takenBy(who, "Este e-mail", o))));
+        }
+        if (!taken.isEmpty()) throw new ApiStatusException(ErrorCode.CONFLICT, taken);
+    }
+
+    private Optional<UUID> taken(AccountPrincipal who, UUID self, String same, String value) {
+        return jdbc.sql("select t.id from teacher t where t.organization_id = :org and t.status = 'ACTIVE' and (cast(:self as uuid) is null or t.id <> cast(:self as uuid)) and "
+                + same + " order by t.created_at, t.id limit 1").param("org", who.organizationId()).param("self", self).param("v", value).query(UUID.class).optional();
+    }
+
+    /** O nome só para quem alcança o outro professor. */
+    private String takenBy(AccountPrincipal who, String what, UUID other) {
+        try {
+            return what + " já é de " + teachers.find(who, other).name() + ". Edite o cadastro que já existe.";
+        } catch (ApiStatusException e) {
+            return what + " já é de outro professor da academia. Peça ao Coordenador para incluir a sua unidade no cadastro dele.";
+        }
+    }
+
+    /** Repetido de antes da V142: fica fora do índice único enquanto outro cadastro ativo tiver o mesmo CPF ou e-mail. */
+    private boolean repeats(AccountPrincipal who, UUID id, String cpf, String email) {
+        return jdbc.sql("select count(*) from teacher where organization_id = :org and status = 'ACTIVE' and id <> :id "
+                + "and (cpf = :cpf or lower(btrim(email)) = lower(btrim(:email)))").param("org", who.organizationId()).param("id", id)
+                .param("cpf", cpf).param("email", email).query(Integer.class).single() > 0;
+    }
+
+    /**
+     * RN-PRO-03 (D3): dentro da transação; devolve as entradas com o grau já definido (0 sem graduação). A modalidade desativada na organização que
+     * ele já tinha fica como estava, venha ou não no pedido.
+     */
+    private List<ModalityInput> checkModalities(AccountPrincipal who, List<ModalityInput> asked, List<ModalityInput> previous) {
+        Set<UUID> offered = new HashSet<>(jdbc.sql("select modality_id from organization_modality where organization_id = :org and active")
+                .param("org", who.organizationId()).query(UUID.class).list());
+        List<ModalityInput> out = new ArrayList<>(previous.stream().filter(p -> !offered.contains(p.modalityId())).toList());
+        Set<UUID> kept = out.stream().map(ModalityInput::modalityId).collect(java.util.stream.Collectors.toSet());
         for (ModalityInput m : asked) {
+            if (kept.contains(m.modalityId())) continue;
             Boolean graduation = jdbc.sql("select graduation_enabled from organization_modality where organization_id = :org "
                     + "and modality_id = :m and active").param("org", who.organizationId()).param("m", m.modalityId())
                     .query(Boolean.class).optional().orElse(null);
@@ -332,6 +423,17 @@ public class TeacherWrite {
                 + "order by c.name_key, c.id").param("dropped", dropped).param("id", teacherId)
                 .query((rs, n) -> new ApiError.Field("class", rs.getString(1))).list();
         if (!classes.isEmpty()) throw new ApiStatusException(ErrorCode.TEACHER_MODALITY_IN_USE, classes);
+    }
+
+    /** RN-TUR-05: sair da unidade em que é titular ou auxiliar de turma ativa é recusado, com as turmas na resposta. */
+    private void refuseDroppedUnits(UUID teacherId, Set<UUID> lost) {
+        if (lost.isEmpty()) return;
+        List<ApiError.Field> classes = jdbc.sql("select c.name || ' · ' || u.name from training_class c join unit u on u.id = c.unit_id "
+                + "where c.status = 'ACTIVE' and c.unit_id in (:lost) "
+                + "and (c.head_teacher_id = :id or exists (select 1 from training_class_assistant a where a.class_id = c.id and a.teacher_id = :id)) "
+                + "order by c.name_key, c.id").param("lost", lost).param("id", teacherId)
+                .query((rs, n) -> new ApiError.Field("class", rs.getString(1))).list();
+        if (!classes.isEmpty()) throw new ApiStatusException(ErrorCode.TEACHER_UNIT_IN_USE, classes);
     }
 
     private void replaceModalities(AccountPrincipal who, UUID id, List<ModalityInput> modalities) {

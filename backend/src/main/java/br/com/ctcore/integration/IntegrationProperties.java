@@ -13,7 +13,7 @@ public class IntegrationProperties implements InitializingBean {
         private String baseUrl;
         public String getMode() { return mode; }
         public void setMode(String mode) { this.mode = mode; }
-        /** Só o adaptador real do CEP lê; o teste aponta a um servidor local. */
+        /** Lido pelo adaptador real do CEP (o teste aponta a um servidor local) e, só no perfil local, pela caixa de e-mail falsa (#1201). */
         public String getBaseUrl() { return baseUrl; }
         public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
     }

@@ -4,7 +4,7 @@ import { useNavigate, useOutletContext, useParams } from "react-router";
 import { useListTo } from "@/components/query/useListTo";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@/components/fields/masks";
-import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
@@ -21,6 +21,7 @@ import {
 import { ActionError } from "@/components/errors/ActionError";
 
 // RN-PLA-06: consulta do plano desativado (só leitura) com quem desativou e o histórico de valor; "Reativar plano" é a única ação.
+// O plano ativo aberto pelo endereço mostra os mesmos dados, sem aviso nem ação.
 export function PlanInspectDrawer({
   id,
   showOtherUnits,
@@ -36,6 +37,7 @@ export function PlanInspectDrawer({
   const toast = useToast();
   const loaded = usePlanDetail(id);
   const plan = loaded.detail;
+  const inactive = plan?.status === "INACTIVE";
   const [error, setError] = useState<ReactNode>();
   const [busy, setBusy] = useState(false);
   const k = "plans.inspect.";
@@ -63,7 +65,7 @@ export function PlanInspectDrawer({
       onOpenChange={(o) => !o && !busy && onClose()}
       title={plan?.name ?? t(`${k}title`)}
       eyebrow={plan && <ModalityDot name={plan.modality.name} />}
-      badge={<StatusBadge status="INACTIVE" label={t(`${k}badge`)} />}
+      badge={plan && <StatusBadge status={plan.status} label={t(`plans.table.statuses.${plan.status}`)} />}
       subtitle={
         plan && (
           <p className="text-sm text-muted-foreground">
@@ -75,18 +77,21 @@ export function PlanInspectDrawer({
           </p>
         )
       }
-      action={{ label: t(`${k}reactivate`), ariaLabel: t(`${k}reactivateLabel`), disabled: loaded.status !== "ready", loading: busy, onClick: () => void reactivate() }}
+      action={inactive ? { label: t(`${k}reactivate`), ariaLabel: t(`${k}reactivateLabel`), loading: busy, onClick: () => void reactivate() } : undefined}
     >
       <div className="flex flex-col gap-5" aria-busy={busy}>
-        <p className="flex items-start gap-3 rounded-md border bg-surface-soft px-4 py-3 text-sm">
-          <Lock
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-          />
-          {t(`${k}notice`)}
-        </p>
+        {inactive && (
+          <p className="flex items-start gap-3 rounded-md border bg-surface-soft px-4 py-3 text-sm">
+            <Lock
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            />
+            {t(`${k}notice`)}
+          </p>
+        )}
         {loaded.status === "loading" && <LoadingState />}
         {loaded.status === "forbidden" && <ForbiddenState />}
+        {loaded.status === "notFound" && <EmptyState title={t(`${k}notFoundTitle`)} text={t(`${k}notFoundText`)} />}
         {loaded.status === "error" && <ErrorState onRetry={loaded.retry} />}
         {loaded.detail && (
           <Detail detail={loaded.detail} showOtherUnits={showOtherUnits} />

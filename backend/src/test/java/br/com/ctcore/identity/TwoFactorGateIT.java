@@ -35,6 +35,34 @@ class TwoFactorGateIT extends AuthBase {
     }
 
     @Test
+    @DisplayName("RN-ACE-17: CA6 (#1177): a trava lê o caminho real, seja qual for o cabeçalho de proxy")
+    void proxyHeadersDoNotMoveThePath() throws Exception {
+        link(account("c@x.com"), org(), "COORDINATOR", "ACTIVE");
+        var request = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/probe-org")
+                .header("X-Forwarded-Proto", "https").header("X-Forwarded-Prefix", "/api/v1/auth/two-factor");
+        MvcResult r = send(request, null, sessionOf("c@x.com")).andReturn();
+        assertThat(r.getResponse().getStatus()).isEqualTo(403);
+        assertThat(body(r).path("code").asText()).isEqualTo("TWO_FACTOR_SETUP_REQUIRED");
+    }
+
+    @Test
+    @DisplayName("RN-ACE-17 (#1196): o prefixo público só libera rota pública; endereço que começa por ele e aponta para outra rota não passa")
+    void publicPrefixReachesOnlyPublicRoutes() throws Exception {
+        link(account("c@x.com"), org(), "COORDINATOR", "ACTIVE");
+        Cookie s = sessionOf("c@x.com");
+        assertThat(get("/api/v1/public/signup/options", s).andReturn().getResponse().getStatus()).isEqualTo(200);
+        for (String path : List.of("/api/v1/publicx/probe-org", "/api/v1/public")) {
+            assertThat(body(get(path, s).andReturn()).path("code").asText()).as(path).isEqualTo("TWO_FACTOR_SETUP_REQUIRED");
+        }
+        for (String path : List.of("/api/v1/public/../probe-org", "/api/v1/public/%2e%2e/probe-org", "/api/v1/public/..;/probe-org", "/api/v1/public/..%2fprobe-org",
+                "/api/v1/public//../probe-org", "/api/v1/public/probe-org")) {
+            var r = send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(java.net.URI.create(path)), null, s).andReturn().getResponse();
+            assertThat(r.getStatus()).as(path).isIn(400, 404);
+            assertThat(r.getContentAsString()).as(path).doesNotContain("organizationId");
+        }
+    }
+
+    @Test
     @DisplayName("RN-ACE-17: CA5: a saída segue livre para quem ainda não ativou")
     void logoutStaysOpen() throws Exception {
         link(account("c@x.com"), org(), "COORDINATOR", "ACTIVE");

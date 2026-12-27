@@ -76,14 +76,15 @@ export const SIGNUP_EMAIL_POLL_MS = 5000;
 
 /** Estado da confirmação, consultado a cada poucos segundos até confirmar (D7); `refresh` consulta na hora. */
 export function useSignupEmailStatus(signupId: string) {
-  const [state, setState] = useState<{ status: "loading" | "error" | "ready"; data?: SignupEmailStatus }>({ status: "loading" });
-  const confirmed = state.data?.confirmed;
+  const [state, setState] = useState<{ status: "loading" | "error" | "gone" | "ready"; data?: SignupEmailStatus }>({ status: "loading" });
+  const settled = state.data?.confirmed || state.status === "gone";
   const refresh = useCallback(async () => {
     try {
       const data = await api<SignupEmailStatus>(`/public/signup/${signupId}/email-status`);
       setState({ status: "ready", data });
-    } catch {
-      setState((s) => (s.data ? s : { status: "error" }));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) setState({ status: "gone" });
+      else setState((s) => (s.data ? s : { status: "error" }));
     }
   }, [signupId]);
   useEffect(() => {
@@ -91,10 +92,10 @@ export function useSignupEmailStatus(signupId: string) {
     void refresh();
   }, [refresh]);
   useEffect(() => {
-    if (confirmed) return;
+    if (settled) return;
     const timer = setInterval(() => void refresh(), SIGNUP_EMAIL_POLL_MS);
     return () => clearInterval(timer);
-  }, [confirmed, refresh]);
+  }, [settled, refresh]);
   const retry = useCallback(() => {
     setState({ status: "loading" });
     void refresh();
@@ -109,6 +110,8 @@ export interface FirstInvoice {
   baseCents: number;
   discount: { kind: "PERCENT" | "FIXED"; value: number; cyclesTotal: number | null; cents: number } | null;
   totalCents: number;
+  /** RN-CAD-08: por que o cupom do cadastro não vale mais; nulo quando vale ou não há. */
+  couponReason: "EXHAUSTED" | "ALREADY_USED" | null;
   documents: { kind: "TERMS" | "DPA" | "PRIVACY"; version: number }[];
   /** O que a volta da página mostra; nulo antes da primeira tentativa. */
   result: PaymentOutcome | null;
@@ -121,7 +124,7 @@ export interface PaymentResult {
   checkoutUrl: string | null;
 }
 
-export type PaymentBody = { accepted: Record<"TERMS" | "DPA" | "PRIVACY", boolean>; versions: Record<"TERMS" | "DPA" | "PRIVACY", number> };
+export type PaymentBody = { accepted: Record<"TERMS" | "DPA" | "PRIVACY", boolean>; versions: Record<"TERMS" | "DPA" | "PRIVACY", number>; confirmDuplicate?: boolean };
 
 export const payFirstInvoice = (signupId: string, body: PaymentBody, key: string) =>
   api<PaymentResult>(`/public/signup/${signupId}/payment`, { method: "POST", body, headers: { "Idempotency-Key": key } });

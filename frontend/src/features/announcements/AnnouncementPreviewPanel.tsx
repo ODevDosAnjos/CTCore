@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { plainAnnouncement } from "./announcementText";
 import type { AnnouncementPreview } from "./types";
 
 export type PreviewState = { status: "loading" } | { status: "error" } | { status: "ready"; data: AnnouncementPreview };
@@ -22,7 +23,8 @@ export function AnnouncementPreviewPanel({ state, title, body, actions }: { stat
   const { t } = useTranslation();
   const p = state?.status === "ready" ? state.data : null;
   const off = p ? Math.max(p.portal - p.email, 0) : 0;
-  const excerpt = body.length > EXCERPT ? `${body.slice(0, EXCERPT).trimEnd()}…` : body;
+  const text = plainAnnouncement(body);
+  const excerpt = text.length > EXCERPT ? `${text.slice(0, EXCERPT).trimEnd()}…` : text;
   const label = "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
   return (
     <aside aria-label={t("announcements.new.previewLabel")} className="flex flex-col gap-4 rounded-card border bg-card p-6 md:sticky md:top-4">

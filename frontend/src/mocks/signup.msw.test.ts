@@ -1,4 +1,4 @@
-import { resetFirstInvoiceMock, resetSignupEmailMock } from "./signup";
+import { firstInvoiceMock, resetFirstInvoiceMock, resetSignupEmailMock } from "./signup";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -67,11 +67,14 @@ describe("Confirmação do e-mail x OpenAPI (RF-CAD-02)", () => {
   it("o link valido confirma e o resto dá CONFIRMATION_INVALID, 429 ou 500", async () => {
     expect(openapi.components.schemas.Error.properties.code.enum).toContain("CONFIRMATION_INVALID");
     const bad = await send("POST", "/public/signup/email/confirm", { code: "qualquer" });
-    expect([bad.status, (await bad.json()).code]).toEqual([400, "CONFIRMATION_INVALID"]);
+    expect([bad.status, await bad.json()]).toMatchObject([400, { code: "CONFIRMATION_INVALID", fields: [] }]);
+    const expired = await send("POST", "/public/signup/email/confirm", { code: "vencido" });
+    expect([expired.status, await expired.json()]).toMatchObject([400, { code: "CONFIRMATION_INVALID", fields: [{ field: "signupId", message: id }] }]);
     expect((await send("POST", "/public/signup/email/confirm", { code: "limite" })).status).toBe(429);
     expect((await send("POST", "/public/signup/email/confirm", { code: "erro" })).status).toBe(500);
     const ok = await send("POST", "/public/signup/email/confirm", { code: "valido" });
     expect([ok.status, await ok.json()]).toEqual([200, { signupId: id }]);
+    expect((await send("POST", "/public/signup/email/confirm", { code: "vencido" })).status).toBe(200);
     expect((await (await send("GET", `/public/signup/${id}/email-status`)).json()).confirmed).toBe(true);
   });
 
@@ -125,5 +128,18 @@ describe("Primeira fatura e pagamento x OpenAPI (RF-CAD-03)", () => {
     await act("APPROVE");
     expect(await read()).toMatchObject({ state: "ACTIVE", result: "PAID" });
     expect(await (await pay({ accepted, versions })).json()).toMatchObject({ status: "PAID" });
+  });
+
+  it("#1199: 409 do CPF ou CNPJ até confirmar, e 422 do cupom até a consulta mostrar o motivo e o total cheio", async () => {
+    const coupon = "00000000-0000-0000-0000-0000000005b2";
+    const read = async () => (await send("GET", `/public/signup/${coupon}/first-invoice`)).json();
+    expect(await read()).toMatchObject({ totalCents: 12000, couponReason: null });
+    Object.assign(firstInvoiceMock, { duplicate: true, couponLost: "EXHAUSTED" });
+    const duplicate = await pay({ accepted, versions }, "k1", coupon);
+    expect([duplicate.status, (await duplicate.json()).code]).toEqual([409, "SIGNUP_DOCUMENT_EXISTS"]);
+    const lost = await pay({ accepted, versions, confirmDuplicate: true }, "k2", coupon);
+    expect([lost.status, await lost.json()]).toMatchObject([422, { code: "COUPON_INVALID", fields: [{ field: "couponCode", message: "EXHAUSTED" }] }]);
+    expect(await read()).toMatchObject({ totalCents: 15000, discount: null, couponReason: "EXHAUSTED" });
+    expect((await pay({ accepted, versions }, "k3", coupon)).status).toBe(200);
   });
 });

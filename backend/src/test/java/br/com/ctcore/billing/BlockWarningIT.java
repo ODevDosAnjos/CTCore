@@ -24,7 +24,7 @@ class BlockWarningIT extends ReminderBase {
     private UUID monthly(Tenant t, UUID student) {
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
         UUID c = charge(t, student, "2026-09-10", "OPEN");
-        adminJdbc().update("update charge set type = 'MONTHLY' where id = ?", c);
+        BillingFixtures.monthly(adminJdbc(), c);
         return c;
     }
 
@@ -78,10 +78,26 @@ class BlockWarningIT extends ReminderBase {
         assertThat(history(fee)).isEmpty();
 
         UUID disconnected = charge(t, s, "2026-09-10", "OPEN");
-        adminJdbc().update("update charge set type = 'MONTHLY' where id = ?", disconnected);
+        BillingFixtures.monthly(adminJdbc(), disconnected);
         br.com.ctcore.db.AccountFixtures.forget(t.unitId());
         assertThat(job().runOnce()).isZero();
         assertThat(history(disconnected)).isEmpty();
+        assertThat(sms()).isZero();
+    }
+
+    @Test
+    @DisplayName("RN-INA-03 #1198 CA16: modalidade encerrada ou já bloqueada não recebe aviso de bloqueio, por e-mail nem por SMS; o lembrete comum continua")
+    void onlyActiveModality() {
+        var t = tenant();
+        for (String status : new String[] {"ENDED", "BLOCKED_OVERDUE", "BLOCKED_MANAGEMENT"}) {
+            UUID s = adult(t, "rem-" + status.toLowerCase().replace('_', '-') + "@example.com");
+            UUID warned = monthly(t, s), late = charge(t, s, "2026-10-02", "OPEN");
+            BillingFixtures.monthly(adminJdbc(), late);
+            adminJdbc().update("update enrollment_modality set status = ?, ended_at = case when ? = 'ENDED' then now() end where student_id = ?", status, status, s);
+            job().runOnce();
+            assertThat(history(warned)).as(status).isEmpty();
+            assertThat(history(late)).as(status).singleElement().satisfies(h -> assertThat(h).containsEntry("kind", "SCHEDULED").containsEntry("channel", "EMAIL"));
+        }
         assertThat(sms()).isZero();
     }
 
@@ -152,5 +168,18 @@ class BlockWarningIT extends ReminderBase {
         job(NOON, refusing).runOnce();
         assertThat(adminJdbc().queryForObject("select count(*) from sms_log where student_id = ?", Integer.class, s)).isZero();
         assertThat(history(c)).singleElement().satisfies(h -> assertThat(h).containsEntry("channel", "EMAIL"));
+    }
+
+    @Test
+    @DisplayName("#1186 CA5: parcela de avulsa ou de taxa (sem modalidade) não recebe aviso de bloqueio, por e-mail nem por SMS; a de mensalidade recebe")
+    void installmentWithoutModality() {
+        var t = tenant();
+        UUID loose = monthly(t, adult(t, "rem-parcela-avulsa@example.com")), kept = monthly(t, adult(t, "rem-parcela-mensal@example.com"));
+        adminJdbc().update("update charge set type = 'INSTALLMENT' where id in (?, ?)", loose, kept);
+        adminJdbc().update("update charge set enrollment_modality_id = null where id = ?", loose);
+        assertThat(job().runOnce()).isEqualTo(1);
+        assertThat(history(loose)).isEmpty();
+        assertThat(history(kept)).extracting(h -> h.get("kind") + ":" + h.get("channel")).containsExactlyInAnyOrder("BLOCK_WARNING:EMAIL", "BLOCK_WARNING:SMS");
+        assertThat(sms()).isEqualTo(1);
     }
 }

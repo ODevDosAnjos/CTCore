@@ -83,7 +83,7 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     setup(() => HttpResponse.json({ code: "UNPROCESSABLE", fields: [{ field: "primaryClassId", message: "turma inativa" }] }, { status: 422 }));
     await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
     await user.click(screen.getByRole("button", { name: "Trocar turma" }));
-    expect(await screen.findByText("turma inativa")).toBeInTheDocument();
+    expect(await screen.findByText("Turma inativa.")).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

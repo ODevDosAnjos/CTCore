@@ -94,3 +94,14 @@ test("Segurança: contagem de códigos de reserva e troca de aparelho, também a
   await expect(page.getByText("Aparelho trocado. Use o app novo no próximo acesso.")).toBeVisible();
   await expect(main.getByText("códigos de reserva: 7 de 10")).toBeVisible();
 });
+
+// issue 1176 (RN-ACE-18): sem o celular e sem os códigos, a tela do código diz a quem escrever.
+test("Tela do código: sem celular nem códigos, o caminho é o suporte", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("duas@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByLabel("Código")).toBeVisible();
+  await expect(page.getByText(/Sem o celular e sem os códigos de reserva\?/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "suporte@ctcore.com.br" }).last()).toHaveAttribute("href", "mailto:suporte@ctcore.com.br");
+});

@@ -3,6 +3,7 @@ package br.com.ctcore.billing;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.Role;
+import br.com.ctcore.isolation.OrganizationTransactions;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.time.Instant;
@@ -13,6 +14,7 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -34,6 +36,9 @@ class ChargePanelIT extends ChargeActionsBase {
         }
     }
 
+    @Autowired MonthlyGeneration generation;
+    @Autowired OrganizationTransactions transactions;
+
     @Override
     protected LocalDate today() {
         return LocalDate.ofInstant(NOW, ZoneId.of("America/Sao_Paulo"));
@@ -50,7 +55,8 @@ class ChargePanelIT extends ChargeActionsBase {
         UUID benefit = BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), s, row, "PERCENT", 10, "2030-01-01", "ACTIVE");
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, benefit_id, reference_month, due_on, "
-                + "plan_cents, benefit_cents, amount_cents, status) values (?, ?, ?, ?, 'MONTHLY', ?, ?, ?, date '2026-10-01', date '2026-10-10', 15000, 1500, 13500, 'OPEN')",
+                + "plan_cents, benefit_cents, amount_cents, status, benefit_type, benefit_value) "
+                + "values (?, ?, ?, ?, 'MONTHLY', ?, ?, ?, date '2026-10-01', date '2026-10-10', 15000, 1500, 13500, 'OPEN', 'PERCENT', 10)",
                 id, t.orgId(), t.unitId(), s, row, plan, benefit);
         assertThat(ok(send(HttpMethod.POST, "/charges/" + id + "/payments", "{\"method\":\"CASH\",\"observation\":\"balcão\"}", admin), 201).get("receipt")).isNotNull();
 
@@ -165,5 +171,39 @@ class ChargePanelIT extends ChargeActionsBase {
         assertThat(payer.get("id").asText()).isEqualTo(guardian.toString());
         assertThat(payer.get("name").asText()).isEqualTo("Responsável");
         assertThat(payer.get("email").asText()).startsWith("gen-");
+    }
+
+    @Test
+    @DisplayName("Issue 1147 CA1: adulto com responsável desligado na cobrança: a gaveta mostra o aluno como pagador")
+    void adultFormerPayerIsStudent() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID s = student(t);
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), s, true);
+        UUID id = open(t, s, 10000);
+        adminJdbc().update("update charge set payer_guardian_id = ? where id = ?", guardian, id);
+        adminJdbc().update("delete from student_guardian where student_id = ?", s);
+        JsonNode payer = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200).get("payer");
+        assertThat(payer.get("kind").asText()).isEqualTo("STUDENT");
+        assertThat(payer.get("id").asText()).isEqualTo(s.toString());
+    }
+
+    @Test
+    @DisplayName("#1174 CA5: a mensalidade gerada com bolsa continua PERCENT na gaveta depois que o benefício vira desconto em reais; sem benefício, nulo")
+    void benefitTypeOfTheCharge() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID s = student(t), other = student(t);
+        UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 28, 15000);
+        UUID plain = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), other, 28, 15000);
+        UUID benefit = BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), s, row, "PERCENT", 10, null, "ACTIVE");
+        transactions.provision(t.orgId(), () -> generation.runUnit(t.orgId(), t.unitId()));
+        String charge = "select id from charge where enrollment_modality_id = ?";
+        ok(send(HttpMethod.PUT, "/benefits/" + benefit, "{\"type\":\"AMOUNT\",\"value\":3000,\"reason\":\"PROMOTION\"}", admin), 200);
+
+        JsonNode composition = ok(send(HttpMethod.GET, "/charges/" + adminJdbc().queryForObject(charge, UUID.class, row), null, admin), 200).get("composition");
+        assertThat(composition.get("benefitType").asText()).isEqualTo("PERCENT");
+        assertThat(composition.get("benefitCents").asLong()).isEqualTo(1500);
+        assertThat(ok(send(HttpMethod.GET, "/charges/" + adminJdbc().queryForObject(charge, UUID.class, plain), null, admin), 200).get("composition").get("benefitType").isNull()).isTrue();
     }
 }

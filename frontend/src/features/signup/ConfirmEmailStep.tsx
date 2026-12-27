@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { ErrorState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
@@ -9,9 +9,10 @@ import { ApiError } from "@/lib/api";
 import { resendSignupEmail, useSignupEmailStatus } from "./useSignup";
 import { ActionError } from "@/components/errors/ActionError";
 
-/** RF-CAD-02: etapa "E-mail" do cadastro. Continua sozinha quando o link é aberto, mesmo em outro aparelho (consulta periódica). */
-export function ConfirmEmailStep({ signupId }: { signupId: string }) {
+/** RF-CAD-02: etapa "E-mail" do cadastro, com endereço próprio: recarregar não perde o cadastro. Continua sozinha quando o link é aberto, mesmo em outro aparelho (consulta periódica). */
+export function ConfirmEmailStep() {
   const { t } = useTranslation();
+  const { signupId = "" } = useParams();
   const navigate = useNavigate();
   const { status, data, refresh, retry } = useSignupEmailStatus(signupId);
   const [wait, setWait] = useState(0);
@@ -27,8 +28,9 @@ export function ConfirmEmailStep({ signupId }: { signupId: string }) {
   const confirmed = data?.confirmed;
   useEffect(() => {
     // D12: confirmado o e-mail, o cadastro segue sozinho para a etapa "Aceite e pagamento"
-    if (confirmed) navigate(`/cadastro/aceite/${signupId}`, { replace: true });
-  }, [confirmed, navigate, signupId]);
+    // (que também diz quando o cadastro venceu ou não existe).
+    if (confirmed || status === "gone") navigate(`/cadastro/aceite/${signupId}`, { replace: true });
+  }, [confirmed, status, navigate, signupId]);
   useEffect(() => {
     if (wait <= 0) return;
     const timer = setTimeout(() => setWait((s) => s - 1), 1000);

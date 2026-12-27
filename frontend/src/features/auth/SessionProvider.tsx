@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, ApiError, setSessionReplacedHandler } from "@/lib/api";
+import { api, ApiError, endExpired, setSessionReplacedHandler } from "@/lib/api";
 import { clearQueries } from "@/lib/queryClient";
+import { forgetTerms } from "@/components/query/searchTerms";
 
 export interface SessionView {
   account: { id: string; email: string; name?: string | null; passwordChangedAt?: string | null; phone?: string | null; photoUrl?: string | null; newsSeenUntil?: string | null };
@@ -11,9 +12,13 @@ export interface SessionView {
   platform?: { role: "OWNER" | "SUPPORT" } | null;
 }
 
-type State = { status: "loading" | "anon" | "error"; out?: boolean; replaced?: boolean; transferred?: boolean } | { status: "ready"; session: SessionView };
+type State = { status: "loading" | "anon" | "error"; out?: boolean; replaced?: boolean; transferred?: boolean } | { status: "ready"; session: SessionView; /** Venceu com a tela aberta: o login está por cima dela (issue 1192). */ expired?: true };
 interface Ctx {
   state: State;
+  /** O estado deste instante, para quem responde fora do desenho da tela. */
+  now: () => State;
+  /** A sessão venceu: mantém a tela e pede o login por cima. Falso quando não há sessão na tela. */
+  expire: () => boolean;
   refresh: () => Promise<void>;
   setSession: (s: SessionView) => void;
   clear: (transferred?: boolean) => void;
@@ -27,6 +32,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Esvazia antes de a árvore nova renderizar; a primeira entrada (cache já vazio) e o "carregando" do refresh não esvaziam.
   const linkRef = useRef<string | null>(null);
   // A leitura da sessão pode responder (ou desistir, depois das novas tentativas) com o provedor já desmontado.
+  const stateRef = useRef<State>({ status: "loading" });
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -34,20 +40,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
   const setState = useCallback((next: State) => {
     if (!mountedRef.current) return;
-    if (next.status !== "loading") {
-      const link = next.status === "ready" ? (next.session.activeLinkId ?? "") : null;
-      if (link !== linkRef.current && linkRef.current !== null) clearQueries();
+    stateRef.current = next;
+    if (next.status !== "loading" && !(next.status === "ready" && next.expired)) {
+      // Com a conta na chave: duas contas do painel, as duas sem vínculo, não dividem o cache.
+      const link = next.status === "ready" ? `${next.session.account.id}:${next.session.activeLinkId ?? ""}` : null;
+      endExpired(link !== null && link === linkRef.current);
+      if (link !== linkRef.current && linkRef.current !== null) {
+        clearQueries();
+        forgetTerms();
+      }
       linkRef.current = link;
     }
     setStateRaw(next);
   }, []);
   const refresh = useCallback(async () => {
+    // Com o login por cima, reler esperaria por ele e desmontaria a tela; a sessão nova chega pela entrada.
+    if (stateRef.current.status === "ready" && stateRef.current.expired) return;
     setState({ status: "loading" });
     try {
       setState({ status: "ready", session: await api<SessionView>("/auth/session") });
     } catch (e) {
       setState(e instanceof ApiError && e.status === 401 ? { status: "anon", replaced: e.code === "SESSION_REPLACED" } : { status: "error" });
     }
+  }, [setState]);
+  const now = useCallback(() => stateRef.current, []);
+  const expire = useCallback(() => {
+    const state = stateRef.current;
+    if (state.status !== "ready") return false;
+    setState({ ...state, expired: true });
+    return true;
   }, [setState]);
   useEffect(() => {
     setSessionReplacedHandler(() => setState({ status: "anon", replaced: true }));
@@ -56,7 +77,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
-  const value = useMemo(() => ({ state, refresh, setSession: (session: SessionView) => setState({ status: "ready", session }), clear: (transferred?: boolean) => setState({ status: "anon", out: true, transferred: transferred === true }) }), [state, refresh, setState]);
+  const value = useMemo(() => ({ state, now, expire, refresh, setSession: (session: SessionView) => setState({ status: "ready", session }), clear: (transferred?: boolean) => setState({ status: "anon", out: true, transferred: transferred === true }) }), [state, now, expire, refresh, setState]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
 

@@ -16,9 +16,15 @@ public enum EmailTemplate {
     SIGNUP_CONFIRM("mail.signup-confirm", true, true, Kind.ALWAYS),
     /** RN-CAD-04 (issue 148): lembrete de pagar a primeira fatura (link, dias que faltam). */
     SIGNUP_REMINDER("mail.signup-reminder", true, true, Kind.ALWAYS),
+    /** RN-CAD-07 (issue 149): boas-vindas ao Coordenador, dias 0, 2 e 5 (link do assistente). */
+    ONBOARDING_WELCOME("mail.onboarding-welcome", false, true, Kind.ALWAYS),
+    ONBOARDING_CLASSES("mail.onboarding-classes", false, true, Kind.ALWAYS),
+    ONBOARDING_PAYMENT("mail.onboarding-payment", false, true, Kind.ALWAYS),
     EMAIL_CHANGED("mail.email-changed", false, false, Kind.ALWAYS),
     PASSWORD_CHANGED("mail.password-changed", false, false, Kind.ALWAYS),
     NEW_ACCESS("mail.new-access", false, false, Kind.ALWAYS),
+    /** RN-ACE-18 (issue 1176): o suporte desligou as duas etapas (link de "Esqueci minha senha", sem código). */
+    TWO_FACTOR_RESET("mail.two-factor-reset", false, true, Kind.ALWAYS),
     COORDINATION_TRANSFERRED("mail.coordination-transferred", false, false, Kind.ALWAYS),
     /** RN-RSP-05: neutro, sem nome do aluno nem motivo. */
     GUARDIAN_UNLINKED("mail.guardian-unlinked", false, false, Kind.ALWAYS),
@@ -55,6 +61,11 @@ public enum EmailTemplate {
     MODALITY_BLOCKED("mail.modality-blocked", false, false, Kind.ALWAYS),
     MODALITY_REACTIVATED("mail.modality-reactivated", false, false, Kind.ALWAYS),
     MODALITY_ENDED("mail.modality-ended", false, false, Kind.ALWAYS),
+    /** RN-COM-11 (issue 1183): avisos de aula e do termo nunca aceito; assunto e texto vêm prontos (chaves {@code mail.lesson-canceled.*} etc.), pela fila. */
+    LESSON_CANCELED("mail.lesson-canceled", false, false, Kind.ALWAYS),
+    CLASS_CHANGED("mail.class-changed", false, false, Kind.ALWAYS),
+    CLASS_CLOSED("mail.class-closed", false, false, Kind.ALWAYS),
+    TERM_PENDING("mail.term-pending", false, false, Kind.ALWAYS),
     /** RF-AJU-06 (issue 797): sugestão da gestão para a plataforma (organização, conta, área, texto). */
     SUGGESTION("mail.suggestion", false, false, Kind.ALWAYS);
 

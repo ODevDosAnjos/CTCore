@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
+import { hideTerm, showTerm } from "./searchTerms";
 
 /** Prefixo dos parâmetros de uma lista que divide o endereço com outra (ex.: aba "Envios"): `q` vira `envios.q`, e limpar só apaga os dela. */
 export const QueryPrefix = createContext("");
@@ -8,7 +9,8 @@ export const QueryPrefix = createContext("");
 export function useQueryParams() {
   const [params, setParams] = useSearchParams();
   const prefix = useContext(QueryPrefix);
-  const get = (k: string) => params.get(prefix + k) ?? "";
+  // A busca (`q`) com CPF ou telefone vai ao endereço como senha; quem lê e grava por aqui só vê o termo.
+  const get = (k: string) => (k === "q" ? showTerm(params.get(prefix + k) ?? "") : (params.get(prefix + k) ?? ""));
 
   // `set` e `clear` têm identidade estável: abrir um painel (rota-filha) não pode refazer a busca da lista.
   // `latest` é o endereço mais novo: duas chamadas seguidas (ex.: trocar a modalidade e limpar o nível) se somam.
@@ -21,7 +23,7 @@ export function useQueryParams() {
   const set = useCallback((changes: Record<string, string>, replace = false) => {
     const next = new URLSearchParams(latest.current.params);
     for (const [k, v] of Object.entries(changes)) {
-      if (v) next.set(prefix + k, v);
+      if (v) next.set(prefix + k, k === "q" ? hideTerm(v) : v);
       else next.delete(prefix + k);
     }
     if (!("pagina" in changes)) next.delete(`${prefix}pagina`);

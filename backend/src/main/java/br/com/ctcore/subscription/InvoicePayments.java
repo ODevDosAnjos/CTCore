@@ -52,9 +52,9 @@ public class InvoicePayments implements PaymentOwner {
 
     private record Invoice(long totalCents, String status, String gatewayChargeId) {}
 
-    private record Link(UUID id, UUID invoiceId, long amountCents, String status, String checkoutUrl, OffsetDateTime expiresAt) {}
+    private record Link(UUID id, UUID invoiceId, long amountCents, String status, String checkoutUrl, OffsetDateTime expiresAt, OffsetDateTime createdAt) {}
 
-    private static final String LINK = "select id, invoice_id, amount_cents, status, checkout_url, expires_at from invoice_attempt ";
+    private static final String LINK = "select id, invoice_id, amount_cents, status, checkout_url, expires_at, created_at from invoice_attempt ";
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -113,7 +113,7 @@ public class InvoicePayments implements PaymentOwner {
                 .param("e", expiresAt).param("now", now).update();
         audit.record(new AuditEntry(actor, "invoice_attempt.created", "invoice_attempt", id.toString(), null, Map.of(),
                 Map.of("status", "CREATED", "amountCents", invoice.totalCents()), null, ip));
-        return new Link(id, invoiceId, invoice.totalCents(), "CREATED", null, expiresAt);
+        return new Link(id, invoiceId, invoice.totalCents(), "CREATED", null, expiresAt, now);
     }
 
     /** Só lê o nosso registro, atualizado pelo aviso e pela conciliação. 404 para inexistente ou de outra organização. */
@@ -155,7 +155,7 @@ public class InvoicePayments implements PaymentOwner {
             if (p.status() != PaymentStatus.APPROVED) continue;
             Invoice invoice = lock(org, link.invoiceId());
             if ("OPEN".equals(invoice.status()) && p.amountCents() == invoice.totalCents()) {
-                markPaid(org, link.invoiceId(), p.method().name(), p.id());
+                markPaid(org, link.invoiceId(), p.method().name(), p.id(), p.paidBetween(link.createdAt(), OffsetDateTime.now(clock)));
                 jdbc.sql("update invoice_attempt set status = 'APPROVED' where id = :id").param("id", reference).update();
             } else if (!p.id().equals(invoice.gatewayChargeId()) && provider.markDuplicate(p.id())) {
                 audit.record(new AuditEntry(Subscriptions.SYSTEM, "subscription.invoice_duplicate", "subscription_invoice", link.invoiceId().toString(), null, Map.of(),
@@ -198,9 +198,9 @@ public class InvoicePayments implements PaymentOwner {
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
     }
 
-    private void markPaid(UUID org, UUID invoiceId, String method, String chargeId) {
-        jdbc.sql("update subscription_invoice set status = 'PAID', paid_at = :now, payment_method = :m, gateway_charge_id = :c where id = :i and organization_id = :o")
-                .param("now", OffsetDateTime.now(clock)).param("m", method).param("c", chargeId).param("i", invoiceId).param("o", org).update();
+    private void markPaid(UUID org, UUID invoiceId, String method, String chargeId, OffsetDateTime paidAt) {
+        jdbc.sql("update subscription_invoice set status = 'PAID', paid_at = :paid, payment_method = :m, gateway_charge_id = :c where id = :i and organization_id = :o")
+                .param("paid", paidAt).param("m", method).param("c", chargeId).param("i", invoiceId).param("o", org).update();
         subscriptions.invoicePaid(org, invoiceId, method, Subscriptions.SYSTEM, null);
     }
 
@@ -209,6 +209,7 @@ public class InvoicePayments implements PaymentOwner {
     }
 
     private static Link row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
-        return new Link(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getString(5), rs.getObject(6, OffsetDateTime.class));
+        return new Link(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getString(5), rs.getObject(6, OffsetDateTime.class),
+                rs.getObject(7, OffsetDateTime.class));
     }
 }

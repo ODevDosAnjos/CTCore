@@ -40,6 +40,14 @@ class ApiExceptionHandlerTest {
         @PostMapping("/probe-errors/validate")
         void validate(@Valid @RequestBody Body body) {}
 
+        @PostMapping("/probe-errors/file")
+        void file(@org.springframework.web.bind.annotation.RequestParam org.springframework.web.multipart.MultipartFile photo) {}
+
+        @GetMapping("/probe-errors/multipart")
+        void multipart() {
+            throw new org.springframework.web.multipart.MultipartException("nome-do-arquivo-enviado");
+        }
+
         @GetMapping("/probe-errors/boom")
         void boom() {
             throw new IllegalStateException("select * from tabela_secreta");
@@ -84,6 +92,22 @@ class ApiExceptionHandlerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"))
                 .andExpect(jsonPath("$.fields").isEmpty());
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("#1196 CA15: envio sem o arquivo devolve 400 no campo dele; envio ilegível, 400 em file sem repetir o que veio")
+    void uploads() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/probe-errors/file").with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fields[0].field").value("photo"));
+        String body = mvc.perform(get("/probe-errors/multipart"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fields[0].field").value("file"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("nome-do-arquivo");
     }
 
     @Test

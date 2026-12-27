@@ -1,5 +1,5 @@
 import { useFormErrors } from "@/components/fields/useFormErrors";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { CpfField, MoneyField, PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidCpf, onlyDigits } from "@/components/fields/masks";
@@ -28,20 +28,21 @@ import {
   type TeacherOptions,
   type TeacherRemuneration,
 } from "./useTeachers";
-import { Field, Select, Input, Textarea } from "@/components/ui/field";
+import { Field, Select, Input } from "@/components/ui/field";
 import { Banner } from "@/components/ui/banner";
 import { DegreeCounter } from "@/components/ui/degree-counter";
 import { ActionError } from "@/components/errors/ActionError";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const BIO_MAX = 300;
 type Errors = Record<string, string | undefined>;
 type Picked = Record<string, { levelId: string; degree: string }>;
 const KNOWN_INVITE = ["ALREADY_LINKED", "STAFF_LIMIT_REACHED", "FORBIDDEN", "CONFLICT"];
+// Convite que não sai para este e-mail: repetir não adianta, corrigir o e-mail sim.
+const EMAIL_INVITE = ["ALREADY_LINKED", "FORBIDDEN"];
 const list = (items: string[]) => new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(items);
 // Campo do servidor -> campo da tela.
 const FIELD: Record<string, string> = {
-  name: "name", email: "email", phone: "phone", bio: "bio", unitIds: "units", modalities: "modalities", consentDeclaredByManagement: "declared",
+  name: "name", email: "email", phone: "phone", unitIds: "units", modalities: "modalities", consentDeclaredByManagement: "declared",
   cpf: "cpf", postalCode: "postalCode", street: "street", number: "number", complement: "complement", district: "district", city: "city", state: "state",
   "remuneration.kind": "payKind", "remuneration.amountCents": "payAmount", "remuneration.dueDay": "payDay", "remuneration.unitId": "payUnit",
 };
@@ -51,14 +52,13 @@ export const TEACHER_FORM_ID = "teacher-form";
 
 // RF-PRO-03: formulário do professor, único para a janela de cadastro e a tela de edição (sem `teacher` cria; com ele edita).
 // O servidor reconfere tudo (inclusive alcance). `renderFooter` põe os botões onde cada lugar quer (rodapé da janela ou FormFooter).
-export function TeacherForm({ options, teacher, heading, renderFooter, onClose, onSaved }: { options: TeacherOptions; teacher?: TeacherDetail; heading: "h2" | "h3"; renderFooter: (buttons: ReactNode) => ReactNode; onClose: () => void; onSaved: (saved: TeacherDetail) => void }) {
+export function TeacherForm({ options, teacher, heading, renderFooter, onClose, onSaved, onLeft }: { options: TeacherOptions; teacher?: TeacherDetail; heading: "h2" | "h3"; renderFooter: (buttons: ReactNode) => ReactNode; onClose: () => void; onSaved: (saved: TeacherDetail) => void; onLeft?: () => void }) {
   const { t } = useTranslation();
   const { units } = useUnitScope();
   const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(teacher?.name ?? "");
   const [email, setEmail] = useState(teacher?.email ?? "");
   const [phone, setPhone] = useState(teacher?.phone ?? "");
-  const [bio, setBio] = useState(teacher?.bio ?? "");
   const [cpf, setCpf] = useState(teacher?.cpf ?? "");
   const [address, setAddress] = useState<AddressValue>({
     postalCode: formatCep(teacher?.postalCode ?? ""), street: teacher?.street ?? "", number: teacher?.number ?? "", complement: teacher?.complement ?? "",
@@ -92,22 +92,46 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   const [serverErrors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<unknown>(null);
   const [blocking, setBlocking] = useState<string[]>([]);
+  const [unitBlocking, setUnitBlocking] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   // Cadastro já salvo, mas foto ou convite pendentes: cada passo pode ser repetido sem salvar de novo (D1).
   const [saved, setSaved] = useState<TeacherDetail>();
   const [photoFailed, setPhotoFailed] = useState(false);
   const [inviteError, setInviteError] = useState<ReactNode>();
+  const [inviteCode, setInviteCode] = useState<string>();
+  // Corrigindo o e-mail de um cadastro que já foi salvo: o próximo envio atualiza este, não cria outro.
+  const [correcting, setCorrecting] = useState<TeacherDetail>();
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (correcting) formRef.current?.querySelector<HTMLInputElement>('input[type="email"]')?.focus();
+  }, [correcting]);
   const steps = useRef<{ photo: boolean; invite: boolean; latest?: TeacherDetail }>({ photo: false, invite: false });
   const invite = canInvite && access;
 
   // RN-PRO-09: modalidade que o professor ensina hoje, desmarcada agora, com turma ativa dele (titular ou auxiliar).
   const leaving = (teacher?.modalities ?? [])
-    .filter((m) => !picked[m.id])
+    .filter((m) => !picked[m.id] && options.modalities.some((o) => o.id === m.id))
     .map((m) => {
       const own = (teacher?.classes ?? []).filter((c) => c.modalityId === m.id);
       return { modality: m.name, head: own.filter((c) => c.role === "HEAD"), assistant: own.filter((c) => c.role === "ASSISTANT") };
     })
     .filter((l) => l.head.length + l.assistant.length > 0);
+  // Desativada na academia: o formulário não a oferece e o servidor a mantém.
+  const keptModalities = (teacher?.modalities ?? []).filter((m) => !options.modalities.some((o) => o.id === m.id)).map((m) => m.name);
+  // RN-TUR-05: unidade desmarcada agora, com turma ativa dele. A turma traz só o nome da unidade; se outra de mesmo nome fica, quem decide é o servidor.
+  const dropped = (teacher?.units ?? []).filter((u) => units.some((r) => r.id === u.id) && !unitIds.includes(u.id));
+  const leavingUnits = dropped
+    .filter((u) => !units.some((r) => unitIds.includes(r.id) && r.name === u.name))
+    .map((u) => {
+      const own = (teacher?.classes ?? []).filter((c) => c.unitName === u.name);
+      return { unit: u.name, head: own.filter((c) => c.role === "HEAD"), assistant: own.filter((c) => c.role === "ASSISTANT") };
+    })
+    .filter((l) => l.head.length + l.assistant.length > 0);
+  const stillManaged = teacher?.management.canChange ? teacher.management.units.filter((m) => m.enabled && dropped.some((u) => u.id === m.unitId)).map((m) => m.name) : [];
+  const identityLocked = teacher?.canChangeIdentity === false;
+  // RN-PRO-05: há unidade fora do alcance (é o que trava a identidade), então dá para tirá-lo de todas as minhas; se nenhuma das outras está ativa, o servidor recusa.
+  const leavingAll = identityLocked && unitIds.length === 0;
+  const inviteDropped = teacher?.access === "PENDING" && email.trim().toLowerCase() !== (teacher.email ?? "").toLowerCase();
 
   function toggle(id: string, on: boolean) {
     setPicked((p) => {
@@ -133,12 +157,14 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     const found: Errors = {};
     const n = name.trim();
     if (n.length < 2 || n.length > 80) found.name = t("teachers.form.nameInvalid");
-    if (!email.trim()) found.email = t("teachers.form.emailRequired");
+    if (identityLocked) {
+      // Só de leitura: o que está gravado volta como está.
+    } else if (!email.trim()) found.email = t("teachers.form.emailRequired");
     else if (!EMAIL.test(email.trim())) found.email = t("teachers.form.emailInvalid");
     if (!phone) found.phone = t("teachers.form.phoneRequired");
-    if (unitIds.length === 0) found.units = t("administrators.invite.unitsRequired");
+    if (unitIds.length === 0 && !leavingAll) found.units = t("administrators.invite.unitsRequired");
     for (const o of options.modalities) if (o.graduationEnabled && picked[o.id] && !picked[o.id].levelId) found[`level-${o.id}`] = t("teachers.form.levelRequired");
-    if (cpf && !isValidCpf(cpf)) found.cpf = t("teachers.form.cpfInvalid");
+    if (!identityLocked && cpf && !isValidCpf(cpf)) found.cpf = t("teachers.form.cpfInvalid");
     // Endereço opcional, mas todo ou nada (só o complemento é opcional).
     if ([postalCode, street, number, complement, district, city, state].some((v) => v.trim())) {
       const required = t("teachers.form.required");
@@ -166,7 +192,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       name: name.trim(),
       email: email.trim() || null,
       phone: phone || null,
-      bio: bio.trim() || null,
+      bio: (teacher ?? correcting)?.bio ?? null, // fora da tela (RF-PRO-03), mas o PUT grava o que recebe: devolve o que já existe
       cpf: cpf || null,
       postalCode: onlyDigits(postalCode) || null,
       street: street.trim() || null,
@@ -196,6 +222,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     s.latest ??= current;
     setPhotoFailed(false);
     setInviteError(undefined);
+    setInviteCode(undefined);
     let failed = false;
     if (!s.photo) {
       try {
@@ -212,6 +239,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
         await grantAccess(current.id, unitIds);
         s.invite = true;
       } catch (e) {
+        setInviteCode(e instanceof ApiError ? e.code : undefined);
         setInviteError(e instanceof ApiError && KNOWN_INVITE.includes(e.code) ? t(`teachers.panel.grant.errors.${e.code}`) : <ActionError plain error={e} />);
         failed = true;
       }
@@ -221,7 +249,16 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     onSaved(s.latest);
   }
 
+  function correctEmail() {
+    setCorrecting(steps.current.latest ?? saved);
+    setSaved(undefined);
+    steps.current.latest = undefined;
+    setInviteError(undefined);
+    setInviteCode(undefined);
+  }
+
   async function submit() {
+    setFailure(null);
     if (!saved) {
       setErrors({});
       if (form.touchAll()) return;
@@ -230,7 +267,10 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     try {
       let current = saved;
       if (!current) {
-        current = teacher ? await updateTeacher(teacher.id, input()) : await createTeacher(input());
+        const id = teacher?.id ?? correcting?.id;
+        current = id ? await updateTeacher(id, input()) : await createTeacher(input());
+        // Fora do alcance: foto e convite dariam 404.
+        if (!current) return onLeft?.();
         setSaved(current);
       }
       await finish(current);
@@ -239,7 +279,10 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       // RN-PRO-09: modalidade retirada com turma ativa (409): mostra as turmas que impedem.
       const inUse = e instanceof ApiError && e.code === "TEACHER_MODALITY_IN_USE";
       setBlocking(inUse ? e.fields.filter((f) => f.field === "class").map((f) => f.message) : []);
+      const unitInUse = e instanceof ApiError && e.code === "TEACHER_UNIT_IN_USE";
+      setUnitBlocking(unitInUse ? e.fields.filter((f) => f.field === "class").map((f) => f.message) : []);
       if (inUse) next.modalities = t("teachers.form.modalityInUse");
+      else if (unitInUse) next.units = t("teachers.form.modalityInUse");
       else if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[FIELD[f.field] ?? "form"] = f.message;
       else setFailure(e);
       setErrors(next);
@@ -251,6 +294,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   const showsPhoto = !removePhoto && !photo && teacher?.photoUrl;
   const hasPhoto = !!photo || !!showsPhoto;
   const retrying = !!saved && (photoFailed || !!inviteError);
+  const fixable = retrying && !photoFailed && !identityLocked && EMAIL_INVITE.includes(inviteCode ?? "");
   const first = (teacher?.name ?? name).split(/\s+/)[0];
 
   const chip = (label: string, checked: boolean, onChange: (on: boolean) => void): ReactNode => (
@@ -303,6 +347,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     <>
       <form
         id={TEACHER_FORM_ID}
+        ref={formRef}
         noValidate
         className="flex flex-col gap-4"
         aria-busy={busy}
@@ -316,25 +361,21 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Text label={t(`${k}name`)} required value={name} onChange={setName} error={errors.name} autoComplete="off" />
-                <Text label={t(`${k}email`)} required type="email" value={email} onChange={setEmail} error={errors.email} help={t(`${k}emailHelp`)} autoComplete="off" onBlur={() => form.touch("email")} />
-                <div>
-                  <PhoneField label={t(`${k}phone`)} required initial={phone} onChange={setPhone} autoComplete="off" />
-                  {errors.phone && <p className="text-xs text-danger-foreground">{errors.phone}</p>}
-                </div>
+                <Text label={t(`${k}email`)} required type="email" value={email} onChange={setEmail} error={errors.email} help={t(identityLocked ? `${k}identityLocked` : inviteDropped ? `${k}inviteDropped` : `${k}emailHelp`)} readOnly={identityLocked} autoComplete="off" onBlur={() => form.touch("email")} />
+                <PhoneField label={t(`${k}phone`)} required initial={phone} error={errors.phone} onChange={setPhone} autoComplete="off" />
               </div>
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <div>
-                  <CpfField
-                    label={t(`${k}cpf`)}
-                    initial={cpf}
-                    onChange={(v) => {
-                      setCpf(v);
-                      if (v.length === 11) form.touch("cpf");
-                    }}
-                    autoComplete="off"
-                  />
-                  {errors.cpf && <p className="text-xs text-danger-foreground">{errors.cpf}</p>}
-                </div>
+                <CpfField
+                  label={t(`${k}cpf`)}
+                  initial={cpf}
+                  error={errors.cpf}
+                  onChange={(v) => {
+                    setCpf(v);
+                    if (v.length === 11) form.touch("cpf");
+                  }}
+                  autoComplete="off"
+                  readOnly={identityLocked}
+                />
               </div>
               <OptionalBlock label={t("address.add")} defaultOpen={hasAddress}>
                 <fieldset className="flex flex-col gap-4">
@@ -389,21 +430,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                   {photoNotice && <Banner tone="danger">{photoNotice}</Banner>}
                 </div>
               </div>
-              <div>
-                <label htmlFor="teacher-bio" className="block text-sm font-medium">
-                  {t(`${k}bio`)}
-                </label>
-                <Textarea
-                  id="teacher-bio"
-                  rows={3}
-                  className="mt-1"
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))}
-                  aria-invalid={errors.bio ? true : undefined}
-                />
-                <p className="text-right text-xs text-muted-foreground">{t(`${k}bioCount`, { used: bio.length, max: BIO_MAX })}</p>
-                {errors.bio && <p className="text-xs text-danger-foreground">{errors.bio}</p>}
-              </div>
             </div>
           </FormCard>
           <FormBlock open={dataOpen}>
@@ -414,6 +440,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                 {options.modalities.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noModalities`)}</p>}
                 <div className="flex flex-wrap gap-2">{options.modalities.map((o) => chip(o.name, !!picked[o.id], (on) => toggle(o.id, on)))}</div>
               </fieldset>
+              {keptModalities.length > 0 && <p className="text-sm text-muted-foreground">{t(`${k}modalitiesKept`, { names: list(keptModalities) })}</p>}
               {options.modalities.filter((o) => o.graduationEnabled && picked[o.id]).map(levelOf)}
               {errors.modalities && (
                 <p id="teacher-modalities-erro" className="text-xs text-danger-foreground">
@@ -442,6 +469,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
           </FormBlock>
           <FormBlock open={dataOpen}>
           <FormCard title={t(`${k}sections.units`)} heading={heading}>
+            <div className="flex flex-col gap-4">
             <fieldset aria-describedby={errors.units ? "teacher-units-erro" : "teacher-units-dica"}>
               <legend className="mb-1 text-sm font-medium">{t(`${k}units`)}</legend>
               <div className="flex flex-wrap gap-2">{units.map((u) => chip(u.name, unitIds.includes(u.id), (on) => setUnitIds(on ? [...unitIds, u.id] : unitIds.filter((id) => id !== u.id))))}</div>
@@ -454,6 +482,26 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                 </p>
               )}
             </fieldset>
+            {errors.units && unitBlocking.length > 0 && (
+              <Banner tone="danger">
+                <ul className="list-disc pl-5">
+                  {unitBlocking.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </Banner>
+            )}
+            {leavingUnits.map((l) => (
+              <Banner key={l.unit} tone="danger">
+                <p className="font-semibold">{t(`${k}leavesUnit`, { unit: l.unit, name: first })}</p>
+                {l.head.length > 0 && <p>{t(`${k}leavesUnitHead`, { classes: list(l.head.map((c) => c.name)) })}</p>}
+                {l.assistant.length > 0 && <p>{t(`${k}leavesUnitAssistant`, { classes: list(l.assistant.map((c) => c.name)) })}</p>}
+                <p>{t(`${k}leavesHelp`)}</p>
+              </Banner>
+            ))}
+            {leavingAll && leavingUnits.length === 0 && <Banner tone="warn">{t(`${k}leavesAll`, { name: first })}</Banner>}
+            {stillManaged.length > 0 && <Banner tone="warn">{t(`${k}managementStays`, { units: list(stillManaged) })}</Banner>}
+            </div>
           </FormCard>
           </FormBlock>
           {showsPay && (
@@ -520,7 +568,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
         )}
         {renderFooter(
           <>
-            {retrying ? (
+            {retrying || correcting ? (
               <Button
                 type="button"
                 variant="outline"
@@ -528,7 +576,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                 disabled={busy}
                 onClick={() => {
                   onClose();
-                  onSaved(steps.current.latest ?? saved);
+                  onSaved((steps.current.latest ?? saved ?? correcting)!);
                 }}
               >
                 {photoFailed ? t(`${k}closeWithoutPhoto`) : t("common.close")}
@@ -538,9 +586,16 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                 {t("common.cancel")}
               </Button>
             )}
-            <Button type="submit" form={TEACHER_FORM_ID} className="min-h-11" loading={busy} disabled={leaving.length > 0}>
-              {retrying ? (photoFailed ? t(`${k}photoRetry`) : t(`${k}inviteRetry`)) : invite ? t(`${k}saveInvite`) : t(`${k}save`)}
-            </Button>
+            {fixable ? (
+              // A chave própria impede que o clique reaproveite o botão de enviar.
+              <Button key="fix" type="button" className="min-h-11" onClick={correctEmail}>
+                {t(`${k}inviteFix`)}
+              </Button>
+            ) : (
+              <Button key="submit" type="submit" form={TEACHER_FORM_ID} className="min-h-11" loading={busy} disabled={leaving.length + leavingUnits.length > 0}>
+                {retrying ? (photoFailed ? t(`${k}photoRetry`) : t(`${k}inviteRetry`)) : invite ? t(`${k}saveInvite`) : t(`${k}save`)}
+              </Button>
+            )}
           </>,
         )}
       </form>

@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.deactivation.Reactivation;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -81,6 +82,7 @@ public class Payments {
      */
     Done settle(AccountPrincipal who, UUID chargeId, String from, String method, String origin, OffsetDateTime paidAt, String observation, Long expectedCents, boolean send,
             String ip) {
+        ChargeLocks.lock(jdbc, who.organizationId(), List.of(chargeId));
         // A trava da linha faz a segunda chamada esperar e ver a cobrança já paga (RNF-12).
         var charge = jdbc.sql("select unit_id, student_id, amount_cents, status from charge where id = :id and organization_id = :org for update")
                 .param("id", chargeId).param("org", who.organizationId())
@@ -114,7 +116,9 @@ public class Payments {
         jdbc.sql("insert into receipt (id, organization_id, payment_id, unit_id, number, code) values (:id, :org, :payment, :unit, :number, :code)")
                 .param("id", UUID.randomUUID()).param("org", org).param("payment", paymentId).param("unit", unit)
                 .param("number", number).param("code", code).update();
-        jdbc.sql("update charge set status = 'PAID' where id = :id").param("id", chargeId).update();
+        // RN-COB-16: o pagador da data da baixa fica gravado; o recibo não muda se o responsável for trocado ou desligado depois.
+        jdbc.sql("update charge c set status = 'PAID', payer_guardian_id = " + Charges.payerGuardian("c", "s") + " from student s where s.id = c.student_id and c.id = :id")
+                .param("now", OffsetDateTime.now(clock)).param("id", chargeId).update();
         audit.record(new AuditEntry(actor, "payment.registered", "payment",
                 paymentId.toString(), unit, Map.of(), Map.of("chargeId", chargeId.toString(), "amountCents", amount, "method", method, "receiptNumber", number, "receiptRequested", send),
                 null, ip));

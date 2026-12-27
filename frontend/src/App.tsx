@@ -5,11 +5,13 @@ import { SystemGate } from "@/components/errors/SystemGate";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { AcceptPaymentPage } from "@/features/signup/AcceptPaymentPage";
 import { ConfirmEmailLinkPage } from "@/features/signup/ConfirmEmailLinkPage";
+import { ConfirmEmailStep } from "@/features/signup/ConfirmEmailStep";
 import { SignupPage } from "@/features/signup/SignupPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { AreaUnavailablePage } from "@/features/auth/AreaUnavailablePage";
 import { InvitePage } from "@/features/auth/InvitePage";
 import { PublicReceiptPage } from "@/features/payments/PublicReceiptPage";
+import { TrialPage } from "@/features/trial/TrialPage";
 import { SimulatedCheckoutPage } from "@/features/simulator/SimulatedCheckoutPage";
 import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { RequireSession } from "@/features/auth/RequireSession";
@@ -27,6 +29,10 @@ import { UnitsPage } from "@/features/units/UnitsPage";
 import { AdministratorHomePage } from "@/features/home/AdministratorHomePage";
 import { TeacherHomePage } from "@/features/home/TeacherHomePage";
 import { CoordinatorHomePage } from "@/features/home/CoordinatorHomePage";
+import { OnboardingPage } from "@/features/onboarding/OnboardingPage";
+import { ASSISTANT_PATH, ONBOARDING_PATH, type OnboardingView } from "@/features/onboarding/useOnboarding";
+import { LoadingState } from "@/components/states";
+import { useApiQuery } from "@/lib/useApiQuery";
 import { QuickRegistrationPage } from "@/features/students/quick/QuickRegistrationPage";
 import { EnrollmentWizardPage } from "@/features/students/enrollment-wizard/EnrollmentWizardPage";
 import { PortalRequestsPage } from "@/features/portal-requests/PortalRequestsPage";
@@ -95,13 +101,21 @@ import { PlatformTeamPage } from "@/features/platform/PlatformTeamPage";
 import { useSession } from "@/features/auth/SessionProvider";
 import { routeById, routes, type AppRoute } from "@/routes";
 
+// RF-CAD-04 (D3): com o assistente em aberto o Coordenador vai a ele; falha na consulta mostra o Início.
+function CoordinatorHome() {
+  const onboarding = useApiQuery<OnboardingView>(ONBOARDING_PATH);
+  if (onboarding.status === "loading") return <LoadingState />;
+  if (onboarding.data?.open) return <Navigate to={ASSISTANT_PATH} replace />;
+  return <CoordinatorHomePage />;
+}
+
 // "/" serve os dois mundos: a moldura vem da rota-pai (RoleShell); aqui só muda o conteúdo pelo perfil.
 function Home() {
   const { state } = useSession();
   const session = state.status === "ready" ? state.session : undefined;
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
   if (session?.platform && !session.links.length) return <Navigate to={routeById("platformHome").path} replace />;
-  if (role === "COORDINATOR") return <CoordinatorHomePage />;
+  if (role === "COORDINATOR") return <CoordinatorHome />;
   if (role === "ADMINISTRATOR") return <AdministratorHomePage />;
   if (role === "TEACHER") return <TeacherHomePage />;
   return (
@@ -230,11 +244,13 @@ export function App() {
       <Route path="/entrar" element={<LoginPage />} />
       <Route path="/cadastro" element={<SignupPage />} />
       <Route path="/cadastro/confirmar-email/:code" element={<ConfirmEmailLinkPage />} />
+      <Route path="/cadastro/email/:signupId" element={<ConfirmEmailStep />} />
       <Route path="/cadastro/aceite/:signupId" element={<AcceptPaymentPage />} />
       <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
       <Route path="/redefinir-senha/:code" element={<ResetPasswordPage />} />
       <Route path="/convite/:code" element={<InvitePage />} />
       <Route path="/recibo/:codigo" element={<PublicReceiptPage />} />
+      <Route path="/aula/:unidade" element={<TrialPage />} />
       {/* Issue 1005: página de teste do provedor; a API só responde no modo simulado. */}
       <Route path="/simulador/pagamento/:checkoutId" element={<SimulatedCheckoutPage />} />
       <Route element={<RequireSession />}>
@@ -242,6 +258,7 @@ export function App() {
           <Route element={<ToastLayout />}>
           <Route path={TWO_FACTOR_REQUIRED_PATH} element={<TwoFactorRequiredPage />} />
           <Route path="/portal/termo" element={<PortalTermPage />} />
+          <Route path={ASSISTANT_PATH} element={<OnboardingPage />} />
           <Route path={PLATFORM_TERMS_PATH} element={<PlatformTermsPage />} />
           <Route element={<RoleShell />}>
             <Route path={P("confirmEmail")} element={<ConfirmEmailPage />} />
@@ -261,10 +278,8 @@ export function App() {
             <Route path={P("account")} element={<AccountPage />} />
             <Route path={P("portalRequests")} element={portal("portalRequests", <PortalOwnRequestsPage />)} />
             <Route path={P("portalCard")} element={portal("portalCard", <PortalCardPage />)} />
-            <Route element={<RequireFullPortal />}>
-              <Route path={P("portalAgenda")} element={portal("portalAgenda", <PortalAgendaPage />)} />
-              <Route path={P("portalAnnouncements")} element={portal("portalAnnouncements", <PortalAnnouncementsPage />)} />
-            </Route>
+            <Route path={P("portalAgenda")} element={portal("portalAgenda", <RequireFullPortal><PortalAgendaPage /></RequireFullPortal>)} />
+            <Route path={P("portalAnnouncements")} element={portal("portalAnnouncements", <RequireFullPortal><PortalAnnouncementsPage /></RequireFullPortal>)} />
             <Route path={P("portalFinance")} element={portal("portalFinance", <PortalFinancePage />)} />
             <Route path={P("portalInfo")} element={<Moved to={routeById("portalInfo").redirect!} />} />
             <Route path="*" element={<Unknown />} />

@@ -3,6 +3,7 @@ import { isStrongPassword } from "@/features/auth/PasswordRules";
 import { isValidCpf, isValidCpfOrCnpj, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
 import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
+import { gettingStartedSteps } from "./gettingStarted";
 import { className } from "@/features/classes/classText";
 import { platformAction, platformOrganizationDetail, platformOrganizationList, platformOverview } from "./platform";
 import { isCalendarDate } from "@/lib/format";
@@ -12,23 +13,29 @@ import { platformCatalog, resetPlatformCatalog } from "./platformCatalog";
 import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
 import { platformPrices, resetPlatformPrices } from "./platformPrices";
 import { platformDocuments, platformTerms, publicDocument, resetPlatformDocuments } from "./platformDocuments";
+import { trialPage, trialRequest } from "./trial";
+import { platformAccounts, resetPlatformAccounts } from "./platformAccounts";
 import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
+import { importRoutes, resetImports } from "./imports";
 import { platformSuggestionRoutes, resetSuggestions, suggestionRoutes } from "./suggestions";
 import { signupRoutes } from "./signup";
+import { ONBOARDING_EMAIL, newOnboardingSession, onboardingRoutes, resetOnboarding } from "./onboarding";
 import { openSimulatedCheckout, simulatorRoutes } from "./simulator";
 import { ABOUT_MAX, isWebLink, openingHoursProblems, type OpeningPeriod } from "@/features/organization/publicData";
 import { reasonCheck, reasonDisplay, reasonStored } from "./reasons";
 import { nextOf, stepKind } from "@/features/graduations/graduationStep";
 import type { ReasonContext } from "@/features/reasons/reasons";
 import { comEstadoForcado } from "./cenarios/estado";
+import { consultaInvalida } from "./consultaInvalida";
 import { alunosCenario } from "./cenarios/alunos";
 import { cobrancasCenario } from "./cenarios/cobrancas";
 import { portalCenario } from "./cenarios/portal";
 import { listasCenario } from "./cenarios/listas";
-import type { StudentSeal, StudentDetail, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate, QuickRegistrationInput, QuickRegistrationRow, QuickRowCheck } from "@/features/students/types";
+import type { StudentSeal, StudentDetail, StudentGuardianData, StudentGuardianDataInput, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate, QuickRegistrationInput, QuickRegistrationRow, QuickRowCheck } from "@/features/students/types";
+import { plainAnnouncement } from "@/features/announcements/announcementText";
 
 export type Method = "get" | "post" | "put" | "patch" | "delete";
 
@@ -76,6 +83,8 @@ const accounts: Record<string, ReturnType<typeof withTwoFactor>> = {
   "duas@exemplo.com": withTwoFactor("duas@exemplo.com", true, true),
   "vencida@exemplo.com": withTwoFactor("vencida@exemplo.com", true, true),
   "coord@exemplo.com": withTwoFactor("coord@exemplo.com", false, true),
+  // RF-CAD-04: Coordenador de organização recém-nascida do cadastro, com o assistente em aberto.
+  [ONBOARDING_EMAIL]: withTwoFactor(ONBOARDING_EMAIL, false, false),
   // Aluno adulto com matrícula e termo pendente (#85): o portal leva ao aceite antes de qualquer tela.
   "termo@exemplo.com": {
     ...withTwoFactor("termo@exemplo.com", false, false),
@@ -161,6 +170,11 @@ let loggedIn = false;
 let backupRemaining = 8;
 let replacePending = false;
 let ticketAccount: string | null = null;
+/** Conta com as duas etapas ligadas: login, nova senha e aceite de convite respondem o mesmo bilhete, sem sessão (RN-ACE-17). */
+const secondStep = (email: string) => {
+  ticketAccount = email;
+  return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8 });
+};
 
 // Cenários (#449): massa de dados fictícios para `npm run dev` e o teste visual. Desligado por padrão; os dados entram em `cenarios/`.
 let scenariosOn = false;
@@ -278,8 +292,11 @@ export const resetMockSession = () => {
   resetPlatformPrices();
   resetPlatformDocuments();
   resetPlatformTeam();
+  resetPlatformAccounts();
   resetPlatformCatalog();
   resetSuggestions();
+  resetImports();
+  resetOnboarding();
   subscriptionBilling = { ...initialSubscriptionBilling };
   invoiceAttempts.clear();
   unitDetails = {};
@@ -302,6 +319,7 @@ export const resetMockSession = () => {
   studentAnonymizedAt = {};
   guardianResends = 0;
   studentPortalAccess = initialPortalAccess();
+  portalInvites = {};
   mockEnrollments = {};
   mockProofs.clear();
   mockStartedUnits.length = 0;
@@ -319,6 +337,7 @@ export const resetMockSession = () => {
   sessions = initialSessions();
   announcementEmail = true;
   activeModalities.clear();
+  turnedOff.clear();
   unitModalities.clear();
   graduations.clear();
   scenarioBelts.clear();
@@ -338,6 +357,8 @@ export const resetMockSession = () => {
   financeReview.clear();
   financePaid.clear();
   mockBoletos.clear();
+  mockUnderReview.clear();
+  attemptCharges.clear();
   portalAttempts.clear();
   mockPortalRequests = [];
   mockProofsSent = [];
@@ -538,6 +559,9 @@ const unitsAccess = () => {
 const MODALITY_NAMES = ["Boxe", "Capoeira", "Defesa pessoal", "Jiu-Jitsu", "Judô", "Karatê", "Kickboxing", "Krav Magá", "Kung Fu", "Luta Livre", "MMA", "Muay Thai", "Taekwondo", "Wrestling"];
 const modalityCatalog = MODALITY_NAMES.map((name, i) => ({ id: `00000000-0000-0000-0000-0000000001${String(i).padStart(2, "0")}`, name }));
 const activeModalities = new Set<string>();
+// RN-MOD-03 (#1198): as desativadas nesta sessão; o plano delas sai da lista e do resumo e volta se forem reativadas.
+const turnedOff = new Set<string>();
+const planListed = (p: MockPlan) => !turnedOff.has(modalityCatalog[p.modalityIndex].id);
 const unitModalities = new Map<string, Set<string>>();
 type MockLevel = { id: string; name: string; color: string; secondaryColor: string | null; maxDegree: number; minAge: number | null; maxAge: number | null; kids: boolean };
 type MockGraduation = { enabled: boolean; requireOriginProof: boolean; levels: MockLevel[] };
@@ -645,7 +669,12 @@ const checkAgeRange = (body: AgeRangeInput, id: string | null): MockAgeRange | R
   return { id: id ?? crypto.randomUUID(), name, minAge, maxAge };
 };
 export const TRANSFER_TARGET = "admin@alfa.test";
-const unauthenticated = () => error(401, "UNAUTHENTICATED", "Sem sessão.");
+let anonymousCode = "UNAUTHENTICATED";
+/** Só os testes (`test/setup.ts`): quem troca apenas `/auth/session` não entrou aqui, e o 401 do sino não pode passar por sessão vencida (issue 1192). */
+export const setAnonymousCode = (code: string) => {
+  anonymousCode = code;
+};
+const unauthenticated = () => error(401, anonymousCode, "Sem sessão.");
 const profileAccess = () => {
   if (!loggedIn) return unauthenticated();
   return !activeRole() || isPortal() ? error(403, "FORBIDDEN", "Sem permissão.") : null;
@@ -1188,10 +1217,11 @@ const unitSettingsAccess = (id: string) => {
   return activeRole() === "ADMINISTRATOR" && id !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null;
 };
 
-// Convites simulados: "valido" (conta nova), "existente" (já tem senha), "vencido", "usado", "cancelado"; outro código é desconhecido.
+// Convites simulados: "valido" (conta nova), "existente" (já tem senha), "duas-etapas" (já tem senha e as duas etapas), "vencido", "usado", "cancelado"; outro código é desconhecido.
 const invites: Record<string, { email: string; name: string | null; existingAccount: boolean; organizationName: string; invitedByName: string | null; unitNames: string[] }> = {
   valido: { email: "novo@exemplo.com", name: "Nova Pessoa", existingAccount: false, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro"] },
   existente: { email: "ana@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro", "Norte"] },
+  "duas-etapas": { email: "duas@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro"] },
 };
 const reasons: Record<string, string> = { vencido: "EXPIRED", usado: "USED", cancelado: "CANCELED" };
 const gone = (code: string) =>
@@ -1226,7 +1256,7 @@ const teacherDetail = (t: MockTeacher) => {
     .filter((c) => c.status === "ACTIVE" && (c.head === id || c.assistants.includes(id)))
     .map((c) => ({ id: c.id, name: c.name, role: c.head === id ? "HEAD" : "ASSISTANT", modalityId: c.modalityId, unitName: units.find((u) => u.id === c.unitId)?.name ?? "", schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })) }));
   // Último acesso fixo para quem tem conta ativa; o simulado não gera aulas, então substituições e próximas aulas vêm vazias.
-  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
+  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, canChangeIdentity: teacherInReach(t), management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
 };
 // RN-ACE-27: o vínculo de Administrador da mesma conta é a linha de /users com o e-mail do cadastro (aberta: PENDING ou ACTIVE).
 const adminRowOf = (t: MockTeacher) => {
@@ -1253,6 +1283,35 @@ const teacherFor = (id: string) => {
 const teacherInReach = (t: MockTeacher) => activeRole() === "COORDINATOR" || t.units.every((u) => u.id === ADMIN_UNIT);
 // Unidades já tiradas do vínculo de Professor por remoção parcial (Administrador); o vínculo tem as unidades do cadastro menos estas.
 let teacherRemoved: Record<string, string[]> = {};
+// RN-PRO-05: o que a inativação encerra na gestão e o que a impede. A administração que o Coordenador se deu (self) fica.
+const teacherEnding = (t: MockTeacher) => {
+  const row = adminRowOf(t);
+  const admin = row && !row.self ? row : undefined;
+  const without = admin?.status === "ACTIVE" ? orphans(admin, admin.unitIds) : [];
+  const blockedBy = t.status === "INACTIVE" ? "INACTIVE" : !teacherInReach(t) ? "OUT_OF_REACH" : admin && activeRole() === "ADMINISTRATOR" ? "MANAGEMENT" : without.length ? "LAST_ADMINISTRATOR" : null;
+  return { admin, without, blockedBy, coordinator: !!row?.self };
+};
+// RN-PRO-02: o vínculo de Professor perde as unidades que saem do cadastro, ganha as que entram e acaba sem nenhuma.
+const syncTeacherUnits = (t: MockTeacher, next: MockTeacher["units"]) => {
+  const linked = t.units.map((u) => u.id).filter((id) => !(teacherRemoved[t.id] ?? []).includes(id));
+  const left = next.map((u) => u.id).filter((id) => linked.includes(id) || !t.units.some((u) => u.id === id));
+  if ((t.access === "PENDING" || t.access === "ACTIVE") && left.length === 0) t.access = "ENDED";
+  teacherRemoved[t.id] = next.map((u) => u.id).filter((id) => !left.includes(id));
+};
+// RN-PRO-01: CPF ou e-mail de outro professor ativo; o nome só para quem o alcança. Na edição, só o campo que mudou.
+const teacherTaken = (contact: { cpf: string | null; email: string | null }, current: MockTeacher | null) => {
+  const old = current ? teacherContacts[current.id] : undefined;
+  const same = (a?: string | null, b?: string | null) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
+  const fields = ([["cpf", "Este CPF"], ["email", "Este e-mail"]] as const).flatMap(([field, what]) => {
+    const value = contact[field];
+    if (!value || (current && same(value, old?.[field]))) return [];
+    const other = mockTeachers.find((t) => t !== current && t.status === "ACTIVE" && same(teacherContacts[t.id]?.[field], value));
+    if (!other) return [];
+    const reached = activeRole() === "COORDINATOR" || other.units.some((u) => u.id === ADMIN_UNIT);
+    return [{ field, message: reached ? `${what} já é de ${other.name}. Edite o cadastro que já existe.` : `${what} já é de outro professor da academia. Peça ao Coordenador para incluir a sua unidade no cadastro dele.` }];
+  });
+  return fields.length ? error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", fields) : undefined;
+};
 const teacherRemovalPlan = (t: MockTeacher) => {
   if (t.access !== "ACTIVE" && t.access !== "PENDING") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
   const linked = t.units.filter((u) => !(teacherRemoved[t.id] ?? []).includes(u.id));
@@ -1317,6 +1376,9 @@ const initialClasses = (): MockClass[] => [
   { id: "00000000-0000-0000-0000-000000000603", name: "Boxe Noturno", unitId: UNIT_NORTE, modalityId: modalityCatalog[0].id, ageRange: null, schedule: [[5, "20:00", "21:30"]], head: TEACHER_MARCOS, assistants: [], capacity: null, status: "INACTIVE" },
 ];
 let mockClasses = initialClasses();
+// RN-PRO-05: turma ativa com o titular inativo; a mesma conta na lista, na ficha e nos Inícios.
+const withoutActiveHead = (c: MockClass) => c.status === "ACTIVE" && mockTeachers.find((t) => t.id === c.head)?.status !== "ACTIVE";
+const classesWithoutHeadCount = (unitId: string) => mockClasses.filter((c) => c.unitId === unitId && withoutActiveHead(c)).length;
 const classRow = (c: MockClass) => {
   const unit = units.find((u) => u.id === c.unitId)!;
   const range = ageRanges.find((r) => r.name === c.ageRange);
@@ -1335,10 +1397,17 @@ const classRow = (c: MockClass) => {
     capacity: c.capacity,
     overCapacity: c.capacity !== null && (c.scenario?.activeStudents ?? 0) > c.capacity,
     status: c.status,
+    withoutActiveHead: withoutActiveHead(c),
   };
 };
 // RF-TUR-02: painel; alunos e próxima aula vazios até a matrícula e a agenda (D1). Faixa e graus por aluno: o quinto de cada cinco não tem graduação.
 const classBlockers = (c: MockClass) => (c.blockers ?? []).slice(0, 5).map(({ id, name, modality }) => ({ id, name, modality }));
+// RN-PRO-05 (#1182): a aula que ainda não começou não fica com professor inativo (nulo: "Professor a Definir"); a passada mantém o nome.
+type LessonTeacher = { id: string; name: string } | null;
+const lessonTeacher = (id: string, ahead: boolean): LessonTeacher => {
+  const teacher = mockTeachers.find((t) => t.id === id)!;
+  return ahead && teacher.status === "INACTIVE" ? null : { id: teacher.id, name: teacher.name };
+};
 // Próxima aula pela grade da turma, a partir de agora (só turma ativa); o professor é o titular.
 const nextClassOf = (c: MockClass) => {
   if (c.status !== "ACTIVE") return null;
@@ -1349,7 +1418,7 @@ const nextClassOf = (c: MockClass) => {
     const date = addDays(today, i);
     const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
     const slot = c.schedule.find(([d, from]) => d === weekday && (i > 0 || from > clock));
-    if (slot) return { date, startsAt: slot[1], endsAt: slot[2], teacher: { id: c.head, name: mockTeachers.find((t) => t.id === c.head)!.name } };
+    if (slot) return { date, startsAt: slot[1], endsAt: slot[2], teacher: lessonTeacher(c.head, true) };
   }
   return null;
 };
@@ -1416,7 +1485,6 @@ const holidayById = (id: string) => {
 const adhocTitle = (modalityId: string, date: string) => `${modalityCatalog.find((m) => m.id === modalityId)?.name ?? ""} · ${date.slice(8, 10)}/${date.slice(5, 7)}`;
 const adhocLesson = (a: MockAdhoc, today: string) => {
   const unit = units.find((u) => u.id === a.unitId)!;
-  const teacher = mockTeachers.find((t) => t.id === a.teacherId)!;
   const future = a.date >= today;
   const day = coveringDay(a.unitId, a.date, null, today);
   return {
@@ -1431,7 +1499,7 @@ const adhocLesson = (a: MockAdhoc, today: string) => {
     title: a.title as string | null,
     unit: { id: unit.id, name: unit.name },
     modality: { id: a.modalityId, name: modalityCatalog.find((m) => m.id === a.modalityId)!.name },
-    teacher: { id: teacher.id, name: teacher.name },
+    teacher: lessonTeacher(a.teacherId, future),
     substitute: false,
     canEdit: !day,
     canCancel: future && !day,
@@ -1439,16 +1507,15 @@ const adhocLesson = (a: MockAdhoc, today: string) => {
     trialClasses: 0,
   };
 };
-const applyEdit = <T extends { id: string; date: string; startsAt: string; endsAt: string; teacher: { id: string; name: string }; substitute: boolean; status: string; cancelReason: string | null; cancelReasonCode: string | null; canEdit: boolean; canCancel: boolean }>(l: T): T => {
+const applyEdit = <T extends { id: string; date: string; startsAt: string; endsAt: string; teacher: LessonTeacher; substitute: boolean; status: string; cancelReason: string | null; cancelReasonCode: string | null; canEdit: boolean; canCancel: boolean }>(l: T): T => {
   const e = lessonEdits.get(l.id);
   if (!e) return l;
-  const teacher = e.teacherId ? mockTeachers.find((x) => x.id === e.teacherId) : undefined;
   return {
     ...l,
     date: e.date ?? l.date,
     startsAt: e.startsAt ?? l.startsAt,
     endsAt: e.endsAt ?? l.endsAt,
-    teacher: teacher ? { id: teacher.id, name: teacher.name } : l.teacher,
+    teacher: e.teacherId ? lessonTeacher(e.teacherId, l.status === "SCHEDULED" || l.date > todayLocal()) : l.teacher,
     substitute: e.substitute ?? l.substitute,
     ...(e.cancelCode ? { status: "CANCELLED", cancelReason: e.cancelText ?? null, cancelReasonCode: e.cancelCode, canEdit: false, canCancel: false } : {}),
   };
@@ -1456,7 +1523,6 @@ const applyEdit = <T extends { id: string; date: string; startsAt: string; endsA
 const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: string, wd: number, startsAt: string, endsAt: string, today: string) => {
   const row = classRow(c);
   const substitute = c.id.endsWith("601") && wd === 3;
-  const teacher = substitute ? { id: TEACHER_JOAO, name: mockTeachers.find((x) => x.id === TEACHER_JOAO)!.name } : row.head;
   const id = `${c.id}-${date}-${startsAt}`;
   const holiday = holidayCancels(id, date, today) ? holidayOn(date, today) : undefined;
   const day = holiday ? undefined : coveringDay(unit.id, date, c.id, today);
@@ -1474,7 +1540,7 @@ const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: stri
     title: null as string | null,
     unit: { id: unit.id, name: unit.name },
     modality: row.modality,
-    teacher,
+    teacher: lessonTeacher(substitute ? TEACHER_JOAO : c.head, future),
     substitute,
     canEdit: !cancelled,
     canCancel: !cancelled && future,
@@ -1483,7 +1549,7 @@ const mockLesson = (c: MockClass, unit: { id: string; name: string }, date: stri
   };
 };
 // RN-AGE-07: o Professor só alcança a aula em que é o professor, ou da turma da qual é titular ou auxiliar (o do mock é sempre o TEACHER_ANA).
-const teachesLesson = (klass: MockClass | null, teacherId: string) =>
+const teachesLesson = (klass: MockClass | null, teacherId: string | undefined) =>
   teacherId === TEACHER_ANA || (!!klass && (klass.head === TEACHER_ANA || klass.assistants.includes(TEACHER_ANA)));
 const classFor = (id: string) => {
   if (!loggedIn) return unauthenticated();
@@ -1500,7 +1566,7 @@ const lessonView = (id: string) => {
   if (adhoc) {
     const today = todayLocal();
     const { canEdit, canCancel, ...lesson } = applyEdit(adhocLesson(adhoc, today));
-    if (role === "TEACHER" && !teachesLesson(null, lesson.teacher.id)) return error(404, "NOT_FOUND", "Não encontrado.");
+    if (role === "TEACHER" && !teachesLesson(null, lesson.teacher?.id)) return error(404, "NOT_FOUND", "Não encontrado.");
     const visible = adhoc.visibilityClassId ? mockClasses.find((k) => k.id === adhoc.visibilityClassId) : undefined;
     const detail = {
       ...lesson,
@@ -1526,7 +1592,7 @@ const lessonView = (id: string) => {
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const { canEdit, canCancel, ...lesson } = applyEdit(mockLesson(c, unit, m[2], slot[0], slot[1], slot[2], today));
-  if (role === "TEACHER" && !teachesLesson(c, lesson.teacher.id)) return error(404, "NOT_FOUND", "Não encontrado.");
+  if (role === "TEACHER" && !teachesLesson(c, lesson.teacher?.id)) return error(404, "NOT_FOUND", "Não encontrado.");
   // RF-AGE-02: aulas da série nas próximas 12 semanas (a atual conta 1) e a data da última.
   const following: string[] = [];
   for (let i = 1; i <= 84; i++) {
@@ -1725,13 +1791,18 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
     if ((address.complement?.length ?? 0) > 60) return teacherBad("complement", "no máximo 60 caracteres");
   }
   const asked = [...new Set(b.unitIds ?? [])];
-  if (asked.length === 0) return teacherBad("unitIds", "escolha ao menos uma unidade");
+  const kept = activeRole() === "ADMINISTRATOR" ? (current?.units ?? []).filter((u) => u.id !== ADMIN_UNIT) : [];
+  // RN-PRO-05: vazia só quando o Administrador tira o professor das unidades dele e sobra outra ativa.
+  if (asked.length === 0 && !kept.some((k) => units.some((u) => u.id === k.id && u.active))) return teacherBad("unitIds", "escolha ao menos uma unidade");
   if (activeRole() === "ADMINISTRATOR" && asked.some((id) => id !== ADMIN_UNIT)) return error(403, "FORBIDDEN", "Sem permissão.");
   if (asked.some((id) => !units.some((u) => u.id === id && u.active))) return teacherBad("unitIds", "escolha unidades ativas da organização");
   const options = teacherOptions();
   const seen = new Set<string>();
-  const modalities: MockModality[] = [];
+  // A modalidade desativada na organização que ele já tinha fica como estava.
+  const keptModalities = (current?.modalities ?? []).filter((m) => !options.some((o) => o.id === m.id));
+  const modalities: MockModality[] = [...keptModalities];
   for (const m of b.modalities ?? []) {
+    if (keptModalities.some((x) => x.id === m.modalityId)) continue;
     const option = options.find((o) => o.id === m.modalityId);
     if (!option || seen.has(option.id)) return teacherBad("modalities", option ? "modalidade repetida" : "modalidade inativa ou inexistente");
     seen.add(option.id);
@@ -1746,7 +1817,6 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
     const full = graduationOf(option.id).levels.find((l) => l.id === level.id);
     modalities.push({ id: option.id, name: option.name, levelId: level.id, level: level.name, degree: m.degree!, levelColor: full?.color ?? null, levelSecondaryColor: full?.secondaryColor ?? null });
   }
-  const kept = activeRole() === "ADMINISTRATOR" ? (current?.units ?? []).filter((u) => u.id !== ADMIN_UNIT) : [];
   const chosen = [...kept, ...asked.map((id) => ({ id, name: units.find((u) => u.id === id)!.name }))].sort((a, c) => a.name.localeCompare(c.name));
   return { name, directoryConsent: consent, modalities: modalities.sort((a, c) => a.name.localeCompare(c.name)), units: chosen, contact: { bio, email, phone, consentDeclaredByManagement: declared, cpf, ...address } };
 };
@@ -1763,8 +1833,10 @@ let mockStudents = initialStudents();
 let studentAnonymizedAt: Record<string, string> = {};
 let guardianResends = 0;
 // RN-ACE-26 (issue 730): acesso próprio do aluno adulto com e-mail; Bruno (cenário) tem o convite pendente.
-const initialPortalAccess = (): Record<string, "PENDING" | "ACTIVE"> => ({ "00000000-0000-0000-0000-000000000721": "PENDING" });
+const initialPortalAccess = (): Record<string, "PENDING" | "ACTIVE" | "EXPIRED"> => ({ "00000000-0000-0000-0000-000000000721": "PENDING" });
 let studentPortalAccess = initialPortalAccess();
+// RN-ACE-29 (issue 1178): convites criados pela ficha, por e-mail; o quinto do dia dá 429.
+let portalInvites: Record<string, number> = {};
 // RN-MAT-01, 02, 03, 19 (#63): matrícula em memória, com as mesmas recusas do servidor (400, 403 fora do alcance, 404, 409 e 422).
 type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED"; startedAt: string; endedAt: string | null; blockedAt?: string | null };
 export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; modalities: MockEnrollmentModality[] };
@@ -1832,7 +1904,7 @@ const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; f
 export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
 let mockCharges: MockCharge[] = [];
 // RF-PAG-08 (issue 104): um MockReceipt por pagamento; `code`, `suffix` e `note` são do recibo vigente e `canceled` guarda os recibos que os estornos parciais cancelaram.
-export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } };
+export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } | null; /** Feito no provedor, sem pessoa nem motivo (RN-PAG-14). */ origin?: "PROVIDER" };
 export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; observation?: string | null; by?: { id: string; name: string }; suffix?: string; note?: string; refunds?: MockRefund[]; canceled?: { code: string; suffix: string; amountCents: number; note?: string; canceledAt: string }[] };
 let mockReceipts: MockReceipt[] = [];
 const refundedOf = (r: MockReceipt) => (r.refunds ?? []).reduce((t, f) => t + f.amountCents, 0);
@@ -1897,7 +1969,7 @@ const chargeDetail = (c: MockCharge) => {
           observation: receipt.observation ?? null, status: c.status === "REFUNDED" ? "REFUNDED" : "CONFIRMED", receipt: { number: receipt.number, code: receipt.code, suffix: receipt.suffix ?? "", canceled: !!totalRefund(receipt) }, refundedCents: refundedOf(receipt),
         }]
       : [],
-    refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
+    refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: f.origin ?? "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
     reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, refund: c.status === "PAID" },
   };
 };
@@ -1950,29 +2022,32 @@ const nextChargeFor = (studentId: string, rowId: string) => {
   return { row, ref: nextRefOf(row) };
 };
 const plusDays = (iso: string, days: number) => isoDay(new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000));
-// RN-MAT-22: a primeira data com o dia de vencimento da unidade a pelo menos 15 dias da matrícula.
+// RN-MAT-22: o primeiro vencimento da unidade depois do mês da matrícula (que já é a primeira cobrança) e a pelo menos 15 dias dela.
 const suggestSecond = (today: string, dueDay: number) => {
-  const min = plusDays(today, 15);
-  const [y, m] = min.split("-").map(Number);
-  const same = `${y}-${String(m).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
-  if (same >= min) return same;
-  const next = new Date(Date.UTC(y, m, 1));
-  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(dueDay).padStart(2, "0")}`;
+  const [y, m] = today.split("-").map(Number);
+  const next = isoDay(new Date(Date.UTC(y, m, dueDay, 12)));
+  return next < plusDays(today, 15) ? isoDay(new Date(Date.UTC(y, m + 1, dueDay, 12))) : next;
 };
+// RN-ALU-06 (#1179): na matrícula o alcance é o da unidade do pedido, não o do aluno; aqui só precisa ser da organização.
+const enrollingStudent = (id: string) => studentAccess() ?? mockStudents.find((s) => s.id === id) ?? error(404, "NOT_FOUND", "Não encontrado.");
+const unitDenied = (unitId: string | undefined) => (activeRole() !== "COORDINATOR" && unitId !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null);
 function mockPreview(found: StudentDetail, body: ConclusionBody) {
   const asked = body.modalities;
   if (!Array.isArray(asked) || asked.length === 0) return studentBad("modalities", "obrigatório");
   for (const m of asked) for (const k of ["unitId", "modalityId", "primaryClassId", "planId"] as const) if (!m?.[k]) return studentBad(k, "obrigatório");
+  for (const m of asked) {
+    if (!units.some((u) => u.id === m.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
+    const denied = unitDenied(m.unitId);
+    if (denied) return denied;
+  }
   const current = mockEnrollments[found.id];
   const activeRows = current?.modalities.filter((m) => m.status === "ACTIVE") ?? [];
   const returning = Boolean(current) && activeRows.length === 0;
   const modalities: { unitId: string; modalityId: string; planId: string; planName: string; planCents: number; discountCents: number; monthlyCents: number }[] = [];
   const monthlyByUnit = new Map<string, number>();
   for (const m of asked) {
-    if (!units.some((u) => u.id === m.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
     const tooOld = ageRefused(found, m.primaryClassId, m.otherClassIds ?? []);
     if (tooOld) return tooOld;
-    if (activeRole() !== "COORDINATOR" && m.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
     if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
@@ -2008,9 +2083,15 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
       }
     }
     const second = suggestSecond(today, dueDay); // RN-MAT-22: secondDueOn enviado é ignorado
+    // RN-COB-04: a mensalidade no dia 1º do mês da segunda; o benefício vencido até lá já não vale.
+    const secondCents = asked.reduce((n, m, i) => {
+      if (m.unitId !== unitId) return n;
+      const until = m.benefit?.validUntil;
+      return n + (until && until < firstOfMonth(second) ? modalities[i].planCents : modalities[i].monthlyCents);
+    }, 0);
     summaries.push({
       unitId, unitName: units.find((u) => u.id === unitId)?.name ?? "", dueDay, firstDueOn: today, toleranceDays: 5, feeCents: fee, feeExempt: reason !== null, feeExemptReason: reason?.reason ?? null, feeExemptReasonText: reason?.reasonText ?? null,
-      firstChargeCents: (monthlyByUnit.get(unitId) ?? 0) + fee, secondDueOn: second,
+      firstChargeCents: (monthlyByUnit.get(unitId) ?? 0) + fee, secondDueOn: second, secondChargeCents: secondCents,
     });
   }
   const asking = new Set(asked.map((m) => m.unitId));
@@ -2034,6 +2115,10 @@ function checkOrigin(studentId: string, m: NonNullable<ConclusionBody["modalitie
 // RN-MAT-01, 02, 03, 04, 19: valida e grava as modalidades do pedido (tudo ou nada); devolve a resposta de recusa ou as linhas criadas.
 function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Response | MockEnrollmentModality[] {
   for (const m of asked) for (const k of ["unitId", "modalityId", "primaryClassId", "planId"] as const) if (!m?.[k]) return studentBad(k, "obrigatório");
+  for (const m of asked) {
+    const denied = unitDenied(m.unitId);
+    if (denied) return denied;
+  }
   const current = mockEnrollments[found.id];
   const active = current?.modalities.filter((m) => m.status === "ACTIVE") ?? [];
   const kinds = new Set(active.map((m) => m.modalityId));
@@ -2044,7 +2129,6 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
   if (active.length + asked.length > 10) return rule("modalities", "no máximo 10 modalidades ativas");
   const rows: MockEnrollmentModality[] = [];
   for (const m of asked) {
-    if (activeRole() !== "COORDINATOR" && m.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
     const unit = units.find((u) => u.id === m.unitId);
     const klass = mockClasses.find((c) => c.id === m.primaryClassId);
     const plan = mockPlans.find((p) => p.id === m.planId);
@@ -2304,6 +2388,11 @@ const REQUEST_KINDS = ["CLASS_CHANGE", "NEW_MODALITY", "PLAN_CHANGE", "CLOSURE"]
 const REQUEST_STATUSES = ["OPEN", "APPROVED", "REFUSED", "EXPIRED", "CLOSED"];
 const openClosure = (rowId: string) => mockPortalRequests.find((r) => r.kind === "CLOSURE" && r.status === "OPEN" && r.modalityRowId === rowId);
 const closureOpenAt = (rowId: string) => openClosure(rowId)?.createdAt ?? null;
+// RN-MAT-16 (#1181): turma ou plano fora da faixa etária do aluno (idade de hoje); sem faixa, cabe.
+const outOfAge = (student: StudentDetail, range: MockAgeRange | undefined) => !!range && !covers(range, ageOf(student.birthDate));
+const classOutOfAge = (student: StudentDetail, c: MockClass) => outOfAge(student, ageRanges.find((r) => r.name === c.ageRange));
+const planOutOfAge = (student: StudentDetail, p: MockPlan) => outOfAge(student, ageRanges.find((r) => r.id === p.ageRangeId));
+const availability = (out: boolean) => ({ available: !out, unavailableReason: out ? "AGE" : null });
 const afterClosure = (rowId: string, dueOn: string) => {
   const at = closureOpenAt(rowId);
   return at !== null && dueOn > at.slice(0, 10);
@@ -2547,7 +2636,7 @@ const portalHome = (studentId: string | null) => {
 // Sem `modality`, o aviso alcança o aluno por qualquer modalidade dele. O sino (`/portal/shell`), o Início e a lista saem do mesmo estado.
 const portalNotices = [
   { id: "00000000-0000-0000-0000-0000000007e1", title: "Mudança de horário no sábado", body: "A aula de sábado será às 10h.\nTexto fictício <b>sem HTML</b>.", type: "SCHEDULE_CHANGE", daysAgo: 1, pinned: true, kind: "UNIT", names: ["Unidade Centro"], modality: null as string | null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: "Unidade Centro" as string | null },
-  { id: "00000000-0000-0000-0000-0000000007e2", title: "Exame de faixa em dezembro", body: "O exame de faixa de Jiu-Jitsu será em dezembro (texto fictício).", type: "GENERAL", daysAgo: 2, pinned: false, kind: "MODALITY", names: ["Jiu-Jitsu"], modality: "Jiu-Jitsu", reach: [STUDENT_ADULT, STUDENT_MINOR], unit: null },
+  { id: "00000000-0000-0000-0000-0000000007e2", title: "Exame de faixa em dezembro", body: "O exame de faixa de **Jiu-Jitsu** será em dezembro (texto fictício).", type: "GENERAL", daysAgo: 2, pinned: false, kind: "MODALITY", names: ["Jiu-Jitsu"], modality: "Jiu-Jitsu", reach: [STUDENT_ADULT, STUDENT_MINOR], unit: null },
   { id: "00000000-0000-0000-0000-0000000007e3", title: "Recesso de fim de ano", body: "A academia fecha de 24 a 31 de dezembro (texto fictício).", type: "GENERAL", daysAgo: 3, pinned: false, kind: "ORGANIZATION", names: [] as string[], modality: null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: null },
   { id: "00000000-0000-0000-0000-0000000007e4", title: "Judô Infantil sem aula na quarta", body: "Sem aula na quarta (texto fictício).", type: "CANCELED_CLASS", daysAgo: 4, pinned: false, kind: "CLASS", names: ["Judô Infantil"], modality: "Judô", reach: [CHILD_TWO], unit: "Unidade Centro" },
 ];
@@ -2563,7 +2652,7 @@ const noticesFor = (studentId: string, modality: string | null = null) =>
 const noticeItem = (n: (typeof portalNotices)[number], studentId: string) => ({
   id: n.id, title: n.title, type: n.type, sentAt: `${dayShift(-n.daysAgo)}T12:00:00Z`, pinned: n.pinned, unread: noticeUnread(studentId, n.id),
   destination: { kind: n.kind, names: n.names }, author: NOTICE_AUTHOR,
-  pinnedUntil: n.pinned ? dayShift(10) : null, summary: n.body.replace(/\s+/g, " ").trim().slice(0, 100), modality: n.modality, unit: n.unit,
+  pinnedUntil: n.pinned ? dayShift(10) : null, summary: plainAnnouncement(n.body).replace(/\s+/g, " ").trim().slice(0, 100), modality: n.modality, unit: n.unit,
 });
 const unreadIds = (studentId: string) => noticesFor(studentId).filter((n) => noticeUnread(studentId, n.id)).map((n) => n.id);
 const bellCount = () => new Set(homeCards().flatMap((c) => unreadIds(c.id))).size;
@@ -2604,7 +2693,7 @@ const portalOpenNotice = (id: string, studentId: string | null) => {
   const found = noticesFor(selected).find((n) => n.id === id);
   if (!cards.some((c) => c.id === selected) || !found || current.account.email === REDUCED_ACCOUNT) return error(404, "NOT_FOUND", "Não encontrado.");
   noticeRead.add(`${selected}:${id}`);
-  return HttpResponse.json({ ...noticeItem(found, selected), body: found.body, authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
+  return HttpResponse.json({ ...noticeItem(found, selected), body: plainAnnouncement(found.body), authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
 };
 const portalReadAll = () => {
   if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ dismissed: 0 });
@@ -2624,8 +2713,18 @@ const financeRaw = (studentId: string) =>
     ...(studentId === CHILD_TWO ? [{ id: THIRD_CHARGE, studentId, description: "Kimono", referenceMonth: null, dueOn: dayShift(20), amountCents: 3000, status: "OPEN", unitId: CENTRO, modality: null as { id: string; name: string } | null }] : []),
   ].filter((c) => !financePaid.has(c.id)).map((c) => (financeReview.has(c.id) ? { ...c, status: "IN_REVIEW" } : c));
 // RN-PAG-07: boleto gerado na página simulada, por cobrança.
-const mockBoletos = new Map<string, { dueOn: string; url: string }>();
-const financeOpen = () => homeCards().flatMap((card) => financeRaw(card.id).map((c) => ({ ...c, studentName: card.name, boleto: mockBoletos.get(c.id) ?? null })));
+type BilledCharge = { id: string; amountCents: number };
+const mockBoletos = new Map<string, { dueOn: string; url: string; charges: BilledCharge[] }>();
+// RN-PAG-19: cobranças com pagamento aprovado que não deu baixa.
+const mockUnderReview = new Set<string>();
+// RN-PAG-07: a cobrança mudou de valor ou deixou de estar em aberto (em conferência de comprovante ainda pode voltar), então o link e o boleto dela não valem mais.
+const chargeChanged = (c: BilledCharge) => !homeCards().some((card) => financeRaw(card.id).some((x) => x.id === c.id && x.amountCents === c.amountCents));
+const boletoView = (b?: { dueOn: string; url: string; charges: BilledCharge[] }) => {
+  if (!b) return null;
+  const outdated = b.charges.some(chargeChanged);
+  return { dueOn: b.dueOn, url: outdated ? null : b.url, outdated };
+};
+const financeOpen = () => homeCards().flatMap((card) => financeRaw(card.id).map((c) => ({ ...c, studentName: card.name, boleto: boletoView(mockBoletos.get(c.id)), paymentUnderReview: mockUnderReview.has(c.id) })));
 const financeHistory = (studentId: string, year: number) => {
   if (studentId === STUDENT_MINOR) return [];
   const cy = new Date().getFullYear();
@@ -2658,7 +2757,7 @@ const portalFinance = (url: URL) => {
       const benefitCents = c.id === SECOND_CHARGE ? 1000 : 0;
       return {
         id: c.id, studentId: c.studentId, studentName: c.studentName, type: c.referenceMonth ? "MONTHLY" : "ONE_OFF", description: c.description, referenceLabel: c.description || "Cobrança", referenceMonth: c.referenceMonth, dueOn: c.dueOn,
-        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId), boleto: c.boleto,
+        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId), boleto: c.boleto, paymentUnderReview: c.paymentUnderReview,
       };
     });
   return HttpResponse.json({
@@ -2697,12 +2796,19 @@ const portalMethods = (unitId: string) => {
   return s.paymentAccount === "CONNECTED" && on.length > 0 ? [...on, "MP_BALANCE" as const] : [];
 };
 // Tentativas criadas pelo portal, pela chave de idempotência.
-// RF-PAG-06 (issue 102): `paidAt`, `timezone` e `receipts` só na aprovada; nulos e lista vazia nas demais.
+// RF-PAG-06 (issue 102): `paidAt`, `timezone` e `receipts` só com baixa; nulos e lista vazia nas demais.
 type PortalAttempt = {
-  id: string; status: "CREATED" | "APPROVED"; result: "PAID" | "WAITING" | "NOT_COMPLETED"; method: string | null; amountCents: number; checkoutUrl: string; expiresAt: string;
-  boleto: { dueOn: string; url: string } | null; paidAt: string | null; timezone: string | null; receipts: { chargeId: string; reference: string; number: number; code: string; suffix: string }[];
+  id: string; status: "CREATED" | "APPROVED" | "REFUNDED" | "DISPUTED" | "CHARGED_BACK"; result: "PAID" | "WAITING" | "NOT_COMPLETED" | "UNDER_REVIEW" | "REFUNDED"; method: string | null; amountCents: number; checkoutUrl: string | null; expiresAt: string;
+  boleto: { dueOn: string; url: string | null; outdated: boolean } | null; paidAt: string | null; timezone: string | null; receipts: { chargeId: string; reference: string; number: number; code: string; suffix: string }[];
 };
 const portalAttempts = new Map<string, PortalAttempt>();
+const attemptCharges = new Map<string, BilledCharge[]>();
+// Issue 1187: link em aberto de cobrança que mudou não é reaberto, e o boleto dele não é oferecido.
+const attemptView = (a: PortalAttempt): PortalAttempt => {
+  const charges = attemptCharges.get(a.id) ?? [];
+  if (a.status !== "CREATED" || !charges.some(chargeChanged)) return a;
+  return { ...a, checkoutUrl: null, boleto: a.boleto && { ...a.boleto, url: null, outdated: true } };
+};
 // RN-PAG-06: o link vale 15 minutos.
 const LINK_VALIDITY_MS = 15 * 60_000;
 // RN-INA-05 (issue 111): o pagamento aprovado dá a baixa; sem outra cobrança vencida (avulsas não contam), a modalidade bloqueada por atraso volta a Ativa.
@@ -2713,6 +2819,16 @@ const settleMock = (ids: string[]) => {
     if (mockCharges.some((x) => x.studentId === c.studentId && overdueCharge(x))) continue;
     for (const m of mockEnrollments[c.studentId]?.modalities ?? []) if (m.status === "BLOCKED_OVERDUE") m.status = "ACTIVE";
   }
+};
+// RN-PAG-14, RN-PAG-16: o dinheiro voltou. Na devolução a cobrança fica estornada, com a linha do provedor no painel da gestão; na contestação perdida, volta a ficar em aberto.
+const giveBackMock = (r: { chargeId: string; number: number; code: string }, refunded: boolean) => {
+  const c = mockCharges.find((x) => x.id === r.chargeId);
+  if (!refunded) financePaid.delete(r.chargeId);
+  if (!c) return;
+  c.status = refunded ? "REFUNDED" : "OPEN";
+  if (!refunded) return;
+  const now = new Date().toISOString();
+  mockReceipts.push({ code: r.code, unitId: c.unitId, number: r.number, chargeId: c.id, amountCents: c.amountCents, paidAt: now, studentName: mockStudents.find((s) => s.id === c.studentId)?.name ?? "", method: "PIX_MP", refunds: [{ key: r.code, kind: "TOTAL", amountCents: c.amountCents, reason: null, reasonText: null, refundedAt: now, by: null, origin: "PROVIDER" }] });
 };
 // Gancho do e2e (issue 111): faz o papel da tarefa diária sobre as mensalidades em atraso; o prazo é provado no servidor.
 export const blockMockOverdue = () => {
@@ -2727,7 +2843,7 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown }) => {
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
   if (typeof b.id !== "string" || !/^[0-9a-f-]{36}$/i.test(b.id)) return studentBad("id", "obrigatório");
   const known = portalAttempts.get(b.id);
-  if (known) return HttpResponse.json(known, { status: 201 });
+  if (known) return HttpResponse.json(attemptView(known), { status: 201 });
   const charges = financeBatch(Array.isArray(b.chargeIds) ? b.chargeIds.map(String) : [], "chargeIds", false);
   if (charges instanceof Response) return charges;
   const unitId = charges[0].unitId;
@@ -2748,23 +2864,42 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown }) => {
     receipts: [],
   };
   portalAttempts.set(b.id, attempt);
+  attemptCharges.set(b.id, charges.map((c) => ({ id: c.id, amountCents: c.amountCents })));
+  let settledBy: string | undefined;
   openSimulatedCheckout({ amountCents: attempt.amountCents, methods, returnUrl: `/portal/financeiro?pagamento=${attempt.id}&resultado=` }, (payment) => {
-    if (payment.status === "APPROVED") {
-      settleMock(charges.map((c) => c.id));
-      for (const c of charges) {
+    if (payment.id === settledBy) {
+      // O pagamento que já deu baixa: contestação ganha, contestação aberta ou dinheiro devolvido (RN-PAG-14, RN-PAG-16). O parcial não muda a volta no mock.
+      if (payment.status === "APPROVED" || payment.status === "DISPUTED") attempt.status = payment.status;
+      if (payment.status !== "REFUNDED" && payment.status !== "CHARGED_BACK") return;
+      const paid = attempt.receipts;
+      Object.assign(attempt, { status: payment.status, result: attempt.result === "UNDER_REVIEW" ? "UNDER_REVIEW" : "REFUNDED", paidAt: null, timezone: null, receipts: [] });
+      for (const r of paid) giveBackMock(r, payment.status === "REFUNDED");
+    } else if (payment.status === "APPROVED") {
+      // RN-PAG-19: só dá baixa na cobrança ainda aberta e com o mesmo valor; o resto fica com a academia para conferir.
+      const open = financeOpen();
+      const settled = charges.filter((c) => open.some((x) => x.id === c.id && x.status === "OPEN" && x.amountCents === c.amountCents));
+      for (const c of charges) if (!settled.includes(c) && !financePaid.has(c.id)) mockUnderReview.add(c.id);
+      settleMock(settled.map((c) => c.id));
+      if (payment.boletoDueOn) for (const c of charges) mockBoletos.delete(c.id);
+      for (const c of settled) {
         financePaid.add(c.id);
         mockBoletos.delete(c.id);
       }
+      if (settled.length === 0) {
+        Object.assign(attempt, { status: "APPROVED", result: "UNDER_REVIEW", method: attempt.method ?? payment.method, boleto: null });
+        return;
+      }
+      settledBy = payment.id;
       // Recibo simulado de cada cobrança, na ordem da seleção; o código RC-MOCK- abre o PDF do portal.
       Object.assign(attempt, {
-        status: "APPROVED", result: "PAID", method: payment.method, boleto: null, paidAt: new Date().toISOString(), timezone: unitDetail(unitId).timezone,
-        receipts: charges.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${attempt.id}-${i + 1}`, suffix: "" })),
+        status: "APPROVED", result: settled.length < charges.length ? "UNDER_REVIEW" : "PAID", method: payment.method, boleto: null, paidAt: new Date().toISOString(), timezone: unitDetail(unitId).timezone,
+        receipts: settled.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${attempt.id}-${i + 1}`, suffix: "" })),
       });
     } else if (payment.status === "REFUSED") attempt.result = "NOT_COMPLETED";
     else if (payment.status === "PENDING" && payment.boletoDueOn) {
       const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" };
-      Object.assign(attempt, { result: "WAITING", boleto });
-      for (const c of charges) mockBoletos.set(c.id, boleto);
+      Object.assign(attempt, { result: "WAITING", boleto: { ...boleto, outdated: false } });
+      for (const c of charges) mockBoletos.set(c.id, { ...boleto, charges });
     }
   });
   return HttpResponse.json(attempt, { status: 201 });
@@ -2776,7 +2911,7 @@ const portalAttempt = (id: string) => {
   if (denied) return denied;
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
   const known = portalAttempts.get(id);
-  return known ? HttpResponse.json(known) : error(404, "NOT_FOUND", "Não encontrado.");
+  return known ? HttpResponse.json(attemptView(known)) : error(404, "NOT_FOUND", "Não encontrado.");
 };
 // RN-COB-21 (issue 98): situação da cobrança do link do e-mail; o histórico fixo vale como paga, com o recibo dele.
 const portalChargeLink = (id: string) => {
@@ -2954,6 +3089,11 @@ const rowBelt = (studentId: string, modalityId: string) => {
   const level = now && levels.find((l) => l.id === now.levelId);
   return now && level ? { id: level.id, name: level.name, color: level.color, secondaryColor: level.secondaryColor, degree: now.degree } : null;
 };
+// RF-ALU-01: a busca da lista, como no servidor: nome e e-mail por trecho; CPF (pelo início) e telefone só com termo de 3 dígitos ou mais e pontuação.
+const studentMatches = (s: StudentDetail, q: string) => {
+  const digits = /^[\d\s().+/-]+$/.test(q) ? q.replace(/\D/g, "").replace(/^55(?=\d{10,})/, "") : "";
+  return teacherKey(s.name).includes(q) || (s.email ?? "").toLowerCase().includes(q) || (digits.length >= 3 && ((s.cpf ?? "").startsWith(digits) || (s.phone ?? "").includes(digits)));
+};
 const studentRowOf = (s: StudentDetail): StudentRow => {
   const age = ageOf(s.birthDate);
   const own = [...ageRanges].filter((r) => covers(r, age)).sort((a, b) => b.minAge - a.minAge)[0];
@@ -2977,23 +3117,64 @@ const studentReason = (context: ReasonContext, body: { reason?: unknown; reasonT
   const bad = reasonCheck(context, body.reason, body.reasonText);
   return bad ? studentBad(bad.field, bad.message) : null;
 };
-// Valida o responsável e o devolve como linha; CPF e e-mail de outro responsável dão 409 GUARDIAN_CONFLICT.
-const guardianRow = (g: Partial<StudentGuardianInput> | undefined, financial: boolean): StudentGuardianRow | Response => {
+// A conta (pelo e-mail) é de um aluno com outro CPF: seria juntar duas pessoas (RN-RSP-08).
+const ofAnotherStudent = (email: string, cpf: string) =>
+  mockStudents.some((s) => studentPortalAccess[s.id] && s.email?.toLowerCase() === email.toLowerCase() && !!s.cpf && s.cpf !== cpf);
+const guardianBad = (g: Partial<StudentGuardianInput> | undefined) => {
   const name = g?.name?.trim() ?? "";
   if (name.length < 2 || name.length > 80) return studentBad("guardians.name", "de 2 a 80 caracteres");
   if (!isValidCpf(g?.cpf ?? "")) return studentBad("guardians.cpf", "CPF inválido");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g?.email?.trim() ?? "")) return studentBad("guardians.email", "e-mail inválido");
   if (!/^\d{10,11}$/.test(onlyDigits(g?.phone ?? ""))) return studentBad("guardians.phone", "celular com DDD");
+  return null;
+};
+// Valida o responsável e o devolve como linha; CPF ou e-mail de outra pessoa dão 409 GUARDIAN_CONFLICT.
+const guardianRow = (g: Partial<StudentGuardianInput> | undefined, financial: boolean): StudentGuardianRow | Response => {
+  const bad = guardianBad(g);
+  if (bad) return bad;
+  const name = g!.name!.trim();
   const email = g!.email!.trim();
   const known = mockStudents.flatMap((s) => s.guardians).find((x) => x.email.toLowerCase() === email.toLowerCase());
   const cpf = onlyDigits(g!.cpf!);
   const cpfOwner = Object.entries(guardianCpfs).find(([, c]) => c === cpf)?.[0];
-  if ((known && guardianCpfs[known.guardianId] !== cpf) || (cpfOwner && cpfOwner !== known?.guardianId)) {
-    return error(409, "GUARDIAN_CONFLICT", "Este e-mail ou CPF já pertence a outro responsável.");
+  // RN-RSP-08: o cadastro sem nenhum aluno volta com o mesmo CPF e outro e-mail.
+  const reused = !known && cpfOwner && !mockStudents.some((s) => s.guardians.some((x) => x.guardianId === cpfOwner)) ? cpfOwner : undefined;
+  if ((known && guardianCpfs[known.guardianId] !== cpf) || (cpfOwner && !reused && cpfOwner !== known?.guardianId) || (!known && ofAnotherStudent(email, cpf))) {
+    return error(409, "GUARDIAN_CONFLICT", "Este e-mail ou CPF já é de outra pessoa da academia.");
   }
-  const guardianId = known?.guardianId ?? crypto.randomUUID();
+  const guardianId = known?.guardianId ?? reused ?? crypto.randomUUID();
   guardianCpfs[guardianId] = cpf;
   return { guardianId, name: known?.name ?? name, email: known?.email ?? email, phone: known?.phone ?? onlyDigits(g!.phone!), financial, access: known?.access ?? "PENDING", emailProblem: false };
+};
+// RN-RSP-08 (issue 1178): o responsável na ficha, com o que quem chama pode mudar. O Administrador precisa alcançar todos os alunos dele.
+const guardianOf = (params: { id?: unknown; guardianId?: unknown }) => {
+  const student = studentFor(params.id as string);
+  if (student instanceof Response) return student;
+  const row = student.guardians.find((g) => g.guardianId === params.guardianId);
+  if (!row) return error(404, "NOT_FOUND", "Não encontrado.");
+  const students = mockStudents.filter((s) => s.guardians.some((g) => g.guardianId === row.guardianId));
+  const own = mockStudents.find((s) => studentPortalAccess[s.id] && s.email?.toLowerCase() === row.email.toLowerCase());
+  const canChangeIdentity = students.every(studentInReach);
+  const data: StudentGuardianData = {
+    name: row.name, cpf: guardianCpfs[row.guardianId] ?? "", email: row.email, phone: row.phone, access: row.access, otherStudents: students.length - 1, canChangeIdentity,
+    canChangeEmail: canChangeIdentity && (row.access === "PENDING" || row.access === "ENDED") && !(own && studentPortalAccess[own.id] === "ACTIVE"),
+    canRemoveAccess: canChangeIdentity && row.access === "ACTIVE" && !own,
+  };
+  // O cadastro é um só: a mudança aparece em todos os alunos dele.
+  const save = (change: Partial<StudentGuardianRow>, action: string) => {
+    for (const s of students) {
+      s.guardians = sortedGuardians(s.guardians.map((g) => (g.guardianId === row.guardianId ? { ...g, ...change } : g)));
+      logStudent(s.id, action, null);
+    }
+    return HttpResponse.json(student);
+  };
+  return { student, row, data, save };
+};
+const tooManyInvites = (email: string) => {
+  const key = email.toLowerCase();
+  if ((portalInvites[key] ?? 0) >= 4) return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
+  portalInvites[key] = (portalInvites[key] ?? 0) + 1;
+  return null;
 };
 const sortedGuardians = (list: StudentGuardianRow[]) => [...list].sort((a, b) => Number(b.financial) - Number(a.financial) || a.name.localeCompare(b.name));
 
@@ -3023,13 +3204,13 @@ const ANNOUNCEMENT_ESTIMATE = { CLASS: 8, MODALITY: 15, UNIT: 25, ORGANIZATION: 
 const ANNOUNCEMENT_LIMIT = 20;
 const ANNOUNCEMENT_TYPES = ["CANCELED_CLASS", "EXTRA_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL", "OTHER"];
 const initialAnnouncements = (): MockAnnouncement[] => [
-  { id: "00000000-0000-0000-0000-000000000a01", date: "2026-10-20T13:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "CANCELED_CLASS", title: "Aula de sexta cancelada", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 12, reads: 5 },
+  { id: "00000000-0000-0000-0000-000000000a01", date: "2026-10-20T13:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "CANCELED_CLASS", title: "Aula de sexta cancelada", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 12, reads: 5, body: "**Atenção:** não haverá aula na sexta.\n- O treino volta na segunda\n- Veja o [calendário](https://exemplo.test/calendario)" },
   { id: "00000000-0000-0000-0000-000000000a02", date: "2026-10-22T12:00:00Z", kind: "ORGANIZATION", classId: null, unitId: null, type: "GENERAL", title: "Recesso de fim de ano", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 40, reads: 18 },
   { id: "00000000-0000-0000-0000-000000000a03", date: "2099-01-01T12:00:00Z", kind: "UNIT", classId: null, unitId: ADMIN_UNIT, type: "SCHEDULE_CHANGE", title: "Novo horário a partir de novembro", author: "Ana", authorId: session.account.id, scheduled: true, recipients: 0, reads: 0, body: "O treino da noite passa para as 20h.", channels: ["PORTAL", "EMAIL"] },
   { id: "00000000-0000-0000-0000-000000000a04", date: "2099-02-01T12:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "TEACHER_CHANGE", title: "Professor substituto", author: "Vera", authorId: many.account.id, scheduled: true, recipients: 0, reads: 0 },
 ];
 let mockAnnouncements = initialAnnouncements();
-// 401 sem sessão; 403 no portal. Issue 904 (RN-COM-01): o Professor só lê a lista (`readOnly`), o que enviou antes e o das turmas dele (TEACHER_ANA); as demais rotas dão 403 a ele. O Administrador vê as da unidade dele.
+// 401 sem sessão; 403 no portal. Issue 904 (RN-COM-01): o Professor só lê a lista (`readOnly`), o que enviou antes e o das turmas dele (TEACHER_ANA), já enviado e com o texto (issue 1188); as demais rotas dão 403 a ele. O Administrador vê as da unidade dele.
 const announcementAccess = (readOnly = false) => {
   if (!loggedIn) return unauthenticated();
   return isPortal() || (!readOnly && activeRole() === "TEACHER") ? error(403, "FORBIDDEN", "Sem permissão.") : null;
@@ -3038,7 +3219,7 @@ const announcementInReach = (a: MockAnnouncement) => {
   const role = activeRole();
   if (role === "COORDINATOR") return true;
   if (role === "ADMINISTRATOR") return a.unitId === ADMIN_UNIT;
-  return a.authorId === current.account.id || mockClasses.some((c) => c.id === a.classId && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA)));
+  return !a.scheduled && (a.authorId === current.account.id || mockClasses.some((c) => c.id === a.classId && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA))));
 };
 // Issue 658 (D4): a modalidade do destino ou da turma do destino.
 const announcementModality = (a: MockAnnouncement) => a.modalityId ?? mockClasses.find((c) => c.id === a.classId)?.modalityId ?? null;
@@ -3135,13 +3316,13 @@ const announcementCheck = (body: AnnouncementBody) => {
   return { when, title, target };
 };
 // Notificações (RF-NOT-01, #84), em memória: uma lista do vínculo ativo. Professor recebe lista vazia; Aluno e Responsável, 403; só o Coordenador muda "receber tudo".
-type MockNotification = { id: string; unitId: string | null; type: string; createdAt: string; readAt: string | null; refType: string; refId: string; params: Record<string, unknown> };
+type MockNotification = { id: string; unitId: string | null; type: string; createdAt: string; readAt: string | null; refType: string; refId: string | null; params: Record<string, unknown> };
 const notificationAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const initialNotifications = (): MockNotification[] => [
   { id: "00000000-0000-0000-0000-000000000a01", unitId: ADMIN_UNIT, type: "PAYMENT_RECEIVED", createdAt: notificationAgo(1), readAt: null, refType: "charge", refId: "00000000-0000-0000-0000-000000000b01", params: { studentName: "Maria Souza", amountCents: 15000 } },
   { id: "00000000-0000-0000-0000-000000000a02", unitId: UNIT_NORTE, type: "PAYMENT_PROOF", createdAt: notificationAgo(2), readAt: null, refType: "payment_proof", refId: "00000000-0000-0000-0000-000000000b02", params: { studentName: "João Lima", amountCents: 15000 } },
   { id: "00000000-0000-0000-0000-000000000a03", unitId: ADMIN_UNIT, type: "EMAIL_PROBLEM", createdAt: notificationAgo(3 * 1440), readAt: new Date().toISOString(), refType: "student", refId: "00000000-0000-0000-0000-000000000b03", params: {} },
-  { id: "00000000-0000-0000-0000-000000000a04", unitId: null, type: "INVITE_PENDING", createdAt: notificationAgo(4 * 1440), readAt: null, refType: "invite", refId: "00000000-0000-0000-0000-000000000b04", params: { personName: "Paula Reis" } },
+  { id: "00000000-0000-0000-0000-000000000a04", unitId: null, type: "INVITE_PENDING", createdAt: notificationAgo(4 * 1440), readAt: null, refType: "invite", refId: "00000000-0000-0000-0000-000000000b04", params: { personName: "Carla", role: "ADMINISTRATOR", recordId: "00000000-0000-0000-0000-000000000042" } },
   { id: "00000000-0000-0000-0000-000000000a05", unitId: UNIT_NORTE, type: "STUDENT_MAJORITY", createdAt: notificationAgo(9 * 1440), readAt: null, refType: "student", refId: "00000000-0000-0000-0000-000000000b06", params: { studentName: "Ana Prado" } },
 ];
 let mockNotifications = initialNotifications();
@@ -3293,11 +3474,9 @@ export const routes: Route[] = [
       if (password === "limite") return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
       if (password === "errada") return error(401, "INVALID_CREDENTIALS", "E-mail ou senha incorretos.");
       const account = accounts[email ?? ""];
-      if (account?.twoFactor.enabled) {
-        ticketAccount = account.account.email;
-        return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8 });
-      }
+      if (account?.twoFactor.enabled) return secondStep(account.account.email);
       loggedIn = true;
+      newOnboardingSession();
       current = account ?? (email === many.account.email ? { ...many } : session);
       if (email !== many.account.email) rememberLogin(email);
       return HttpResponse.json(sessionView(current));
@@ -3559,6 +3738,7 @@ export const routes: Route[] = [
       if (invite.existingAccount) {
         if (password === "limite") return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
         if (password === "errada") return error(401, "INVALID_CREDENTIALS", "E-mail ou senha incorretos.");
+        if (accounts[invite.email]?.twoFactor.enabled) return secondStep(invite.email);
       } else {
         if (password === "Password1") return error(400, "PASSWORD_LEAKED", "Senha conhecida demais.");
         if (!password || !isStrongPassword(password)) return error(400, "PASSWORD_WEAK", "Senha fraca.");
@@ -3577,16 +3757,20 @@ export const routes: Route[] = [
       return HttpResponse.json({ message: "Se esse e-mail tiver uma conta, você vai receber um link em instantes." });
     },
   },
-  // Links de recuperação: "valido" aceita senha forte; "fraca" e "vazada" sempre dão 400; outro código (ex.: "vencido") é 410.
+  // Links de recuperação: "valido" aceita senha forte; "duas-etapas" também, e pede o código; "fraca" e "vazada" sempre dão 400; outro código (ex.: "vencido") é 410.
   {
     method: "post",
     path: "/auth/password-reset/{code}",
     resolver: async ({ params, request }) => {
       const code = String(params.code);
-      if (!["valido", "fraca", "vazada"].includes(code)) return error(410, "RESET_LINK_INVALID", "Link inválido.");
+      if (!["valido", "duas-etapas", "fraca", "vazada"].includes(code)) return error(410, "RESET_LINK_INVALID", "Link inválido.");
       const { password } = (await request.json()) as { password?: string };
       if (code === "vazada" || password === "Password1") return error(400, "PASSWORD_LEAKED", "Senha conhecida demais.");
       if (code === "fraca" || !password || !isStrongPassword(password)) return error(400, "PASSWORD_WEAK", "Senha fraca.");
+      if (code === "duas-etapas") {
+        loggedIn = false; // a senha nova encerra todas as sessões; a próxima só depois do código
+        return secondStep("duas@exemplo.com");
+      }
       loggedIn = true;
       current = session;
       return HttpResponse.json(sessionView(session));
@@ -3721,6 +3905,18 @@ export const routes: Route[] = [
       return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
     },
   })),
+  // RF-PNL-14: recuperar o acesso de uma conta (só o Dono; as regras estão em platformAccounts.ts).
+  ...(["/platform/accounts/lookup", "/platform/accounts/{id}/two-factor/reset"] as const).map((path) => ({
+    method: "post" as const,
+    path,
+    resolver: async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = (current as { platform?: { role: string } | null }).platform?.role;
+      const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+      const r = platformAccounts(role, params.id ? String(params.id) : null, body, request.headers.get("X-Reauth-Token"));
+      return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
+    },
+  })),
   // RF-PNL-07: modelos no painel, leitura pública e novo aceite do Coordenador (as regras estão em platformDocuments.ts).
   ...(
     [
@@ -3793,12 +3989,12 @@ export const routes: Route[] = [
   {
     method: "get",
     path: "/notices/active",
-    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformActiveNotices()) : error(loggedIn ? 403 : 401, loggedIn ? "FORBIDDEN" : "UNAUTHENTICATED", "Sem permissão.")),
+    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformActiveNotices()) : loggedIn ? error(403, "FORBIDDEN", "Sem permissão.") : unauthenticated()),
   },
   {
     method: "get",
     path: "/release-notes",
-    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformPublishedNotes()) : error(loggedIn ? 403 : 401, loggedIn ? "FORBIDDEN" : "UNAUTHENTICATED", "Sem permissão.")),
+    resolver: () => (loggedIn && ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? HttpResponse.json(platformPublishedNotes()) : loggedIn ? error(403, "FORBIDDEN", "Sem permissão.") : unauthenticated()),
   },
   // Perfil da própria conta (RF-ACE-04): só com vínculo de gestão ativo.
   {
@@ -4010,8 +4206,12 @@ export const routes: Route[] = [
       }
       if (active) {
         activeModalities.add(found.id);
+        turnedOff.delete(found.id);
         if (!graduations.has(found.id)) graduations.set(found.id, { enabled: false, requireOriginProof: false, levels: found.name === "Jiu-Jitsu" ? jiuJitsuDefault() : [] });
-      } else activeModalities.delete(found.id);
+      } else {
+        activeModalities.delete(found.id);
+        turnedOff.add(found.id);
+      }
       return HttpResponse.json(modalityView(found, true));
     },
   },
@@ -4092,7 +4292,7 @@ export const routes: Route[] = [
       const seen = new Set<string>();
       for (const [i, l] of body.levels.entries()) {
         const name = l.name?.trim() ?? "";
-        if (name.length < 1 || name.length > 40) return bad(`levels[${i}].name`, "de 1 a 40 caracteres");
+        if (name.length < 2 || name.length > 40) return bad(`levels[${i}].name`, "de 2 a 40 caracteres");
         if (seen.has(key(name))) return bad(`levels[${i}].name`, "nome repetido");
         seen.add(key(name));
         if (!/^#[0-9A-Fa-f]{6}$/.test(l.color ?? "")) return bad(`levels[${i}].color`, "use o formato #RRGGBB");
@@ -4412,7 +4612,7 @@ export const routes: Route[] = [
           Object.assign(state, { status: "APPROVED", result: "PAID", method: payment.method, paidAt, boleto: null });
         } else if (payment.status === "REFUSED") state.result = "NOT_COMPLETED";
         else if (payment.status === "PENDING" && payment.boletoDueOn) {
-          const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" };
+          const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo", outdated: false };
           Object.assign(invoice, { boleto });
           Object.assign(state, { result: "WAITING", boleto });
         }
@@ -4476,7 +4676,7 @@ export const routes: Route[] = [
         "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1710000, overdueCents: 287500, overdueCount: 17, dueTodayCount: 4, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1 },
         "00000000-0000-0000-0000-000000000022": { activeStudents: 64, receivedCents: 912000, receivedPreviousCents: 930000, overdueCents: 98000, overdueCount: 6, dueTodayCount: 1, pendingProofs: 0, blockingSoonCount: 0, openRequests: 1, termPendingCount: 0, incompleteCount: 2, emailProblemCount: 0 },
       };
-      const rows = chosen.map((u) => ({ id: u.id, name: u.name, ...(fixed[u.id] ?? zero) }));
+      const rows = chosen.map((u) => ({ id: u.id, name: u.name, ...(fixed[u.id] ?? zero), classesWithoutHeadCount: classesWithoutHeadCount(u.id) }));
       const sum = (k: keyof typeof zero) => rows.reduce((total, r) => total + r[k], 0);
       return HttpResponse.json({
         activeStudents: sum("activeStudents"),
@@ -4493,6 +4693,21 @@ export const routes: Route[] = [
         units: rows,
         deletionRequests: [{ id: "00000000-0000-0000-0000-0000000000d1", requestedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(), dueAt: new Date(Date.now() + 10 * 86_400_000).toISOString(), students: [{ id: "00000000-0000-0000-0000-0000000000e1", name: "Bruno Lima" }] }],
       });
+    },
+  },
+  {
+    // RF-CAD-05: Primeiros passos; só Coordenador e Administrador.
+    method: "get",
+    path: "/home/getting-started",
+    resolver: ({ request }) => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
+      const unitId = new URL(request.url).searchParams.get("unitId");
+      const reach = units.filter((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
+      const chosen = unitId ? reach.filter((u) => u.id === unitId) : reach;
+      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
+      return HttpResponse.json({ steps: chosen.length ? gettingStartedSteps(role, chosen[0].id) : [] });
     },
   },
   {
@@ -4527,7 +4742,7 @@ export const routes: Route[] = [
         termPendingCount: n(pendings.termPendingCount),
         incompleteCount: n(pendings.incompleteCount),
         emailProblemCount: n(pendings.emailProblemCount),
-        units: chosen.map(({ id, name }) => ({ id, name, ...pendings })),
+        units: chosen.map(({ id, name }) => ({ id, name, ...pendings, classesWithoutHeadCount: classesWithoutHeadCount(id) })),
         lessonsToday: lessons
           .sort((a, b) => a.lesson.startsAt.localeCompare(b.lesson.startsAt))
           .map(({ lesson: l }) => ({
@@ -4813,6 +5028,7 @@ export const routes: Route[] = [
         .filter((c) => !ageRangeId || (c.ageRange && ageRangeId.includes(c.ageRange.id)))
         .filter((c) => !weekday || c.schedule.some((s) => weekday.includes(String(s.weekday))))
         .filter((c) => !unitId || unitId.includes(c.unit.id))
+        .filter((c) => p.get("withoutActiveHead") !== "true" || c.withoutActiveHead)
         .sort(listOrder(p, (c) => c.name, (c) => mockClasses.findIndex((x) => x.id === c.id)));
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, counts });
     },
@@ -4933,18 +5149,18 @@ export const routes: Route[] = [
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
       const p = new URL(request.url).searchParams;
-      const type = p.get("type");
+      const type = multi(p, "type");
       const status = p.get("status");
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
       const bad: { field: string; message: string }[] = [];
-      if (type !== null && !["PERCENT", "AMOUNT"].includes(type)) bad.push({ field: "type", message: "valor inválido" });
+      if (type?.some((v) => !["PERCENT", "AMOUNT"].includes(v))) bad.push({ field: "type", message: "valor inválido" });
       if (status !== null && !["ACTIVE", "EXPIRED", "ENDED", "CLOSED"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       const studentId = p.get("studentId");
       if (studentId !== null && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(studentId)) bad.push({ field: "studentId", message: "valor inválido" });
-      bad.push(...multiBad(p, ["modalityId", "unitId"]), ...periodBad(p));
+      bad.push(...multiBad(p, ["type", "modalityId", "unitId"]), ...periodBad(p));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
@@ -4952,7 +5168,7 @@ export const routes: Route[] = [
       const from = p.get("from"), to = p.get("to");
       // RF-BEN-01: as contagens das abas usam busca, tipo, modalidade e unidade, sem a situação.
       const scoped = visibleBenefits(role, studentId)
-        .filter((b) => teacherKey(b.student.name).includes(q) && (!type || b.type === type))
+        .filter((b) => teacherKey(b.student.name).includes(q) && (!type || type.includes(b.type)))
         .filter((b) => !modalityId || modalityId.includes(b.modality.id))
         .filter((b) => !unitId || unitId.includes(b.unit.id));
       const counts = { active: scoped.filter((b) => b.status === "ACTIVE").length, closed: scoped.filter((b) => b.status !== "ACTIVE").length };
@@ -5063,6 +5279,7 @@ export const routes: Route[] = [
       const modalityId = multi(p, "modalityId");
       const unitId = multi(p, "unitId");
       const found = mockPlans
+        .filter(planListed)
         .filter((x) => role === "COORDINATOR" || x.unitId === ADMIN_UNIT)
         .map(planRow)
         .filter((x) => teacherKey(x.name).includes(q) && (!status || x.status === status))
@@ -5083,6 +5300,7 @@ export const routes: Route[] = [
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
       const unitId = new URL(request.url).searchParams.get("unitId");
       const active = mockPlans
+        .filter(planListed)
         .filter((p) => role === "COORDINATOR" || p.unitId === ADMIN_UNIT)
         .filter((p) => !unitId || p.unitId === unitId);
       const values = active.filter((p) => p.status === "ACTIVE").map((p) => p.valueCents);
@@ -5284,6 +5502,10 @@ export const routes: Route[] = [
       if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       const made = classFromInput(body, found.unitId, found);
       if (made instanceof Response) return made;
+      // RN-TUR-01 (#1182): turma com aluno não troca de modalidade.
+      if (made.modalityId !== found.modalityId && (found.blocking || found.scenario?.activeStudents)) {
+        return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "modalityId", message: "a turma tem alunos; a modalidade não muda" }]);
+      }
       const changed = JSON.stringify(found.schedule) !== JSON.stringify(made.schedule);
       Object.assign(found, made, { lastChange: changedNow() });
       return HttpResponse.json({ ...classDetail(found), scheduleChanged: changed });
@@ -5334,16 +5556,16 @@ export const routes: Route[] = [
         for (const c of mockClasses.filter((k) => k.status === "ACTIVE" && k.unitId === unit.id)) {
           for (const [wd, startsAt, endsAt] of c.schedule.filter(([d]) => d === weekday)) {
             const lesson = applyEdit(mockLesson(c, unit, date, wd, startsAt, endsAt, today));
-            if ((teacherId && !teacherId.includes(lesson.teacher.id)) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
-            if (role === "TEACHER" && !teachesLesson(c, lesson.teacher.id)) continue;
+            if ((teacherId && !teacherId.includes(lesson.teacher?.id ?? "")) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
+            if (role === "TEACHER" && !teachesLesson(c, lesson.teacher?.id)) continue;
             lessons.push(lesson);
           }
         }
       }
       for (const a of mockAdhoc.filter((x) => x.unitId === unit.id && x.date >= from && x.date <= to)) {
         const lesson = applyEdit(adhocLesson(a, today));
-        if ((teacherId && !teacherId.includes(lesson.teacher.id)) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
-        if (role === "TEACHER" && !teachesLesson(null, lesson.teacher.id)) continue;
+        if ((teacherId && !teacherId.includes(lesson.teacher?.id ?? "")) || (modalityId && !modalityId.includes(lesson.modality.id))) continue;
+        if (role === "TEACHER" && !teachesLesson(null, lesson.teacher?.id)) continue;
         lessons.push(lesson);
       }
       const holiday = syntheticHoliday();
@@ -5458,7 +5680,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-AGE-03: cancela a aula; o portal é sempre canal (o mock não tem experimentais, então não pede a decisão).
+    // RF-AGE-03: cancela a aula; o e-mail aos alunos sai no servidor (o mock não tem experimentais, então não pede a decisão).
     method: "post",
     path: "/agenda/lessons/{id}/cancel",
     resolver: async ({ request, params }) => {
@@ -5466,11 +5688,10 @@ export const routes: Route[] = [
       if (found instanceof Response) return found;
       const { detail } = found;
       if (!detail.canCancel) return detail.status === "SCHEDULED" || detail.status === "IN_PROGRESS" ? error(403, "FORBIDDEN", "Sem permissão.") : error(409, "CONFLICT", "Não é possível cancelar a aula.");
-      const b = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; channels?: string[]; trialDecision?: string };
+      const b = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; trialDecision?: string };
       const badCancel = reasonCheck("CANCEL_LESSON", b.reason, b.reasonText);
       if (badCancel) return classBad(badCancel.field, badCancel.message);
       const text = reasonStored(b.reason, b.reasonText).reasonText;
-      if ((b.channels ?? []).some((c) => c !== "EMAIL")) return classBad("channels", "use EMAIL");
       lessonEdits.set(detail.id, { ...lessonEdits.get(detail.id), cancelCode: b.reason, cancelText: text });
       return HttpResponse.json((lessonView(detail.id) as { detail: object }).detail);
     },
@@ -5677,7 +5898,7 @@ export const routes: Route[] = [
       const body = (await request.json().catch(() => ({}))) as TeacherInput;
       const made = teacherFromInput(body, null);
       if (made instanceof Response) return made;
-      const refused = payBad(body.remuneration, made.units.map((u) => u.id), true);
+      const refused = payBad(body.remuneration, made.units.map((u) => u.id), true) ?? teacherTaken(made.contact, null);
       if (refused) return refused;
       const { contact, ...fields } = made;
       const created: MockTeacher = { id: crypto.randomUUID(), photoUrl: null, classCount: 0, status: "ACTIVE", access: "NONE", ...fields };
@@ -5699,6 +5920,19 @@ export const routes: Route[] = [
       if (made instanceof Response) return made;
       const refused = payBad(body.remuneration, made.units.map((u) => u.id), found.status === "ACTIVE");
       if (refused) return refused;
+      const old = teacherContacts[found.id];
+      const newEmail = (made.contact.email ?? "").toLowerCase() !== (old?.email ?? "").toLowerCase();
+      if ((newEmail || made.contact.cpf !== (old?.cpf ?? null)) && !teacherInReach(found)) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (found.status === "ACTIVE") {
+        // RN-TUR-05: sair da unidade em que é titular ou auxiliar de turma ativa é recusado, listando as turmas.
+        const inUnit = mockClasses
+          .filter((c) => c.status === "ACTIVE" && (c.head === found.id || c.assistants.includes(found.id)) && !made.units.some((u) => u.id === c.unitId))
+          .map((c) => `${c.name} · ${units.find((u) => u.id === c.unitId)?.name ?? ""}`)
+          .sort((a, b) => a.localeCompare(b));
+        if (inUnit.length > 0) return error(409, "TEACHER_UNIT_IN_USE", "Há turmas ativas na unidade.", inUnit.map((message) => ({ field: "class", message })));
+        const taken = teacherTaken(made.contact, found);
+        if (taken) return taken;
+      }
       // RN-PRO-09: tirar uma modalidade em que é titular ou auxiliar de turma ativa é recusado, listando as turmas.
       const kept = new Set(made.modalities.map((m) => m.id));
       const blocking = mockClasses
@@ -5707,9 +5941,19 @@ export const routes: Route[] = [
         .sort((a, b) => a.localeCompare(b));
       if (blocking.length > 0) return error(409, "TEACHER_MODALITY_IN_USE", "Há turmas ativas.", blocking.map((name) => ({ field: "class", message: name })));
       const { contact, ...fields } = made;
+      if (found.status === "ACTIVE") {
+        syncTeacherUnits(found, made.units);
+        // E-mail novo: o convite que ainda não foi aceito deixa de valer, com o de gestão.
+        if (newEmail && found.access !== "ACTIVE") {
+          const row = adminRowOf(found);
+          if (found.access === "PENDING" && row?.status === "PENDING") row.status = "ENDED";
+          found.access = "NONE";
+        }
+      }
       Object.assign(found, fields);
       savePay(found.id, body.remuneration, found.units.map((u) => u.id));
       teacherContacts[found.id] = contact;
+      if (!body.unitIds?.length) return new HttpResponse(null, { status: 204 });
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -5764,7 +6008,8 @@ export const routes: Route[] = [
       if (found.status === "INACTIVE" || found.access === "PENDING" || found.access === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       if ((asked.length ? asked : mine).length === 0) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha ao menos uma unidade" }]);
       found.access = "PENDING";
-      delete teacherRemoved[found.id];
+      const given = asked.length ? asked : mine;
+      teacherRemoved[found.id] = found.units.map((u) => u.id).filter((id) => !given.includes(id));
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -5854,10 +6099,18 @@ export const routes: Route[] = [
       const unitName = (c: MockClass) => units.find((u) => u.id === c.unitId)?.name ?? "";
       const candidates = (c: MockClass) =>
         mockTeachers.filter((t) => t.id !== found.id && t.status === "ACTIVE" && t.units.some((u) => u.id === c.unitId) && t.modalities.some((m) => m.id === c.modalityId)).map(({ id, name }) => ({ id, name }));
+      const ending = teacherEnding(found);
+      const shows = activeRole() === "COORDINATOR" && found.status === "ACTIVE";
+      const named = (ids: string[]) => (shows ? units.filter((u) => ids.includes(u.id)).map(({ id, name }) => ({ id, name })) : []);
       return HttpResponse.json({
         headClasses: mine.filter((c) => c.head === found.id).map((c) => ({ id: c.id, name: c.name, role: "HEAD", unitName: unitName(c), candidates: candidates(c) })),
         assistantClasses: mine.filter((c) => c.head !== found.id).map((c) => ({ id: c.id, name: c.name, role: "ASSISTANT", unitName: unitName(c) })),
-        canDeactivate: found.status === "ACTIVE" && teacherInReach(found),
+        canDeactivate: ending.blockedBy === null,
+        blockedBy: ending.blockedBy,
+        managementUnits: named(ending.admin?.unitIds ?? []),
+        managementName: shows && found.access === "NONE" ? (ending.admin?.name ?? null) : null,
+        unitsWithoutAdministrator: named(ending.without),
+        coordinator: ending.coordinator,
       });
     },
   },
@@ -5868,8 +6121,10 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = teacherFor(params.id as string);
       if (found instanceof HttpResponse) return found;
-      if (!teacherInReach(found)) return error(403, "FORBIDDEN", "Sem permissão.");
-      if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      const ending = teacherEnding(found);
+      if (ending.blockedBy === "OUT_OF_REACH" || ending.blockedBy === "MANAGEMENT") return error(403, "FORBIDDEN", "Sem permissão.");
+      if (ending.blockedBy === "LAST_ADMINISTRATOR") return lastAdministrator(ending.without);
+      if (ending.blockedBy === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       // Corpo validado antes de gravar: motivo de 3 a 200 e, por troca, turma ativa dele como titular e novo titular ativo da unidade que ensina a modalidade.
       const body = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; replacements?: { classId?: string; teacherId?: string }[] };
       const badDeactivation = reasonCheck("DEACTIVATE_TEACHER", body.reason, body.reasonText);
@@ -5886,6 +6141,10 @@ export const routes: Route[] = [
       found.status = "INACTIVE";
       delete teacherPays[found.id];
       if (found.access === "PENDING" || found.access === "ACTIVE") found.access = "ENDED";
+      if (ending.admin) ending.admin.status = "ENDED";
+      // Uma notificação por turma que ficou sem titular (RN-NOT-04).
+      const orphans = mockClasses.filter((c) => c.head === found.id && withoutActiveHead(c));
+      mockNotifications.unshift(...orphans.map((c) => ({ id: crypto.randomUUID(), unitId: c.unitId, type: "CLASS_WITHOUT_TEACHER", createdAt: new Date().toISOString(), readAt: null, refType: "training_class", refId: null, params: { classId: c.id, className: c.name, teacherName: found.name } })));
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -6101,18 +6360,18 @@ export const routes: Route[] = [
       const q = teacherKey((p.get("q") ?? "").trim());
       const inScope = mockStudents.filter((s) => (role === "COORDINATOR" || studentInUnit(s, ADMIN_UNIT)) && (!unitIds || unitIds.some((id) => studentInUnit(s, id))));
       const counts = { active: inScope.filter((s) => enrollmentStatus(s.id) === "ACTIVE").length, former: inScope.filter((s) => enrollmentStatus(s.id) === "FORMER").length, overdue: inScope.filter((s) => studentOverdue(s.id)).length, blocked: inScope.filter((s) => blockedStudent(s.id)).length };
-      // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário); o nível não existe até a graduação (D13).
+      // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário), e o nível é a faixa atual dela.
+      const levelId = p.get("levelId");
       const sameRow = (s: StudentDetail) =>
-        (mockEnrollments[s.id]?.modalities ?? []).some((m) => (classIds ? m.status === "ACTIVE" : openRow(m)) && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))));
+        (mockEnrollments[s.id]?.modalities ?? []).some((m) => (classIds ? m.status === "ACTIVE" : openRow(m)) && (!modalityIds || modalityIds.includes(m.modalityId)) && (!classIds || classIds.some((id) => m.primaryClassId === id || m.otherClassIds.includes(id))) && (!levelId || rowBelt(s.id, m.modalityId)?.id === levelId));
       const from = p.get("from"), to = p.get("to");
       const byName = sort === "name" || sort?.startsWith("name,");
       const dir = sort?.endsWith(",asc") || sort === "name" ? 1 : -1;
       const found = inScope
-        .filter((s) => teacherKey(s.name).includes(q))
+        .filter((s) => studentMatches(s, q))
         .filter((s) => !rangesPicked.length || rangesPicked.some((r) => covers(r!, ageOf(s.birthDate))))
         .filter((s) => !seal || sealsOf(s).includes(seal as StudentSeal))
-        .filter((s) => (!modalityIds && !classIds) || sameRow(s))
-        .filter(() => !p.get("levelId"))
+        .filter((s) => (!modalityIds && !classIds && !levelId) || sameRow(s))
         .filter((s) => !quick || (quick === "BLOCKED" ? blockedStudent(s.id) : enrollmentStatus(s.id) === quick))
         .filter((s) => !financial || studentOverdue(s.id))
         .filter((s) => (!from || studentRowOf(s).createdAt.slice(0, 10) >= from) && (!to || studentRowOf(s).createdAt.slice(0, 10) <= to))
@@ -6258,7 +6517,7 @@ export const routes: Route[] = [
         if (!isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
         found = mockStudents.find((s) => s.cpf === cpf);
       } else found = mockStudents.find((s) => s.email?.toLowerCase() === rawEmail!.toLowerCase());
-      return found ? HttpResponse.json({ id: found.id, name: found.name, photoUrl: found.photoUrl, enrollmentStatus: enrollmentStatus(found.id), draftStep: (found.cpf ? mockDrafts[found.cpf]?.step : undefined) ?? null }) : error(404, "NOT_FOUND", "Não encontrado.");
+      return found ? HttpResponse.json({ id: found.id, name: found.name, photoUrl: found.photoUrl, draftStep: (found.cpf ? mockDrafts[found.cpf]?.step : undefined) ?? null }) : error(404, "NOT_FOUND", "Não encontrado.");
     },
   },
   {
@@ -6266,7 +6525,7 @@ export const routes: Route[] = [
     method: "post",
     path: "/students/{id}/modalities",
     resolver: async ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       const body = ((await request.json().catch(() => ({}))) as { modalities?: ModalityBody[] }) ?? {};
       const asked = body.modalities;
@@ -6385,7 +6644,7 @@ export const routes: Route[] = [
     method: "post",
     path: "/students/{id}/enrollment/preview",
     resolver: async ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       const preview = mockPreview(found, ((await request.json().catch(() => ({}))) as ConclusionBody) ?? {});
       return preview instanceof Response ? preview : HttpResponse.json(preview);
@@ -6396,12 +6655,14 @@ export const routes: Route[] = [
     method: "get",
     path: "/students/{id}/enrollment/class-warnings",
     resolver: ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       const classId = new URL(request.url).searchParams.get("classId");
       if (!classId || !/^[0-9a-f-]{36}$/i.test(classId)) return error(400, "BAD_REQUEST", "classId inválido.");
-      const klass = classFor(classId);
-      if (klass instanceof Response) return klass;
+      const klass = mockClasses.find((c) => c.id === classId);
+      if (!klass) return error(404, "NOT_FOUND", "Não encontrado.");
+      const outside = unitDenied(klass.unitId);
+      if (outside) return outside;
       const row = classRow(klass);
       const studentAge = ageOf(found.birthDate);
       const inClass = (e: MockEnrollment | undefined) => (e?.modalities ?? []).some((m) => m.status === "ACTIVE" && (m.primaryClassId === classId || m.otherClassIds.includes(classId)));
@@ -6422,7 +6683,7 @@ export const routes: Route[] = [
     method: "post",
     path: "/students/{id}/enrollment/conclude",
     resolver: async ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       return concludeMock(found, ((await request.json().catch(() => ({}))) as ConclusionBody) ?? {}, found.id);
     },
@@ -6699,6 +6960,7 @@ export const routes: Route[] = [
       if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
       const originals = found as MockCharge[];
       if (new Set(originals.map((c) => c.studentId)).size > 1 || new Set(originals.map((c) => c.unitId)).size > 1) return studentBad("chargeIds", "do mesmo aluno e da mesma unidade");
+      if (new Set(originals.map((c) => c.modalityRowId)).size > 1) return studentBad("chargeIds", "da mesma modalidade, sem misturar mensalidade com avulsa ou taxa");
       if (originals.some((c) => c.status !== "OPEN")) return conflict();
       const sum = originals.reduce((t, c) => t + c.amountCents, 0);
       const total = b.amountCents ?? sum;
@@ -6722,6 +6984,23 @@ export const routes: Route[] = [
       mockCharges.push(...made);
       const today = isoDay(new Date());
       return HttpResponse.json(made.map((c) => chargeRowView(c, today)), { status: 201 });
+    },
+  },
+  {
+    // RF-AEX-01 (#155): página pública da aula experimental (as regras estão em trial.ts).
+    method: "get",
+    path: "/public/trial/{shortName}",
+    resolver: ({ params }) => {
+      const r = trialPage(String(params.shortName));
+      return HttpResponse.json(r.body!, { status: r.status });
+    },
+  },
+  {
+    method: "post",
+    path: "/public/trial/{shortName}/requests",
+    resolver: async ({ params, request }) => {
+      const r = trialRequest(String(params.shortName), ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>);
+      return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
     },
   },
   {
@@ -6954,7 +7233,7 @@ export const routes: Route[] = [
     method: "post",
     path: "/students/{id}/enrollment/origin-proof",
     resolver: async ({ request, params }) => {
-      const found = studentFor(params.id as string);
+      const found = enrollingStudent(params.id as string);
       if (found instanceof Response) return found;
       return storeProof(request, found.id);
     },
@@ -7060,7 +7339,7 @@ export const routes: Route[] = [
       // RN-MAT-18 (#86): com pedido de encerramento aberto, as cobranças com vencimento depois dele saem canceladas, sem escolha.
       for (const c of mockCharges) if (c.modalityRowId === found.row.id && c.status === "OPEN" && afterClosure(found.row.id, c.dueOn)) cancelMock(c, { reason: "OTHER", reasonText: "Encerramento solicitado pelo aluno" });
       for (const d of decisions) if (d.action === "CANCEL" && open(d.chargeId)) cancelMock(open(d.chargeId)!, d);
-      for (const r of mockPortalRequests) if (r.kind === "CLOSURE" && r.status === "OPEN" && r.modalityRowId === found.row.id) Object.assign(r, { status: "CLOSED", decidedAt: new Date().toISOString() });
+      for (const r of mockPortalRequests) if (r.status === "OPEN" && r.modalityRowId === found.row.id) Object.assign(r, { status: "CLOSED", decidedAt: new Date().toISOString() });
       found.row.status = "ENDED";
       found.row.endedAt = new Date().toISOString();
       logStudent(found.student.id, "student.modality_ended", null);
@@ -7121,6 +7400,11 @@ export const routes: Route[] = [
       } else if (!b.confirmDuplicate && (teacherKey(name) !== teacherKey(found.name) || b.birthDate !== found.birthDate)) {
         const same = mockStudents.find((s) => s.id !== found.id && teacherKey(s.name) === teacherKey(name) && s.birthDate === b.birthDate);
         if (same) return studentError(409, "STUDENT_POSSIBLE_DUPLICATE", same);
+      }
+      // RN-ACE-28: o convite ainda não aceito era do e-mail anterior.
+      if ((found.email ?? "").toLowerCase() !== (b.email ?? "").toLowerCase()) {
+        if (studentPortalAccess[found.id] === "PENDING") delete studentPortalAccess[found.id];
+        found.emailProblem = false;
       }
       Object.assign(found, {
         name, birthDate: b.birthDate, minor, postalCode: onlyDigits(b.postalCode ?? ""), street: b.street!.trim(), number: b.number!.trim(), complement: b.complement ?? null, district: b.district!.trim(),
@@ -7288,7 +7572,14 @@ export const routes: Route[] = [
       if (found instanceof Response) return found;
       const guardian = found.guardians.find((g) => g.guardianId === params.guardianId);
       if (!guardian) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (guardian.access === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      if (guardian.access === "ACTIVE" || guardian.access === "EXPIRED") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      if (guardian.access === "ENDED") {
+        const limit = tooManyInvites(guardian.email); // RN-ACE-29: convida de novo quem ficou sem acesso
+        if (limit) return limit;
+        for (const s of mockStudents) s.guardians = s.guardians.map((g) => (g.guardianId === guardian.guardianId ? { ...g, access: "PENDING" as const } : g));
+        logStudent(found.id, "student.guardian_invite_resent", null);
+        return new HttpResponse(null, { status: 204 });
+      }
       if (guardianResends >= 3) return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
       guardianResends += 1;
       logStudent(found.id, "student.guardian_invite_resent", null);
@@ -7304,8 +7595,90 @@ export const routes: Route[] = [
       if (found instanceof Response) return found;
       const guardian = found.guardians.find((g) => g.guardianId === params.guardianId);
       if (!guardian) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (guardian.access === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      if (guardian.access !== "PENDING") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       return inviteLinkResponse(found.id, guardian.guardianId);
+    },
+  },
+  {
+    // RN-RSP-08 (issue 1178): traz o CPF, que não aparece na ficha.
+    method: "get",
+    path: "/students/{id}/guardians/{guardianId}/data",
+    resolver: ({ params }) => {
+      const g = guardianOf(params);
+      return g instanceof Response ? g : HttpResponse.json(g.data, { headers: { "Cache-Control": "no-store" } });
+    },
+  },
+  {
+    method: "put",
+    path: "/students/{id}/guardians/{guardianId}/data",
+    resolver: async ({ request, params }) => {
+      const g = guardianOf(params);
+      if (g instanceof Response) return g;
+      const body = ((await request.json().catch(() => ({}))) as Partial<StudentGuardianDataInput>) ?? {};
+      const bad = guardianBad(body);
+      if (bad) return bad;
+      const next = { name: body.name!.trim(), email: body.email!.trim(), phone: onlyDigits(body.phone!) };
+      const cpf = onlyDigits(body.cpf!);
+      const newEmail = next.email.toLowerCase() !== g.row.email.toLowerCase();
+      const newCpf = cpf !== g.data.cpf;
+      if (!newEmail) next.email = g.row.email;
+      if (!newEmail && !newCpf && next.name === g.row.name && next.phone === g.row.phone) return HttpResponse.json(g.student);
+      if ((newEmail || newCpf) && !g.data.canChangeIdentity) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (newEmail && !g.data.canChangeEmail) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      const others = mockStudents.flatMap((s) => s.guardians).filter((x) => x.guardianId !== g.row.guardianId);
+      const taken = others.some((x) => x.email.toLowerCase() === next.email.toLowerCase()) || Object.entries(guardianCpfs).some(([id, c]) => id !== g.row.guardianId && c === cpf);
+      if (taken || ((newEmail || newCpf) && ofAnotherStudent(next.email, cpf))) return error(409, "GUARDIAN_CONFLICT", "Este e-mail ou CPF já é de outra pessoa da academia.");
+      const limit = newEmail ? tooManyInvites(next.email) : null;
+      if (limit) return limit;
+      guardianCpfs[g.row.guardianId] = cpf;
+      return g.save({ ...next, ...(newEmail ? { access: "PENDING", emailProblem: false } : {}) }, "student.guardian_updated");
+    },
+  },
+  {
+    // RN-ACE-29: o vínculo com os alunos e o papel financeiro continuam.
+    method: "post",
+    path: "/students/{id}/guardians/{guardianId}/access/remove",
+    resolver: ({ params }) => {
+      const g = guardianOf(params);
+      if (g instanceof Response) return g;
+      if (!g.data.canChangeIdentity) return error(403, "FORBIDDEN", "Sem permissão.");
+      if (!g.data.canRemoveAccess) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      return g.save({ access: "ENDED" }, "student.guardian_access_removed");
+    },
+  },
+  {
+    // RN-ACE-29 (issue 1178): convida o adulto sem acesso; e-mail de responsável com outro CPF, ou de outro aluno com acesso, é de outra pessoa.
+    method: "post",
+    path: "/students/{id}/portal-invite",
+    resolver: ({ params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      if (studentAnonymizedAt[found.id]) return error(409, "STUDENT_ANONYMIZED", "Este aluno foi anonimizado.");
+      if (found.minor || studentPortalAccess[found.id]) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      if (!found.email) return HttpResponse.json({ inviteStatus: "NO_EMAIL" });
+      const email = found.email.toLowerCase();
+      const guardian = mockStudents.flatMap((s) => s.guardians).find((g) => g.email.toLowerCase() === email);
+      if ((guardian && guardianCpfs[guardian.guardianId] !== found.cpf) || mockStudents.some((s) => s.id !== found.id && studentPortalAccess[s.id] && s.email?.toLowerCase() === email)) {
+        return HttpResponse.json({ inviteStatus: "EMAIL_IN_USE" });
+      }
+      const limit = tooManyInvites(email);
+      if (limit) return limit;
+      studentPortalAccess[found.id] = "PENDING";
+      logStudent(found.id, "student.access_granted", null);
+      return HttpResponse.json({ inviteStatus: "SENT" });
+    },
+  },
+  {
+    method: "post",
+    path: "/students/{id}/portal-access/remove",
+    resolver: ({ params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      const access = studentPortalAccess[found.id];
+      if (access !== "PENDING" && access !== "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+      delete studentPortalAccess[found.id];
+      logStudent(found.id, "student.access_removed", null);
+      return HttpResponse.json(found);
     },
   },
   {
@@ -7513,8 +7886,8 @@ export const routes: Route[] = [
         online: portalMethods(charges[0].unitId).length > 0,
         unit: homeUnit(charges[0].unitId),
         totalCents: charges.reduce((n, c) => n + c.amountCents, 0),
-        pendingBoleto: charges.map((c) => mockBoletos.get(c.id)).find(Boolean) ?? null,
-        charges: charges.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.description || "Cobrança", dueOn: c.dueOn, amountCents: c.amountCents })),
+        pendingBoleto: charges.map((c) => c.boleto).sort((a, b) => Number(a?.outdated) - Number(b?.outdated)).find(Boolean) ?? null,
+        charges: charges.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.description || "Cobrança", dueOn: c.dueOn, amountCents: c.amountCents, paymentUnderReview: c.paymentUnderReview })),
       });
     },
   },
@@ -7766,8 +8139,8 @@ export const routes: Route[] = [
         modalityRowId: m.id, modalityId: m.modalityId, modality: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "", unitId: m.unitId,
         unit: units.find((u) => u.id === m.unitId)?.name ?? "", currentClass: named(m.primaryClassId, mockClasses), currentPlan: named(m.planId, mockPlans),
         closureRequestedAt: closureOpenAt(m.id),
-        classes: mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === m.unitId && c.modalityId === m.modalityId && c.id !== m.primaryClassId).map((c) => ({ id: c.id, name: c.name, schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })), teacher: mockTeachers.find((t) => t.id === c.head)?.name ?? "" })),
-        plans: mockPlans.filter((p) => p.status === "ACTIVE" && p.unitId === m.unitId && modalityCatalog[p.modalityIndex].id === m.modalityId && p.id !== m.planId).map((p) => ({ id: p.id, name: p.name, valueCents: p.valueCents, available: true, unavailableReason: null })),
+        classes: mockClasses.filter((c) => c.status === "ACTIVE" && c.unitId === m.unitId && c.modalityId === m.modalityId && c.id !== m.primaryClassId).map((c) => ({ id: c.id, name: c.name, schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })), teacher: mockTeachers.find((t) => t.id === c.head && t.status === "ACTIVE")?.name ?? null, ...availability(classOutOfAge(student, c)) })),
+        plans: mockPlans.filter((p) => p.status === "ACTIVE" && p.unitId === m.unitId && modalityCatalog[p.modalityIndex].id === m.modalityId && p.id !== m.planId).map((p) => ({ id: p.id, name: p.name, valueCents: p.valueCents, ...availability(planOutOfAge(student, p)) })),
       }));
       const offers = units.flatMap((u) =>
         modalityCatalog.filter((c) => activeModalities.has(c.id) && unitModalities.get(u.id)?.has(c.id) && !rows.some((m) => m.modalityId === c.id)).map((c) => ({ unitId: u.id, unit: u.name, modalityId: c.id, modality: c.name })),
@@ -7818,10 +8191,12 @@ export const routes: Route[] = [
       if (kind === "CLASS_CHANGE") {
         const klass = mockClasses.find((c) => c.id === b.targetClassId);
         if (!klass || klass.status !== "ACTIVE" || klass.unitId !== row!.unitId || klass.modalityId !== row!.modalityId || klass.id === row!.primaryClassId) return studentBad("targetClassId", "turma ativa da mesma unidade e modalidade, diferente da atual");
+        if (classOutOfAge(student, klass)) return studentBad("targetClassId", "idade do aluno fora da faixa etária da turma");
         draft.targetClassId = klass.id;
       } else if (kind === "PLAN_CHANGE") {
         const plan = mockPlans.find((p) => p.id === b.targetPlanId);
         if (!plan || plan.status !== "ACTIVE" || plan.unitId !== row!.unitId || modalityCatalog[plan.modalityIndex].id !== row!.modalityId || plan.id === row!.planId) return studentBad("targetPlanId", "plano ativo da mesma unidade e modalidade, diferente do atual");
+        if (planOutOfAge(student, plan)) return studentBad("targetPlanId", "idade do aluno fora da faixa etária do plano");
         draft.targetPlanId = plan.id;
       } else if (kind === "NEW_MODALITY") {
         if (!units.some((u) => u.id === b.targetUnitId) || !b.targetModalityId || !activeModalities.has(b.targetModalityId) || !unitModalities.get(b.targetUnitId!)?.has(b.targetModalityId)) return studentBad("targetModalityId", "modalidade inativa ou não oferecida pela unidade");
@@ -8077,6 +8452,7 @@ export const routes: Route[] = [
         id: a.id, date: a.date, target: targetOf(a), title: a.title, type: a.type, author: a.author, status: a.scheduled ? "SCHEDULED" : "SENT",
         recipients: a.scheduled ? null : a.recipients, reads: a.scheduled ? 0 : a.reads, pinnedUntil: a.pinnedUntil ?? null, estimatedRecipients: a.scheduled ? ANNOUNCEMENT_ESTIMATE[a.kind] : null,
         editable: a.scheduled && !a.noClassDayId && activeRole() !== "TEACHER",
+        body: activeRole() === "TEACHER" ? plainAnnouncement(a.body ?? "Texto fictício do comunicado.") : null,
       }));
       return HttpResponse.json({ items, page, size, total: found.length });
     },
@@ -8247,8 +8623,10 @@ export const routes: Route[] = [
     },
   },
   ...signupRoutes,
+  ...onboardingRoutes({ access: () => organizationAccess(true), email: () => current.account.email }),
   ...simulatorRoutes,
   ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
+  ...importRoutes({ access: auditRole, role: activeRole, centro: ADMIN_UNIT, actor: session.account.name }),
   ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),
   ...platformSuggestionRoutes({ staff: () => loggedIn && !!(current as { platform?: unknown }).platform, ownerId: session.account.email }),
 ];
@@ -8264,11 +8642,29 @@ function studentDataExport(list: StudentDetail[], fileName: string) {
 
 // RF-ASS-05 (RN-ASS-08): com a assinatura em Somente leitura, escrita da gestão volta 403; portal, /subscription, /auth, /platform e o aviso do provedor seguem livres, como no servidor.
 const somenteLeituraLivre = /^\/(portal|subscription|auth|platform|webhooks|simulator)(\/|$)/;
+// Sem sessão, o painel responde 401 antes de olhar o perfil, como o servidor (issue 1192).
 const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
+  !loggedIn && r.path.startsWith("/platform/") ? unauthenticated() :
   r.method !== "get" && subscriptionStatus === "READ_ONLY" && !somenteLeituraLivre.test(r.path)
     ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")
     : r.resolver(info);
 
+// #1194: a rota responde primeiro, para 401, 403, 404 e as mensagens dela valerem; só o que ela aceitaria passa pela conferência do contrato.
+const comConsultaDoContrato = (r: Route): Route => ({
+  ...r,
+  resolver: async (info) => {
+    const ruim = r.method === "get" ? consultaInvalida(r.path, new URL(info.request.url).searchParams) : null;
+    if (!ruim) return r.resolver(info);
+    try {
+      const res = await r.resolver(info);
+      if (res instanceof Response && res.status >= 400) return res;
+    } catch {
+      // o valor inválido quebrou a rota do mock: vale a recusa do contrato
+    }
+    return error(ruim.status, ruim.status === 422 ? "UNPROCESSABLE" : "VALIDATION_ERROR", "Dados inválidos.", [{ field: ruim.field, message: ruim.message }]);
+  },
+});
+
 export const handlers = routes.map((r) =>
-  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(comSomenteLeitura(r))),
+  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(comSomenteLeitura(comConsultaDoContrato(r)))),
 );

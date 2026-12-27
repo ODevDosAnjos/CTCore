@@ -75,7 +75,7 @@ describe("janela Trocar plano (R10, R25, CA34)", () => {
     await user.click(await screen.findByRole("radio", { name: /Plano Trimestral/ }));
     await pickReason(user, screen, "OTHER", "Motivo qualquer");
     await user.click(screen.getByRole("button", { name: /^Trocar plano$/i }));
-    expect(await screen.findByText("plano inativo")).toBeInTheDocument();
+    expect(await screen.findByText("Plano inativo.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 
