@@ -180,3 +180,40 @@ test("Nova turma e ficha da turma a 360 px sem rolagem lateral", async ({ page }
   await expect(page.getByRole("heading", { name: "Judô Infantil", level: 1 })).toBeVisible();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });
+
+// Issue 1185 (RN-PRO-05): inativar o titular sem escolher outro põe a turma no Início; dali se chega à lista, à ficha e ao novo titular, e ela some do Início.
+test("@critical Coordenador resolve uma turma sem professor ativo a partir do Início", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  const pendencia = page.getByRole("button", { name: "Turmas sem professor ativo: 1" });
+  await expect(page.getByRole("button", { name: /^Cobranças em atraso: / })).toBeVisible();
+  await expect(pendencia).toHaveCount(0);
+
+  await open(page, "/professores/00000000-0000-0000-0000-000000000501");
+  await page.getByRole("button", { name: /^Ações de / }).click();
+  await page.getByRole("menuitem", { name: "Inativar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Inativar Ana Souza" });
+  await dialog.getByLabel("Motivo *").selectOption("RESIGNED");
+  await dialog.getByRole("button", { name: "Inativar professor" }).click();
+  await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();
+
+  await open(page, "/");
+  await pendencia.click();
+  await expect(page).toHaveURL(/\/turmas\?withoutActiveHead=true$/);
+  await expect(page.getByText("Sem Professor Ativo").first()).toBeVisible();
+  await expect(page.getByText("Judô Infantil")).toHaveCount(0);
+  await page.getByRole("link", { name: "Jiu-Jitsu Adulto" }).click();
+  await expect(page.getByText("Ana Souza está inativo. As próximas aulas desta turma estão sem professor.")).toBeVisible();
+  await page.getByRole("button", { name: "Escolher Titular" }).click();
+  await page.getByLabel("Professor Titular").selectOption({ label: "João Pereira" });
+  await page.getByRole("button", { name: "Salvar turma" }).click();
+  await expect(page.getByText("João Pereira (titular)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Escolher Titular" })).toHaveCount(0);
+
+  await open(page, "/");
+  await expect(page.getByRole("button", { name: /^Cobranças em atraso: / })).toBeVisible();
+  await expect(pendencia).toHaveCount(0);
+});

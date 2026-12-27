@@ -39,6 +39,7 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
   capacity: 30,
   overCapacity: false,
   status: "ACTIVE",
+  withoutActiveHead: false,
   nextClass: null,
   lastChange: { at: "2026-10-01T15:00:00Z", by: "Ana Souza" },
   students: [],

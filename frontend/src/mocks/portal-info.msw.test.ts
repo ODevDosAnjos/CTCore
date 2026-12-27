@@ -59,6 +59,7 @@ describe("Minhas informações do portal x OpenAPI (RF-POR-07, #94)", () => {
     expect(first.personal.editableFields).not.toEqual(expect.arrayContaining(["name", "cpf", "birthDate", "email"]));
     expect(first.trainings).toHaveLength(2);
     expect(keys(first.trainings[0].mainClass)).toEqual(required("PortalInfoClass"));
+    expect(openapi.components.schemas.PortalInfoClass.properties.teacherName).toMatchObject({ type: "string", nullable: true }); // RN-PRO-05 (#1185)
     expect(first.plans[0].monthlyCents).toBe(18000);
     expect(first.graduation[0].history[0].id).toBe(first.graduation[0].belt.id);
     expect(JSON.stringify(first)).not.toMatch(/"cpf"|\d{3}\.\d{3}\.\d{3}-\d{2}/);

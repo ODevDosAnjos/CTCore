@@ -10,6 +10,7 @@ import java.util.UUID;
 import br.com.ctcore.api.error.ApiValidationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -67,9 +68,10 @@ class TeacherController {
     }
 
     @PutMapping("/{id}")
-    Teachers.Detail update(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody TeacherWrite.Input body,
+    ResponseEntity<Teachers.Detail> update(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody TeacherWrite.Input body,
             HttpServletRequest request) {
-        return write.update(who, id, body, request.getRemoteAddr());
+        Teachers.Detail detail = write.update(who, id, body, request.getRemoteAddr());
+        return detail == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(detail);
     }
 
     @PutMapping(value = "/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
