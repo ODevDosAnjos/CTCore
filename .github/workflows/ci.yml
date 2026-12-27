@@ -238,6 +238,11 @@ jobs:
         run: bash infra/scripts/gitleaks-rules.test.sh ./gitleaks
       - name: Prova do filtro de severidade do OSV
         run: bash infra/scripts/osv-high.test.sh
+      # Só o formato (data, motivo e issue) reprova; o vencimento próximo vira issue em osv-vencimento.yml (#1202).
+      - name: Exceções do OSV com data, motivo e issue
+        run: |
+          bash infra/scripts/osv-vencimento.test.sh
+          bash infra/scripts/osv-vencimento.sh osv-scanner.toml
       - name: Prova da conferência de numeração
         run: bash infra/scripts/numeracao.test.sh
       - name: Numeração de migrações e seeds sem repetição
