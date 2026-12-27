@@ -1,7 +1,7 @@
 # 1190 — Assinatura: cobrança depois de cancelar, suspensão, estorno e vaga de unidade desativada
 
 Origem: issue #1190 (épico #1170, achados PLA-06, PLA-07, PLA-09, PLA-18 e ACA-12). Branch: `item/1190-assinatura-cobranca-suspensao-estorno-vaga`, a partir de `epico/1170-correcoes`.
-Tempos: especificar não registrado · construir em andamento · verificar — · entregar —
+Tempos: especificar não registrado · construir 20 (etapas 1 a 3; falta a 4) · verificar — · entregar —
 
 Tamanho: cabe num PR revisável. Quatro etapas, um commit cada (seção 5). As etapas 1 a 3 não dependem da #1173; a 4 (PLA-18) começa quando ela estiver na branch do épico.
 Telas que este item pode mudar: nenhuma. Só back-end, uma migração, especificação, texto do contrato e testes.
@@ -295,18 +295,18 @@ Em cada etapa: especificação, teste, ver falhar pelo motivo certo, corrigir. `
 `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=<Classes>" -Djacoco.skip=true`. Uma suíte por vez na máquina.
 
 **Etapa 1 (PLA-07)**
-- [ ] T1: RN-ASS-27, tabela de situações, RN-COB-02, RN-COM-06 — cobre CA20 — prova: leitura do diff.
-- [ ] T2: `subscription/OrganizationsInServiceIT` (novo, sobre `SubscriptionBase`: `ids()` em cada situação, sem assinatura, CA3 com o relógio às 02:00) e `subscription/StudentJobsOutOfServiceIT` (novo: as sete tarefas nas três situações e o controle em Somente leitura; CA4 e CA6). Para montar sem depender do dia: `suspended_at` preenchido dá Suspensa, `canceled_at` de hoje dá Cancelada e antigo dá Encerrada. CA5 em `AnnouncementSendJobIT` — cobre CA1 a CA6.
-- [ ] T3: `OrganizationsInService`, as sete tarefas e os testes de 4.10 — cobre CA1 a CA6 — prova: `IT=OrganizationsInServiceIT,StudentJobsOutOfServiceIT,AnnouncementSendJobIT,RecessIT,ChargeGenerationJobIT,ChargeNoticeIT,MinorRecipientIT,ReminderJobIT,ProofBlockDateIT,OneOffChargeIT,OverdueBlockJobIT,OverdueFlowIT,MajorityNoticeJobIT,StudentDatesIT,PortalRequestJobIT,PortalRequestClosureIT`; mais as outras subclasses de `ReminderBase` e `BlockBase`.
+- [x] T1: RN-ASS-27, tabela de situações, RN-COB-02, RN-COM-06 — cobre CA20 — prova: leitura do diff.
+- [x] T2: `subscription/OrganizationsInServiceIT` (novo, sobre `SubscriptionBase`: `ids()` em cada situação, sem assinatura, CA3 com o relógio às 02:00) e `subscription/StudentJobsOutOfServiceIT` (novo: as sete tarefas nas três situações e o controle em Somente leitura; CA4 e CA6). Para montar sem depender do dia: `suspended_at` preenchido dá Suspensa, `canceled_at` de hoje dá Cancelada e antigo dá Encerrada. CA5 em `AnnouncementSendJobIT` — cobre CA1 a CA6.
+- [x] T3: `OrganizationsInService`, as sete tarefas e os testes de 4.10 — cobre CA1 a CA6 — prova: `IT=OrganizationsInServiceIT,StudentJobsOutOfServiceIT,AnnouncementSendJobIT,RecessIT,ChargeGenerationJobIT,ChargeNoticeIT,MinorRecipientIT,ReminderJobIT,ProofBlockDateIT,OneOffChargeIT,OverdueBlockJobIT,OverdueFlowIT,MajorityNoticeJobIT,StudentDatesIT,PortalRequestJobIT,PortalRequestClosureIT`; mais as outras subclasses de `ReminderBase` e `BlockBase`.
 
 **Etapa 2 (PLA-06)**
-- [ ] T4: RN-ASS-26, RN-ASS-08, UC-14 e as descrições do contrato — cobre CA20 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`.
-- [ ] T5: casos em `SubscriptionLifecycleIT` (CA7 a CA9, CA11, CA13), `PlatformSubscriptionActionsIT` (CA10) e `SubscriptionBillingIT` (CA12); `openCycle`, `refresh`, `view`, `SubscriptionDailyJob` — prova: `IT=SubscriptionLifecycleIT,SubscriptionBillingIT,PlatformSubscriptionActionsIT,InvoiceCheckoutIT,SubscriptionGuardIT,SubscriptionScreenIT,SubscriptionIsolationIT,PlatformActionsIT,PlatformActionsIsolationIT`.
+- [x] T4: RN-ASS-26, RN-ASS-08, UC-14 e as descrições do contrato — cobre CA20 — prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest'`.
+- [x] T5: casos em `SubscriptionLifecycleIT` (CA7 a CA9, CA11, CA13), `PlatformSubscriptionActionsIT` (CA10) e `SubscriptionBillingIT` (CA12); `openCycle`, `refresh`, `view`, `SubscriptionDailyJob` — prova: `IT=SubscriptionLifecycleIT,SubscriptionBillingIT,PlatformSubscriptionActionsIT,InvoiceCheckoutIT,SubscriptionGuardIT,SubscriptionScreenIT,SubscriptionIsolationIT,PlatformActionsIT,PlatformActionsIsolationIT`.
 
 **Etapa 3 (PLA-09, ACA-12)**
-- [ ] T6: RN-ASS-11, 21, 22, 23, RN-ORG-11 e a descrição do reembolso — cobre CA20 — prova: a da T4.
-- [ ] T7: `SubscriptionRefunds` e casos em `SubscriptionLifecycleIT` — cobre CA14, CA15 — prova: `IT=SubscriptionLifecycleIT,PlatformActionsIT`.
-- [ ] T8: migração; `subscription/AdminSeatActiveUnitMigrationIT` no molde de `signup/SignupPaymentChecksMigrationIT` (esquema à parte, dono sem `BYPASSRLS`); casos em `SeatPeaksIT` e, pela rota, em `UnitDeactivationIT` — cobre CA16, CA17 — prova: `bash infra/scripts/numeracao.sh`; `IT=AdminSeatActiveUnitMigrationIT,SeatPeaksIT,UnitDeactivationIT,SubscriptionScreenIT,PlatformOrganizationsIT,PlatformOrganizationDetailIT,PlatformAlertsIT,SeedDataIT`.
+- [x] T6: RN-ASS-11, 21, 22, 23, RN-ORG-11 e a descrição do reembolso — cobre CA20 — prova: a da T4.
+- [x] T7: `SubscriptionRefunds` e casos em `SubscriptionLifecycleIT` — cobre CA14, CA15 — prova: `IT=SubscriptionLifecycleIT,PlatformActionsIT`.
+- [x] T8: migração; `subscription/AdminSeatActiveUnitMigrationIT` no molde de `signup/SignupPaymentChecksMigrationIT` (esquema à parte, dono sem `BYPASSRLS`); casos em `SeatPeaksIT` e, pela rota, em `UnitDeactivationIT` — cobre CA16, CA17 — prova: `bash infra/scripts/numeracao.sh`; `IT=AdminSeatActiveUnitMigrationIT,SeatPeaksIT,UnitDeactivationIT,SubscriptionScreenIT,PlatformOrganizationsIT,PlatformOrganizationDetailIT,PlatformAlertsIT,SeedDataIT`.
 
 **Etapa 4 (PLA-18), com a #1173 já no épico**
 - [ ] T9: `git merge origin/epico/1170-correcoes`; conferir se `PaymentCharge.paidAt()` e a regra de limites entraram como descrito em 4.5.
@@ -330,3 +330,21 @@ Aprovação (26/12/2026): D1 a D10 nas opções recomendadas. A D1 foi perguntad
 ## Construção
 
 Comando dos testes de integração, numa chamada só: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=<Classes>" -Djacoco.skip=true`.
+
+Etapas 1 a 3 feitas; a 4 (T9 e T10, CA18 e CA19) espera a #1173.
+
+### Prova das etapas 1 a 3
+
+- **Antes da correção** (cópia do código antigo com os testes novos; `OrganizationsInService` devolvendo todas as organizações): 66 testes, 16 falhas, todas pelo motivo esperado. Em Suspensa, Cancelada e Encerrada as tarefas geravam e avisavam; o comunicado velho saía; o ciclo não recomeçava; o reembolso pegava a fatura de R$ 0,00; a vaga não saía; a V137 não existia. Passaram, como previsto, os casos que não podem regredir: CA4, CA8, CA13, a segunda parte do CA10 e o controle em serviço.
+- **Depois:** 260 testes de integração em 43 classes (as das tarefas T3, T5, T7 e T8, mais `PaymentCasesIT`, `DailyCatchUpIT`, `HomologationSeedIT`, `SignupActivationIT` e `OnboardingIT`) e 16 unitários (`OpenApiContractTest`, `ContractRoutesTest`, `SubscriptionSituationTest`, `SubscriptionGuardFilterTest`), sem falha.
+- **Proteções retiradas**, todas na mesma rodada, 8 falhas em 35: lendo a coluna `status` no lugar do cálculo, os dois casos de `OrganizationsInServiceIT` e `outOfService` e `backInService`; sem as condições "sem dívida" e "ciclo vencido" no recomeço, `reactivationWithoutRestart` e `courtesyInsteadOfRestart`; sem `row.suspended()` na tarefa diária, `reactivationRestartsTheCycle`; sem o `no force` na V137, `correctsTheLog`.
+- Fatura zerada do recomeço: `freeRestart` prova uma fatura só, um ciclo de desconto gasto e nenhum laço. `refresh` repetido no mesmo dia: `restartsAfterSuspension` e `freeRestart`.
+- `bash infra/scripts/numeracao.sh`: sem repetição. O número 136 fica vago até a #1173 entrar.
+
+### Desvios do plano
+
+- O pico da previsão em `Subscriptions.view` também vai até hoje quando o ciclo já venceu (o plano mudava só o preço e o vencimento). Sem isso, uma vaga que entrou e saiu depois do fim do ciclo ficaria fora da previsão e dentro da fatura, contra o CA12.
+- Comunicado com exatamente 24 horas de atraso ainda sai (`>=`; o plano trazia `>`): é o que dizem o CA5 e a RN-COM-06.
+- A tarefa diária usa `row.oldestOpenDue()` no lugar de uma consulta igual, que já estava na linha lida.
+- "Na data que o provedor informa" (RN-ASS-11) e a descrição de `SubscriptionInvoice.paidAt` ficam para a etapa 4, quando passam a ser verdade.
+- `AnnouncementSendJobIT`: os comunicados com 3 e 4 dias de atraso passaram a ter menos de 24 horas, porque o envio atrasado deixou de existir; o que eles provam não mudou.
