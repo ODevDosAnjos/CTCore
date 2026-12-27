@@ -19,14 +19,19 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * RN-CAD-04 (issue 148): daily task of the pending sign-ups. 1) settles the payments waiting for the provider (an approved one activates, even if the sign-up already
- * expired; a pending bank slip keeps it until the slip is due, D9 of issue 1005), 2) sends the reminder of the 1st and of the 5th day, once each, to confirmed e-mails, 3) erases what expired without payment, with its sends, acceptances
- * and charges. One failure goes to the log and does not stop the others.
+ * expired; a pending bank slip keeps it until the slip is due, D9 of issue 1005), 2) sends the reminder of the 1st and of the 5th day, once each, to confirmed e-mails, except
+ * where the payment would be refused (RN-CAD-02, RN-CAD-03), 3) erases what expired without payment, with its sends, acceptances and charges, once no money is left to give back.
+ * One failure goes to the log and does not stop the others.
  */
 @Component
 public class SignupDailyJob {
     private static final Logger LOG = LoggerFactory.getLogger(SignupDailyJob.class);
     private static final Duration FIRST = Duration.ofHours(24);
     private static final Duration FIFTH = Duration.ofHours(120);
+
+    /** Dinheiro aprovado do cadastro {@code s} que ainda não voltou a quem pagou (RN-PAG-19): apagado, o alerta do painel perderia o nome e a devolução não seria vista. */
+    private static final String MONEY_TO_RETURN = "exists (select 1 from signup_charge c join provider_payment pp on pp.reference = c.id "
+            + "where c.signup_id = s.id and pp.duplicate and pp.status = 'APPROVED')";
 
     private record Pending(UUID id, String email, OffsetDateTime createdAt, OffsetDateTime expiresAt, boolean first, boolean fifth) {}
 
@@ -55,8 +60,8 @@ public class SignupDailyJob {
     public int runOnce() {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         invoices.reconcile();
-        for (Pending p : jdbc.sql("select id, email, created_at, expires_at, reminder1_sent_at is not null, reminder5_sent_at is not null from signup "
-                + "where activated_at is null and email_confirmed_at is not null and expires_at > :now").param("now", now)
+        for (Pending p : jdbc.sql("select id, email, created_at, expires_at, reminder1_sent_at is not null, reminder5_sent_at is not null from signup s "
+                + "where activated_at is null and email_confirmed_at is not null and expires_at > :now and (" + SignupActivation.REFUSAL + ") is null").param("now", now)
                 .query((rs, n) -> new Pending(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class), rs.getObject(4, OffsetDateTime.class),
                         rs.getBoolean(5), rs.getBoolean(6))).list()) {
             Duration age = Duration.between(p.createdAt(), now);
@@ -71,7 +76,7 @@ public class SignupDailyJob {
             }
         }
         int erased = 0;
-        for (UUID id : jdbc.sql("select id from signup s where activated_at is null and expires_at <= :now and not " + SignupFirstInvoice.PENDING_BOLETO)
+        for (UUID id : jdbc.sql("select id from signup s where activated_at is null and expires_at <= :now and not " + SignupFirstInvoice.PENDING_BOLETO + " and not " + MONEY_TO_RETURN)
                 .param("now", now).param("today", invoices.today()).query(UUID.class).list()) {
             try {
                 for (String checkout : jdbc.sql("select checkout_id from signup_charge where signup_id = :id and status = 'PENDING' and checkout_id is not null")

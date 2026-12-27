@@ -118,6 +118,18 @@ class SignupIT extends SignupBase {
     }
 
     @Test
+    @DisplayName("RN-CAD-03 (issue 1175): e-mail de conta sem senha: o cadastro guarda o hash da senha digitada, não muda a conta e responde igual")
+    void accountWithoutPassword() throws Exception {
+        admin.update("insert into account (email, name, status) values ('Maria@Exemplo.test', 'Maria', 'INVITED')");
+        var r = post("/api/v1/public/signup", body());
+        assertThat(r.getResponse().getStatus()).isEqualTo(201);
+        assertThat(read(r).fieldNames()).toIterable().containsExactly("signupId");
+        assertThat(admin.queryForObject("select s.account_id = a.id from signup s cross join account a", Boolean.class)).isTrue();
+        assertThat(admin.queryForObject("select password_hash from signup", String.class)).startsWith("$argon2").doesNotContain(PASSWORD);
+        assertThat(admin.queryForMap("select status, password_hash from account")).containsEntry("status", "INVITED").containsEntry("password_hash", null);
+    }
+
+    @Test
     @DisplayName("RN-CAD-08: CA11: cupom inválido no envio dá 422 com o motivo; vazio ou válido cadastra")
     void coupon() throws Exception {
         coupon("VENCIDO", "PERCENT", 10, "2020-01-01", null, true);

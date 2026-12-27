@@ -401,6 +401,21 @@ class AuthRoutesIT extends AuthBase {
     }
 
     @Test
+    @DisplayName("RN-ACE-14, RN-CAD-03 (issue 1175): CA7: conta ativa sem senha recebe o link de senha, não o convite de outra academia, e entra com a senha nova")
+    void activeWithoutPasswordGetsTheResetLink() throws Exception {
+        UUID org = org();
+        invites.invite(new Inviter(account("coord@x.com"), Role.COORDINATOR, Set.of()), org, "nova@x.com", "Nova", Role.ADMINISTRATOR, Set.of(), null);
+        admin.update("update account set status = 'ACTIVE' where email = 'nova@x.com'"); // como a V135 deixa quem pagou o cadastro e não conseguia entrar
+        outbox.clear();
+        post("/api/v1/auth/password-reset", Map.of("email", "nova@x.com", "challengeToken", "t"), null);
+        assertThat(outbox.list()).hasSize(1);
+        assertThat(outbox.list().get(0).content()).contains("/redefinir-senha/").doesNotContain("/convite/");
+        String code = codeIn("redefinir-senha");
+        assertThat(post("/api/v1/auth/password-reset/" + code, Map.of("password", "Novasenha1"), null).andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(login("nova@x.com", "Novasenha1").getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("RN-ACE-13: CA5, CA6: aceite pelas rotas: conta nova define senha e entra; usado, cancelado, vencido e desconhecido dão INVITE_INVALID")
     void acceptInvite() throws Exception {
         UUID org = org();

@@ -54,8 +54,9 @@ describe("TrialPage (RF-AEX-01)", () => {
 
   it("CA2: o nome curto antigo abre a página e o endereço passa ao atual; o inexistente mostra página não encontrada", async () => {
     const first = open("centro-antigo");
-    expect(await screen.findByRole("heading", { name: "Aula Experimental Grátis" })).toBeInTheDocument();
+    // O endereço muda antes: a troca carrega a página de novo, e o título achado antes dela sai da tela.
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/aula/unidade-centro"));
+    expect(await screen.findByRole("heading", { name: "Aula Experimental Grátis" })).toBeInTheDocument();
     first.unmount();
     open("nunca-existiu");
     expect(await screen.findByText("Página Não Encontrada")).toBeInTheDocument();

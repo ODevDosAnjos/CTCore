@@ -48,13 +48,18 @@ class SignupFirstInvoice implements PaymentOwner {
 
     record Doc(String kind, int version) {}
     record Discount(String kind, long value, Integer cyclesTotal, long cents) {}
-    /** {@code result}: o que a volta da página mostra (D5), nulo antes da primeira tentativa; {@code checkoutUrl}: o link que ainda vale. */
-    record View(String state, long baseCents, Discount discount, long totalCents, List<Doc> documents, String result, String checkoutUrl, PortalFinance.Boleto boleto) {}
-    /** {@code versions}: a versão de cada documento que a tela mostrou (RF-PNL-07). */
-    record PayRequest(Map<String, Boolean> accepted, Map<String, Integer> versions) {}
+    /**
+     * {@code result}: o que a volta da página mostra (D5), nulo antes da primeira tentativa; {@code checkoutUrl}: o link que ainda vale; {@code couponReason}: por que o
+     * cupom do cadastro não vale mais (RN-CAD-08), nulo quando vale ou não há.
+     */
+    record View(String state, long baseCents, Discount discount, long totalCents, List<Doc> documents, String result, String checkoutUrl, PortalFinance.Boleto boleto,
+            String couponReason) {}
+    /** {@code versions}: a versão de cada documento que a tela mostrou (RF-PNL-07); {@code confirmDuplicate}: é outra academia com o mesmo CPF ou CNPJ (RN-CAD-02). */
+    record PayRequest(Map<String, Boolean> accepted, Map<String, Integer> versions, Boolean confirmDuplicate) {}
     record Result(String status, String checkoutUrl) {}
 
-    private record Row(boolean confirmed, UUID couponId, boolean activated) {}
+    /** {@code couponRefused}: o motivo do cupom que a tela já mostrou. */
+    private record Row(boolean confirmed, UUID couponId, boolean activated, String couponRefused) {}
     private record Preview(long baseCents, Discount discount, long totalCents) {}
     /** A linha é a tentativa: o id é a referência do link (RN-PAG-06). */
     private record Charge(UUID id, UUID signupId, long amountCents, String status, LocalDate priceDay, String checkoutId, String checkoutUrl, OffsetDateTime expiresAt) {}
@@ -98,16 +103,27 @@ class SignupFirstInvoice implements PaymentOwner {
 
     /** R2: 404 for unknown or expired (the same answer), 409 when the e-mail is not confirmed. */
     private Row load(UUID id) {
-        Row row = jdbc.sql("select email_confirmed_at is not null, coupon_id, activated_at is not null from signup s where id = :id and (activated_at is not null or expires_at > :now or "
-                + PENDING_BOLETO + ")").param("id", id).param("now", now()).param("today", today()).query((rs, n) -> new Row(rs.getBoolean(1), rs.getObject(2, UUID.class), rs.getBoolean(3))).optional()
+        Row row = jdbc.sql("select email_confirmed_at is not null, coupon_id, activated_at is not null, coupon_refused from signup s where id = :id and (activated_at is not null or expires_at > :now or "
+                + PENDING_BOLETO + ")").param("id", id).param("now", now()).param("today", today())
+                .query((rs, n) -> new Row(rs.getBoolean(1), rs.getObject(2, UUID.class), rs.getBoolean(3), rs.getString(4))).optional()
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
         if (!row.confirmed()) throw new ApiStatusException(ErrorCode.SIGNUP_EMAIL_PENDING);
         return row;
     }
 
-    private Preview preview(Row row) {
+    /**
+     * RN-CAD-08: por que o cupom não vale mais para este cadastro (limite de usos ou uso anterior pelo mesmo documento); nulo quando vale. Quem já está pagando com o
+     * desconto (link aberto ou boleto a vencer) o mantém, enquanto a tela não tiver avisado do contrário.
+     */
+    private String couponRefusal(UUID id) {
+        return jdbc.sql("select case when s.coupon_refused is null and (exists (select 1 from signup_charge c where c.signup_id = s.id and c.status = 'PENDING' and c.expires_at > :now) or "
+                + PENDING_BOLETO + ") then null else coupon_use_refusal(s.coupon_id, s.holder_document) end from signup s where s.id = :id")
+                .param("id", id).param("now", now()).param("today", today()).query((rs, n) -> Optional.ofNullable(rs.getString(1))).single().orElse(null);
+    }
+
+    private Preview preview(Row row, boolean discounted) {
         long base = prices.at(today()).baseCents();
-        if (row.couponId() == null) return new Preview(base, null, base);
+        if (row.couponId() == null || !discounted) return new Preview(base, null, base);
         Discount d = jdbc.sql("select kind, value, cycles_total from coupon where id = :c").param("c", row.couponId()).query((rs, n) -> {
             Discounts.Kind kind = Discounts.Kind.valueOf(rs.getString(1));
             return new Discount(kind.name(), rs.getLong(2), (Integer) rs.getObject(3), Discounts.abatement(kind, rs.getLong(2), base));
@@ -117,15 +133,19 @@ class SignupFirstInvoice implements PaymentOwner {
 
     View view(UUID id) {
         Row row = load(id);
-        if (row.activated() || settle(id)) return new View("ACTIVE", 0, null, 0, List.of(), "PAID", null, null);
-        Preview p = preview(row);
+        if (row.activated() || settle(id)) return new View("ACTIVE", 0, null, 0, List.of(), "PAID", null, null, null);
+        String couponReason = couponRefusal(id);
+        if (!Objects.equals(couponReason, row.couponRefused())) { // só aqui: guarda o que a tela passa a mostrar, e o "Pagar" confia nisso (D7)
+            jdbc.sql("update signup set coupon_refused = :r where id = :id").param("r", couponReason, java.sql.Types.VARCHAR).param("id", id).update();
+        }
+        Preview p = preview(row, couponReason == null);
         Charge latest = jdbc.sql(CHARGE + " where signup_id = :id order by created_at desc, id limit 1").param("id", id).query(this::charge).optional().orElse(null);
         PortalFinance.Boleto boleto = jdbc.sql(CHARGE + " where signup_id = :id").param("id", id).query(this::charge).list().stream()
                 .map(c -> provider.boleto(c.id())).filter(Objects::nonNull).findFirst().orElse(null);
         boolean open = latest != null && "PENDING".equals(latest.status()) && latest.expiresAt() != null && latest.expiresAt().isAfter(now());
         String result = latest == null ? null : provider.unpaid(latest.id(), "PENDING".equals(latest.status())).name();
         return new View(boleto != null || open ? "PENDING" : "AWAITING", p.baseCents(), p.discount(), p.totalCents(), documents(), result,
-                open ? latest.checkoutUrl() : null, boleto);
+                open ? latest.checkoutUrl() : null, boleto, couponReason);
     }
 
     private List<Doc> documents() {
@@ -149,11 +169,21 @@ class SignupFirstInvoice implements PaymentOwner {
         if (!errors.isEmpty()) throw new ApiStatusException(ErrorCode.VALIDATION_ERROR, errors);
         String idem = key.strip();
         if (settle(id)) return new Result("PAID", null);
+        // RN-CAD-02, RN-CAD-03: conferido antes de devolver o link ou cobrar; o que mudou desde o formulário aparece aqui.
+        ErrorCode refusal = activation.refusal(id).orElse(null);
+        if (refusal == ErrorCode.SIGNUP_DOCUMENT_EXISTS && Boolean.TRUE.equals(request.confirmDuplicate())) {
+            jdbc.sql("update signup set duplicate_confirmed = true where id = :id").param("id", id).update();
+        } else if (refusal != null) {
+            throw new ApiStatusException(refusal);
+        }
 
         Charge same = jdbc.sql(CHARGE + " where signup_id = :id and idempotency_key = :k").param("id", id).param("k", idem).query(this::charge).optional().orElse(null);
         if (same != null) return "PENDING".equals(same.status()) ? open(same) : new Result("REFUSED", null);
 
-        Preview p = preview(row);
+        // D7: nunca cobra mais do que a tela mostrou; o valor cheio só depois que a consulta contou por que o cupom não vale mais.
+        String couponReason = couponRefusal(id);
+        if (couponReason != null && !couponReason.equals(row.couponRefused())) throw SignupActivation.couponRefused(couponReason);
+        Preview p = preview(row, couponReason == null);
         if (p.totalCents() > 0 && !gateway.isEnabled()) throw new ApiStatusException(ErrorCode.PAYMENT_UNAVAILABLE);
         // Uma versão publicada depois que a tela abriu: o aceite não vale para um texto que a pessoa não viu.
         for (String kind : DOCUMENTS) {
@@ -237,18 +267,38 @@ class SignupFirstInvoice implements PaymentOwner {
         for (PaymentCharge p : gateway.paymentsOf(PaymentGateway.Account.PLATFORM, reference.toString())) {
             if (provider.save(null, null, reference, p)) result = PaymentConfirmations.Result.APPLIED;
             if (p.status() != PaymentStatus.APPROVED) continue;
+            boolean refused = false;
             if (p.amountCents() == c.amountCents() && winner(c.signupId()) == null) {
-                activation.activate(c.signupId(), new SignupActivation.Paid(c.id(), p.method().name(), p.id(), c.priceDay()), null);
-                result = PaymentConfirmations.Result.APPLIED;
+                // O dinheiro já recusado nunca ativa depois, nem que a recusa acabe: a devolução pode estar em curso (issue 1175, D5).
+                refused = provider.duplicate(p.id());
+                if (!refused) {
+                    refused = !activate(c, p);
+                    result = PaymentConfirmations.Result.APPLIED;
+                }
             }
             // RN-PAG-19 (D6): dinheiro aprovado que não é o que ativou o cadastro volta a quem pagou.
             if (!p.id().equals(winner(c.signupId())) && provider.markDuplicate(p.id())) duplicate(c, p);
+            // Depois da marca: se o processo parar entre as duas, a cobrança continua em aberto e a conciliação volta a ela.
+            if (refused) jdbc.sql("update signup_charge set status = 'CANCELED' where id = :c and status = 'PENDING'").param("c", c.id()).update();
         }
         String closing = provider.closing(reference, c.expiresAt());
         if (closing != null && jdbc.sql("update signup_charge set status = :s where id = :c and status = 'PENDING'").param("s", closing).param("c", reference).update() > 0) {
             result = PaymentConfirmations.Result.APPLIED;
         }
         return result;
+    }
+
+    /** Ativa o cadastro com o pagamento; falso quando ele não pode mais virar organização ({@link SignupActivation#REFUSAL}). */
+    private boolean activate(Charge c, PaymentCharge p) {
+        boolean discounted = c.amountCents() < prices.at(c.priceDay()).baseCents();
+        try {
+            activation.activate(c.signupId(), new SignupActivation.Paid(c.id(), p.method().name(), p.id(), c.priceDay(), discounted), null);
+            return true;
+        } catch (ApiStatusException e) {
+            if (e.code != ErrorCode.SIGNUP_DOCUMENT_EXISTS && e.code != ErrorCode.SIGNUP_ACCOUNT_UNAVAILABLE) throw e;
+            LOG.warn("signup payment refused signup={} cause={}", c.signupId(), e.code);
+            return false;
+        }
     }
 
     @Override
