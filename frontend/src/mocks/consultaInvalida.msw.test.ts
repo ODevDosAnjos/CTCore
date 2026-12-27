@@ -47,7 +47,8 @@ describe("consultaInvalida", () => {
 
   it("recusa número malformado, data que não existe, faixa, lista longa e item inválido da lista", () => {
     expect(conferir("/audit", "page=abc")).toMatchObject({ status: 400, field: "page" });
-    expect(conferir("/charges", "from=2026-02-30")).toMatchObject({ status: 400, field: "from" });
+    for (const data of ["2026-02-30", "1899-12-31", "2200-01-01"]) expect(conferir("/charges", `from=${data}`), data).toMatchObject({ status: 400, field: "from" });
+    for (const data of ["1900-01-01", "2199-12-31"]) expect(conferir("/charges", `from=${data}`), data).toBeNull();
     expect(conferir("/classes", "weekday=1,9")).toMatchObject({ status: 400, field: "weekday" });
     expect(conferir("/classes", `unitId=${ID},abc`)).toMatchObject({ status: 400, field: "unitId" });
     expect(conferir("/classes", `unitId=${Array(51).fill(ID).join()}`)).toMatchObject({ status: 400, message: "no máximo 50 valores" });

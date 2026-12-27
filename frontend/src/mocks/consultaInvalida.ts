@@ -18,9 +18,10 @@ export type TabelaDeConsultas = Record<string, { status: number; params: Record<
 const semConferencia = (rota: string, param: string) => rota === "/students/simple" && param === "lessonId";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** Data que existe, de 1900 a 2199: o mesmo intervalo do servidor (convenções do contrato). */
 const dataValida = (v: string) => {
   const d = new Date(`${v}T00:00:00Z`);
-  return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v);
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v) && v >= "1900-01-01" && v <= "2199-12-31";
 };
 /** Quem recusa é a conversão do servidor, antes da rota: sempre 400. */
 const malformado = (p: ParametroDeConsulta, v: string) => (p.format === "uuid" && !UUID.test(v)) || (p.type === "integer" && !/^[+-]?\d+$/.test(v));

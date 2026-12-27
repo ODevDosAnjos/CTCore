@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { conferir, contrato } from "./contrato";
 import { abrir, chamar, daAgenda, dia, PERFIS, type Perfil } from "./sessao";
-import { excecao } from "./vigia";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -103,7 +102,6 @@ test("CA10: o que o servidor responde a cada GET é o que o contrato diz", async
   const tabela = await enderecos(paginas);
 
   const diferencas = new Map<string, string>();
-  const publicasDaEquipe: string[] = [];
   const com200 = new Set<string>();
   let chamadas = 0;
   await Promise.all(
@@ -113,11 +111,7 @@ test("CA10: o que o servidor responde a cada GET é o que o contrato diz", async
           const { status, corpo } = await chamar(paginas[perfil], "GET", caminho);
           chamadas++;
           if (status === 200) com200.add(rota);
-          const equipeNaPublica = (perfil === "dono" || perfil === "suporte") && rota.startsWith("/public/") && status === 403;
-          for (const d of conferir("GET", caminho, status, corpo)) {
-            if (equipeNaPublica) publicasDaEquipe.push(d);
-            else if (!diferencas.has(d)) diferencas.set(d, `${d} (${perfil}, ${caminho})`);
-          }
+          for (const d of conferir("GET", caminho, status, corpo)) if (!diferencas.has(d)) diferencas.set(d, `${d} (${perfil}, ${caminho})`);
         }
       }
     }),
@@ -126,5 +120,4 @@ test("CA10: o que o servidor responde a cada GET é o que o contrato diz", async
   expect([...diferencas.values()]).toEqual([]);
   expect(Object.keys(tabela).filter((r) => !com200.has(r) && !SEM_200[r]), "sem 200 para nenhum perfil: diga de onde sai o parâmetro ou ponha em SEM_200 com o motivo").toEqual([]);
   expect(Object.keys(SEM_200).filter((r) => com200.has(r)), "já respondem 200: tire de SEM_200").toEqual([]);
-  await excecao("#1196", "a equipe da plataforma recebe 403 nas rotas públicas", { hoje: true, certo: false, medir: async () => publicasDaEquipe.length > 0 });
 });

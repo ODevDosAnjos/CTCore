@@ -179,6 +179,47 @@ jobs:
           path: frontend/test-results
           if-no-files-found: ignore
 
+  # Front (build de produção, sem o mock) com o servidor de verdade e o banco do seed (#1194). Sem `container`: precisa do Docker da máquina.
+  smoke:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Baixar o Maven (repete se o repositório cair)
+        working-directory: backend
+        run: for i in 1 2 3; do ./mvnw -v && exit 0; sleep $((i * 20)); done; exit 1
+      - run: npm ci
+        working-directory: frontend
+      # O Chrome é o que a máquina do GitHub já traz. Limite abaixo do limite do job, para o envio abaixo rodar se travar.
+      - name: npm run fumaca
+        timeout-minutes: 15
+        working-directory: frontend
+        env:
+          FUMACA_CANAL: chrome
+        run: npm run fumaca
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: smoke-report
+          path: |
+            frontend/playwright-report
+            frontend/.fumaca/servidor.log
+            frontend/.fumaca/resultados
+          include-hidden-files: true
+          if-no-files-found: ignore
+
   security:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -244,7 +285,7 @@ jobs:
 
   ci-gate:
     if: always()
-    needs: [changes, backend, frontend, e2e, visual, image-backend, image-frontend, security]
+    needs: [changes, backend, frontend, e2e, visual, smoke, image-backend, image-frontend, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

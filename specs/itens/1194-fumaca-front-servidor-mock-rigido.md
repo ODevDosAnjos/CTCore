@@ -1,11 +1,11 @@
 # 1194 — Técnica: teste de fumaça com o front e o servidor de verdade, e mock tão rígido quanto o servidor
 
 Origem: issue #1194 (épico #1170). Branch: `item/1194-fumaca-front-servidor-mock-rigido`.
-Tempos: especificar não registrado · construir em andamento · verificar 0 · entregar 0
+Tempos: especificar não registrado · construir não medido · verificar 0 · entregar 0
 
 Aprovado pela coordenação em 26/12/2026. As decisões estão na seção 6, com o que mudou na aprovação; o que a construção fez diferente do plano está em "Desvios".
 
-**Tamanho:** grande para um PR só, mas revisável em 4 etapas, um commit cada: (1) contrato e seed; (2) mock; (3) fumaça local; (4) CI e documentação. Sem migração. Nenhuma tela e nenhuma referência visual mudam.
+**Tamanho:** grande para um PR só, mas revisável em 4 etapas, um commit cada: (1) contrato e seed; (2) mock; (3) fumaça local; (4) CI e documentação. Sem migração. Só muda o contador de "Pedidos" no menu (D1); nenhuma referência visual muda.
 
 ## 1. Objetivo
 
@@ -41,7 +41,7 @@ Fora do escopo:
 - CA9 (R4): dado o contrato alterado sem gerar a tabela de novo, quando os testes rodam, então um deles falha dizendo o comando a rodar.
 - CA10 (R5) [falha hoje]: dado o servidor com o seed, quando todo GET do contrato é chamado com os perfis, então status e corpo batem com o contrato; GET não chamado precisa estar numa lista com motivo.
 - CA11 (R6) [falha hoje]: dado o seed aplicado duas vezes, então todo comunicado de destino `CLASSES` está ligado a um dia sem aula da mesma unidade, com `notice_status = 'Agendado'`.
-- CA12 (R6): dado um adulto criado pelo cadastro rápido com e-mail, quando aceita o convite pelo link da ficha e entra, então o portal traz o cadastro dele. Exceção da #1172 até ela entrar.
+- CA12 (R6): dado um adulto criado pelo cadastro rápido com e-mail, quando aceita o convite pelo link da ficha e entra, então o portal traz o cadastro dele. A #1172 já entrou: a conferência é direta.
 - CA13 (R7): dado um job `smoke` que falha, então o `ci-gate` falha.
 
 ## 4. Plano técnico
@@ -125,6 +125,8 @@ Correção de cada um: trocar o id curto por UUID fictício no teste, nunca afro
 
 ### 4.5 Etapa 3: fumaça
 
+O que foi construído difere em alguns pontos deste plano; ver "Desvios", na seção 7.
+
 Tudo em `frontend/fumaca/`, para o `changed-areas.sh` disparar sozinho e não cruzar com a #1193.
 
 - **`rodar.mjs`** (Node, sem dependência). Comando em `package.json`: `"fumaca": "node ../infra/scripts/fila.mjs fumaca -- node fumaca/rodar.mjs"`, na mesma fila do visual e do e2e. Passos:
@@ -152,7 +154,7 @@ Nada compara data do seed com "hoje".
 
 `frontend/fumaca/excecoes.ts`, um mecanismo só: `excecao(issue, motivo, prova)`. Ela roda a prova certa. Falhou: anota `#N` no relatório e segue. Passou: reprova com o texto do CA6. Cada exceção cobre uma asserção, não o teste inteiro; por isso não se usa `test.fail()`, que aceitaria qualquer outra falha do mesmo teste. Resposta HTTP inesperada durante uma tela só é tolerada se casar com `perfil + método + caminho + status` de uma exceção, e exceção sem ocorrência no perfil dela também reprova.
 
-O que falharia hoje:
+O que falharia na data do plano (a lista que ficou está na seção 7):
 
 | Issue | Prova na fumaça | Hoje |
 | --- | --- | --- |
@@ -201,15 +203,17 @@ Documentação: `frontend/README.md` (seção "Teste de fumaça": comando, vari�
 
 ## 5. Tarefas
 
+A situação de cada uma está na seção 7.
+
 Toda suíte pela fila da coordenação (`pesada.sh`). Escrever primeiro os testes das etapas 1 e 2 e vê-los falhar numa rodada.
 
-- [ ] T1 (R5, R6): CA11 em `SeedDataIT`, falhando; depois `19-comunicados.sql` e `openapi.yaml`. Prova: `./backend/mvnw -f backend/pom.xml verify "-Dtest=OpenApiContractTest,ContractRoutesTest" -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=SeedDataIT,HomologationSeedIT" -Djacoco.skip=true` e `bash infra/scripts/numeracao.sh`. Commit.
-- [ ] T2 (R4): `mocks/consultaInvalida.test.ts` com as 32 consultas, CA8 e CA9, falhando; gerador, tabela, validação e ligação no `handlers`; `usePendingRequests`. Prova: `lint`, `typecheck`, `npx vitest run src/mocks src/features/permissions`.
-- [ ] T3 (R4): uma rodada completa de `npm test` (D5), corrigir os testes com id curto e repetir só os que falharam. Commit.
-- [ ] T4 (R5): `fumaca/contrato.ts` com teste. Prova: `npx vitest run fumaca`.
-- [ ] T5 (R1, R2, R3): `rodar.mjs`, configuração, contas, vigia, exceções e telas. Prova: `npm run fumaca` verde; depois as provas negativas, registradas: tirar uma exceção necessária e pôr uma desnecessária, e as duas reprovam; Ctrl+C no meio e `docker ps -a`, `docker volume ls` sem `ctcore-fumaca`.
-- [ ] T6 (R5, R6): `contrato.fumaca.ts` e `fluxos.fumaca.ts`. Prova: `npm run fumaca`. Commit.
-- [ ] T7 (R7): job `smoke`, `ci-gate`, documentação e especificação. Prova: leitura do YAML e o CI do PR. Commit.
+- T1 (R5, R6): CA11 em `SeedDataIT`, falhando; depois `19-comunicados.sql` e `openapi.yaml`. Prova: `./backend/mvnw -f backend/pom.xml verify "-Dtest=OpenApiContractTest,ContractRoutesTest" -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=SeedDataIT,HomologationSeedIT" -Djacoco.skip=true` e `bash infra/scripts/numeracao.sh`. Commit.
+- T2 (R4): `mocks/consultaInvalida.test.ts` com as 32 consultas, CA8 e CA9, falhando; gerador, tabela, validação e ligação no `handlers`; `usePendingRequests`. Prova: `lint`, `typecheck`, `npx vitest run src/mocks src/features/permissions`.
+- T3 (R4): uma rodada completa de `npm test` (D5), corrigir os testes com id curto e repetir só os que falharam. Commit.
+- T4 (R5): `fumaca/contrato.ts` com teste. Prova: `npx vitest run fumaca`.
+- T5 (R1, R2, R3): `rodar.mjs`, configuração, contas, vigia, exceções e telas. Prova: `npm run fumaca` verde; depois as provas negativas, registradas: tirar uma exceção necessária e pôr uma desnecessária, e as duas reprovam; Ctrl+C no meio e `docker ps -a`, `docker volume ls` sem `ctcore-fumaca`.
+- T6 (R5, R6): `contrato.fumaca.ts` e `fluxos.fumaca.ts`. Prova: `npm run fumaca`. Commit.
+- T7 (R7): job `smoke`, `ci-gate`, documentação e especificação. Prova: leitura do YAML e o CI do PR. Commit.
 
 O visual das telas não é rodado para gerar nada. No CI, a suíte visual tem de passar sem nenhuma referência alterada; se uma mudar, o defeito é da validação.
 
@@ -222,3 +226,78 @@ O visual das telas não é rodado para gerar nada. No CI, a suíte visual tem de
 - **D5 (recusada: a suíte inteira é do CI) · Suíte inteira do front uma vez, local.** O AGENTS.md a deixa para o CI, mas esta mudança atinge todos os testes, e no épico o CI completo só roda no fim. **Recomendada: uma rodada, pela fila.** Sem ela, a lista de 4.4 continua estimativa.
 - **D6 · 400 de identificador malformado no caminho.** (a) uma convenção escrita no contrato, que o validador conhece; (b) declarar em 33 GETs e nas escritas. **Recomendada: (a).**
 - **D7 · Seed pela partida do servidor** (`CTCORE_SEED=homologacao`) em vez de `seed.sh` e nova partida. **Recomendada:** uma partida só, com as aulas geradas, e o mesmo caminho do staging.
+
+## 7. Construção
+
+Em 27/12/2026 o dono decidiu que os testes não rodam mais por item, e sim de uma vez no PR da branch do épico para a `dev`. Os resultados abaixo são anteriores e dizem em que código rodaram; o resto está em "Não executado".
+
+### Tarefas
+
+- [x] T1: seed e contrato (`a08374fa`).
+- [x] T2: mock, tabela e contador do menu (`1cfd4b72`). Depois, com a #1196, a data fora de 1900 a 2199 também é recusada.
+- [x] T3: no lugar da suíte inteira (D5 recusada), rodaram `src/mocks`, `src/features/permissions` e os 14 arquivos da tabela de 4.4. Nenhum teste com id curto quebrou.
+- [x] T4: `fumaca/contrato.ts` e o teste.
+- [x] T5 e T6: `npm run fumaca` escrito e rodado. **A última rodada completa teve 12 testes verdes e 1 vermelho**; o vermelho foi tratado depois e não rodou de novo.
+- [x] T7: job `smoke`, `ci-gate`, documentação. O job nunca rodou.
+
+### Provas executadas
+
+| O quê | Código | Resultado |
+| --- | --- | --- |
+| `SeedDataIT` com o seed antigo (vermelho) | antes de `a08374fa` | 30 testes, 1 falha: comunicado `CLASSES` sem dia |
+| `ContractRoutesTest`, `OpenApiContractTest`, `SeedDataIT`, `HomologationSeedIT` | mesclagem `327c9cb1` | 3, 4, 30 e 9 testes, 0 falhas |
+| 32 consultas do CA7, `consultaInvalida` e CA9 com a tabela vazia (vermelho) | antes de `1cfd4b72` | falharam: o mock respondia 200 |
+| `src/mocks`, `src/features/permissions`, `fumaca`, `StepDone` | `327c9cb1` com a etapa 4 | 85 arquivos, 636 testes, 0 falhas |
+| `test:estrutura` | idem | 52 arquivos, 1020 testes, 0 falhas |
+| `fila.test.mjs` | etapa 3 | 7 testes, 0 falhas |
+| `changed-areas.test.sh` | etapa 4 | todos `ok` |
+| Fumaça completa, de ponta a ponta | `327c9cb1` com a etapa 4 | 12 de 13; 3 min 29 s |
+
+A fumaça completa levou 3 min 29 s: servidor 3 s (já compilado; a primeira compilação não foi medida), front 1 s, banco 6 s, servidor com seed e aulas 11 s, testes 3,1 min. Fez 2336 chamadas de leitura, com 200 em 137 de 146 rotas (as 9 restantes estão em `SEM_200`, com motivo) e nenhuma diferença do contrato. Abriu 214 telas e abas: Coordenador 78, Administrador 72, Professor 8, Aluno 11, Responsável 11, múltiplo 11, Dono 15, Suporte 8. Essa rodada terminou em falha e não deixou contêiner, rede, volume nem processo.
+
+O teste vermelho foi o CA5: o defeito 3, abaixo. O fluxo passou a sair da linha antes de salvar.
+
+### Exceções que ficaram
+
+| Issue | O que a fumaça vê hoje |
+| --- | --- |
+| #1191 | o último acesso da academia não é gravado no login |
+| sem issue (defeito 1) | cada leitura troca o `XSRF-TOKEN` |
+| sem issue (defeito 2), duas | Minha conta do Dono e do Suporte: Notificações e Privacidade |
+
+As da #1196, #1172 e #1180 foram apagadas, porque elas já entraram na branch do épico, e viraram conferência direta. Quem corrigir a #1191 apaga a dela.
+
+### Defeitos novos, não corrigidos
+
+1. **O token CSRF muda a cada resposta.** Todo GET autenticado devolve um `XSRF-TOKEN` novo, e a escrita feita junto com leituras recebe 403 ao acaso (visto em `POST /announcements/preview`, com cookie e cabeçalho diferentes no mesmo pedido). Causa provável, por leitura: `SecurityConfig` com `STATELESS`, em que cada pedido conta como autenticação nova e troca o token.
+2. **Minha conta da equipe da plataforma.** `AccountPage.tsx` trata a conta sem vínculo como portal e mostra Notificações e Privacidade, que o servidor recusa (403 em `/auth/email-preferences`, `/portal/students` e `/portal/account-deletion`).
+3. **Cadastro rápido: conferência e gravação juntas.** Clicar em Salvar com o cursor na linha manda, no mesmo instante, a conferência (`dryRun: true`) e a gravação. A gravação deu 201 e a conferência, 409 `CONFLICT`, embora o contrato diga que ela responde 200. O aluno é gravado uma vez só. Apareceu em uma rodada, ao acaso; por isso não virou exceção medida, e o fluxo evita o caso.
+
+Também visto: `CoordinatorHomePage.test.tsx`, "CA9: carregando enquanto a rota demora", é instável sem este item (3 falhas em 6 rodadas sem o diff, 1 em 6 com ele).
+
+### Desvios
+
+- A tabela do mock é gerada e conferida por um teste do Vitest (`contratoConsultas.test.ts`; `npm run contrato:mock` o roda com `-u`), e não por um script à parte: um código só para gerar e conferir. Na última mesclagem, a linha de `/benefits` (`type` virou lista, #1180) foi editada à mão, porque o gerador é uma execução do Vitest.
+- Portas 56432 e 58180 a 58182, e não 55432 e 58080. `fumaca/arquivos.mjs` faz o papel de um armazenamento S3 vazio: sem ele, `/payment-proofs` respondia 500 por falta do ambiente.
+- O build do front é feito por `rodar.mjs`; o Playwright só sobe o `preview`. Tudo sai em `frontend/.fumaca/`.
+- `fila.mjs` espera até 60 s no Ctrl+C, só para a fumaça, para dar tempo de desmontar.
+- `rodar.mjs` só desmonta depois de conferir as portas: com elas ocupadas, o banco de pé é de outra rodada.
+- A exceção guarda o valor de hoje e o certo; um terceiro valor também reprova.
+- Dono e Suporte ativam as duas etapas pela API antes de abrir as telas, porque o seed os deixa sem.
+- `changed-areas.sh` mudou aqui: `infra/docker-compose.yml` e `infra/scripts/prepare-runtime-db.sh` passam a disparar o back-end.
+- Nenhuma tela de evento da Agenda é aberta: o seed não cria evento.
+- Baixado fora do repositório, na versão do lockfile: navegadores do Playwright em `~/.cache/ms-playwright` (chromium-1248, chromium_headless_shell-1248, ffmpeg-1013).
+
+### Não executado; roda no PR final
+
+- `npm run fumaca` no código final: o fluxo do CA5 e do CA12 depois do ajuste (inclusive o aluno ver o próprio cadastro no portal) e as conferências diretas da #1180.
+- As provas negativas do CA6 (tirar uma exceção necessária e pôr uma desnecessária), o Ctrl+C no meio (CA1) e a convivência com o ambiente de desenvolvimento no ar (CA2).
+- O job `smoke` e o `ci-gate` (CA13), no GitHub.
+- Vitest, `test:estrutura` e classes do Maven depois da segunda mesclagem do épico (#1179 tela, #1172, #1180), inclusive o CA9 com a linha de `/benefits` editada à mão.
+- A suíte inteira do front, o e2e e o visual. Estes testes usam ids curtos e não rodaram com o mock rígido: agenda: AgendaPage, EventPanelPage, LessonPanelPage, NewEventDialog, NewLessonDialog; announcements: EditAnnouncementPage, NewAnnouncementPage; benefits: BenefitsPage; charges: ChargePreviewPage, ChargesPage, DailyReceiptsPage, OneOffChargeDialog, OverduePage, StudentSearch; classes: ClassFormPage, ClassPanel, ClassesPage; data-security: ImportTab; graduations: GraduationBatchPage, GraduationsPage; organization: TransferCoordinationDialog; payables: PayableDialog, PayablesPage, PayablesSummaryPage; payment-proofs: PaymentProofsPage; plans: PlanFormDialog, PlansPage; portal-requests: PortalRequestsPage; portal: PaymentDialog, PortalHomePage; students: AnonymizeStudentDialog, BirthdaysCard, ChangePlanDialog, RecordGraduations, StudentSimpleList, StudentsPage, enrollment-wizard/ClassWarnings, enrollment-wizard/StepModalities, quick/QuickRegistrationPage; teachers: TeacherEditPage, TeacherNewPage, TeacherPanel, TeachersPage; units: DeactivateUnitDialog, UnitSettingsPage, UnitsPage.
+
+### A gerar no PR final
+
+Nenhuma referência visual nova. Se alguma mudar, o defeito é da validação do mock.
+
+O quarto item do "Pronto quando" (colunas gravadas à mão) segue aberto até a #1191 entrar.

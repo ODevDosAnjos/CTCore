@@ -92,7 +92,7 @@ test("sino 99+", async ({ page, msw }) => {
 
 ## Teste de fumaça
 
-`npm run fumaca` (`fumaca/rodar.mjs`) sobe um PostgreSQL próprio, o servidor, que ao subir migra, aplica `infra/seed` e gera as aulas, e o build de produção do front, sem mock. Num navegador só, entra com cada perfil do seed, abre todas as telas dele e compara as respostas com `docs/openapi.yaml`; no fim desmonta tudo, também com Ctrl+C. Roda ao lado do ambiente de desenvolvimento: usa o projeto `ctcore-fumaca` do Docker, com volume próprio, e as portas 56432, 58180, 58181 e 5188. Precisa do Docker, do Java 21 e, na primeira vez, de `npx playwright install chromium`. No CI é o job `smoke`.
+`npm run fumaca` (`fumaca/rodar.mjs`) sobe um PostgreSQL próprio, o servidor, que ao subir migra, aplica `infra/seed` e gera as aulas, e o build de produção do front, sem mock. Num navegador só, entra com cada perfil do seed, abre todas as telas dele e compara as respostas com `docs/openapi.yaml`; no fim desmonta tudo, também com Ctrl+C. Roda ao lado do ambiente de desenvolvimento: usa o projeto `ctcore-fumaca` do Docker, com volume próprio, e as portas 56432, 58180, 58181, 58182 e 5188. Precisa do Docker, do Java 21 e, na primeira vez, de `npx playwright install chromium`. No CI é o job `smoke`.
 
 - **Um teste só:** `npm run fumaca -- -g "coordenador"`. Entra na fila dos testes pesados.
 - **Investigar:** `FUMACA_MANTER=1 npm run fumaca` deixa tudo de pé e diz como desmontar. `FUMACA_JAR=<jar>` pula a compilação do servidor. O log do servidor fica em `.fumaca/servidor.log`; o rastro de cada falha, em `.fumaca/resultados/`.

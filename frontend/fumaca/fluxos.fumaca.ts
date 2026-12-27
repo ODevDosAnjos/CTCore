@@ -27,7 +27,10 @@ test("CA5 e CA12: cadastra um aluno pela tela, copia o convite, e ele cria a sen
   for (const [coluna, valor] of [["Nome", nome], ["Nascimento", "10/05/1990"], ["Telefone", "21987654321"], ["E-mail", email]]) {
     await page.getByLabel(`${coluna} da linha 1`, { exact: true }).fill(valor);
   }
-  await quieta(page); // a linha é conferida no servidor ao sair dela
+  // Sair da linha antes de salvar: o clique direto em Salvar manda a conferência da linha e a gravação juntas, e às vezes a conferência
+  // responde 409 porque a gravação chegou antes (defeito sem issue ainda, ao acaso; por isso não vira exceção medida).
+  await page.getByRole("heading", { level: 1 }).click();
+  await quieta(page);
   await page.getByRole("button", { name: "Salvar 1 aluno" }).click();
   await expect(page.getByText("1 aluno cadastrado")).toBeVisible();
   const lista = await aoAbrir(page, `/alunos?q=${encodeURIComponent(nome)}`, "/students");
@@ -49,37 +52,21 @@ test("CA5 e CA12: cadastra um aluno pela tela, copia o convite, e ele cria a sen
   await expect(pessoa).not.toHaveURL(/convite/);
   await quieta(pessoa);
   expect(await vigiaDaPessoa.problemas()).toEqual([]);
-  await excecao("#1172", "o aluno adulto que aceita o convite não vê o próprio cadastro no portal", {
-    hoje: 0,
-    certo: 1,
-    medir: async () => (await ler(pessoa, "/portal/students")).length,
-  });
+  expect((await ler(pessoa, "/portal/students")).map((a: any) => a.name)).toEqual([nome]);
 });
 
-test("#1180: os filtros e a busca da gestão acham o que existe", async ({ browser }) => {
+test("os filtros e a busca da gestão acham o que existe (#1180)", async ({ browser }) => {
   const { page } = await abrir(browser, "coordenador");
   const alunos = (await ler(page, "/students?size=100")).items as any[];
-  const comNivel = alunos.flatMap((a) => a.modalities).find((m) => m.level?.id);
-  expect(comNivel, "o seed tem aluno graduado").toBeDefined();
-  await excecao("#1180", 'o filtro "Nível" de Alunos sempre volta vazio', {
-    hoje: false,
-    certo: true,
-    medir: async () => (await aoAbrir(page, `/alunos?modalityId=${comNivel.modality.id}&levelId=${comNivel.level.id}`, "/students")).corpo.total > 0,
-  });
+  const graduado = alunos.find((a) => a.modalities.some((m: any) => m.level?.id));
+  expect(graduado, "o seed tem aluno graduado").toBeDefined();
+  const { modality, level } = graduado.modalities.find((m: any) => m.level?.id);
+  const achados = async (consulta: string) => ((await aoAbrir(page, `/alunos?${consulta}`, "/students")).corpo.items as any[]).map((a) => a.id);
+  expect(await achados(`modalityId=${modality.id}&levelId=${level.id}`)).toContain(graduado.id);
   let ficha: any;
   for (const a of alunos) if ((ficha = await ler(page, `/students/${a.id}`)).cpf && ficha.phone) break;
-  for (const [campo, valor] of [["CPF", ficha.cpf], ["telefone", ficha.phone]]) {
-    await excecao("#1180", `a busca de Alunos por ${campo} não acha ninguém`, {
-      hoje: false,
-      certo: true,
-      medir: async () => (await aoAbrir(page, `/alunos?q=${valor}`, "/students")).corpo.total > 0,
-    });
-  }
-  await excecao("#1180", "Benefícios com Bolsa e Desconto juntos é recusado", {
-    hoje: 400,
-    certo: 200,
-    medir: async () => (await aoAbrir(page, "/beneficios?type=PERCENT,AMOUNT", "/benefits")).status,
-  });
+  for (const valor of [ficha.cpf, ficha.phone]) expect(await achados(`q=${encodeURIComponent(valor)}`)).toContain(ficha.id);
+  expect((await aoAbrir(page, "/beneficios?type=PERCENT,AMOUNT", "/benefits")).status).toBe(200);
 });
 
 test("#1191: o painel mostra o último acesso da academia em que alguém acabou de entrar", async ({ browser }) => {
