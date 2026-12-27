@@ -16,7 +16,33 @@ docs/       especificação 1.2 e OpenAPI
 
 ## Ambiente local
 
-Precisa do Docker com Compose. Sem criar `.env`, de dentro de `infra/`:
+O front roda de dois modos. Confira em qual você está:
+
+| | Sistema inteiro | Só as telas (mock) |
+| --- | --- | --- |
+| Comando do front | `VITE_USE_MSW=false npm run dev` | `npm run dev` |
+| Dados | os do seed, no seu banco | inventados; nada é gravado |
+| Entrar com a senha `123` | é recusado | entra, como "Ana", Coordenadora |
+
+### Sistema inteiro
+
+Precisa de Docker com Compose, Java 21 (`JAVA_HOME`), Node 24 e `bash` (no Windows, use o Git Bash). Da raiz do repositório:
+
+1. Banco, arquivos e caixa de e-mail: `docker compose -f infra/docker-compose.yml up -d --wait`
+2. Papel do banco, **antes** da primeira subida do back-end: `bash infra/scripts/prepare-runtime-db.sh`
+3. Back-end, em outro terminal: `./backend/mvnw -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=local`. Está pronto quando `curl localhost:8081/actuator/health` responde `UP`.
+4. Dados fictícios, com o back-end de pé: `bash infra/scripts/seed.sh`
+5. Pare o back-end (Ctrl+C) e repita o passo 3: é nessa subida que as aulas da Agenda são criadas.
+6. Front, em outro terminal: `cd frontend && npm ci && VITE_USE_MSW=false npm run dev`
+
+Abra `http://localhost:5173` no Chrome ou no Firefox (o Safari pode recusar o cookie de sessão sem HTTPS; não conferido) e entre com `admin@ctcore.test` / `admin123`. As outras contas estão em "Dados fictícios"; a do Coordenador pede o código das duas etapas.
+
+- **E-mails:** todos chegam em `http://localhost:8025`, inclusive o link de convite e o de nova senha; ao reiniciar, a caixa esvazia. Com a caixa parada, eles esperam na fila e são reenviados por cerca de 2h30. SMS e push não aparecem em lugar nenhum.
+- **Outra porta para a API:** suba o back-end com `SERVER_PORT=<porta>` e o front com `API_PROXY=http://localhost:<porta>`.
+
+### Serviços do compose
+
+Sem criar `.env`, de dentro de `infra/`:
 
 ```
 cd infra
@@ -33,7 +59,7 @@ Antes de iniciar o back-end, execute `bash infra/scripts/prepare-runtime-db.sh` 
 
 ### Dados fictícios
 
-Com o ambiente de pé e o back-end rodado ao menos uma vez (ele aplica as migrações): `bash infra/scripts/seed.sh`. Aplica `infra/seed/*.sql` em ordem do nome no PostgreSQL local, sem duplicar nem sobrescrever (pode rodar de novo). Item que cria tabela acrescenta `infra/seed/NN-nome.sql` com `on conflict do nothing`. Para zerar tudo: `docker compose down -v`.
+Com o ambiente de pé e o back-end rodado ao menos uma vez (ele aplica as migrações): `bash infra/scripts/seed.sh`. Aplica `infra/seed/*.sql` em ordem do nome no PostgreSQL local, sem duplicar nem sobrescrever (pode rodar de novo). Item que cria tabela acrescenta `infra/seed/NN-nome.sql` com `on conflict do nothing`. Para zerar tudo, de dentro de `infra/`: `docker compose down -v`.
 
 O seed cria 2 organizações (a principal com 3 unidades), 6 professores, cerca de 60 alunos com responsáveis e irmãos, planos, cobranças em todas as situações, pedidos do portal, comunicados e notificações. Tudo é fictício (e-mails só em `.test`/`.example`, CPFs de teste).
 
@@ -65,13 +91,23 @@ O seed cria 2 organizações (a principal com 3 unidades), 6 professores, cerca 
 3. Entre com as contas da tabela. O Coordenador configura as duas etapas no primeiro acesso (RN-ACE-17).
 4. Rodar de novo é seguro: recria sempre do zero.
 
-**Aulas na Agenda (RN-AGE-01).** O seed cria turmas, mas nenhuma aula: as aulas nascem pela tarefa diária do back-end, que roda às 03:00 UTC e mantém 8 semanas à frente, e também na hora quando uma turma é criada ou tem os horários alterados pela tela (só as aulas dessa turma). Para ver a Agenda com aulas logo depois do seed, com o back-end rodando: em Operação › Turmas, crie uma turma (ou edite os horários de uma turma do seed e salve). A Agenda mostra as 8 semanas a partir de hoje. Dia sem aula do seed (daqui a 10 dias) cancela as aulas do dia quando elas são geradas.
+**Hoje este caminho falha** (issue 1243): a auditoria recusa ser esvaziada, a transação é desfeita e nada muda no banco. Use a homologação automática.
+
+**Aulas na Agenda (RN-AGE-01).** O seed cria turmas, mas nenhuma aula: as aulas nascem pela tarefa diária do back-end, que roda às 03:00 UTC e mantém 8 semanas à frente, e também na hora quando uma turma é criada ou tem os horários alterados pela tela (só as aulas dessa turma). O back-end faz a rodada do dia ao subir, e o seed a libera de novo: para ver a Agenda com aulas logo depois do seed, reinicie o back-end. A Agenda mostra as 8 semanas a partir de hoje. Dia sem aula do seed (daqui a 10 dias) cancela as aulas do dia quando elas são geradas.
 
 | Serviço | Para que serve | Endereço (só em 127.0.0.1) |
 | --- | --- | --- |
 | `postgres` | PostgreSQL 16 | `localhost:5432` · banco, usuário `ctcore`, senha `ctcore_dev` |
 | `storage` | Arquivos compatíveis com S3 (SeaweedFS) | `http://localhost:8333` · saúde em `/status` · credenciais fictícias de desenvolvimento em `infra/storage/s3.json` |
-| `mailbox` | Caixa de e-mail falsa (Mailpit) | SMTP `localhost:1025` · interface `http://localhost:8025` |
+| `mailbox` | Caixa de e-mail falsa (Mailpit) | `http://localhost:8025` · recebe os e-mails do back-end no perfil `local` |
+
+**O armazenamento ocupa 7 GB?** Ele foi criado antes de a reserva diminuir (hoje, cerca de 225 MB). Continua funcionando; o espaço só volta recriando o volume. **Isso apaga os arquivos enviados na sua máquina** (logos, fotos, comprovantes), e o banco continua citando os que sumiram. Se quiser, da raiz; depois reinicie o back-end:
+
+```
+docker compose -f infra/docker-compose.yml rm -sf storage
+docker volume rm ctcore_storage-data
+docker compose -f infra/docker-compose.yml up -d --wait storage
+```
 
 ## Front-end
 
@@ -79,7 +115,7 @@ Precisa do Node 24. De dentro de `frontend/`:
 
 ```
 npm ci               # instala as dependências
-npm run dev          # sobe em http://localhost:5173 (MSW ligado; /api vai para o back-end em :8080)
+npm run dev          # sobe em http://localhost:5173, só com as telas: dados inventados, sem back-end (sistema inteiro: "Ambiente local")
 npm run build        # constrói
 npm run lint         # lint, com a regra de texto literal
 npm run typecheck    # tipos
@@ -114,12 +150,16 @@ Cada pasta tem o seu `Dockerfile` (multi-stage): `backend/` gera a imagem do bac
 ```
 docker build -f backend/Dockerfile -t ctcore-backend .
 docker build -t ctcore-frontend frontend
-docker compose -f infra/docker-compose.yml up -d --wait postgres
-docker run --rm -e SPRING_PROFILES_ACTIVE=local -e DB_HOST=host.docker.internal -p 8080:8080 -p 8081:8081 ctcore-backend   # curl localhost:8081/actuator/health
+docker compose -f infra/docker-compose.yml up -d --wait
+bash infra/scripts/prepare-runtime-db.sh    # papel do banco: antes da primeira subida do back-end
+# back-end no Linux (curl localhost:8081/actuator/health)
+docker run --rm --network host -e SPRING_PROFILES_ACTIVE=local ctcore-backend
+# back-end no macOS e no Windows
+docker run --rm -e SPRING_PROFILES_ACTIVE=local -e DB_HOST=host.docker.internal -p 8080:8080 -p 8081:8081 ctcore-backend
 docker run --rm -p 8082:8080 ctcore-frontend                                                # http://localhost:8082
 ```
 
-O perfil `local` traz os valores de desenvolvimento. Fora dele, a imagem não sobe sem as variáveis de "Variáveis obrigatórias", abaixo. `TWO_FACTOR_ENCRYPTION_KEY` (32 bytes em base64): gere uma com `openssl rand -base64 32`. Perder a chave invalida os segredos das duas etapas já guardados. No Linux, em vez de `host.docker.internal`, use `--network host` e dispense o `DB_HOST`. Outras variáveis: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `MANAGEMENT_PORT`.
+O perfil `local` traz os valores de desenvolvimento. Fora dele, a imagem não sobe sem as variáveis de "Variáveis obrigatórias", abaixo. `TWO_FACTOR_ENCRYPTION_KEY` (32 bytes em base64): gere uma com `openssl rand -base64 32`. Perder a chave invalida os segredos das duas etapas já guardados. No Linux é preciso `--network host`, porque o banco só escuta em `127.0.0.1`. No macOS e no Windows, a imagem sobe sem os arquivos e com os e-mails na fila: para usar tudo, prefira "Sistema inteiro". Outras variáveis: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `MANAGEMENT_PORT`.
 
 O `CI` constrói a imagem do back-end quando a etapa `backend` roda e a do front-end quando a `frontend` roda; as duas entram no `ci-gate`.
 
@@ -141,11 +181,18 @@ Fora deste passo, e da #192: escolher o registro, publicar em ambientes, aprova�
 
 | Ambiente | Onde roda | O que recebe |
 | --- | --- | --- |
-| Local | docker-compose (`infra/`) e o front com MSW (`npm run dev`) | o que está na sua máquina |
+| Local | docker-compose (`infra/`), o back-end e o front, com ou sem MSW ("Ambiente local") | o que está na sua máquina |
 | Staging | front na Vercel, em dois projetos ("Site e aplicativo", abaixo): aplicativo em `app.stg.ctcore.com.br` (repassa `/api` para a API) e site em `stg.ctcore.com.br`; até a troca, `stg.ctcore.com.br` é o aplicativo; API no Render, plano gratuito, que dorme depois de 15 min sem uso e demora alguns minutos para voltar; banco no Supabase | cada merge na `dev`, sozinho; os dados vêm do seed de homologação (`CTCORE_SEED`, em "Dados fictícios") |
 | Produção | ainda não existe (#192); domínio `ctcore.com.br` | a `main`, quando o dono publica |
 
 Endereços e chaves da hospedagem ficam só nos painéis da Vercel, do Render e do Supabase, nunca no repositório.
+
+**E-mails no staging: o que não dá para testar.** Nenhum e-mail sai, e o texto não fica guardado: é apagado ao enviar, e o banco só tem o hash do código.
+
+- **Dá:** entrar com as contas do seed; copiar o link do convite de um responsável ou de um aluno adulto, na ficha do aluno (RN-ACE-26).
+- **Só no local, até a #176:** nova senha, convite da equipe, troca de e-mail e confirmação do cadastro.
+
+Não há tela nem rota que mostre esses links, de propósito: quem vê o link entra na conta de outra pessoa.
 
 **Primeiro Dono da plataforma (RN-PNL-11).** A produção nasce sem equipe e sem seed: informe o e-mail da pessoa em `PLATFORM_OWNER_EMAIL` na hospedagem da API. Na subida, sem Dono ativo, a conta desse e-mail vira Dono; ela define a senha em "Esqueci minha senha" (em produção, depende do e-mail real, #176) e configura as duas etapas no primeiro acesso. Com um Dono ativo, a variável é ignorada.
 
