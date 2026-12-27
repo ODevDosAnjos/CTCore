@@ -1,7 +1,9 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
+import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import java.io.IOException;
@@ -125,6 +127,7 @@ class PortalStudentController {
     PortalSchedule.View schedule(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID studentId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week, @RequestParam(required = false) PortalSchedule.Scope scope) {
         terms.requireAccepted(who);
+        if (week != null && !Dates.accepts(week)) throw new ApiValidationException("week", "data inválida");
         return schedule.view(who, studentId, week, scope);
     }
 

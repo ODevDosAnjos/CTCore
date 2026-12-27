@@ -1,5 +1,6 @@
 package br.com.ctcore.communication;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -95,7 +96,7 @@ public class Announcements {
     private static LocalDate date(String field, String value) {
         if (value == null || value.isBlank()) return null;
         try {
-            return LocalDate.parse(value);
+            return Dates.parse(value);
         } catch (DateTimeException e) {
             throw new ApiValidationException(field, "use AAAA-MM-DD");
         }

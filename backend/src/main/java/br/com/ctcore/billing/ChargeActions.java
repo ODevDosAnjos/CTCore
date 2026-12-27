@@ -1,5 +1,6 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
@@ -253,7 +254,7 @@ public class ChargeActions {
         if (n < 1 || n > MAX_INSTALLMENTS) throw new ApiValidationException("installments", "de 1 a " + MAX_INSTALLMENTS);
         LocalDate first;
         try {
-            first = LocalDate.parse(in.firstDueOn());
+            first = Dates.parse(in.firstDueOn());
         } catch (DateTimeParseException | NullPointerException e) {
             throw new ApiValidationException("firstDueOn", "data inválida");
         }

@@ -64,6 +64,9 @@ class PortalPaymentsIT extends PortalPaymentBase {
             assertThat(r.getStatus()).isEqualTo(422);
             assertThat(r.getContentAsString()).contains("\"chargeIds\"");
         }
+        var nullId = pay(f.who(), "{\"id\":\"" + UUID.randomUUID() + "\",\"chargeIds\":[\"" + f.a() + "\",null]}"); // #1196 CA16
+        assertThat(nullId.getStatus()).isEqualTo(422);
+        assertThat(nullId.getContentAsString()).contains("\"chargeIds\"");
         noAttempt();
     }
 

@@ -1,5 +1,6 @@
 package br.com.ctcore.agenda;
 
+import br.com.ctcore.api.Dates;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -100,7 +101,7 @@ public class AgendaEvents {
         LocalDate date;
         try {
             if (in.date() == null || in.date().isBlank()) throw new ApiValidationException("date", "obrigatório");
-            date = LocalDate.parse(in.date());
+            date = Dates.parse(in.date());
         } catch (DateTimeParseException e) {
             throw new ApiValidationException("date", "data inválida, use yyyy-MM-dd");
         }
