@@ -230,7 +230,8 @@ Executado, sempre sobre a árvore de trabalho a partir do commit `f3dccbe3`:
 
 - Testes novos no código anterior: `PlatformAccountRecoveryIT`, 13 casos, 12 falharam (a ação de confirmação e a rota não existiam); passou só o que confere os valores aceitos pelo banco. No front, 35 casos em 4 arquivos, 16 falharam (botão, orientação na tela do código e rótulos de auditoria ausentes); os casos do mock passaram porque mock e contrato já estavam no lugar.
 - Com o servidor pronto, uma rodada parou nos testes rápidos: `SessionDoorTest` 2, `ReasonsTest` 24, `ContractRoutesTest` 3 e `AuditAreaTest` 2, sem falha; `OpenApiContractTest` 1 falha em 4 (descrição sem aspas no YAML), corrigida e **não executada de novo**. `SessionService` e `AuthService` mudaram depois dessa rodada (D13), então `SessionDoorTest` também precisa rodar de novo.
-- `test-compile`, `lint`, `typecheck`, `numeracao.sh` e gitleaks: sem erro.
+- `test-compile`, `lint`, `typecheck`, `numeracao.sh` e gitleaks: sem erro, antes dos commits e de novo com a branch do épico trazida (#1172, #1180, #1184 e #1194). `contratoConsultas.json` (#1194) não muda: só cobre leitura com parâmetro de consulta, e as duas rotas novas são POST sem consulta. O teste que o confere fica para o PR final.
+- A lista da V143 foi comparada por script com a da V141 da #1183, ainda não mesclada: são os mesmos modelos mais `TWO_FACTOR_RESET`.
 
 Não executado; roda no PR final:
 
