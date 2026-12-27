@@ -17,13 +17,21 @@ import org.springframework.stereotype.Component;
 
 /**
  * RN-PAG-12 (D12): consulta o provedor pelas nossas tentativas e aplica a mesma confirmação do aviso, que baixa o que faltou e abre o alerta de
- * divergência. De hora em hora, as pendentes dos últimos 7 dias; de madrugada, as criadas ou resolvidas ontem (data da unidade). O erro de uma
- * tentativa vai ao log sem dado pessoal e não impede as outras.
+ * divergência. De hora em hora, as pendentes dos últimos 7 dias; de madrugada, as criadas ou resolvidas ontem (data da unidade) e as que têm alerta
+ * aberto, de qualquer idade (issue 1191). O erro de uma tentativa vai ao log sem dado pessoal e não impede as outras.
  */
 @Component
 public class PaymentReconciliation {
     private static final Logger LOG = LoggerFactory.getLogger(PaymentReconciliation.class);
     private static final String YESTERDAY = Charges.today("u") + " - 1";
+
+    /**
+     * RN-PNL-05 (issue 1191): alerta aberto. Fica fora a tentativa com caso já fechado de um pagamento que não chegou a ser gravado: a consulta daria baixa em dinheiro
+     * que a gestão já devolveu ou usou como crédito; o alerta dela sai quando o último caso fecha.
+     */
+    private static final String OPEN_ALERT = "exists (select 1 from payment_alert pa where pa.attempt_id = a.id and pa.kind in ('WEBHOOK_FAILURE', 'DIVERGENCE') and pa.resolved_at is null) "
+            + "and not exists (select 1 from payment_duplicate d where d.attempt_id = a.id and d.status <> 'OPEN' "
+            + "and not exists (select 1 from provider_payment pp where pp.provider_payment_id = d.provider_id))";
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
@@ -70,7 +78,7 @@ public class PaymentReconciliation {
     }
 
     public void runNightly() {
-        run("((a.created_at at time zone u.timezone)::date = " + YESTERDAY + " or (a.resolved_at at time zone u.timezone)::date = " + YESTERDAY + ")");
+        run("((a.created_at at time zone u.timezone)::date = " + YESTERDAY + " or (a.resolved_at at time zone u.timezone)::date = " + YESTERDAY + " or (" + OPEN_ALERT + "))");
     }
 
     private void run(String which) {

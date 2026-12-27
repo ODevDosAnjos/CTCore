@@ -80,6 +80,28 @@ class PlatformAlertsIT extends PlatformBase {
     }
 
     @Test
+    @DisplayName("RN-PNL-05 (issue 1191): CA14: uma linha por organização e tipo: divergência junto com a fatura paga em dobro, e só o reembolso mais recente")
+    void onePerOrganizationAndKind() {
+        UUID a = org("Org A", "2026-01-01T12:00:00Z");
+        raw("insert into payment_alert (id, organization_id, unit_id, attempt_id, kind, detail, created_at) values (?, ?, ?, ?, 'DIVERGENCE', 'x', '2026-12-14T12:00:00Z'::timestamptz)",
+                UUID.randomUUID(), a, UUID.randomUUID(), UUID.randomUUID());
+        duplicate(a, "APPROVED");
+        duplicate(a, "APPROVED");
+        refunded();
+        UUID second = org("Reembolsada antes", "2026-08-01T12:00:00Z");
+        invoice(second, "2026-08-05", 15000, "REFUNDED", "2026-08-05T12:00:00Z");
+        raw("insert into subscription_refund (organization_id, invoice_id, holder_document_hash, phone_hash, refunded_at) "
+                + "values (?, (select id from subscription_invoice where organization_id = ?), ?, ?, '2026-08-10T12:00:00Z'::timestamptz)", second, second, Codes.hash("99999999000191"), Codes.hash(PHONE));
+        UUID repeat = org("Voltou", "2026-12-10T12:00:00Z");
+        admin.update("update organization set holder_document = ? where id = ?", DOCUMENT, repeat);
+        coordinatorPhone(repeat, PHONE);
+
+        assertThat(read().alerts()).extracting(x -> x.kind() + ":" + x.organizationName() + ":" + x.month())
+                .containsExactly("DIVERGENCE:Org A:null", "REFUND_REPEAT:Voltou:2026-11");
+        assertThat(read().health().openDivergences()).isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("RN-PNL-01: CA10: a resposta lida como texto não traz documento, telefone, e-mail nem dado de aluno")
     void noPersonalData() throws Exception {
         refunded();

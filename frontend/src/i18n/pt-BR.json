@@ -4081,6 +4081,7 @@
       "search": "Buscar organização pelo nome",
       "emptyTitle": "Nenhuma Organização",
       "emptyText": "Quando houver organizações cadastradas, elas aparecem aqui.",
+      "noAccessRecord": "Sem registro",
       "columns": {
         "name": "Organização",
         "coordinator": "Coordenador",
