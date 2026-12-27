@@ -32,12 +32,6 @@ class PaymentCasesIT extends PaymentOnlineBase {
         linked(t.orgId(), Role.COORDINATOR, "payon-", t.unitId());
     }
 
-    private void payAtCounter(UUID charge) {
-        adminJdbc().update("update charge set status = 'PAID' where id = ?", charge);
-        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
-                + "select gen_random_uuid(), organization_id, id, student_id, unit_id, amount_cents, 'CASH', 'MANAGEMENT', now() from charge where id = ?", charge);
-    }
-
     private String caseOf(Paying a) {
         return adminJdbc().queryForList("select kind || ':' || status from payment_duplicate where attempt_id = ? order by kind", String.class, a.id()).toString();
     }

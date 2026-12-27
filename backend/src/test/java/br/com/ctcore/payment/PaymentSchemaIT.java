@@ -78,6 +78,12 @@ class PaymentSchemaIT extends PaymentOnlineBase {
         assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "CASH", 100, "p1")).hasMessageContaining("payment_attempt_method_check");
         assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "CREDIT_CARD", 0, "p2")).hasMessageContaining("payment_attempt_amount_cents_check");
         assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), "CREDIT_CARD", 100, provider)).hasMessageContaining("provider_id");
+        // Issue 1173 (V136): o devolvido de um caso começa em zero e nunca passa do valor dele.
+        assertThat(adminJdbc().queryForObject("select refunded_cents from payment_duplicate where attempt_id = ?", Long.class, attempt)).isZero();
+        for (long cents : new long[] {-1, 101}) {
+            assertThatThrownBy(() -> adminJdbc().update("update payment_duplicate set refunded_cents = ? where attempt_id = ?", cents, attempt))
+                    .hasMessageContaining("payment_duplicate_refunded_check");
+        }
         String alert = "insert into payment_alert (id, organization_id, unit_id, attempt_id, kind, detail) values (?, ?, ?, ?, 'DIVERGENCE', 'y')";
         assertThatThrownBy(() -> adminJdbc().update(alert, UUID.randomUUID(), t.orgId(), t.unitId(), attempt)).hasMessageContaining("payment_alert_open_once");
         adminJdbc().update("update payment_alert set resolved_at = now() where attempt_id = ?", attempt);
