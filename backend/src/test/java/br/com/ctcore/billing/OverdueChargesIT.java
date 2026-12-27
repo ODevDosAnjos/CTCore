@@ -116,8 +116,7 @@ class OverdueChargesIT extends ChargeActionsBase {
         adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
         UUID s = named(t, "bloqueio");
         // Bloqueio em 30 dias: atraso de 30 é hoje, 25 é hoje + 5, 24 é hoje + 6 e 31 já passou.
-        for (int late : new int[] {30, 25, 24, 31}) overdue(t, s, late, late);
-        adminJdbc().update("update charge set type = 'MONTHLY' where organization_id = ?", t.orgId());
+        for (int late : new int[] {30, 25, 24, 31}) BillingFixtures.monthly(adminJdbc(), overdue(t, s, late, late));
         overdue(t, s, 27, 999);
         assertThat(items("?faixa=BLOCKING_SOON", coordinator)).isEmpty();
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
@@ -135,7 +134,7 @@ class OverdueChargesIT extends ChargeActionsBase {
         var admin = account(t, Role.ADMINISTRATOR);
         UUID s = named(t, "bloqueio");
         UUID near = overdue(t, s, 25, 100), far = overdue(t, s, 40, 200), oneOff = overdue(t, s, 30, 300);
-        adminJdbc().update("update charge set type = 'MONTHLY' where id in (?, ?)", near, far);
+        for (UUID id : new UUID[] {near, far}) BillingFixtures.monthly(adminJdbc(), id);
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
         JsonNode items = items("?sort=amount,asc", admin);
         assertThat(items.get(0).get("daysToBlock").asInt()).isEqualTo(5);
@@ -234,5 +233,28 @@ class OverdueChargesIT extends ChargeActionsBase {
         JsonNode payer = ok(send(HttpMethod.GET, "/charges/overdue", null, coordinator), 200).get("items").get(0).get("payer");
         assertThat(payer.get("name").asText()).isEqualTo("Responsável");
         assertThat(payer.get("phone").asText()).isEqualTo("11987654321");
+    }
+
+    @Test
+    @DisplayName("#1186 CA4: parcela de avulsa e de taxa renegociadas não têm dias para bloquear nem entram em BLOCKING_SOON; a de mensalidade tem")
+    void installmentsOfLooseCharges() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
+        UUID s = named(t, "parcelas");
+        UUID oneOff = open(t, s, 100), fee = open(t, s, 200), monthly = open(t, s, 300);
+        adminJdbc().update("update charge set type = 'ENROLLMENT_FEE' where id = ?", fee);
+        BillingFixtures.monthly(adminJdbc(), monthly);
+        for (UUID id : new UUID[] {oneOff, fee, monthly}) {
+            ok(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(id), null, today().plusDays(1).toString(), 1, "DUE_DATE_CHANGE"), admin), 201);
+        }
+        adminJdbc().update("update charge set due_on = ? where type = 'INSTALLMENT'", today().minusDays(25));
+
+        JsonNode items = items("?sort=amount,asc", admin);
+        assertThat(items).hasSize(3);
+        assertThat(items.get(0).get("daysToBlock").isNull()).as("avulsa").isTrue();
+        assertThat(items.get(1).get("daysToBlock").isNull()).as("taxa").isTrue();
+        assertThat(items.get(2).get("daysToBlock").asInt()).isEqualTo(5);
+        assertThat(items("?faixa=BLOCKING_SOON", admin).findValues("amountCents")).extracting(JsonNode::asInt).containsExactly(300);
     }
 }

@@ -6692,6 +6692,7 @@ export const routes: Route[] = [
       if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
       const originals = found as MockCharge[];
       if (new Set(originals.map((c) => c.studentId)).size > 1 || new Set(originals.map((c) => c.unitId)).size > 1) return studentBad("chargeIds", "do mesmo aluno e da mesma unidade");
+      if (new Set(originals.map((c) => c.modalityRowId)).size > 1) return studentBad("chargeIds", "da mesma modalidade, sem misturar mensalidade com avulsa ou taxa");
       if (originals.some((c) => c.status !== "OPEN")) return conflict();
       const sum = originals.reduce((t, c) => t + c.amountCents, 0);
       const total = b.amountCents ?? sum;
