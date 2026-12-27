@@ -1,7 +1,7 @@
 # 1172 — Aluno adulto: aceitar o convite liga a conta do portal ao cadastro
 
 Origem: issue #1172 (épico #1170, achados ALU-01 e COM-07). Branch: `item/1172-aluno-adulto-convite-portal`.
-Tempos: especificar <min> · construir <min> · verificar <min> · entregar <min>
+Tempos: especificar não registrado · construir não registrado (o relógio inclui a espera da fila de testes) · verificar · entregar
 
 Tamanho: cabe num PR revisável. No back-end, 1 classe nova, 5 alteradas e 1 migração; mais especificação, contrato, 2 arquivos do front (textos e um tipo) e testes. Sem divisão em etapas.
 As linhas citadas são da `dev` em `e269cdf0`, anterior à branch do épico; o que mudou desde então está em "Construção". Plano aprovado pela coordenação do épico em 26/12/2026, com D1 a D10 nas opções recomendadas. Caminhos curtos (`student/…`) ficam em `backend/src/main/java/br/com/ctcore/`; os de teste, em `backend/src/test/java/br/com/ctcore/`.
@@ -262,20 +262,20 @@ Efeito a conhecer: na primeira execução depois da migração, a tarefa do praz
 
 Comando de prova dos ITs, trocando `<Classes>`: `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=<Classes>" -Djacoco.skip=true`
 
-- [ ] T1: especificação (RN-ACE-28, RN-MAT-08, RF-MAT-06), antes do código. Cobre CA16. Prova: leitura do diff.
-- [ ] T2: `student/AdultPortalAccountIT` (novo), com os casos de CA1 a CA6, CA8 a CA11, CA13 e CA15, visto falhar no código de hoje. Prova: `AdultPortalAccountIT`, com a falha registrada. Regras do teste:
+- [x] T1: especificação (RN-ACE-28, RN-MAT-08, RF-MAT-06), antes do código. Cobre CA16. Prova: leitura do diff.
+- [x] T2: `student/AdultPortalAccountIT` (novo), com os casos de CA1 a CA6, CA8 a CA11, CA13 e CA15, visto falhar no código de hoje. Prova: `AdultPortalAccountIT`, com a falha registrada. Regras do teste:
   - estende `OrganizationBase`; relógio fixo com `@Import(PortalClock.class)`; nenhum `account_id` nem vínculo gravado por SQL;
   - oferta e corpo da matrícula como em `EnrollmentNewStudentIT`; código do convite por `@MockitoSpyBean AccountMailer`, como em `EnrollmentConclusionIT`, ou por "copiar link";
   - aceite com `{"password": "..."}` e sessão pelo cookie `SESSION`, como em `AuthRoutesIT`. Com dois vínculos ativos, escolher o vínculo em `PUT /auth/session/link`;
   - no CA9, a edição precisa levar endereço e CPF, porque o cadastro rápido nasce sem eles e a ficha os exige;
   - no CA10, encerrar pela API cancelando a cobrança aberta e só recuar `ended_at` por SQL, como `RetentionAccessJobIT.endedOn`; no CA11, seguir `ContactEmailSyncIT`.
-- [ ] T3: migração e `student/StudentAccountMigrationIT` (novo), no modelo de `payment/PaymentAccountMigrationIT`: esquema à parte, migrar até a versão anterior, gravar os casos, passar as tabelas para um dono `nosuperuser nobypassrls` e migrar com ele. Cobre CA7 e CA12. Prova: `StudentAccountMigrationIT` e `bash infra/scripts/numeracao.sh`.
-- [ ] T4: `StudentAccess`, `EnrollmentConclusion` e `StudentQuickRegistration`, com as asserções novas dos três ITs existentes. Cobre CA1 a CA6, CA10, CA11, CA13 e CA15. Prova: `AdultPortalAccountIT,EnrollmentConclusionIT,EnrollmentNewStudentIT,StudentQuickRegistrationIT`.
-- [ ] T5: `StudentRecords` e `StudentGuardians`, e o conserto de `StudentInviteLinkIT`. Cobre CA5 e CA8 na ficha e no link. Prova: `AdultPortalAccountIT,StudentInviteLinkIT,StudentRecordTeacherIT`.
-- [ ] T6: `StudentEdit`. Cobre CA8 e CA9. Prova: `AdultPortalAccountIT,StudentEditIT`.
-- [ ] T7: contrato. Cobre CA16. Prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest,AuditAreaTest'`.
-- [ ] T8: tipo e textos do front, e o caso `EMAIL_IN_USE` em `StepDone.test.tsx`. Cobre CA13 (texto) e CA14. Prova, em `frontend/`: `npm run lint && npm run typecheck && npx vitest related src/features/students/enrollment-wizard/StepDone.tsx --run && npx vitest run src/test/historicoAcoes.test.ts src/test/auditoriaAcoes.test.ts`.
-- [ ] T9: ITs que leem a coluna e não deviam mudar. Prova: `RetentionAccessJobIT,ContactEmailSyncIT,PortalRequestApplyIT,StudentAnonymizationIT,PortalStudentsIT,CoordinatorHomeIT,AccountProfileIT,OverdueFlowIT,ReactivationIT,InviteIT,MigrationIT,SeedDataIT,SeedLoginIT`.
+- [x] T3: migração e `student/StudentAccountMigrationIT` (novo), no modelo de `payment/PaymentAccountMigrationIT`: esquema à parte, migrar até a versão anterior, gravar os casos, passar as tabelas para um dono `nosuperuser nobypassrls` e migrar com ele. Cobre CA7 e CA12. Prova: `StudentAccountMigrationIT` e `bash infra/scripts/numeracao.sh`.
+- [x] T4: `StudentAccess`, `EnrollmentConclusion` e `StudentQuickRegistration`, com as asserções novas dos três ITs existentes. Cobre CA1 a CA6, CA10, CA11, CA13 e CA15. Prova: `AdultPortalAccountIT,EnrollmentConclusionIT,EnrollmentNewStudentIT,StudentQuickRegistrationIT`.
+- [x] T5: `StudentRecords` e `StudentGuardians`, e o conserto de `StudentInviteLinkIT`. Cobre CA5 e CA8 na ficha e no link. Prova: `AdultPortalAccountIT,StudentInviteLinkIT,StudentRecordTeacherIT`.
+- [x] T6: `StudentEdit`. Cobre CA8 e CA9. Prova: `AdultPortalAccountIT,StudentEditIT`.
+- [x] T7: contrato. Cobre CA16. Prova: `./backend/mvnw -f backend/pom.xml test -Dtest='OpenApiContractTest,ContractRoutesTest,AuditAreaTest'`.
+- [x] T8: tipo e textos do front, e o caso `EMAIL_IN_USE` em `StepDone.test.tsx`. Cobre CA13 (texto) e CA14. Prova, em `frontend/`: `npm run lint && npm run typecheck && npx vitest related src/features/students/enrollment-wizard/StepDone.tsx --run && npx vitest run src/test/historicoAcoes.test.ts src/test/auditoriaAcoes.test.ts`.
+- [x] T9: ITs que leem a coluna e não deviam mudar. Prova: `RetentionAccessJobIT,ContactEmailSyncIT,PortalRequestApplyIT,StudentAnonymizationIT,PortalStudentsIT,CoordinatorHomeIT,AccountProfileIT,OverdueFlowIT,ReactivationIT,InviteIT,MigrationIT,SeedDataIT,SeedLoginIT`.
 
 ## 6. Decisões
 
@@ -297,3 +297,18 @@ Comando de prova dos ITs, trocando `<Classes>`: `./backend/mvnw -f backend/pom.x
 - **Trocar o e-mail na ficha (D4):** antes do aceite, o convite antigo deixa de dar acesso ao aluno; depois do aceite, o acesso continua.
 - **Quem já tinha aceitado (D7):** passa a ver o próprio cadastro, começando pelo aceite do termo. Os casos em que não dá para saber de quem é a conta ficam como estavam.
 - **Ex-aluno adulto:** o acesso passa a terminar no prazo da academia, também para quem já passou dele.
+
+## Construção
+
+- **Conferido na branch do épico antes de escrever:**
+  - `InviteService` está como na `dev`; a #1175 só acrescentou métodos a `AccountService`. O convite aberto continua sendo cancelado ao emitir outro, por isso a conferência de R3 vem antes.
+  - Com a #1179, o Administrador matricula na unidade dele sem alcançar o aluno antes. `EMAIL_IN_USE` só diz que o e-mail é de outra pessoa da academia: a resposta não traz nome, id nem unidade dela. O CA5 prova isso com um Administrador de outra unidade.
+  - RN-ACE-28 estava livre.
+- **Testes antes da correção:** 54 testes de integração, 17 falhas, todas nos testes novos ou nas asserções novas: os 12 de `AdultPortalAccountIT`, a migração, `rejectsActiveAndMinor` e as asserções da conta ligada em `EnrollmentConclusionIT`, `EnrollmentNewStudentIT` e `StudentQuickRegistrationIT`. No CA1, o termo e os alunos vinham vazios (`[]`).
+- **T1 e T7:** especificação e contrato. A RN-ACE-28 e o contrato dizem também que a gestão não fica sabendo de quem é o e-mail.
+- **T3 a T6:** `StudentAccess` (novo), as cinco classes do plano e a V139.
+- **T8:** tipo e dois textos; nenhum componente mudou.
+- **Rodada de correção (teste):** o CA9 buscava a última edição pela ordem do `id` da auditoria, que é UUID. Passou a buscar a edição que registra a conta.
+- **Prova final, com a #1190 e a #1196 na base:** os testes da seção 5, mais `EnrollmentOtherUnitIT`, `StudentGuardiansIT`, `StudentRecordIT`, `StudentSchemaIT`, `OrganizationScopeCatalogIT` e `EmailScopeIT`: 212 testes de integração e 47 rápidos, 0 falhas. No front, `lint`, `typecheck` e 1850 testes, 0 falhas.
+- **Não conferido:** dois pedidos ao mesmo tempo para o mesmo e-mail (o índice está provado, a corrida não tem teste) e os textos novos num navegador.
+- **Desvios do plano:** `copiesStudentLink` e `recordShowsPortalAccess` foram consertados junto com os testes novos e, por usarem o caminho real, já passavam antes da correção.
