@@ -215,4 +215,31 @@ class HomologationSeedIT extends PostgresIT {
         assertThat(db.admin().queryForObject("select count(*) from ctcore_seed_state", Integer.class)).isEqualTo(1);
         assertThat(db.admin().queryForObject("select count(*) from organization_feature", Integer.class)).isPositive();
     }
+
+    @Test
+    @DisplayName("#1196 CA8: com dono sem superusuário nem BYPASSRLS, as funções da fila de e-mails alcançam todas as organizações e a API sem contexto, nenhuma")
+    void emailFunctionsWithPlainOwner() throws Exception {
+        Db db = newDb();
+        db.flyway().migrate();
+        db.admin().update("insert into organization (id, name) values (md5('fila')::uuid, 'Org')");
+        db.admin().update("insert into email_message (id, organization_id, to_email, template, subject, status, next_attempt_at) "
+                + "values (md5('msg')::uuid, md5('fila')::uuid, 'a@fila.example', 'PASSWORD_CHANGED', 's', 'PENDING', timestamptz '2026-01-01 00:00:00Z')");
+        db.admin().update("insert into email_message (organization_id, to_email, template, subject, status, created_at) "
+                + "values (md5('fila')::uuid, 'velha@fila.example', 'PASSWORD_CHANGED', 's', 'SENT', timestamptz '2020-01-01 00:00:00Z')");
+        try (Connection c = db.app(); Statement s = c.createStatement()) {
+            assertThat(one(s, "select count(*)::text from email_message")).isEqualTo("0");
+            assertThat(one(s, "select string_agg((organization_id = md5('fila')::uuid)::text, ',') from email_messages_due(timestamptz '2026-01-02 00:00:00Z', 50)")).isEqualTo("true");
+            assertThat(one(s, "select (email_message_organization(md5('msg')::uuid) = md5('fila')::uuid)::text")).isEqualTo("true");
+            assertThat(one(s, "select email_queue_pending()::text")).isEqualTo("1");
+            assertThat(one(s, "select purge_email_messages(timestamptz '2025-01-01 00:00:00Z', timestamptz '2025-01-01 00:00:00Z')::text")).isEqualTo("1");
+        }
+        assertThat(db.admin().queryForList("select to_email from email_message", String.class)).containsExactly("a@fila.example");
+    }
+
+    private static String one(Statement s, String sql) throws Exception {
+        try (var rs = s.executeQuery(sql)) {
+            rs.next();
+            return rs.getString(1);
+        }
+    }
 }

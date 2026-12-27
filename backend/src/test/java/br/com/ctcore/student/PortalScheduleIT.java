@@ -71,6 +71,22 @@ class PortalScheduleIT extends PortalTermBase {
     }
 
     @Test
+    @DisplayName("#1196 CA10: semana fora do intervalo aceito responde 400 em week")
+    void weekOutOfRange() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("semana@portal.example");
+        enroll(t, student(t, "Aluno Um", "1990-01-01", acc), "ACTIVE", 0);
+        for (String week : new String[] {"0001-01-01", "%2B999999999-12-31"}) {
+            var r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(java.net.URI.create("/api/v1/portal/schedule?week=" + week)).secure(true)
+                    .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(
+                            org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(portal(t, acc, Role.STUDENT), "synthetic",
+                                    org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_STUDENT"))))).andReturn().getResponse();
+            assertThat(r.getStatus()).as(week).isEqualTo(400);
+            assertThat(body(r).get("fields").get(0).get("field").asText()).isEqualTo("week");
+        }
+    }
+
+    @Test
     @DisplayName("Issue 909 CA4, CA5: Seminário e Outro da unidade chegam ao portal; Reunião e evento de outra unidade nunca")
     void events() throws Exception {
         Tenant t = tenant();

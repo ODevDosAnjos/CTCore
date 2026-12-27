@@ -3,10 +3,12 @@ package br.com.ctcore.scheduling;
 import br.com.ctcore.agenda.LessonGenerationJob;
 import br.com.ctcore.audit.AuditRetentionJob;
 import br.com.ctcore.billing.ChargeGenerationJob;
+import br.com.ctcore.deactivation.RetentionAccessJob;
 import br.com.ctcore.payable.PayableGenerationJob;
 import br.com.ctcore.notification.InvitePendingJob;
 import br.com.ctcore.notification.NotificationRetentionJob;
 import br.com.ctcore.payment.PaymentReconciliation;
+import br.com.ctcore.signup.SignupDailyJob;
 import br.com.ctcore.student.MajorityNoticeJob;
 import br.com.ctcore.student.PortalRequestJob;
 import br.com.ctcore.subscription.SubscriptionDailyJob;
@@ -53,6 +55,7 @@ public class DailyCatchUp {
     public DailyCatchUp(LessonGenerationJob lessons, ChargeGenerationJob charges, NotificationRetentionJob retention,
             InvitePendingJob invites, MajorityNoticeJob majority, PortalRequestJob portal, PaymentReconciliation reconciliation,
             AuditRetentionJob auditRetention, ImportFileRetentionJob importFileRetention, SubscriptionDailyJob subscriptions, PayableGenerationJob payables,
+            RetentionAccessJob retentionAccess, SignupDailyJob signups,
             LockProvider lockProvider, JdbcClient jdbc, Clock clock) {
         this(List.of(
                 new Task("lesson-generation", UTC, lessons::runOnce),
@@ -65,7 +68,9 @@ public class DailyCatchUp {
                 new Task("audit-retention", UTC, auditRetention::runOnce),
                 new Task("import-file-retention", UTC, importFileRetention::runOnce),
                 new Task("subscription-daily", SAO_PAULO, subscriptions::runOnce),
-                new Task("payable-monthly-generation", SAO_PAULO, payables::runOnce)),
+                new Task("payable-monthly-generation", SAO_PAULO, payables::runOnce),
+                new Task("student-retention-access", UTC, retentionAccess::runOnce),
+                new Task("signup-daily", SAO_PAULO, signups::runOnce)),
                 lockProvider, jdbc, clock);
     }
 
