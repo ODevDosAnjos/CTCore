@@ -100,6 +100,10 @@ public class Plans {
         return wanted == null ? null : new java.util.HashSet<>(wanted);
     }
 
+    /** RN-MOD-03 (issue 1198): o plano de modalidade desativada pela organização fica fora da lista e do resumo; reativada, ele volta. Alias {@code p}. */
+    private static final String MODALITY_NOT_OFF = " and not exists (select 1 from organization_modality om where om.organization_id = p.organization_id "
+            + "and om.modality_id = p.modality_id and not om.active)";
+
     private static final String ROW_SQL = "select p.id, u.id, u.name, m.id, m.name, a.id, a.name, p.name, p.value_cents, p.weekly_frequency, "
             + "p.valid_other_units, p.status from plan p join unit u on u.id = p.unit_id join modality m on m.id = p.modality_id "
             + "left join age_range a on a.id = p.age_range_id where ";
@@ -126,7 +130,7 @@ public class Plans {
         Set<UUID> reach = reach(who, f.unitId());
         if (reach != null && reach.isEmpty()) return PageResponse.of(List.of(), page, 0);
 
-        StringBuilder where = new StringBuilder("p.organization_id = :org");
+        StringBuilder where = new StringBuilder("p.organization_id = :org").append(MODALITY_NOT_OFF);
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());
         if (f.q() != null && !f.q().isBlank()) {
@@ -208,12 +212,12 @@ public class Plans {
         params.put("org", scope.organizationId());
         String filter = "";
         if (scope.unitIds() != null) {
-            filter = " and unit_id in (:units)";
+            filter = " and p.unit_id in (:units)";
             params.put("units", scope.unitIds());
         }
-        String sql = "select count(*) filter (where status = 'ACTIVE'), count(*) filter (where status = 'INACTIVE'), "
-                + "min(value_cents) filter (where status = 'ACTIVE'), max(value_cents) filter (where status = 'ACTIVE') "
-                + "from plan where organization_id = :org" + filter;
+        String sql = "select count(*) filter (where p.status = 'ACTIVE'), count(*) filter (where p.status = 'INACTIVE'), "
+                + "min(p.value_cents) filter (where p.status = 'ACTIVE'), max(p.value_cents) filter (where p.status = 'ACTIVE') "
+                + "from plan p where p.organization_id = :org" + MODALITY_NOT_OFF + filter;
         return transactions.execute(() -> jdbc.sql(sql).params(params).query((rs, n) -> new PlanCounts(rs.getInt(1), rs.getInt(2),
                 studentsUsing(scope), (Long) rs.getObject(3), (Long) rs.getObject(4))).single());
     }

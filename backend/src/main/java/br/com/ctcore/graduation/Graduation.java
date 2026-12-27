@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class Graduation {
     static final int MAX_LEVELS = 30;
+    static final int MIN_NAME = 2;
     static final int MAX_NAME = 40;
     private static final Pattern COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
 
@@ -151,7 +152,7 @@ public class Graduation {
             if (l == null) throw new ApiValidationException("levels[" + i + "]", "obrigatório");
             String at = "levels[" + i + "].";
             String name = l.name() == null ? "" : l.name().strip();
-            if (name.isEmpty() || name.length() > MAX_NAME) throw new ApiValidationException(at + "name", "de 1 a 40 caracteres");
+            if (name.length() < MIN_NAME || name.length() > MAX_NAME) throw new ApiValidationException(at + "name", "de 2 a 40 caracteres");
             if (!names.add(Modalities.normalize(name))) throw new ApiValidationException(at + "name", "nome repetido");
             if (l.color() == null || !COLOR.matcher(l.color()).matches()) throw new ApiValidationException(at + "color", "use o formato #RRGGBB");
             String second = blankToNull(l.secondaryColor());

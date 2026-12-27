@@ -336,6 +336,7 @@ export const resetMockSession = () => {
   sessions = initialSessions();
   announcementEmail = true;
   activeModalities.clear();
+  turnedOff.clear();
   unitModalities.clear();
   graduations.clear();
   scenarioBelts.clear();
@@ -525,6 +526,9 @@ const unitsAccess = () => {
 const MODALITY_NAMES = ["Boxe", "Capoeira", "Defesa pessoal", "Jiu-Jitsu", "Judô", "Karatê", "Kickboxing", "Krav Magá", "Kung Fu", "Luta Livre", "MMA", "Muay Thai", "Taekwondo", "Wrestling"];
 const modalityCatalog = MODALITY_NAMES.map((name, i) => ({ id: `00000000-0000-0000-0000-0000000001${String(i).padStart(2, "0")}`, name }));
 const activeModalities = new Set<string>();
+// RN-MOD-03 (#1198): as desativadas nesta sessão; o plano delas sai da lista e do resumo e volta se forem reativadas.
+const turnedOff = new Set<string>();
+const planListed = (p: MockPlan) => !turnedOff.has(modalityCatalog[p.modalityIndex].id);
 const unitModalities = new Map<string, Set<string>>();
 type MockLevel = { id: string; name: string; color: string; secondaryColor: string | null; maxDegree: number; minAge: number | null; maxAge: number | null; kids: boolean };
 type MockGraduation = { enabled: boolean; requireOriginProof: boolean; levels: MockLevel[] };
@@ -4117,8 +4121,12 @@ export const routes: Route[] = [
       }
       if (active) {
         activeModalities.add(found.id);
+        turnedOff.delete(found.id);
         if (!graduations.has(found.id)) graduations.set(found.id, { enabled: false, requireOriginProof: false, levels: found.name === "Jiu-Jitsu" ? jiuJitsuDefault() : [] });
-      } else activeModalities.delete(found.id);
+      } else {
+        activeModalities.delete(found.id);
+        turnedOff.add(found.id);
+      }
       return HttpResponse.json(modalityView(found, true));
     },
   },
@@ -4199,7 +4207,7 @@ export const routes: Route[] = [
       const seen = new Set<string>();
       for (const [i, l] of body.levels.entries()) {
         const name = l.name?.trim() ?? "";
-        if (name.length < 1 || name.length > 40) return bad(`levels[${i}].name`, "de 1 a 40 caracteres");
+        if (name.length < 2 || name.length > 40) return bad(`levels[${i}].name`, "de 2 a 40 caracteres");
         if (seen.has(key(name))) return bad(`levels[${i}].name`, "nome repetido");
         seen.add(key(name));
         if (!/^#[0-9A-Fa-f]{6}$/.test(l.color ?? "")) return bad(`levels[${i}].color`, "use o formato #RRGGBB");
@@ -5186,6 +5194,7 @@ export const routes: Route[] = [
       const modalityId = multi(p, "modalityId");
       const unitId = multi(p, "unitId");
       const found = mockPlans
+        .filter(planListed)
         .filter((x) => role === "COORDINATOR" || x.unitId === ADMIN_UNIT)
         .map(planRow)
         .filter((x) => teacherKey(x.name).includes(q) && (!status || x.status === status))
@@ -5206,6 +5215,7 @@ export const routes: Route[] = [
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
       const unitId = new URL(request.url).searchParams.get("unitId");
       const active = mockPlans
+        .filter(planListed)
         .filter((p) => role === "COORDINATOR" || p.unitId === ADMIN_UNIT)
         .filter((p) => !unitId || p.unitId === unitId);
       const values = active.filter((p) => p.status === "ACTIVE").map((p) => p.valueCents);

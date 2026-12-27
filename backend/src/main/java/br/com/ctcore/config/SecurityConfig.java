@@ -24,6 +24,7 @@ import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 @Configuration
 @EnableMethodSecurity
@@ -33,6 +34,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, SecurityErrorHandlers errors,
             @Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, @Lazy SessionService sessions, @Lazy TwoFactorService twoFactor, @Lazy PlatformTerms platformTerms,
+            CsrfTokenRepository csrfTokens,
             @Value("${ctcore.security.require-https:true}") boolean requireHttps) throws Exception {
         http.addFilterBefore(new SessionAuthenticationFilter(sessions), AnonymousAuthenticationFilter.class)
                 .addFilterAfter(new TwoFactorGateFilter(twoFactor, errors), SessionAuthenticationFilter.class)
@@ -58,13 +60,22 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 // D7: toda resposta garante o cookie XSRF-TOKEN; o SPA o lê e devolve em X-XSRF-TOKEN.
-                .csrf(c -> c.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()).ignoringRequestMatchers("/api/v1/webhooks/payments", "/api/v1/simulator/**")
-                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+                .csrf(c -> c.csrfTokenRepository(csrfTokens).ignoringRequestMatchers("/api/v1/webhooks/payments", "/api/v1/simulator/**")
+                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
+                        // Issue 1198: com STATELESS, o Spring trata cada requisição autenticada como um login e trocaria o token em todas; a gravação
+                        // feita junto com uma leitura levaria o token antigo e receberia 403. Quem troca é o AuthController, ao entrar e ao sair.
+                        .sessionAuthenticationStrategy((authentication, request, response) -> {}))
                 .headers(h -> h.httpStrictTransportSecurity(s -> s.maxAgeInSeconds(31536000).includeSubDomains(true)));
         if (requireHttps) {
             http.requiresChannel(c -> c.requestMatchers(r -> !r.getRequestURI().startsWith("/actuator/")).requiresSecure());
         }
         return http.build();
+    }
+
+    /** O cookie XSRF-TOKEN, legível pelo SPA; o AuthController usa o mesmo para trocar o token ao entrar e ao sair. */
+    @Bean
+    CsrfTokenRepository csrfTokenRepository() {
+        return CookieCsrfTokenRepository.withHttpOnlyFalse();
     }
 
     /** Único codificador de senha da plataforma: Argon2id. */

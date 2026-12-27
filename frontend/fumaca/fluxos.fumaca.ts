@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { abrir, chamar } from "./sessao";
-import { excecao, quieta, vigiar } from "./vigia";
+import { quieta, vigiar } from "./vigia";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** Abre a tela e devolve o que o servidor respondeu à consulta que ela fez. */
@@ -80,13 +80,8 @@ test("escrita junto com leituras: o servidor mantém o token que o navegador usa
   const { context, page } = await abrir(browser, "admin");
   await quieta(page);
   const token = async () => (await context.cookies()).find((c) => c.name === "XSRF-TOKEN")?.value;
-  await excecao("#1198", "cada leitura troca o XSRF-TOKEN, e a escrita simultânea recebe 403 ao acaso", {
-    hoje: true,
-    certo: false,
-    medir: async () => {
-      const antes = await token();
-      await ler(page, "/auth/session");
-      return (await token()) !== antes;
-    },
-  });
+  const antes = await token();
+  expect(antes).toBeTruthy();
+  await Promise.all([1, 2, 3].map(() => ler(page, "/auth/session")));
+  expect(await token()).toBe(antes);
 });

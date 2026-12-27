@@ -21,9 +21,9 @@ import org.springframework.stereotype.Component;
 public class Reactivation {
     public record Line(UUID row, UUID unit, UUID student, String studentName) {}
 
-    /** D4: qualquer cobrança do aluno vencida (ou em conferência e vencida), menos a avulsa. */
+    /** D4: qualquer cobrança do aluno vencida (ou em conferência e vencida), menos a avulsa e a parcela dela. */
     private static final String PENDING = "select exists (select 1 from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
-            + "where c.organization_id = :org and c.student_id = :s and c.type <> 'ONE_OFF' and (" + Charges.overdue("c", "u")
+            + "where c.organization_id = :org and c.student_id = :s and not " + Charges.ONE_OFF + " and (" + Charges.overdue("c", "u")
             + " or (c.status = 'IN_REVIEW' and c.due_on + c.tolerance_days < " + Charges.today("u") + ")))";
 
     /** D6: se o vencimento do mês já passou, a geração só volta no mês seguinte. */
@@ -33,8 +33,8 @@ public class Reactivation {
             + "from unit u, unit_settings us where u.organization_id = m.organization_id and u.id = m.unit_id and us.organization_id = m.organization_id "
             + "and us.unit_id = m.unit_id and m.organization_id = :org and m.id in (:rows)";
 
-    /** D5: a cobrança paga estava vencida e não é avulsa. */
-    private static final String WAS_OVERDUE = "select c.type <> 'ONE_OFF' and c.due_on + c.tolerance_days < " + Charges.today("u")
+    /** D5: a cobrança paga estava vencida e não é avulsa nem parcela de avulsa. */
+    private static final String WAS_OVERDUE = "select not " + Charges.ONE_OFF + " and c.due_on + c.tolerance_days < " + Charges.today("u")
             + " from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id where c.organization_id = :org and c.id = :charge";
 
     private final JdbcClient jdbc;

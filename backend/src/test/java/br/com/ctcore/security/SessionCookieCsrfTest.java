@@ -124,6 +124,19 @@ class SessionCookieCsrfTest {
 
     @Test
     @WithMockUser
+    @DisplayName("#1198 CA1: leituras de quem está autenticado não trocam o token; a gravação com o valor do começo passa, e a gravação também não troca")
+    void readsKeepToken() throws Exception {
+        Cookie xsrf = mvc.perform(get("/probe-session/read").secure(true)).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        for (int i = 0; i < 3; i++) {
+            assertThat(mvc.perform(get("/probe-session/read").secure(true).cookie(xsrf)).andExpect(status().isOk())
+                    .andReturn().getResponse().getCookie("XSRF-TOKEN")).isNull();
+        }
+        assertThat(mvc.perform(post("/probe-session/write").secure(true).cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue()))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("XSRF-TOKEN")).isNull();
+    }
+
+    @Test
+    @WithMockUser
     @DisplayName("CA14 / RNF-07: POST sem token CSRF é recusado com 403 e nada é alterado (o aceite com token está em spaCsrfFlow)")
     void csrfRequired() throws Exception {
         // Sem o csrf() do spring-security-test: ele troca o repositório do filtro compartilhado e o cookie some.

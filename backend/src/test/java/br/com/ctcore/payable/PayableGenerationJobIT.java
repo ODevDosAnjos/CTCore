@@ -127,6 +127,26 @@ class PayableGenerationJobIT extends PayableBase {
     }
 
     @Test
+    @DisplayName("RN-CPG-03 #1198 CA10, CA11: editar a conta de 28/02 sem mudar o vencimento mantém o dia 31 das seguintes; mudar o vencimento muda o dia")
+    void editKeepsTheDay() throws Exception {
+        var t = tenant();
+        var who = staff(t, br.com.ctcore.identity.Role.COORDINATOR);
+        UUID first = payable(t, "FIXED", 500L, "2027-01-31", "PAYABLE");
+        assertThat(job("2027-02-01T12:00:00Z").runOnce()).isEqualTo(1);
+        var edit = body(t);
+        edit.put("dueOn", "2027-02-28");
+        edit.put("observation", "Só a observação");
+        ok(send(org.springframework.http.HttpMethod.PUT, "/" + chain(first).get(1).get("id"), edit, who), 200);
+        assertThat(job("2027-03-01T12:00:00Z").runOnce()).isEqualTo(1);
+        assertThat(chain(first).get(2).get("due_on").toString()).isEqualTo("2027-03-31");
+
+        edit.put("dueOn", "2027-03-15");
+        ok(send(org.springframework.http.HttpMethod.PUT, "/" + chain(first).get(2).get("id"), edit, who), 200);
+        assertThat(job("2027-04-01T12:00:00Z").runOnce()).isEqualTo(1);
+        assertThat(chain(first).get(3).get("due_on").toString()).isEqualTo("2027-04-15");
+    }
+
+    @Test
     @DisplayName("CA11: a geração segue a data da unidade (23h30 do dia 30 em Brasília ainda é novembro); única, parada, mês futuro e unidade inativa não geram; meses pulados geram só o corrente (setembro vira novembro, depois dezembro)")
     void unitDate() throws Exception {
         var t = tenant();
