@@ -10,6 +10,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.communication.ClassNotices;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -29,7 +30,6 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,12 +48,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class LessonWrite {
     private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
-    private static final Set<String> CHANNELS = Set.of("EMAIL");
     private static final Set<String> TRIAL_DECISIONS = Set.of("REBOOK", "CANCEL_TRIALS");
 
     public record EditInput(String scope, String date, String startsAt, String endsAt, UUID teacherId, String reason, String reasonText) {}
 
-    public record CancelInput(String reason, String reasonText, List<String> channels, String trialDecision) {}
+    public record CancelInput(String reason, String reasonText, String trialDecision) {}
 
     private record Edit(boolean following, LocalDate date, LocalTime start, LocalTime end, UUID teacherId, Clean reason) {}
 
@@ -68,9 +67,11 @@ public class LessonWrite {
     private final Permissions permissions;
     private final HolidayDays holidays;
     private final FutureLessons future;
+    private final ClassNotices notices;
 
     public LessonWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Agenda agenda, AuditService audit, Clock clock,
-            Permissions permissions, HolidayDays holidays, FutureLessons future) {
+            Permissions permissions, HolidayDays holidays, FutureLessons future, ClassNotices notices) {
+        this.notices = notices;
         this.future = future;
         this.holidays = holidays;
         this.permissions = permissions;
@@ -293,11 +294,6 @@ public class LessonWrite {
     public Agenda.LessonDetail cancel(AccountPrincipal who, UUID id, CancelInput in, String ip) {
         Clean why = Reasons.validate(Context.CANCEL_LESSON, in == null ? null : in.reason(), in == null ? null : in.reasonText());
         String text = why.text();
-        Set<String> channels = new LinkedHashSet<>();
-        for (String c : in.channels() == null ? List.<String>of() : in.channels()) {
-            if (c == null || !CHANNELS.contains(c)) throw new ApiValidationException("channels", "use EMAIL");
-            channels.add(c);
-        }
         if (in.trialDecision() != null && !TRIAL_DECISIONS.contains(in.trialDecision())) throw new ApiValidationException("trialDecision", "valor inválido");
         String cancelText = text;
         return transactions.execute(() -> {
@@ -314,11 +310,12 @@ public class LessonWrite {
             next.put("cancelled", true);
             next.put("reasonCode", in.reason());
             if (cancelText != null) next.put("reasonText", cancelText);
-            List<String> all = new ArrayList<>(List.of("PORTAL")); // o portal sempre recebe o aviso (RN-COM-03)
-            all.addAll(channels);
-            next.put("channels", all);
             if (in.trialDecision() != null) next.put("trialDecision", in.trialDecision());
             audit.record(AuditEntry.coded(actor(who), "lesson.cancelled", "lesson", id.toString(), l.detail().unit().id(), old, next, why, ip));
+            var d = l.detail(); // RN-AGE-05: avisa sozinho, também quando quem cancela é o Professor
+            var target = d.trainingClass() != null ? d.trainingClass() : d.visibilityClass();
+            notices.lessonCanceled(who.organizationId(), d.unit().id(), target == null ? null : target.id(), d.trainingClass() != null ? null : d.modality().name(),
+                    LocalDate.parse(d.date()), d.startsAt(), d.endsAt(), why.display());
             return agenda.load(who, id, false).detail();
         });
     }

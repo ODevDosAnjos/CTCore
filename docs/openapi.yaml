@@ -3178,8 +3178,8 @@ paths:
       summary: Cancela a aula (RF-AGE-03). Coordenador, Administrador e Professor com `AGENDA_EDIT`.
       description: |
         Só aula agendada ou em andamento (concluída ou já cancelada: 409). `reason` é um dos quatro códigos (TEACHER_UNAVAILABLE, HOLIDAY, ACADEMY_EVENT ou OTHER); `reasonText` (3 a 200) é obrigatório
-        só em `OTHER` e ignorado nos demais. `channels` escolhe os canais do comunicado (o portal é sempre incluído); o envio é da Sprint 09, aqui
-        só vão para a auditoria. Com aula experimental marcada e sem `trialDecision`, 422 em `trialDecision`. Grava `lesson.cancelled`.
+        só em `OTHER` e ignorado nos demais. Os alunos da turma e os responsáveis recebem sozinhos o e-mail de aula cancelada (RN-AGE-05), que entra na
+        fila na mesma transação; no Evento do tipo Aula, a turma que o vê ou, sem ela, a unidade. Com aula experimental marcada e sem `trialDecision`, 422 em `trialDecision`. Grava `lesson.cancelled`.
         Cancela só a aula do id.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -3386,9 +3386,9 @@ paths:
         Substitui os campos de `ClassInput`, menos `unitId` (ignorado: a unidade não muda); horários e auxiliares são o conjunto completo.
         `startsAt` e `endsAt` são iguais em todos os itens de `schedule` (senão 400 em `schedule`).
         Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Capacidade abaixo dos alunos ativos salva
-        (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro e `notifyClass` (padrão verdadeiro) vai para a
-        auditoria. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário, são refeitas, menos as canceladas à mão,
-        as alteradas e as com substituto (RN-AGE-02); mudou o titular, passam a ele, menos as com substituto. O comunicado é de outro item.
+        (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário, são refeitas, menos as canceladas à mão,
+        as alteradas e as com substituto (RN-AGE-02); mudou o titular, passam a ele, menos as com substituto.
+        Com `notifyClass` (padrão verdadeiro) e aula futura afetada, a turma recebe um e-mail com o que mudou, um só quando horário e titular mudam juntos.
         Trocar `modalityId` de turma com aluno (matrícula não encerrada, na turma principal ou em outro horário) dá 409 em `modalityId` (RN-TUR-01). Grava `class.updated`, sem o link do grupo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -3430,7 +3430,7 @@ paths:
       description: |
         Muda `status` para `INACTIVE` e apaga, na mesma transação, as aulas da turma que ainda não começaram (RN-TUR-03); as demais ficam e a turma continua na lista e no painel. Com aluno que a tem como turma principal,
         409 `HAS_PRIMARY_STUDENTS` com `primaryStudents` em `fields` e até 5 campos `student` (`message` = "Nome · Modalidade", por nome); turma já desativada, 409. Sem corpo. Mesmo alcance do painel.
-        Grava `class.deactivated`, sem dado pessoal.
+        Se saíram aulas, os alunos que tinham a turma como outro horário recebem um e-mail só. Grava `class.deactivated`, sem dado pessoal.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -8969,7 +8969,6 @@ components:
       properties:
         reason: { type: string, enum: [TEACHER_UNAVAILABLE, HOLIDAY, ACADEMY_EVENT, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
-        channels: { type: array, items: { type: string, enum: [EMAIL] } }
         trialDecision: { type: string, enum: [REBOOK, CANCEL_TRIALS], description: Obrigatório se a aula tem experimental marcada. }
     NoClassDay:
       type: object
@@ -9106,7 +9105,7 @@ components:
         capacity: { type: integer, minimum: 1, maximum: 30 }
         headTeacherId: { type: string, format: uuid }
         assistantIds: { type: array, items: { type: string, format: uuid } }
-        notifyClass: { type: boolean, description: Só na edição; padrão verdadeiro quando os horários mudam; ignorado quando não mudam. }
+        notifyClass: { type: boolean, description: Só na edição; padrão verdadeiro quando os horários ou o titular mudam; ignorado quando nenhum dos dois muda. }
     PlanSummary:
       type: object
       required: [plans, benefits]

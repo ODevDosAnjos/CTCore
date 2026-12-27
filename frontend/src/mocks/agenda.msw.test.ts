@@ -232,17 +232,16 @@ describe("editar e cancelar aula x OpenAPI (RF-AGE-03)", () => {
   it("cancelar: motivo, texto só em Outro, 409 na repetição e o motivo aparece no painel e na lista", async () => {
     await login("ana@exemplo.com");
     const l = await future();
-    expect((await send("POST", `${l.id}/cancel`, { reason: "OTHER", channels: [] })).status).toBe(400);
-    expect((await send("POST", `${l.id}/cancel`, { reason: "HOLIDAY", channels: ["SMS"] })).status).toBe(400);
-    const res = await send("POST", `${l.id}/cancel`, { reason: "HOLIDAY", reasonText: "ignorado", channels: ["EMAIL"] });
+    expect((await send("POST", `${l.id}/cancel`, { reason: "OTHER" })).status).toBe(400);
+    const res = await send("POST", `${l.id}/cancel`, { reason: "HOLIDAY", reasonText: "ignorado" });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ status: "CANCELLED", cancelReasonCode: "HOLIDAY", cancelReason: null, canEdit: false, canCancel: false });
-    expect((await send("POST", `${l.id}/cancel`, { reason: "HOLIDAY", channels: [] })).status).toBe(409);
+    expect((await send("POST", `${l.id}/cancel`, { reason: "HOLIDAY" })).status).toBe(409);
     expect((await send("PUT", l.id, edit(l))).status).toBe(409);
     const listed = (await (await get(`from=${l.date}&to=${l.date}`)).json()).lessons.find((x: { id: string }) => x.id === l.id);
     expect(listed.cancelReasonCode).toBe("HOLIDAY");
     const another = (await (await get(`from=${addDays(todayIso(), 1)}&to=${addDays(todayIso(), 14)}`)).json()).lessons.find((x: { status: string }) => x.status === "SCHEDULED");
-    const other = await (await send("POST", `${another.id}/cancel`, { reason: "OTHER", reasonText: "Chuva", channels: [] })).json();
+    const other = await (await send("POST", `${another.id}/cancel`, { reason: "OTHER", reasonText: "Chuva" })).json();
     expect(other).toMatchObject({ cancelReasonCode: "OTHER", cancelReason: "Chuva" });
     expect(JSON.stringify(other)).not.toMatch(/espera|presen|frequ/i);
   });
@@ -252,7 +251,7 @@ describe("editar e cancelar aula x OpenAPI (RF-AGE-03)", () => {
     const l = await future();
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
     expect((await send("PUT", l.id, edit(l))).status).toBe(403);
-    expect((await send("POST", `${l.id}/cancel`, { reason: "HOLIDAY", channels: [] })).status).toBe(403);
+    expect((await send("POST", `${l.id}/cancel`, { reason: "HOLIDAY" })).status).toBe(403);
   });
 });
 
@@ -315,7 +314,7 @@ describe("aula avulsa x OpenAPI (RF-AGE-04)", () => {
     const put = (scope: string) => fetch(`/api/v1/agenda/lessons/${id}`, { method: "PUT", headers: json, body: JSON.stringify({ scope, date: addDays(todayIso(), 4), startsAt: "11:00", endsAt: "12:00", teacherId: s.teacherId }) });
     expect((await put("FOLLOWING")).status).toBe(400);
     expect(await (await put("THIS")).json()).toMatchObject({ date: addDays(todayIso(), 4), substitute: false, title: titled(s.modalityName, addDays(todayIso(), 4)) });
-    const cancelled = await fetch(`/api/v1/agenda/lessons/${id}/cancel`, { method: "POST", headers: json, body: JSON.stringify({ reason: "HOLIDAY", channels: [] }) });
+    const cancelled = await fetch(`/api/v1/agenda/lessons/${id}/cancel`, { method: "POST", headers: json, body: JSON.stringify({ reason: "HOLIDAY" }) });
     expect((await cancelled.json()).status).toBe("CANCELLED");
   });
 

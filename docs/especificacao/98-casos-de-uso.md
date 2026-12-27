@@ -84,8 +84,8 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 1. Na agenda, abre a aula e escolhe "Cancelar aula".
 2. Escolhe o motivo e decide sobre as aulas experimentais marcadas (RN-AGE-06).
-3. Revisa o comunicado pronto e os canais. Confirma.
-4. A aula fica "Cancelada" na agenda e no portal; o comunicado sai.
+3. Confirma. Não há canal a escolher: a janela diz que os alunos e os responsáveis recebem um e-mail.
+4. A aula fica "Cancelada" na agenda e no portal, e o e-mail de aula cancelada sai sozinho (RN-AGE-05).
 
 ## UC-11 · Registrar graduações depois de um exame
 

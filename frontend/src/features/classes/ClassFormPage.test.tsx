@@ -262,6 +262,23 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(sent[0].body).not.toHaveProperty("notifyClass");
   });
 
+  it("#1183 D2: trocar só o titular mostra Avisar a Turma marcada, sem o aviso das aulas refeitas, e envia notifyClass", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/turmas/c1" });
+    const dialog = await openEdit(user);
+    const head = await within(dialog).findByLabelText("Professor Titular");
+    const other = within(head).getAllByRole("option").find((o) => !["", "t1"].includes((o as HTMLOptionElement).value))!;
+    await user.selectOptions(head, other);
+    expect(within(dialog).getByRole("checkbox", { name: "Avisar a Turma" })).toBeChecked();
+    expect(within(dialog).queryByText(/Você mudou os horários/)).toBeNull();
+    await user.selectOptions(head, "t1");
+    expect(within(dialog).queryByRole("checkbox", { name: "Avisar a Turma" })).toBeNull();
+    await user.selectOptions(head, other);
+    await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).toMatchObject({ notifyClass: true });
+  });
+
   it("CA11: titular inativo abre a janela curta; escolhido outro titular, os demais campos aparecem", async () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1", klass: detail({ head: { id: "t9", name: "Sérgio Lopes" } }) });
@@ -282,7 +299,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(within(dialog).getByLabelText("Capacidade")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0].body).toMatchObject({ headTeacherId: "t1" });
+    expect(sent[0].body).toMatchObject({ headTeacherId: "t1", notifyClass: true });
   });
 
   it("CA11: titular que deixou de ensinar a modalidade usa a frase 'não ensina'", async () => {

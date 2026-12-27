@@ -30,7 +30,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.util.AopTestUtils;
 
-/** RN-ASS-27 (issue 1190): as sete tarefas que atingem alunos e responsáveis, como o agendador as chama, em cada situação da assinatura. Hoje: 2026-06-15. */
+/** RN-ASS-27 (issue 1190): as oito tarefas que atingem alunos e responsáveis, como o agendador as chama, em cada situação da assinatura. Hoje: 2026-06-15. */
 @Import(StudentJobsOutOfServiceIT.JobClock.class)
 class StudentJobsOutOfServiceIT extends SubscriptionBase {
     private static final MutableClock JOBS = new MutableClock();
@@ -52,11 +52,12 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
     @Autowired AnnouncementSendJob announcements;
     @Autowired MajorityNoticeJob majority;
     @Autowired PortalRequestJob requests;
+    @Autowired br.com.ctcore.student.TermNoticeJob terms;
     @Autowired PaymentAttempts attempts;
     @Autowired PaymentReconciliation reconciliation;
 
     /** O que cada tarefa encontra na academia. */
-    private record Scene(Tenant t, UUID unannounced, UUID toBlock, UUID announcement, UUID major, UUID expiring, UUID closing) {}
+    private record Scene(Tenant t, UUID unannounced, UUID toBlock, UUID announcement, UUID major, UUID expiring, UUID closing, UUID termless) {}
 
     @BeforeEach
     void today() {
@@ -71,6 +72,7 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
         announcements.runOnce();
         majority.runOnce();
         requests.runOnce();
+        terms.runOnce();
     }
 
     private Tenant academy(String situation) {
@@ -141,7 +143,12 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
         UUID major = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno Dezoito", "2008-06-15");
         adminJdbc().update("update student set created_at = '2026-01-01T00:00:00Z' where id = ?", major);
         BillingFixtures.guardian(adminJdbc(), t.orgId(), major, true);
-        return new Scene(t, unannounced, toBlock, announcement, major, request(t, "PLAN_CHANGE", 31), request(t, "CLOSURE", 9));
+        UUID termless = adult(t), account = account();
+        enrolled(t, termless);
+        adminJdbc().update("insert into account_link (account_id, organization_id, role, status) values (?, ?, 'STUDENT', 'ACTIVE')", account, t.orgId());
+        adminJdbc().update("update student set account_id = ? where id = ?", account, termless);
+        adminJdbc().update("update enrollment set enrolled_at = '2026-06-01T12:00:00Z' where student_id = ?", termless);
+        return new Scene(t, unannounced, toBlock, announcement, major, request(t, "PLAN_CHANGE", 31), request(t, "CLOSURE", 9), termless);
     }
 
     private int of(Tenant t, String table, String where) {
@@ -170,25 +177,27 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
             assertThat(value("enrollment_modality", s.toBlock())).isEqualTo("ACTIVE");
             assertThat(filled("announcement", "sent_at", s.announcement())).isFalse();
             assertThat(filled("student", "majority_notice_at", s.major())).isFalse();
+            assertThat(filled("student", "term_notice_at", s.termless())).isFalse();
             assertThat(value("portal_request", s.expiring())).isEqualTo("OPEN");
             assertThat(value("portal_request", s.closing())).isEqualTo("OPEN");
         }
     }
 
     @Test
-    @DisplayName("CA1, CA2 (controle): em Somente leitura, Em atraso, Cancelamento agendado e sem assinatura, as sete tarefas fazem tudo")
+    @DisplayName("CA1, CA2 (controle): em Somente leitura, Em atraso, Cancelamento agendado e sem assinatura, as oito tarefas fazem tudo")
     void inService() {
         var scenes = List.of(scene("READ_ONLY"), scene("OVERDUE"), scene("CANCEL_SCHEDULED"), scene("NONE"));
         runAll();
         for (Scene s : scenes) {
-            assertThat(of(s.t(), "charge", "reference_month = '2026-06-01' and type = 'MONTHLY'")).isEqualTo(3); // o pedido de encerramento aberto não gera (RN-MAT-18)
+            assertThat(of(s.t(), "charge", "reference_month = '2026-06-01' and type = 'MONTHLY'")).isEqualTo(4); // o pedido de encerramento aberto não gera (RN-MAT-18)
             assertThat(adminJdbc().queryForList("select distinct template from email_message where organization_id = ?", String.class, s.t().orgId()))
-                    .contains("CHARGE_CREATED", "REMINDER_BEFORE", "BLOCK_WARNING", "MODALITY_BLOCKED", "ANNOUNCEMENT", "STUDENT_MAJORITY", "PORTAL_REQUEST");
+                    .contains("CHARGE_CREATED", "REMINDER_BEFORE", "BLOCK_WARNING", "MODALITY_BLOCKED", "ANNOUNCEMENT", "STUDENT_MAJORITY", "PORTAL_REQUEST", "TERM_PENDING");
             assertThat(of(s.t(), "sms_log", "true")).isEqualTo(1);
             assertThat(filled("charge", "notified_at", s.unannounced())).isTrue();
             assertThat(value("enrollment_modality", s.toBlock())).isEqualTo("BLOCKED_OVERDUE");
             assertThat(filled("announcement", "sent_at", s.announcement())).isTrue();
             assertThat(filled("student", "majority_notice_at", s.major())).isTrue();
+            assertThat(filled("student", "term_notice_at", s.termless())).isTrue();
             assertThat(value("portal_request", s.expiring())).isEqualTo("EXPIRED");
             assertThat(value("portal_request", s.closing())).isEqualTo("CLOSED");
         }

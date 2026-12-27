@@ -308,11 +308,8 @@ public class TrainingClasses {
                 .forEach(s -> byStart.computeIfAbsent(s.startsAt(), k -> new ArrayList<>()).add(s.weekday()));
         List<String> groups = new ArrayList<>();
         byStart.forEach((start, days) -> {
-            List<String> names = days.stream().map(d -> DAYS[d - 1]).toList();
-            String list = names.size() == 1 ? names.get(0)
-                    : String.join(", ", names.subList(0, names.size() - 1)) + " e " + names.get(names.size() - 1);
             LocalTime t = LocalTime.parse(start);
-            groups.add(list + " " + t.getHour() + "h" + (t.getMinute() == 0 ? "" : String.format("%02d", t.getMinute())));
+            groups.add(weekdays(days) + " " + t.getHour() + "h" + (t.getMinute() == 0 ? "" : String.format("%02d", t.getMinute())));
         });
         List<String> parts = new ArrayList<>();
         parts.add(modality);
@@ -320,6 +317,12 @@ public class TrainingClasses {
         if (variation != null) parts.add(VARIATIONS.get(variation));
         if (!groups.isEmpty()) parts.add(String.join(", ", groups));
         return String.join(" · ", parts);
+    }
+
+    /** "Seg, Qua e Sex", de 1 (segunda) a 7. */
+    public static String weekdays(List<Integer> days) {
+        List<String> names = days.stream().map(d -> DAYS[d - 1]).toList();
+        return names.size() == 1 ? names.get(0) : String.join(", ", names.subList(0, names.size() - 1)) + " e " + names.get(names.size() - 1);
     }
 
     /** RN-TUR-02: a capacidade só avisa. */
