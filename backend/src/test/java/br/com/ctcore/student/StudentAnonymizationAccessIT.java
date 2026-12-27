@@ -1,11 +1,13 @@
 package br.com.ctcore.student;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.ctcore.db.PostgresIT;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Codes;
 import br.com.ctcore.identity.Role;
+import br.com.ctcore.storage.FileStorage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.Cookie;
@@ -19,12 +21,15 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /** RN-LGP-05, RN-LGP-06 (issue 1189): anonimizar encerra o acesso e apaga só o login que ninguém mais usa, com convite, aceite e login de verdade. */
 class StudentAnonymizationAccessIT extends AdultPortalBase {
     private static final List<String> LOGIN_TABLES = List.of("account_backup_code", "account_two_factor", "login_ticket", "reauth_token", "account_session", "password_reset",
             "account_email_change", "account_device");
+
+    @Autowired FileStorage storage;
 
     // ---------------------------------------------------------------- chamadas
 
@@ -348,6 +353,108 @@ class StudentAnonymizationAccessIT extends AdultPortalBase {
         assertThat(count("select count(*) from login_attempt where ip = '203.0.113.9' and result = 'WRONG_PASSWORD'")).isEqualTo(4);
         assertThat(count("select count(*) from login_attempt where ip = '203.0.113.9' and device is null")).isEqualTo(3);
         assertThat(count("select count(*) from login_attempt where email = 'vizinho@aluno.example' and device = 'Navegador'")).isEqualTo(1);
+    }
+
+    /** Cadastro de academia (RN-CAD-01) como o formulário o grava; {@code account} nulo quando o e-mail ainda não tinha conta. */
+    private void signup(UUID account, String email, boolean activated, String expires) {
+        adminJdbc().update("insert into signup (id, academy_name, holder_document, responsible_name, email, phone, account_id, city, uf, source, expires_at, activated_at) "
+                + "values (?, 'Academia Fictícia', '11222333000181', 'Pessoa Fictícia', ?, '11912345678', ?, 'Cidade', 'SP', 'GOOGLE', ?::timestamptz + cast(? as interval), "
+                + "case when ? then ?::timestamptz end)", UUID.randomUUID(), email, account, PortalClock.stamp(), expires, activated, PortalClock.stamp());
+    }
+
+    @Test
+    @DisplayName("CA3: cadastro de academia em andamento preserva o login, pela conta ou só pelo e-mail, mesmo vencido; o de outra pessoa não conta")
+    void keepsTheLoginOfAnOpenSignup() throws Exception {
+        Tenant t = tenant();
+        var c = coordinator(t);
+        String linked = "abrindo@aluno.example", mailed = "abrindo.email@aluno.example", late = "abrindo.vencido@aluno.example", none = "semcadastro@aluno.example";
+        UUID one = entered(c, t, "Aluno Abrindo", linked), two = entered(c, t, "Aluno Abrindo Email", mailed), three = entered(c, t, "Aluno Abrindo Vencido", late),
+                four = entered(c, t, "Aluno Sem Cadastro", none);
+        UUID gone = account(none);
+        signup(account(linked), "outro.endereco@academia.example", false, "7 days"); // o e-mail da conta mudou depois do formulário
+        signup(null, "Abrindo.Email@Aluno.example", false, "7 days");
+        signup(account(late), late, false, "-1 day");
+
+        for (UUID s : List.of(one, two, three, four)) anonymize(c, s);
+
+        for (String email : List.of(linked, mailed, late)) assertKept(email);
+        assertErased(gone);
+    }
+
+    @Test
+    @DisplayName("CA3: cadastro de academia já ativado não conta por si: vale o vínculo de Coordenador, mesmo encerrado")
+    void anActivatedSignupFollowsTheLink() throws Exception {
+        Tenant t = tenant(), opened = tenant();
+        var c = coordinator(t);
+        String owner = "abriu@aluno.example", none = "semvinculo@aluno.example";
+        UUID one = entered(c, t, "Aluno Que Abriu", owner), two = entered(c, t, "Aluno Sem Vínculo", none);
+        UUID gone = account(none);
+        signup(account(owner), owner, true, "7 days");
+        role(account(owner), opened.orgId(), "COORDINATOR", "ENDED");
+        signup(gone, none, true, "7 days");
+
+        anonymize(c, one);
+        anonymize(c, two);
+
+        assertKept(owner);
+        assertErased(gone);
+    }
+
+    // ---------------------------------------------------------------- foto da conta
+
+    private UUID withPhoto(String email, String name) {
+        UUID account = account(email);
+        storage.putAccountFile(account, name, new byte[] {(byte) 0x89, 'P', 'N', 'G', 1}, "image/png");
+        adminJdbc().update("update account set photo = ? where id = ?", name, account);
+        return account;
+    }
+
+    @Test
+    @DisplayName("CA12: o arquivo da foto da conta sai junto com o login e fica quando o login fica")
+    void deletesTheAccountPhotoWithTheLogin() throws Exception {
+        Tenant t = tenant();
+        var c = coordinator(t);
+        String erased = "foto@aluno.example", kept = "foto.equipe@aluno.example";
+        UUID one = entered(c, t, "Aluno Foto", erased), two = entered(c, t, "Aluno Foto Equipe", kept);
+        UUID gone = withPhoto(erased, "photo-some.png"), stays = withPhoto(kept, "photo-fica.png");
+        role(stays, t.orgId(), "TEACHER", "ENDED");
+
+        anonymize(c, one);
+        anonymize(c, two);
+
+        assertErased(gone);
+        assertThatThrownBy(() -> storage.getAccountFile(gone, "photo-some.png")).isInstanceOf(FileStorage.NotFound.class);
+        assertKept(kept);
+        assertThat(row(stays)).containsEntry("photo", "photo-fica.png");
+        assertThat(storage.getAccountFile(stays, "photo-fica.png")).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("CA10, CA12: a transação que desfaz no commit, depois de apagar o login, não apaga o arquivo da foto")
+    void keepsTheAccountPhotoWhenItRollsBack() throws Exception {
+        Tenant t = tenant();
+        var c = coordinator(t);
+        String email = "foto.desfaz@aluno.example";
+        UUID s = entered(c, t, "Aluno Foto Desfaz", email);
+        UUID account = withPhoto(email, "photo-desfaz.png");
+        var before = row(account);
+
+        // Adiado: só falha no commit, com tudo já gravado.
+        adminJdbc().execute("create function broken_commit() returns trigger language plpgsql as $$ begin raise exception 'broken commit'; end $$");
+        adminJdbc().execute("create constraint trigger broken_commit after update on account deferrable initially deferred for each row "
+                + "when (new.status = 'DEACTIVATED') execute function broken_commit()");
+        try {
+            assertThat(anonymizing(c, s).getStatus()).isGreaterThanOrEqualTo(400);
+        } finally {
+            adminJdbc().execute("drop trigger broken_commit on account");
+            adminJdbc().execute("drop function broken_commit()");
+        }
+        assertThat(row(account)).isEqualTo(before);
+        assertThat(storage.getAccountFile(account, "photo-desfaz.png")).isNotEmpty();
+
+        anonymize(c, s);
+        assertErased(account);
+        assertThatThrownBy(() -> storage.getAccountFile(account, "photo-desfaz.png")).isInstanceOf(FileStorage.NotFound.class);
     }
 
     // ---------------------------------------------------------------- responsáveis

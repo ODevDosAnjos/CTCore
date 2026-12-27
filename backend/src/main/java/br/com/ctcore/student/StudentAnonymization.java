@@ -53,6 +53,9 @@ public class StudentAnonymization {
     /** Responsável ligado ao aluno no momento da anonimização. */
     private record Guardian(UUID id, UUID accountId) {}
 
+    /** Arquivos para apagar depois do commit: os do aluno, na pasta da organização, e as fotos dos logins apagados. */
+    private record Files(List<String> student, List<AccountErasure.Erased> logins) {}
+
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final Students students;
@@ -106,12 +109,22 @@ public class StudentAnonymization {
             return null;
         });
         guard.consume(who, CriticalAction.ANONYMIZE_STUDENT, reauthToken);
-        for (String file : transactions.execute(() -> write(who, id, ip))) {
+        Files files = transactions.execute(() -> write(who, id, ip));
+        for (String file : files.student()) {
             try {
                 storage.delete(file);
             } catch (RuntimeException e) {
                 // O comprovante que sobrar sai na rotina da RN-LGP-13.
                 LOG.warn("Could not delete anonymized student file: {}", e.getClass().getSimpleName());
+            }
+        }
+        for (AccountErasure.Erased login : files.logins()) {
+            if (login.photo() == null) continue;
+            try {
+                storage.deleteAccountFile(login.account(), login.photo());
+            } catch (RuntimeException e) {
+                // Sem o nome nem a conta: o log não pode dizer de quem era o login.
+                LOG.warn("Could not delete the photo of an erased account: {}", e.getClass().getSimpleName());
             }
         }
     }
@@ -148,8 +161,8 @@ public class StudentAnonymization {
                 + "where sg.organization_id = :org and sg.student_id = :id").param("org", org).param("id", id).query(UUID.class).list());
     }
 
-    /** Segunda transação: trava o aluno, reconfere e grava tudo ou nada. Devolve os arquivos (foto e comprovantes) para apagar depois do commit. */
-    private List<String> write(AccountPrincipal who, UUID id, String ip) {
+    /** Segunda transação: trava o aluno, reconfere e grava tudo ou nada. Devolve os arquivos (fotos e comprovantes) para apagar depois do commit. */
+    private Files write(AccountPrincipal who, UUID id, String ip) {
         UUID org = who.organizationId();
         Locked row = jdbc.sql("select registered_unit_id, photo, name, account_id from student where organization_id = :org and id = :id for update").param("org", org).param("id", id)
                 .query((rs, n) -> new Locked(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, UUID.class))).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
@@ -201,8 +214,9 @@ public class StudentAnonymization {
             }
         }
         // Por último, e em ordem fixa por causa da trava. O resultado não vai para a auditoria nem para a resposta: diria se a pessoa usa outra academia.
-        for (UUID account : closed) erasure.eraseIfUnused(org, account);
-        return files;
+        List<AccountErasure.Erased> logins = new ArrayList<>();
+        for (UUID account : closed) erasure.eraseIfUnused(org, account).ifPresent(logins::add);
+        return new Files(files, logins);
     }
 
     /**

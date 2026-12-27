@@ -1,6 +1,7 @@
 package br.com.ctcore.student;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.context.annotation.Lazy;
@@ -17,26 +18,39 @@ class AccountErasure {
     /** Domínio reservado (RFC 2606): nunca recebe mensagem. */
     static final String DOMAIN = "@anonimizado.invalid";
 
+    /** {@code photo}: nome do arquivo da foto da conta; nulo sem foto. */
+    record Erased(UUID account, String photo) {}
+
+    private record Login(String email, String photo) {}
+
     private final JdbcClient jdbc;
 
     AccountErasure(@Lazy JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
-    /** Dentro da transação da organização, com o acesso já encerrado nela. Fora de {@code org} só há leitura. */
-    boolean eraseIfUnused(UUID org, UUID account) {
+    /**
+     * Dentro da transação da organização, com o acesso já encerrado nela. Fora de {@code org} só há leitura. Vazio quando o login ficou. O arquivo da foto é de quem
+     * chamou: só pode ser apagado depois do commit, e o nome dele não fica em mais nenhum lugar.
+     */
+    Optional<Erased> eraseIfUnused(UUID org, UUID account) {
         // Antes da conferência: de duas academias ao mesmo tempo, a segunda espera aqui e já enxerga o que a primeira gravou.
-        String email = jdbc.sql("select email from account where id = :a for update").param("a", account).query(String.class).single();
+        Login login = jdbc.sql("select email, photo from account where id = :a for update").param("a", account)
+                .query((rs, n) -> new Login(rs.getString(1), rs.getString(2))).single();
         return scoped("app.account_id", account.toString(), "", () -> {
-            if (inUse(org, account)) return false;
-            erase(org, account, email);
-            return true;
+            if (inUse(org, account, login.email())) return Optional.empty();
+            erase(org, account, login.email());
+            return Optional.of(new Erased(account, login.photo()));
         });
     }
 
-    private boolean inUse(UUID org, UUID account) {
+    private boolean inUse(UUID org, UUID account, String email) {
         if (jdbc.sql("select exists (select 1 from platform_staff where account_id = :a) or exists (select 1 from account_link where account_id = :a "
                 + "and (status in ('PENDING', 'ACTIVE') or role in ('COORDINATOR', 'ADMINISTRATOR', 'TEACHER')))").param("a", account).query(Boolean.class).single()) return true;
+        // Academia sendo aberta com este login (RN-CAD-03): sem a conta, o cadastro não ativa nem depois de pago. O vencido também conta: a rotina diária o apaga, e só
+        // guarda o que tem boleto ou dinheiro a devolver.
+        if (jdbc.sql("select exists (select 1 from signup where activated_at is null and (account_id = :a or lower(email) = lower(:e)))").param("a", account).param("e", email)
+                .query(Boolean.class).single()) return true;
         List<UUID> organizations = jdbc.sql("select distinct organization_id from account_link where account_id = :a order by organization_id").param("a", account)
                 .query(UUID.class).list();
         if (!organizations.contains(org)) return true; // toda conta do portal tem vínculo na academia: sem ele, não dá para confiar na lista
