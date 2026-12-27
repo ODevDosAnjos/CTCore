@@ -1,5 +1,5 @@
 import { pickReason } from "@/test/reason";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
@@ -105,6 +105,19 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(granted).toEqual([{ studentId: "s1", modalityRowId: "m1", type: "PERCENT", value: 70, reason: "OTHER", reasonText: "Atleta da equipe", validUntil: null }]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it.each([["2026-10-31", true], ["2026-11-01", false]])("#1200 CA19: validade %s com a próxima mensalidade em nov/2026", async (validUntil, never) => {
+    const user = userEvent.setup();
+    setup();
+    await fill(user);
+    fireEvent.change(screen.getByLabelText("Validade"), { target: { value: validUntil } });
+    const text = "Com esta validade, o benefício acaba antes da mensalidade de nov/2026, que sai pelo valor do plano. Nenhuma cobrança muda.";
+    expect(await screen.findByText(never ? text : "Nova mensalidade: R$ 45,00")).toBeInTheDocument();
+    if (never) {
+      expect(screen.queryByText(/^Nova mensalidade/)).toBeNull();
+      expect(screen.queryByText(/^Vale a partir de/)).toBeNull();
+    } else expect(screen.queryByText(text)).toBeNull();
   });
 
   it("#918 CA3/CA5: o resumo existe desde a abertura, antes de escolher o aluno, e Cancelar tem contorno", () => {

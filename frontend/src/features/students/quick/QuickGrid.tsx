@@ -38,6 +38,7 @@ export function QuickGrid({ unitId }: { unitId: string }) {
   const [server, setServer] = useState<Record<number, ServerRow>>({});
   const [overflow, setOverflow] = useState(false);
   const [saving, setSaving] = useState(false);
+  const checking = useRef<Promise<unknown>>(Promise.resolve());
   const [failed, setFailed] = useState<"saveError" | "checkError">();
   const [failure, setFailure] = useState<unknown>(null);
   const latest = useRef(rows);
@@ -84,7 +85,12 @@ export function QuickGrid({ unitId }: { unitId: string }) {
     setTouched((s) => new Set([...s, ...keys.flatMap((key) => columns.map((c) => `${key}:${c}`))]));
 
   // Conferência no servidor das linhas com nome e nascimento; resposta de linha que mudou no meio do caminho é ignorada.
-  async function check(list: QuickRow[]) {
+  // `checking` guarda as que ainda não responderam: a gravação espera por elas, senão a conferência acha o aluno que a própria gravação criou.
+  function check(list: QuickRow[]) {
+    checking.current = Promise.all([checking.current, runCheck(list)]);
+  }
+
+  async function runCheck(list: QuickRow[]) {
     const ready = list.filter((r) => r.name.trim().length >= 2 && parseBirth(r.birthDate, today));
     if (!ready.length) return;
     try {
@@ -128,13 +134,13 @@ export function QuickGrid({ unitId }: { unitId: string }) {
     setOverflow(result.overflow);
     touch(result.changed);
     drop(result.changed);
-    void check(result.rows.filter((r) => result.changed.includes(r.key)));
+    check(result.rows.filter((r) => result.changed.includes(r.key)));
   }
 
   function leaveRow(e: FocusEvent<HTMLTableRowElement>, row: QuickRow) {
     if (e.currentTarget.contains(e.relatedTarget) || !isFilled(row)) return;
     touch([row.key]);
-    if (!server[row.key]) void check([row]);
+    if (!server[row.key]) check([row]);
   }
 
   function keyDown(e: KeyboardEvent, index: number, column: Column) {
@@ -161,6 +167,7 @@ export function QuickGrid({ unitId }: { unitId: string }) {
   async function save() {
     const sent = filled.map((v) => v.row);
     setSaving(true);
+    await checking.current;
     setFailed(undefined);
     try {
       const done = await quick.save(filled.map((v) => toPayload(v.row, v.resolved, today)));
@@ -177,7 +184,7 @@ export function QuickGrid({ unitId }: { unitId: string }) {
       touch(sent.map((r) => r.key));
       setFailure(e);
       setFailed("saveError");
-      if (e instanceof ApiError && e.status === 409) void check(sent);
+      if (e instanceof ApiError && e.status === 409) check(sent);
       setSaving(false);
     }
   }

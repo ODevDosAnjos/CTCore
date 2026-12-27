@@ -40,8 +40,9 @@ export function TrialPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { unidade = "" } = useParams();
-  const q = useApiQuery<TrialUnit>(`/public/trial/${encodeURIComponent(unidade)}`);
-  const unit = q.data;
+  const q = useApiQuery<TrialUnit>(`/public/trial/${encodeURIComponent(unidade)}`, true);
+  // Na troca do nome antigo pelo atual, a unidade já lida segura o formulário na tela (e o que foi digitado) até a nova leitura chegar.
+  const unit = q.data ?? (q.last?.shortName === unidade ? q.last : undefined);
   const [sent, setSent] = useState<Sent | null>(null);
 
   // RN-ORG-15: o nome curto antigo abre a página e o endereço passa ao atual.

@@ -494,6 +494,7 @@
     "name": "Nome",
     "email": "E-mail",
     "validUntil": "Vale até {{date}}",
+    "otherAccount": "Você está conectado como {{current}}. Ao aceitar, este navegador passa para a conta {{invited}}.",
     "existingNote": "O novo vínculo aparece na escolha de organização, ao lado dos que você já tem.",
     "submit": "Criar Senha e Entrar",
     "submitExisting": "Aceitar e Entrar",
@@ -2620,6 +2621,7 @@
         "monthly": "Nova mensalidade: {{value}}",
         "from": "Vale a partir de {{month}}; a cobrança de {{previous}} já gerada não muda.",
         "zero": "Esta modalidade não vai gerar mensalidade. O aluno segue Ativo.",
+        "never": "Com esta validade, o benefício acaba antes da mensalidade de {{month}}, que sai pelo valor do plano. Nenhuma cobrança muda.",
         "empty": "Escolha a modalidade e informe o valor para ver a nova mensalidade."
       }
     },

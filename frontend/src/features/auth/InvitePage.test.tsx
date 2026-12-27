@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
 import { vi } from "vitest";
 import { App } from "@/App";
@@ -64,6 +64,27 @@ describe("InvitePage", () => {
     open("/convite/qualquer");
     await screen.findByLabelText("E-mail");
     expect(screen.queryByLabelText("Nome")).toBeNull();
+  });
+
+  const logged = (email: string) =>
+    http.get("/api/v1/auth/session", () => HttpResponse.json({ account: { id: "a", email, name: "Ana" }, links: [], activeLinkId: null, twoFactor: { enabled: false, required: false } }));
+  const info = http.get(URL_INFO, () => HttpResponse.json({ email: "bia@alfa.test", name: null, expiresAt: "2026-12-31T15:30:00Z", existingAccount: false, role: "TEACHER", organizationName: "Academia Alfa", invitedByName: null, unitNames: [] }));
+
+  it("#1200 CA16: com outra conta aberta, avisa com os dois e-mails antes do botão e deixa seguir", async () => {
+    server.use(info, logged("ana@alfa.test"));
+    open("/convite/qualquer");
+    const notice = await screen.findByText("Você está conectado como ana@alfa.test. Ao aceitar, este navegador passa para a conta bia@alfa.test.");
+    expect(notice.compareDocumentPosition(submitBtn()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await fillNew(userEvent.setup());
+    expect(submitBtn()).toBeEnabled();
+  });
+
+  it.each([["a mesma conta", logged("BIA@alfa.test")], ["sem sessão", http.get("/api/v1/auth/session", () => err(401, "UNAUTHENTICATED"))]])("#1200 CA16: %s não tem aviso", async (_, session) => {
+    server.use(info, session);
+    open("/convite/qualquer");
+    await screen.findByLabelText("E-mail");
+    await act(() => delay(50)); // a sessão pode responder depois do convite
+    expect(screen.queryByText(/Você está conectado como/)).toBeNull();
   });
 
   it("CA4: botão só habilita com senha válida e igual", async () => {

@@ -129,6 +129,32 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
     expect(screen.getByRole("button", { name: "Salvar 1 aluno" })).toBeEnabled();
   });
 
+  it("#1200 CA20: salvar direto da linha espera a conferência dela terminar antes de gravar", async () => {
+    const user = userEvent.setup();
+    setup();
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    const calls: string[] = [];
+    server.use(
+      http.post("/api/v1/students/quick-registration", async ({ request }) => {
+        const body = (await request.json()) as { dryRun: boolean; rows: unknown[] };
+        calls.push(body.dryRun ? "conferência" : "gravação");
+        if (!body.dryRun) return HttpResponse.json({ created: 1, students: [{ id: "n0", name: "Ana Souza" }] }, { status: 201 });
+        await held;
+        return HttpResponse.json({ rows: [{ index: 0, errors: [] }] });
+      }),
+    );
+    await user.type(await cell("Nome", 1), "Ana Souza");
+    await user.type(await cell("Nascimento", 1), "05031990");
+    await user.click(await screen.findByRole("button", { name: "Salvar 1 aluno" }));
+    await waitFor(() => expect(calls).toEqual(["conferência"]));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar 1 aluno" })).toBeDisabled());
+    expect(calls).toEqual(["conferência"]);
+    release();
+    await waitFor(() => expect(currentLocation().pathname).toBe("/alunos"));
+    expect(calls).toEqual(["conferência", "gravação"]);
+  });
+
   it("CA14: erro do servidor mantém as linhas e marca a que falhou", async () => {
     const user = userEvent.setup();
     setup();
