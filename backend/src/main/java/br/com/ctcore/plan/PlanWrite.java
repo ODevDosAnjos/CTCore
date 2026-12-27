@@ -13,11 +13,13 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.student.PayerEmail;
+import br.com.ctcore.student.PortalFinance;
 import br.com.ctcore.modality.Modalities;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -162,6 +164,7 @@ public class PlanWrite {
         Clean c = clean(input);
         Set<UUID> affected = new LinkedHashSet<>();
         List<Repricing.Change> changed = new ArrayList<>();
+        Set<UUID> oldBoleto = new LinkedHashSet<>();
         Plans.Row row = transactions.execute(() -> {
             Plans.Row before = plans.get(who, id); // permissão, alcance e 404
             lock(who, id);
@@ -191,6 +194,7 @@ public class PlanWrite {
                 var done = plans.applyRepricing(who.organizationId(), before.unit().id(), id, c.valueCents(), c.unpaidCharges().equals("ADJUST"), c.paidFutureDifference(),
                         actor(who), ip);
                 Stream.of(done.adjusted(), done.canceled()).flatMap(List::stream).filter(change -> change.before() != change.after()).forEach(changed::add);
+                oldBoleto.addAll(withOldBoleto(who.organizationId(), changed));
                 next.put("unpaidCharges", c.unpaidCharges());
                 next.put("paidFutureDifference", c.paidFutureDifference());
                 next.put("adjustedCharges", done.adjusted().size());
@@ -205,8 +209,16 @@ public class PlanWrite {
                             before.status()), next, null, ip));
             return plans.get(who, id);
         });
-        notifyRate(who.organizationId(), row.name(), c.valueCents(), affected, changed);
+        notifyRate(who.organizationId(), row.name(), c.valueCents(), affected, changed, oldBoleto);
         return row;
+    }
+
+    /** RN-PAG-07 (issue 1187): das cobranças que o reajuste mudou, as que têm boleto a vencer, que não vale mais. */
+    private List<UUID> withOldBoleto(UUID org, List<Repricing.Change> changed) {
+        if (changed.isEmpty()) return List.of();
+        return jdbc.sql("select c.id from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id" + PortalFinance.BOLETO_JOIN
+                + "where c.organization_id = :org and c.id in (:ids) and b.outdated").param("org", org).param("ids", changed.stream().map(Repricing.Change::charge).toList())
+                .param("now", OffsetDateTime.now(clock)).query(UUID.class).list();
     }
 
     private static List<String> ids(List<Repricing.Change> changes) {
@@ -229,9 +241,10 @@ public class PlanWrite {
 
     /**
      * RN-PLA-04: depois do commit, um e-mail por endereço de quem paga, com o que mudou para os alunos dele. {@code affected} são os que estarão no
-     * plano na próxima mensalidade; {@code changed}, as mensalidades em aberto que mudaram, também as de quem está de saída.
+     * plano na próxima mensalidade; {@code changed}, as mensalidades em aberto que mudaram, também as de quem está de saída; {@code oldBoleto}, as que têm boleto
+     * com o valor antigo.
      */
-    private void notifyRate(UUID org, String plan, long cents, Set<UUID> affected, List<Repricing.Change> changed) {
+    private void notifyRate(UUID org, String plan, long cents, Set<UUID> affected, List<Repricing.Change> changed, Set<UUID> oldBoleto) {
         Set<UUID> students = new LinkedHashSet<>(affected);
         changed.forEach(c -> students.add(c.student()));
         Map<String, List<UUID>> byPayer = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -239,7 +252,7 @@ public class PlanWrite {
             quietly(org, () -> payers.forStudent(org, student).ifPresent(to -> byPayer.computeIfAbsent(to.strip(), k -> new ArrayList<>()).add(student)));
         }
         byPayer.forEach((to, own) -> quietly(org,
-                () -> email.sendText(org, to, EmailTemplate.PLAN_RATE_ADJUSTED, text("subject"), rateText(plan, cents, own, affected, changed))));
+                () -> email.sendText(org, to, EmailTemplate.PLAN_RATE_ADJUSTED, text("subject"), rateText(plan, cents, own, affected, changed, oldBoleto))));
     }
 
     /** Falha de um aviso vai ao log só com a classe do erro: não desfaz a alteração nem cala os outros. */
@@ -252,7 +265,7 @@ public class PlanWrite {
     }
 
     /** O valor novo, cada mensalidade em aberto que mudou e, para quem continua no plano, desde quando ele vale. */
-    private String rateText(String plan, long cents, List<UUID> own, Set<UUID> affected, List<Repricing.Change> changed) {
+    private String rateText(String plan, long cents, List<UUID> own, Set<UUID> affected, List<Repricing.Change> changed, Set<UUID> oldBoleto) {
         var mine = changed.stream().filter(c -> own.contains(c.student()))
                 .sorted(Comparator.comparing(Repricing.Change::dueOn).thenComparing(Repricing.Change::studentName)).toList();
         List<String> parts = new ArrayList<>(List.of(text("body", plan, money(cents))));
@@ -261,6 +274,7 @@ public class PlanWrite {
             parts.add(c.after() == 0 ? text("canceled", month, c.studentName(), due)
                     : text("adjusted", month, c.studentName(), due, money(c.before()), money(c.after())));
         }
+        if (mine.stream().anyMatch(c -> oldBoleto.contains(c.charge()))) parts.add(text("boleto"));
         if (mine.isEmpty()) parts.add(text("next"));
         else if (own.stream().anyMatch(affected::contains)) parts.add(text("upcoming"));
         return String.join("\n\n", parts);

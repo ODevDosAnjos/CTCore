@@ -17,8 +17,8 @@ const options = (over: Partial<PaymentOptions> = {}): PaymentOptions => ({
   totalCents: 8000,
   pendingBoleto: null,
   charges: [
-    { chargeId: "c1", studentId: "s1", studentName: "Filho Um", referenceLabel: "Judô · 10/2026", dueOn: "2026-10-10", amountCents: 5000 },
-    { chargeId: "c2", studentId: "s2", studentName: "Filho Dois", referenceLabel: "Kimono", dueOn: "2026-10-20", amountCents: 3000 },
+    { chargeId: "c1", studentId: "s1", studentName: "Filho Um", referenceLabel: "Judô · 10/2026", dueOn: "2026-10-10", amountCents: 5000, paymentUnderReview: false },
+    { chargeId: "c2", studentId: "s2", studentName: "Filho Dois", referenceLabel: "Kimono", dueOn: "2026-10-20", amountCents: 3000, paymentUnderReview: false },
   ],
   ...over,
 });
@@ -81,11 +81,34 @@ describe("PaymentDialog (RF-PAG-02)", () => {
   });
 
   it("R9: com boleto aberto avisa antes de pagar de novo, com o caminho para abri-lo", async () => {
-    serveOptions(() => HttpResponse.json(options({ pendingBoleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } })));
+    serveOptions(() => HttpResponse.json(options({ pendingBoleto: { dueOn: "2026-12-11", url: "https://boleto.test/1", outdated: false } })));
     view();
     expect(await screen.findByText(/Boleto gerado, aguardando confirmação, com vencimento em 11\/12\/2026/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir boleto" })).toHaveAttribute("href", "https://boleto.test/1");
     expect(await payButton()).toBeEnabled();
+  });
+
+  it("#1187 CA6: boleto que não vale mais avisa para não pagar e não tem link", async () => {
+    serveOptions(() => HttpResponse.json(options({ pendingBoleto: { dueOn: "2026-12-11", url: null, outdated: true } })));
+    view();
+    expect(await screen.findByText(/O boleto com vencimento em 11\/12\/2026 não vale mais.+Não o pague/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Abrir boleto" })).toBeNull();
+    expect(await payButton()).toBeEnabled();
+    await waitFor(async () => expect(await axeViolations(document.body)).toEqual([]));
+  });
+
+  it("#1187 D5: pagamento em conferência diz de qual cobrança é, sem impedir de pagar; com uma cobrança só, não repete o nome", async () => {
+    const [first, second] = options().charges;
+    serveOptions(() => HttpResponse.json(options({ charges: [first, { ...second, paymentUnderReview: true }] })));
+    const { unmount } = view();
+    const notice = await screen.findByText(/Já há um pagamento desta cobrança em conferência com a academia\. Fale com ela antes de pagar de novo\./);
+    expect(notice).toHaveTextContent(/^Kimono: /);
+    expect(await payButton()).toBeEnabled();
+    await waitFor(async () => expect(await axeViolations(document.body)).toEqual([]));
+    unmount();
+    serveOptions(() => HttpResponse.json(options({ charges: [{ ...second, paymentUnderReview: true }] })));
+    view();
+    expect(await screen.findByText(/^Já há um pagamento desta cobrança/)).toBeInTheDocument();
   });
 
   it("503 e 422 mostram a mensagem sem fechar; tentar de novo usa o mesmo id", async () => {
@@ -147,7 +170,7 @@ describe("PaymentDialog (RF-PAG-02)", () => {
     for (const dark of [false, true]) {
       setDevicePrefersDark(dark);
       setDeviceNarrow(dark);
-      serveOptions(() => HttpResponse.json(options({ pendingBoleto: { dueOn: "2026-12-11", url: "https://boleto.test/1" } })));
+      serveOptions(() => HttpResponse.json(options({ pendingBoleto: { dueOn: "2026-12-11", url: "https://boleto.test/1", outdated: false } })));
       const { unmount } = view();
       await payButton();
       await waitFor(async () => expect(await axeViolations(document.body)).toEqual([]));

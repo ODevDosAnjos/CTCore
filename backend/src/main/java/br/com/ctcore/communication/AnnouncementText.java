@@ -6,10 +6,11 @@ import java.util.regex.Pattern;
 
 /**
  * RN-COM-05, D6: texto do comunicado com o formato mínimo {@code **negrito**}, {@code - lista} e {@code [texto](https://...)}, guardado como veio.
- * O servidor valida o tamanho e que todo link seja http ou https; o e-mail usa a forma simples ({@link #plain}).
+ * O servidor valida o tamanho e que todo link seja http ou https; o e-mail e o portal usam a forma simples ({@link #plain}).
  */
 public final class AnnouncementText {
     static final int MAX = 2000;
+    private static final int SUMMARY = 100;
     private static final Pattern LINK = Pattern.compile("\\[([^\\]]*)]\\(([^)\\s]*)\\)");
 
     private AnnouncementText() {}
@@ -26,8 +27,14 @@ public final class AnnouncementText {
         return body;
     }
 
-    /** Sem os sinais: o link vira {@code texto (endereço)}. O escape de HTML é do {@code EmailService}. */
-    static String plain(String body) {
+    /** Sem os sinais: o link vira {@code texto (endereço)}. O escape de HTML é do {@code EmailService} e da tela. */
+    public static String plain(String body) {
         return LINK.matcher(body).replaceAll(r -> Matcher.quoteReplacement(r.group(1) + " (" + r.group(2) + ")")).replace("**", "");
+    }
+
+    /** Início da forma simples, em uma linha, para a lista do portal. */
+    public static String summary(String body) {
+        String line = plain(body).replaceAll("\\s+", " ").strip();
+        return line.codePointCount(0, line.length()) <= SUMMARY ? line : line.substring(0, line.offsetByCodePoints(0, SUMMARY));
     }
 }

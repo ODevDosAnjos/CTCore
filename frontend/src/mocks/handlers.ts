@@ -35,6 +35,7 @@ import { cobrancasCenario } from "./cenarios/cobrancas";
 import { portalCenario } from "./cenarios/portal";
 import { listasCenario } from "./cenarios/listas";
 import type { StudentSeal, StudentDetail, StudentGuardianData, StudentGuardianDataInput, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate, QuickRegistrationInput, QuickRegistrationRow, QuickRowCheck } from "@/features/students/types";
+import { plainAnnouncement } from "@/features/announcements/announcementText";
 
 export type Method = "get" | "post" | "put" | "patch" | "delete";
 
@@ -356,6 +357,8 @@ export const resetMockSession = () => {
   financeReview.clear();
   financePaid.clear();
   mockBoletos.clear();
+  mockUnderReview.clear();
+  attemptCharges.clear();
   portalAttempts.clear();
   mockPortalRequests = [];
   mockProofsSent = [];
@@ -1871,7 +1874,7 @@ const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; f
 export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
 let mockCharges: MockCharge[] = [];
 // RF-PAG-08 (issue 104): um MockReceipt por pagamento; `code`, `suffix` e `note` são do recibo vigente e `canceled` guarda os recibos que os estornos parciais cancelaram.
-export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } };
+export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } | null; /** Feito no provedor, sem pessoa nem motivo (RN-PAG-14). */ origin?: "PROVIDER" };
 export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; observation?: string | null; by?: { id: string; name: string }; suffix?: string; note?: string; refunds?: MockRefund[]; canceled?: { code: string; suffix: string; amountCents: number; note?: string; canceledAt: string }[] };
 let mockReceipts: MockReceipt[] = [];
 const refundedOf = (r: MockReceipt) => (r.refunds ?? []).reduce((t, f) => t + f.amountCents, 0);
@@ -1936,7 +1939,7 @@ const chargeDetail = (c: MockCharge) => {
           observation: receipt.observation ?? null, status: c.status === "REFUNDED" ? "REFUNDED" : "CONFIRMED", receipt: { number: receipt.number, code: receipt.code, suffix: receipt.suffix ?? "", canceled: !!totalRefund(receipt) }, refundedCents: refundedOf(receipt),
         }]
       : [],
-    refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
+    refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: f.origin ?? "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
     reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, refund: c.status === "PAID" },
   };
 };
@@ -2598,7 +2601,7 @@ const portalHome = (studentId: string | null) => {
 // Sem `modality`, o aviso alcança o aluno por qualquer modalidade dele. O sino (`/portal/shell`), o Início e a lista saem do mesmo estado.
 const portalNotices = [
   { id: "00000000-0000-0000-0000-0000000007e1", title: "Mudança de horário no sábado", body: "A aula de sábado será às 10h.\nTexto fictício <b>sem HTML</b>.", type: "SCHEDULE_CHANGE", daysAgo: 1, pinned: true, kind: "UNIT", names: ["Unidade Centro"], modality: null as string | null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: "Unidade Centro" as string | null },
-  { id: "00000000-0000-0000-0000-0000000007e2", title: "Exame de faixa em dezembro", body: "O exame de faixa de Jiu-Jitsu será em dezembro (texto fictício).", type: "GENERAL", daysAgo: 2, pinned: false, kind: "MODALITY", names: ["Jiu-Jitsu"], modality: "Jiu-Jitsu", reach: [STUDENT_ADULT, STUDENT_MINOR], unit: null },
+  { id: "00000000-0000-0000-0000-0000000007e2", title: "Exame de faixa em dezembro", body: "O exame de faixa de **Jiu-Jitsu** será em dezembro (texto fictício).", type: "GENERAL", daysAgo: 2, pinned: false, kind: "MODALITY", names: ["Jiu-Jitsu"], modality: "Jiu-Jitsu", reach: [STUDENT_ADULT, STUDENT_MINOR], unit: null },
   { id: "00000000-0000-0000-0000-0000000007e3", title: "Recesso de fim de ano", body: "A academia fecha de 24 a 31 de dezembro (texto fictício).", type: "GENERAL", daysAgo: 3, pinned: false, kind: "ORGANIZATION", names: [] as string[], modality: null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: null },
   { id: "00000000-0000-0000-0000-0000000007e4", title: "Judô Infantil sem aula na quarta", body: "Sem aula na quarta (texto fictício).", type: "CANCELED_CLASS", daysAgo: 4, pinned: false, kind: "CLASS", names: ["Judô Infantil"], modality: "Judô", reach: [CHILD_TWO], unit: "Unidade Centro" },
 ];
@@ -2614,7 +2617,7 @@ const noticesFor = (studentId: string, modality: string | null = null) =>
 const noticeItem = (n: (typeof portalNotices)[number], studentId: string) => ({
   id: n.id, title: n.title, type: n.type, sentAt: `${dayShift(-n.daysAgo)}T12:00:00Z`, pinned: n.pinned, unread: noticeUnread(studentId, n.id),
   destination: { kind: n.kind, names: n.names }, author: NOTICE_AUTHOR,
-  pinnedUntil: n.pinned ? dayShift(10) : null, summary: n.body.replace(/\s+/g, " ").trim().slice(0, 100), modality: n.modality, unit: n.unit,
+  pinnedUntil: n.pinned ? dayShift(10) : null, summary: plainAnnouncement(n.body).replace(/\s+/g, " ").trim().slice(0, 100), modality: n.modality, unit: n.unit,
 });
 const unreadIds = (studentId: string) => noticesFor(studentId).filter((n) => noticeUnread(studentId, n.id)).map((n) => n.id);
 const bellCount = () => new Set(homeCards().flatMap((c) => unreadIds(c.id))).size;
@@ -2655,7 +2658,7 @@ const portalOpenNotice = (id: string, studentId: string | null) => {
   const found = noticesFor(selected).find((n) => n.id === id);
   if (!cards.some((c) => c.id === selected) || !found || current.account.email === REDUCED_ACCOUNT) return error(404, "NOT_FOUND", "Não encontrado.");
   noticeRead.add(`${selected}:${id}`);
-  return HttpResponse.json({ ...noticeItem(found, selected), body: found.body, authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
+  return HttpResponse.json({ ...noticeItem(found, selected), body: plainAnnouncement(found.body), authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
 };
 const portalReadAll = () => {
   if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ dismissed: 0 });
@@ -2675,8 +2678,18 @@ const financeRaw = (studentId: string) =>
     ...(studentId === CHILD_TWO ? [{ id: THIRD_CHARGE, studentId, description: "Kimono", referenceMonth: null, dueOn: dayShift(20), amountCents: 3000, status: "OPEN", unitId: CENTRO, modality: null as { id: string; name: string } | null }] : []),
   ].filter((c) => !financePaid.has(c.id)).map((c) => (financeReview.has(c.id) ? { ...c, status: "IN_REVIEW" } : c));
 // RN-PAG-07: boleto gerado na página simulada, por cobrança.
-const mockBoletos = new Map<string, { dueOn: string; url: string }>();
-const financeOpen = () => homeCards().flatMap((card) => financeRaw(card.id).map((c) => ({ ...c, studentName: card.name, boleto: mockBoletos.get(c.id) ?? null })));
+type BilledCharge = { id: string; amountCents: number };
+const mockBoletos = new Map<string, { dueOn: string; url: string; charges: BilledCharge[] }>();
+// RN-PAG-19: cobranças com pagamento aprovado que não deu baixa.
+const mockUnderReview = new Set<string>();
+// RN-PAG-07: a cobrança mudou de valor ou deixou de estar em aberto (em conferência de comprovante ainda pode voltar), então o link e o boleto dela não valem mais.
+const chargeChanged = (c: BilledCharge) => !homeCards().some((card) => financeRaw(card.id).some((x) => x.id === c.id && x.amountCents === c.amountCents));
+const boletoView = (b?: { dueOn: string; url: string; charges: BilledCharge[] }) => {
+  if (!b) return null;
+  const outdated = b.charges.some(chargeChanged);
+  return { dueOn: b.dueOn, url: outdated ? null : b.url, outdated };
+};
+const financeOpen = () => homeCards().flatMap((card) => financeRaw(card.id).map((c) => ({ ...c, studentName: card.name, boleto: boletoView(mockBoletos.get(c.id)), paymentUnderReview: mockUnderReview.has(c.id) })));
 const financeHistory = (studentId: string, year: number) => {
   if (studentId === STUDENT_MINOR) return [];
   const cy = new Date().getFullYear();
@@ -2709,7 +2722,7 @@ const portalFinance = (url: URL) => {
       const benefitCents = c.id === SECOND_CHARGE ? 1000 : 0;
       return {
         id: c.id, studentId: c.studentId, studentName: c.studentName, type: c.referenceMonth ? "MONTHLY" : "ONE_OFF", description: c.description, referenceLabel: c.description || "Cobrança", referenceMonth: c.referenceMonth, dueOn: c.dueOn,
-        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId), boleto: c.boleto,
+        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId), boleto: c.boleto, paymentUnderReview: c.paymentUnderReview,
       };
     });
   return HttpResponse.json({
@@ -2748,12 +2761,19 @@ const portalMethods = (unitId: string) => {
   return s.paymentAccount === "CONNECTED" && on.length > 0 ? [...on, "MP_BALANCE" as const] : [];
 };
 // Tentativas criadas pelo portal, pela chave de idempotência.
-// RF-PAG-06 (issue 102): `paidAt`, `timezone` e `receipts` só na aprovada; nulos e lista vazia nas demais.
+// RF-PAG-06 (issue 102): `paidAt`, `timezone` e `receipts` só com baixa; nulos e lista vazia nas demais.
 type PortalAttempt = {
-  id: string; status: "CREATED" | "APPROVED"; result: "PAID" | "WAITING" | "NOT_COMPLETED"; method: string | null; amountCents: number; checkoutUrl: string; expiresAt: string;
-  boleto: { dueOn: string; url: string } | null; paidAt: string | null; timezone: string | null; receipts: { chargeId: string; reference: string; number: number; code: string; suffix: string }[];
+  id: string; status: "CREATED" | "APPROVED" | "REFUNDED" | "DISPUTED" | "CHARGED_BACK"; result: "PAID" | "WAITING" | "NOT_COMPLETED" | "UNDER_REVIEW" | "REFUNDED"; method: string | null; amountCents: number; checkoutUrl: string | null; expiresAt: string;
+  boleto: { dueOn: string; url: string | null; outdated: boolean } | null; paidAt: string | null; timezone: string | null; receipts: { chargeId: string; reference: string; number: number; code: string; suffix: string }[];
 };
 const portalAttempts = new Map<string, PortalAttempt>();
+const attemptCharges = new Map<string, BilledCharge[]>();
+// Issue 1187: link em aberto de cobrança que mudou não é reaberto, e o boleto dele não é oferecido.
+const attemptView = (a: PortalAttempt): PortalAttempt => {
+  const charges = attemptCharges.get(a.id) ?? [];
+  if (a.status !== "CREATED" || !charges.some(chargeChanged)) return a;
+  return { ...a, checkoutUrl: null, boleto: a.boleto && { ...a.boleto, url: null, outdated: true } };
+};
 // RN-PAG-06: o link vale 15 minutos.
 const LINK_VALIDITY_MS = 15 * 60_000;
 // RN-INA-05 (issue 111): o pagamento aprovado dá a baixa; sem outra cobrança vencida (avulsas não contam), a modalidade bloqueada por atraso volta a Ativa.
@@ -2764,6 +2784,16 @@ const settleMock = (ids: string[]) => {
     if (mockCharges.some((x) => x.studentId === c.studentId && overdueCharge(x))) continue;
     for (const m of mockEnrollments[c.studentId]?.modalities ?? []) if (m.status === "BLOCKED_OVERDUE") m.status = "ACTIVE";
   }
+};
+// RN-PAG-14, RN-PAG-16: o dinheiro voltou. Na devolução a cobrança fica estornada, com a linha do provedor no painel da gestão; na contestação perdida, volta a ficar em aberto.
+const giveBackMock = (r: { chargeId: string; number: number; code: string }, refunded: boolean) => {
+  const c = mockCharges.find((x) => x.id === r.chargeId);
+  if (!refunded) financePaid.delete(r.chargeId);
+  if (!c) return;
+  c.status = refunded ? "REFUNDED" : "OPEN";
+  if (!refunded) return;
+  const now = new Date().toISOString();
+  mockReceipts.push({ code: r.code, unitId: c.unitId, number: r.number, chargeId: c.id, amountCents: c.amountCents, paidAt: now, studentName: mockStudents.find((s) => s.id === c.studentId)?.name ?? "", method: "PIX_MP", refunds: [{ key: r.code, kind: "TOTAL", amountCents: c.amountCents, reason: null, reasonText: null, refundedAt: now, by: null, origin: "PROVIDER" }] });
 };
 // Gancho do e2e (issue 111): faz o papel da tarefa diária sobre as mensalidades em atraso; o prazo é provado no servidor.
 export const blockMockOverdue = () => {
@@ -2778,7 +2808,7 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown }) => {
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
   if (typeof b.id !== "string" || !/^[0-9a-f-]{36}$/i.test(b.id)) return studentBad("id", "obrigatório");
   const known = portalAttempts.get(b.id);
-  if (known) return HttpResponse.json(known, { status: 201 });
+  if (known) return HttpResponse.json(attemptView(known), { status: 201 });
   const charges = financeBatch(Array.isArray(b.chargeIds) ? b.chargeIds.map(String) : [], "chargeIds", false);
   if (charges instanceof Response) return charges;
   const unitId = charges[0].unitId;
@@ -2799,23 +2829,42 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown }) => {
     receipts: [],
   };
   portalAttempts.set(b.id, attempt);
+  attemptCharges.set(b.id, charges.map((c) => ({ id: c.id, amountCents: c.amountCents })));
+  let settledBy: string | undefined;
   openSimulatedCheckout({ amountCents: attempt.amountCents, methods, returnUrl: `/portal/financeiro?pagamento=${attempt.id}&resultado=` }, (payment) => {
-    if (payment.status === "APPROVED") {
-      settleMock(charges.map((c) => c.id));
-      for (const c of charges) {
+    if (payment.id === settledBy) {
+      // O pagamento que já deu baixa: contestação ganha, contestação aberta ou dinheiro devolvido (RN-PAG-14, RN-PAG-16). O parcial não muda a volta no mock.
+      if (payment.status === "APPROVED" || payment.status === "DISPUTED") attempt.status = payment.status;
+      if (payment.status !== "REFUNDED" && payment.status !== "CHARGED_BACK") return;
+      const paid = attempt.receipts;
+      Object.assign(attempt, { status: payment.status, result: attempt.result === "UNDER_REVIEW" ? "UNDER_REVIEW" : "REFUNDED", paidAt: null, timezone: null, receipts: [] });
+      for (const r of paid) giveBackMock(r, payment.status === "REFUNDED");
+    } else if (payment.status === "APPROVED") {
+      // RN-PAG-19: só dá baixa na cobrança ainda aberta e com o mesmo valor; o resto fica com a academia para conferir.
+      const open = financeOpen();
+      const settled = charges.filter((c) => open.some((x) => x.id === c.id && x.status === "OPEN" && x.amountCents === c.amountCents));
+      for (const c of charges) if (!settled.includes(c) && !financePaid.has(c.id)) mockUnderReview.add(c.id);
+      settleMock(settled.map((c) => c.id));
+      if (payment.boletoDueOn) for (const c of charges) mockBoletos.delete(c.id);
+      for (const c of settled) {
         financePaid.add(c.id);
         mockBoletos.delete(c.id);
       }
+      if (settled.length === 0) {
+        Object.assign(attempt, { status: "APPROVED", result: "UNDER_REVIEW", method: attempt.method ?? payment.method, boleto: null });
+        return;
+      }
+      settledBy = payment.id;
       // Recibo simulado de cada cobrança, na ordem da seleção; o código RC-MOCK- abre o PDF do portal.
       Object.assign(attempt, {
-        status: "APPROVED", result: "PAID", method: payment.method, boleto: null, paidAt: new Date().toISOString(), timezone: unitDetail(unitId).timezone,
-        receipts: charges.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${attempt.id}-${i + 1}`, suffix: "" })),
+        status: "APPROVED", result: settled.length < charges.length ? "UNDER_REVIEW" : "PAID", method: payment.method, boleto: null, paidAt: new Date().toISOString(), timezone: unitDetail(unitId).timezone,
+        receipts: settled.map((c, i) => ({ chargeId: c.id, reference: c.description || "Cobrança", number: 100 + i, code: `RC-MOCK-${attempt.id}-${i + 1}`, suffix: "" })),
       });
     } else if (payment.status === "REFUSED") attempt.result = "NOT_COMPLETED";
     else if (payment.status === "PENDING" && payment.boletoDueOn) {
       const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" };
-      Object.assign(attempt, { result: "WAITING", boleto });
-      for (const c of charges) mockBoletos.set(c.id, boleto);
+      Object.assign(attempt, { result: "WAITING", boleto: { ...boleto, outdated: false } });
+      for (const c of charges) mockBoletos.set(c.id, { ...boleto, charges });
     }
   });
   return HttpResponse.json(attempt, { status: 201 });
@@ -2827,7 +2876,7 @@ const portalAttempt = (id: string) => {
   if (denied) return denied;
   if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
   const known = portalAttempts.get(id);
-  return known ? HttpResponse.json(known) : error(404, "NOT_FOUND", "Não encontrado.");
+  return known ? HttpResponse.json(attemptView(known)) : error(404, "NOT_FOUND", "Não encontrado.");
 };
 // RN-COB-21 (issue 98): situação da cobrança do link do e-mail; o histórico fixo vale como paga, com o recibo dele.
 const portalChargeLink = (id: string) => {
@@ -3120,13 +3169,13 @@ const ANNOUNCEMENT_ESTIMATE = { CLASS: 8, MODALITY: 15, UNIT: 25, ORGANIZATION: 
 const ANNOUNCEMENT_LIMIT = 20;
 const ANNOUNCEMENT_TYPES = ["CANCELED_CLASS", "EXTRA_CLASS", "TEACHER_CHANGE", "SCHEDULE_CHANGE", "NO_CLASS_DAY", "GENERAL", "OTHER"];
 const initialAnnouncements = (): MockAnnouncement[] => [
-  { id: "00000000-0000-0000-0000-000000000a01", date: "2026-10-20T13:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "CANCELED_CLASS", title: "Aula de sexta cancelada", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 12, reads: 5 },
+  { id: "00000000-0000-0000-0000-000000000a01", date: "2026-10-20T13:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "CANCELED_CLASS", title: "Aula de sexta cancelada", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 12, reads: 5, body: "**Atenção:** não haverá aula na sexta.\n- O treino volta na segunda\n- Veja o [calendário](https://exemplo.test/calendario)" },
   { id: "00000000-0000-0000-0000-000000000a02", date: "2026-10-22T12:00:00Z", kind: "ORGANIZATION", classId: null, unitId: null, type: "GENERAL", title: "Recesso de fim de ano", author: "Ana", authorId: session.account.id, scheduled: false, recipients: 40, reads: 18 },
   { id: "00000000-0000-0000-0000-000000000a03", date: "2099-01-01T12:00:00Z", kind: "UNIT", classId: null, unitId: ADMIN_UNIT, type: "SCHEDULE_CHANGE", title: "Novo horário a partir de novembro", author: "Ana", authorId: session.account.id, scheduled: true, recipients: 0, reads: 0, body: "O treino da noite passa para as 20h.", channels: ["PORTAL", "EMAIL"] },
   { id: "00000000-0000-0000-0000-000000000a04", date: "2099-02-01T12:00:00Z", kind: "CLASS", classId: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, type: "TEACHER_CHANGE", title: "Professor substituto", author: "Vera", authorId: many.account.id, scheduled: true, recipients: 0, reads: 0 },
 ];
 let mockAnnouncements = initialAnnouncements();
-// 401 sem sessão; 403 no portal. Issue 904 (RN-COM-01): o Professor só lê a lista (`readOnly`), o que enviou antes e o das turmas dele (TEACHER_ANA); as demais rotas dão 403 a ele. O Administrador vê as da unidade dele.
+// 401 sem sessão; 403 no portal. Issue 904 (RN-COM-01): o Professor só lê a lista (`readOnly`), o que enviou antes e o das turmas dele (TEACHER_ANA), já enviado e com o texto (issue 1188); as demais rotas dão 403 a ele. O Administrador vê as da unidade dele.
 const announcementAccess = (readOnly = false) => {
   if (!loggedIn) return unauthenticated();
   return isPortal() || (!readOnly && activeRole() === "TEACHER") ? error(403, "FORBIDDEN", "Sem permissão.") : null;
@@ -3135,7 +3184,7 @@ const announcementInReach = (a: MockAnnouncement) => {
   const role = activeRole();
   if (role === "COORDINATOR") return true;
   if (role === "ADMINISTRATOR") return a.unitId === ADMIN_UNIT;
-  return a.authorId === current.account.id || mockClasses.some((c) => c.id === a.classId && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA)));
+  return !a.scheduled && (a.authorId === current.account.id || mockClasses.some((c) => c.id === a.classId && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA))));
 };
 // Issue 658 (D4): a modalidade do destino ou da turma do destino.
 const announcementModality = (a: MockAnnouncement) => a.modalityId ?? mockClasses.find((c) => c.id === a.classId)?.modalityId ?? null;
@@ -3238,7 +3287,7 @@ const initialNotifications = (): MockNotification[] => [
   { id: "00000000-0000-0000-0000-000000000a01", unitId: ADMIN_UNIT, type: "PAYMENT_RECEIVED", createdAt: notificationAgo(1), readAt: null, refType: "charge", refId: "00000000-0000-0000-0000-000000000b01", params: { studentName: "Maria Souza", amountCents: 15000 } },
   { id: "00000000-0000-0000-0000-000000000a02", unitId: UNIT_NORTE, type: "PAYMENT_PROOF", createdAt: notificationAgo(2), readAt: null, refType: "payment_proof", refId: "00000000-0000-0000-0000-000000000b02", params: { studentName: "João Lima", amountCents: 15000 } },
   { id: "00000000-0000-0000-0000-000000000a03", unitId: ADMIN_UNIT, type: "EMAIL_PROBLEM", createdAt: notificationAgo(3 * 1440), readAt: new Date().toISOString(), refType: "student", refId: "00000000-0000-0000-0000-000000000b03", params: {} },
-  { id: "00000000-0000-0000-0000-000000000a04", unitId: null, type: "INVITE_PENDING", createdAt: notificationAgo(4 * 1440), readAt: null, refType: "invite", refId: "00000000-0000-0000-0000-000000000b04", params: { personName: "Paula Reis" } },
+  { id: "00000000-0000-0000-0000-000000000a04", unitId: null, type: "INVITE_PENDING", createdAt: notificationAgo(4 * 1440), readAt: null, refType: "invite", refId: "00000000-0000-0000-0000-000000000b04", params: { personName: "Carla", role: "ADMINISTRATOR", recordId: "00000000-0000-0000-0000-000000000042" } },
   { id: "00000000-0000-0000-0000-000000000a05", unitId: UNIT_NORTE, type: "STUDENT_MAJORITY", createdAt: notificationAgo(9 * 1440), readAt: null, refType: "student", refId: "00000000-0000-0000-0000-000000000b06", params: { studentName: "Ana Prado" } },
 ];
 let mockNotifications = initialNotifications();
@@ -4527,7 +4576,7 @@ export const routes: Route[] = [
           Object.assign(state, { status: "APPROVED", result: "PAID", method: payment.method, paidAt, boleto: null });
         } else if (payment.status === "REFUSED") state.result = "NOT_COMPLETED";
         else if (payment.status === "PENDING" && payment.boletoDueOn) {
-          const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo" };
+          const boleto = { dueOn: payment.boletoDueOn, url: "/simulador/pagamento/demo", outdated: false };
           Object.assign(invoice, { boleto });
           Object.assign(state, { result: "WAITING", boleto });
         }
@@ -7801,8 +7850,8 @@ export const routes: Route[] = [
         online: portalMethods(charges[0].unitId).length > 0,
         unit: homeUnit(charges[0].unitId),
         totalCents: charges.reduce((n, c) => n + c.amountCents, 0),
-        pendingBoleto: charges.map((c) => mockBoletos.get(c.id)).find(Boolean) ?? null,
-        charges: charges.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.description || "Cobrança", dueOn: c.dueOn, amountCents: c.amountCents })),
+        pendingBoleto: charges.map((c) => c.boleto).sort((a, b) => Number(a?.outdated) - Number(b?.outdated)).find(Boolean) ?? null,
+        charges: charges.map((c) => ({ chargeId: c.id, studentId: c.studentId, studentName: c.studentName, referenceLabel: c.description || "Cobrança", dueOn: c.dueOn, amountCents: c.amountCents, paymentUnderReview: c.paymentUnderReview })),
       });
     },
   },
@@ -8365,6 +8414,7 @@ export const routes: Route[] = [
         id: a.id, date: a.date, target: targetOf(a), title: a.title, type: a.type, author: a.author, status: a.scheduled ? "SCHEDULED" : "SENT",
         recipients: a.scheduled ? null : a.recipients, reads: a.scheduled ? 0 : a.reads, pinnedUntil: a.pinnedUntil ?? null, estimatedRecipients: a.scheduled ? ANNOUNCEMENT_ESTIMATE[a.kind] : null,
         editable: a.scheduled && !a.noClassDayId && activeRole() !== "TEACHER",
+        body: activeRole() === "TEACHER" ? plainAnnouncement(a.body ?? "Texto fictício do comunicado.") : null,
       }));
       return HttpResponse.json({ items, page, size, total: found.length });
     },

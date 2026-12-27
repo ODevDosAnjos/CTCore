@@ -186,11 +186,13 @@ function Body({ d }: { d: ChargeDetail }) {
           {d.renegotiatedAt && <p className="break-words">{t(reason ? "charges.panel.renegotiatedReason" : "charges.panel.renegotiated", { at: formatDateTime(d.renegotiatedAt), by: who(d.renegotiatedBy), reason })}</p>}
           {d.canceledAt && <p className="break-words">{t(reason ? "charges.panel.canceledReason" : "charges.panel.canceled", { at: formatDateTime(d.canceledAt), by: who(d.canceledBy), reason })}</p>}
           {reason && !d.renegotiatedAt && !d.canceledAt && <p className="break-words">{t("charges.panel.reason", { reason })}</p>}
-          {/* RF-PAG-08: cada estorno, na ordem; o do banco (contestação) não tem pessoa nem motivo. */}
+          {/* RF-PAG-08: cada estorno, na ordem; o do banco (contestação) e o feito no provedor (RN-PAG-14) não têm pessoa nem motivo. */}
           {d.refunds.map((f, i) => (
             <p key={i} className="break-words">
               {f.origin === "CHARGEBACK"
                 ? t("charges.panel.chargebackLine", { amount: formatCurrency(f.amountCents), at: formatDateTime(f.refundedAt) })
+                : f.origin === "PROVIDER"
+                ? t("charges.panel.providerRefundLine", { kind: t(`charges.panel.refundKind.${f.kind}`), amount: formatCurrency(f.amountCents), at: formatDateTime(f.refundedAt) })
                 : t("charges.panel.refundLine", { kind: t(`charges.panel.refundKind.${f.kind}`), amount: formatCurrency(f.amountCents), by: who(f.refundedBy), at: formatDateTime(f.refundedAt), reason: reasonLabel(t, f.reason, f.reasonText) })}
             </p>
           ))}

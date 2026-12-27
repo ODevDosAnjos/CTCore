@@ -58,6 +58,38 @@ describe("PaymentConfirmed (RF-PAG-06)", () => {
     expect(box.queryAllByRole("link")).toHaveLength(0);
   });
 
+  it.each([
+    ["sem baixa", { result: "UNDER_REVIEW", paidAt: null, receipts: [] }, "Pagamento Recebido, Sem Baixa", /não deu baixa sozinho na cobrança.+fale com ela antes de pagar de novo/, 0],
+    ["parte sem baixa", { result: "UNDER_REVIEW" }, "Pagamento Recebido, Parte Sem Baixa", /uma parte dele não deu baixa.+recibo abaixo/, 2],
+    ["devolvido", { result: "REFUNDED", status: "REFUNDED", paidAt: null, receipts: [] }, "Pagamento Devolvido", /foi devolvido/, 0],
+  ] as [string, Partial<PaymentStarted>, string, RegExp, number][])("#1187 CA13: %s: título e texto próprios, sem dizer confirmado nem lista atualizada; axe nos dois temas", async (_, over, title, text, links) => {
+    view(approved(over));
+    const box = within(screen.getByRole("status"));
+    expect(box.getByText(title)).toBeInTheDocument();
+    expect(box.getByText(text)).toBeInTheDocument();
+    expect(box.getByText("Valor").nextElementSibling?.textContent).toMatch(/^R\$\s300,00$/);
+    expect(box.queryAllByRole("link")).toHaveLength(links);
+    // A linha 15: o texto vale também depois de a academia fechar o caso, então não promete que ela "vai conferir".
+    expect(document.body.textContent).not.toMatch(/confirmado|lista do financeiro|vai conferir/i);
+    for (const dark of [false, true]) {
+      setDevicePrefersDark(dark);
+      await waitFor(async () => expect(await axeViolations(document.body)).toEqual([]));
+    }
+  });
+
+  it("#1187 (linha 14): tentativa que não chegou a aprovada não mostra valor nem meio, que podem ser outros", () => {
+    view(approved({ status: "EXPIRED", result: "UNDER_REVIEW", method: "PIX", paidAt: null, receipts: [] }));
+    expect(screen.getByText("Pagamento Recebido, Sem Baixa")).toBeInTheDocument();
+    expect(screen.queryByText("Valor")).toBeNull();
+    expect(screen.queryByText("Meio")).toBeNull();
+  });
+
+  it("#1187 CA10: recibo depois de devolução em parte leva o sufixo", () => {
+    view(approved({ receipts: [{ chargeId: "c1", reference: "Kimono", number: 153, code: "RC153A", suffix: "A" }] }));
+    expect(screen.getByText("Pagamento Confirmado")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Baixar Recibo Nº 153-A" })).toHaveAttribute("href", "/api/v1/portal/receipts/RC153A/pdf");
+  });
+
   it("CA9: sem fuso na resposta usa o padrão; o axe passa nos dois temas e no celular", async () => {
     view(approved({ timezone: null }));
     expect(screen.getByText("Data e hora").nextElementSibling).toHaveTextContent("08/12/2026 09h05");

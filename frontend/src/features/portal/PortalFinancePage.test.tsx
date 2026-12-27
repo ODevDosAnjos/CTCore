@@ -46,6 +46,7 @@ const charge = (over: Partial<FinanceCharge>): FinanceCharge => ({
   modality: { id: "m1", name: "Jiu-Jitsu" },
   unit: centro,
   boleto: null,
+  paymentUnderReview: false,
   ...over,
 });
 const finance = (over: Partial<PortalFinanceData> = {}): PortalFinanceData => ({
@@ -107,6 +108,32 @@ function setup(path = "/portal/financeiro", shell: Record<string, unknown> = {})
 describe("PortalFinancePage (RF-POR-05)", () => {
   beforeEach(() => {
     send.calls.length = 0;
+  });
+
+  it("#1187: a lista avisa do boleto que não vale mais e do pagamento em conferência, na cobrança de cada um; axe nos dois temas", async () => {
+    serve(
+      finance({
+        open: [
+          charge({ boleto: { dueOn: "2026-10-08", url: null, outdated: true } }),
+          charge({ id: "c2", referenceLabel: "Kimono", paymentUnderReview: true }),
+          charge({ id: "c4", referenceLabel: "Seminário" }),
+        ],
+      }),
+    );
+    setup();
+    const open = within(await screen.findByRole("region", { name: "Em Aberto" }));
+    const notices = open.getAllByRole("alert");
+    expect(notices).toHaveLength(2);
+    expect(notices[0]).toHaveTextContent(/O boleto com vencimento em 08\/10\/2026 não vale mais/);
+    expect(notices[0].previousElementSibling).toHaveTextContent("Jiu-Jitsu · 10/2026");
+    expect(notices[1]).toHaveTextContent("Já há um pagamento desta cobrança em conferência com a academia. Fale com ela antes de pagar de novo.");
+    expect(notices[1].previousElementSibling).toHaveTextContent("Kimono");
+    expect(open.queryByRole("link", { name: "Abrir boleto" })).toBeNull();
+    expect(open.getAllByRole("checkbox")).toHaveLength(3);
+    for (const dark of [false, true]) {
+      setDevicePrefersDark(dark);
+      await waitFor(async () => expect(await axeViolations(document.body)).toEqual([]));
+    }
   });
 
   it("abertas: tabela na ordem do servidor, sem subtítulo, Em conferência sem caixa, sem Pagar por linha nem composição; histórico e débito automático (CA1, CA3)", async () => {

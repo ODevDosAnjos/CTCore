@@ -6,19 +6,22 @@ import { api, ApiError } from "@/lib/api";
 export type PaymentMethod = "PIX" | "CREDIT_CARD" | "DEBIT_CARD" | "BOLETO" | "MP_BALANCE";
 export interface PendingBoleto {
   dueOn: string;
-  url: string;
+  /** Nulo quando `outdated`: uma cobrança dele mudou e ele não quita mais (RN-PAG-07). */
+  url: string | null;
+  outdated: boolean;
 }
 export interface PaymentOptions {
   online: boolean;
   unit: { id: string; name: string };
   totalCents: number;
   pendingBoleto: PendingBoleto | null;
-  charges: { chargeId: string; studentId: string; studentName: string; referenceLabel: string; dueOn: string; amountCents: number }[];
+  charges: { chargeId: string; studentId: string; studentName: string; referenceLabel: string; dueOn: string; amountCents: number; /** RN-PAG-19: há pagamento desta cobrança em conferência. */ paymentUnderReview: boolean }[];
 }
 export interface PaymentStarted {
   id: string;
   status: "CREATED" | "APPROVED" | "REFUSED" | "EXPIRED" | "REFUNDED" | "DISPUTED" | "CHARGED_BACK" | "CANCELED";
-  result: "PAID" | "WAITING" | "NOT_COMPLETED";
+  /** `UNDER_REVIEW`: entrou e não deu baixa, no todo ou em parte; `REFUNDED`: voltou a quem pagou. */
+  result: "PAID" | "WAITING" | "NOT_COMPLETED" | "UNDER_REVIEW" | "REFUNDED";
   /** Meio escolhido na página do provedor; nulo antes da confirmação. */
   method: PaymentMethod | null;
   amountCents: number;
@@ -26,10 +29,10 @@ export interface PaymentStarted {
   checkoutUrl: string | null;
   expiresAt: string | null;
   boleto: PendingBoleto | null;
-  /** RF-PAG-06 (issue 102): data e hora do pagamento e fuso da unidade, só na aprovada; nulos nas demais. */
+  /** RF-PAG-06 (issue 102): data e hora do pagamento e fuso da unidade, só com baixa desta tentativa; nulos nas demais. */
   paidAt: string | null;
   timezone: string | null;
-  /** Recibo de cada cobrança baixada pela tentativa, na ordem da referência; vazia fora da aprovada. */
+  /** Recibo de cada cobrança baixada pela tentativa, na ordem da referência; vazia sem baixa. */
   receipts: { chargeId: string; reference: string; number: number; code: string; suffix: string }[];
 }
 export interface PortalChargeLink {

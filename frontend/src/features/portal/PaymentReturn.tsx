@@ -14,7 +14,7 @@ type Props<T> = {
   /** `resultado` do endereço: sucesso, falha, pendente ou abandono. */
   resultado: string | null;
   onClose: () => void;
-  /** Pagamento confirmado: a tela recarrega. Chamado uma vez. */
+  /** O dinheiro entrou ou já voltou: a tela recarrega. Chamado uma vez. */
   onPaid?: () => void;
   paid: (data: T) => ReactNode;
   /** Relógio; o teste o fixa. */
