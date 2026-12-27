@@ -40,6 +40,9 @@ function rodar(comando, args, { env = {}, cwd = raiz, entrada, shell = false } =
     });
   });
 }
+const psql = (arquivo) => rodar("docker", compose("exec", "-T", "postgres", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", banco.POSTGRES_USER, "-d", banco.POSTGRES_DB), {
+  env: banco, entrada: readFileSync(join(raiz, arquivo)),
+});
 const compose = (...args) => ["compose", "-p", PROJETO, "-f", join(raiz, "infra/docker-compose.yml"), ...args];
 
 /** Apaga contêiner, rede e volume da fumaça, e só dela: confere o que o compose resolveu antes de qualquer `down -v`. */
@@ -123,12 +126,11 @@ async function principal() {
     desmontar(); // sobra de uma rodada que morreu sem desmontar
     await rodar("docker", compose("up", "-d", "--wait", "postgres"), { env: banco });
     await rodar("bash", ["infra/scripts/prepare-runtime-db.sh"], { env: banco });
+    await psql("infra/scripts/declarar-homologacao.sql"); // #1195: o seed só apaga banco declarado, e este é só da fumaça
   });
   await etapa("servidor, seed e aulas", () => esperarPronto(subirServidor()));
   // O seed de homologação pula os *-local.sql; este liga as duas etapas do Coordenador com o segredo público de teste.
-  await rodar("docker", compose("exec", "-T", "postgres", "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", banco.POSTGRES_USER, "-d", banco.POSTGRES_DB), {
-    env: banco, entrada: readFileSync(join(raiz, "infra/seed/25-duas-etapas-local.sql")),
-  });
+  await psql("infra/seed/25-duas-etapas-local.sql");
   await etapa("testes", () => rodar(process.execPath, [join(front, "node_modules/@playwright/test/cli.js"), "test", "-c", "playwright.fumaca.config.ts", ...process.argv.slice(2)], {
     cwd: front, env: { API_PROXY: `http://localhost:${API}`, FUMACA_PORTA: String(WEB) },
   }));

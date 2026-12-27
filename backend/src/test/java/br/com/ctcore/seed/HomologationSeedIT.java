@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.ctcore.db.PostgresIT;
+import br.com.ctcore.db.Privileges;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -30,6 +31,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 /** #671: recriação automática do banco de homologação. Cada caso usa um banco novo, de dono sem superusuário. */
 class HomologationSeedIT extends PostgresIT {
     static final Path SEED = Path.of("..", "infra", "seed");
+    static final Path DECLARE = Path.of("..", "infra", "scripts", "declarar-homologacao.sql");
     static final String OWNER = "seed_owner", OWNER_PWD = "synthetic_owner";
     static final String ORG1 = "md5('ctcore-seed-org-1')::uuid";
     static final AtomicInteger N = new AtomicInteger();
@@ -54,12 +56,30 @@ class HomologationSeedIT extends PostgresIT {
             return Flyway.configure().dataSource(url(), OWNER, OWNER_PWD).locations("classpath:db/migration").cleanDisabled(false).load();
         }
 
+        /** Só até a versão dada, como o banco de uma publicação anterior. */
+        Flyway flywayUpTo(String version) {
+            return Flyway.configure().configuration(flyway().getConfiguration()).target(version).load();
+        }
+
+        void asOwner(String sql) throws Exception {
+            try (Connection c = DriverManager.getConnection(url(), OWNER, OWNER_PWD); Statement s = c.createStatement()) {
+                s.execute(sql);
+            }
+        }
+
         HomologationSeed seed(Path dir, String env) { return new HomologationSeed(flyway(), dir, "ctcore_app", env); }
 
         Connection app() throws Exception { return DriverManager.getConnection(url(), "ctcore_app", "synthetic_runtime"); }
     }
 
+    /** Banco declarado de homologação, com o mesmo arquivo que a hospedagem usa. */
     static Db newDb() throws Exception {
+        Db db = undeclaredDb();
+        db.asOwner(Files.readString(DECLARE));
+        return db;
+    }
+
+    static Db undeclaredDb() throws Exception {
         String name = "seed_it_" + N.incrementAndGet();
         adminJdbc().execute("create database " + name + " owner " + OWNER);
         Db db = new Db(name);
@@ -96,17 +116,121 @@ class HomologationSeedIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("CA2: ctcore.env=production no banco ou CTCORE_ENV=production: erro e nada apagado")
+    @DisplayName("CA2: ctcore.env=production no banco ou CTCORE_ENV=production: erro e nada apagado, mesmo com a declaração")
     void refusesProduction() throws Exception {
         Db db = newDb();
         db.flyway().migrate();
         db.admin().execute("create table marker (id int)");
         db.admin().execute("alter database " + db.name() + " set ctcore.env = 'production'");
-        assertThatThrownBy(() -> db.seed(SEED, null).run()).isInstanceOf(IllegalStateException.class).hasMessageContaining("produção");
+        assertThatThrownBy(() -> db.seed(SEED, null).run()).isInstanceOf(IllegalStateException.class).hasMessageContaining("marcado como produção");
         db.admin().execute("alter database " + db.name() + " reset ctcore.env");
-        assertThatThrownBy(() -> db.seed(SEED, "production").run()).isInstanceOf(IllegalStateException.class).hasMessageContaining("produção");
+        assertThatThrownBy(() -> db.seed(SEED, "production").run()).isInstanceOf(IllegalStateException.class).hasMessageContaining("marcado como produção");
         assertThat(db.admin().queryForObject("select to_regclass('public.marker') is not null", Boolean.class)).isTrue();
         assertThat(db.admin().queryForObject("select to_regclass('public.ctcore_seed_state') is null", Boolean.class)).isTrue();
+    }
+
+    /** Banco migrado com uma organização dentro: é o que uma produção teria a perder. */
+    private static Db withOrganization(Db db) {
+        db.flyway().migrate();
+        db.admin().update("insert into organization (id, name) values (md5('real')::uuid, 'Academia Sintética')");
+        return db;
+    }
+
+    private static void assertRefusedAndUntouched(Db db) {
+        var before = Privileges.snapshot(db.admin());
+        Integer migrations = db.admin().queryForObject("select count(*) from flyway_schema_history", Integer.class);
+        assertThatThrownBy(() -> db.seed(SEED, null).run()).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("não se declara de homologação").hasMessageContaining("declarar-homologacao.sql");
+        assertThat(db.admin().queryForList("select name from organization", String.class)).containsExactly("Academia Sintética");
+        assertThat(db.admin().queryForObject("select count(*) from account", Integer.class)).isZero();
+        assertThat(db.admin().queryForObject("select count(*) from flyway_schema_history", Integer.class)).isEqualTo(migrations);
+        assertThat(Privileges.snapshot(db.admin())).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("#1195 CA3: banco com dados de uma organização e sem declaração: recusa antes de apagar ou gravar, e não se declara sozinho")
+    void refusesUndeclared() throws Exception {
+        Db db = withOrganization(undeclaredDb());
+        assertRefusedAndUntouched(db);
+        assertThat(db.admin().queryForObject("select to_regclass('public.ctcore_seed_state') is null", Boolean.class)).isTrue();
+        assertThat(db.admin().queryForObject("select to_regnamespace('ctcore_meta') is null", Boolean.class)).isTrue();
+
+        db.asOwner("create table ctcore_seed_state (hash text not null)"); // histórico vazio não prova nada
+        assertRefusedAndUntouched(db);
+    }
+
+    @Test
+    @DisplayName("#1195 CA3: banco vazio e sem declaração também é recusado, sem migrar")
+    void refusesEmptyUndeclared() throws Exception {
+        Db db = undeclaredDb();
+        assertThatThrownBy(() -> db.seed(SEED, null).run()).isInstanceOf(IllegalStateException.class).hasMessageContaining("não se declara");
+        assertThat(db.admin().queryForObject("select count(*) from pg_tables where schemaname not in ('pg_catalog', 'information_schema')", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("#1195 CA4: declaração vazia, de outro ambiente ou dupla é recusada, mesmo com histórico do seed")
+    void refusesOtherDeclarations() throws Exception {
+        Db db = withOrganization(newDb());
+        db.asOwner("create table ctcore_seed_state (hash text not null); insert into ctcore_seed_state values ('antigo')");
+        db.asOwner("insert into ctcore_meta.environment values ('producao')");
+        assertRefusedAndUntouched(db);
+        db.asOwner("delete from ctcore_meta.environment where name = 'homologacao'");
+        assertRefusedAndUntouched(db);
+        db.asOwner("delete from ctcore_meta.environment");
+        assertRefusedAndUntouched(db);
+    }
+
+    @Test
+    @DisplayName("#1195 CA5: banco que o seed já recriou é reconhecido pelo histórico; nem a API nem as migrações criam a declaração")
+    void acceptsHistory() throws Exception {
+        Db db = withOrganization(undeclaredDb());
+        db.asOwner("create table ctcore_seed_state (hash text not null, applied_at timestamptz not null default now()); insert into ctcore_seed_state (hash) values ('antigo')");
+        db.seed(SEED, null).run();
+        assertThat(db.admin().queryForObject("select count(*) from organization where name = 'Academia Sintética'", Integer.class)).isZero();
+        assertThat(state(db.admin())).isNotEqualTo("antigo").isNotEmpty();
+        assertThat(db.admin().queryForObject("select to_regnamespace('ctcore_meta') is null", Boolean.class)).isTrue();
+    }
+
+    @Test
+    @DisplayName("#1195 CA6: em banco declarado, a recriação que falhou no meio roda de novo com o arquivo corrigido")
+    void retriesAfterFailure(@TempDir Path tmp) throws Exception {
+        Db db = newDb();
+        Path dir = copySeed(tmp);
+        Path broken = Files.writeString(dir.resolve("99-erro.sql"), "select 1/0;", StandardCharsets.UTF_8);
+        assertThatThrownBy(() -> db.seed(dir, null).run()).isInstanceOf(IllegalStateException.class);
+        Files.delete(broken);
+        db.seed(dir, null).run();
+        assertThat(state(db.admin())).isNotEmpty();
+        assertThat(db.admin().queryForList("select name from ctcore_meta.environment", String.class)).containsExactly("homologacao");
+    }
+
+    @Test
+    @DisplayName("#1195 CA11: recriado uma ou mais vezes, o banco tem exatamente as permissões de um banco só migrado")
+    void samePrivilegesAsMigrated(@TempDir Path tmp) throws Exception {
+        Db migrated = newDb();
+        migrated.flyway().migrate();
+        var expected = Privileges.snapshot(migrated.admin());
+        assertThat(expected).contains("column signup.activated_at: ctcore_app UPDATE", "relation trial_request: ctcore_app SELECT",
+                "function purge_expired_audit(uuid,timestamp with time zone): ctcore_app EXECUTE").doesNotContain("relation signup: ctcore_app UPDATE");
+
+        Db db = newDb();
+        db.flywayUpTo("132").migrate(); // trial_request (V133) nasce na mesma subida que recria o banco
+        db.seed(SEED, null).run();
+        assertThat(Privileges.snapshot(db.admin())).isEqualTo(expected);
+
+        // de novo, com as permissões padrão frouxas demais e uma permissão a mais dada à mão
+        db.asOwner("alter default privileges in schema public grant all on tables to ctcore_app");
+        db.asOwner("grant all on audit_log to ctcore_app");
+        Path dir = copySeed(tmp);
+        Files.writeString(dir.resolve("01-organizacoes.sql"), "\n-- alterado\n", StandardOpenOption.APPEND);
+        db.seed(dir, null).run();
+        assertThat(Privileges.snapshot(db.admin())).isEqualTo(expected);
+
+        // e sem permissão padrão nenhuma
+        db.asOwner("alter default privileges in schema public revoke all on tables from ctcore_app");
+        Files.writeString(dir.resolve("01-organizacoes.sql"), "\n-- alterado de novo\n", StandardOpenOption.APPEND);
+        db.seed(dir, null).run();
+        assertThat(Privileges.snapshot(db.admin())).isEqualTo(expected);
     }
 
     @Test
