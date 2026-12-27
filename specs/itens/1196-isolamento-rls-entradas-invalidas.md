@@ -1,7 +1,7 @@
 # 1196 — Técnica: isolamento e entradas inválidas (tabelas sem RLS e erros 500)
 
 Origem: issue #1196 (épico #1170, chave G7; achados ISO-02, 03, 04, 06, COB-08, CTR-03, CTR-05, PAG-06, DOCS-12). Branch `item/1196-isolamento-rls-entradas-invalidas`, sobre `origin/epico/1170-correcoes`.
-Tempos: especificar não medido · construir 50, com a espera da fila de testes · verificar — · entregar —
+Tempos: especificar não medido · construir 50, com a espera da fila de testes · verificar 10 (regressão contada na construção) · entregar 3
 
 > **Muda o visível, em dois pontos:**
 > - **D3:** data antes de 01/01/1900 ou depois de 31/12/2199 passa a dar erro no campo, em todas as telas e rotas que recebem data.
@@ -301,3 +301,11 @@ Diferenças para o plano:
 - O CA12 é provado por rota no nascimento; para graduação antiga, só pelo `DatesTest`, porque a leitura da data é a mesma.
 
 Rodada final, com a #1186 e a #1190 trazidas da branch do épico: 18 testes rápidos e 552 de banco, nenhuma falha. No `ReminderJob` ficaram as duas mudanças: a lista de organizações em serviço (#1190) e a falha isolada por organização (CA13).
+
+## Verificação
+
+### Rodada 1 — OK
+
+- Leitura do diff de produção: contexto vazio e troca de organização dentro da transação são tratados em `OrganizationTransactions`; as funções da V138 só devolvem id, organização e contagem, e só o papel da aplicação as executa.
+- As travas da #1207 (que entraram no PR #1205, já na base) continuam valendo: `TwoFactorGateIT`, `SubscriptionGuardIT` e `PublicRoutesIT` na rodada final.
+- Prova aceita: a rodada final da construção, feita sobre a branch do épico atual. `numeracao.sh` sem repetição.
