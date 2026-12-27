@@ -186,7 +186,7 @@ Feito como no plano, com um desvio, achado na releitura da conciliação:
 
 ### Provas
 
-`test-compile`, `lint`, `typecheck`, `numeracao.sh` e gitleaks passaram antes de cada commit. **Nenhum teste foi executado, nem antes nem depois do código; rodam no PR final.**
+`test-compile`, `lint`, `typecheck` e `numeracao.sh` passaram uma vez, com as duas etapas juntas, antes dos commits; o gitleaks passou em cada commit. A etapa 1 sozinha não foi compilada. **Nenhum teste foi executado, nem antes nem depois do código; rodam no PR final.**
 
 | Tarefa | Teste escrito, não executado |
 | --- | --- |
