@@ -1,7 +1,7 @@
 # 115 — RF-AUD-02 · Painel do registro de auditoria
 
 Origem: issue #115 (RF-AUD-02; `docs/especificacao/03-auditoria-e-lgpd.md`; canvas `AuditoriaPainel.dc.html`, só histórico). Branch: `item/115-painel-registro-auditoria`.
-Tempos: especificar 3 · construir 79 (6 correções) · verificar 138 (regressão 119) (6 rodadas) · entregar 3
+Tempos: especificar 3 · construir 79 (7 correções; a 7ª não medida) · verificar 138 (regressão 119) (7 rodadas; a 7ª não medida) · entregar 3
 
 ## 1. Objetivo
 
@@ -315,6 +315,16 @@ Achados:
 - 1. obrigatório, código, `frontend/src/i18n/pt-BR.json` (`audit.values`) e `frontend/src/test/auditoriaCampos.test.ts`, depois de trazer a `dev` — esperado (CA6): todo código gravado com texto, e o teste verde no CI do PR (que roda com a base). Observado: a #152 (`imports/Imports.java`) grava `import_file.uploaded` e `import_batch.undone` com `type` = `OLD_DEBTS`, `TEACHERS`, `PLANS`, `GRADUATIONS` (e `STUDENTS`, `CLASSES`, que já têm texto); os quatro primeiros sairiam como "Outro Valor". O teste também acusa `ENROLLMENT_MODALITY`, `CHARGE`, `GRADUATION`, `TRAINING_CLASS`, `PLAN`, que são `import_item.kind` (V132) e não vão para a auditoria. Corrigir: `git merge origin/dev`, dar texto aos quatro tipos (os mesmos da tela de importação), pôr os `kind` de `import_item` em `NOT_AUDITED` e incluir os tipos de importação em "código em campo de texto é traduzido".
 
 Sugestões mantidas: `adjustedCharges` vazio, `studentIds` sem espaço e dinheiro à esquerda.
+
+### Rodada 7 — correção e verificação na mesma sessão (27/12/2026)
+
+Causa: `especificação` (a base passou a gravar campos novos na auditoria). O dono liberou, na conversa, corrigir até o merge, sem limite de rodadas para textos de auditoria e conflito com a base. A conferência foi feita por quem corrigiu, não por uma verificação independente.
+
+- Mesclagem da `origin/dev` (a0648e65, com a #1246); conflito só em `shell.test.ts`, mantidas as duas exceções.
+- CA6: rótulo para 12 campos (ex.: `lessonsWithoutTeacher`, `managementEnded`, `refundedCents`) e texto para os tipos de importação, `LINK`, `TRIAL_REQUEST`, `CLASS_WITHOUT_TEACHER`, documento conferido e relatório financeiro. Fora da auditoria, com motivo no teste: dados da notificação de turma sem professor, `import_item.kind` e situações do pedido de aula experimental que nada grava.
+- Referência visual regerada: `configuracoes-auditoria-painel` 1440, claro e escuro. Motivo: a aba "Importar e Exportar" entrou na `dev` depois da referência; imagem de diferença conferida, o painel não mudou.
+
+Comandos: `lint`, `typecheck`, `build` com saída 0; `test:estrutura` 1057 de 1057; testes do item 542 de 542; `mvnw test` com saída 0; `AuditLogIT` 14 de 14; e2e `auditoria.spec.ts` 4 de 4; visual sem atualizar, `configuracoes-dados-seguranca` e `configuracoes-auditoria-painel`, 8 de 8; `vitest related` dos quatro arquivos de `features/data-security`: 115 arquivos, 1944 testes, todos passaram.
 
 ## Entrega
 

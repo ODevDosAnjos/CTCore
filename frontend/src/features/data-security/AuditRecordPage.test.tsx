@@ -172,6 +172,26 @@ describe("Painel do registro de auditoria (RF-AUD-02)", () => {
     ]);
   });
 
+  it("CA6: a inativação do professor e a importação têm rótulos e o tipo em texto", async () => {
+    answer({
+      action: "teacher.deactivated",
+      changes: [
+        { field: "type", before: null, after: "OLD_DEBTS" },
+        { field: "lessonsWithoutTeacher", before: null, after: 3 },
+        { field: "managementEnded", before: null, after: ["Unidade Centro"] },
+      ],
+    });
+    open(record(1));
+    const d = await drawer();
+    await within(d).findByRole("table");
+    const empty = i18n.t("format.empty");
+    expect(rows(d)).toEqual([
+      ["Tipo", empty, "Dívidas Antigas"],
+      ["Aulas sem Professor", empty, "3"],
+      ["Gestão Encerrada nas Unidades", empty, "Unidade Centro"],
+    ]);
+  });
+
   it("CA8: aluno anonimizado explica e não mostra valores", async () => {
     open(record(4));
     const d = await drawer();

@@ -18,6 +18,8 @@ const sources = files(java)
 const NOT_FIELDS = [
   "APPROVED", "BLOCKING_SOON", "CHARGED_BACK", "DISPUTED", "EXPIRED", "OVER_30", "REFUNDED", "REFUSED", "UP_TO_30",
   "acc", "emailArgs", "mod", "now", "offset", "org", "q", "reach", "unit",
+  // Dados da notificação de turma sem professor (TeacherDeactivation).
+  "classId", "className", "teacherName",
 ];
 
 /** Chaves literais: `put("x"`, `Map.of("x", …)`, `entry("x"` e os apelidos SQL `as \"x\"`. */
@@ -64,7 +66,7 @@ const ENUMS = "NotificationType|SubscriptionSituation|PaymentMethod|PaymentStatu
 const codes = [
   ...new Set([
     ...quoted(sql.matchAll(new RegExp(`check \\(\\s*(?:${COLUMNS}) in \\(([^)]*)\\)`, "g")), /'([^']+)'/g),
-    ...quoted(code.matchAll(/\b(?:TYPES|KINDS|METHODS|STATUSES|AUDIENCES|STEPS|CHANNELS|CROSS_UNIT)\s*=\s*(?:Set|List)\.of\(([^)]*)\)/g), /"([^"]+)"/g),
+    ...quoted(code.matchAll(/\b(?:TYPES|(?:DOCUMENT_)?KINDS|METHODS|STATUSES|AUDIENCES|STEPS|CHANNELS|CROSS_UNIT)\s*=\s*(?:Set|List)\.of\(([^)]*)\)/g), /"([^"]+)"/g),
     ...[...code.matchAll(new RegExp(`enum (?:${ENUMS}) \\{([^;}]*)`, "g"))].flatMap((m) =>
       m[1].replace(/\([^)]*\)/g, "").split(",").map((v) => v.trim()).filter((v) => /^[A-Z_0-9]+$/.test(v))),
     // Literais passados direto a quem grava (forma de pagamento da fatura) ou comparados antes de gravar (reajuste).
@@ -80,6 +82,10 @@ const NOT_AUDITED = [
   "SUCCESS", "WRONG_PASSWORD", "LOCKED", "IP_LIMITED", "CHALLENGE_FAILED", "RESET_REQUEST", "WRONG_CODE", "SIGNED_IN", "SESSION_REPLACED", "EMAIL_LOCKED",
   "CONFIRM", "PAY", "APPROVE", "REFUSE", "REFUND", "RESOLVE_PAYER", "RESOLVE_RECEIVER", "DEMO_OPENED", "SIGNUP_CLICKED", "ALWAYS", "ANNOUNCEMENT",
   "DUE_TODAY", "PAID_LATE",
+  // Item do lote de importação (`import_item.kind`): a auditoria grava só o tipo do lote.
+  "ENROLLMENT_MODALITY", "CHARGE", "GRADUATION", "TRAINING_CLASS", "PLAN",
+  // Situações do pedido de aula experimental que nada grava ainda, e a tentativa de envio dele.
+  "NO_SHOW", "ENROLLED", "NO_RESPONSE", "TRIAL",
   // Cobrança automática não é da 1.0 (RNF-57): nada a grava.
   "AUTO_DEBIT",
 ];
@@ -107,6 +113,10 @@ describe("auditoria: todo campo gravado tem rótulo ou é oculto (CA6)", () => {
       ["channel", ["email", "copy"]],
       ["reason", ["cycles used", "ended by the platform", "OTHER"]],
       ["area", ["STUDENTS", "FINANCIAL", "AGENDA", "COMMUNICATION", "SETTINGS", "ACCESS"]],
+      ["type", ["STUDENTS", "OLD_DEBTS", "TEACHERS", "CLASSES", "PLANS", "GRADUATIONS"]],
+      ["source", ["LINK"]],
+      ["documentKind", ["PASSPORT"]],
+      ["report", ["financial"]],
     ];
     for (const [field, values] of written) {
       for (const value of values) expect([value, i18n.t("audit.values.other")]).not.toContain(formatValue(i18n.t, i18n.exists, field, value));
