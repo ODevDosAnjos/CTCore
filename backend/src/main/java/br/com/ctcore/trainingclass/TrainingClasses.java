@@ -268,6 +268,13 @@ public class TrainingClasses {
                 .param("class", classId).query(Integer.class).single();
     }
 
+    /** RN-TUR-01: alguém tem a turma, principal ou outro horário, em matrícula não encerrada; o bloqueado continua na turma. */
+    boolean hasStudents(UUID classId) {
+        return jdbc.sql("select exists (select 1 from enrollment_modality m where m.status <> 'ENDED' and (m.primary_class_id = :class "
+                + "or exists (select 1 from enrollment_modality_class o where o.organization_id = m.organization_id and o.modality_row_id = m.id "
+                + "and o.class_id = :class)))").param("class", classId).query(Boolean.class).single();
+    }
+
     /** RN-TUR-04: a turma é a principal do aluno na modalidade; nas demais, é outro horário. */
     static boolean isPrimary(UUID classId, UUID studentPrimaryClassId) {
         return classId.equals(studentPrimaryClassId);

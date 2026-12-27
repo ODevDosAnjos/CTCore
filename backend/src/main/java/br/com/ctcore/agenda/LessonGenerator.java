@@ -5,6 +5,7 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.identity.ScopedAudit;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,8 +16,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * RN-AGE-01: gera 8 semanas (56 dias, contando hoje no fuso de cada unidade) de aulas, uma por horário semanal de turma ativa. Idempotente
- * (índice único) e nunca altera aula existente. Todos os métodos rodam dentro da transação da organização (escopo e RLS já abertos).
+ * RN-AGE-01: gera 8 semanas (56 dias, contando hoje no fuso de cada unidade) de aulas, uma por dia de horário de turma ativa. O dia que já tem
+ * a aula dele (cancelada, alterada, levada para outra data ou com substituto) não ganha outra, e a de hoje cuja hora já passou não é criada.
+ * Idempotente e nunca altera aula existente. Todos os métodos rodam dentro da transação da organização (escopo e RLS já abertos).
  */
 @Component
 public class LessonGenerator {
@@ -38,14 +40,18 @@ public class LessonGenerator {
                                order by x.created_at, x.id limit 1) n on true
             where c.organization_id = :org and c.unit_id = :unit and c.status = 'ACTIVE'
               and (cast(:class as uuid) is null or c.id = :class) and extract(isodow from d.day) = s.weekday
-              and not exists (select 1 from lesson e where e.class_id = c.id and e.original_date = d.day and e.original_starts_at = s.starts_at)
+              and (d.day + s.starts_at) > cast(:now as timestamp)
+              and not exists (select 1 from lesson e where e.organization_id = c.organization_id and e.class_id = c.id
+                              and coalesce(e.original_date, e.lesson_date) = d.day)
             on conflict do nothing""";
 
     private final JdbcClient jdbc;
     private final ScopedAudit audit;
     private final HolidayDays holidays;
+    private final FutureLessons future;
 
-    public LessonGenerator(@Lazy JdbcClient jdbc, ScopedAudit audit, HolidayDays holidays) {
+    public LessonGenerator(@Lazy JdbcClient jdbc, ScopedAudit audit, HolidayDays holidays, FutureLessons future) {
+        this.future = future;
         this.jdbc = jdbc;
         this.audit = audit;
         this.holidays = holidays;
@@ -82,10 +88,12 @@ public class LessonGenerator {
     }
 
     private int insert(UUID org, Unit unit, UUID classId, Instant now) {
+        future.lockClasses(org, unit.id(), classId); // antes de ler o titular e o horário: espera a edição da turma em curso
         LocalDate today = LocalDate.ofInstant(now, unit.zone());
         holidays.ensure(org, unit.id(), unit.zone(), now); // RN-AGE-09: antes, para as aulas novas nascerem Canceladas
         int created = jdbc.sql(INSERT).param("org", org).param("unit", unit.id()).param("class", classId)
-                .param("from", today).param("to", today.plusDays(DAYS - 1)).update();
+                .param("from", today).param("to", today.plusDays(DAYS - 1))
+                .param("now", LocalDateTime.ofInstant(now, unit.zone())).update();
         holidays.refreshPending(org, unit.id(), today, today.plusDays(DAYS - 1), now);
         return created;
     }

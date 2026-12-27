@@ -19,7 +19,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * RN-AGE-02: ponto único chamado quando o conjunto de horários da turma muda. Refaz só as aulas futuras (ainda não iniciadas, no fuso da
- * unidade) que estão agendadas, sem alteração manual e sem cancelamento; as demais ficam como estão. Roda na transação da edição.
+ * unidade) que ninguém cancelou, alterou à mão nem passou a um substituto; a cancelada por Recesso ou feriado é refeita já Cancelada. As demais
+ * ficam como estão, sem outra no mesmo dia. Roda na transação da edição.
  */
 @Component
 public class ClassScheduleChange {
@@ -42,8 +43,8 @@ public class ClassScheduleChange {
                 + "where c.id = :id and c.organization_id = :org").param("id", classId).param("org", org)
                 .query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getString(2))).single();
         LocalDateTime local = LocalDateTime.ofInstant(now, ZoneId.of(unit.getValue()));
-        int deleted = jdbc.sql("delete from lesson where organization_id = :org and class_id = :id and not cancelled and not manually_edited "
-                + "and (lesson_date + starts_at) > :now").param("org", org).param("id", classId).param("now", local).update();
+        int deleted = jdbc.sql("delete from lesson where organization_id = :org and class_id = :id and not manually_edited and not substitute "
+                + "and (not cancelled or no_class_day_id is not null) and (lesson_date + starts_at) > :now").param("org", org).param("id", classId).param("now", local).update();
         int created = generator.generateClass(org, classId, now);
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("deleted", deleted);
