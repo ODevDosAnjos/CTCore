@@ -230,6 +230,8 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         ok(post(body(t.unitId(), false, adultRow("Com Email").put("email", "com@aluno.example"), adultRow("Sem Email")), c), 201);
         assertThat(count("select count(*) from account where email = 'com@aluno.example' and status = 'INVITED'")).isEqualTo(1);
         assertThat(count("select count(*) from account_invite where account_id = (select id from account where email = 'com@aluno.example')")).isEqualTo(1);
+        assertThat(adminJdbc().queryForList("select s.name from student s join account a on a.id = s.account_id where a.email = 'com@aluno.example'", String.class))
+                .containsExactly("Com Email");
         assertThat(count("select count(*) from email_message where to_email = 'com@aluno.example'")).isZero();
         Mockito.verifyNoInteractions(mailer);
     }
