@@ -16,7 +16,8 @@ export type CriticalAction =
   | "FULL_EXPORT"
   | "DISCONNECT_MERCADO_PAGO"
   | "ANONYMIZE_STUDENT"
-  | "DEACTIVATE_UNIT";
+  | "DEACTIVATE_UNIT"
+  | "RESET_TWO_FACTOR";
 
 /**
  * Confirmação de ação crítica (RN-ACE-21): pede a senha e, com as duas etapas ligadas, o código.

@@ -23,6 +23,8 @@ public enum EmailTemplate {
     EMAIL_CHANGED("mail.email-changed", false, false, Kind.ALWAYS),
     PASSWORD_CHANGED("mail.password-changed", false, false, Kind.ALWAYS),
     NEW_ACCESS("mail.new-access", false, false, Kind.ALWAYS),
+    /** RN-ACE-18 (issue 1176): o suporte desligou as duas etapas (link de "Esqueci minha senha", sem código). */
+    TWO_FACTOR_RESET("mail.two-factor-reset", false, true, Kind.ALWAYS),
     COORDINATION_TRANSFERRED("mail.coordination-transferred", false, false, Kind.ALWAYS),
     /** RN-RSP-05: neutro, sem nome do aluno nem motivo. */
     GUARDIAN_UNLINKED("mail.guardian-unlinked", false, false, Kind.ALWAYS),

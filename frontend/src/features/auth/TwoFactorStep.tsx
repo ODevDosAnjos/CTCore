@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { CodeField } from "./CodeField";
 import type { SessionView } from "./SessionProvider";
+import { platformContact } from "./SupportContact";
 import { ActionError } from "@/components/errors/ActionError";
 
 /** 200 do login, da nova senha e do aceite de convite em conta com as duas etapas ligadas (RN-ACE-17). */
@@ -44,6 +45,7 @@ export function TwoFactorStep({
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
   const ref = useRef<HTMLInputElement>(null);
+  const support = platformContact().email;
 
   async function submit(value = code, e?: FormEvent) {
     e?.preventDefault();
@@ -112,6 +114,14 @@ export function TwoFactorStep({
           ) : (
             <p className="text-sm text-muted-foreground">{t("twoFactor.login.note")}</p>
           )}
+          {/* RN-ACE-18: quem não tem o celular nem os códigos só volta pelo suporte. */}
+          <p className="text-sm text-muted-foreground">
+            {t("twoFactor.login.lost")}{" "}
+            <a className="break-words underline" href={`mailto:${support}`}>
+              {support}
+            </a>
+            {t("twoFactor.login.lostAfter")}
+          </p>
         </form>
     </AuthShell>
   );

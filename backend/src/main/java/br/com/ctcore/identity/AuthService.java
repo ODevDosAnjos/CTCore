@@ -103,25 +103,32 @@ public class AuthService {
             attempts.record(email, ip, device, Result.WRONG_PASSWORD);
             throw new IdentityException(Code.INVALID_CREDENTIALS, null);
         }
-        return open(account.id(), email, ip, device);
+        return open(account.id(), email, account.hash(), ip, device);
     }
 
     /**
      * RN-ACE-17: the one door to a session once the password or the link was right. With two-step on it opens nothing: only the
      * ticket of the second step, and no SUCCESS (it would reset the failure streak the code attempts feed).
+     * {@code provenHash}: the hash the password matched; null when the caller has just set or checked it.
      */
-    private LoginOutcome open(UUID accountId, String email, String ip, String device) {
+    private LoginOutcome open(UUID accountId, String email, String provenHash, String ip, String device) {
         if (twoFactor.enabled(accountId)) {
             return new LoginOutcome(null, newTicket(accountId), twoFactor.backupCodesRemaining(accountId));
         }
+        // The two-step may have been turned off, and the password with it, while this one was being checked (RN-ACE-18): create() has the last word.
+        if (provenHash != null && jdbc.sql("select count(*) from account where id = :a and password_hash = :h").param("a", accountId).param("h", provenHash)
+                .query(Integer.class).single() == 0) {
+            attempts.record(email, ip, device, Result.WRONG_PASSWORD);
+            throw new IdentityException(Code.INVALID_CREDENTIALS, null);
+        }
         attempts.record(email, ip, Result.SUCCESS);
-        return new LoginOutcome(sessions.create(accountId, ip, device), null, 0);
+        return new LoginOutcome(sessions.create(accountId, provenHash, ip, device), null, 0);
     }
 
     /** Accepts the invite (RN-ACE-07) and enters through the same door as the login. */
     public LoginOutcome acceptInvite(String code, String password, String ip, String device) {
         var accepted = invites.accept(code, password, ip);
-        return open(accepted.accountId(), accepted.email(), ip, device);
+        return open(accepted.accountId(), accepted.email(), null, ip, device);
     }
 
     /** Either a session or, when the account has two-step on, a ticket for the second step (RN-ACE-17). */
@@ -178,7 +185,7 @@ public class AuthService {
             throw new IdentityException(Code.TWO_FACTOR_TICKET_INVALID, null);
         }
         attempts.record(email, ip, Result.SUCCESS);
-        return sessions.createAfterCode(ticket.accountId(), ip, device);
+        return sessions.createAfterCode(ticket.accountId(), null, ip, device);
     }
 
     /** Same silent outcome for any e-mail (RN-ACE-11); only the work behind differs. */
@@ -237,7 +244,7 @@ public class AuthService {
                 "account.password_reset", "account.sessions_ended");
         String email = (String) row[2];
         mailer.passwordChanged(email);
-        LoginOutcome outcome = open(accountId, email, ip, device);
+        LoginOutcome outcome = open(accountId, email, null, ip, device);
         if (outcome.ticket() != null) {
             attempts.passwordReplaced(email, ip);
         }
