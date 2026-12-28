@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Receipt } from "lucide-react";
 import { RecordSection } from "@/components/record/RecordSection";
 import { DataTable, type Column } from "@/components/query/DataTable";
+import { CanvasPagination } from "@/components/query/Pagination";
 import { RowCard } from "@/components/query/RowCard";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -11,21 +12,23 @@ import { Button } from "@/components/ui/button";
 import { Stat } from "@/components/ui/stat";
 import { StatusBadge, useReference } from "@/features/charges/ChargeCards";
 import { ChargePanel } from "@/features/charges/ChargePanel";
-import type { ChargeList, ChargeRow } from "@/features/charges/types";
+import type { ChargeList, ChargeRow, StudentSummary } from "@/features/charges/types";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { DEFAULT_TZ, formatCurrency, formatDate } from "@/lib/format";
 import { ActiveBenefits } from "./ActiveBenefits";
 import type { useStudentBenefits } from "./useStudentRecord";
-import { daysLate, group, isPaid, isPayable, summarize } from "./studentFinancialSummary";
+import { daysLate, group, isPaid, isPayable } from "./studentFinancialSummary";
 
 const GROUPS = ["open", "paid", "other"] as const;
 type Charges = { status: string; data?: ChargeList; reload: () => void };
 
 // Situação financeira do cabeçalho (R14): Em atraso se alguma cobrança está em atraso, senão Em dia.
-export const isOverdue = (data?: ChargeList) => !!data?.items.some((c) => c.status === "OVERDUE");
+export const isOverdue = (data?: ChargeList) => !!data?.studentSummary?.overdue.count;
+export const FINANCIAL_PREFIX = "financeiro.";
+const NO_CHARGES: StudentSummary = { open: { count: 0, cents: 0 }, overdue: { count: 0, cents: 0, days: 0, oldestDueOn: null }, paid: { count: 0, cents: 0, year: "" }, nextDue: null };
 
 // RF-COB-02, R14: cartões de resumo, nota, "Nova cobrança avulsa" e as cobranças do aluno (tabela; cartões em dois grupos no celular).
-export function StudentFinancialTab({ charges, benefits, onChanged, onCharge }: { charges: Charges; benefits?: ReturnType<typeof useStudentBenefits>; onChanged: () => void; onCharge?: () => void }) {
+export function StudentFinancialTab({ charges, benefits, onChanged, onCharge, page, size }: { charges: Charges; benefits?: ReturnType<typeof useStudentBenefits>; onChanged: () => void; onCharge?: () => void; page: number; size: number }) {
   const { t } = useTranslation();
   const k = "students.record.financial.";
   const reference = useReference();
@@ -40,6 +43,13 @@ export function StudentFinancialTab({ charges, benefits, onChanged, onCharge }: 
       else next.delete("cobranca");
       return next;
     });
+  const setPage = (changes: Record<string, string>) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete(`${FINANCIAL_PREFIX}pagina`);
+      for (const [key, value] of Object.entries(changes)) next.set(FINANCIAL_PREFIX + key, value);
+      return next;
+    });
   const [paying, setPaying] = useState<ChargeRow>();
   const [paid, setPaid] = useState(false);
   if (charges.status === "loading" || charges.status === "idle") return <LoadingState />;
@@ -47,7 +57,8 @@ export function StudentFinancialTab({ charges, benefits, onChanged, onCharge }: 
   if (charges.status !== "ready" || !charges.data) return <ErrorState onRetry={charges.reload} />;
   const items = charges.data.items;
   const now = new Date();
-  const s = summarize(items, now);
+  const s = charges.data.studentSummary ?? NO_CHARGES;
+  const pages = Math.max(1, Math.ceil(charges.data.total / size));
   const short = (iso: string) => formatDate(iso, DEFAULT_TZ).slice(0, 5);
   const action = (c: ChargeRow) => {
     const key = isPaid(c) ? "receipt" : isPayable(c) ? "pay" : "open";
@@ -115,6 +126,9 @@ export function StudentFinancialTab({ charges, benefits, onChanged, onCharge }: 
         )
       ) : (
         <DataTable columns={columns} rows={items} rowKey={(c) => c.id} order="" onOrder={() => {}} />
+      )}
+      {charges.data.total > 0 && (
+        <CanvasPagination page={Math.min(page, pages)} pages={pages} total={charges.data.total} size={size} onPage={(p) => setPage({ pagina: String(p) })} onSize={(n) => setPage({ tamanho: String(n) })} />
       )}
       {open && (
         <ChargePanel

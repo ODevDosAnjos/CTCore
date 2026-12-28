@@ -14,9 +14,9 @@ export function useStudentRecord(id: string) {
   return useResource<StudentRecord>(`/students/${id}/record`);
 }
 
-// D5: pede as 100 mais recentes; filtros e paginação ficam na tela.
-export function useStudentHistory(id: string) {
-  return useResource<{ items: StudentHistoryEntry[]; page: number; size: number; total: number }>(`/students/${id}/history?page=1&size=100`);
+// Filtros e página vão ao servidor (issue 112); `query` nulo não pede.
+export function useStudentHistory(id: string, query: string | null) {
+  return useResource<{ items: StudentHistoryEntry[]; page: number; size: number; total: number }>(query === null ? null : `/students/${id}/history?${query}`);
 }
 
 // Linha do tempo de graduações da ficha (RF-GRA-04).

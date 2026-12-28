@@ -80,7 +80,7 @@ class DailyReceiptsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA1, CA4: totais por meio e por lançador, e a lista do mais recente ao mais antigo com hora, aluno, referência, meio, lançador, valor e recibo")
+    @DisplayName("CA1, CA4: totais por meio e por lançador, e a quebra por meio de cada lançador (sem lista de pagamentos, issue 112)")
     void totalsAndList() {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR, "Ana Admin");
@@ -99,33 +99,9 @@ class DailyReceiptsIT extends OrganizationBase {
                 .containsExactlyInAnyOrder(tuple("CASH", 2, 15000L), tuple("PIX_KEY", 1, 20000L));
         assertThat(d.byRegistrar()).extracting(r -> r.registeredBy().name(), DailyReceipts.ByRegistrar::count, DailyReceipts.ByRegistrar::totalCents)
                 .containsExactlyInAnyOrder(tuple("Ana Admin", 2, 15000L), tuple(coordEmail, 1, 20000L));
-        assertThat(d.payments()).extracting(l -> l.student().name()).containsExactly("Aluno C", "Aluno B", "Aluno A");
-        var first = d.payments().get(0);
-        assertThat(first.reference()).isEqualTo("Kimono");
-        assertThat(first.method()).isEqualTo("PIX_KEY");
-        assertThat(first.amountCents()).isEqualTo(20000);
-        assertThat(first.receiptNumber()).isPositive();
-        assertThat(first.paidAt().toInstant()).isEqualTo(Instant.parse("2026-10-20T14:00:00Z"));
-        assertThat(first.registeredBy().id()).isEqualTo(coord.accountId());
-    }
-
-    @Test
-    @DisplayName("CA4: mensalidade mostra modalidade e mês")
-    void monthlyReference() {
-        var t = tenant();
-        var admin = account(t, Role.ADMINISTRATOR, "Ana Admin");
-        UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Mensalista");
-        UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 10, 20000);
-        UUID charge = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student, row, LocalDate.parse("2026-11-01"), null, 20000, "PAID");
-        UUID payment = UUID.randomUUID();
-        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at, registered_by_account_id) "
-                + "select ?, organization_id, id, student_id, unit_id, amount_cents, 'CASH', 'MANAGEMENT', '2026-10-20T13:00:00Z', ? from charge where id = ?", payment, admin.accountId(), charge);
-        adminJdbc().update("insert into receipt (id, organization_id, payment_id, unit_id, number, code) values (?, ?, ?, ?, 1, 'ABCDEFGH23456789')", UUID.randomUUID(), t.orgId(), payment,
-                t.unitId());
-
-        var d = day(admin, t.unitId(), "2026-10-20");
-
-        assertThat(d.payments().get(0).reference()).matches("[^·]+ · nov/2026");
+        assertThat(d.byRegistrar()).flatExtracting(DailyReceipts.ByRegistrar::byMethod).containsExactly(
+                new DailyReceipts.ByMethod("PIX_KEY", 1, 20000), new DailyReceipts.ByMethod("CASH", 2, 15000));
+        assertThat(json.valueToTree(d.byRegistrar().get(0)).has("byMethod")).isTrue();
     }
 
     @Test
@@ -139,8 +115,8 @@ class DailyReceiptsIT extends OrganizationBase {
         pay(adminJdbc(), t, "Noite", 800, "CASH", "MANAGEMENT", "2026-10-21T02:30:00Z", admin.accountId(), "CONFIRMED");
         pay(adminJdbc(), t, "Madrugada", 1600, "CASH", "MANAGEMENT", "2026-10-20T02:59:00Z", admin.accountId(), "CONFIRMED");
 
-        assertThat(day(admin, t.unitId(), null).payments()).extracting(l -> l.student().name()).containsExactly("Noite");
-        assertThat(day(admin, t.unitId(), "2026-10-19").payments()).extracting(l -> l.student().name()).containsExactlyInAnyOrder("Ontem", "Madrugada");
+        assertThat(day(admin, t.unitId(), null)).extracting(DailyReceipts.Day::count, DailyReceipts.Day::totalCents).containsExactly(1, 800L);
+        assertThat(day(admin, t.unitId(), "2026-10-19")).extracting(DailyReceipts.Day::count, DailyReceipts.Day::totalCents).containsExactly(2, 1800L);
     }
 
     @Test
@@ -157,7 +133,6 @@ class DailyReceiptsIT extends OrganizationBase {
         assertThat(d.byMethod()).extracting(DailyReceipts.ByMethod::method).containsExactlyInAnyOrder("PIX_MP", "CASH");
         assertThat(d.byRegistrar()).extracting(DailyReceipts.ByRegistrar::registeredBy, DailyReceipts.ByRegistrar::totalCents)
                 .containsExactlyInAnyOrder(tuple(null, 3000L), tuple(new DailyReceipts.Person(admin.accountId(), "Ana Admin"), 1000L));
-        assertThat(d.payments().stream().filter(l -> l.registeredBy() == null)).hasSize(1);
     }
 
     @Test

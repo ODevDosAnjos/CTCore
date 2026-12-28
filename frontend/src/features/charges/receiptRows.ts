@@ -23,18 +23,15 @@ export function methodRows(byMethod: DailyReceipts["byMethod"]): { rows: MethodR
   return { rows, total };
 }
 
-/** Meio escolhido num cartão (R7): os pagamentos dele e os blocos "Por meio" e "Por pessoa" refeitos só com eles. */
+/** Meio escolhido num cartão (R7): os totais e os blocos "Por meio" e "Por pessoa" refeitos só com ele. */
 export function onlyMethod(data: DailyReceipts, key: string): DailyReceipts {
-  const payments = data.payments.filter((p) => keyOf(p.method) === key);
-  const byRegistrar = new Map<string, DailyReceipts["byRegistrar"][number]>();
-  for (const p of payments) {
-    const id = p.registeredBy?.id ?? "";
-    const row = byRegistrar.get(id) ?? { registeredBy: p.registeredBy, count: 0, totalCents: 0 };
-    row.count += 1;
-    row.totalCents += p.amountCents;
-    byRegistrar.set(id, row);
-  }
-  return { ...data, payments, count: payments.length, totalCents: payments.reduce((s, p) => s + p.amountCents, 0), byMethod: data.byMethod.filter((m) => keyOf(m.method) === key), byRegistrar: [...byRegistrar.values()] };
+  const only = (list: DailyReceipts["byMethod"]) => list.filter((m) => keyOf(m.method) === key);
+  const byRegistrar = data.byRegistrar.flatMap((r) => {
+    const methods = only(r.byMethod);
+    return methods.length === 0 ? [] : [{ registeredBy: r.registeredBy, byMethod: methods, count: methodRows(methods).total.count, totalCents: methodRows(methods).total.totalCents }];
+  });
+  const { total } = methodRows(only(data.byMethod));
+  return { ...data, count: total.count, totalCents: total.totalCents, byMethod: only(data.byMethod), byRegistrar };
 }
 
 /** Quem lançou, do maior valor ao menor; o pagamento sem lançador (portal) vem com `id` nulo. */

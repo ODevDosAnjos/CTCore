@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.api.page.PageRequest;
@@ -12,6 +13,7 @@ import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
@@ -61,7 +63,10 @@ public class StudentRecords {
     private final Students students;
     private final StudentAccess access;
 
-    public StudentRecords(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Students students, StudentAccess access) {
+    private final Clock clock;
+
+    public StudentRecords(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Students students, StudentAccess access, Clock clock) {
+        this.clock = clock;
         this.access = access;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -157,16 +162,22 @@ public class StudentRecords {
     static final List<String> INTERNAL_ACTIONS = List.of("student.enrollment_draft_saved", "student.enrollment_draft_discarded", "student.origin_proof_purged", "student.enrollment_draft_purged");
 
     /** R5: ações auditadas do aluno, da mais recente para a mais antiga, sem os valores antes e depois. */
-    public PageResponse<HistoryEntry> history(AccountPrincipal who, UUID id, PageRequest page) {
+    public PageResponse<HistoryEntry> history(AccountPrincipal who, UUID id, String area, String period, PageRequest page) {
         students.requireAccess(who);
+        if (area != null && !area.equals("FINANCIAL") && !area.equals("STUDENTS")) throw new ApiValidationException("area", "FINANCIAL ou STUDENTS");
+        if (period != null && !period.equals("12m") && !period.equals("all")) throw new ApiValidationException("period", "12m ou all");
+        // A Área vem do prefixo do código da ação; o que não é de cobrança é "Alunos".
+        String filters = (area == null ? "" : " and (split_part(a.action, '.', 1) in ('charge', 'payment', 'reminder')) = " + area.equals("FINANCIAL"))
+                + ("all".equals(period) ? "" : " and a.occurred_at >= :since");
+        OffsetDateTime since = OffsetDateTime.now(clock).minusDays(365);
         return transactions.execute(() -> {
             students.detail(who, id);
             String from = " from audit_log a left join account c on c.id = a.actor_id where a.organization_id = :org "
-                    + "and a.entity_type = 'student' and a.entity_id = :id and a.action not in (:internal)";
-            long total = jdbc.sql("select count(*)" + from).param("org", who.organizationId()).param("id", id.toString()).param("internal", INTERNAL_ACTIONS).query(Long.class).single();
+                    + "and a.entity_type = 'student' and a.entity_id = :id and a.action not in (:internal)" + filters;
+            long total = jdbc.sql("select count(*)" + from).param("org", who.organizationId()).param("id", id.toString()).param("internal", INTERNAL_ACTIONS).param("since", since).query(Long.class).single();
             var items = jdbc.sql("select a.action, a.occurred_at, coalesce(nullif(btrim(c.name), ''), c.email), a.actor_profile, a.reason_code, a.reason" + from
                     + " order by a.occurred_at desc, a.id desc limit :limit offset :offset")
-                    .param("org", who.organizationId()).param("id", id.toString()).param("internal", INTERNAL_ACTIONS).param("limit", page.size()).param("offset", page.offset())
+                    .param("org", who.organizationId()).param("id", id.toString()).param("internal", INTERNAL_ACTIONS).param("since", since).param("limit", page.size()).param("offset", page.offset())
                     .query((rs, n) -> new HistoryEntry(rs.getString(1), rs.getObject(2, OffsetDateTime.class), rs.getString(3), rs.getString(4),
                             rs.getString(5), rs.getString(6))).list();
             return PageResponse.of(items, page, total);

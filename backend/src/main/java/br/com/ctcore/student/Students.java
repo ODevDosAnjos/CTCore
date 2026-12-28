@@ -222,8 +222,36 @@ public class Students {
             var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
             String dir = sort.desc() ? " desc" : " asc";
             String order = "name".equals(sort.field()) ? "s.name_key" + dir + ", s.name" + dir : "s.created_at" + dir;
-            List<Row> rows = rows(where.toString(), params, "order by " + order + ", s.id limit :limit offset :offset");
+            // Issue 112: pagina pelos ids; no offset o PostgreSQL calcularia os selos e a situação de cada aluno pulado.
+            String ids = "s.id in (select s.id from student s join unit u on u.id = s.registered_unit_id " + PAYER + " where " + where
+                    + " order by " + order + ", s.id limit :limit offset :offset)";
+            List<Row> rows = rows(ids, params, "order by " + order + ", s.id");
             return new StudentList(rows, page.page(), page.size(), total, counts);
+        });
+    }
+
+    /**
+     * Totais dos selos da lista de alunos ativos (termo pendente, cadastro incompleto, e-mail com problema, nessa ordem) por unidade, numa consulta só
+     * (issue 112: o Início pedia a lista três vezes por unidade). A chave nula é o total, sem repetir o aluno de duas unidades. O alcance é o de {@link #list}.
+     */
+    public Map<UUID, long[]> sealTotals(AccountPrincipal who, List<UUID> unitIds) {
+        requireAccess(who);
+        return transactions.execute(() -> {
+            boolean admin = who.role() == Role.ADMINISTRATOR;
+            Set<UUID> reach = who.units() == null ? Set.of() : who.units();
+            List<UUID> units = admin ? MultiFilter.within(unitIds, reach) : unitIds;
+            Map<UUID, long[]> out = new HashMap<>();
+            if (units.isEmpty()) return out;
+            StringBuilder counts = new StringBuilder();
+            for (StudentSeal seal : List.of(StudentSeal.TERM_PENDING, StudentSeal.INCOMPLETE_REGISTRATION, StudentSeal.EMAIL_PROBLEM)) {
+                counts.append(", count(distinct s.id) filter (where ").append(sealPredicate(seal, AGE)).append(")");
+            }
+            jdbc.sql("select k.id" + counts + " from student s join unit u on u.id = s.registered_unit_id " + PAYER
+                    + " join unit k on k.organization_id = s.organization_id and k.id in (:units) and " + inUnits("k.id")
+                    + " where s.organization_id = :org and " + STATUS + " = 'ACTIVE' group by rollup (k.id)")
+                    .param("org", who.organizationId()).param("units", units).param("now", nowUtc())
+                    .query((rs, n) -> out.put(rs.getObject(1, UUID.class), new long[] {rs.getLong(2), rs.getLong(3), rs.getLong(4)})).list();
+            return out;
         });
     }
 

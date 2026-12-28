@@ -37,10 +37,19 @@ const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
     { method: "CASH", count: 2, totalCents: 18200 },
   ],
   byRegistrar: [
-    { registeredBy: ana, count: 2, totalCents: 18200 },
-    { registeredBy: null, count: 4, totalCents: 22800 },
+    { registeredBy: ana, count: 2, totalCents: 18200, byMethod: [{ method: "CASH", count: 2, totalCents: 18200 }] },
+    {
+      registeredBy: null,
+      count: 4,
+      totalCents: 22800,
+      byMethod: [
+        { method: "PIX_MP", count: 1, totalCents: 10000 },
+        { method: "CREDIT_CARD", count: 1, totalCents: 8000 },
+        { method: "DEBIT_CARD", count: 1, totalCents: 3000 },
+        { method: "BOLETO", count: 1, totalCents: 1800 },
+      ],
+    },
   ],
-  payments: [],
   ...over,
 });
 
@@ -136,10 +145,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
 
   it("#912 CA8: um cartão por meio e o total com a barra; clicar em Pix deixa os blocos só com Pix e marca o cartão; de novo, volta tudo", async () => {
     const user = userEvent.setup();
-    setup({ receipts: () => HttpResponse.json(data({ payments: [
-      { id: "p1", paidAt: "2026-10-20T12:00:00Z", student: { id: "s", name: "Aluno" }, reference: "x", method: "PIX_MP", registeredBy: null, amountCents: 10000, receiptNumber: 1, receiptSuffix: "" },
-      { id: "p2", paidAt: "2026-10-20T13:00:00Z", student: { id: "s", name: "Aluno" }, reference: "x", method: "CASH", registeredBy: ana, amountCents: 18200, receiptNumber: 2, receiptSuffix: "" },
-    ] })) });
+    setup();
     await ready();
     const pix = await screen.findByRole("button", { name: /Pix pelo Portal/ });
     expect(screen.getByText("Recebido no período")).toBeInTheDocument();
@@ -186,7 +192,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
   it("CA7: carregando, erro com tentar de novo e dia sem pagamento", async () => {
     const user = userEvent.setup();
     let mode: "error" | "empty" = "error";
-    setup({ receipts: () => (mode === "error" ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(data({ count: 0, totalCents: 0, byMethod: [], byRegistrar: [], payments: [] }))) });
+    setup({ receipts: () => (mode === "error" ? HttpResponse.json({}, { status: 500 }) : HttpResponse.json(data({ count: 0, totalCents: 0, byMethod: [], byRegistrar: [] }))) });
     await ready();
     expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
     const retry = await screen.findByRole("button", { name: "Tentar de Novo" });

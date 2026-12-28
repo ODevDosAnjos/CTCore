@@ -76,7 +76,7 @@ const featured = () => screen.findByRole("region", { name: /em destaque/i });
 const grouped = () => HttpResponse.json({ items: pair, page: 1, size: 100, total: 3 });
 
 describe("PaymentProofsPage (RF-COB-05)", () => {
-  it("CA8: o primeiro comprovante em destaque (imagem, valor, envio, chave da unidade, prazo pausado, aviso do extrato) e os demais em Também aguardando; pede size=100", async () => {
+  it("CA8: o primeiro comprovante em destaque (imagem, valor, envio, chave da unidade, prazo pausado, aviso do extrato) e os demais em Também aguardando; pede size=25 (issue 112)", async () => {
     setup();
     await ready();
     const box = within(await featured());
@@ -95,7 +95,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     expect(within(waiting).getByText("João Pereira")).toBeInTheDocument();
     expect(within(waiting).getByText("Kimono")).toBeInTheDocument();
     expect(within(waiting).getByText("07/03")).toBeInTheDocument();
-    expect(size).toBe("100");
+    expect(size).toBe("25");
   });
 
   it("CA9: comprovante sem imagem mostra Imagem indisponível e os botões continuam", async () => {

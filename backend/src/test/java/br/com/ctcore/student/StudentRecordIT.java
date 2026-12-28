@@ -8,6 +8,8 @@ import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -15,11 +17,28 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-ALU-03: ficha (record) e histórico do aluno: campos, selos, alcance, perfis, chave do Professor, paginação e isolamento. */
+@Import(StudentRecordIT.FixedClock.class)
 class StudentRecordIT extends OrganizationBase {
+    private static final Instant NOW = Instant.parse("2026-10-29T15:00:00Z");
+    private static final LocalDate TODAY = LocalDate.ofInstant(NOW, java.time.ZoneId.of("America/Sao_Paulo"));
+
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock fixedClock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
+
     @Autowired ObjectMapper json;
     private long cpfSeq = 100;
 
@@ -43,7 +62,7 @@ class StudentRecordIT extends OrganizationBase {
         adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, cpf, email, phone, postal_code, street, number, "
                 + "district, city, state, emergency_name, emergency_relationship, emergency_phone) values (?, ?, ?, ?, ?, ?, ?, 'aluno@ficticia.example', "
                 + "'11987654321', '01001000', 'Rua Um', '1', 'Centro', 'São Paulo', 'SP', 'Contato Um', 'Mãe', '11911112222')",
-                id, t.orgId(), unit, name, Modalities.normalize(name), LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusYears(age), "%011d".formatted(++cpfSeq));
+                id, t.orgId(), unit, name, Modalities.normalize(name), TODAY.minusYears(age), "%011d".formatted(++cpfSeq));
         return id;
     }
 
@@ -76,7 +95,7 @@ class StudentRecordIT extends OrganizationBase {
         assertThat(r.get("name").asText()).isEqualTo("Menor Ficha");
         assertThat(r.get("age").asInt()).isEqualTo(10);
         assertThat(r.get("minor").asBoolean()).isTrue();
-        assertThat(r.get("birthDate").asText()).isEqualTo(LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusYears(10).toString());
+        assertThat(r.get("birthDate").asText()).isEqualTo(TODAY.minusYears(10).toString());
         assertThat(r.get("registeredUnit").get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(r.get("ageRange").get("name").asText()).isEqualTo("Infantil");
         assertThat(r.get("contact").get("phone").asText()).isEqualTo("11987654321");
@@ -194,12 +213,37 @@ class StudentRecordIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("issue 112 (CA11, CA12): 130 ações paginam com total; área e período filtram no servidor; valor desconhecido é 400")
+    void historyFilters() throws Exception {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID id = student(t, t.unitId(), "Muito Historico", 30);
+        OffsetDateTime now = NOW.atOffset(ZoneOffset.UTC);
+        for (int i = 0; i < 128; i++) {
+            audit(t, id, "student.updated", now.minusHours(i + 1), null);
+        }
+        audit(t, id, "charge.canceled", now.minusDays(200), null);
+        audit(t, id, "student.created", now.minusDays(400), null);
+        assertThat(ok(get("/" + id + "/history", c)).get("total").asLong()).isEqualTo(129);
+        JsonNode all = ok(get("/" + id + "/history?period=all", c));
+        assertThat(all.get("total").asLong()).isEqualTo(130);
+        assertThat(all.get("items")).hasSize(25);
+        JsonNode last = ok(get("/" + id + "/history?period=all&page=6", c)).get("items");
+        assertThat(last).hasSize(5);
+        assertThat(last.get(4).get("action").asText()).isEqualTo("student.created");
+        assertThat(ok(get("/" + id + "/history?area=FINANCIAL", c)).get("total").asLong()).isEqualTo(1);
+        assertThat(ok(get("/" + id + "/history?area=STUDENTS&period=all", c)).get("total").asLong()).isEqualTo(129);
+        assertThat(get("/" + id + "/history?area=OUTRA", c).getStatus()).isEqualTo(400);
+        assertThat(get("/" + id + "/history?period=1m", c).getStatus()).isEqualTo(400);
+    }
+
+    @Test
     @DisplayName("CA8: histórico da mais recente para a mais antiga, com ator, perfil e motivo, sem before/after, paginado e isolado")
     void history() throws Exception {
         Tenant t = tenant();
         var c = who(t, Role.COORDINATOR);
         UUID id = student(t, t.unitId(), "Com Historico", 30), other = student(t, t.unitId(), "Sem Historico", 30);
-        OffsetDateTime base = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1);
+        OffsetDateTime base = NOW.atOffset(ZoneOffset.UTC).minusDays(1);
         audit(t, id, "student.created", base, null);
         audit(t, id, "student.guardian_linked", base.plusHours(1), "novo responsável");
         audit(t, id, "student.guardian_unlinked", base.plusHours(2), "saiu");

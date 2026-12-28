@@ -1,6 +1,7 @@
 import { formatPhone } from "@/components/fields/masks";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { Button } from "@/components/ui/button";
 import { TONE_CLASS } from "@/components/ui/status-tone";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatDateTime } from "@/lib/format";
@@ -54,6 +55,19 @@ function Row({ n, onOpen, showUnit }: { n: AppNotification; onOpen: (n: AppNotif
         )}
       </Link>
     </li>
+  );
+}
+
+/** Próximas 25 (issue 112); some quando não há mais. */
+export function MoreNotifications({ hasMore, loading, onMore }: { hasMore: boolean; loading: boolean; onMore: () => void }) {
+  const { t } = useTranslation();
+  if (!hasMore) return null;
+  return (
+    <div className="flex justify-center border-t px-4 py-2">
+      <Button type="button" variant="ghost" size="sm" disabled={loading} onClick={onMore}>
+        {t("notifications.more")}
+      </Button>
+    </div>
   );
 }
 

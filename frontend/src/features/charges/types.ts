@@ -33,6 +33,15 @@ export interface ChargeList {
   total: number;
   counts: { overdue: number; dueToday: number; inReview: number; paidMonth: number; all: number };
   totals: { count: number; amountCents: number; paidCents: number; openCents: number; overdueCents: number };
+  /** Só na consulta por aluno (issue 112). */
+  studentSummary?: StudentSummary;
+}
+
+export interface StudentSummary {
+  open: { count: number; cents: number };
+  overdue: { count: number; cents: number; days: number; oldestDueOn: string | null };
+  paid: { count: number; cents: number; year: string };
+  nextDue: { dueOn: string; count: number; cents: number } | null;
 }
 
 // Espelha ChargeDetail do OpenAPI (RF-COB-02). Valores em centavos; `reminders` é o histórico de lembretes (RF-COB-06).
@@ -179,19 +188,7 @@ export interface DailyReceipts {
   totalCents: number;
   count: number;
   byMethod: { method: string; count: number; totalCents: number }[];
-  byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number }[];
-  payments: {
-    id: string;
-    paidAt: string;
-    student: DailyReceiptsPerson;
-    reference: string;
-    method: string;
-    registeredBy: DailyReceiptsPerson | null;
-    amountCents: number;
-    receiptNumber: number;
-    /** Sufixo do recibo vigente (RF-PAG-08); vazio no original. */
-    receiptSuffix: string;
-  }[];
+  byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number; byMethod: DailyReceipts["byMethod"] }[];
 }
 
 // Espelha OverdueCharge, OverdueList e ReminderResults do OpenAPI (RF-COB-06). Valores em centavos.

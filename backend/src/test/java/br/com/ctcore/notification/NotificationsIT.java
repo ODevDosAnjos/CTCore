@@ -337,6 +337,25 @@ class NotificationsIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("issue 112 (CA6, CA7): 60 avisos vêm de 25 em 25 com o total; page ou size inválido é 400; outra organização não vê nada")
+    void pages() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal coordinator = person(t, Role.COORDINATOR);
+        for (int i = 0; i < 60; i++) {
+            insert(coordinator, t, "PAYMENT_RECEIVED", "1 hour", false);
+        }
+        JsonNode first = get("/api/v1/notifications", coordinator);
+        assertThat(first.get("items")).hasSize(25);
+        assertThat(first.get("total").asLong()).isEqualTo(60);
+        assertThat(first.get("unreadCount").asLong()).isEqualTo(60);
+        assertThat(get("/api/v1/notifications?page=3&size=25", coordinator).get("items")).hasSize(10);
+        assertThat(status("/api/v1/notifications?page=0", coordinator)).isEqualTo(400);
+        assertThat(status("/api/v1/notifications?size=10", coordinator)).isEqualTo(400);
+        AccountPrincipal other = person(tenant(), Role.COORDINATOR);
+        assertThat(get("/api/v1/notifications", other).get("total").asLong()).isZero();
+    }
+
+    @Test
     @DisplayName("CA9: tipo urgente manda e-mail com assunto próprio ao Coordenador, sem nome de aluno; pagamento recebido não manda")
     void urgentEmail() {
         var t = tenant();

@@ -27,3 +27,5 @@ f01730ec067a32c71ecd7d3674d8487839345799:backend/src/test/java/br/com/ctcore/sig
 72270efc390a95097675385a6707ee4eab83dd65:backend/src/test/java/br/com/ctcore/identity/PlatformCouponsIT.java:generic-api-key:88
 # Portal do adulto (#1172): senha fictícia de teste, não é segredo. Literal trocado na correção; o commit antigo continua na história da branch do épico #1170.
 b6597698fcce54602d6d934df4b0f45cf2737762:backend/src/test/java/br/com/ctcore/student/AdultPortalAccountIT.java:generic-api-key:38
+# Desempenho (#112): segredo TOTP fictício de teste, o mesmo de infra/seed/25-duas-etapas-local.sql, não é segredo. A linha atual leva gitleaks:allow (vale para o squash); o commit antigo continua na história do PR #1250.
+6fb89c1a5e1adff78ffb7ac085efd85dd852f1e4:infra/scripts/desempenho.mjs:generic-api-key:13

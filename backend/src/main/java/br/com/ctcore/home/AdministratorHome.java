@@ -68,11 +68,12 @@ public class AdministratorHome {
         List<UnitScope.Reachable> units = scope.reachable(who).units().stream().filter(u -> unitId == null || u.id().equals(unitId)).toList();
         if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, List.of(), List.of());
-        List<UnitPendings> pendings = aggregates.perUnit(who, units).units().stream().map(u -> new UnitPendings(u.id(), u.name(), u.overdueCount(),
+        CoordinatorHome.PerUnit per = aggregates.perUnit(who, units);
+        List<UnitPendings> pendings = per.units().stream().map(u -> new UnitPendings(u.id(), u.name(), u.overdueCount(),
                 u.pendingProofs(), u.blockingSoonCount(), u.openRequests(), u.termPendingCount(), u.incompleteCount(), u.emailProblemCount(),
                 u.classesWithoutHeadCount())).toList();
         // O aluno de duas unidades conta uma vez no total, como na lista.
-        long[] seals = aggregates.seals(who, units.stream().map(UnitScope.Reachable::id).toList());
+        long[] seals = per.seals();
         Instant now = clock.instant();
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());

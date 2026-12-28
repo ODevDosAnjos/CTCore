@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { onTestFinished, vi } from "vitest";
 import { parse } from "yaml";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
@@ -47,6 +48,9 @@ describe("ficha e histórico do aluno x OpenAPI (RF-ALU-03)", () => {
   });
 
   it("o histórico começa pelo cadastro, a matrícula e a modalidade, acrescenta as ações de responsável (mais recente primeiro) e valida a paginação", async () => {
+    // o cadastro do simulado tem data fixa e o padrão é de 12 meses
+    vi.setSystemTime(new Date("2026-10-29T12:00:00-03:00"));
+    onTestFinished(() => void vi.useRealTimers());
     await login("ana@exemplo.com");
     expect((await send("POST", `/students/${MINOR}/guardians/${GUARDIAN}/invite`)).status).toBe(204);
     const history = await (await send("GET", `/students/${MINOR}/history`)).json();

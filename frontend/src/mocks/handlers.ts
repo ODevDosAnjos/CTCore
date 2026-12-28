@@ -36,6 +36,8 @@ import { portalCenario } from "./cenarios/portal";
 import { listasCenario } from "./cenarios/listas";
 import type { StudentSeal, StudentDetail, StudentGuardianData, StudentGuardianDataInput, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate, QuickRegistrationInput, QuickRegistrationRow, QuickRowCheck } from "@/features/students/types";
 import { plainAnnouncement } from "@/features/announcements/announcementText";
+import type { ChargeRow } from "@/features/charges/types";
+import { summarize } from "@/features/students/studentFinancialSummary";
 
 export type Method = "get" | "post" | "put" | "patch" | "delete";
 
@@ -3395,8 +3397,13 @@ export const routes: Route[] = [
     resolver: ({ request }) => {
       const denied = notificationAccess();
       if (denied) return denied;
-      const filter = new URL(request.url).searchParams.get("filter") ?? "all";
+      const p = new URL(request.url).searchParams;
+      const filter = p.get("filter") ?? "all";
       if (filter !== "all" && filter !== "unread") return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "filter", message: "all ou unread" }]);
+      const page = Number(p.get("page") ?? 1);
+      const size = Number(p.get("size") ?? 25);
+      if (!Number.isInteger(page) || page < 1) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "page", message: "deve ser 1 ou maior" }]);
+      if (![25, 50, 100].includes(size)) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "size", message: "deve ser 25, 50 ou 100" }]);
       const { unitId, denied: unitDenied } = notificationUnit(request);
       if (unitDenied) return unitDenied;
       const items = visibleNotifications(unitId)
@@ -3404,7 +3411,7 @@ export const routes: Route[] = [
         .map((n) => ({ ...n, group: notificationGroup(n.createdAt), unitName: units.find((u) => u.id === n.unitId)?.name ?? null }))
         .filter((n) => n.group !== null)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return HttpResponse.json({ items, unreadCount: unreadNotifications(unitId) });
+      return HttpResponse.json({ items: items.slice((page - 1) * size, page * size), unreadCount: unreadNotifications(unitId), page, size, total: items.length });
     },
   },
   {
@@ -6761,7 +6768,8 @@ export const routes: Route[] = [
         openCents: sumOf(["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW"]),
         overdueCents: sumOf(["OVERDUE"]),
       };
-      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size).map((r) => r.view), page, size, total: found.length, counts, totals });
+      const studentSummary = studentId ? summarize(inScope.filter((r) => r.c.studentId === studentId).map((r) => r.view as unknown as ChargeRow)) : undefined;
+      return HttpResponse.json({ items: found.slice((page - 1) * size, page * size).map((r) => r.view), page, size, total: found.length, counts, totals, studentSummary });
     },
   },
   {
@@ -7145,34 +7153,25 @@ export const routes: Route[] = [
         if ((Date.parse(to) - Date.parse(from)) / 86_400_000 >= 366) return studentBad("to", "intervalo de no máximo 366 dias");
       }
       const ofDay = mockReceipts.filter((r) => reach && r.unitId === unitId && localDay(new Date(r.paidAt)) >= from && localDay(new Date(r.paidAt)) <= to);
+      // Só os totais: a lista de pagamentos não vai ao cliente (issue 112).
       const payments = ofDay
-        .sort((a, b) => b.paidAt.localeCompare(a.paidAt) || b.code.localeCompare(a.code))
-        .map((r) => {
-          const c = mockCharges.find((x) => x.id === r.chargeId)!;
-          const row = mockEnrollments[c.studentId]?.modalities.find((x) => x.id === c.modalityRowId);
-          const reference = c.type === "MONTHLY" ? `${modalityCatalog.find((m) => m.id === row?.modalityId)?.name ?? ""} · ${c.referenceMonth!.slice(5, 7)}/${c.referenceMonth!.slice(0, 4)}` : c.description;
-          return { id: r.code, paidAt: r.paidAt, student: { id: c.studentId, name: r.studentName }, reference, method: r.method ?? "CASH", registeredBy: r.by ?? null, amountCents: r.amountCents, receiptNumber: r.number, receiptSuffix: r.suffix ?? "" };
-        });
-      const sum = <K,>(key: (p: (typeof payments)[number]) => K, id: (k: K) => string) => {
-        const groups = new Map<string, { key: K; count: number; totalCents: number }>();
-        for (const p of payments) {
-          const g = groups.get(id(key(p))) ?? { key: key(p), count: 0, totalCents: 0 };
-          g.count += 1;
-          g.totalCents += p.amountCents;
-          groups.set(id(key(p)), g);
-        }
+        .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
+        .map((r) => ({ method: r.method ?? "CASH", registeredBy: r.by ?? null, amountCents: r.amountCents }));
+      const total = (list: typeof payments) => ({ count: list.length, totalCents: list.reduce((t, p) => t + p.amountCents, 0) });
+      const group = (list: typeof payments, id: (p: (typeof payments)[number]) => string) => {
+        const groups = new Map<string, typeof payments>();
+        for (const p of list) groups.set(id(p), [...(groups.get(id(p)) ?? []), p]);
         return [...groups.values()];
       };
+      const byMethod = (list: typeof payments) => group(list, (p) => p.method).map((g) => ({ method: g[0].method, ...total(g) }));
       return HttpResponse.json({
         from,
         to,
         today,
         since,
-        totalCents: payments.reduce((t, p) => t + p.amountCents, 0),
-        count: payments.length,
-        byMethod: sum((p) => p.method, (k) => k).map((g) => ({ method: g.key, count: g.count, totalCents: g.totalCents })),
-        byRegistrar: sum((p) => p.registeredBy, (k) => k?.id ?? "").map((g) => ({ registeredBy: g.key, count: g.count, totalCents: g.totalCents })),
-        payments,
+        ...total(payments),
+        byMethod: byMethod(payments),
+        byRegistrar: group(payments, (p) => p.registeredBy?.id ?? "").map((g) => ({ registeredBy: g[0].registeredBy, ...total(g), byMethod: byMethod(g) })),
       });
     },
   },
@@ -7505,7 +7504,16 @@ export const routes: Route[] = [
       if (!Number.isInteger(page) || page < 1) return studentBad("page", "deve ser 1 ou maior");
       if (![25, 50, 100].includes(size)) return studentBad("size", "deve ser 25, 50 ou 100");
       const base = (action: string, at: string) => ({ action, at, actor: "Ana Coordenadora", actorProfile: "COORDINATOR", reason: null, reasonText: null });
-      const all = [base("student.created", "2026-01-10T12:00:00Z"), base("student.enrolled", "2026-01-10T12:05:00Z"), base("student.modality_added", "2026-01-11T09:00:00Z"), ...(studentLog[s.id] ?? [])].reverse();
+      const area = p.get("area");
+      const period = p.get("period") ?? "12m";
+      if (area !== null && area !== "FINANCIAL" && area !== "STUDENTS") return studentBad("area", "FINANCIAL ou STUDENTS");
+      if (period !== "12m" && period !== "all") return studentBad("period", "12m ou all");
+      // Datas fixas: a ficha e a referência visual mostram sempre as mesmas; teste que depende dos 12 meses fixa o relógio.
+      const since = new Date(Date.now() - 365 * 86_400_000).toISOString();
+      const financial = (action: string) => ["charge", "payment", "reminder"].includes(action.split(".")[0]);
+      const all = [base("student.created", "2026-01-10T12:00:00Z"), base("student.enrolled", "2026-01-10T12:05:00Z"), base("student.modality_added", "2026-01-11T09:00:00Z"), ...(studentLog[s.id] ?? [])]
+        .reverse()
+        .filter((e) => (area === null || financial(e.action) === (area === "FINANCIAL")) && (period === "all" || e.at >= since));
       return HttpResponse.json({ items: all.slice((page - 1) * size, page * size), page, size, total: all.length });
     },
   },
@@ -8351,7 +8359,11 @@ export const routes: Route[] = [
       const all = mockProofsSent
         .filter((x) => x.status === "PENDING" && (activeRole() === "COORDINATOR" || x.unitId === ADMIN_UNIT) && (!unitId || unitId.includes(x.unitId)))
         .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
-      return HttpResponse.json({ items: all.slice((page - 1) * size, page * size).map(proofView), page, size, total: all.length });
+      // RN-COB-14: a página e o total contam envios (aluno e instante); o de várias cobranças não se divide.
+      const envio = (x: (typeof all)[number]) => `${x.studentId}|${x.sentAt}`;
+      const envios = [...new Set(all.map(envio))];
+      const pageKeys = new Set(envios.slice((page - 1) * size, page * size));
+      return HttpResponse.json({ items: all.filter((x) => pageKeys.has(envio(x))).map(proofView), page, size, total: envios.length });
     },
   },
   {

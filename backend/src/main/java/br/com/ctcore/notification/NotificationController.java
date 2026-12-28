@@ -1,8 +1,10 @@
 package br.com.ctcore.notification;
 
+import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.identity.AccountPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,8 +30,8 @@ class NotificationController {
 
     @GetMapping
     Notifications.Listing list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String filter,
-            @RequestParam(required = false) UUID unitId) {
-        return notifications.list(who, filter, unitId);
+            @RequestParam(required = false) UUID unitId, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return notifications.list(who, filter, unitId, PageRequest.of(page, size, null, Set.of()));
     }
 
     @GetMapping("/unread-count")

@@ -30,16 +30,18 @@ function Content() {
   const reload = () => setVersion((n) => n + 1);
   const handlers = { onDecide: setDecision, onReview: setReviewing };
 
-  // A fila é pequena (até 100 comprovantes); o servidor devolve tudo e a página é fatiada aqui, agrupando o comprovante de várias cobranças (D7).
-  // No computador o primeiro da fila vai em destaque e o resto na tabela; no celular todos viram cartões.
+  // O servidor pagina por envio; aqui só se agrupa o comprovante de várias cobranças (D7).
+  // No computador o primeiro da fila (página 1) vai em destaque e o resto na tabela; no celular todos viram cartões.
   const fetchPage = useCallback(
     async (q: Query) => {
       void version;
-      const groups = groupProofs(await fetchPendingProofs(unitId));
-      const top = narrow ? undefined : groups[0];
+      const data = await fetchPendingProofs(q.pagina, q.tamanho, unitId);
+      const groups = groupProofs(data.items);
+      const top = narrow || q.pagina !== 1 ? undefined : groups[0];
       setFeatured(top);
-      const rows = narrow ? groups : groups.slice(1);
-      return { rows: rows.slice((q.pagina - 1) * q.tamanho, q.pagina * q.tamanho), total: rows.length };
+      const rows = top ? groups.slice(1) : groups;
+      // Só o destaque na fila: a lista fica vazia, sem rodapé.
+      return { rows, total: rows.length === 0 && q.pagina === 1 ? 0 : data.total };
     },
     [version, unitId, narrow],
   );

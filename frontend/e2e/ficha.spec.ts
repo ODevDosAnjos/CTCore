@@ -58,6 +58,8 @@ test("Ficha do professor: Editar visível, cartão Acessos e Inativar por últim
 
 // Issue 897 (R9): o Histórico da ficha fala português; sem código da ação e sem evento interno (rascunho).
 test("Ficha do aluno: aba Histórico com textos em português, sem código nem rascunho", async ({ page }) => {
+  // as ações do simulado têm data fixa e a aba mostra só os últimos 12 meses
+  await page.clock.install({ time: new Date("2026-10-29T12:00:00-03:00") });
   await entrar(page);
   await abrir(page, `/alunos/${ADULTO}?aba=historico`);
   const main = page.getByRole("main");

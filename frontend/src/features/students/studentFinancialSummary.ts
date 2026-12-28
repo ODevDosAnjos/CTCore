@@ -1,4 +1,4 @@
-import type { ChargeRow } from "@/features/charges/types";
+import type { ChargeRow, StudentSummary } from "@/features/charges/types";
 import { DEFAULT_TZ, formatDate, relativeDay } from "@/lib/format";
 
 const OPEN = ["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW"];
@@ -13,16 +13,19 @@ export const daysLate = (c: ChargeRow, now: Date = new Date(), tz = DEFAULT_TZ) 
 
 const sum = (rows: ChargeRow[]) => rows.reduce((s, c) => s + c.amountCents, 0);
 
-// Cartões do topo da aba Financeiro: Em aberto, Em atraso (maior atraso) e Pago no ano corrente.
-export function summarize(items: ChargeRow[], now: Date = new Date(), tz = DEFAULT_TZ) {
+// Resumo de todas as cobranças do aluno: quem calcula na aplicação é o servidor (`studentSummary`); esta é a mesma regra para o simulado e os testes.
+export function summarize(items: ChargeRow[], now: Date = new Date(), tz = DEFAULT_TZ): StudentSummary {
   const open = items.filter(isOpen);
   const late = items.filter((c) => c.status === "OVERDUE");
   const year = formatDate(now, tz).slice(6);
+  const due = items.filter(isPayable).sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  const same = due.filter((c) => c.dueOn === due[0].dueOn);
   const paid = items.filter((c) => isPaid(c) && c.payment && formatDate(c.payment.paidAt, tz).slice(6) === year);
   return {
     open: { count: open.length, cents: sum(open) },
-    overdue: { count: late.length, cents: sum(late), days: Math.max(0, ...late.map((c) => daysLate(c, now, tz))) },
+    overdue: { count: late.length, cents: sum(late), days: Math.max(0, ...late.map((c) => daysLate(c, now, tz))), oldestDueOn: late.map((c) => c.dueOn).sort()[0] ?? null },
     paid: { count: paid.length, cents: sum(paid), year },
+    nextDue: due.length ? { dueOn: due[0].dueOn, count: same.length, cents: sum(same) } : null,
   };
 }
 

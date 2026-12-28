@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { keepPreviousData, useInfiniteQuery, type InfiniteData } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api";
-import { useApiQuery } from "@/lib/useApiQuery";
+import { queryClient } from "@/lib/queryClient";
+import { useQueryScope } from "@/lib/useApiQuery";
 
 // Espelham Notification, NotificationList e NotificationPreferences do OpenAPI (docs/openapi.yaml).
 export type NotificationType =
@@ -42,6 +44,9 @@ export interface AppNotification {
 export interface NotificationList {
   items: AppNotification[];
   unreadCount: number;
+  page: number;
+  size: number;
+  total: number;
 }
 export interface NotificationPreferences {
   receiveAll: boolean;
@@ -72,26 +77,56 @@ export function useUnreadCount(unitId?: string) {
   return { count, forbidden, refresh, setCount } as const;
 }
 
-// Lista do painel (RF-COM-04). Só consulta com o painel aberto; o servidor decide o alcance (403).
-export function useNotificationPanel(open: boolean, unitId?: string) {
-  const q = useApiQuery<NotificationList>(open ? withUnit("/notifications", unitId) : null);
-  const status = q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
+// Lista do painel (RF-COM-04). Só consulta com o painel aberto; o servidor decide o alcance (403). Vem de 25 em 25, com "Ver mais" (issue 112).
+export function useNotificationPanel(open: boolean, unitId?: string, filter: "all" | "unread" = "all") {
+  const scope = useQueryScope();
+  const key = [...scope, "notifications", unitId ?? "", filter];
+  const q = useInfiniteQuery(
+    {
+      queryKey: key,
+      queryFn: ({ pageParam }) => {
+        const p = new URLSearchParams({ page: String(pageParam), size: "25" });
+        if (unitId) p.set("unitId", unitId);
+        if (filter === "unread") p.set("filter", filter);
+        return api<NotificationList>(`/notifications?${p}`);
+      },
+      initialPageParam: 1,
+      getNextPageParam: (last) => (last.page * last.size < last.total ? last.page + 1 : undefined),
+      enabled: open && scope[1] !== null,
+      placeholderData: keepPreviousData,
+    },
+    queryClient,
+  );
+  const status = q.data ? "ready" : q.isError ? (q.error instanceof ApiError && q.error.status === 403 ? "forbidden" : "error") : "loading";
+  const pages = q.data?.pages ?? [];
+  // Aviso novo entre uma página e outra empurra a lista: o repetido sai.
+  const items = [...new Map(pages.flatMap((p) => p.items).map((n) => [n.id, n])).values()];
+  const data = q.data ? { items, unreadCount: pages[0].unreadCount, total: pages[0].total } : undefined;
+
+  // Ajusta as páginas já acumuladas, sem esperar a busca nova.
+  const change = (fn: (n: AppNotification) => AppNotification, unread: (count: number) => number) =>
+    queryClient.setQueriesData<InfiniteData<NotificationList>>({ queryKey: [...scope, "notifications", unitId ?? ""] }, (d) =>
+      d ? { ...d, pages: d.pages.map((p) => ({ ...p, items: p.items.map(fn), unreadCount: unread(p.unreadCount) })) } : d,
+    );
 
   return {
     status,
-    data: q.data,
-    retry: q.reload,
+    data,
+    retry: () => void q.refetch(),
+    hasMore: q.hasNextPage,
+    loadingMore: q.isFetchingNextPage,
+    loadMore: () => void q.fetchNextPage(),
     // Marca na hora e avisa o servidor; falha na rede não desfaz.
     markRead: (id: string) => {
       const now = new Date().toISOString();
-      q.setData((d) => (d ? { items: d.items.map((n) => (n.id === id && n.readAt === null ? { ...n, readAt: now } : n)), unreadCount: Math.max(0, d.unreadCount - 1) } : d));
+      change((n) => (n.id === id && n.readAt === null ? { ...n, readAt: now } : n), (c) => Math.max(0, c - 1));
       return api(`/notifications/${id}/read`, { method: "POST" }).catch(() => undefined);
     },
     // Erro sobe para a tela mostrar.
     readAll: async () => {
       await api<{ changed: number }>("/notifications/read-all", { method: "POST" });
       const now = new Date().toISOString();
-      q.setData((d) => (d ? { items: d.items.map((n) => ({ ...n, readAt: n.readAt ?? now })), unreadCount: 0 } : d));
+      change((n) => ({ ...n, readAt: n.readAt ?? now }), () => 0);
     },
   } as const;
 }

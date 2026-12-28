@@ -321,6 +321,30 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         assertThat(as(coordinator, () -> proofs.get(coordinator, first.id())).status()).isEqualTo("PENDING");
     }
 
+    @Test
+    @org.junit.jupiter.api.DisplayName("issue 112 (CA8): com mais de 100 pendentes o total é o número de envios, a última página traz os mais novos e o envio não se divide")
+    void pagesBySubmission() {
+        Tenant t = tenant();
+        Fx a = adult(t, "Aluno Fila", "fila@portal.example");
+        // 120 envios, um por minuto; o 25º (o último da primeira página) tem três cobranças.
+        for (int i = 1; i <= 120; i++) {
+            for (int c = 0; c < (i == 25 ? 3 : 1); c++) {
+                UUID charge = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), a.student(), 100, "IN_REVIEW");
+                adminJdbc().update("insert into payment_proof (id, organization_id, charge_id, student_id, unit_id, file_key, content_type, sent_by_account_id, sent_at) "
+                        + "values (?, ?, ?, ?, ?, 'missing.png', 'image/png', ?, timestamptz '2026-01-01 12:00:00+00' + ? * interval '1 minute')",
+                        UUID.randomUUID(), t.orgId(), charge, a.student(), t.unitId(), a.account(), i);
+            }
+        }
+        var coordinator = manager(t, Role.COORDINATOR, t.unitId());
+        var first = as(coordinator, () -> proofs.list(coordinator, null, PageRequest.of(1, 25, null, java.util.Set.of())));
+        assertThat(first.total()).isEqualTo(120);
+        assertThat(first.items()).hasSize(27);
+        assertThat(first.items()).extracting(PaymentProofs.Proof::sentAt).last().isEqualTo(java.time.Instant.parse("2026-01-01T12:25:00Z"));
+        var last = as(coordinator, () -> proofs.list(coordinator, null, PageRequest.of(5, 25, null, java.util.Set.of())));
+        assertThat(last.items()).hasSize(20);
+        assertThat(last.items()).extracting(PaymentProofs.Proof::sentAt).last().isEqualTo(java.time.Instant.parse("2026-01-01T14:00:00Z"));
+    }
+
     private void enrollAccepted(Tenant t, UUID student, UUID unit) {
         br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, unit, "ACTIVE", 1, null);
         accepted(t, student, adminJdbc().queryForObject("select account_id from student where id = ?", UUID.class, student));
