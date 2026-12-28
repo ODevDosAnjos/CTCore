@@ -4,7 +4,7 @@
 // seExistir: o botão só aparece em parte das larguras (ex.: "Filtros" abaixo de 640 px)
 // escolher: [rótulo exato do select, trecho do texto da opção] (select não aceita `fill`); papel "radio" marca o seletor segmentado (#469)
 // responder (issue 100): troca a resposta de uma rota do MSW no meio dos passos (ex.: o cartão recusado, depois do Pix do Financeiro do canvas)
-export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { responder: { method: "get" | "post"; path: string; status: number; body: object } } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" | "link" };
+export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { responder: { method: "get" | "post" | "put"; path: string; status: number; body: object } } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" | "link" };
 export type Caso = {
   nome: string;
   rota: string;
@@ -36,6 +36,7 @@ export type Caso = {
   pedidosCanvas?: "lista" | "turma" | "plano" | "modalidade" | "encerrar" | "bloqueado" | "desligado"; // desligado (issue 639): troca de turma desligada na Tijuca; #500: antes de abrir a tela, Bruno Carvalho com Jiu-Jitsu e Muay Thai (Tijuca), os três pedidos do canvas e a unidade Tijuca da Academia Leão; o variante decide o que a janela mostra (bloqueado: encerramento aberto no Muay Thai; modalidade: só o Jiu-Jitsu e a oferta do Muay Thai)
   naoLidas?: number; // #891: antes de abrir a tela, o sino da barra responde com este número de não lidas
   assinatura?: "OVERDUE" | "READ_ONLY" | "SUSPENDED"; // issue 131: antes de abrir a tela, a assinatura nesta situação (a faixa do topo)
+  modoSuporte?: boolean; // issue 133: antes de abrir a tela, a equipe da plataforma entra em modo suporte na Team Rocha
   unidadeUnica?: boolean; // issue 793: antes de abrir a tela, a Coordenação enxerga só a Unidade Centro (em Todas as unidades a tela só consulta)
   faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
   falha?: { path: string; status: number; body?: object }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
@@ -268,6 +269,9 @@ export const casos: Caso[] = [
   { nome: "configuracoes-dados-seguranca", rota: "/configuracoes/dados-e-seguranca", perfil: ana }, // issue 114: aba Auditoria; sem canvas comparável, o caso só guarda a referência do teste visual
   { nome: "configuracoes-auditoria-painel", rota: "/configuracoes/dados-e-seguranca/registros/00000000-0000-0000-0000-000000000a02", perfil: ana }, // RF-AUD-02: gaveta do registro
   { nome: "configuracoes-duas-etapas", rota: "/configuracoes/dados-e-seguranca?aba=duas-etapas", perfil: ana }, // #628
+  { nome: "configuracoes-acesso-suporte", rota: "/configuracoes/dados-e-seguranca?aba=acesso-suporte", perfil: ana, fullPage: true }, // issue 133 (RN-PNL-03): aba Acesso do suporte com os acessos anteriores
+  { nome: "modo-suporte-faixa", rota: "/", perfil: "plataforma@exemplo.com", modoSuporte: true }, // issue 133 (RN-PNL-02): faixa do modo suporte na moldura da gestão
+  { nome: "modo-suporte-motivo", rota: "/configuracoes/dados-e-seguranca?aba=duas-etapas", perfil: "plataforma@exemplo.com", modoSuporte: true, passos: [{ responder: { method: "put", path: "/organization/admin-two-factor", status: 422, body: { code: "SUPPORT_REASON_REQUIRED", message: "m", fields: [], traceId: "t" } } }, { clicar: "Exigir Duas Etapas", papel: "switch" }, { clicar: "Sim, exigir" }] }, // issue 133: janela Motivo da alteração
   { nome: "configuracoes-importar-exportar", rota: "/configuracoes/dados-e-seguranca?aba=importar-exportar", perfil: admin, fullPage: true }, // issue 152: o Administrador alcança uma unidade só
   { nome: "configuracoes-termos", rota: "/configuracoes/organizacao?aba=termos", perfil: ana, termosCanvas: true },
   { nome: "conta", rota: "/conta?aba=seguranca", perfil: ana },

@@ -64,16 +64,26 @@ class PlatformTermsIT extends DocumentsBase {
     void acceptedAtSignup() throws Exception {
         Tenant t = tenant();
         var coordinator = coordinator(t);
-        ok(publish(member("OWNER"), "DPA", null, TEXT, 1), 201);
+        ok(publish(member("OWNER"), "DPA", null, TEXT, 2), 201);
         assertThat(status(coordinator)).isEqualTo(403);
         UUID signup = UUID.randomUUID();
         adminJdbc().update("insert into signup (id, academy_name, holder_document, responsible_name, email, phone, password_hash, city, uf, source, modality_ids, expires_at, organization_id) "
                 + "values (?, 'Academia', ?, 'Pessoa', ?, '11912345678', 'x', 'Cidade', 'SP', 'GOOGLE', '{}', now(), ?)", signup, "11222333000181",
                 signup + "@example.test", t.orgId());
-        adminJdbc().update("insert into signup_acceptance (signup_id, kind, version, accepted_at) values (?, 'DPA', 2, now())", signup);
+        adminJdbc().update("insert into signup_acceptance (signup_id, kind, version, accepted_at) values (?, 'DPA', 3, now())", signup);
         assertThat(status(coordinator)).isEqualTo(200);
         adminJdbc().update("delete from signup_acceptance where signup_id = ?", signup);
         adminJdbc().update("delete from signup where id = ?", signup);
+    }
+
+    @Test
+    @DisplayName("RN-LGP-10, issue 133 CA11: a versão atual do contrato cita o acesso de suporte e não pede novo aceite")
+    void supportAccessClause() throws Exception {
+        var coordinator = coordinator(tenant());
+        String body = ok(send(HttpMethod.GET, PLATFORM + "/DPA", null, member("OWNER")), 200).get("body").asText();
+        assertThat(body).contains("modo suporte", "24 horas", "um motivo por alteração", "auditoria", "## 5. Cópia e exclusão");
+        assertThat(status(coordinator)).isEqualTo(200);
+        assertThat(ok(send(HttpMethod.GET, TERMS, null, coordinator), 200).get("items")).isEmpty();
     }
 
     @Test

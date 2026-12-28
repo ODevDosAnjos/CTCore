@@ -15,7 +15,7 @@ class PlatformDocumentsUseIT extends PortalTermBase {
 
     @AfterEach
     void seededOnly() {
-        adminJdbc().update("delete from platform_document where version > 1");
+        adminJdbc().update("delete from platform_document where version > 1 and requires_acceptance");
     }
 
     private void model(String kind, String body) {

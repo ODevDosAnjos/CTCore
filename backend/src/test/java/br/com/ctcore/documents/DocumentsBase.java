@@ -21,7 +21,7 @@ abstract class DocumentsBase extends SuggestionBase {
     @BeforeEach
     @AfterEach
     void onlySeededVersions() {
-        adminJdbc().update("delete from platform_document where version > 1 or kind not in ('TERMS', 'DPA', 'PRIVACY')");
+        adminJdbc().update("delete from platform_document where (version > 1 and requires_acceptance) or kind not in ('TERMS', 'DPA', 'PRIVACY')");
     }
 
     /** Conta sem vínculo com as duas etapas ativas. */

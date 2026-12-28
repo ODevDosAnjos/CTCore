@@ -76,6 +76,10 @@ public class Permissions {
             if (teacher && flag >= 0 && flags.stream().noneMatch(f -> f[flag])) {
                 access = Access.NONE;
             }
+            // RN-PNL-03 (D4): the support exports nothing, so the buttons do not show; the route refuses anyway.
+            if (who != null && who.support() && (p == Permission.EXPORT_LISTS || p == Permission.EXPORT_FULL)) {
+                access = Access.NONE;
+            }
             result.put(p, access);
         }
         return result;

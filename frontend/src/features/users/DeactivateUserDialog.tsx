@@ -18,7 +18,8 @@ function Body({ user, onClose, onDone }: { user: StaffUser; onClose: () => void;
   const { t } = useTranslation();
   const { state } = useSession();
   const { units } = useUnitScope();
-  const coordinator = state.status === "ready" && state.session.links.find((l) => l.id === state.session.activeLinkId)?.role === "COORDINATOR";
+  // Em modo suporte a equipe nunca se nomeia (RN-PNL-03).
+  const coordinator = state.status === "ready" && !state.session.support && state.session.links.find((l) => l.id === state.session.activeLinkId)?.role === "COORDINATOR";
   const [affected, setAffected] = useState<string[]>([]);
   const [error, setError] = useState<ReactNode>();
   const [busy, setBusy] = useState(false);

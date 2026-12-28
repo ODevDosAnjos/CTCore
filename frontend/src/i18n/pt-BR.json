@@ -8068,6 +8068,27 @@
         "1": "Peça à coordenação para pagar a fatura em aberto.",
         "2": "Tente de novo."
       }
+    },
+    "SUPPORT_ACCESS_REQUIRED": {
+      "message": "O suporte só pode consultar. Nada foi salvo.",
+      "steps": {
+        "1": "Peça ao Coordenador para liberar o acesso do suporte em Configurações, em Dados e segurança.",
+        "2": "Tente de novo depois da liberação."
+      }
+    },
+    "SUPPORT_REASON_REQUIRED": {
+      "message": "Falta o motivo da alteração. Nada foi salvo.",
+      "steps": {
+        "1": "Escreva o motivo, com 3 a 500 caracteres.",
+        "2": "Confirme de novo."
+      }
+    },
+    "SUPPORT_ACTION_FORBIDDEN": {
+      "message": "Essa ação não é feita pelo suporte. Nada foi salvo.",
+      "steps": {
+        "1": "Peça ao Coordenador da academia para fazer a ação.",
+        "2": "Continue o atendimento pelo que o modo suporte permite."
+      }
     }
   },
   "documentText": {
@@ -8337,7 +8358,13 @@
       "unit_photo_add": "Foto da Unidade Adicionada",
       "unit_photo_remove": "Foto da Unidade Removida",
       "unit_short_name_update": "Dados da Unidade Alterados",
-      "unit_update": "Dados da Unidade Alterados"
+      "unit_update": "Dados da Unidade Alterados",
+      "support_entered": "Entrou em modo suporte",
+      "support_left": "Saiu do modo suporte",
+      "support_viewed": "Consultou pelo modo suporte",
+      "support_changed": "Alterou pelo modo suporte",
+      "support_access_granted": "Liberou o acesso do suporte",
+      "support_access_ended": "Encerrou o acesso do suporte"
     },
     "fields": {
       "name": "Nome",
@@ -8570,7 +8597,11 @@
       "lessonsToNewHead": "Aulas com o Novo Professor",
       "forChild": "Para uma Criança",
       "overLimit": "Acima do Limite",
-      "other": "Outro Campo"
+      "other": "Outro Campo",
+      "expiresAt": "Válido até",
+      "endedAt": "Encerrado em",
+      "path": "Endereço",
+      "httpMethod": "Operação"
     },
     "values": {
       "WELCOME": "Boas-vindas",
@@ -8864,6 +8895,59 @@
       "skipped": "Etapas puladas: {{steps}}. Você pode fazê-las depois pelo menu.",
       "pixTitle": "Chave Pix",
       "pixKey": "Chave Pix da Unidade"
+    }
+  },
+  "support": {
+    "banner": {
+      "label": "Modo suporte",
+      "mode": "Modo suporte · {{organization}}",
+      "readOnly": "Só consulta: nada pode ser alterado.",
+      "canWrite": "Alterações liberadas até {{until}}. Cada uma pede um motivo."
+    },
+    "enter": "Entrar em Modo Suporte",
+    "leave": "Sair do Modo Suporte",
+    "readOnlyReason": "Modo suporte sem liberação: só consulta. O Coordenador pode liberar as alterações.",
+    "denied": "A liberação do suporte não está valendo. Nada foi salvo.",
+    "reason": {
+      "title": "Motivo da Alteração",
+      "summary": "A alteração e o motivo ficam na auditoria da academia.",
+      "label": "Motivo",
+      "hint": "De 3 a 500 caracteres.",
+      "confirm": "Sim, Continuar"
+    },
+    "access": {
+      "text": "O suporte da plataforma pode consultar os dados da academia para ajudar. Para alterar algo, precisa da sua liberação, que vale por 24 horas. Tudo fica na auditoria.",
+      "activeUntil": "Alterações do suporte liberadas até {{until}}.",
+      "grant": "Liberar por 24 Horas",
+      "grantTitle": "Liberar o Acesso do Suporte?",
+      "grantSummary": "Por 24 horas o suporte pode alterar dados da academia, informando o motivo de cada alteração.",
+      "grantConfirm": "Sim, Liberar",
+      "granted": "Acesso do suporte liberado.",
+      "end": "Encerrar Agora",
+      "endTitle": "Encerrar o Acesso do Suporte?",
+      "endSummary": "O suporte volta a só consultar.",
+      "endConfirm": "Sim, Encerrar",
+      "ended": "Acesso do suporte encerrado.",
+      "history": "Acessos Anteriores e Atual",
+      "emptyTitle": "Nenhuma Liberação Até Agora",
+      "emptyText": "Quando você liberar o acesso do suporte, ele aparece aqui.",
+      "columns": {
+        "grantedAt": "Liberado em",
+        "grantedBy": "Por",
+        "expiresAt": "Validade",
+        "status": "Situação",
+        "changes": "Alterações"
+      },
+      "until": "Até {{until}}",
+      "endedAt": "Encerrado em {{at}}",
+      "changes_zero": "Nenhuma alteração",
+      "changes_one": "{{count}} alteração",
+      "changes_other": "{{count}} alterações",
+      "status": {
+        "ACTIVE": "Ativa",
+        "ENDED": "Encerrada",
+        "EXPIRED": "Vencida"
+      }
     }
   }
 }

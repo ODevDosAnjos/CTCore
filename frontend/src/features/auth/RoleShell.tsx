@@ -18,7 +18,8 @@ export function RoleShell() {
   if (!link && session?.platform) return <PlatformShell />;
   if (!link) return <Outlet />;
   // RF-PNL-07: versão nova dos Termos ou do contrato pede novo aceite do Coordenador.
-  if (link.role === "COORDINATOR")
+  // Em modo suporte (RN-PNL-02) o aceite é do Coordenador, não da equipe.
+  if (link.role === "COORDINATOR" && !session?.support)
     return (
       <RequirePlatformTerms key={link.id}>
         <ManagementShell />

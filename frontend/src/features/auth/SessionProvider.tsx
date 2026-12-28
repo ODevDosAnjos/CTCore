@@ -10,6 +10,8 @@ export interface SessionView {
   twoFactor: { enabled: boolean; required: boolean; enabledAt?: string | null; backupCodesRemaining?: number };
   /** Só a equipe da plataforma (RF-PNL-01): a sessão dela não tem vínculo. */
   platform?: { role: "OWNER" | "SUPPORT" } | null;
+  /** Só em modo suporte (RN-PNL-02): `links` traz então um vínculo que representa a organização. */
+  support?: { organizationId: string; organizationName: string; canWrite: boolean; until?: string | null } | null;
 }
 
 type State = { status: "loading" | "anon" | "error"; out?: boolean; replaced?: boolean; transferred?: boolean } | { status: "ready"; session: SessionView; /** Venceu com a tela aberta: o login está por cima dela (issue 1192). */ expired?: true };

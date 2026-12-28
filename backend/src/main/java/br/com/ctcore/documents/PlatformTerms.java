@@ -47,18 +47,25 @@ public class PlatformTerms {
 
     /** O que esta conta ainda precisa aceitar; vazio para quem não é Coordenador. */
     public List<Pending> pending(AccountPrincipal who) {
-        if (who == null || who.role() != Role.COORDINATOR || who.organizationId() == null) return List.of();
-        List<PlatformDocuments.Document> newer = ACCEPTED_KINDS.stream().map(documents::current).filter(d -> d.version() > 1).toList();
+        // RN-PNL-02: the support is not the Coordinator and accepts nothing (D8).
+        if (who == null || who.support() || who.role() != Role.COORDINATOR || who.organizationId() == null) return List.of();
+        List<PlatformDocuments.Document> newer = ACCEPTED_KINDS.stream().map(documents::current).filter(d -> required(d.kind()) > 1).toList();
         if (newer.isEmpty()) return List.of();
         return transactions.provision(who.organizationId(), () -> newer.stream().filter(d -> !accepted(who, d))
                 .map(d -> new Pending(d.kind(), d.version(), d.body())).toList());
     }
 
-    /** Aceite desta conta, ou o do cadastro da organização (RF-CAD-03). */
+    /** A última versão que pede aceite; uma versão de migração pode entrar sem pedir (issue 133, D7). A versão 1 nunca pede. */
+    private int required(PlatformDocuments.Kind kind) {
+        return jdbc.sql("select coalesce(max(version), 1) from platform_document where kind = :k and requires_acceptance").param("k", kind.name())
+                .query(Integer.class).single();
+    }
+
+    /** Aceite desta conta, ou o do cadastro da organização (RF-CAD-03), da versão que pede aceite ou de uma posterior. */
     private boolean accepted(AccountPrincipal who, PlatformDocuments.Document d) {
-        return jdbc.sql("select exists (select 1 from platform_document_acceptance where organization_id = :org and account_id = :a and kind = :k and version = :v) "
-                + "or exists (select 1 from signup_acceptance sa join signup s on s.id = sa.signup_id where s.organization_id = :org and sa.kind = :k and sa.version = :v)")
-                .param("org", who.organizationId()).param("a", who.accountId()).param("k", d.kind().name()).param("v", d.version())
+        return jdbc.sql("select exists (select 1 from platform_document_acceptance where organization_id = :org and account_id = :a and kind = :k and version >= :v) "
+                + "or exists (select 1 from signup_acceptance sa join signup s on s.id = sa.signup_id where s.organization_id = :org and sa.kind = :k and sa.version >= :v)")
+                .param("org", who.organizationId()).param("a", who.accountId()).param("k", d.kind().name()).param("v", required(d.kind()))
                 .query(Boolean.class).single();
     }
 

@@ -31,7 +31,8 @@ function useAdoptSession() {
       }
       if (now() !== before) return; // no meio do caminho a pessoa saiu ou outra aba já trouxe a sessão
       const moved = !sameAccount || (!!was.activeLinkId && was.activeLinkId !== next.activeLinkId);
-      if (!moved && !before.expired) return;
+      // RN-PNL-03: a liberação do suporte dada, encerrada ou vencida aparece na volta à aba.
+      if (!moved && !before.expired && JSON.stringify(was.support) === JSON.stringify(next.support)) return;
       if (moved) {
         // O roteador troca de tela numa transição, depois da sessão: sem isto o formulário antigo ainda aceitaria um Salvar no vínculo novo.
         setDiscarded((n) => n + 1);

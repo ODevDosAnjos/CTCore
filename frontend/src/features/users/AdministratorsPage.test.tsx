@@ -256,6 +256,20 @@ describe("AdministratorsPage", () => {
     await waitFor(() => expect(screen.queryByText("Bruno")).toBeNull());
   });
 
+  it("issue 133 CA9: em modo suporte não há Nomear a Mim Mesmo", async () => {
+    const u = userEvent.setup();
+    lastAdmin = true;
+    setup();
+    const support = { organizationId: "o", organizationName: "Alfa", canWrite: true, until: "2099-01-01T00:00:00Z" };
+    server.use(http.get("/api/v1/auth/session", () => HttpResponse.json({ ...session("COORDINATOR"), support })));
+    await ready();
+    await rowAction(u, card("Bruno"), /^Ações de/, /Desativar/);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Desativar" }));
+    expect(await within(dialog).findByText("Estas unidades ficariam sem Administrador ativo:")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Nomear a Mim Mesmo" })).not.toBeInTheDocument();
+  });
+
   it("CA5: a 360 px a lista vira cartões, sem tabela, com as ações em texto e Convidar no topo", async () => {
     const u = userEvent.setup();
     setDeviceNarrow(true);

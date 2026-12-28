@@ -38,7 +38,7 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
   it("CA10: o Coordenador vê Auditoria (padrão) e Duas etapas", async () => {
     open();
     expect((await screen.findAllByText("Dados Pessoais Alterados · Aluno Fictício")).length).toBeGreaterThan(0);
-    expect(tabNames()).toEqual(["Auditoria", "Importar e Exportar", "Duas Etapas"]);
+    expect(tabNames()).toEqual(["Auditoria", "Importar e Exportar", "Acesso do Suporte", "Duas Etapas"]);
     // R1 das regras de tela: data e hora em colunas separadas.
     const headers = within(panel()).getAllByRole("columnheader").map((x) => x.textContent);
     expect(headers.slice(0, 2)).toEqual(["Data", "Hora"]);

@@ -71,7 +71,7 @@ class SignupFirstInvoiceIT extends SignupBase {
         assertThat(count("signup_charge") + count("signup_acceptance") + count("organization")).isZero();
         assertThat(pay(id, "k2", payBody()).getResponse().getStatus()).isEqualTo(200);
         assertThat(count("signup_acceptance")).isEqualTo(3);
-        assertThat(admin.queryForObject("select count(*) from signup_acceptance where version = 1 and ip is not null and accepted_at = now() - interval '0'", Long.class))
+        assertThat(admin.queryForObject("select count(*) from signup_acceptance where (version = 1 or kind = 'DPA' and version = 2) and ip is not null and accepted_at = now() - interval '0'", Long.class))
                 .isLessThanOrEqualTo(3);
     }
 
@@ -86,7 +86,7 @@ class SignupFirstInvoiceIT extends SignupBase {
             assertThat(read(r).path("code").asText()).isEqualTo("TERMS_VERSION_CONFLICT");
             assertThat(count("signup_charge") + count("signup_acceptance") + count("organization")).isZero();
         } finally {
-            admin.update("delete from platform_document where version > 1"); // a versão 1 semeada fica
+            admin.update("delete from platform_document where version > 1 and requires_acceptance"); // as versões das migrações ficam
         }
     }
 

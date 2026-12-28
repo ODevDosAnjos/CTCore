@@ -104,8 +104,10 @@ import { routeById, routes, type AppRoute } from "@/routes";
 // RF-CAD-04 (D3): com o assistente em aberto o Coordenador vai a ele; falha na consulta mostra o Início.
 function CoordinatorHome() {
   const onboarding = useApiQuery<OnboardingView>(ONBOARDING_PATH);
+  const { state } = useSession();
   if (onboarding.status === "loading") return <LoadingState />;
-  if (onboarding.data?.open) return <Navigate to={ASSISTANT_PATH} replace />;
+  // Em modo suporte (RN-PNL-02) o assistente é do Coordenador: o suporte cai no Início.
+  if (onboarding.data?.open && !(state.status === "ready" && state.session.support)) return <Navigate to={ASSISTANT_PATH} replace />;
   return <CoordinatorHomePage />;
 }
 

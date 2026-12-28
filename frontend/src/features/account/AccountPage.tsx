@@ -52,7 +52,9 @@ export function AccountPage() {
   const narrow = useBelowMd();
   const [params] = useSearchParams();
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
-  const platform = !!session?.platform && !role;
+  // Em modo suporte a conta é a da equipe, não a da academia: só a Segurança (RN-PNL-03).
+  const support = !!session?.support;
+  const platform = support || (!!session?.platform && !role);
   const ids: readonly (typeof MY_DATA)[number][] = useMemo(() => (platform ? PLATFORM : role === "STUDENT" || role === "GUARDIAN" ? MY_DATA : TABS), [platform, role]);
   const [tab, setTab] = useTabParam(ids);
   const chosen = (ids as readonly string[]).includes(params.get("aba") ?? "");
@@ -123,7 +125,7 @@ export function AccountPage() {
 
   return (
     <div className="space-y-4">
-      {narrow && chosen && (
+      {narrow && chosen && !support && (
         <Link to="/conta" className="inline-flex min-h-11 items-center gap-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <ArrowLeft aria-hidden className="size-4" />
           {t("account.back")}
@@ -131,7 +133,7 @@ export function AccountPage() {
       )}
       <PageHeader title={t("account.title")} />
       {/* Abaixo de 768 px sem `aba` válida a tela é a lista de atalhos (canvas GMConta). */}
-      {narrow && !chosen ? <AccountMenuList sessionCount={sessions.status === "ready" ? sessions.items.length : null} /> : tabs}
+      {narrow && !chosen && !support ? <AccountMenuList sessionCount={sessions.status === "ready" ? sessions.items.length : null} /> : tabs}
     </div>
   );
 }

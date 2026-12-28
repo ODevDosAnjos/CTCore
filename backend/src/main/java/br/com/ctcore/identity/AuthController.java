@@ -115,7 +115,7 @@ class AuthController {
 
     @GetMapping("/session")
     SessionService.SessionView session(@AuthenticationPrincipal AccountPrincipal principal) {
-        return sessions.view(require(principal).accountId(), principal.activeLinkId());
+        return sessions.view(require(principal));
     }
 
     @PutMapping("/session/link")

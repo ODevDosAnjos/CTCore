@@ -34,6 +34,7 @@ public class AuditService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(AuditEntry e) {
         Objects.requireNonNull(e);
+        e = SupportWrite.apply(e);
         var org = OrganizationContext.organizationId();
         if (org == null && !e.actor().platform()) {
             throw new AccessDeniedException("Audit requires an organization scope");
