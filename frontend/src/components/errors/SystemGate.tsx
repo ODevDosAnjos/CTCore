@@ -1,10 +1,23 @@
 import { Component, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useSession } from "@/features/auth/SessionProvider";
+import { SupportTicketDialog, useTicketSender } from "@/features/support/SupportTicketDialog";
 import { getConnection, reportClientError, setConnection, subscribeConnection } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { findRoute, routeById } from "@/routes";
 import { SystemScreen } from "./SystemScreen";
+
+/** RNF-61 e RF-AJU-05: a tela quebrada da equipe abre o chamado com o código; a janela fica fora da fronteira de erro. */
+function CrashScreen({ traceId, onRetry, onHome }: { traceId?: string; onRetry: () => void; onHome: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const canAsk = !!useTicketSender();
+  return (
+    <>
+      <SystemScreen problem="crash" traceId={traceId} onRetry={onRetry} onHome={onHome} onSupport={canAsk ? () => setAsking(true) : undefined} />
+      {asking && <SupportTicketDialog traceId={traceId} onClose={() => setAsking(false)} />}
+    </>
+  );
+}
 
 /** Fronteira de erro (só existe como classe). Volta a tentar desenhar quando `resetKey` muda. */
 class Boundary extends Component<{ resetKey: string; onCatch: (error: unknown) => void; fallback: (reset: () => void) => ReactNode; children: ReactNode }, { failed: boolean; key: string }> {
@@ -63,7 +76,7 @@ export function SystemGate({ children }: { children: ReactNode }) {
             };
             // Ir a outro endereço já zera a fronteira (resetKey); zerar antes redesenharia a tela que quebrou.
             const goHome = () => (pathname === routeById("home").path ? retry() : (queryClient.removeQueries(), home()));
-            return <SystemScreen problem="crash" traceId={traceId} onRetry={retry} onHome={goHome} />;
+            return <CrashScreen traceId={traceId} onRetry={retry} onHome={goHome} />;
           }}
         >
           {children}

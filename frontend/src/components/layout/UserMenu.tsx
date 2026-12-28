@@ -1,9 +1,10 @@
-import { ArrowLeftRight, ChevronDown, LogOut, Moon, Sparkles, Sun, UserRound } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, LifeBuoy, LogOut, Moon, Sparkles, Sun, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Avatar } from "@/components/ui/avatar";
 import { ChooseLinkDialog } from "@/features/auth/ChooseLinkTrigger";
+import { SupportTicketDialog, useTicketSender } from "@/features/support/SupportTicketDialog";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/theme/ThemeProvider";
 import { usePopover } from "./usePopover";
@@ -17,6 +18,8 @@ export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, sw
   const { theme, toggle } = useTheme();
   const { open, setOpen, root, button } = usePopover();
   const [choosing, setChoosing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const canAsk = !!useTicketSender(); // RF-AJU-05: só a equipe da organização
   const dark = theme === "dark";
   const ThemeIcon = dark ? Sun : Moon;
   return (
@@ -69,6 +72,20 @@ export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, sw
               {t("chooseLink.trigger")}
             </button>
           )}
+          {canAsk && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setAsking(true);
+              }}
+              className={item}
+            >
+              <LifeBuoy aria-hidden="true" className="size-4" />
+              {t("supportTicket.title")}
+            </button>
+          )}
           <button type="button" role="menuitem" onClick={toggle} className={item}>
             <ThemeIcon aria-hidden="true" className="size-4" />
             {t(dark ? "theme.toLight" : "theme.toDark")}
@@ -89,6 +106,7 @@ export function UserMenu({ name, roleLabel, onLogout, photoUrl, onPhotoError, sw
           )}
         </div>
       )}
+      {asking && <SupportTicketDialog returnFocusRef={button} onClose={() => setAsking(false)} />}
       {choosing && (
         <ChooseLinkDialog
           onClose={() => {

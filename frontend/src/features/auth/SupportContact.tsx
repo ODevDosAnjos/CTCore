@@ -1,5 +1,8 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { SupportTicketDialog, useTicketSender } from "@/features/support/SupportTicketDialog";
+import { useOptionalSession } from "./SessionProvider";
 
 export interface Contact {
   email?: string;
@@ -32,10 +35,23 @@ export function SupportContact({ contact, title, onDark = false }: { contact: Co
   );
 }
 
-/** Botão "Falar com o suporte" dos estados de erro: abre o e-mail do suporte da plataforma. */
+/** Botão "Falar com o suporte" dos estados de erro: a equipe abre o chamado; sem sessão de equipe, o e-mail do suporte; em modo suporte, nada. */
 export function SupportLink() {
   const { t } = useTranslation();
+  const [asking, setAsking] = useState(false);
+  const canAsk = !!useTicketSender();
+  const state = useOptionalSession()?.state;
+  if (state?.status === "ready" && state.session.support) return null;
   const email = platformContact().email;
+  if (canAsk)
+    return (
+      <>
+        <Button variant="secondary" onClick={() => setAsking(true)}>
+          {t("states.support")}
+        </Button>
+        {asking && <SupportTicketDialog onClose={() => setAsking(false)} />}
+      </>
+    );
   return (
     <Button asChild variant="secondary">
       <a href={`mailto:${email}`}>{t("states.support")}</a>

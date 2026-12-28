@@ -483,6 +483,7 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         <TraceCode traceId="a1b2c3d4" />
         <HowToFix steps={["Aguarde alguns minutos.", "Tente de novo."]} />
         <SystemScreen preview problem="down" onRetry={noop} onHome={noop} />
+        <SystemScreen preview problem="crash" onRetry={noop} onHome={noop} onSupport={noop} />
         </div>
       </Section>
       <Section heading="h2" title={`Movimento (${theme})`}>

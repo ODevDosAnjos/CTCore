@@ -42,7 +42,9 @@ public class SubscriptionGuardFilter extends OncePerRequestFilter {
     }
 
     static boolean exempt(String path) {
-        return path.equals("/api/v1/subscription") || path.startsWith("/api/v1/subscription/") || path.equals("/api/v1/organization/platform-terms") || path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/public/") || path.equals("/api/v1/webhooks/payments") || path.startsWith("/api/v1/simulator/");
+        return path.equals("/api/v1/subscription") || path.startsWith("/api/v1/subscription/") || path.equals("/api/v1/organization/platform-terms") || path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/public/") || path.equals("/api/v1/webhooks/payments") || path.startsWith("/api/v1/simulator/")
+                // RF-AJU-05 (issue 134, D6): who is blocked is who needs the support the most.
+                || path.equals("/api/v1/support-tickets");
     }
 
     @Override

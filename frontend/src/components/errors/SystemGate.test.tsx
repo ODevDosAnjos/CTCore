@@ -71,6 +71,37 @@ describe("tela que quebra", () => {
     expect(screen.getByRole("button", { name: "abrir" })).toBeInTheDocument();
   });
 
+  it("issue 134, CA9: a equipe vê Avisar o Suporte, que abre a janela e envia o código e o caminho; o Aluno não vê", async () => {
+    const user = userEvent.setup();
+    let body: unknown;
+    const team = (role: string) => ({ ...session, links: [{ id: "l", organizationId: "o", organizationName: "Academia Alfa", role }], activeLinkId: "l" });
+    let answered = false;
+    server.use(
+      http.get("/api/v1/auth/session", () => ((answered = true), HttpResponse.json(team("TEACHER")))),
+      http.post("/api/v1/client-errors", () => new HttpResponse(null, { status: 204, headers: { "X-Trace-Id": "abcd1234-0000-4000-8000-000000000000" } })),
+      http.post("/api/v1/support-tickets", async ({ request }) => ((body = await request.json()), HttpResponse.json({ id: "1", createdAt: "2026-12-28T00:00:00Z" }, { status: 201 }))),
+    );
+    const view = show(<AfterSession><Breaks /></AfterSession>);
+    await vi.waitFor(() => expect(answered).toBe(true));
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    await user.click(screen.getByRole("button", { name: "abrir" }));
+    expect(await screen.findByText("abcd1234")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Avisar o Suporte" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("o código do erro abcd1234");
+    await user.click(screen.getByRole("button", { name: "Abrir Chamado" }));
+    expect(await screen.findByText("Chamado Aberto")).toBeInTheDocument();
+    expect(body).toEqual({ screen: "/alunos", errorCode: "abcd1234-0000-4000-8000-000000000000" });
+    view.unmount();
+
+    answered = false;
+    server.use(http.get("/api/v1/auth/session", () => ((answered = true), HttpResponse.json(team("STUDENT")))));
+    show(<AfterSession><Breaks /></AfterSession>);
+    await vi.waitFor(() => expect(answered).toBe(true));
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    await user.click(screen.getByRole("button", { name: "abrir" }));
+    expect(screen.queryByRole("button", { name: "Avisar o Suporte" })).not.toBeInTheDocument();
+  });
+
   it("sem sessão: sem código; Ir ao Início leva ao Início", async () => {
     function OnlyOnStudents() {
       return useLocation().pathname === "/alunos" ? <Breaks /> : <Path />;

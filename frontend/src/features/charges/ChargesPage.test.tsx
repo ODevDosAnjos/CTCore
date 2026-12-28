@@ -169,7 +169,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     await user.keyboard("{Escape}");
     expect(await screen.findByText(/^Não foi possível carregar as cobranças$/i)).toBeInTheDocument();
     expect(screen.getByText(/^A conexão caiu\. Nada foi salvo\. Tente de novo\.$/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Falar com o suporte$/i }).getAttribute("href")).toMatch(/^mailto:/);
+    expect(screen.getByRole("button", { name: /^Falar com o suporte$/i })).toBeInTheDocument(); // issue 134: a equipe abre o chamado
     expect(screen.getByRole("heading", { name: /^Cobranças$/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Filtros/ })).toBeInTheDocument();
     fail = false;

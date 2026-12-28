@@ -1,8 +1,9 @@
 import { useId, useState, type ReactNode } from "react";
-import { ArrowLeftRight, ChevronRight, ChevronsLeft, ChevronsRight, LogOut, Moon, UserRound } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, ChevronsLeft, ChevronsRight, LifeBuoy, LogOut, Moon, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ChooseLinkDialog } from "@/features/auth/ChooseLinkTrigger";
+import { SupportTicketDialog, useTicketSender } from "@/features/support/SupportTicketDialog";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/theme/ThemeProvider";
 import type { NavGroup } from "./AppLayout";
@@ -58,6 +59,8 @@ export function Sidebar({ groups, activeId, org, orgImage, unitIsBrand, roleLabe
   }
   const flip = (id: string) => setOpen((o) => (o === id ? null : id));
   const [choosing, setChoosing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const canAsk = !!useTicketSender(); // RF-AJU-05: no celular a conta fica no menu em tela cheia
   // Recolhido: painel flutuante de um grupo por vez (D2).
   const [flyout, setFlyout] = useState<{ id: string; button: HTMLElement } | null>(null);
 
@@ -150,6 +153,12 @@ export function Sidebar({ groups, activeId, org, orgImage, unitIsBrand, roleLabe
             <span className="min-w-0 flex-1 truncate">{t("layout.myAccount")}</span>
           </Link>
         )}
+        {menu && canAsk && (
+          <button type="button" onClick={() => setAsking(true)} className={cn(row, live)}>
+            <LifeBuoy aria-hidden="true" className="size-5 shrink-0" />
+            <span className="min-w-0 flex-1 truncate text-left">{t("supportTicket.title")}</span>
+          </button>
+        )}
         {menu && switchLink && (
           <button type="button" onClick={() => setChoosing(true)} className={cn(row, live)}>
             <ArrowLeftRight aria-hidden="true" className="size-5 shrink-0" />
@@ -175,6 +184,7 @@ export function Sidebar({ groups, activeId, org, orgImage, unitIsBrand, roleLabe
           </button>
         )}
       </div>
+      {asking && <SupportTicketDialog onClose={() => setAsking(false)} />}
       {choosing && <ChooseLinkDialog onClose={() => setChoosing(false)} onChosen={onMenuClose} />}
     </div>
   );

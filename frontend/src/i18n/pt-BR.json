@@ -7539,7 +7539,19 @@
     "close": "Fechar",
     "notFound": "Pagamento não encontrado"
   },
+  "supportTicket": {
+    "title": "Falar com o Suporte",
+    "deadline": "Respondemos por e-mail em até 1 dia útil, de segunda a sexta, das 9h às 18h. Se o sistema estiver fora do ar, atendemos a qualquer hora.",
+    "sends": "Vai junto: {{organization}}, {{name}} e esta tela.",
+    "sendsWithCode": "Vai junto: {{organization}}, {{name}}, esta tela e o código do erro {{code}}.",
+    "message": "O que aconteceu? (opcional)",
+    "messageHint": "Escreva só o que quiser.",
+    "submit": "Abrir Chamado",
+    "sent": "Chamado Aberto",
+    "sentText": "A resposta chega no seu e-mail."
+  },
   "systemError": {
+    "report": "Avisar o Suporte",
     "crashTitle": "Esta Tela Parou de Funcionar",
     "crashText": "Algo deu errado ao mostrar esta tela. Tente de novo ou vá ao Início.",
     "downTitle": "Não Conseguimos Falar com o Servidor",
@@ -7626,6 +7638,13 @@
       "steps": {
         "1": "Confira se há unidade que já não é usada.",
         "2": "Fale com o suporte se a academia precisa de mais unidades."
+      }
+    },
+    "SUPPORT_TICKET_LIMIT_REACHED": {
+      "message": "Você já abriu 10 chamados hoje, o máximo por dia. Nada foi salvo.",
+      "steps": {
+        "1": "Se for urgente, escreva para o e-mail do suporte.",
+        "2": "Ou abra o chamado amanhã."
       }
     },
     "SUGGESTION_LIMIT_REACHED": {
@@ -8337,6 +8356,7 @@
       "subscription_suspended": "Assinatura Suspensa",
       "suggestion_created": "Sugestão Enviada",
       "suggestion_status_changed": "Situação da Sugestão Alterada",
+      "support_ticket_created": "Chamado Aberto ao Suporte",
       "teacher_access_granted": "Acesso do Professor Liberado",
       "teacher_access_removed": "Acesso do Professor Removido",
       "teacher_created": "Professor Cadastrado",
@@ -8367,6 +8387,8 @@
       "support_access_ended": "Encerrou o acesso do suporte"
     },
     "fields": {
+      "screen": "Tela",
+      "errorCode": "Código do Erro",
       "name": "Nome",
       "studentName": "Aluno",
       "title": "Título",

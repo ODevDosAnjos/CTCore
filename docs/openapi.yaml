@@ -6635,6 +6635,26 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /support-tickets:
+    post:
+      summary: Abre um chamado para o suporte da plataforma (RF-AJU-05). Coordenador, Administrador e Professor.
+      description: |
+        Organização, conta e perfil vêm da sessão. `screen` é só o caminho da tela, sem a consulta; o texto é opcional (até 2.000 caracteres). Aluno e Responsável: 403; suporte em
+        modo suporte: 403 `SUPPORT_ACTION_FORBIDDEN`. Limite de 10 por conta e organização por dia de Brasília: o 11º responde 409 `SUPPORT_TICKET_LIMIT_REACHED`, sem gravar nem
+        enviar. Funciona com a assinatura em Somente leitura ou Suspensa. Depois de gravar, o suporte recebe um e-mail; falha do envio não desfaz o chamado. Grava
+        `support_ticket.created` na auditoria, sem o texto.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicketInput' } } }
+      responses:
+        '201':
+          description: Chamado aberto.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SupportTicket' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /platform/suggestions:
     get:
       summary: Lista as sugestões de todas as organizações (RF-PNL-13). Dono e Suporte.
@@ -7780,6 +7800,7 @@ components:
             - PRECONDITION_REQUIRED
             - UNIT_LIMIT_REACHED
             - SUGGESTION_LIMIT_REACHED
+            - SUPPORT_TICKET_LIMIT_REACHED
             - UNIT_HAS_BLOCKERS
             - ANONYMIZATION_BLOCKED
             - STUDENT_ANONYMIZED
@@ -12467,6 +12488,19 @@ components:
       type: string
       enum: [RECEIVED, IN_REVIEW, PLANNED, DONE, WONT_DO]
       description: Recebida, Em análise, Planejada, Feita, Não vai entrar. Muda só por script do dono até o Painel da plataforma (issue 800).
+    SupportTicketInput:
+      type: object
+      required: [screen]
+      properties:
+        screen: { type: string, pattern: '^/[A-Za-z0-9/_-]{0,199}$', description: "Caminho da tela, sem a consulta." }
+        errorCode: { type: string, nullable: true, pattern: '^[A-Za-z0-9-]{1,64}$', description: "Código de rastreio do erro, quando houver." }
+        message: { type: string, nullable: true, maxLength: 2000, description: "Texto opcional." }
+    SupportTicket:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
     SuggestionInput:
       type: object
       required: [area, text]

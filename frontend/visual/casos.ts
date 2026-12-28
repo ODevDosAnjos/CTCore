@@ -125,6 +125,8 @@ export const casos: Caso[] = [
   // #454: no celular o menu em tela cheia e a folha de unidade; a 1440 px o mesmo passo abre o menu da conta e a lista de unidade (o canvas é de 360 px, sem comparação automática)
   // #786: o menu do avatar aberto (Minha conta, Trocar academia ou área, Tema e Sair); no celular da gestão ele fica dentro do menu em tela cheia
   { nome: "moldura-menu-avatar", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu da conta", seExistir: true }] },
+  // issue 134 (RF-AJU-05): a janela do chamado, aberta pelo menu da conta (no celular, pelo menu em tela cheia)
+  { nome: "falar-com-suporte", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu$", seExistir: true }, { clicar: "Menu da conta", seExistir: true }, { clicar: "Falar com o Suporte", papel: "menuitem", seExistir: true }, { clicar: "Falar com o Suporte", seExistir: true }] },
   { nome: "moldura-celular-menu", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu" }] },
   // #891: no celular a unidade fica no alto do menu em tela cheia; abre a folha dentro dele
   { nome: "moldura-celular-unidade", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu" }, { clicar: "Unidade ativa" }] },
