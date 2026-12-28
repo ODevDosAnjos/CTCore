@@ -27,7 +27,7 @@ class AccountProfileController {
     }
 
     private SessionService.SessionView view(AccountPrincipal who) {
-        return sessions.view(who.accountId(), who.activeLinkId());
+        return sessions.view(who);
     }
 
     @PutMapping

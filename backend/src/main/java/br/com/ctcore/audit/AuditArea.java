@@ -12,7 +12,7 @@ public enum AuditArea {
     COMMUNICATION("announcement", "portal_announcement", "notification", "platform_notice", "release_note", "suggestion"),
     SETTINGS("organization", "unit", "modality", "age_range", "teacher", "terms", "audit", "import_file", "onboarding", "import_batch",
             "report"),
-    ACCESS("account", "link", "invite", "platform_staff");
+    ACCESS("account", "link", "invite", "platform_staff", "support");
 
     /** Ações de professor que mexem em acesso: saem de Configurações para Acesso. */
     public static final List<String> ACCESS_EXCEPTIONS = List.of("teacher.access_granted", "teacher.access_removed", "teacher.invite_resent",

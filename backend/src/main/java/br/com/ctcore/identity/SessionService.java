@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import br.com.ctcore.audit.AuditActor;
+import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.storage.FileStorage;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Lazy;
@@ -43,12 +44,15 @@ public class SessionService {
             List<String> unitNames, OffsetDateTime lastAccessAt, LocalDate startsOn, List<String> studentNames) {}
     public record TwoFactorView(boolean enabled, boolean required, OffsetDateTime enabledAt, int backupCodesRemaining) {}
     public record PlatformView(String role) {}
-    public record SessionView(AccountView account, List<LinkView> links, UUID activeLinkId, TwoFactorView twoFactor, PlatformView platform) {}
+    /** RN-PNL-02: the organization the team is looking at; {@code until} is set while the Coordinator's grant lets it write. */
+    public record SupportView(UUID organizationId, String organizationName, boolean canWrite, OffsetDateTime until) {}
+    public record SessionView(AccountView account, List<LinkView> links, UUID activeLinkId, TwoFactorView twoFactor, PlatformView platform,
+            SupportView support) {}
 
     record Link(UUID id, UUID organizationId, Role role) {}
 
     private record Row(UUID id, UUID accountId, UUID activeLinkId, OffsetDateTime lastUsedAt, OffsetDateTime expiresAt, String status,
-            String endedReason) {}
+            String endedReason, UUID supportOrganizationId) {}
 
     /** Request attribute set when the cookie belongs to a session ended by another device (401 SESSION_REPLACED). */
     public static final String REPLACED_ATTRIBUTE = SessionService.class.getName() + ".replaced";
@@ -63,10 +67,13 @@ public class SessionService {
     private final FileStorage storage;
     private final LoginAttempts attempts;
     private final PlatformStaff staff;
+    private final OrganizationTransactions organizations;
 
     public SessionService(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, Clock clock, NewAccessNotifier newAccess,
             IpLocator locator, AccountAudit audit,
-            TwoFactorService twoFactor, FileStorage storage, LoginAttempts attempts, PlatformStaff staff) {
+            TwoFactorService twoFactor, FileStorage storage, LoginAttempts attempts, PlatformStaff staff,
+            @Lazy OrganizationTransactions organizations) {
+        this.organizations = organizations;
         this.staff = staff;
         this.attempts = attempts;
         this.storage = storage;
@@ -183,11 +190,12 @@ public class SessionService {
 
     /** Same, flagging {@code request} when the session was ended by another device, so the 401 can say so. */
     public Optional<AccountPrincipal> authenticate(String token, HttpServletRequest request) {
-        Row s = jdbc.sql("select s.id, s.account_id, s.active_link_id, s.last_used_at, s.expires_at, a.status, s.ended_reason "
+        Row s = jdbc.sql("select s.id, s.account_id, s.active_link_id, s.last_used_at, s.expires_at, a.status, s.ended_reason, s.support_organization_id "
                 + "from account_session s join account a on a.id = s.account_id where s.token_hash = :h")
                 .param("h", Codes.hash(token))
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
-                        rs.getObject(4, OffsetDateTime.class), rs.getObject(5, OffsetDateTime.class), rs.getString(6), rs.getString(7)))
+                        rs.getObject(4, OffsetDateTime.class), rs.getObject(5, OffsetDateTime.class), rs.getString(6), rs.getString(7),
+                        rs.getObject(8, UUID.class)))
                 .optional().orElse(null);
         if (s == null) {
             return Optional.empty();
@@ -203,7 +211,7 @@ public class SessionService {
             jdbc.sql("delete from account_session where id = :id").param("id", s.id()).update();
             return Optional.empty();
         }
-        return Optional.of(accountTx.forAccount(s.accountId(), () -> {
+        AccountPrincipal principal = accountTx.forAccount(s.accountId(), () -> {
             List<Link> links = activeLinks(s.accountId());
             if (!s.lastUsedAt().plus(WRITE_EVERY).isAfter(now) && !polled(request)) {
                 jdbc.sql("update account_session set last_used_at = :now, expires_at = :exp where id = :id")
@@ -217,7 +225,39 @@ public class SessionService {
             Set<UUID> units = active == null ? Set.of() : unitsOf(active.id());
             return new AccountPrincipal(s.accountId(), s.id(), active == null ? null : active.id(),
                     active == null ? null : active.organizationId(), active == null ? null : active.role(), units);
-        }));
+        });
+        return Optional.of(principal.organizationId() == null && s.supportOrganizationId() != null && staff.role(s.accountId()).isPresent()
+                ? supportPrincipal(s.accountId(), s.id(), s.supportOrganizationId()) : principal);
+    }
+
+    /** RN-PNL-02 (D1): the reach of the Coordinator, every unit, only of the organization the team entered. No link is created. */
+    private AccountPrincipal supportPrincipal(UUID accountId, UUID sessionId, UUID organizationId) {
+        Set<UUID> units = organizations.provision(organizationId, () -> new HashSet<>(jdbc.sql("select id from unit where organization_id = :o")
+                .param("o", organizationId).query(UUID.class).list()));
+        return new AccountPrincipal(accountId, sessionId, null, organizationId, Role.COORDINATOR, units, true);
+    }
+
+    /** The view of the current session: in support mode it carries one link that stands for the organization, so the front builds the management area. */
+    public SessionView view(AccountPrincipal who) {
+        SessionView view = view(who.accountId(), who.activeLinkId());
+        if (!who.support()) {
+            return view;
+        }
+        UUID org = who.organizationId();
+        return organizations.provision(org, () -> {
+            String name = organizationName(org);
+            Set<UUID> units = new HashSet<>();
+            List<String> unitNames = jdbc.sql("select id, name from unit where organization_id = :o order by name").param("o", org)
+                    .query((rs, n) -> {
+                        units.add(rs.getObject(1, UUID.class));
+                        return rs.getString(2);
+                    }).list();
+            OffsetDateTime until = jdbc.sql("select expires_at from support_grant where organization_id = :o and ended_at is null and expires_at > :now")
+                    .param("o", org).param("now", now()).query(OffsetDateTime.class).optional().orElse(null);
+            // The organization id stands for the link that does not exist.
+            LinkView link = new LinkView(org, org, name, Role.COORDINATOR.name(), units, unitNames, null, null, List.of());
+            return new SessionView(view.account(), List.of(link), org, view.twoFactor(), view.platform(), new SupportView(org, name, until != null, until));
+        });
     }
 
     /**
@@ -282,7 +322,7 @@ public class SessionService {
             return new SessionView(account, links, activeLinkId,
                     new TwoFactorView(enabledAt != null, twoFactor.requiredFor(accountId), enabledAt,
                             enabledAt == null ? 0 : twoFactor.backupCodesRemaining(accountId)),
-                    staff.role(accountId).map(PlatformView::new).orElse(null));
+                    staff.role(accountId).map(PlatformView::new).orElse(null), null);
         });
     }
 

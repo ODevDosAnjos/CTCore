@@ -28,19 +28,20 @@ class PlatformDocumentsIT extends DocumentsBase {
             assertThat(send(HttpMethod.GET, PLATFORM + "/TERMS", null, who).getStatus()).isEqualTo(status);
             assertThat(publish(who, "TERMS", null, TEXT, 1).getStatus()).isEqualTo(status);
         }
-        assertThat(count("select count(*) from platform_document where version > 1")).isZero();
+        assertThat(count("select count(*) from platform_document where published_by_account_id is not null")).isZero();
     }
 
     @Test
-    @DisplayName("RF-PNL-07 CA2: banco novo tem os onze modelos na versão 1, com data só nos três primeiros")
+    @DisplayName("RF-PNL-07 CA2: banco novo tem os onze modelos na versão 1 (o contrato na 2, da issue 133), com data só nos três primeiros")
     void list() throws Exception {
         JsonNode items = ok(send(HttpMethod.GET, PLATFORM, null, member("OWNER")), 200).get("items");
         assertThat(items).hasSize(11);
         for (JsonNode item : items) {
-            assertThat(item.get("version").asInt()).isEqualTo(1);
+            boolean dpa = item.get("kind").asText().equals("DPA");
+            assertThat(item.get("version").asInt()).isEqualTo(dpa ? 2 : 1);
             boolean seeded = List.of("TERMS", "DPA", "PRIVACY").contains(item.get("kind").asText());
             assertThat(item.get("publishedAt").isNull()).isEqualTo(!seeded);
-            if (seeded) assertThat(item.get("publishedAt").asText()).startsWith("2026-09-01");
+            if (seeded) assertThat(item.get("publishedAt").asText()).startsWith(dpa ? "2026-12-28" : "2026-09-01");
         }
     }
 
@@ -71,7 +72,7 @@ class PlatformDocumentsIT extends DocumentsBase {
         assertField(publish(owner, "WELCOME", "Oi", "", 1), "body");
         ok(publish(owner, "ANNOUNCEMENT_GENERAL", "Comunicado", "", 1), 201);
         assertThat(publish(owner, "NOPE", null, TEXT, 1).getStatus()).isEqualTo(404);
-        assertThat(count("select count(*) from platform_document where version > 1 and kind <> 'ANNOUNCEMENT_GENERAL'")).isZero();
+        assertThat(count("select count(*) from platform_document where published_by_account_id is not null and kind <> 'ANNOUNCEMENT_GENERAL'")).isZero();
     }
 
     private void assertField(org.springframework.mock.web.MockHttpServletResponse r, String field) throws Exception {
@@ -84,13 +85,13 @@ class PlatformDocumentsIT extends DocumentsBase {
         var owner = member("OWNER");
         var pool = Executors.newFixedThreadPool(2);
         try {
-            var a = pool.submit(() -> publish(owner, "DPA", null, TEXT + " A", 1).getStatus());
-            var b = pool.submit(() -> publish(owner, "DPA", null, TEXT + " B", 1).getStatus());
+            var a = pool.submit(() -> publish(owner, "DPA", null, TEXT + " A", 2).getStatus());
+            var b = pool.submit(() -> publish(owner, "DPA", null, TEXT + " B", 2).getStatus());
             assertThat(List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS))).containsExactlyInAnyOrder(201, 409);
         } finally {
             pool.shutdown();
         }
-        assertThat(ok(publish(owner, "DPA", null, TEXT + " C", 1), 409).get("code").asText()).isEqualTo("TERMS_VERSION_CONFLICT");
+        assertThat(ok(publish(owner, "DPA", null, TEXT + " C", 2), 409).get("code").asText()).isEqualTo("TERMS_VERSION_CONFLICT");
     }
 
     @Test

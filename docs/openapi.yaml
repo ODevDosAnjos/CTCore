@@ -732,6 +732,75 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /platform/support:
+    post:
+      summary: Entra em modo suporte numa organização (RF-PNL-04, RN-PNL-02). Só a equipe da plataforma (Dono e Suporte).
+      description: |
+        A sessão passa a ver a gestão daquela organização com o alcance do Coordenador, só para consulta, até sair ou a sessão acabar. A sessão devolvida traz
+        `support` e um vínculo que representa a organização. Grava `support.entered` na auditoria dela (e `support.left` na anterior, se havia outra).
+        Sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`; escrita sem CSRF, 403; organização inexistente, 404.
+        Em modo suporte, nas rotas da organização: sem liberação ativa, toda escrita é 403 `SUPPORT_ACCESS_REQUIRED`; com liberação, a escrita exige o
+        cabeçalho `X-Support-Reason` (motivo de 3 a 500 caracteres, codificado como em URL), senão 422 `SUPPORT_REASON_REQUIRED`; o acesso de suporte, a
+        assinatura, o aceite dos termos, as ações críticas, as notificações e as exportações são sempre 403 `SUPPORT_ACTION_FORBIDDEN` (RN-PNL-03).
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [organizationId], properties: { organizationId: { type: string, format: uuid } } } } }
+      responses:
+        '200':
+          description: A sessão em modo suporte.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      summary: Sai do modo suporte (RN-PNL-02). Fora dele, não faz nada.
+      description: Grava `support.left` na auditoria da organização.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: A sessão da equipe, sem organização.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /support-access:
+    get:
+      summary: Liberações de acesso do suporte da organização, da mais recente para a mais antiga (RN-PNL-03). Coordenador.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: As liberações.
+          content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/SupportGrant' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Libera alterações do suporte por 24 horas (RN-PNL-03). Só o Coordenador.
+      description: Grava `support.access_granted`. Com uma liberação ativa, 409 `CONFLICT`.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '201':
+          description: A liberação criada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SupportGrant' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /support-access/{id}/end:
+    post:
+      summary: Encerra a liberação antes do prazo (RN-PNL-03). Só o Coordenador.
+      description: Grava `support.access_ended`. Já encerrada ou vencida, 409; de outra organização ou inexistente, 404.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: A liberação encerrada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/SupportGrant' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /platform/organizations/{id}/courtesy:
     post:
       summary: Concede cortesia à organização (RF-PNL-04, RN-ASS-13).
@@ -7641,6 +7710,29 @@ components:
           nullable: true
           description: Só para a equipe da plataforma ativa (RF-PNL-01); a sessão dela não tem vínculo.
           allOf: [{ $ref: '#/components/schemas/PlatformView' }]
+        support:
+          nullable: true
+          description: Só em modo suporte (RN-PNL-02); `links` traz então um vínculo que representa a organização, ativo, com o perfil COORDINATOR.
+          allOf: [{ $ref: '#/components/schemas/SupportView' }]
+    SupportView:
+      type: object
+      required: [organizationId, organizationName, canWrite]
+      properties:
+        organizationId: { type: string, format: uuid }
+        organizationName: { type: string }
+        canWrite: { type: boolean, description: Há uma liberação do Coordenador valendo. }
+        until: { type: string, format: date-time, nullable: true, description: Fim da liberação. }
+    SupportGrant:
+      type: object
+      required: [id, grantedAt, grantedByName, expiresAt, status, changes]
+      properties:
+        id: { type: string, format: uuid }
+        grantedAt: { type: string, format: date-time }
+        grantedByName: { type: string }
+        expiresAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [ACTIVE, ENDED, EXPIRED] }
+        changes: { type: integer, description: Alterações do suporte no período. }
     InviteInfo:
       type: object
       required: [role, existingAccount, organizationId, email, expiresAt, organizationName, unitNames]
@@ -7745,6 +7837,9 @@ components:
             - PIX_KEY_UNAVAILABLE
             - SUBSCRIPTION_READ_ONLY
             - SUBSCRIPTION_SUSPENDED
+            - SUPPORT_ACCESS_REQUIRED
+            - SUPPORT_REASON_REQUIRED
+            - SUPPORT_ACTION_FORBIDDEN
             - PAYABLE_NOT_OPEN
             - PAYABLE_AMOUNT_NOT_CONFIRMED
             - RECURRENCE_NOT_ACTIVE

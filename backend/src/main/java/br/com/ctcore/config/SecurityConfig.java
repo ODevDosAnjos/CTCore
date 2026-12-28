@@ -1,6 +1,10 @@
 package br.com.ctcore.config;
 
 import br.com.ctcore.api.error.SecurityErrorHandlers;
+import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.identity.PlatformStaff;
+import br.com.ctcore.support.SupportAccess;
+import br.com.ctcore.support.SupportModeFilter;
 import br.com.ctcore.documents.PlatformTerms;
 import br.com.ctcore.documents.PlatformTermsFilter;
 import br.com.ctcore.identity.SessionAuthenticationFilter;
@@ -34,12 +38,14 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, SecurityErrorHandlers errors,
             @Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, @Lazy SessionService sessions, @Lazy TwoFactorService twoFactor, @Lazy PlatformTerms platformTerms,
+            @Lazy AuditService audit, @Lazy PlatformStaff staff, @Lazy SupportAccess supportAccess,
             CsrfTokenRepository csrfTokens,
             @Value("${ctcore.security.require-https:true}") boolean requireHttps) throws Exception {
         http.addFilterBefore(new SessionAuthenticationFilter(sessions), AnonymousAuthenticationFilter.class)
                 .addFilterAfter(new TwoFactorGateFilter(twoFactor, errors), SessionAuthenticationFilter.class)
                 .addFilterAfter(new OrganizationScopeFilter(errors, transactions, jdbc), AnonymousAuthenticationFilter.class)
-                .addFilterAfter(new SubscriptionGuardFilter(transactions, jdbc, errors), OrganizationScopeFilter.class)
+                .addFilterAfter(new SupportModeFilter(transactions, jdbc, errors, audit, staff, supportAccess), OrganizationScopeFilter.class)
+                .addFilterAfter(new SubscriptionGuardFilter(transactions, jdbc, errors), SupportModeFilter.class)
                 .addFilterAfter(new PlatformTermsFilter(platformTerms, errors), SubscriptionGuardFilter.class)
                 // Sessão no servidor (account_session), nunca no contêiner.
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

@@ -33,9 +33,12 @@ public class SubscriptionGuardFilter extends OncePerRequestFilter {
     static ErrorCode decide(SubscriptionSituation status, String method, boolean management, String path) {
         if (status == null || exempt(path)) return null;
         if (status.blocksAll()) return ErrorCode.SUBSCRIPTION_SUSPENDED;
-        boolean writes = !(method.equals("GET") || method.equals("HEAD") || method.equals("OPTIONS"));
-        if (status.blocksWrites() && writes && management) return ErrorCode.SUBSCRIPTION_READ_ONLY;
+        if (status.blocksWrites() && writes(method) && management) return ErrorCode.SUBSCRIPTION_READ_ONLY;
         return null;
+    }
+
+    private static boolean writes(String method) {
+        return !(method.equals("GET") || method.equals("HEAD") || method.equals("OPTIONS"));
     }
 
     static boolean exempt(String path) {
@@ -48,7 +51,9 @@ public class SubscriptionGuardFilter extends OncePerRequestFilter {
         if (auth != null && auth.getPrincipal() instanceof AccountPrincipal who && who.organizationId() != null && !exempt(request.getRequestURI())) {
             SubscriptionSituation status = transactions.provision(who.organizationId(), () -> jdbc.sql("select status from subscription where organization_id = :o")
                     .param("o", who.organizationId()).query(String.class).optional().map(SubscriptionSituation::valueOf).orElse(null));
-            ErrorCode blocked = decide(status, request.getMethod(), who.role().management(), request.getRequestURI());
+            // RN-PNL-02 (D8): the support reads an organization in any situation, to help with it; its writes follow the subscription.
+            ErrorCode blocked = who.support() && !writes(request.getMethod()) ? null
+                    : decide(status, request.getMethod(), who.role().management(), request.getRequestURI());
             if (blocked != null) {
                 errors.write(request, response, blocked);
                 return;

@@ -8068,6 +8068,27 @@
         "1": "Peça à coordenação para pagar a fatura em aberto.",
         "2": "Tente de novo."
       }
+    },
+    "SUPPORT_ACCESS_REQUIRED": {
+      "message": "O suporte só pode consultar. Nada foi salvo.",
+      "steps": {
+        "1": "Peça ao Coordenador para liberar o acesso do suporte em Configurações, em Dados e segurança.",
+        "2": "Tente de novo depois da liberação."
+      }
+    },
+    "SUPPORT_REASON_REQUIRED": {
+      "message": "Falta o motivo da alteração. Nada foi salvo.",
+      "steps": {
+        "1": "Escreva o motivo, com 3 a 500 caracteres.",
+        "2": "Confirme de novo."
+      }
+    },
+    "SUPPORT_ACTION_FORBIDDEN": {
+      "message": "Essa ação não é feita pelo suporte. Nada foi salvo.",
+      "steps": {
+        "1": "Peça ao Coordenador da academia para fazer a ação.",
+        "2": "Continue o atendimento pelo que o modo suporte permite."
+      }
     }
   },
   "documentText": {
@@ -8337,7 +8358,13 @@
       "unit_photo_add": "Foto da Unidade Adicionada",
       "unit_photo_remove": "Foto da Unidade Removida",
       "unit_short_name_update": "Dados da Unidade Alterados",
-      "unit_update": "Dados da Unidade Alterados"
+      "unit_update": "Dados da Unidade Alterados",
+      "support_entered": "Entrou em modo suporte",
+      "support_left": "Saiu do modo suporte",
+      "support_viewed": "Consultou pelo modo suporte",
+      "support_changed": "Alterou pelo modo suporte",
+      "support_access_granted": "Liberou o acesso do suporte",
+      "support_access_ended": "Encerrou o acesso do suporte"
     },
     "fields": {
       "name": "Nome",
@@ -8570,7 +8597,11 @@
       "lessonsToNewHead": "Aulas com o Novo Professor",
       "forChild": "Para uma Criança",
       "overLimit": "Acima do Limite",
-      "other": "Outro Campo"
+      "other": "Outro Campo",
+      "expiresAt": "Válido até",
+      "endedAt": "Encerrado em",
+      "path": "Endereço",
+      "httpMethod": "Operação"
     },
     "values": {
       "WELCOME": "Boas-vindas",
