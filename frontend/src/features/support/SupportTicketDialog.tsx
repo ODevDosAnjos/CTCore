@@ -62,13 +62,13 @@ export function SupportTicketDialog({ traceId, onClose, returnFocusRef }: { trac
         </div>
       ) : (
         <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 text-sm">
+          <Field label={t("supportTicket.message")} hint={t("supportTicket.messageHint")}>
+            {(c) => <CharCounter {...c} rows={5} value={message} max={MAX} onChange={setMessage} className={CHAR_COUNTER_FIELD} />}
+          </Field>
           <p>{t("supportTicket.deadline")}</p>
           <p className="text-muted-foreground">
             {t(traceId ? "supportTicket.sendsWithCode" : "supportTicket.sends", { organization: sender?.organization, name: sender?.name, code: traceId?.slice(0, 8) })}
           </p>
-          <Field label={t("supportTicket.message")} hint={t("supportTicket.messageHint")}>
-            {(c) => <CharCounter {...c} rows={5} value={message} max={MAX} onChange={setMessage} className={CHAR_COUNTER_FIELD} />}
-          </Field>
           {failure != null && (
             <div role="alert" className="text-danger-foreground">
               {limit ? (
