@@ -1,7 +1,7 @@
 # 112 · Desempenho e paginação com a organização de referência
 
 Origem: issue #112 (RNF-01, RNF-02, RNF-38). Marco: Atualizações · Funcionalidades.
-Tempos: especificar 3 · construir 115 (2 rodadas) · verificar 73 (regressão 65, 2 rodadas) · entregar 2
+Tempos: especificar 3 · construir 118 (3 rodadas) · verificar 104 (regressão 93, 3 rodadas) · entregar 5 (2 rodadas)
 
 ## 1. Objetivo
 
@@ -221,6 +221,15 @@ Causa da rodada: `produto` (achados 1 a 3) e `especificação` de teste (achado 
 
 Provas: `vitest run` de `RecordHistory`, `StudentRecordPanel` e MSW (`studentRecord`, `studentEdit`, `graduations`, `msw`): 94 de 94. `verify -Dit.test=StudentRecordIT`: 8 de 8. `npm run e2e:full -- ficha.spec.ts`: 8 de 8. `lint` e `typecheck` sem erro. `test:visual:docker -g "cobrancas-conferencia|cobrancas-recebimentos|ficha-aluno"` sem `--update-snapshots`: 76 de 76.
 
+### Correção da entrega
+
+Causa: `produto` (CI do PR #1250). Tempo: cerca de 3 min.
+
+- gitleaks (`security`): falso positivo (segredo TOTP fictício do seed local). Fingerprint do commit 6fb89c1a no `.gitleaksignore`; `gitleaks:allow` na linha de `infra/scripts/desempenho.mjs`, para o commit de squash não acusar de novo na `dev`.
+- `fumaca/contrato.test.ts` (`frontend`): os exemplos de `GET /notifications` ganharam `page`, `size` e `total`. `vitest run fumaca/contrato.test.ts`: 4 de 4; `lint` e `typecheck` sem erro.
+- `ConfirmEmailLinkPage.test.tsx` "#1199 CA3": instável e fora do diff, sem mudança.
+- Não rodou: gitleaks local (não instalado); a prova é o job `security` do CI.
+
 ## 8. Verificação
 
 ### Rodada 1 — CORRIGIR_CODIGO — 976f3e05690ab07b7ddcebad59fdc279c95b238c
@@ -300,14 +309,46 @@ A `dev` avançou um commit só de `AGENTS.md` (#1248), sem efeito no código do 
 
 Resultado: `OK`.
 
+### Rodada 3 — OK — 655570244509d15aee8e024a72c79cbf2d9a6359
+
+Depois do PR #1250 (CI vermelho em `security` e `frontend`). Desde a rodada 2, fora este arquivo e o `AGENTS.md` da `dev` (#1248), mudaram só `.gitleaksignore`, o comentário `gitleaks:allow` em `desempenho.mjs` e os exemplos de `frontend/fumaca/contrato.test.ts`; nenhum código de produto.
+
+| Critério | Status | Evidência |
+| --- | --- | --- |
+| CA1 | PASSOU | `ReferenceDataIT` de novo |
+| CA2 a CA5 | PASSOU | Mantido da rodada 1 (medição e README sem mudança; em `desempenho.mjs` só um comentário) |
+| CA6 a CA14 | PASSOU | IT e Vitest do item de novo |
+| CA15 | PASSOU | e2e 26 de 26; visual das telas do item 144 de 144 |
+
+Correção da entrega conferida:
+- `.gitleaksignore`: o commit `6fb89c1a` existe e o fingerprint traz o arquivo, a regra e a linha acusados no CI; o valor é o mesmo de `infra/seed/25-duas-etapas-local.sql`. gitleaks não rodou local (não instalado): a prova é o job `security` do CI.
+- `fumaca/contrato.test.ts`: só entram `page`, `size` e `total`; as mensagens esperadas não mudaram; passa.
+
+Comandos:
+- `npm run lint`, `typecheck`, `build`, `test:estrutura` (1057 testes): código 0.
+- `mvnw verify -Djacoco.skip=true -Dit.test='*Charge*IT,ReferenceDataIT,Notification*IT,DailyReceipts*IT,PaymentProof*IT,PaymentDateIT,Student*IT,*Home*IT,Email*IT'`: 380 unitários e 383 de integração, 0 falhas.
+- `vitest run fumaca/contrato.test.ts` e pastas `features/{notifications,payment-proofs,charges,students,portal,signup}` e `mocks`: 1539 de 1540. A falha é `ConfirmEmailLinkPage.test.tsx` "#1199 CA3: link vencido reenvia de verdade...". O arquivo sozinho, 8 vezes: nesta branch 4 falharam; numa cópia limpa de `origin/dev` (`git archive`, 3165e2bb) 2 falharam. Instável que se repete sem o diff do item: não é achado; já registrado na #1249.
+- `npm run e2e:full -- comprovantes.spec.ts ficha.spec.ts sino-unidade.spec.ts cobrancas.spec.ts professor-moldura.spec.ts`: 26 de 26.
+- `npm run test:visual:docker -- -g "notificacoes|professor-avis|cobrancas-conferencia|cobrancas-recebimentos|ficha-aluno|aluno-" --workers=2`, sem `--update-snapshots`: 144 passaram.
+
+Achados obrigatórios: nenhum. Sugestões: as três da rodada 1 continuam. A #1249 está só com `técnica`: como a falha reprova o `frontend` do CI, cabe pôr `liberada` e `urgente` ("Autonomia", regra 6).
+
+Resultado: `OK`.
+
 ## 9. Entrega
 
 **O que muda.** Sino e avisos do Professor com 25 notificações e "Ver mais"; comprovantes paginados por envio; Recebimentos só com totais; Histórico e Financeiro da ficha paginados no servidor; consultas lentas ajustadas (Inícios, E-mails, Cobranças, Alunos), sem migração; script que cria a base de referência e comando que mede as rotas (README).
 
-**Verificação.** Rodada 2 OK: `lint`, `typecheck`, `build`, `test:estrutura`, IT do item, Vitest das pastas do item, e2e 26 de 26, visual das telas do item 144 de 144; medição em escala cheia sem rota acima de 2 s. A `dev` trouxe depois só o `AGENTS.md` (#1248), sem código: a regressão não foi repetida.
+**Verificação.** Rodada 3 OK (depois da correção do CI): `lint`, `typecheck`, `build`, `test:estrutura`, IT do item, Vitest das pastas do item, e2e 26 de 26, visual das telas do item 144 de 144; medição em escala cheia sem rota acima de 2 s. A `dev` trouxe depois só o `AGENTS.md` (#1248), sem código: a regressão não foi repetida. Na rodada 3: e2e 26 de 26 e visual das telas do item 144 de 144.
 
 **Decisões.** D1 a D6 (seção 6), já comentadas na issue.
 
 **Referências visuais regeradas.** `cobrancas-conferencia` e `cobrancas-conferencia-janela` (1440, claro e escuro): o rodapé passa a contar o total de envios, com o destaque. `ficha-aluno-financeiro` (1440, claro e escuro): entrou o rodapé de paginação.
 
-**Limitações.** A medição é do tempo do servidor, local, não do CI. `ConfirmEmailLinkPage.test.tsx` "#1199 CA3" é instável (fora do diff; 13 de 13 na repetição). Sugestões da verificação não tratadas: sem teste do aviso de cancelamento com vencidas; `?financeiro.pagina=99` mostra lista vazia; falha no "Ver mais" não mostra mensagem.
+**Limitações.** A medição é do tempo do servidor, local, não do CI. `ConfirmEmailLinkPage.test.tsx` "#1199 CA3" é instável, fora do diff, e também falha numa cópia limpa da `dev` (#1249). Sugestões da verificação não tratadas: sem teste do aviso de cancelamento com vencidas; `?financeiro.pagina=99` mostra lista vazia; falha no "Ver mais" não mostra mensagem.
+
+**CI do PR #1250 (commit 8a2a5520): falhou; corrigido depois (seção 7, "Correção da entrega").** `backend`, `e2e`, `smoke`, imagens e visual (suíte inteira) passaram.
+
+- `security`: gitleaks `generic-api-key` em `infra/scripts/desempenho.mjs:13` (commit 6fb89c1a). Falso positivo: é o segredo TOTP fictício de `infra/seed/25-duas-etapas-local.sql`. Correção: registrar o fingerprint `6fb89c1a5e1adff78ffb7ac085efd85dd852f1e4:infra/scripts/desempenho.mjs:generic-api-key:13` no `.gitleaksignore`, com o motivo.
+- `frontend`, `fumaca/contrato.test.ts` (2 casos): o exemplo de resposta de `GET /notifications` não tem `page`, `size` e `total`, agora obrigatórios no contrato. Causa: o item. CI pegou o que o local não pegou: teste de `frontend/fumaca/` afetado por mudança no `docs/openapi.yaml`.
+- `frontend`, `ConfirmEmailLinkPage.test.tsx` "#1199 CA3": instável já visto na verificação, fora do diff; repetir o job depois da correção e, se falhar de novo, abrir issue `técnica`.

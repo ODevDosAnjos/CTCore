@@ -10,7 +10,7 @@ const API = `${process.env.API_URL ?? "http://localhost:8080"}/api/v1`;
 const LIMIT = Number(process.env.LIMITE_MS ?? 2000);
 const DB = process.env.PERF_DB ?? "ctcore_perf";
 // Segredo de teste das duas etapas e senhas de teste: os do seed local (README, "Dados fictícios"); as contas vêm do referencia.sql.
-const TOTP_SECRET = "MN2GG33SMUWXGZLFMQWTEZTBFV2GK43U";
+const TOTP_SECRET = "MN2GG33SMUWXGZLFMQWTEZTBFV2GK43U"; // gitleaks:allow (fictício, do seed local)
 
 const fail = (message) => {
   console.error(message);
