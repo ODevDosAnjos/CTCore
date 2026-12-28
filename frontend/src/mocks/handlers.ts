@@ -7508,12 +7508,12 @@ export const routes: Route[] = [
       const period = p.get("period") ?? "12m";
       if (area !== null && area !== "FINANCIAL" && area !== "STUDENTS") return studentBad("area", "FINANCIAL ou STUDENTS");
       if (period !== "12m" && period !== "all") return studentBad("period", "12m ou all");
-      // Datas relativas: o padrão de 12 meses não pode esvaziar o simulado com o passar do tempo.
-      const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+      // Datas fixas: a ficha e a referência visual mostram sempre as mesmas; teste que depende dos 12 meses fixa o relógio.
+      const since = new Date(Date.now() - 365 * 86_400_000).toISOString();
       const financial = (action: string) => ["charge", "payment", "reminder"].includes(action.split(".")[0]);
-      const all = [base("student.created", ago(32)), base("student.enrolled", ago(31)), base("student.modality_added", ago(30)), ...(studentLog[s.id] ?? [])]
+      const all = [base("student.created", "2026-01-10T12:00:00Z"), base("student.enrolled", "2026-01-10T12:05:00Z"), base("student.modality_added", "2026-01-11T09:00:00Z"), ...(studentLog[s.id] ?? [])]
         .reverse()
-        .filter((e) => (area === null || financial(e.action) === (area === "FINANCIAL")) && (period === "all" || e.at >= ago(365)));
+        .filter((e) => (area === null || financial(e.action) === (area === "FINANCIAL")) && (period === "all" || e.at >= since));
       return HttpResponse.json({ items: all.slice((page - 1) * size, page * size), page, size, total: all.length });
     },
   },

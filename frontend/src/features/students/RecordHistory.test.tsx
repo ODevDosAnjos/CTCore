@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { server } from "@/mocks/server";
 import { historyArea, RecordHistory } from "./RecordHistory";
 
@@ -35,6 +35,9 @@ async function pick(user: ReturnType<typeof userEvent.setup>, filter: string, op
 }
 
 describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
+  beforeEach(() => void vi.setSystemTime(new Date("2026-10-29T12:00:00-03:00")));
+  afterEach(() => void vi.useRealTimers());
+
   it("120: mostra os textos da anonimização e do pedido de exclusão concluído", async () => {
     serve([entry("student.anonymized", ago(1)), entry("deletion_request.completed", ago(1), null)]);
     expect(await screen.findByText("Aluno Anonimizado")).toBeInTheDocument();
