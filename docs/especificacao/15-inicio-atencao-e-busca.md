@@ -38,7 +38,7 @@ Ainda não feito: convites não aceitos, alunos que fizeram 18 anos, turmas acim
   - **Em breve:** o que está previsto, sem data (só "Previsto"); quando sai, o item passa para Novidades. É o único lugar do sistema onde "Em breve" aparece (RNF-57).
   - **Sugestões:** RF-AJU-06 (só Coordenador e Administrador).
   O conteúdo de Novidades e de Em breve é publicado pela equipe no Painel da plataforma.
-- **RF-AJU-05.** Botão "Ajuda" abre também "Falar com o suporte" (chamado, ver `17`).
+- **RF-AJU-05.** A equipe da organização (Coordenador, Administrador e Professor) abre "Falar com o suporte" (chamado, ver `17`) pelo menu da conta, em qualquer tela. O botão "Ajuda", quando a Central existir, abre também o mesmo chamado. (Issue 134.)
 - **RF-AJU-06.** Sugestões da gestão, na aba Sugestões de Novidades (RF-AJU-04). Só Coordenador e Administrador; Professor, Aluno e Responsável não veem. Formulário com a área do sistema (lista dos grupos do menu) e o texto (10 a 1000 caracteres). A sugestão é guardada na plataforma, com a organização e a conta (fora do isolamento da organização, como as tabelas da plataforma), e enviada por e-mail ao endereço da plataforma pela porta de e-mail. A pessoa vê as próprias sugestões com a situação: Recebida, Em análise, Planejada, Feita ou Não vai entrar. A situação é mudada pela equipe da plataforma no painel (RF-PNL-13, `17`), sem script. Limite de 10 sugestões por conta por dia. (Decisão do dono de 28/11/2026.)
 
 ## Pronto quando

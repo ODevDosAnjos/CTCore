@@ -67,7 +67,9 @@ public enum EmailTemplate {
     CLASS_CLOSED("mail.class-closed", false, false, Kind.ALWAYS),
     TERM_PENDING("mail.term-pending", false, false, Kind.ALWAYS),
     /** RF-AJU-06 (issue 797): sugestão da gestão para a plataforma (organização, conta, área, texto). */
-    SUGGESTION("mail.suggestion", false, false, Kind.ALWAYS);
+    SUGGESTION("mail.suggestion", false, false, Kind.ALWAYS),
+    /** RF-AJU-05 (issue 134): chamado ao suporte (organização, nome, e-mail, perfil, tela, código, texto). */
+    SUPPORT_TICKET("mail.support-ticket", false, false, Kind.ALWAYS);
 
     public enum Kind { ALWAYS, ANNOUNCEMENT }
 

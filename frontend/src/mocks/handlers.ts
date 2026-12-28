@@ -21,6 +21,7 @@ import { mockPermissions } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
 import { importRoutes, resetImports } from "./imports";
+import { resetSupportTickets, supportTicketRoutes } from "./supportTickets";
 import { platformSuggestionRoutes, resetSuggestions, suggestionRoutes } from "./suggestions";
 import { signupRoutes } from "./signup";
 import { ONBOARDING_EMAIL, newOnboardingSession, onboardingRoutes, resetOnboarding } from "./onboarding";
@@ -314,6 +315,7 @@ export const resetMockSession = () => {
   resetPlatformCatalog();
   resetSuggestions();
   resetSupport();
+  resetSupportTickets();
   resetImports();
   resetOnboarding();
   subscriptionBilling = { ...initialSubscriptionBilling };
@@ -8680,6 +8682,10 @@ export const routes: Route[] = [
     access: () => (!loggedIn ? unauthenticated() : activeRole() === "COORDINATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.")),
     name: () => current.account.name,
   }),
+  ...supportTicketRoutes({
+    access: () => (!loggedIn ? unauthenticated() : ["COORDINATOR", "ADMINISTRATOR", "TEACHER"].includes(activeRole() ?? "") ? null : error(403, "FORBIDDEN", "Sem permissão.")),
+    owner: () => `${current.account.email} ${current.activeLinkId}`,
+  }),
   ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),
   ...platformSuggestionRoutes({ staff: () => loggedIn && !!(current as { platform?: unknown }).platform, ownerId: session.account.email }),
 ];
@@ -8694,7 +8700,7 @@ function studentDataExport(list: StudentDetail[], fileName: string) {
 }
 
 // RF-ASS-05 (RN-ASS-08): com a assinatura em Somente leitura, escrita da gestão volta 403; portal, /subscription, /auth, /platform e o aviso do provedor seguem livres, como no servidor.
-const somenteLeituraLivre = /^\/(portal|subscription|auth|platform|webhooks|simulator)(\/|$)/;
+const somenteLeituraLivre = /^\/(portal|subscription|support-tickets|auth|platform|webhooks|simulator)(\/|$)/;
 // Sem sessão, o painel responde 401 antes de olhar o perfil, como o servidor (issue 1192).
 const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
   !loggedIn && r.path.startsWith("/platform/") ? unauthenticated() :

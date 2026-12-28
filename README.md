@@ -211,7 +211,7 @@ Fora do perfil `local`, a API confere a configuração antes de migrar. Com prob
 | `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | vazias ou as de desenvolvimento |
 | `TWO_FACTOR_ENCRYPTION_KEY` | vazia (esta derruba também o staging) |
 
-Na produção (#192): banco **novo**, nunca cópia do staging, que levaria a declaração de homologação junto. O papel da API é criado com `infra/scripts/prepare-runtime-db.sql` antes da primeira subida. Nunca `CTCORE_SEED` nem o perfil `local`. Defina também `PLATFORM_SUGGESTIONS_EMAIL`, que não é conferida e tem padrão fictício.
+Na produção (#192): banco **novo**, nunca cópia do staging, que levaria a declaração de homologação junto. O papel da API é criado com `infra/scripts/prepare-runtime-db.sql` antes da primeira subida. Nunca `CTCORE_SEED` nem o perfil `local`. Defina também `PLATFORM_SUGGESTIONS_EMAIL` e `PLATFORM_SUPPORT_EMAIL`, que não são conferidas e têm padrão fictício.
 
 ### Endereço de quem acessa
 
