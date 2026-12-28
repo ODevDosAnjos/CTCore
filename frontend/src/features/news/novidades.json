@@ -1,6 +1,13 @@
 {
   "novidades": [
     {
+      "id": "falar-com-o-suporte",
+      "date": "2026-12-28",
+      "area": "other",
+      "title": "Falar com o suporte pelo sistema",
+      "text": "No menu da conta, abra um chamado para o suporte. A tela e o código do erro vão junto, e a resposta chega no seu e-mail."
+    },
+    {
       "id": "somente-leitura",
       "date": "2026-12-16",
       "area": "settings",

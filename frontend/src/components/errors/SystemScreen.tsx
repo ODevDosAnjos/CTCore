@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { House, RefreshCw, TriangleAlert, WifiOff } from "lucide-react";
+import { House, LifeBuoy, RefreshCw, TriangleAlert, WifiOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { platformContact } from "@/features/auth/SupportContact";
@@ -13,12 +13,15 @@ export function SystemScreen({
   traceId,
   onRetry,
   onHome,
+  onSupport,
   preview,
 }: {
   problem: SystemProblem;
   traceId?: string;
   onRetry: () => void;
   onHome: () => void;
+  /** RF-AJU-05: "Avisar o suporte", só na tela quebrada e para quem pode abrir chamado. */
+  onSupport?: () => void;
   /** Amostra da vitrine: dentro de outra página, sem `main`, sem título de página e sem puxar o foco. */
   preview?: boolean;
 }) {
@@ -55,13 +58,18 @@ export function SystemScreen({
           </div>
         )}
       </section>
-      <div className="flex w-full max-w-sm flex-col gap-3 sm:flex-row sm:justify-center">
+      <div className="flex w-full max-w-sm flex-col gap-3 sm:max-w-none sm:flex-row sm:justify-center">
         <Button size="lg" icon={<RefreshCw />} onClick={onRetry}>
           {t("states.retry")}
         </Button>
         <Button size="lg" variant="secondary" icon={<House />} onClick={onHome}>
           {t("systemError.home")}
         </Button>
+        {problem === "crash" && onSupport && (
+          <Button size="lg" variant="secondary" icon={<LifeBuoy />} onClick={onSupport}>
+            {t("systemError.report")}
+          </Button>
+        )}
       </div>
     </Root>
   );
