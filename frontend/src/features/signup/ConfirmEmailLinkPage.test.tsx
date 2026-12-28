@@ -53,7 +53,7 @@ describe("ConfirmEmailLinkPage (RF-CAD-02)", () => {
     expect(await screen.findByText(/ele vai para o mesmo e-mail/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Reenviar E-mail" }));
     expect(await screen.findByText(/m\*\*\*@exemplo\.test/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Reenviar E-mail em \d+ s/ })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: /Reenviar E-mail em \d+ s/ })).toBeDisabled();
     expect(signupEmailMock.resends).toBe(1);
   });
 
