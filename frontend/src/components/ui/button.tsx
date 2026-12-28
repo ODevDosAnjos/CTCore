@@ -72,8 +72,8 @@ export function Button({
       </Slot>
     );
   }
-  const locked = readOnly && !disabled && (writes ?? rest.type === "submit");
-  const reason = locked ? t("subscription.readOnly.reason") : disabledReason;
+  const locked = !!readOnly && !disabled && (writes ?? rest.type === "submit");
+  const reason = locked ? (typeof readOnly === "string" ? readOnly : t("subscription.readOnly.reason")) : disabledReason;
   const explained = Boolean((disabled || locked) && reason);
   const blocked = Boolean(loading) || explained;
   return (

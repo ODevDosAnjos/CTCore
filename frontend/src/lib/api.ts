@@ -51,6 +51,16 @@ export function setReadOnlyHandler(fn: (() => void) | undefined) {
   onReadOnly = fn;
 }
 
+/** RN-PNL-03 (modo suporte): `reason` pede o motivo da escrita (null: a pessoa desistiu); `denied` avisa que não há liberação valendo. */
+export type SupportHandler = { reason: () => Promise<string | null>; denied: () => void };
+let support: SupportHandler | undefined;
+/** A prévia (POST que só calcula) é refeita a cada mudança do formulário: o motivo dado para ela vale enquanto durar o modo suporte. */
+const previewReasons = new Map<string, string>();
+export function setSupportHandler(handler: SupportHandler | undefined) {
+  support = handler;
+  previewReasons.clear();
+}
+
 let onWriteDone:(() => void) | undefined;
 /** Escrita (método diferente de GET) concluída com sucesso: o cache de consultas é invalidado. */
 export function setWriteDoneHandler(fn: (() => void) | undefined) {
@@ -97,6 +107,7 @@ async function failure(res: Response): Promise<ApiError> {
   const err = (await res.json().catch(() => null)) ?? {};
   if (err.code === "SESSION_REPLACED") onSessionReplaced?.();
   if (err.code === "SUBSCRIPTION_READ_ONLY") onReadOnly?.();
+  if (err.code === "SUPPORT_ACCESS_REQUIRED") support?.denied();
   // 502, 503 ou 504 sem o corpo da API: quem respondeu foi a hospedagem, o servidor está fora.
   const code = err.code ?? ([502, 503, 504].includes(res.status) ? "SERVER_DOWN" : "INTERNAL_ERROR");
   const fields: ApiError["fields"] = WORDED.includes(code) ? (err.fields ?? []).map((f: ApiError["fields"][number]) => ({ ...f, message: sentence(f) })) : (err.fields ?? []);
@@ -173,7 +184,15 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   };
   if (method === "GET") return read(path, options, (res) => body<T>(res));
   const sent = renewals;
-  const res = await request(path, options).catch((e: unknown) => {
+  const send = (reason?: string) => request(path, reason ? { ...options, headers: { ...headers, "X-Support-Reason": encodeURIComponent(reason) } } : options);
+  // Modo suporte: o servidor recusa a escrita sem motivo, sem gravar nada; com o motivo, o mesmo pedido vai de novo.
+  const withReason = async (e: unknown) => {
+    const reason = e instanceof ApiError && e.code === "SUPPORT_REASON_REQUIRED" ? await support?.reason() : null;
+    if (!reason) throw e;
+    if (path.endsWith("/preview")) previewReasons.set(path, reason);
+    return send(reason);
+  };
+  const res = await send(previewReasons.get(path)).catch(withReason).catch((e: unknown) => {
     // Sessão vencida pede o login, mas a gravação falha: quem decide salvar de novo é a pessoa.
     if (e instanceof ApiError && e.code === "UNAUTHENTICATED" && renewals === sent) expire();
     throw e;

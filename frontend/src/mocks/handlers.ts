@@ -5,6 +5,7 @@ import { STATES } from "@/components/fields/states";
 import { HOLIDAY_NAMES, nextHolidays, validateDay, type DayBody } from "./noClassDays";
 import { gettingStartedSteps } from "./gettingStarted";
 import { className } from "@/features/classes/classText";
+import { activeGrant, resetSupport, supportRefusal, supportRoutes } from "./support";
 import { platformAction, platformOrganizationDetail, platformOrganizationList, platformOverview } from "./platform";
 import { isCalendarDate } from "@/lib/format";
 import { latestDate, newsContent } from "@/features/news/content";
@@ -257,6 +258,21 @@ export const setScenarios = (on: boolean, opts: { termoFamilia?: boolean } = {})
 };
 // F5 no navegador (e2e e `npm run dev`): o servidor simulado vive na aba, então o login sobrevive ao reload pelo sessionStorage.
 const SESSION_KEY = "ctcore.msw.login";
+/** RN-PNL-02: a sessão da equipe passa a trazer o vínculo que representa a organização. Organização inexistente: falso. */
+const enterSupport = (organizationId: string) => {
+  const found = platformOrganizationDetail(organizationId);
+  if (found.status !== 200) return false;
+  const name = (found.body.organization as { name: string }).name;
+  current = {
+    ...current,
+    links: [{ id: organizationId, organizationId, organizationName: name, role: "COORDINATOR", unitIds: [], unitNames: ["Centro"], startsOn: null, studentNames: [], lastAccessAt: null }],
+    activeLinkId: organizationId,
+  };
+  return true;
+};
+const leaveSupport = () => {
+  current = { ...current, links: [], activeLinkId: null };
+};
 const rememberLogin = (email?: string) => {
   try {
     if (email) sessionStorage.setItem(SESSION_KEY, email);
@@ -297,6 +313,7 @@ export const resetMockSession = () => {
   resetPlatformAccounts();
   resetPlatformCatalog();
   resetSuggestions();
+  resetSupport();
   resetImports();
   resetOnboarding();
   subscriptionBilling = { ...initialSubscriptionBilling };
@@ -397,9 +414,11 @@ const changedNow = (): MockLastChange => ({ at: new Date().toISOString(), by: cu
 let organization = { ...initialOrganization };
 // RN-ACE-24: exigência de duas etapas dos Administradores, em memória. Ligada, toda conta com vínculo de Administrador é obrigada.
 let adminTwoFactor = { required: false, lastChange: null as MockLastChange };
+const inSupport = (s: typeof session) => !!(s as { platform?: unknown }).platform && s.links.length > 0;
 const sessionView = (s: typeof session) => ({
   platform: null as { role: string } | null,
   ...s,
+  support: inSupport(s) ? { organizationId: s.links[0].organizationId, organizationName: s.links[0].organizationName, canWrite: !!activeGrant(), until: activeGrant()?.expiresAt ?? null } : null,
   twoFactor: {
     ...s.twoFactor,
     required: s.twoFactor.required || (adminTwoFactor.required && s.links.some((l) => l.role === "ADMINISTRATOR")),
@@ -8639,6 +8658,28 @@ export const routes: Route[] = [
   ...simulatorRoutes,
   ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
   ...importRoutes({ access: auditRole, role: activeRole, centro: ADMIN_UNIT, actor: session.account.name }),
+  {
+    method: "post",
+    path: "/platform/support",
+    resolver: async ({ request }) => {
+      if (!loggedIn || !(current as { platform?: unknown }).platform) return error(403, "FORBIDDEN", "Sem permissão.");
+      const { organizationId } = (await request.json()) as { organizationId: string };
+      return enterSupport(organizationId) ? HttpResponse.json(sessionView(current)) : error(404, "NOT_FOUND", "Não encontrado.");
+    },
+  },
+  {
+    method: "delete",
+    path: "/platform/support",
+    resolver: () => {
+      if (!loggedIn || !(current as { platform?: unknown }).platform) return error(403, "FORBIDDEN", "Sem permissão.");
+      leaveSupport();
+      return HttpResponse.json(sessionView(current));
+    },
+  },
+  ...supportRoutes({
+    access: () => (!loggedIn ? unauthenticated() : activeRole() === "COORDINATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.")),
+    name: () => current.account.name,
+  }),
   ...suggestionRoutes({ access: studentAccess, accountId: () => current.account.email, ownerId: session.account.email }),
   ...platformSuggestionRoutes({ staff: () => loggedIn && !!(current as { platform?: unknown }).platform, ownerId: session.account.email }),
 ];
@@ -8661,6 +8702,10 @@ const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
     ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")
     : r.resolver(info);
 
+// RN-PNL-03: em modo suporte o mock recusa como o SupportModeFilter do servidor.
+const comModoSuporte = (r: Route): Route["resolver"] => (info) =>
+  (loggedIn && inSupport(current) && supportRefusal(r.method, new URL(info.request.url).pathname.replace("/api/v1", ""), info.request.headers.get("X-Support-Reason"))) || comSomenteLeitura(r)(info);
+
 // #1194: a rota responde primeiro, para 401, 403, 404 e as mensagens dela valerem; só o que ela aceitaria passa pela conferência do contrato.
 const comConsultaDoContrato = (r: Route): Route => ({
   ...r,
@@ -8678,5 +8723,5 @@ const comConsultaDoContrato = (r: Route): Route => ({
 });
 
 export const handlers = routes.map((r) =>
-  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(comSomenteLeitura(comConsultaDoContrato(r)))),
+  http[r.method](`/api/v1${r.path.replace(/\{(\w+)\}/g, ":$1")}`, comEstadoForcado(comModoSuporte(comConsultaDoContrato(r)))),
 );

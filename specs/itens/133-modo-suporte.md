@@ -1,7 +1,7 @@
 # 133 — Modo suporte: consulta, liberação pelo Coordenador e auditoria
 
 Origem: issue #133 (RN-PNL-01, RN-PNL-02, RN-PNL-03, RN-LGP-10; `docs/especificacao/17-painel-da-plataforma.md`; RF-PNL-04 "entrar em modo suporte"; canvas `SuporteAcesso.dc.html` e `PainelModoSuporte.dc.html`, só histórico). Branch: `item/133-modo-suporte`.
-Tempos: especificar 8 · construir 21
+Tempos: especificar 8 · construir 52
 
 ## 1. Objetivo
 
@@ -75,10 +75,10 @@ Etapa 1 — servidor
 
 Etapa 2 — telas
 
-- [ ] T6: botão na ficha, faixa, somente consulta, janela de motivo, textos e MSW — cobre CA1, CA3, CA5, CA6 — prova: `npx vitest run` dos arquivos do item e `npm run test:estrutura`
-- [ ] T7: aba Acesso do suporte — cobre CA7, CA8 — prova: `npx vitest run src/features/data-security` e `npx vitest run src/test/auditoriaAcoes.test.ts src/test/historicoAcoes.test.ts`
-- [ ] T8: `e2e/modo-suporte.spec.ts` (entrar, faixa na moldura, liberar, motivo, sair, 360 px, axe nos dois temas) — cobre CA1, CA3, CA6, CA8 — prova: `npm run e2e:full -- modo-suporte plataforma`
-- [ ] T9: casos visuais da aba, da faixa e da janela de motivo, e referências afetadas (abas de Dados e segurança, ficha da plataforma) — cobre CA3, CA8 — prova: `npm run test:visual:docker -- --update-snapshots --workers=2 -g "<casos>"`
+- [x] T6: botão na ficha, faixa, somente consulta, janela de motivo, textos e MSW — cobre CA1, CA3, CA5, CA6 — prova: `npx vitest run` dos arquivos do item e `npm run test:estrutura`
+- [x] T7: aba Acesso do suporte — cobre CA7, CA8 — prova: `npx vitest run src/features/data-security` e `npx vitest run src/test/auditoriaAcoes.test.ts src/test/historicoAcoes.test.ts`
+- [x] T8: `e2e/modo-suporte.spec.ts` (entrar, faixa na moldura, liberar, motivo, sair, 360 px, axe nos dois temas) — cobre CA1, CA3, CA6, CA8 — prova: `npm run e2e:full -- modo-suporte plataforma`
+- [x] T9: casos visuais da aba, da faixa e da janela de motivo, e referências afetadas (abas de Dados e segurança, ficha da plataforma) — cobre CA3, CA8 — prova: `npm run test:visual:docker -- --update-snapshots --workers=2 -g "<casos>"`
 
 ## 6. Decisões
 
@@ -91,11 +91,12 @@ Etapa 2 — telas
 - D7 (muda o comportamento): o trecho do suporte entra no contrato de tratamento de dados sem pedir novo aceite (o texto é rascunho até a revisão jurídica). Só se o texto atual não o tiver.
 - D8 (muda o comportamento): assinatura suspensa ou cancelada e aceite pendente não impedem a consulta do suporte, que existe justamente para ajudar nesses casos; as escritas continuam sujeitas à assinatura.
 - D9: item muda a moldura e o `Button`: etiquetas `sozinho` e `módulo: base`.
+- D10 (muda o comportamento): o motivo dado para uma prévia (POST que só calcula: matrícula, comunicado, benefício) é reaproveitado nas prévias seguintes do mesmo endereço até sair do modo suporte. Alternativa: perguntar a cada prévia, o que abriria a janela enquanto a pessoa preenche.
 - Suposição: onde a gestão mostra "quem fez" pelo nome da conta, o registro feito pelo suporte mostra o nome da pessoa da equipe (RNF-46); na auditoria sai "Suporte da plataforma".
 
 ## Construção
 
-Etapa 1 (servidor) feita; a Etapa 2 (T6 a T9, telas) está por fazer.
+Etapa 1 (servidor) e Etapa 2 (telas) feitas.
 
 - T1 — arquivos: `docs/especificacao/17-painel-da-plataforma.md`, `V149__support_mode.sql`, `infra/seed/46-suporte.sql` — prova: `bash infra/scripts/numeracao.sh` → sem número repetido; `SeedDataIT` verde
 - T2 — arquivos: `identity/{AccountPrincipal,SessionService,AuthController,AccountProfileController}`, `support/{SupportSessions,SupportSessionController}`, `SubscriptionGuardFilter`, `PlatformTerms`, `docs/openapi.yaml` — prova: `SupportModeIT`, `OpenApiContractTest`, `ContractRoutesTest` → verdes
@@ -116,3 +117,20 @@ Observações para a verificação e para a Etapa 2:
 - Pela CA5, os POST de prévia (matrícula, comunicado, benefício) também exigem liberação e, com ela, motivo, e contam como `support.changed`. A tela precisa prever isso.
 - `POST /users/coordinator-appointment` não está na lista de recusas da CA9 (não pede senha de novo); com liberação, o suporte consegue chamá-lo.
 
+Etapa 2 (telas)
+
+- T6 — arquivos: `features/support/SupportMode.tsx`, `features/permissions/ManagementShell.tsx`, `features/platform/PlatformOrganizationPage.tsx`, `lib/api.ts`, `features/subscription/ReadOnlyContext.tsx`, `components/ui/button.tsx`, `features/auth/{RoleShell,RequireSession,SessionProvider}.tsx`, `App.tsx`, `i18n/pt-BR.json`, `mocks/{support,handlers}.ts` — prova: `npx vitest run src/features/support` e `npm run test:estrutura` → verdes
+- T7 — arquivos: `features/data-security/{SupportAccessTab,DataSecurityPage}.tsx`, `AuditTab.test.tsx` (a lista de abas ganhou a nova) — prova: `npx vitest run src/features/data-security src/test/auditoriaAcoes.test.ts src/test/historicoAcoes.test.ts` → verdes
+- T8 — arquivos: `e2e/modo-suporte.spec.ts` — prova: `npm run e2e:full -- modo-suporte plataforma.spec` → 3 verdes (tela dentro da moldura, 360 px e axe nos dois temas)
+- T9 — arquivos: `visual/{casos,telas.visual}.ts` — prova: `npm run test:visual:docker -- --update-snapshots --workers=2 -g "<casos>"` → verdes
+
+Testes do item (Etapa 2): `npm run lint`, `npm run typecheck`, `npm run test:estrutura` (1059 testes) e `npx vitest run` de support, data-security, platform, permissions, subscription, auth, lib, components/ui, i18n, mocks, visual e dos testes de ações de auditoria → 174 arquivos, 1617 testes, sem falha; e2e acima.
+
+Referências visuais: novas `configuracoes-acesso-suporte`, `modo-suporte-faixa` e `modo-suporte-motivo`; regeradas `configuracoes-dados-seguranca`, `configuracoes-duas-etapas`, `configuracoes-auditoria-painel` (aba nova na barra) e `plataforma-organizacao` (botão). `plataforma-organizacao-acoes` rodou e não mudou.
+
+Desvios (Etapa 2):
+- D10: motivo reaproveitado nas prévias.
+- Somente consulta: como na assinatura, fica desabilitado o `Button` que grava (`writes` ou `submit`); o que não é `Button` (ex.: interruptor) continua clicável e o servidor recusa com o aviso.
+- Na aba Acesso do suporte, a equipe em modo suporte não vê "Liberar" nem "Encerrar" (o servidor recusa sempre).
+- Em modo suporte o assistente de primeiro acesso não abre.
+- O caso visual do motivo força a resposta `SUPPORT_REASON_REQUIRED`, por isso a faixa dele mostra "Só consulta".

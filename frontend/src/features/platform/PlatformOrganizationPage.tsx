@@ -5,6 +5,7 @@ import { useParams } from "react-router";
 import { Section } from "@/components/Card";
 import { useSession } from "@/features/auth/SessionProvider";
 import { GettingStartedList } from "@/features/home/GettingStartedCard";
+import { EnterSupportButton } from "@/features/support/SupportMode";
 import { PlatformOrganizationActions } from "./PlatformOrganizationActions";
 import { PlatformOrganizationFeatures } from "./PlatformOrganizationFeatures";
 import { useScreenTrail } from "@/components/layout/screenTrail";
@@ -89,7 +90,12 @@ function Detail({ id, d, role, reload }: { id: string; d: PlatformOrganizationDe
   const x = d.activeDiscount;
   return (
     <>
-      <PageHeader title={o.name} actions={o.risk.atRisk ? <Badge tone="danger">{t("platform.organizations.risk.badge")}</Badge> : undefined} />
+      <PageHeader title={o.name} actions={
+        <>
+          {o.risk.atRisk && <Badge tone="danger">{t("platform.organizations.risk.badge")}</Badge>}
+          <EnterSupportButton organizationId={id} />
+        </>
+      } />
       <Section title={t("platform.organization.data.title")} heading="h2">
         <Fields>
           <Field label={t("platform.organization.data.coordinator")}>{o.coordinatorName ?? dash(t)}</Field>

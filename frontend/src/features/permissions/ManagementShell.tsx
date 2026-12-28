@@ -17,6 +17,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { hasUnseen, newsContent } from "@/features/news/content";
 import { BellButton } from "@/features/notifications/BellButton";
 import { ReadOnlyProvider } from "@/features/subscription/ReadOnlyContext";
+import { SupportBanner, SupportReason } from "@/features/support/SupportMode";
 import { SubscriptionBanner } from "@/features/subscription/SubscriptionBanner";
 import { PlatformNoticeBanner } from "@/features/platform/PlatformNoticeBanner";
 import { PaymentBanners } from "@/features/units/PaymentBanners";
@@ -70,7 +71,9 @@ export function ManagementShell() {
   }
   if (groups.length === 0) return <AreaUnavailablePage bare />;
   const link = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId) : undefined;
-  const roleLabel = link && ["ADMINISTRATOR", "COORDINATOR"].includes(link.role) ? t(`layout.roles.${link.role}`) : undefined;
+  // RN-PNL-02: em modo suporte quem está na moldura é a equipe: sem perfil no menu, sem sino e sem trocar de vínculo.
+  const support = state.status === "ready" ? state.session.support : undefined;
+  const roleLabel = !support && link && ["ADMINISTRATOR", "COORDINATOR"].includes(link.role) ? t(`layout.roles.${link.role}`) : undefined;
   const account = state.status === "ready" ? state.session.account : undefined;
   const accountName = account?.name || account?.email || "";
   const route = findRoute(pathname);
@@ -96,17 +99,18 @@ export function ManagementShell() {
           tabs={buildTabs(permissions, t)}
           onLogout={side.logout}
           switchLink={many}
-          notice={<><SubscriptionBanner /><PlatformNoticeBanner /></>}
+          notice={<>{support && <SupportBanner support={support} />}<SubscriptionBanner /><PlatformNoticeBanner /></>}
           // issue 954: o aviso só vale no Início e no Financeiro e só para quem reconecta (escrita em Configurações da unidade, a mesma que o servidor exige).
           banners={allowed && showsConnectionNotice(route) && permissions.UNIT_SETTINGS === "FULL" ? <PaymentBanners coordinator={link?.role === "COORDINATOR"} /> : undefined}
           search={<GlobalSearch />}
-          bell={<BellButton />}
+          bell={support ? undefined : <BellButton />}
           userMenu={<UserMenu name={accountName} roleLabel={roleLabel} onLogout={side.logout} switchLink={many} newsLink hasNews={hasUnseen(newsContent, account?.newsSeenUntil)} {...photo} />}
         >
           <ScreenTrailContext.Provider value={setScreenTrail}>
             <Outlet />
           </ScreenTrailContext.Provider>
         </BrandedLayout>
+        {support && <SupportReason organizationId={support.organizationId} />}
         </ReadOnlyProvider>
         {side.failed && <LogoutError onRetry={side.logout} />}
       </UnitScopeProvider>

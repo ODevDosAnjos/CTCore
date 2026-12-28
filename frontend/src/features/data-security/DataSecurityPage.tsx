@@ -11,6 +11,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { useTabParam } from "@/components/ui/useTabParam";
 import { AuditTab } from "@/features/data-security/AuditTab";
 import { ImportTab } from "@/features/data-security/ImportTab";
+import { SupportAccessTab } from "@/features/data-security/SupportAccessTab";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { SwitchRow } from "@/features/units/SwitchRow";
 import { api } from "@/lib/api";
@@ -95,6 +96,7 @@ export function DataSecurityPage() {
   const tabs = [
     { id: "auditoria", label: t("dataSecurity.tabs.audit"), content: <AuditTab /> },
     ...(permissions && permissions.IMPORT !== "NONE" ? [{ id: "importar-exportar", label: t("dataSecurity.tabs.importExport"), content: <ImportTab /> }] : []),
+    ...(permissions && permissions.SUPPORT_ACCESS !== "NONE" ? [{ id: "acesso-suporte", label: t("dataSecurity.tabs.support"), content: <SupportAccessTab /> }] : []),
     ...(permissions && permissions.REQUIRE_ADMIN_TWO_FACTOR !== "NONE" ? [{ id: "duas-etapas", label: t("dataSecurity.tabs.twoFactor"), content: <TwoFactorTab /> }] : []),
   ];
   const [tab, setTab] = useTabParam(tabs.map((x) => x.id));
