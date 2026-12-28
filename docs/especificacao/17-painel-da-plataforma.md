@@ -28,6 +28,7 @@ Duas etapas obrigatória para os dois.
   - Quem entra em modo suporte (Dono ou Suporte) vê a gestão com o alcance do Coordenador, na mesma moldura, até sair ou a sessão acabar. O portal do aluno fica fora.
   - A liberação dura 24 horas fixas, uma ativa por vez, sem vínculo com chamado; só o Coordenador libera e encerra.
   - Mesmo com liberação, o suporte não mexe no acesso de suporte, na assinatura, no aceite dos termos da plataforma, nas ações que pedem senha de novo (RN-ACE-21) nem nas notificações, e não exporta dados.
+  - O suporte nunca ganha vínculo com a organização: não se nomeia Administrador (RN-ORG-07). A conta da equipe também não altera o próprio nome, telefone ou foto, nem baixa os dados da conta, por dentro da academia: nada da conta pessoal dela entra na auditoria da organização.
   - Vão para a auditoria a entrada, a saída, cada caminho consultado (uma vez por entrada), cada alteração com o motivo, a liberação e o encerramento.
   - Assinatura suspensa ou cancelada e aceite de termos pendente não impedem a consulta; as alterações continuam sujeitas à assinatura. (Issue 133, decisão do agente.)
 - **RN-PNL-04.** Selo "Em risco", com o motivo, quando: a gestão está sem acesso há 14 dias, a fatura está em atraso, o Mercado Pago está desconectado há 7 dias, ou os alunos ativos caíram 20% em 2 ciclos.

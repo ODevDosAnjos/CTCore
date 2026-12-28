@@ -819,3 +819,17 @@ describe("AccountPage: Privacidade no portal (issue 118, RF-LGP-02)", () => {
     expect(screen.getByRole("button", { name: "Baixar Meus Dados" })).toBeInTheDocument();
   });
 });
+
+describe("Minha conta em modo suporte (issue 133)", () => {
+  it.each([
+    ["no computador", false],
+    ["no celular", true],
+  ])("CA12: %s mostra só a aba Segurança, sem a lista de atalhos", async (_n, narrow) => {
+    setDeviceNarrow(narrow);
+    const support = { organizationId: "o", organizationName: "Alfa", canWrite: false, until: null };
+    await setup("COORDINATOR", OFF, "/conta", [http.get("/api/v1/auth/session", () => HttpResponse.json({ ...session("COORDINATOR"), support }))]);
+    await ready();
+    expect(screen.getAllByRole("tab", { hidden: true }).map((t) => t.textContent)).toEqual(["Segurança"]);
+    expect(screen.queryByRole("link", { name: /Perfil|Privacidade/ })).not.toBeInTheDocument();
+  });
+});

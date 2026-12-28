@@ -94,7 +94,7 @@ class SupportWriteIT extends SupportBase {
         Cookie coordinator = member("COORDINATOR", org);
         grant(coordinator);
         for (String path : List.of("/api/v1/support-access", "/api/v1/support-access/" + ZERO + "/end", "/api/v1/subscription/cancel",
-                "/api/v1/organization/platform-terms", "/api/v1/organization/coordination-transfer",
+                "/api/v1/organization/platform-terms", "/api/v1/organization/coordination-transfer", "/api/v1/users/coordinator-appointment",
                 "/api/v1/units/" + ZERO + "/deactivation", "/api/v1/students/" + ZERO + "/anonymization", "/api/v1/notifications/read-all")) {
             var refused = write(HttpMethod.POST, path, Map.of(), session, REASON);
             assertThat(refused.getResponse().getStatus()).as(path).isEqualTo(403);
@@ -111,6 +111,7 @@ class SupportWriteIT extends SupportBase {
         }
         assertThat(body(get("/api/v1/permissions", session).andReturn()).toString()).contains("\"EXPORT_LISTS\":\"NONE\"");
         assertThat(count("select count(*) from support_grant where ended_at is null")).isEqualTo(1);
+        assertThat(count("select count(*) from account_link")).isEqualTo(1); // só o do Coordenador
         assertThat(actions(org)).doesNotContain("support.changed", "support.viewed");
     }
 

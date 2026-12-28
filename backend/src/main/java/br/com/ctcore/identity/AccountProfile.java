@@ -26,7 +26,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
- * RF-ACE-04: name, phone and photo of the session's own account, only with an active management link. {@code account} has
+ * RF-ACE-04: name, phone and photo of the session's own account, only with an active management link (never in support mode). {@code account} has
  * no row-level security: the barrier is the filter by the account of the session. The audit goes to the active organization,
  * the only one the request may write (RN-ORG-01).
  */
@@ -51,7 +51,7 @@ public class AccountProfile {
     }
 
     public void requireAccess(AccountPrincipal who) {
-        if (who == null || who.role() == null || !who.role().management()) {
+        if (who == null || who.support() || who.role() == null || !who.role().management()) {
             throw new AccessDeniedException("Management link required");
         }
     }

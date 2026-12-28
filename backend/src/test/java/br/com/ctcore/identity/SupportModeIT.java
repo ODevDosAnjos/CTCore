@@ -11,6 +11,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RN-PNL-01 e RN-PNL-02: entrar, ver só a organização em que entrou e sair. */
 @Import({AuthBase.Config.class})
@@ -100,6 +102,23 @@ class SupportModeIT extends SupportBase {
         } finally {
             admin.update("delete from platform_document where version = 99");
         }
+    }
+
+    @Test
+    @DisplayName("RN-PNL-02, issue 133 CA12: em modo suporte a conta pessoal não muda, não sai e não entra na auditoria da academia")
+    void ownAccountIsRefused() throws Exception {
+        UUID org = subscribed("Alfa");
+        Cookie session = supporting(org);
+        var before = admin.queryForList("select name, phone, photo from account order by id");
+        var audited = actions(org);
+        assertThat(call(HttpMethod.PUT, "/api/v1/auth/profile", Map.of("name", "Outro Nome"), session).getResponse().getStatus()).isEqualTo(403);
+        var photo = MockMvcRequestBuilders.multipart(HttpMethod.PUT, "/api/v1/auth/profile/photo")
+                .file(new MockMultipartFile("file", "foto.png", "image/png", new byte[] {1}));
+        assertThat(send(photo, null, session).andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(status(HttpMethod.DELETE, "/api/v1/auth/profile/photo", session)).isEqualTo(403);
+        assertThat(status(HttpMethod.GET, "/api/v1/auth/data-export", session)).isEqualTo(403);
+        assertThat(admin.queryForList("select name, phone, photo from account order by id")).isEqualTo(before);
+        assertThat(actions(org)).isEqualTo(audited);
     }
 
     @Test

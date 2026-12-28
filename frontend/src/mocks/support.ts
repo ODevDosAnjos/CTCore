@@ -22,7 +22,7 @@ const error = (status: number, code: string) => HttpResponse.json({ code, messag
 
 // As mesmas listas do SupportModeFilter do servidor.
 const OUTSIDE = /^\/(auth|public|platform|simulator)\/|^\/(permissions|client-errors|webhooks\/payments)$/;
-const FORBIDDEN = /^\/(support-access|subscription|notifications)(\/|$)|^\/organization\/(platform-terms|coordination-transfer)$|^\/units\/[^/]+\/deactivation$|^\/students\/[^/]+\/anonymization$/;
+const FORBIDDEN = /^\/(support-access|subscription|notifications)(\/|$)|^\/organization\/(platform-terms|coordination-transfer)$|^\/units\/[^/]+\/deactivation$|^\/students\/[^/]+\/anonymization$|^\/users\/coordinator-appointment$/;
 const EXPORT = /^\/audit\/export$|^\/students\/[^/]+\/data-export$/;
 
 /** A recusa do modo suporte para o pedido, ou nada; a escrita aceita conta na liberação. `path` sem o prefixo /api/v1. */
