@@ -112,7 +112,7 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 ## UC-14 · Assinatura atrasa
 
-1. A fatura vence sem pagamento: aviso na gestão e por e-mail ao Coordenador; Administradores veem a faixa.
+1. A fatura vence sem pagamento: aviso na gestão e por e-mail ao Coordenador e ao E-mail das Faturas; Administradores veem a faixa.
 2. Do 8º dia: somente leitura. Do 31º: suspensa.
 3. O Coordenador paga. O acesso volta na hora (RN-ASS-08); se estava suspensa, o ciclo recomeça nesse dia (RN-ASS-26).
 

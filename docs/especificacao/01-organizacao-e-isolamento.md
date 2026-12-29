@@ -14,7 +14,7 @@ Coordenador (tudo), Administrador (vê as configurações da organização e alt
 
 ## Dados
 
-- **Organização:** nome, logo, site e redes sociais (Instagram, Facebook, YouTube; opcionais), nome (ou razão social) e CNPJ ou CPF do titular (os dois opcionais e independentes; o nome tem até 160 caracteres, RN-MAT-21) e e-mail que recebe as faturas da assinatura (hoje só guardado; o envio é a issue #1238), Coordenador, situação da assinatura, data de entrada, configurações da organização.
+- **Organização:** nome, logo, site e redes sociais (Instagram, Facebook, YouTube; opcionais), nome (ou razão social) e CNPJ ou CPF do titular (os dois opcionais e independentes; o nome tem até 160 caracteres, RN-MAT-21) e e-mail que recebe as faturas da assinatura (recebe os avisos da RN-ASS-07), Coordenador, situação da assinatura, data de entrada, configurações da organização.
 - **Unidade:** organização, nome, endereço completo com coordenadas, telefone, e-mail de contato, CNPJ opcional (sai nos recibos), razão social opcional (até 160 caracteres, RN-MAT-21), fuso horário (vem do estado do endereço, sem campo na tela; padrão America/Sao_Paulo quando o estado não define outro), fotos (uma de capa e até 6 da estrutura, JPG, PNG ou WebP, cortadas em 4:3), horário de funcionamento (por dia da semana, com mais de um período por dia), apresentação (até 300 caracteres), Instagram (opcional; vazio, vale o da organização), situação (Ativa, Desativada), configurações da unidade.
 
 ### Configurações da organização (só o Coordenador altera)

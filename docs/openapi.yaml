@@ -7204,7 +7204,7 @@ components:
       properties:
         holderName: { type: string, nullable: true, maxLength: 160, description: 'Aparado; vazio, nulo ou omitido limpa.' }
         holderDocument: { type: string, nullable: true, description: 'CPF ou CNPJ, com ou sem máscara; vazio, nulo ou omitido limpa.' }
-        billingEmail: { type: string, nullable: true, maxLength: 254, description: 'Vazio, nulo ou omitido limpa.' }
+        billingEmail: { type: string, nullable: true, maxLength: 254, description: 'Recebe os avisos da RN-ASS-07. Vazio, nulo ou omitido limpa.' }
     SubscriptionDiscount:
       type: object
       required: [kind, value]
