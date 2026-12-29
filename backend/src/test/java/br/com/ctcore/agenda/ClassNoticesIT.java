@@ -206,6 +206,33 @@ class ClassNoticesIT extends FutureLessonsBase {
     }
 
     @Test
+    @DisplayName("RN-AGE-02 (issue 1282): o e-mail mostra o horário novo inteiro, agrupado, e \"a partir de\" é a primeira aula de um dia mudado; com o titular, um e-mail só")
+    void scheduleChangedPerDay() throws Exception {
+        Setup s = generated(MONDAY, WEDNESDAY, FRIDAY);
+        adult(s, "adulto@example.test");
+        var me = who(s.t(), Role.COORDINATOR);
+        body(putClass(s.klass(), notifying(weekBody(s, s.beto(), "1 19:00-20:00", "3 19:00-20:00", "5 20:00-21:00")), me), 200);
+        assertThat(to("CLASS_CHANGED")).containsExactly("adulto@example.test");
+        assertThat(text("CLASS_CHANGED")).contains("Novo horário: Seg e Qua, das 19:00 às 20:00; Sex, das 20:00 às 21:00, a partir de 18/06/2027.", "Novo professor: Beto");
+    }
+
+    @Test
+    @DisplayName("RN-AGE-02 (issue 1282): retirar um dia mostra o horário que ficou, a partir da próxima aula; dia mudado sem aula à frente não leva a linha")
+    void removedDay() throws Exception {
+        Setup s = generated(MONDAY, FRIDAY);
+        adult(s, "adulto@example.test");
+        var me = who(s.t(), Role.COORDINATOR);
+        body(putClass(s.klass(), notifying(weekBody(s, s.ana(), "5 19:00-20:00")), me), 200);
+        assertThat(text("CLASS_CHANGED")).contains("Novo horário: Sex, das 19:00 às 20:00, a partir de 18/06/2027.");
+
+        adminJdbc().update("delete from email_message");
+        adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (gen_random_uuid(), ?, ?, ?, ?, 'Recesso')",
+                s.t().orgId(), s.t().unitId(), TODAY, TODAY.plusDays(70));
+        body(putClass(s.klass(), notifying(weekBody(s, s.ana(), "1 07:00-08:00", "5 19:00-20:00")), me), 200);
+        assertThat(emails()).isZero();
+    }
+
+    @Test
     @DisplayName("CA10: horário e titular juntos são um e-mail só; só o titular leva o nome dele")
     void headAndSchedule() throws Exception {
         Setup s = generated(MONDAY);

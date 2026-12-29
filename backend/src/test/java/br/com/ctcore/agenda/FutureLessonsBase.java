@@ -67,6 +67,25 @@ abstract class FutureLessonsBase extends NoClassDayBase {
         return b;
     }
 
+    /** Turma com horário por dia (issue 1282): cada item é "dia início-término", como "5 20:00-21:00". */
+    Map<String, Object> weekBody(Setup s, UUID head, String... slots) {
+        Map<String, Object> b = classBody(s, head, "19:00", "20:00");
+        b.put("schedule", java.util.Arrays.stream(slots).map(x -> x.split("[ -]"))
+                .map(p -> Map.of("weekday", Integer.parseInt(p[0]), "startsAt", p[1], "endsAt", p[2])).toList());
+        return b;
+    }
+
+    JsonNode newWeek(Setup s, AccountPrincipal who, String... slots) throws Exception {
+        return body(putClass(s.klass(), weekBody(s, s.ana(), slots), who), 200);
+    }
+
+    /** As aulas do dia da semana, como "id|data|início|término|situação|substituição", para conferir que continuam as mesmas. */
+    List<String> day(UUID klass, int weekday) {
+        return adminJdbc().queryForList("select id || '|' || lesson_date || '|' || to_char(starts_at, 'HH24:MI') || '|' || to_char(ends_at, 'HH24:MI') || '|' "
+                + "|| cancelled || '|' || substitute from lesson where class_id = ? and extract(isodow from coalesce(original_date, lesson_date)) = ? order by lesson_date, starts_at",
+                String.class, klass, weekday);
+    }
+
     MockHttpServletResponse putClass(UUID klass, Map<String, Object> body, AccountPrincipal who) throws Exception {
         return send(MockMvcRequestBuilders.put("/api/v1/classes/" + klass), body, who);
     }

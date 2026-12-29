@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -120,9 +121,6 @@ public class TrainingClassWrite {
             }
             out.add(new TrainingClasses.Slot(s.weekday(), s.startsAt(), s.endsAt()));
         }
-        if (out.stream().map(s -> s.startsAt() + s.endsAt()).distinct().count() > 1) { // RN-TUR-01 (#910)
-            throw new ApiValidationException("schedule", "o mesmo horário em todos os dias");
-        }
         out.sort(Comparator.comparingInt(TrainingClasses.Slot::weekday));
         return out;
     }
@@ -192,7 +190,9 @@ public class TrainingClassWrite {
             boolean changed = !before.schedule().equals(c.schedule());
             boolean notify = (changed || newHead) && !Boolean.FALSE.equals(c.notifyClass());
             if (changed) scheduleChange.changed(id, before.schedule(), c.schedule(), actor(who), ip);
-            if (notify) notices.classChanged(who.organizationId(), id, changed, toNewHead > 0); // RN-AGE-02: depois das aulas refeitas, um e-mail só
+            Set<Integer> newTimes = c.schedule().stream().filter(s -> !before.schedule().contains(s)).map(TrainingClasses.Slot::weekday)
+                    .collect(Collectors.toSet()); // dias que entraram ou mudaram de hora
+            if (notify) notices.classChanged(who.organizationId(), id, changed, newTimes, toNewHead > 0); // RN-AGE-02: depois das aulas refeitas, um e-mail só
             Set<UUID> oldAssistants = new LinkedHashSet<>(before.assistants().stream().map(TrainingClasses.Ref::id).toList());
             Map<String, Object> old = snapshot(before.name(), before.variation(), before.modality().id(), before.ageRange() == null ? null : before.ageRange().id(),
                     before.schedule(), before.capacity(), before.head().id(), oldAssistants);
@@ -221,7 +221,7 @@ public class TrainingClassWrite {
         jdbc.sql("delete from training_class_assistant where organization_id = :org and class_id = :id and teacher_id = :t")
                 .param("org", who.organizationId()).param("id", classId).param("t", newHeadId).update();
         int toNewHead = future.headChanged(who.organizationId(), classId, newHeadId);
-        notices.classChanged(who.organizationId(), classId, false, toNewHead > 0);
+        notices.classChanged(who.organizationId(), classId, false, Set.of(), toNewHead > 0);
         audit.record(new AuditEntry(actor(who), "class.updated", "training_class", classId.toString(), row.unit(),
                 Map.of("headTeacherId", row.head().toString()), Map.of("headTeacherId", newHeadId.toString(), "lessonsToNewHead", toNewHead), null, ip));
     }

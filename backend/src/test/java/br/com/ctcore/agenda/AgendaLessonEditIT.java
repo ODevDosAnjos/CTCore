@@ -6,7 +6,9 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -203,6 +205,113 @@ class AgendaLessonEditIT extends AgendaBase {
         assertThat(row(l2)).startsWith(TODAY.plusDays(22) + " 20:00:00");
         assertThat(row(l3)).startsWith(TODAY.plusDays(29) + " 20:00:00");
         assertThat(row(l4)).startsWith(TODAY.plusDays(43) + " 20:00:00");
+    }
+
+    /** A data do dia {@code day} na semana {@code week} (0 é a que começa na próxima segunda, 21/06/2027; hoje é quarta, 16/06/2027). */
+    private static LocalDate on(DayOfWeek day, int week) {
+        return TODAY.with(TemporalAdjusters.next(DayOfWeek.MONDAY)).plusDays(day.getValue() - 1).plusWeeks(week);
+    }
+
+    private UUID[] lessons(Tenant t, UUID klass, UUID teacher, DayOfWeek day, String from, String to) {
+        return new UUID[] {lesson(t, klass, teacher, on(day, 0), from, to, false, false), lesson(t, klass, teacher, on(day, 1), from, to, false, false)};
+    }
+
+    private String at(LocalDate date, String from, String to) {
+        return date + " " + from + ":00 " + to + ":00";
+    }
+
+    @Test
+    @DisplayName("RN-AGE-04 (issue 1282): em FOLLOWING o horário novo vale só nos dias de mesmo horário; professor e data valem para todas; vale o dia original")
+    void followingWithHoursPerDay() throws Exception {
+        var t = tenant();
+        UUID ana = teacher(t, "Ana", null);
+        UUID beto = teacher(t, "Beto", null);
+        UUID judo = modality(t, "Judô");
+        adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id) values (?, ?, ?)", t.orgId(), beto, judo);
+        UUID c = klass(t, "Judô", judo, ana, "ACTIVE");
+        slot(t, c, 1, "19:00", "20:00");
+        slot(t, c, 3, "19:00", "20:00");
+        slot(t, c, 5, "20:00", "21:00");
+        UUID[] mon = lessons(t, c, ana, DayOfWeek.MONDAY, "19:00", "20:00");
+        UUID[] wed = lessons(t, c, ana, DayOfWeek.WEDNESDAY, "19:00", "20:00");
+        UUID[] fri = lessons(t, c, ana, DayOfWeek.FRIDAY, "20:00", "21:00");
+        var coord = who(t, Role.COORDINATOR);
+
+        // Só o professor da segunda: a sexta continua às 20h.
+        ok(put(mon[0], body("FOLLOWING", on(DayOfWeek.MONDAY, 0), "19:00", "20:00", beto), coord));
+        assertThat(row(fri[0])).isEqualTo(at(on(DayOfWeek.FRIDAY, 0), "20:00", "21:00") + " true true");
+        assertThat(row(fri[1])).isEqualTo(at(on(DayOfWeek.FRIDAY, 1), "20:00", "21:00") + " true true");
+        assertThat(row(wed[1])).isEqualTo(at(on(DayOfWeek.WEDNESDAY, 1), "19:00", "20:00") + " true true");
+        assertThat(teacherOf(fri[1])).isEqualTo(beto);
+
+        // Mudar a hora da segunda vale nela e na quarta, que têm o mesmo horário; a data desloca todas.
+        ok(put(mon[0], body("FOLLOWING", on(DayOfWeek.MONDAY, 0).plusDays(1), "18:00", "19:00", ana), coord));
+        assertThat(row(mon[0])).startsWith(at(on(DayOfWeek.MONDAY, 0).plusDays(1), "18:00", "19:00"));
+        assertThat(row(mon[1])).startsWith(at(on(DayOfWeek.MONDAY, 1).plusDays(1), "18:00", "19:00"));
+        assertThat(row(wed[0])).startsWith(at(on(DayOfWeek.WEDNESDAY, 0).plusDays(1), "18:00", "19:00"));
+        assertThat(row(fri[0])).startsWith(at(on(DayOfWeek.FRIDAY, 0).plusDays(1), "20:00", "21:00"));
+        assertThat(teacherOf(fri[0])).isEqualTo(ana);
+
+        // Depois de deslocada, a aula continua valendo pelo dia original: a sexta (agora no sábado) fica às 20h.
+        ok(put(mon[0], body("FOLLOWING", on(DayOfWeek.MONDAY, 0).plusDays(1), "17:00", "18:00", ana), coord));
+        assertThat(row(wed[1])).startsWith(at(on(DayOfWeek.WEDNESDAY, 1).plusDays(1), "17:00", "18:00"));
+        assertThat(row(fri[1])).startsWith(at(on(DayOfWeek.FRIDAY, 1).plusDays(1), "20:00", "21:00"));
+    }
+
+    @Test
+    @DisplayName("RN-AGE-04 (issue 1282): aula repetida é conferida com o horário que cada aula vai ter")
+    void followingClashUsesOwnHours() throws Exception {
+        var t = tenant();
+        UUID ana = teacher(t, "Ana", null);
+        UUID c = klass(t, "Judô", modality(t, "Judô"), ana, "ACTIVE");
+        slot(t, c, 1, "19:00", "20:00");
+        slot(t, c, 5, "20:00", "21:00");
+        UUID mon = lesson(t, c, ana, on(DayOfWeek.MONDAY, 0), "19:00", "20:00", false, false);
+        UUID fri = lesson(t, c, ana, on(DayOfWeek.FRIDAY, 0), "20:00", "21:00", false, false);
+        lesson(t, c, ana, on(DayOfWeek.FRIDAY, 0).plusDays(1), "20:00", "21:00", true, false);
+
+        var clash = put(mon, body("FOLLOWING", on(DayOfWeek.MONDAY, 0).plusDays(1), "19:00", "20:00", ana), who(t, Role.COORDINATOR));
+
+        assertThat(clash.getStatus()).as(clash.getContentAsString()).isEqualTo(409);
+        assertThat(row(mon)).startsWith(at(on(DayOfWeek.MONDAY, 0), "19:00", "20:00"));
+        assertThat(row(fri)).startsWith(at(on(DayOfWeek.FRIDAY, 0), "20:00", "21:00"));
+    }
+
+    @Test
+    @DisplayName("RN-AGE-04 (issue 1282): aula de dia que saiu da turma leva o horário só às do mesmo dia da semana")
+    void followingFromRemovedDay() throws Exception {
+        var t = tenant();
+        UUID ana = teacher(t, "Ana", null);
+        UUID c = klass(t, "Judô", modality(t, "Judô"), ana, "ACTIVE");
+        slot(t, c, 1, "19:00", "20:00");
+        slot(t, c, 5, "20:00", "21:00");
+        UUID[] tue = lessons(t, c, ana, DayOfWeek.TUESDAY, "07:00", "08:00");
+        UUID mon = lesson(t, c, ana, on(DayOfWeek.MONDAY, 1), "19:00", "20:00", false, false);
+        UUID fri = lesson(t, c, ana, on(DayOfWeek.FRIDAY, 0), "20:00", "21:00", false, false);
+
+        ok(put(tue[0], body("FOLLOWING", on(DayOfWeek.TUESDAY, 0), "06:00", "07:00", ana), who(t, Role.COORDINATOR)));
+
+        assertThat(row(tue[1])).startsWith(at(on(DayOfWeek.TUESDAY, 1), "06:00", "07:00"));
+        assertThat(row(mon)).startsWith(at(on(DayOfWeek.MONDAY, 1), "19:00", "20:00"));
+        assertThat(row(fri)).startsWith(at(on(DayOfWeek.FRIDAY, 0), "20:00", "21:00"));
+    }
+
+    @Test
+    @DisplayName("RN-AGE-04 (issue 1282): turma de um horário só continua como antes: o horário novo vale em todas as seguintes, até na de dia que saiu")
+    void followingWithOneTime() throws Exception {
+        var t = tenant();
+        UUID ana = teacher(t, "Ana", null);
+        UUID c = klass(t, "Judô", modality(t, "Judô"), ana, "ACTIVE");
+        slot(t, c, 1, "19:00", "20:00");
+        slot(t, c, 5, "19:00", "20:00");
+        UUID mon = lesson(t, c, ana, on(DayOfWeek.MONDAY, 0), "19:00", "20:00", false, false);
+        UUID fri = lesson(t, c, ana, on(DayOfWeek.FRIDAY, 0), "19:00", "20:00", false, false);
+        UUID gone = lesson(t, c, ana, on(DayOfWeek.TUESDAY, 1), "07:00", "08:00", false, true);
+
+        ok(put(mon, body("FOLLOWING", on(DayOfWeek.MONDAY, 0), "18:00", "19:00", ana), who(t, Role.COORDINATOR)));
+
+        assertThat(row(fri)).startsWith(at(on(DayOfWeek.FRIDAY, 0), "18:00", "19:00"));
+        assertThat(row(gone)).startsWith(at(on(DayOfWeek.TUESDAY, 1), "18:00", "19:00"));
     }
 
     @Test
