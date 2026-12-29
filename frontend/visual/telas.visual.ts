@@ -889,7 +889,8 @@ for (const caso of casos) {
         // issue 955: o clique do login deixa o mouse sobre a primeira linha de "Sua Semana", que sairia no print com o hover
         // RF-AUD-02: o mesmo com o cartão da auditoria a 390 px, que agora é link.
         // issue 1282: a 390 px, sem a seção Capacidade, o clique do login segue sobre o "Desativar" da ficha sem professor (o #1261 tira o mouse em todo caso).
-        if (caso.nome === "inicio-professor" || caso.nome === "configuracoes-dados-seguranca" || caso.nome === "turma-painel-sem-professor") await page.mouse.move(0, 0);
+        // Na sessão vencida ele fica sobre o "Entrar" do novo login (falhou duas vezes no CI do #1302).
+        if (caso.nome === "inicio-professor" || caso.nome === "configuracoes-dados-seguranca" || caso.nome === "turma-painel-sem-professor" || caso.nome === "sessao-vencida") await page.mouse.move(0, 0);
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });
       });
     }
