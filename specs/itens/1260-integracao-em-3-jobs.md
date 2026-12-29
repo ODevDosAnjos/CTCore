@@ -28,4 +28,4 @@ O `verify` inteiro passou de 35 min e foi cortado sem teste vermelho. Dividir os
 
 - `partes-it.test.sh`, `changed-areas.test.sh`, `numeracao.sh` e `actionlint`: passaram no local.
 - CI do PR (execução 52607907608): as 3 partes passaram em 14m42s, 6m30s e 7m44s, com 379 classes e nenhuma repetida; `backend-coverage` passou em 34 s. Antes, o `backend` inteiro levou 34 min no PR #1258.
-- D7 se prova no job `visual` do CI, com a suíte inteira e sem regerar referência.
+- D7 se prova no job `visual` do CI, com a suíte inteira. Na execução 52612284774, 6 das 1.280 imagens divergiram porque a referência tinha sido gravada com o mouse sobre um botão: `inicio`, `inicio-administrador` e `turma-painel-sem-professor`, a 390 px, claro e escuro. Trocadas pelas geradas nesse CI, com a diferença conferida (só a cor do botão); 20 de 20 no visual local dessas telas.
