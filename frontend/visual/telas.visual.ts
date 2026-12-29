@@ -862,8 +862,8 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       }
     }
   }
-  // o mouse fica sobre o botão que abriu a janela e o hover dele muda conforme a carga (CI): tira o mouse da tela
-  if (passos.length > 0) await page.mouse.move(0, 0);
+  // o mouse fica onde foi o último clique (o "Entrar" do login ou o botão que abriu a janela) e o hover do que está embaixo muda conforme a carga (CI): tira o mouse da tela
+  await page.mouse.move(0, 0);
   await assentar(page, perfil);
   // o aceite do termo antes refazia a tela do zero (a rolagem do clique voltava a 0); com o cache ela fica onde o clique deixou
   if (termoCanvas) await page.evaluate("window.scrollTo(0, 0)");
@@ -886,9 +886,6 @@ for (const caso of casos) {
         await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.unidadesCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.unidadeUnica, caso.modoSuporte);
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });
-        // issue 955: o clique do login deixa o mouse sobre a primeira linha de "Sua Semana", que sairia no print com o hover
-        // RF-AUD-02: o mesmo com o cartão da auditoria a 390 px, que agora é link.
-        if (caso.nome === "inicio-professor" || caso.nome === "configuracoes-dados-seguranca") await page.mouse.move(0, 0);
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });
       });
     }

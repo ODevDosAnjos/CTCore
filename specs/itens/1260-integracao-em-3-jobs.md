@@ -1,6 +1,6 @@
 # 1260 — Dividir os testes de integração do back-end em 3 jobs no CI
 
-Origem: issue #1260. Branch: `item/1260-integracao-em-3-jobs`, a partir da `origin/dev`. Só CI: sem código de produção, migração ou tela.
+Origem: issue #1260. Branch: `item/1260-integracao-em-3-jobs`, a partir da `origin/dev`. Só CI e testes: sem código de produção, migração ou tela.
 Tempos: não medidos
 
 ## 1. Objetivo
@@ -22,8 +22,10 @@ O `verify` inteiro passou de 35 min e foi cortado sem teste vermelho. Dividir os
 - D4: limite de 25 min no passo e 30 no job, por parte.
 - D5: o monitor usa `{{.Name}}` e registra também a CPU; `{{.Image}}` não existe em `docker stats`.
 - D6: quando o repositório voltar a ser privado, a estratégia do CI será reavaliada (decisão de `itallovidal`, 29/12/2026).
+- D7: o teste visual tira o mouse da tela em todo caso, não só nos que têm passos. No CI deste PR, `sessao-vencida-390-escuro` falhou porque o clique do login deixou o mouse sobre o "Entrar" da tela seguinte (causa: teste instável). Entrou aqui por pedido de `itallovidal`. As duas exceções por nome de caso ficaram desnecessárias e saíram.
 
 ## 4. Prova
 
 - `partes-it.test.sh`, `changed-areas.test.sh`, `numeracao.sh` e `actionlint`: passaram no local.
-- As 3 partes e a cobertura somada só se provam no CI do PR.
+- CI do PR (execução 52607907608): as 3 partes passaram em 14m42s, 6m30s e 7m44s, com 379 classes e nenhuma repetida; `backend-coverage` passou em 34 s. Antes, o `backend` inteiro levou 34 min no PR #1258.
+- D7 se prova no job `visual` do CI, com a suíte inteira e sem regerar referência.
