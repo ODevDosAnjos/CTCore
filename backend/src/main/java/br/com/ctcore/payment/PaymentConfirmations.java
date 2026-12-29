@@ -5,6 +5,7 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.billing.Charges;
+import br.com.ctcore.billing.PayLinks;
 import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.integration.PaymentStatus;
@@ -60,9 +61,12 @@ public class PaymentConfirmations {
     private final ReceiptMailer mailer;
     private final Refunds refunds;
     private final ProviderPayments provider;
+    private final PayLinks payLinks;
 
     public PaymentConfirmations(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PaymentGateway gateway, Payments payments, AuditService audit,
-            Notifications notifications, Clock clock, ReceiptMailer mailer, Refunds refunds, ProviderPayments provider) {
+            Notifications notifications, Clock clock, ReceiptMailer mailer, Refunds refunds, ProviderPayments provider,
+            PayLinks payLinks) {
+        this.payLinks = payLinks;
         this.provider = provider;
         this.refunds = refunds;
         this.jdbc = jdbc;
@@ -404,7 +408,17 @@ public class PaymentConfirmations {
                 + "from payment_attempt_charge pc join charge c on c.id = pc.charge_id" + PortalFinance.JOIN + "where pc.attempt_id = :a")
                 .param("a", a.id()).query(String.class).single();
         String method = recordedMethod(refusedMethod);
-        after.add(() -> mailer.refused(org, to, a.amountCents(), method, references));
+        String link = payLinkWithoutAccount(org, a.id());
+        after.add(() -> mailer.refused(org, to, link, a.amountCents(), method, references));
+    }
+
+    /** Issue 1290 (D8): quem pagou sem login recebe o link que não pede login; nulo quando há uma conta ativa por trás da tentativa (portal). */
+    private String payLinkWithoutAccount(UUID org, UUID attempt) {
+        boolean account = jdbc.sql("select exists (select 1 from payment_attempt pa join account acc on acc.id = pa.created_by_account_id and acc.status <> 'DEACTIVATED' where pa.id = :a)")
+                .param("a", attempt).query(Boolean.class).single();
+        if (account) return null;
+        UUID charge = jdbc.sql("select charge_id from payment_attempt_charge where attempt_id = :a order by charge_id limit 1").param("a", attempt).query(UUID.class).single();
+        return payLinks.issue(org, charge, OffsetDateTime.now(clock));
     }
 
     private String studentOf(UUID attempt) {

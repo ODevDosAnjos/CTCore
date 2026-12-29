@@ -7,6 +7,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.PayLinks;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.CriticalAction;
 import br.com.ctcore.identity.CriticalActionGuard;
@@ -65,10 +66,13 @@ public class StudentAnonymization {
     private final StudentAccess access;
     private final PortalRequests requests;
     private final AccountErasure erasure;
+    private final PayLinks payLinks;
     private final Clock clock;
 
     public StudentAnonymization(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, CriticalActionGuard guard, AuditService audit,
-            FileStorage storage, StudentAccess access, PortalRequests requests, AccountErasure erasure, Clock clock) {
+            FileStorage storage, StudentAccess access, PortalRequests requests, AccountErasure erasure, PayLinks payLinks,
+            Clock clock) {
+        this.payLinks = payLinks;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.students = students;
@@ -203,6 +207,7 @@ public class StudentAnonymization {
         if (row.photo() != null) files.add(row.photo());
         jdbc.sql("update portal_request set note = null, response = null, reason_text = null where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
         forgetName(org, id, row);
+        payLinks.revokeStudent(org, id);
         audit.record(new AuditEntry(actor, "student.anonymized", "student", id.toString(), row.unitId(), Map.of("anonymized", false), Map.of("anonymized", true), null, ip));
         for (UUID account : accounts) {
             // Sem ficha ligada por anonimizar na organização (as deste aluno já saíram da ligação), o pedido do portal está cumprido.

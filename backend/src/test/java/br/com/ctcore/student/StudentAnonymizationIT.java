@@ -16,6 +16,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-LGP-04 (RN-LGP-05, RN-LGP-06): anonimizar aluno pela ficha, com banco real. */
 class StudentAnonymizationIT extends StudentAnonymizationBase {
+    @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.billing.PayLinks payLinks;
+    @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.isolation.OrganizationTransactions transactions;
+    @org.springframework.beans.factory.annotation.Autowired java.time.Clock clock;
     @Autowired FileStorage storage;
     @Autowired MajorityNoticeJob majority;
 
@@ -76,6 +79,31 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
         var checked = body(check(admin.who, student));
         assertThat(checked.path("anonymized").asBoolean()).isTrue();
         assertThat(checked.path("canAnonymize").asBoolean()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Issue 1290 (RN-LGP-06): os links de pagamento do aluno anonimizado deixam de abrir; o de outro aluno continua")
+    void payLinkStops() throws Exception {
+        Tenant t = tenant();
+        Staff admin = new Staff(t, Role.ADMINISTRATOR, t.unitId());
+        UUID student = former(t, null), other = former(t, null);
+        String mine = payCode(t, student), theirs = payCode(t, other);
+        assertThat(publicCharge(mine)).isEqualTo(200);
+
+        assertThat(anonymize(admin, student).getStatus()).isEqualTo(200);
+
+        assertThat(publicCharge(mine)).isEqualTo(404);
+        assertThat(publicCharge(theirs)).isEqualTo(200);
+    }
+
+    private String payCode(Tenant t, UUID student) {
+        UUID charge = adminJdbc().queryForObject("select id from charge where student_id = ?", UUID.class, student);
+        String link = transactions.provision(t.orgId(), () -> payLinks.issue(t.orgId(), charge, java.time.OffsetDateTime.now(clock)));
+        return link.substring(link.lastIndexOf('/') + 1);
+    }
+
+    private int publicCharge(String code) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.get("/api/v1/public/charges/" + code).secure(true)).andReturn().getResponse().getStatus();
     }
 
     @Test

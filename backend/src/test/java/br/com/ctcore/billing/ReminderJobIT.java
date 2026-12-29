@@ -45,10 +45,10 @@ class ReminderJobIT extends ReminderBase {
         assertThat(history(three)).singleElement().satisfies(h -> assertThat(h).containsEntry("offset_days", 3));
         assertThat(history(ten)).singleElement().satisfies(h -> assertThat(h).containsEntry("offset_days", 10));
         assertThat(history(none)).isEmpty();
-        // RN-COB-21 (issue 98, CA8): no dia e depois do vencimento, o botão "Pagar agora" leva à cobrança no portal.
+        // RN-COB-21 (issue 98, CA8; issue 1290): no dia e depois do vencimento, o botão "Pagar agora" leva ao pagamento da cobrança.
         var contents = outbox.list().stream().filter(m -> m.recipient().equals("rem-dias@example.com")).map(m -> m.content()).toList();
         for (UUID c : new UUID[] {due, three, ten}) {
-            assertThat(contents).filteredOn(x -> x.contains("https://app.test/portal/financeiro?cobranca=" + c)).singleElement()
+            assertThat(contents).filteredOn(x -> x.contains(PayLinkFixtures.link(c))).singleElement()
                     .satisfies(x -> assertThat(x).contains("Pagar agora").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
         }
     }
@@ -174,7 +174,7 @@ class ReminderJobIT extends ReminderBase {
         UUID bad = charge(t, adult(t, "rem-erro@example.com"), "2026-10-08", "OPEN");
         UUID good = charge(t, adult(t, "rem-boa@example.com"), "2026-10-08", "OPEN");
         var clock = java.time.Clock.fixed(java.time.Instant.parse(NOON), java.time.ZoneOffset.UTC);
-        var real = new ReminderSender(jdbc, email, clock, "https://app.test/");
+        var real = new ReminderSender(jdbc, email, clock, PayLinkFixtures.links(jdbc));
         var failing = Mockito.spy(real);
         Mockito.doThrow(new IllegalStateException("rem-erro@example.com")).when(failing).send(ArgumentMatchers.any(), ArgumentMatchers.eq(bad),
                 ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(EmailTemplate.class), ArgumentMatchers.any(), ArgumentMatchers.any());

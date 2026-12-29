@@ -35,7 +35,7 @@ abstract class ReminderBase extends OrganizationBase {
 
     protected ReminderJob job(String instant, SmsSender smsSender) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
-        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, clock, "https://app.test/"), new BlockWarningSms(jdbc, smsSender, messages, clock), clock);
+        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, clock, PayLinkFixtures.links(jdbc)), new BlockWarningSms(jdbc, smsSender, messages, clock), clock);
     }
 
     protected ReminderJob job() {

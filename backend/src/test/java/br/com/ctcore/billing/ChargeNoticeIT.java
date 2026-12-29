@@ -27,7 +27,7 @@ class ChargeNoticeIT extends OrganizationBase {
     @Autowired EmailService email;
 
     private ChargeNoticeJob job() {
-        return new ChargeNoticeJob(transactions, jdbc, organizations, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/");
+        return new ChargeNoticeJob(transactions, jdbc, organizations, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), PayLinkFixtures.links(jdbc));
     }
 
     private UUID charge(Tenant t, UUID student, String due, String status) {
@@ -164,7 +164,7 @@ class ChargeNoticeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-COB-21 (issue 98, CA8): cobrança gerada e diferença de reajuste trazem o botão \"Pagar agora\" com o link da cobrança no portal, sem taxa nem WhatsApp")
+    @DisplayName("RN-COB-21 (issue 98, CA8): cobrança gerada e diferença de reajuste trazem o botão \"Pagar agora\" com o link de pagamento sem login, sem taxa nem WhatsApp")
     void payLink() {
         var t = tenant();
         outbox.clear();
@@ -174,7 +174,7 @@ class ChargeNoticeIT extends OrganizationBase {
         job().runOnce();
         for (var c : new Object[][] {{"notice-link@example.com", created, "Kimono"}, {"notice-link-diff@example.com", diff, "Diferença de reajuste"}}) {
             var m = outbox.list().stream().filter(o -> o.type() == br.com.ctcore.integration.Outbox.Type.EMAIL && o.recipient().equals(c[0])).findFirst().orElseThrow();
-            assertThat(m.content()).contains("Pagar agora", "https://app.test/portal/financeiro?cobranca=" + c[1], (String) c[2], "150,00", "/01/2100")
+            assertThat(m.content()).contains("Pagar agora", PayLinkFixtures.link((UUID) c[1]), (String) c[2], "150,00", "/01/2100")
                     .doesNotContain("Abrir o Link").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp").doesNotContain("{");
         }
     }
@@ -193,7 +193,7 @@ class ChargeNoticeIT extends OrganizationBase {
         logs.start();
         root.addAppender(logs);
         try {
-            new ChargeNoticeJob(transactions, jdbc, organizations, failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/").runOnce();
+            new ChargeNoticeJob(transactions, jdbc, organizations, failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), PayLinkFixtures.links(jdbc)).runOnce();
         } finally {
             root.detachAppender(logs);
         }

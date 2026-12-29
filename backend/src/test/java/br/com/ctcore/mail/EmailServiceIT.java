@@ -248,6 +248,23 @@ class EmailServiceIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("Issue 1290 (RN-COB-21): os modelos que levam o link de pagamento apagam o texto também na falha final")
+    void payLinkTemplatesAreCleared() {
+        sender.mode = "notsent";
+        List<UUID> ids = java.util.stream.Stream.of(EmailTemplate.CHARGE_CREATED, EmailTemplate.READJUSTMENT_DIFF, EmailTemplate.REMINDER_BEFORE, EmailTemplate.REMINDER_DUE,
+                EmailTemplate.REMINDER_OVERDUE, EmailTemplate.BLOCK_WARNING, EmailTemplate.PAYMENT_REFUSED)
+                .map(t -> service.send("cobranca@x.com", t, "https://x/pagar/CODIGO", "b", "c", "d", "e")).toList();
+        for (Duration wait : BACKOFF) {
+            clock.now = clock.now.plus(wait);
+            job.runOnce();
+        }
+        for (UUID id : ids) {
+            assertThat(row(id).get("status")).isEqualTo("FAILED");
+            assertThat(row(id).get("body")).isNull();
+        }
+    }
+
+    @Test
     @DisplayName("CA7: cada modelo gera assunto e texto em português; convite e nova senha trazem o link com o código")
     void templates() {
         service.send("a@x.com", EmailTemplate.INVITE, "https://x/convite/C1");
