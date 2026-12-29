@@ -250,7 +250,8 @@ class AgendaLessonEditIT extends AgendaBase {
         assertThat(row(mon[1])).startsWith(at(on(DayOfWeek.MONDAY, 1).plusDays(1), "18:00", "19:00"));
         assertThat(row(wed[0])).startsWith(at(on(DayOfWeek.WEDNESDAY, 0).plusDays(1), "18:00", "19:00"));
         assertThat(row(fri[0])).startsWith(at(on(DayOfWeek.FRIDAY, 0).plusDays(1), "20:00", "21:00"));
-        assertThat(teacherOf(fri[0])).isEqualTo(ana);
+        assertThat(teacherOf(fri[0])).as("RN-AGE-04: a sexta já tem substituto gravado e o mantém").isEqualTo(beto);
+        assertThat(teacherOf(mon[1])).isEqualTo(beto);
 
         // Depois de deslocada, a aula continua valendo pelo dia original: a sexta (agora no sábado) fica às 20h.
         ok(put(mon[0], body("FOLLOWING", on(DayOfWeek.MONDAY, 0).plusDays(1), "17:00", "18:00", ana), coord));
