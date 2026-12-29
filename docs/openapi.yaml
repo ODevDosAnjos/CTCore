@@ -10563,9 +10563,9 @@ components:
       required: [kind, channel, status, reason, createdAt, sentBy]
       properties:
         kind: { type: string, enum: [SCHEDULED, BLOCK_WARNING, MANUAL, CHARGE_CREATED], description: "CHARGE_CREATED é o aviso de cobrança nova (RN-COM-11); não conta como lembrete." }
-        channel: { type: string, enum: [EMAIL, SMS] }
+        channel: { type: string, enum: [EMAIL, SMS], description: "SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
         status: { type: string, enum: [SENT, SKIPPED] }
-        reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT], description: "Por que não foi enviado; nulo quando enviado." }
+        reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT], description: "Por que não foi enviado; nulo quando enviado. SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
         createdAt: { type: string, format: date-time }
         sentBy: { type: object, nullable: true, required: [id, name], description: "Quem enviou, só no manual.", properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
     OverdueCharge:
@@ -10592,9 +10592,9 @@ components:
           description: Último lembrete de qualquer resultado (enviado ou não).
           properties:
             at: { type: string, format: date-time }
-            channel: { type: string, enum: [EMAIL, SMS] }
+            channel: { type: string, enum: [EMAIL, SMS], description: "SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
             status: { type: string, enum: [SENT, SKIPPED] }
-            reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT] }
+            reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT], description: "SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
         modality:
           type: object
           nullable: true
