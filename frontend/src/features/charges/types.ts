@@ -5,7 +5,8 @@ export type PaymentMethod = "PIX_MP" | "CREDIT_CARD" | "DEBIT_CARD" | "BOLETO" |
 export type ChargeQuick = "OVERDUE" | "DUE_TODAY" | "IN_REVIEW" | "PAID_MONTH";
 
 export const SITUATIONS: ChargeSituation[] = ["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW", "PAID", "PAID_LATE", "CANCELED", "RENEGOTIATED", "REFUNDED"];
-export const TYPES: ChargeType[] = ["MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT", "READJUSTMENT_DIFF"];
+// Só o filtro Tipo: a diferença de reajuste fica de fora porque nada mais a cria (RN-PLA-05, RNF-57); a antiga segue em "Todas".
+export const TYPES: ChargeType[] = ["MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT"];
 export const QUICK: ChargeQuick[] = ["OVERDUE", "DUE_TODAY", "IN_REVIEW", "PAID_MONTH"];
 
 export interface ChargeRow {

@@ -53,7 +53,7 @@ public class PlanWrite {
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
 
     public record Input(UUID unitId, UUID modalityId, UUID ageRangeId, BigDecimal valueCents, Integer weeklyFrequency, Boolean validOtherUnits,
-            String unpaidCharges, Boolean paidFutureDifference) {}
+            String unpaidCharges) {}
 
     public record ModalityOption(UUID id, String name, int classDays) {}
 
@@ -63,10 +63,10 @@ public class PlanWrite {
 
     public record Options(String crossUnitTraining, List<UnitOption> units, List<AgeRangeOption> ageRanges) {}
 
-    public record ValueImpact(int studentsAffected, String effectiveFrom, int unpaidCharges, int paidFutureCharges) {}
+    public record ValueImpact(int studentsAffected, String effectiveFrom, int unpaidCharges) {}
 
     private record Clean(UUID unitId, UUID modalityId, UUID ageRangeId, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
-            String unpaidCharges, boolean paidFutureDifference) {}
+            String unpaidCharges) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -109,8 +109,7 @@ public class PlanWrite {
         }
         String unpaid = in.unpaidCharges() == null ? "KEEP" : in.unpaidCharges();
         if (!unpaid.equals("KEEP") && !unpaid.equals("ADJUST")) throw new ApiValidationException("unpaidCharges", "KEEP ou ADJUST");
-        return new Clean(in.unitId(), in.modalityId(), in.ageRangeId(), value, in.weeklyFrequency(), Boolean.TRUE.equals(in.validOtherUnits()), unpaid,
-                Boolean.TRUE.equals(in.paidFutureDifference()));
+        return new Clean(in.unitId(), in.modalityId(), in.ageRangeId(), value, in.weeklyFrequency(), Boolean.TRUE.equals(in.validOtherUnits()), unpaid);
     }
 
     private String crossUnitTraining(AccountPrincipal who) {
@@ -191,18 +190,14 @@ public class PlanWrite {
             if (c.valueCents() != before.valueCents()) {
                 history(who, id, before.unit().id(), c.valueCents());
                 affected.addAll(plans.nextStudents(who.organizationId(), id));
-                var done = plans.applyRepricing(who.organizationId(), before.unit().id(), id, c.valueCents(), c.unpaidCharges().equals("ADJUST"), c.paidFutureDifference(),
-                        actor(who), ip);
+                var done = plans.applyRepricing(who.organizationId(), before.unit().id(), id, c.valueCents(), c.unpaidCharges().equals("ADJUST"), actor(who), ip);
                 Stream.of(done.adjusted(), done.canceled()).flatMap(List::stream).filter(change -> change.before() != change.after()).forEach(changed::add);
                 oldBoleto.addAll(withOldBoleto(who.organizationId(), changed));
                 next.put("unpaidCharges", c.unpaidCharges());
-                next.put("paidFutureDifference", c.paidFutureDifference());
                 next.put("adjustedCharges", done.adjusted().size());
                 next.put("canceledCharges", done.canceled().size());
-                next.put("createdCharges", done.created().size());
                 audit.record(new AuditEntry(actor(who), "plan.repriced", "plan", id.toString(), before.unit().id(), Map.of("valueCents", before.valueCents()),
-                        Map.of("valueCents", c.valueCents(), "adjustedCharges", ids(done.adjusted()), "canceledCharges", ids(done.canceled()),
-                                "createdCharges", done.created().stream().map(UUID::toString).toList()), null, ip));
+                        Map.of("valueCents", c.valueCents(), "adjustedCharges", ids(done.adjusted()), "canceledCharges", ids(done.canceled())), null, ip));
             }
             audit.record(new AuditEntry(actor(who), "plan.updated", "plan", id.toString(), before.unit().id(),
                     snapshot(before.modality().id().toString(), before.ageRange() == null ? null : before.ageRange().id(), before.name(),before.valueCents(), before.weeklyFrequency(), before.validOtherUnits(),
@@ -343,7 +338,7 @@ public class PlanWrite {
         return transactions.execute(() -> {
             var plan = plans.get(who, id);
             var counts = plans.chargeCounts(plan.unit().id(), id);
-            return new ValueImpact(plans.nextStudents(who.organizationId(), id).size(), "NEXT_CHARGE", counts.unpaid(), counts.paidFuture());
+            return new ValueImpact(plans.nextStudents(who.organizationId(), id).size(), "NEXT_CHARGE", counts.unpaid());
         });
     }
 

@@ -118,7 +118,6 @@ class PlanRateNoticeIT extends OrganizationBase {
         b.put("weeklyFrequency", frequency);
         b.put("validOtherUnits", false);
         b.put("unpaidCharges", unpaid);
-        b.put("paidFutureDifference", false);
         var coordinator = who(s.t(), Role.COORDINATOR); // conta de verdade: quem reajusta assina o cancelamento da mensalidade zerada
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", coordinator.accountId(), "coord-" + coordinator.accountId() + "@example.com");
         return call(MockMvcRequestBuilders.put("/api/v1/plans/" + s.plan()).contentType("application/json").content(json.writeValueAsString(b)), coordinator)

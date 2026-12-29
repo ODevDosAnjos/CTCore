@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** RN-COM-11 (D3, D4): "Cobrança gerada" e "Diferença de reajuste" saem uma vez, ao pagador, quando faltam até 10 dias para o vencimento. */
+/** RN-COM-11 (D3, D4): "Cobrança gerada" sai uma vez, ao pagador, quando faltam até 10 dias para o vencimento. */
 class ChargeNoticeIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
     @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
@@ -152,19 +152,19 @@ class ChargeNoticeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA6: a diferença de reajuste usa READJUSTMENT_DIFF; sem endereço marca como avisada sem mensagem")
+    @DisplayName("CA6: a diferença de reajuste antiga, ainda não avisada, sai como CHARGE_CREATED; sem endereço marca como avisada sem mensagem")
     void diff() {
         var t = tenant();
         UUID c = charge(t, adult(t, "notice-diff@example.com"), "2100-01-12", "OPEN");
         adminJdbc().update("update charge set type = 'READJUSTMENT_DIFF', description = 'Diferença de reajuste' where id = ?", c);
         UUID none = charge(t, BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Sem Email"), "2100-01-12", "OPEN");
         job().runOnce();
-        assertThat(sent("notice-diff%")).singleElement().satisfies(r -> assertThat(r.get("template")).isEqualTo("READJUSTMENT_DIFF"));
+        assertThat(sent("notice-diff%")).singleElement().satisfies(r -> assertThat(r.get("template")).isEqualTo("CHARGE_CREATED"));
         assertThat(adminJdbc().queryForObject("select notified_at is not null from charge where id = ?", Boolean.class, none)).isTrue();
     }
 
     @Test
-    @DisplayName("RN-COB-21 (issue 98, CA8): cobrança gerada e diferença de reajuste trazem o botão \"Pagar agora\" com o link da cobrança no portal, sem taxa nem WhatsApp")
+    @DisplayName("RN-COB-21 (issue 98, CA8): cobrança gerada e diferença de reajuste antiga trazem o botão \"Pagar agora\" com o link da cobrança no portal, sem taxa nem WhatsApp")
     void payLink() {
         var t = tenant();
         outbox.clear();

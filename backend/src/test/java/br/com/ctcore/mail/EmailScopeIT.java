@@ -143,6 +143,17 @@ class EmailScopeIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("RNF-14: mensagem pendente de um modelo já retirado (diferença de reajuste) ainda é entregue")
+    void retiredTemplateStillLeaves() {
+        UUID old = mail(a, "antiga@escopo.example", "PENDING", "2026-12-10T11:00:00Z");
+        admin.update("update email_message set template = 'READJUSTMENT_DIFF' where id = ?", old);
+
+        job.runOnce();
+
+        assertThat(status(old)).isEqualTo("SENT");
+    }
+
+    @Test
     @DisplayName("RF-COM-04: CA4: a limpeza apaga a de organização com mais de 12 meses e a de conta com mais de 30 dias; as novas e as pendentes ficam")
     void purge() {
         mail(a, "a-velha@escopo.example", "SENT", "2025-12-09T12:00:00Z");

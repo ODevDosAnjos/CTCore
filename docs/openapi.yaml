@@ -2361,7 +2361,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(daysLate|amount|student),(asc|desc)$' } }
-        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela de mensalidade ou diferença de reajuste, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade ou parcela de mensalidade, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -4355,9 +4355,9 @@ paths:
         Altera `ageRangeId`, `valueCents`, `weeklyFrequency` e `validOtherUnits` e gera o nome de novo (RN-PLA-07; `name` enviado é ignorado); `unitId`
         e `modalityId`, se enviados, têm de ser os atuais (senão 400). `weeklyFrequency` acima de `classDays` dá 400 só quando a frequência muda (plano antigo vale até mudar). Plano desativado: 409. Outro plano ativo na unidade com a mesma modalidade,
         frequência e faixa etária: 409 `CONFLICT` sem campo, nada muda. Id de outra organização ou fora do alcance: 404. Com valor diferente, grava nova linha de histórico e aceita
-        `unpaidCharges` (`KEEP` padrão, `ADJUST`) e `paidFutureDifference` (`false` padrão); as escolhas vão para a auditoria `plan.updated`.
+        `unpaidCharges` (`KEEP` padrão, `ADJUST`); a escolha vai para a auditoria `plan.updated`.
         `ADJUST` recalcula as mensalidades em aberto com vencimento de hoje em diante, com o benefício que cada uma guardou ao nascer; a que ficaria em
-        R$ 0,00 é cancelada (RN-PLA-05). Sem mudança de valor as escolhas são ignoradas. Não há rota de exclusão.
+        R$ 0,00 é cancelada (RN-PLA-05). Sem mudança de valor a escolha é ignorada. O que já foi pago não gera cobrança nova. Não há rota de exclusão.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9716,7 +9716,6 @@ components:
         weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3, 4, 5, 6], description: "Nulo é livre; só informativo. Até os dias da semana (segunda a sábado) com turma ativa da modalidade na unidade (RN-PLA-02)." }
         validOtherUnits: { type: boolean, description: 'Ignorado (grava falso) quando `crossUnitTraining` não é `plan`.' }
         unpaidCharges: { type: string, enum: [KEEP, ADJUST], default: KEEP, description: 'Só no PUT com valor diferente (RN-PLA-05).' }
-        paidFutureDifference: { type: boolean, default: false, description: 'Só no PUT com valor diferente (RN-PLA-05).' }
     PlanOptions:
       type: object
       required: [crossUnitTraining, units, ageRanges]
@@ -9745,12 +9744,11 @@ components:
                         classDays: { type: integer, minimum: 0, maximum: 6, description: "Dias distintos de segunda a sábado com turma ativa da modalidade na unidade; limite da frequência (RN-PLA-02)." }
     PlanValueImpact:
       type: object
-      required: [studentsAffected, effectiveFrom, unpaidCharges, paidFutureCharges]
+      required: [studentsAffected, effectiveFrom, unpaidCharges]
       properties:
         studentsAffected: { type: integer, minimum: 0 }
         effectiveFrom: { type: string, enum: [NEXT_CHARGE] }
         unpaidCharges: { type: integer, minimum: 0, description: "Mensalidades em aberto do plano com vencimento de hoje em diante (RN-PLA-05)." }
-        paidFutureCharges: { type: integer, minimum: 0, description: "Mensalidades pagas do plano com mês de referência depois do mês de hoje (RN-PLA-05)." }
     TeacherList:
       allOf:
         - $ref: '#/components/schemas/Page'
@@ -10490,7 +10488,7 @@ components:
             name: { type: string }
             photoUrl: { type: string, nullable: true, description: URL temporária assinada; nulo sem foto. }
         unit: { $ref: '#/components/schemas/EnrollmentNamed' }
-        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] }
+        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF], description: "`READJUSTMENT_DIFF` só em cobrança antiga; nada mais a cria (RN-PLA-05)." }
         modality: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } }, description: Nulo em taxa e avulsa. }
         referenceMonth: { type: string, format: date, nullable: true }
         description: { type: string, nullable: true }
@@ -10553,7 +10551,7 @@ components:
       required: [id, type, referenceMonth, dueOn, amountCents, status]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] }
+        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF], description: "`READJUSTMENT_DIFF` só em cobrança antiga; nada mais a cria (RN-PLA-05)." }
         referenceMonth: { type: string, format: date, nullable: true }
         dueOn: { type: string, format: date }
         amountCents: { type: integer, format: int64 }
@@ -10578,7 +10576,7 @@ components:
           required: [id, name, photoUrl]
           properties: { id: { type: string, format: uuid }, name: { type: string }, photoUrl: { type: string, nullable: true } }
         unit: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
-        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] }
+        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF], description: "`READJUSTMENT_DIFF` só em cobrança antiga; nada mais a cria (RN-PLA-05)." }
         referenceMonth: { type: string, format: date, nullable: true }
         description: { type: string, nullable: true }
         amountCents: { type: integer, format: int64 }
@@ -11125,7 +11123,7 @@ components:
         endedAt: { type: string, format: date-time, nullable: true }
         canEdit: { type: boolean }
         closureRequestedAt: { type: string, format: date-time, nullable: true, description: "Instante do pedido de encerramento aberto (RN-MAT-18); a modalidade aparece como Encerramento solicitado." }
-        blocksOn: { type: string, format: date, nullable: true, description: "Modalidade ativa com mensalidade, parcela ou diferença de reajuste em atraso: dia em que o bloqueio vale (RN-INA-01). Nulo sem atraso." }
+        blocksOn: { type: string, format: date, nullable: true, description: "Modalidade ativa com mensalidade ou parcela em atraso: dia em que o bloqueio vale (RN-INA-01). Nulo sem atraso." }
         blockedAt: { type: string, format: date-time, nullable: true, description: "Quando a modalidade foi bloqueada (RN-INA-07); nulo quando ativa." }
         reactivableOn: { type: string, format: date, nullable: true, description: "Só na bloqueada pela gestão: primeiro dia em que a reativação manual vale." }
     ModalitySituationInput:
@@ -11662,7 +11660,7 @@ components:
               id: { type: string, format: uuid }
               studentId: { type: string, format: uuid }
               studentName: { type: string }
-              type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] }
+              type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF], description: "`READJUSTMENT_DIFF` só em cobrança antiga; nada mais a cria (RN-PLA-05)." }
               description: { type: string, nullable: true }
               referenceLabel: { type: string }
               referenceMonth: { type: string, format: date, nullable: true }

@@ -36,8 +36,6 @@ public enum EmailTemplate {
     CHARGE_CREATED("mail.charge-created", false, true, Kind.ALWAYS),
     /** RN-PLA-04: novo valor do plano (nome do plano, valor). */
     PLAN_RATE_ADJUSTED("mail.plan-rate-adjusted", false, false, Kind.ALWAYS),
-    /** Cobrança da diferença de reajuste (link "Pagar agora", descrição, valor, vencimento). */
-    READJUSTMENT_DIFF("mail.readjustment-diff", false, true, Kind.ALWAYS),
     /** RN-COB-17, RN-COB-21: lembretes de cobrança (link "Pagar agora", descrição, valor, vencimento); o aviso de bloqueio leva também os dias que faltam. */
     REMINDER_BEFORE("mail.reminder-before", false, true, Kind.ALWAYS),
     REMINDER_DUE("mail.reminder-due", false, true, Kind.ALWAYS),

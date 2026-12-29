@@ -564,6 +564,13 @@ describe("ChargePanel (RF-COB-02)", () => {
     }
   });
 
+  it("RN-PLA-05: a diferença de reajuste antiga segue com o nome do tipo e pode receber pagamento", async () => {
+    setup({ detail: () => HttpResponse.json(detail({ charge: row({ type: "READJUSTMENT_DIFF", status: "PENDING", description: "Diferença de reajuste, referência mar/2026" }) })) });
+    const panel = await openPanel();
+    expect(await within(panel).findByText("Diferença de Reajuste")).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /^Registrar Pagamento$/i })).toBeInTheDocument();
+  });
+
   it("CA8 (#895): o resumo da cobrança fica na tela quando os dados recarregam e o valor novo entra no mesmo bloco", async () => {
     const user = userEvent.setup();
     const reload = gate();
