@@ -7795,6 +7795,13 @@
         "2": "Registre o pagamento de novo."
       }
     },
+    "AGE_RANGE_NOT_CONFIRMED": {
+      "message": "O aluno está fora da faixa etária da turma. Nada foi salvo.",
+      "steps": {
+        "1": "Confira no aviso a idade do aluno e a faixa da turma.",
+        "2": "Marque a confirmação e envie de novo, ou escolha outra turma."
+      }
+    },
     "RECURRENCE_NOT_ACTIVE": {
       "message": "Esta conta não tem recorrência ativa. Nada foi salvo.",
       "steps": {
@@ -8494,6 +8501,9 @@
       "classIds": "Turmas",
       "primaryClassId": "Turma Principal",
       "otherClassIds": "Outras Turmas",
+      "ageRangeConfirmed": "Fora da Faixa Etária, Confirmado",
+      "classId": "Turma",
+      "studentAge": "Idade do Aluno",
       "assistantClassIds": "Turmas como Assistente",
       "replacedClassIds": "Turmas com Professor Trocado",
       "classesWithoutHead": "Turmas sem Professor",

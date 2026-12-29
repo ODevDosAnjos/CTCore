@@ -2474,7 +2474,9 @@ paths:
       summary: Muda a turma principal de vários alunos (RN-MAT-15, RN-MAT-23). Coordenador e Administrador da unidade da turma.
       description: |
         De 1 a 100 ids sem repetir; tudo ou nada. Os outros horários ficam (sem repetir a nova principal) e quem já está na turma entra em `unchanged`.
-        Aluno sem a modalidade ativa na unidade, fora da faixa etária ou anonimizado: 400 em `studentIds[n]` com o nome. Turma inativa: 400 em `classId`.
+        Aluno sem a modalidade ativa na unidade ou anonimizado: 400 em `studentIds[n]` com o nome. Turma inativa: 400 em `classId`.
+        Aluno fora da faixa etária da turma (RN-MAT-23) pede a confirmação em `ageConfirmations`: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` com todos os
+        pendentes em `studentIds[n]`, depois das demais recusas e sem trocar ninguém. Quem já treina na turma, como outro horário, não precisa confirmar.
         Turma de unidade fora do alcance: 403. Turma ou aluno de outra organização ou fora do alcance: 404. Cada troca grava `student.class_changed`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
@@ -2488,6 +2490,9 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Fora da faixa etária sem a confirmação (AGE_RANGE_NOT_CONFIRMED); `fields` traz `studentIds[n]`. Ninguém troca.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /charges/cancel:
     post:
       summary: Cancela várias cobranças em aberto com o mesmo motivo (RN-COB-10). Coordenador e Administrador da unidade.
@@ -4516,10 +4521,12 @@ paths:
         qualquer erro em qualquer linha e nada é gravado (RNF-13). Zero ou mais de 200 linhas, 400. Cada linha traz nome (2 a 80), nascimento (data no passado) e, opcionais,
         telefone (com DDD) e e-mail. Menor de 18 anos (no fuso da unidade) exige `guardianName` e `guardianPhone` (responsável provisório, guardado no aluno, sem conta nem
         convite); adulto com campo de responsável, erro. `modalityId`, `classId` e `planId` são tudo ou nada: preenchidos, a linha vira matrícula pelo mesmo caminho de
-        `POST /students/{id}/enrollment/conclude` (inclusive a faixa etária da turma, a primeira cobrança e a taxa da unidade); vazios, o aluno é só cadastrado. O aluno nasce
+        `POST /students/{id}/enrollment/conclude` (inclusive a primeira cobrança e a taxa da unidade); vazios, o aluno é só cadastrado. O aluno nasce
         sem CPF e sem endereço, com o selo `INCOMPLETE_REGISTRATION`; adulto com e-mail recebe convite do portal pendente, sem e-mail enviado (o link sai pela ficha); sem
         e-mail, ou com e-mail que já é de outra pessoa da academia no portal (RN-ACE-28), sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
         em `fields`, repetível com `confirmDuplicate` igual a `true` na linha. Erro de regra de uma linha: 422 com `fields` no formato `rows[i].<campo>` (todos de uma vez).
+        Turma fora da faixa etária (RN-MAT-23) não é erro da linha: a conferência a devolve em `ageWarning` e a gravação sem o mesmo valor em `ageConfirmation`
+        responde 409 `AGE_RANGE_NOT_CONFIRMED` com `rows[i].classId`, depois dos erros e da duplicidade.
         Com `dryRun` igual a `true` nada é gravado (nem aluno, conta, convite, cobrança ou auditoria) e a resposta é 200 com os erros e a duplicidade de cada linha.
         Grava `student.created` por aluno, `student.modality_added` por matrícula e `student.access_granted` por conta ligada, sem CPF, e-mail, telefone nem dados do responsável.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -4538,7 +4545,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Possível duplicidade (STUDENT_POSSIBLE_DUPLICATE); `fields` traz `rows[i]`. Nada é gravado.
+          description: Possível duplicidade (STUDENT_POSSIBLE_DUPLICATE, `fields` com `rows[i]`) ou faixa etária sem confirmação (AGE_RANGE_NOT_CONFIRMED, `rows[i].classId`). Nada é gravado.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa uma ou mais linhas (UNPROCESSABLE); `fields` traz `rows[i].<campo>`. Nada é gravado.
@@ -4806,7 +4813,7 @@ paths:
         encerradas; `reopenedAt` passa a valer). Tudo ou nada. O alcance é o da unidade de cada modalidade do pedido, não o do aluno, que pode ser de
         qualquer unidade da organização (RN-ALU-06); a unidade é conferida antes de qualquer resposta que dependa do aluno. Cada modalidade exige unidade ativa e no alcance de quem chama (403 fora dele),
         modalidade ativa e oferecida pela unidade, turma principal ativa da unidade e da modalidade, `otherClassIds` opcional (turmas ativas da
-        mesma unidade e modalidade, diferentes da principal) e plano ativo da unidade e da modalidade. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. O vencimento é o dia da unidade (RN-COB-01):
+        mesma unidade e modalidade, diferentes da principal) e plano ativo da unidade e da modalidade. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) pede a confirmação da gestão em `ageConfirmations`: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` com todos os pendentes em `primaryClassId` ou `otherClassIds`, depois das demais recusas; confirmada, grava e a auditoria leva `ageRangeConfirmed`. O vencimento é o dia da unidade (RN-COB-01):
         `dueDay` enviado é ignorado. Até 10 modalidades ativas (422 em `modalities`); a mesma
         modalidade ativa duas vezes, 409; turma, plano ou unidade de outra organização, 404. Grava `student.enrolled` ou `student.enrollment_reopened` e
         `student.modality_added`, sem CPF, e-mail nem telefone.
@@ -4825,7 +4832,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: O aluno já tem esta modalidade ativa (CONFLICT).
+          description: O aluno já tem esta modalidade ativa (CONFLICT) ou a faixa etária não foi confirmada (AGE_RANGE_NOT_CONFIRMED).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.
@@ -4835,7 +4842,7 @@ paths:
       summary: Troca a turma principal e os outros horários de uma modalidade (RN-MAT-15). Coordenador e Administrador.
       description: |
         Vale na hora: a leitura seguinte já mostra a turma nova. Os outros horários enviados substituem os anteriores. As turmas seguem as regras da
-        matrícula (ativas, da unidade e da modalidade da linha, outros horários diferentes da principal; 422). Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. O Administrador só altera modalidade da
+        matrícula (ativas, da unidade e da modalidade da linha, outros horários diferentes da principal; 422). Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) pede a confirmação da gestão em `ageConfirmations`: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` com todos os pendentes em `primaryClassId` ou `otherClassIds`, depois das demais recusas; confirmada, grava e a auditoria leva `ageRangeConfirmed`. Só a turma em que o aluno entra pede: a que ele já tem, como principal ou outro horário, não. O Administrador só altera modalidade da
         sua unidade (403 nas demais, RN-ALU-07). Modalidade encerrada, de outro aluno ou de outra organização, 404. Grava `student.class_changed` com o motivo quando vem (código de SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED ou OTHER, mais `reasonText` de 3 a 200 só no OTHER; senão 400).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4887,7 +4894,7 @@ paths:
       summary: Transfere uma modalidade para outra unidade da organização (RN-MAT-20, RN-ORG-12). Coordenador e Administrador.
       description: |
         Mantém a mesma linha (histórico, graduação e data de início) com a unidade, a turma principal, os outros horários, e o plano
-        da unidade nova; o plano agendado é descartado. O vencimento passa a ser o dia da unidade nova (RN-COB-01); `dueDay` enviado é ignorado. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. Unidade igual à atual, inativa, turma, ou plano da unidade antiga, 422; unidade de outra
+        da unidade nova; o plano agendado é descartado. O vencimento passa a ser o dia da unidade nova (RN-COB-01); `dueDay` enviado é ignorado. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) pede a confirmação da gestão em `ageConfirmations`: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` com todos os pendentes em `primaryClassId` ou `otherClassIds`, depois das demais recusas; confirmada, grava e a auditoria leva `ageRangeConfirmed`. Unidade igual à atual, inativa, turma, ou plano da unidade antiga, 422; unidade de outra
         organização, 404. O Administrador precisa de alcance na origem e no destino (403). Cobranças já geradas ficam na unidade de origem.
         Grava `student.modality_transferred` com origem e destino e o `reason` quando vem (3 a 200 caracteres, senão 400).
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -4905,6 +4912,9 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Fora da faixa etária sem a confirmação (AGE_RANGE_NOT_CONFIRMED). Nada muda.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada muda.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -4954,7 +4964,7 @@ paths:
         benefício e mensalidade. Por unidade: dia de vencimento (o da unidade, RN-COB-01), data da primeira cobrança (hoje no fuso da unidade, com 5 dias de tolerância), taxa de
         matrícula (0 se a unidade não cobra, se o aluno já teve modalidade ali sem ser retorno, ou se isentada), total da primeira cobrança e data
         da segunda cobrança (RN-MAT-22: o primeiro vencimento da unidade depois do mês da matrícula e a pelo menos 15 dias dela; `secondDueOn` enviado é ignorado) e o valor dela (`secondChargeCents`; 0 quando aquele mês não gera mensalidade, RN-COB-04). Exige `STUDENT_MANAGE` em cada unidade do pedido (403), conferido antes de qualquer resposta que dependa do aluno; o aluno pode ser de qualquer unidade da organização (RN-ALU-06) e a prévia só traz valores, taxa e débito das unidades do pedido. Aluno, unidade, turma ou plano de outra
-        organização, 404. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
+        organização, 404. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) não recusa a prévia: vem em `ageWarnings`, para a gestão confirmar antes de concluir. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4977,8 +4987,8 @@ paths:
       summary: Avisos da turma na matrícula (RF-MAT-02, RN-MOD-07). Coordenador e Administrador.
       description: |
         Só lê (nada é gravado nem auditado). `ageOutOfRange` é verdadeiro quando a turma tem faixa etária e a idade do aluno hoje, no fuso da unidade
-        da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). A turma não tem limite de alunos. A faixa etária fora impede a matrícula e a troca de
-        turma (RN-MAT-23: a conclusão, a prévia, a adição, a troca e a transferência respondem 422). Exige `STUDENT_MANAGE` na
+        da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). A turma não tem limite de alunos. A faixa etária só avisa (RN-MAT-23): a conclusão,
+        a adição, a troca e a transferência pedem a confirmação (409 `AGE_RANGE_NOT_CONFIRMED`) e a prévia traz o aviso. Exige `STUDENT_MANAGE` na
         unidade da turma (403), conferido antes do aluno, que pode ser de qualquer unidade da organização (RN-ALU-06); aluno ou turma de outra organização, 404; `classId` ausente ou inválido, 400.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4996,7 +5006,7 @@ paths:
     post:
       summary: Conclui a nova matrícula (RF-MAT-01, RN-MAT-04, 08, 09, 12). Coordenador e Administrador.
       description: |
-        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`, inclusive o alcance pela unidade do pedido, RN-ALU-06, e a faixa etária da turma, RN-MAT-23), o benefício de cada modalidade que trouxer `benefit`
+        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`, inclusive o alcance pela unidade do pedido, RN-ALU-06, e a confirmação da turma fora da faixa etária em `ageConfirmations`, RN-MAT-23: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` e nada é gravado), o benefício de cada modalidade que trouxer `benefit`
         (mesmas regras de `POST /benefits`), a graduação de origem (`origin`, só em modalidade com graduação ligada; com a exigência de comprovante
         ligada, `origin.proofKey` é obrigatório, 422; nível de outra modalidade, grau acima do máximo ou data futura, 422), e por unidade a taxa
         a cobrar ou a isenção com motivo e a data da segunda cobrança (`enrollment_start`, para a Sprint 08; nenhuma cobrança nasce aqui). Ao concluir
@@ -5021,7 +5031,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: O aluno já tem uma das modalidades ativas (CONFLICT).
+          description: O aluno já tem uma das modalidades ativas (CONFLICT) ou a faixa etária não foi confirmada (AGE_RANGE_NOT_CONFIRMED).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.
@@ -5144,7 +5154,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: CPF já cadastrado (STUDENT_CPF_EXISTS), possível duplicidade sem CPF (STUDENT_POSSIBLE_DUPLICATE) ou conflito de responsável.
+          description: CPF já cadastrado (STUDENT_CPF_EXISTS), possível duplicidade sem CPF (STUDENT_POSSIBLE_DUPLICATE), conflito de responsável ou faixa etária não confirmada (AGE_RANGE_NOT_CONFIRMED).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.
@@ -7862,6 +7872,7 @@ components:
             - SUPPORT_ACTION_FORBIDDEN
             - PAYABLE_NOT_OPEN
             - PAYABLE_AMOUNT_NOT_CONFIRMED
+            - AGE_RANGE_NOT_CONFIRMED
             - RECURRENCE_NOT_ACTIVE
             - INVALID_POSTAL_CODE
             - POSTAL_CODE_NOT_FOUND
@@ -10518,6 +10529,7 @@ components:
         classId: { type: string, format: uuid }
         reason: { type: string }
         reasonText: { type: string, maxLength: 200 }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/StudentAgeConfirmation' }, description: 'RN-MAT-23: a confirmação de cada aluno fora da faixa etária da turma.' }
     ChargeBatchCancelInput:
       type: object
       required: [chargeIds, reason]
@@ -11022,6 +11034,24 @@ components:
         step: { type: string, enum: [STUDENT, MODALITIES, SUMMARY] }
         data: { type: object, additionalProperties: true }
         updatedAt: { type: string, format: date-time }
+    AgeConfirmation:
+      type: object
+      description: "RN-MAT-23: turma fora da faixa etária, como a gestão viu e confirmou. Só vale se o servidor, hoje, vê os quatro valores iguais; senão, 409 `AGE_RANGE_NOT_CONFIRMED`."
+      required: [classId, studentAge, minAge, maxAge]
+      properties:
+        classId: { type: string, format: uuid }
+        studentAge: { type: integer, minimum: 0 }
+        minAge: { type: integer }
+        maxAge: { type: integer, nullable: true, description: Nula na faixa sem teto. }
+    StudentAgeConfirmation:
+      type: object
+      description: "RN-MAT-23 no lote: a turma é uma só, então cada confirmação aponta o aluno."
+      required: [studentId, studentAge, minAge, maxAge]
+      properties:
+        studentId: { type: string, format: uuid }
+        studentAge: { type: integer, minimum: 0 }
+        minAge: { type: integer }
+        maxAge: { type: integer, nullable: true }
     EnrollmentModalityInput:
       type: object
       required: [unitId, modalityId, primaryClassId, planId]
@@ -11031,6 +11061,7 @@ components:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: o que a gestão confirmou das turmas fora da faixa etária; o que sobra é ignorado.' }
     EnrollmentAdd:
       type: object
       required: [modalities]
@@ -11042,6 +11073,7 @@ components:
       properties:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid }, description: Substitui os outros horários; vazio ou ausente remove todos. }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: o que a gestão confirmou das turmas fora da faixa etária; o que sobra é ignorado.' }
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de troca de turma desta modalidade (RN-MAT-16): na mesma transação da troca ele vira `APPROVED`. Inexistente, de outra organização ou fora do alcance, 404; já decidido ou expirado, 409 `REQUEST_NOT_OPEN`; de outro aluno, tipo ou modalidade, 422 em `portalRequestId`." }
@@ -11061,6 +11093,7 @@ components:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: o que a gestão confirmou das turmas fora da faixa etária; o que sobra é ignorado.' }
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     ModalityEndInput:
@@ -11173,6 +11206,7 @@ components:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: o que a gestão confirmou das turmas fora da faixa etária; o que sobra é ignorado.' }
         benefit: { allOf: [{ $ref: '#/components/schemas/EnrollmentBenefitInput' }], nullable: true }
         origin: { allOf: [{ $ref: '#/components/schemas/EnrollmentOriginInput' }], nullable: true }
     EnrollmentConclusionUnit:
@@ -11242,11 +11276,12 @@ components:
         totalCents: { type: integer, format: int64, minimum: 0 }
     EnrollmentPreview:
       type: object
-      required: [modalities, units, openDebt]
+      required: [modalities, units, openDebt, ageWarnings]
       properties:
         modalities: { type: array, items: { $ref: '#/components/schemas/EnrollmentPreviewModality' } }
         units: { type: array, items: { $ref: '#/components/schemas/EnrollmentPreviewUnit' } }
         openDebt: { $ref: '#/components/schemas/OpenDebt' }
+        ageWarnings: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: turmas do pedido fora da faixa etária, confirmadas ou não.' }
     EnrollmentCharge:
       type: object
       description: Cobrança criada pela conclusão da matrícula (RN-MAT-05).
@@ -11388,6 +11423,7 @@ components:
         classId: { type: string, format: uuid, nullable: true }
         planId: { type: string, format: uuid, nullable: true }
         confirmDuplicate: { type: boolean, description: "Marca \"É outra pessoa\": aceita a duplicidade desta linha." }
+        ageConfirmation: { $ref: '#/components/schemas/AgeConfirmation' }
     QuickRegistrationInput:
       type: object
       required: [unitId, rows]
@@ -11423,6 +11459,7 @@ components:
                   name: { type: string }
                   photoUrl: { type: string, nullable: true }
               duplicateOfRow: { type: integer, minimum: 0, description: Primeira linha do lote com o mesmo nome e nascimento. }
+              ageWarning: { allOf: [{ $ref: '#/components/schemas/AgeConfirmation' }], description: 'RN-MAT-23: a turma da linha está fora da faixa etária; não é erro. Devolvido em `ageConfirmation` na gravação.' }
     QuickRegistrationCreated:
       type: object
       required: [created, students]

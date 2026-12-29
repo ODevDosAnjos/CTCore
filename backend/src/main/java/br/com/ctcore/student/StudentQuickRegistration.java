@@ -38,14 +38,14 @@ public class StudentQuickRegistration {
     static final int MAX_ROWS = 200;
 
     public record Row(String name, LocalDate birthDate, String phone, String email, String guardianName, String guardianPhone, UUID modalityId, UUID classId,
-            UUID planId, Boolean confirmDuplicate) {}
+            UUID planId, Boolean confirmDuplicate, AgeConfirmation ageConfirmation) {}
 
     public record Input(UUID unitId, Boolean dryRun, List<Row> rows) {}
 
     public record Duplicate(UUID id, String name, String photoUrl) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record RowCheck(int index, List<ApiError.Field> errors, Duplicate duplicate, Integer duplicateOfRow) {}
+    public record RowCheck(int index, List<ApiError.Field> errors, Duplicate duplicate, Integer duplicateOfRow, AgeConfirmation ageWarning) {}
 
     public record Check(List<RowCheck> rows) {}
 
@@ -65,17 +65,19 @@ public class StudentQuickRegistration {
     private final Students students;
     private final StudentRegistration registration;
     private final EnrollmentConclusion conclusion;
+    private final Enrollments enrollments;
     private final StudentAccess access;
     private final Permissions permissions;
     private final Clock clock;
 
     public StudentQuickRegistration(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, StudentRegistration registration,
-            EnrollmentConclusion conclusion, StudentAccess access, Permissions permissions, Clock clock) {
+            EnrollmentConclusion conclusion, Enrollments enrollments, StudentAccess access, Permissions permissions, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.students = students;
         this.registration = registration;
         this.conclusion = conclusion;
+        this.enrollments = enrollments;
         this.access = access;
         this.permissions = permissions;
         this.clock = clock;
@@ -95,7 +97,7 @@ public class StudentQuickRegistration {
         try {
             created = transactions.execute(() -> {
                 List<Item> list = new ArrayList<>();
-                for (Row row : in.rows()) list.add(apply(who, in.unitId(), zone, row, ip));
+                for (Row row : in.rows()) list.add(apply(who, in.unitId(), zone, row, row.ageConfirmation(), ip));
                 return list;
             });
         } catch (ApiValidationException | ApiStatusException | AccessDeniedException e) { // o lote já foi desfeito; aponta as linhas
@@ -109,17 +111,27 @@ public class StudentQuickRegistration {
         return (c.duplicate() != null || c.duplicateOfRow() != null) && !Boolean.TRUE.equals(in.rows().get(c.index()).confirmDuplicate());
     }
 
+    /** RN-MAT-23: a linha fora da faixa etária sem a confirmação do que o ensaio viu. */
+    private static boolean unconfirmedAge(Input in, RowCheck c) {
+        return c.ageWarning() != null && !c.ageWarning().equals(in.rows().get(c.index()).ageConfirmation());
+    }
+
     private static boolean blocked(Input in, List<RowCheck> checks) {
         return checks.stream().anyMatch(c -> !c.errors().isEmpty() || unconfirmed(in, c));
     }
 
-    /** 422 com todos os erros de linha; sem eles, 409 com as duplicidades sem a marca; sem nenhum dos dois, não faz nada. */
+    /**
+     * 422 com todos os erros de linha; sem eles, 409 com as duplicidades sem a marca; depois, 409 com as linhas fora da faixa etária sem a confirmação;
+     * sem nenhum dos três, não faz nada.
+     */
     private static void refuse(Input in, List<RowCheck> checks) {
         List<ApiError.Field> fields = new ArrayList<>();
         for (RowCheck c : checks) c.errors().forEach(e -> fields.add(new ApiError.Field("rows[" + c.index() + "]." + e.field(), e.message())));
         if (!fields.isEmpty()) throw new ApiStatusException(ErrorCode.UNPROCESSABLE, fields);
         for (RowCheck c : checks) if (unconfirmed(in, c)) fields.add(new ApiError.Field("rows[" + c.index() + "]", "possível duplicidade"));
         if (!fields.isEmpty()) throw new ApiStatusException(ErrorCode.STUDENT_POSSIBLE_DUPLICATE, fields);
+        for (RowCheck c : checks) if (unconfirmedAge(in, c)) fields.add(new ApiError.Field("rows[" + c.index() + "].classId", c.ageWarning().message()));
+        if (!fields.isEmpty()) throw new ApiStatusException(ErrorCode.AGE_RANGE_NOT_CONFIRMED, fields);
     }
 
     /** Unidade da organização (404 se não existe), ativa, no alcance e com permissão de quem chama; devolve o fuso. */
@@ -141,13 +153,20 @@ public class StudentQuickRegistration {
             Row row = in.rows().get(i);
             List<ApiError.Field> errors = formatErrors(row, zone);
             Duplicate[] dup = new Duplicate[1];
+            AgeConfirmation[] age = new AgeConfirmation[1];
             try {
                 transactions.execute(() -> {
                     if (okNameAndBirth(row, zone)) {
                         dup[0] = students.byNameAndBirth(who.organizationId(), Modalities.normalize(row.name()), row.birthDate(), null)
                                 .map(r -> new Duplicate(r.id(), r.name(), r.photoUrl())).orElse(null);
                     }
-                    if (rehearse && errors.isEmpty()) apply(who, in.unitId(), zone, row, ip);
+                    if (rehearse && errors.isEmpty()) {
+                        if (row.classId() != null) {
+                            age[0] = enrollments.ageWarning(who.organizationId(), in.unitId(), row.classId(), row.birthDate()).orElse(null);
+                        }
+                        // RN-MAT-23: o aviso não é erro; o ensaio segue confirmado, para os outros erros da linha aparecerem.
+                        apply(who, in.unitId(), zone, row, age[0], ip);
+                    }
                     throw new Undo();
                 });
             } catch (Undo done) {
@@ -161,7 +180,7 @@ public class StudentQuickRegistration {
             }
             Integer sameAs = null;
             if (okNameAndBirth(row, zone)) sameAs = first.putIfAbsent(Modalities.normalize(row.name()) + "|" + row.birthDate(), i);
-            out.add(new RowCheck(i, errors, dup[0], sameAs));
+            out.add(new RowCheck(i, errors, dup[0], sameAs, age[0]));
         }
         return out;
     }
@@ -216,7 +235,7 @@ public class StudentQuickRegistration {
     }
 
     /** Grava uma linha dentro da transação aberta por quem chama: aluno, responsável provisório, matrícula ou convite pendente. Linha já conferida. */
-    private Item apply(AccountPrincipal who, UUID unitId, ZoneId zone, Row r, String ip) {
+    private Item apply(AccountPrincipal who, UUID unitId, ZoneId zone, Row r, AgeConfirmation age, String ip) {
         String name = r.name().strip();
         LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
         boolean adult = InviteRules.adult(r.birthDate(), today);
@@ -232,9 +251,10 @@ public class StudentQuickRegistration {
                     .param("id", id).update();
         }
         if (r.modalityId() != null) { // mesmo caminho da "Nova matrícula": primeira cobrança e taxa da unidade; o convite fica pendente, sem e-mail (D7)
-            var modality = new EnrollmentConclusion.ModalityRequest(unitId, r.modalityId(), r.classId(), List.of(), r.planId(), null, null);
+            List<AgeConfirmation> confirmed = age == null ? List.of() : List.of(age);
+            var modality = new EnrollmentConclusion.ModalityRequest(unitId, r.modalityId(), r.classId(), List.of(), r.planId(), null, null, confirmed);
             var request = new EnrollmentConclusion.Request(List.of(modality), List.of());
-            var inputs = List.of(new Enrollments.ModalityInput(unitId, r.modalityId(), r.classId(), List.of(), r.planId()));
+            var inputs = List.of(new Enrollments.ModalityInput(unitId, r.modalityId(), r.classId(), List.of(), r.planId(), confirmed));
             conclusion.concludeInside(who, id, request, inputs, ip, new String[2], new Students.Detail[1], false);
         } else {
             access.invite(who, student, ip);
