@@ -203,6 +203,10 @@ public class StudentAnonymization {
         if (row.photo() != null) files.add(row.photo());
         jdbc.sql("update portal_request set note = null, response = null, reason_text = null where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
         forgetName(org, id, row);
+        // RN-LGP-06 (#1288): os avisos do portal deste aluno; motivo de recusa e resposta de pedido são texto livre e podem citar o nome.
+        jdbc.sql("delete from portal_notice_recipient where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
+        jdbc.sql("delete from portal_notice n where n.organization_id = :org and not exists (select 1 from portal_notice_recipient r where r.organization_id = n.organization_id "
+                + "and r.notice_id = n.id)").param("org", org).update();
         audit.record(new AuditEntry(actor, "student.anonymized", "student", id.toString(), row.unitId(), Map.of("anonymized", false), Map.of("anonymized", true), null, ip));
         for (UUID account : accounts) {
             // Sem ficha ligada por anonimizar na organização (as deste aluno já saíram da ligação), o pedido do portal está cumprido.
