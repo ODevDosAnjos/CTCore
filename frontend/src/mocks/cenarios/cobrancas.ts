@@ -57,7 +57,7 @@ export function cobrancasCenario(ctx: CobrancasCtx, alunos: ReturnType<typeof al
   const hojeBoleto = add({ studentId: ID.fabio, type: "ENROLLMENT_FEE", dueOn: d(0), amountCents: 5000, description: "Taxa de matrícula", status: "PAID" });
   const hojeDinheiro = add({ studentId: ID.elisa, type: "ONE_OFF", dueOn: d(0), amountCents: 2500, description: "Protetor bucal", status: "PAID" });
   // Cancelada e renegociada (com as duas parcelas que a substituem).
-  add({ studentId: ID.diego, type: "ONE_OFF", dueOn: d(-20), amountCents: 3000, description: "Camiseta", status: "CANCELED", reason: "Cobrança lançada em duplicidade", canceledAt: `${d(-19)}T15:00:00.000Z` });
+  add({ studentId: ID.diego, type: "ONE_OFF", dueOn: d(-20), amountCents: 3000, description: "Camiseta", status: "CANCELED", reasonText: "Cobrança lançada em duplicidade", canceledAt: `${d(-19)}T15:00:00.000Z` });
   const origem = add({ studentId: ID.gabriela, type: "ONE_OFF", dueOn: d(-70), amountCents: 20000, description: "Uniforme completo", status: "RENEGOTIATED", renegotiationId: "r1" });
   add({ studentId: ID.gabriela, type: "INSTALLMENT", dueOn: d(10), amountCents: 10000, description: "Parcela 1/2 · Uniforme completo", originId: origem.id, renegotiationId: "r1" });
   add({ studentId: ID.gabriela, type: "INSTALLMENT", dueOn: d(40), amountCents: 10000, description: "Parcela 2/2 · Uniforme completo", originId: origem.id, renegotiationId: "r1" });
@@ -103,11 +103,11 @@ export function cobrancasCenario(ctx: CobrancasCtx, alunos: ReturnType<typeof al
 
   // Bolsa integral: a prévia da geração mostra a Isadora em "não será cobrado".
   const judoRow = alunos.enrollments[ID.isadora].modalities[0];
-  const benefits = [{
+  const benefits: MockBenefit[] = [{
     id: "00000000-0000-0000-0000-000000000b01", student: { id: ID.isadora, name: nameOf(ID.isadora) }, unit: { id: centro, name: "Unidade Centro" }, modality: { id: judoRow.modalityId, name: "Judô" },
-    type: "PERCENT", value: 100, reason: "Bolsa integral do projeto social", grantedBy: "Gestora Fictícia", validUntil: null, status: "ACTIVE", monthlyValueCents: 0, rowId: judoRow.id,
+    type: "PERCENT", value: 100, reason: null, reasonText: "Bolsa integral do projeto social", grantedBy: "Gestora Fictícia", validUntil: null, status: "ACTIVE", monthlyValueCents: 0, rowId: judoRow.id,
     plan: { id: judoRow.planId, name: "Judô · 2x por semana" },
-  }] as unknown as MockBenefit[];
+  }];
 
   return { charges, receipts, reminders, proofs, benefits };
 }
