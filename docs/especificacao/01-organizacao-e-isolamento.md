@@ -2,6 +2,8 @@
 
 Entrega 1 · Fase 1 · Depende de: Fase 0 · Código: ORG
 
+> **Uma unidade por academia (decisão do dono de 29/12/2026).** No lançamento, cada academia tem uma unidade só, com um Dono (hoje "Coordenador") e os Auxiliares dela (hoje "Administrador"). Quem tem duas academias usa um login para cada uma, sem ligação entre elas. As regras deste repositório que falam de várias unidades ("Todas as unidades", seletor, transferência, treinar em outra unidade, várias contas de recebimento, vaga por unidade) descrevem o código atual e saem com a issue da retirada. **Até lá, nenhum item novo cria ou amplia função entre unidades.** Como funcionava: `docs/historico/varias-unidades.md`.
+
 ## Objetivo
 
 Criar a base multi-cliente: organizações isoladas entre si, cada uma com uma ou mais unidades, e as configurações que valem para a organização ou para cada unidade.

@@ -119,10 +119,11 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 ## UC-15 · Pessoa encontra uma academia no diretório
 
 1. Em `ctcore.com.br/academias`, busca pelo CEP e filtra Jiu-Jitsu Kids.
-2. Vê unidades próximas no mapa, com horários e professores.
-3. Toca em "Agendar aula experimental", preenche nome, telefone, nome e idade da criança.
-4. O pedido chega na unidade com a origem "Diretório". A unidade chama no WhatsApp e agenda.
-5. Depois da aula, "Registrar como aluno" abre a matrícula preenchida.
+2. Vê as academias próximas no mapa, com modalidades e horários.
+3. Toca em "Agendar aula experimental", escolhe a turma e o dia, e preenche nome, celular, e-mail, nome e idade da criança.
+4. Confirma pelo link do e-mail. A aula fica marcada, e o Dono, os Auxiliares e o professor da turma são avisados (RN-AEX-12).
+5. Depois da aula, a academia usa "Convidar para se cadastrar". O responsável recebe o link, com os dados já preenchidos, cria a conta e completa a ficha do filho (RN-AUT-02).
+6. O Dono ou o Auxiliar confere, escolhe turma e plano e aprova; nascem a matrícula e a primeira cobrança (RN-AUT-04).
 
 ## UC-16 · Suporte atende um chamado
 

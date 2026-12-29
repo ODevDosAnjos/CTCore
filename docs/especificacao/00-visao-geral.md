@@ -19,14 +19,16 @@ Plataforma de gestão para academias e equipes de artes marciais, vendida por as
 
 A plataforma não toca no dinheiro dos alunos: a academia recebe 100% na própria conta do Mercado Pago (uma para todas as unidades ou uma por unidade, RN-PAG-01). A única receita da plataforma é a assinatura mensal das organizações.
 
+> **Uma unidade por academia (decisão do dono de 29/12/2026).** No lançamento, cada academia tem uma unidade só, com um Dono (hoje "Coordenador") e os Auxiliares dela (hoje "Administrador"). Quem tem duas academias usa um login para cada uma, sem ligação entre elas. As regras deste repositório que falam de várias unidades ("Todas as unidades", seletor, transferência, treinar em outra unidade, várias contas de recebimento, vaga por unidade) descrevem o código atual e saem com a issue da retirada. **Até lá, nenhum item novo cria ou amplia função entre unidades.** Como funcionava: `docs/historico/varias-unidades.md`.
+
 ### Áreas
 
 | Área | Endereço | Quem usa |
 | --- | --- | --- |
 | Site da plataforma | `ctcore.com.br/` | Qualquer pessoa |
 | Diretório de academias | `ctcore.com.br/academias` | Qualquer pessoa |
-| Pedido de aula experimental | `ctcore.com.br/aula/{unidade}` | Qualquer pessoa |
-| Autocadastro de aluno | `ctcore.com.br/matricula/{unidade}` | Qualquer pessoa |
+| Aula experimental | `ctcore.com.br/aula/{unidade}` | Qualquer pessoa |
+| Autocadastro de aluno | `ctcore.com.br/matricula/{codigo}` | Quem recebeu o link da academia (RN-AUT-01) |
 | Demonstração | `ctcore.com.br/demo` | Qualquer pessoa |
 | Cadastro da organização | `ctcore.com.br/cadastro` | Qualquer pessoa |
 | Conferir recibo | `ctcore.com.br/recibo/{codigo}` | Qualquer pessoa com o código |
@@ -169,7 +171,7 @@ Para retirar uma conexão de vez: desligá-la (RNF-41), marcar como **Retirado**
 | E-mail | RN-COM-10, RN-COM-14, RN-ALU-10, RNF-28 | Toda regra que diz "por e-mail" (convites, lembretes, recibos, comunicados, notificações) |
 | SMS | RN-COB-20, RF-CAD-02 | RN-COB-17, RN-INA-03, `00` §11 (SMS) |
 | Push | RN-POR-12 | RN-COB-17, RN-COM-03 |
-| WhatsApp | RNF-42 | Fora da 1.0 (decisão do dono de 09/12/2026). Volta depois com RN-AEX-03, RF-AEX-03 e RF-AEX-04; a RF-AEX-01 já tem o link |
+| WhatsApp | RNF-42 | Fora da 1.0 (decisão do dono de 09/12/2026). Volta depois. A aula experimental não depende dele: a marcação e os avisos vão por e-mail (RN-AEX-03, 29/12/2026) |
 | Desafio invisível | nenhum | RNF-10, RN-ACE-10, RN-CAD-01, RN-AEX-10 |
 | Mapa e localização | nenhum | RN-ORG-14, RN-DIR-03, RN-DIR-04 |
 | Endereço pelo CEP | nenhum | RN-MAT-24 (só o preenchimento automático) |
@@ -279,7 +281,7 @@ Testes são indispensáveis em todo o sistema. Toda mudança vem com teste.
 - **RNF-39.** Toda conexão externa (pagamento, e-mail, SMS, push, desafio invisível, mapa e localização, métricas) fica atrás de uma porta: uma interface no back-end, ou um componente único no front-end, com uma versão simulada e uma real. Regras de negócio, telas e testes falam com a porta e nunca citam o fornecedor.
 - **RNF-40.** Até a conexão real existir, e sempre no ambiente de teste, vale a versão simulada: e-mails, SMS e push vão para a "Caixa de saída", guardada só na memória do servidor, sem tela nem rota, porque quem vê um link de convite ou de nova senha entra na conta de outra pessoa; no ambiente local, os e-mails vão também para uma caixa de e-mail falsa (issue 1201); o simulador de pagamento permite aprovar, recusar, expirar, estornar, contestar e repetir o aviso. Os testes ponta a ponta rodam contra a versão simulada; a real tem os próprios testes contra o sandbox do fornecedor.
 - **RNF-41.** Cada conexão pode ser desligada por configuração da plataforma. Desligada, o sistema segue o comportamento "Sem esta conexão" de `00` §9 (Conexões externas), sem erro para quem usa.
-- **RNF-42.** Não há WhatsApp na versão 1.0: a comunicação com alunos, responsáveis e equipe é pelo portal e por e-mail. Saem os botões de conversa, as mensagens prontas, o link do grupo da turma e o campo de WhatsApp da unidade, e nenhuma tela cita o WhatsApp. Ele volta depois da 1.0, junto das funções que dependem dele (aula experimental e demonstração; o suporte fica só no chamado, RN-SUP-01, decisão do dono de 21/12/2026), como um único componente que abre a conversa ou o grupo com a mensagem pronta (link `wa.me`), sem API. Na página pública da aula experimental ele voltou como link `wa.me` com o **telefone** da unidade (issue 155). (Decisão do dono de 09/12/2026; o código atual sai na Sprint 11.5.)
+- **RNF-42.** Não há WhatsApp na versão 1.0: a comunicação com alunos, responsáveis e equipe é pelo portal e por e-mail. Saem os botões de conversa, as mensagens prontas, o link do grupo da turma e o campo de WhatsApp da unidade, e nenhuma tela cita o WhatsApp. Ele volta depois da 1.0, junto das funções que dependem dele (demonstração; a aula experimental deixou de depender em 29/12/2026, RN-AEX-03; o suporte fica só no chamado, RN-SUP-01, decisão do dono de 21/12/2026), como um único componente que abre a conversa ou o grupo com a mensagem pronta (link `wa.me`), sem API. Na página pública da aula experimental ele voltou como link `wa.me` com o **telefone** da unidade (issue 155). (Decisão do dono de 09/12/2026; o código atual sai na Sprint 11.5.)
 
 Fluxos críticos de ponta a ponta: login com duas etapas; convite e criação de senha; matrícula com primeira cobrança; pagamento por Pix com baixa automática (simulador na Entrega 1, sandbox do Mercado Pago na Entrega 2); atraso até a inativação e reativação pelo pagamento; responsável pagando dois filhos; cancelamento de aula com aviso; graduação; troca de senha encerrando sessões.
 
