@@ -17,13 +17,13 @@ Todos a partir da raiz do repositório.
 | Testes rápidos (`*Test`, sem Docker) | `./backend/mvnw -f backend/pom.xml test` |
 | Tudo: testes rápidos e de integração | `./backend/mvnw -f backend/pom.xml verify` |
 | Cobertura (JaCoCo): relatório em `backend/target/site/jacoco/index.html`; o `verify` falha abaixo de 80% de linhas, ou de 100% nos pacotes `billing`, `payment`, `subscription`, `deactivation`, `isolation` e `payable` | `./backend/mvnw -f backend/pom.xml verify` |
-| Rodar com o perfil `local` | `./backend/mvnw -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=local`, depois dos passos 1 e 2 de "Sistema inteiro" (README da raiz) |
+| Rodar com o perfil `local` | `./backend/mvnw -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=local`, depois dos passos 1 e 2 de "Sistema inteiro" (`docs/desenvolvimento/ambiente-local.md`) |
 
-O perfil `local` desliga o redirecionamento para HTTPS, traz a chave de desenvolvimento das duas etapas, entrega os e-mails na caixa falsa e dispensa a conferência das variáveis; fora dele a aplicação exige HTTPS (confia em `X-Forwarded-Proto`). O endereço de quem acessa segue outra regra: README da raiz, "Endereço de quem acessa".
+O perfil `local` desliga o redirecionamento para HTTPS, traz a chave de desenvolvimento das duas etapas, entrega os e-mails na caixa falsa e dispensa a conferência das variáveis; fora dele a aplicação exige HTTPS (confia em `X-Forwarded-Proto`). O endereço de quem acessa segue outra regra: `docs/operacao/ambientes.md`, "Endereço de quem acessa".
 
 ## Variáveis de ambiente
 
-Os padrões servem ao ambiente local de `../infra/` (valores de desenvolvimento, não são segredo). Em qualquer outro ambiente, defina por variável de ambiente: fora do perfil `local`, `config/EnvironmentGuard` impede a subida com valor de desenvolvimento (README da raiz, "Variáveis obrigatórias").
+Os padrões servem ao ambiente local de `../infra/` (valores de desenvolvimento, não são segredo). Em qualquer outro ambiente, defina por variável de ambiente: fora do perfil `local`, `config/EnvironmentGuard` impede a subida com valor de desenvolvimento (`docs/operacao/ambientes.md`, "Variáveis obrigatórias").
 
 | Variável | Padrão |
 | --- | --- |
@@ -38,18 +38,18 @@ Os padrões servem ao ambiente local de `../infra/` (valores de desenvolvimento,
 | `DB_MIGRATION_PASSWORD` | valor de `POSTGRES_PASSWORD` |
 | `APP_BASE_URL` | `http://localhost:5173`; base dos links dos e-mails |
 | `POSTAL_CODE_MODE` | `simulated`; aceita também `off` e `real` ("Conexões externas", abaixo) |
-| `CTCORE_SEED` | vazio; ver "Homologação" no README da raiz |
-| `CTCORE_SEED_DIR` | `/app/seed`; ver "Homologação" no README da raiz |
-| `CTCORE_ENV` | vazio; ver "Homologação" no README da raiz |
-| `TRUSTED_PROXY_HOPS` | `0`; quantos proxies da hospedagem acrescentam endereço ao `X-Forwarded-For` (README da raiz) |
-| `FRONT_PROXY_SECRET` | vazio; segredo que o front manda para a API reconhecer que a chamada passou por ele (README da raiz) |
+| `CTCORE_SEED` | vazio; ver `docs/operacao/homologacao.md` |
+| `CTCORE_SEED_DIR` | `/app/seed`; ver `docs/operacao/homologacao.md` |
+| `CTCORE_ENV` | vazio; ver `docs/operacao/homologacao.md` |
+| `TRUSTED_PROXY_HOPS` | `0`; quantos proxies da hospedagem acrescentam endereço ao `X-Forwarded-For` (`docs/operacao/ambientes.md`) |
+| `FRONT_PROXY_SECRET` | vazio; segredo que o front manda para a API reconhecer que a chamada passou por ele (`docs/operacao/ambientes.md`) |
 | `TWO_FACTOR_ENCRYPTION_KEY` | sem padrão; só o perfil `local` traz uma chave fixa de desenvolvimento |
 | `MAILBOX_URL` | só no perfil `local`: `http://localhost:${MAILPIT_WEB_PORT:8025}`, a caixa de e-mail falsa; vazia, os e-mails ficam só na memória. Só aceita `localhost`, `127.0.0.1` ou `[::1]`; fora do perfil `local` é ignorada |
 | `PLATFORM_SUGGESTIONS_EMAIL` | `sugestoes@ctcore.example`; caixa da equipe da plataforma que recebe as sugestões da gestão (issue 797) |
 | `PLATFORM_SUPPORT_EMAIL` | `suporte@ctcore.example`; caixa do suporte da plataforma que recebe os chamados (issue 134) |
 | `PLATFORM_OWNER_EMAIL` | vazio; sem Dono ativo, na subida a conta deste e-mail vira o primeiro Dono da plataforma (RN-PNL-11). A senha é definida em "Esqueci minha senha", que em produção depende do e-mail real (#176) |
 
-Antes de iniciar a aplicação ou sua imagem, execute `bash infra/scripts/prepare-runtime-db.sh` da raiz, com PostgreSQL do compose ativo. Precisa rodar antes da primeira migração. Funciona com volumes existentes, sem apagá-los, e rodar de novo não muda permissão nenhuma. Cria runtime sem superusuário/BYPASSRLS, propriedade ou associação administrativa, e só define as permissões padrão das tabelas novas; o resto é das migrações, que revogam de quem já tem permissão (`RuntimeRoleIT`). Ao personalizar credenciais, exporte as variáveis para o script e o Java; este não carrega `infra/.env`. Para a imagem, passe as mesmas variáveis com `docker run -e`. O seed continua administrativo e idempotente. Os volumes do compose (`ctcore_postgres-data`, `ctcore_storage-data`) são compartilhados por todo clone com o nome de projeto `ctcore`: em clones e provas use `docker compose -p <outro-nome>` antes de qualquer `down -v` (ver o README da raiz).
+Antes de iniciar a aplicação ou sua imagem, execute `bash infra/scripts/prepare-runtime-db.sh` da raiz, com PostgreSQL do compose ativo. Precisa rodar antes da primeira migração. Funciona com volumes existentes, sem apagá-los, e rodar de novo não muda permissão nenhuma. Cria runtime sem superusuário/BYPASSRLS, propriedade ou associação administrativa, e só define as permissões padrão das tabelas novas; o resto é das migrações, que revogam de quem já tem permissão (`RuntimeRoleIT`). Ao personalizar credenciais, exporte as variáveis para o script e o Java; este não carrega `infra/.env`. Para a imagem, passe as mesmas variáveis com `docker run -e`. O seed continua administrativo e idempotente. Os volumes do compose (`ctcore_postgres-data`, `ctcore_storage-data`) são compartilhados por todo clone com o nome de projeto `ctcore`: em clones e provas use `docker compose -p <outro-nome>` antes de qualquer `down -v` (ver `docs/desenvolvimento/ambiente-local.md`).
 
 `isolation/OrganizationPrincipal` é o contrato de quem está autenticado: organização, unidade selecionada e unidades autorizadas são verificadas pelo servidor. Headers não concedem escopo. Recursos autenticados em `/api/v1/` sem esse principal recebem 403; infraestrutura pública permanece disponível. `OrganizationContext` dura a requisição; `OrganizationTransactions` usa contexto local à transação e impede troca dentro dela. Sem escopo, leituras ficam vazias e escritas são negadas.
 
@@ -120,7 +120,7 @@ class DailyJob {
 
 O agendador usa um thread só: uma tarefa longa atrasa as outras. `spring.task.scheduling.pool.size` muda isso e hoje não está definida.
 
-**Aulas da agenda (RN-AGE-01).** `LessonGenerationJob` (pacote `agenda`) roda às 03:00 UTC e mantém 8 semanas de aulas das turmas ativas, uma organização por vez. O seed não cria aulas: elas vêm da rodada na partida (`DailyCatchUp`, acima), do próximo disparo das 03:00 UTC ou da hora ao criar uma turma ou mudar os horários dela pela tela (`ClassScheduleChange`). `runOnce()` dispara a geração de todas as organizações ativas e é o que os testes usam (`LessonGenerationIT`); não há rota para chamá-lo. Ver o README da raiz, "Aulas na Agenda".
+**Aulas da agenda (RN-AGE-01).** `LessonGenerationJob` (pacote `agenda`) roda às 03:00 UTC e mantém 8 semanas de aulas das turmas ativas, uma organização por vez. O seed não cria aulas: elas vêm da rodada na partida (`DailyCatchUp`, acima), do próximo disparo das 03:00 UTC ou da hora ao criar uma turma ou mudar os horários dela pela tela (`ClassScheduleChange`). `runOnce()` dispara a geração de todas as organizações ativas e é o que os testes usam (`LessonGenerationIT`); não há rota para chamá-lo. Ver `docs/desenvolvimento/dados-ficticios.md`, "Aulas na Agenda".
 
 **Recursos por organização** (`features/FeatureFlags`, tabela `organization_feature`). Sem linha, o recurso está desligado (RN-PNL-07). Cada recurso tem uma constante de chave (`[a-z][a-z0-9-]*`, até 64) no item que o cria; não há cache, a mudança vale na próxima consulta.
 
@@ -200,7 +200,7 @@ Estados do pagamento: `PENDING`, `APPROVED`, `REFUSED`, `EXPIRED`, `REFUNDED`, `
 
 ## Imagem Docker
 
-`docker build -f backend/Dockerfile -t ctcore-backend .`, na raiz do repositório (Dockerfile multi-stage, jar sem testes, JRE 21, usuário sem privilégio). Sobe só com variáveis de ambiente; o comando está no README da raiz, "Imagens e Publicação", e o papel do banco vem antes. A API fica em `8080`; `/actuator/health` e `/actuator/health/readiness` ficam na porta de gestão `8081` (D8), que não deve ser publicada para a internet. O CI constrói esta imagem no job `image-backend`, quando a etapa `backend` roda. Publicação: README da raiz.
+`docker build -f backend/Dockerfile -t ctcore-backend .`, na raiz do repositório (Dockerfile multi-stage, jar sem testes, JRE 21, usuário sem privilégio). Sobe só com variáveis de ambiente; o comando está em `docs/operacao/imagens-e-publicacao.md`, e o papel do banco vem antes. A API fica em `8080`; `/actuator/health` e `/actuator/health/readiness` ficam na porta de gestão `8081` (D8), que não deve ser publicada para a internet. O CI constrói esta imagem no job `image-backend`, quando a etapa `backend` roda. Publicação: `docs/operacao/imagens-e-publicacao.md`.
 
 ### Chave das duas etapas
 

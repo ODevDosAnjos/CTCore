@@ -26,7 +26,7 @@ Precisa do Node 24 e do npm. Rode os comandos de dentro de `frontend/`.
 ## Como o projeto funciona
 
 - **Proxy:** em desenvolvimento, `/api` vai para `http://localhost:8080` (o back-end local).
-- **MSW:** em desenvolvimento o MSW liga sozinho; para desligar, `VITE_USE_MSW=false npm run dev` (com o back-end de pé: README da raiz, "Sistema inteiro"). Nos testes ele sempre liga e rota sem handler falha o teste. Os handlers ficam em `src/mocks/handlers.ts`, com o caminho como está no OpenAPI; `src/mocks/msw.test.ts` confere cada um contra `docs/openapi.yaml`.
+- **MSW:** em desenvolvimento o MSW liga sozinho; para desligar, `VITE_USE_MSW=false npm run dev` (com o back-end de pé: `docs/desenvolvimento/ambiente-local.md`, "Sistema inteiro"). Nos testes ele sempre liga e rota sem handler falha o teste. Os handlers ficam em `src/mocks/handlers.ts`, com o caminho como está no OpenAPI; `src/mocks/msw.test.ts` confere cada um contra `docs/openapi.yaml`.
 - **Cenários do MSW (#449):** massa de dados fictícia em `src/mocks/cenarios/`, ligada em `npm run dev` e no teste visual; desligada nos testes unitários (`setup.ts`) e no e2e (`VITE_MSW_CENARIOS=false`). Um teste liga com `setScenarios(true)` (o `resetMockSession()` volta ao cenário; `{ termoFamilia: true }` deixa os dois filhos de `familia@` com o termo pendente, "1 de 2"). Datas sempre relativas (`dayShift`).
 
   | Perfil | Rota / dado | O que o cenário traz | Arquivo / teste |
@@ -103,11 +103,11 @@ test("sino 99+", async ({ page, msw }) => {
 
 ## Site pré-renderizado
 
-O site público (Início, Funcionalidades, Preços, Contato, Termos, Privacidade e Conferir recibo, item 168) é HTML estático, sem React no navegador e sem código do app. Páginas e textos ficam em `src/site/` (`textos.pt-BR.json` guarda todo o texto; `paginas.ts` lista as páginas). `npm run build:site` gera `dist-site/` (uma pasta por página, `404.html`, `sitemap.xml`, `robots.txt`, `og.png`) e confere o orçamento de bytes (`scripts/conferir-site.mjs`); `npm run build` já o roda. Endereços: `VITE_SITE_URL` (padrão `https://ctcore.com.br`) e `VITE_APP_URL` (padrão `https://app.ctcore.com.br`); na publicação do site na Vercel as duas são obrigatórias ("Ambientes", no README da raiz). Em desenvolvimento, `npm run dev` serve cada página em `/site/<página>` (ex.: `/site/precos`), que é o que o teste visual e o e2e abrem. `node scripts/gerar-og.mjs` refaz `public-site/og.png`. O app (`index.html`, `nginx.conf`, `vercel.ts`) responde `noindex`.
+O site público (Início, Funcionalidades, Preços, Contato, Termos, Privacidade e Conferir recibo, item 168) é HTML estático, sem React no navegador e sem código do app. Páginas e textos ficam em `src/site/` (`textos.pt-BR.json` guarda todo o texto; `paginas.ts` lista as páginas). `npm run build:site` gera `dist-site/` (uma pasta por página, `404.html`, `sitemap.xml`, `robots.txt`, `og.png`) e confere o orçamento de bytes (`scripts/conferir-site.mjs`); `npm run build` já o roda. Endereços: `VITE_SITE_URL` (padrão `https://ctcore.com.br`) e `VITE_APP_URL` (padrão `https://app.ctcore.com.br`); na publicação do site na Vercel as duas são obrigatórias (`docs/operacao/site-e-aplicativo.md`). Em desenvolvimento, `npm run dev` serve cada página em `/site/<página>` (ex.: `/site/precos`), que é o que o teste visual e o e2e abrem. `node scripts/gerar-og.mjs` refaz `public-site/og.png`. O app (`index.html`, `nginx.conf`, `vercel.ts`) responde `noindex`.
 
 ## Imagem Docker
 
-`docker build -t ctcore-frontend frontend` (Node 24 gera o `dist`; nginx sem root serve em `8080`). `docker run --rm -p 8082:8080 ctcore-frontend`: `/` e rotas do app (ex.: `/qualquer`) devolvem `index.html`, `/assets/*` inexistente e `/api/*` devolvem 404. O CI constrói esta imagem no job `image-frontend`, quando a etapa `frontend` roda. Publicação: README da raiz.
+`docker build -t ctcore-frontend frontend` (Node 24 gera o `dist`; nginx sem root serve em `8080`). `docker run --rm -p 8082:8080 ctcore-frontend`: `/` e rotas do app (ex.: `/qualquer`) devolvem `index.html`, `/assets/*` inexistente e `/api/*` devolvem 404. O CI constrói esta imagem no job `image-frontend`, quando a etapa `frontend` roda. Publicação: `docs/operacao/imagens-e-publicacao.md`.
 
 ## Teste visual
 
