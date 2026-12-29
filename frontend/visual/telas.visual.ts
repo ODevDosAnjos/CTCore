@@ -888,7 +888,8 @@ for (const caso of casos) {
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });
         // issue 955: o clique do login deixa o mouse sobre a primeira linha de "Sua Semana", que sairia no print com o hover
         // RF-AUD-02: o mesmo com o cartão da auditoria a 390 px, que agora é link.
-        if (caso.nome === "inicio-professor" || caso.nome === "configuracoes-dados-seguranca") await page.mouse.move(0, 0);
+        // issue 1282: a 390 px, sem a seção Capacidade, o clique do login segue sobre o "Desativar" da ficha sem professor (o #1261 tira o mouse em todo caso).
+        if (caso.nome === "inicio-professor" || caso.nome === "configuracoes-dados-seguranca" || caso.nome === "turma-painel-sem-professor") await page.mouse.move(0, 0);
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });
       });
     }
