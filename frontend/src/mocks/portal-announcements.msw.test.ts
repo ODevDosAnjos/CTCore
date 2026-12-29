@@ -14,13 +14,16 @@ const required = (name: string): string[] => [...openapi.components.schemas[name
 const list = async (query = "") => (await send("GET", `/portal/announcements${query}`)).json();
 
 describe("Avisos do portal x OpenAPI (RF-POR-06, #93)", () => {
-  it("o contrato declara as três rotas, os parâmetros e os campos, sem professor, presença nem cobrança", () => {
+  it("o contrato declara as três rotas, os parâmetros e os campos, com os filtros e a ação do aviso automático, sem professor, presença nem valor", () => {
     const get = openapi.paths["/portal/announcements"].get;
     expect(Object.keys(get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
     expect(get.parameters.map((p: { name: string }) => p.name)).toEqual(["studentId", "filter", "modalityId", "page", "size"]);
     expect(Object.keys(openapi.paths["/portal/announcements/{id}/open"].post.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
     expect(Object.keys(openapi.paths["/portal/announcements/read-all"].post.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
     expect(JSON.stringify(openapi.components.schemas.PortalAnnouncements)).not.toMatch(/teacher|attendance|frequency|progress|amount/i);
+    expect(get.parameters[1].schema.enum).toEqual(["ALL", "UNREAD", "MODALITY", "ACADEMY", "FINANCIAL"]);
+    expect(openapi.components.schemas.PortalAnnouncementItem.required).toEqual(expect.arrayContaining(["origin", "category"]));
+    expect(openapi.components.schemas.PortalAnnouncementDetail.allOf[1].required).toEqual(expect.arrayContaining(["situation", "action"]));
   });
 
   it("sem sessão 401; gestão 403; termo pendente 403 TERM_PENDING, nas três rotas", async () => {
@@ -41,7 +44,8 @@ describe("Avisos do portal x OpenAPI (RF-POR-06, #93)", () => {
     const view = await list();
     expect(keys(view)).toEqual(required("PortalAnnouncements"));
     view.items.forEach((i: object) => expect(keys(i)).toEqual(required("PortalAnnouncementItem")));
-    expect(view).toMatchObject({ reduced: false, filter: "ALL", unreadCount: 3, allCount: 3, total: 3, page: 1, size: 20 });
+    expect(view).toMatchObject({ reduced: false, filter: "ALL", unreadCount: 3, allCount: 3, academyCount: 3, financialCount: 0, total: 3, page: 1, size: 20 });
+    expect(view.students.map((s: { unreadCount: number }) => s.unreadCount)).toEqual([3, 3]);
     expect(view.modalities.map((m: { name: string; count: number }) => [m.name, m.count])).toEqual([["Jiu-Jitsu", 3], ["Judô", 2]]);
     expect(view.items[0]).toMatchObject({ pinnedUntil: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), summary: expect.stringContaining("sábado"), modality: null, unit: "Unidade Centro" });
     expect(JSON.stringify(view)).not.toContain("groupLink");
@@ -64,13 +68,40 @@ describe("Avisos do portal x OpenAPI (RF-POR-06, #93)", () => {
     const view = await list();
     const id = view.items[0].id;
     const opened = await (await send("POST", `/portal/announcements/${id}/open`)).json();
-    expect(keys(opened)).toEqual(required("PortalAnnouncementItem").concat(["body", "authorRole", "timeZone"]).sort());
+    expect(keys(opened)).toEqual(required("PortalAnnouncementItem").concat(["body", "authorRole", "timeZone", "situation", "action"]).sort());
+    expect(opened).toMatchObject({ origin: "ANNOUNCEMENT", category: null, situation: null, action: null });
     expect(opened).toMatchObject({ unread: false, body: expect.stringContaining("sábado"), authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
     expect((await list()).unreadCount).toBe(2);
     expect((await list(`?studentId=${CHILD_TWO}`)).unreadCount).toBe(3);
     expect((await (await send("GET", "/portal/shell")).json()).unreadAnnouncements).toBe(4);
     expect((await send("POST", `/portal/announcements/00000000-0000-0000-0000-0000000007e4/open`)).status).toBe(404);
     expect((await send("POST", `/portal/announcements/${id}/open?studentId=${CHILD_TWO}`)).status).toBe(200);
+  });
+
+  it("#1288: os automáticos entram na lista do aluno, nascem lidos, têm filtro e botão pela situação; só de quem eles alcançam", async () => {
+    await login("familia@exemplo.com");
+    const mine = `?studentId=${CHILD_TWO}`;
+    const view = await list(mine);
+    expect(view).toMatchObject({ allCount: 5, academyCount: 3, financialCount: 1, unreadCount: 3, total: 5 });
+    view.items.forEach((i: object) => expect(keys(i)).toEqual(required("PortalAnnouncementItem")));
+    const types = openapi.components.schemas.PortalAnnouncementItem.properties.type.enum;
+    view.items.forEach((i: { type: string }) => expect(types).toContain(i.type));
+    const titles = async (query: string) => (await list(query)).items.map((i: { title: string }) => i.title);
+    expect(await titles(`${mine}&filter=FINANCIAL`)).toEqual(["Cobrança perto do vencimento"]);
+    expect(await titles(`${mine}&filter=ACADEMY`)).toEqual(["Mudança de horário no sábado", "Recesso de fim de ano", "Judô Infantil sem aula na quarta"]);
+    expect(await titles(`${mine}&filter=MODALITY&modalityId=${view.modalities[0].id}`)).toHaveLength(5);
+
+    const [reminder, lesson] = ["Cobrança perto do vencimento", "Aula cancelada"].map((title) => view.items.find((i: { title: string }) => i.title === title));
+    expect(reminder).toMatchObject({ origin: "AUTOMATIC", category: "FINANCIAL", author: null, pinned: false, unread: false, destination: { kind: "STUDENTS", names: [] } });
+    const opened = await (await send("POST", `/portal/announcements/${reminder.id}/open${mine}`)).json();
+    expect(opened).toMatchObject({ authorRole: null, situation: "OPEN", action: { kind: "PAY", chargeId: "00000000-0000-0000-0000-0000000007c1", date: null, studentId: CHILD_TWO } });
+    const button = openapi.components.schemas.PortalAnnouncementDetail.allOf[1].properties.action;
+    expect(keys(opened.action)).toEqual([...button.required].sort());
+    expect(await (await send("POST", `/portal/announcements/${lesson.id}/open${mine}`)).json()).toMatchObject({
+      situation: null,
+      action: { kind: "LESSON", chargeId: null, date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+    });
+    expect((await send("POST", `/portal/announcements/${reminder.id}/open`)).status).toBe(404);
   });
 
   it("RN-COM-05 (issue 1188): o resumo e o texto aberto saem sem os sinais do formato", async () => {

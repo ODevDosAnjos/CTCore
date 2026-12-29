@@ -7243,10 +7243,37 @@
     "title": "Avisos",
     "student": "Aluno",
     "you": "Você",
+    "studentUnread_one": "{{name}} · {{count}} não lido",
+    "studentUnread_other": "{{name}} · {{count}} não lidos",
     "filterLabel": "Avisos Mostrados",
     "filter": {
       "ALL": "Todos",
-      "UNREAD": "Não Lidos"
+      "UNREAD": "Não Lidos",
+      "ACADEMY": "Da Academia",
+      "FINANCIAL": "Financeiro"
+    },
+    "category": {
+      "FINANCIAL": "Financeiro",
+      "CLASS": "Aulas",
+      "REQUEST": "Pedidos",
+      "GRADUATION": "Graduação",
+      "SITUATION": "Matrícula"
+    },
+    "situation": {
+      "IN_REVIEW": "Em Conferência",
+      "PAID": "Paga",
+      "CLOSED": "Não Vale Mais"
+    },
+    "action": {
+      "PAY": "Pagar",
+      "CHARGE": "Ver Cobrança",
+      "RECEIPT": "Ver Recibo",
+      "FINANCE": "Ver Financeiro",
+      "LESSON": "Ver Aula",
+      "AGENDA": "Ver Agenda",
+      "REQUESTS": "Ver Pedido",
+      "GRADUATION": "Ver Graduação",
+      "CONTACT": "Falar Com a Academia"
     },
     "markAll": "Marcar Todos Como Lidos",
     "markAllShort": "Marcar Lidos",
@@ -7265,7 +7292,28 @@
       "TEACHER_CHANGE": "Troca de Professor",
       "SCHEDULE_CHANGE": "Mudança de Horário",
       "NO_CLASS_DAY": "Recesso",
-      "GENERAL": "Aviso"
+      "GENERAL": "Aviso",
+      "CHARGE_CREATED": "Nova Cobrança",
+      "REMINDER_BEFORE": "Lembrete de Vencimento",
+      "REMINDER_DUE": "Vence Hoje",
+      "REMINDER_OVERDUE": "Cobrança em Atraso",
+      "BLOCK_WARNING": "Aviso de Bloqueio",
+      "PAYMENT_CONFIRMED": "Pagamento Confirmado",
+      "PAYMENT_REFUSED": "Pagamento Não Aprovado",
+      "PROOF_REFUSED": "Comprovante Recusado",
+      "PLAN_PRICE_CHANGED": "Valor do Plano",
+      "LESSON_CANCELED": "Aula Cancelada",
+      "CLASS_CHANGED": "Mudança na Turma",
+      "CLASS_CLOSED": "Turma Encerrada",
+      "REQUEST_APPROVED": "Pedido Aprovado",
+      "REQUEST_REFUSED": "Pedido Recusado",
+      "REQUEST_EXPIRED": "Pedido Vencido",
+      "REQUEST_CLOSED": "Modalidade Encerrada",
+      "GRADUATION": "Graduação",
+      "MODALITY_BLOCKED": "Modalidade Bloqueada",
+      "MODALITY_REACTIVATED": "Modalidade Reativada",
+      "MODALITY_ENDED": "Modalidade Encerrada",
+      "STUDENT_MAJORITY": "Maioridade"
     },
     "role": {
       "COORDINATOR": "Coordenador",
@@ -7282,6 +7330,8 @@
     "emptyText": "Quando a academia enviar um aviso para você, ele aparece aqui.",
     "emptyUnreadTitle": "Nenhum Aviso Não Lido",
     "emptyUnreadText": "Você está em dia com os avisos.",
+    "emptyFinancialTitle": "Nenhum Aviso do Financeiro",
+    "emptyFinancialText": "Cobranças e pagamentos aparecem aqui.",
     "notFoundTitle": "Aviso Indisponível",
     "notFoundText": "Este aviso não está mais disponível para você."
   },
@@ -8323,8 +8373,8 @@
       "platform_staff_deactivated": "Pessoa da Plataforma Desativada",
       "platform_staff_invited": "Pessoa da Plataforma Convidada",
       "platform_staff_owner_bootstrapped": "Dono da Plataforma Criado",
-      "portal_announcement_opened": "Comunicado Aberto no Portal",
-      "portal_announcement_read_all": "Comunicados do Portal Marcados como Lidos",
+      "portal_announcement_opened": "Aviso Aberto no Portal",
+      "portal_announcement_read_all": "Avisos do Portal Marcados como Lidos",
       "portal_request_approved": "Pedido do Portal Aprovado",
       "portal_request_closed": "Pedido do Portal Fechado",
       "portal_request_created": "Pedido do Portal Enviado",
