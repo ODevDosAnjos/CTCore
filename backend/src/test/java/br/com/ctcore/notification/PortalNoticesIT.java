@@ -95,9 +95,11 @@ class PortalNoticesIT extends OrganizationBase {
         clear();
         UUID minor = student(t, "2015-01-01", null);
         UUID financial = guardian(t, true, "ACTIVE", minor), second = guardian(t, false, "ACTIVE", minor);
-        guardian(t, false, "ENDED", minor);
-        guardian(t, false, null, minor);
-        follow(t, minor);
+        // Vínculo encerrado ou sem portal não recebe; em outro aluno, porque cada um tem no máximo dois responsáveis.
+        UUID unreachable = student(t, "2015-01-01", null);
+        guardian(t, true, "ENDED", unreachable);
+        guardian(t, false, null, unreachable);
+        follow(t, minor, unreachable);
         assertThat(accounts(adminJdbc(), "CLASS_CLOSED")).containsExactlyInAnyOrder(financial, second);
         assertThat(count(adminJdbc())).isEqualTo(1);
     }

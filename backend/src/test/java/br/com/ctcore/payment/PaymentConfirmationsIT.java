@@ -468,6 +468,9 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         var t = connected();
         var r = guardianRefusal(t);
         PortalNoticeFixtures.link(adminJdbc(), t.orgId(), r.account(), "GUARDIAN");
+        // O segundo filho da tentativa também é do responsável que pagou.
+        adminJdbc().update("insert into student_guardian (organization_id, student_id, guardian_id, financial) "
+                + "select organization_id, id, ?, true from student where organization_id = ? and name = 'Ana Souza'", r.guardian(), t.orgId());
         assertThat(apply(t, r.attempt())).isEqualTo(Result.APPLIED);
         assertThat(apply(t, r.attempt())).isEqualTo(Result.DUPLICATE);
         var rows = PortalNoticeFixtures.rows(adminJdbc(), "PAYMENT_REFUSED");

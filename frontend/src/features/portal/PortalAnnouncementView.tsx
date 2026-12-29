@@ -15,7 +15,7 @@ import { openPortalAnnouncement, type AnnouncementDetail } from "./usePortalAnno
 type Loaded = { id: string; detail?: AnnouncementDetail; failure?: "forbidden" | "notFound" | "error" };
 
 // RF-POR-06, RN-COM-08: página própria do aviso (canvas PortalAvisoAberto / PortalMAvisoAberto). Abrir grava a leitura do aluno. Título e texto entram como texto, nunca como HTML.
-// O aviso automático (#1288) não tem autor e traz a situação atual e o botão dela.
+// O aviso automático (issue 1288) não tem autor e traz a situação atual e o botão dela.
 export function PortalAnnouncementView({ id, studentId, onBack, onRead }: { id: string; studentId: string | null; onBack: () => void; onRead: () => void }) {
   const { t } = useTranslation();
   const [done, setDone] = useState<Loaded>();
