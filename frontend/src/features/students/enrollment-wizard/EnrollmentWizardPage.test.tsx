@@ -617,6 +617,55 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await screen.findByText(/Jiu-Jitsu Adulto/)).toBeInTheDocument();
   });
 
+  it("#1281: o rascunho reaberto pede a confirmação da faixa etária de novo, mesmo guardado com a marca", async () => {
+    const CLASS = "00000000-0000-0000-0000-000000000601";
+    const kids = { id: CLASS, name: "Jiu-Jitsu Adulto", ageRange: { name: "Infantil", minAge: 4, maxAge: 12 } };
+    server.use(http.get("/api/v1/classes", () => HttpResponse.json({ items: [kids], total: 1, page: 0, size: 100 })));
+    offerJiuJitsu();
+    await login("ana@exemplo.com");
+    const modality = {
+      key: "m1", unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: CLASS, otherClassIds: [], planId: "00000000-0000-0000-0000-000000000602",
+      benefit: { on: false, type: "PERCENT", percent: "", amount: null, reason: { code: "", text: "" }, validUntil: "" },
+      origin: { on: false, levelId: "", degree: "0", achievedOn: "", proofKey: "", proofName: "", proofRequired: false },
+      // idade qualquer: o que se prova é que a marca guardada é descartada ao reabrir
+      ageConfirmations: [{ classId: CLASS, studentAge: 36, minAge: 4, maxAge: 12 }],
+    };
+    await fetch("/api/v1/enrollment-drafts", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cpf: ADULT_CPF, step: "MODALITIES", data: { modalities: [modality], units: {} } }) });
+    await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
+    expect(await screen.findByText(/^Fora da faixa etária da turma: \d+ anos, faixa 4 a 12$/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeDisabled();
+  });
+
+  it("#1281: recusa da conclusão por faixa etária fica no Resumo e pede a prévia de novo, com a marca", async () => {
+    const user = userEvent.setup();
+    const CLASS = "00000000-0000-0000-0000-000000000601";
+    await toSummary(user);
+    const warning = { classId: CLASS, studentAge: 10, minAge: 13, maxAge: 17 };
+    let previews = 0;
+    server.use(
+      http.post("/api/v1/students/:id/enrollment/preview", () => {
+        previews++;
+        return HttpResponse.json({
+          modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", planId: "00000000-0000-0000-0000-000000000602", planName: "Jiu-Jitsu Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000 }],
+          units: [{ unitId: "00000000-0000-0000-0000-000000000021", unitName: "Unidade Centro", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: 20000, secondDueOn: "2026-11-10", secondChargeCents: 20000 }],
+          openDebt: { count: 0, totalCents: 0 },
+          ageWarnings: [warning],
+        });
+      }),
+      http.post("/api/v1/students/:id/enrollment/conclude", () =>
+        HttpResponse.json({ code: "AGE_RANGE_NOT_CONFIRMED", message: "x", changed: false, fields: [{ field: "primaryClassId", message: "Fora da faixa etária da turma: 10 anos, faixa 13 a 17" }], traceId: "t" }, { status: 409 }),
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
+    expect(await screen.findByText("Fora da faixa etária da turma: 10 anos, faixa 13 a 17")).toBeInTheDocument();
+    expect(screen.getByText(/Etapa 3 de 4 · Resumo/)).toBeInTheDocument();
+    expect(previews).toBe(1);
+    expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeEnabled());
+  });
+
   it("CA2 e CA16 (item 659): pela busca do CPF, Continuar matrícula volta no Resumo; Começar de novo apaga o rascunho e abre Modalidades vazia", async () => {
     const user = userEvent.setup();
     await setup();

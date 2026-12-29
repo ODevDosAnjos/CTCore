@@ -224,15 +224,46 @@ ${"a".repeat(64)}
     }
   });
 
-  it("#659 CA8: adulto em turma infantil é recusado com 422 na prévia, na conclusão e como outro horário; nada é gravado", async () => {
+  it("#1281: adulto em turma infantil vê o aviso na prévia; sem confirmação a gravação é 409 e nada é gravado; com ela grava", async () => {
     await login("ana@exemplo.com");
     const judo = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000104", primaryClassId: JUDO_KIDS, planId: JUDO_PLAN };
-    for (const path of ["preview", "conclude"]) {
-      const res = await send("POST", `/students/${ADULT}/enrollment/${path}`, { modalities: [judo], units: [] });
-      expect(res.status).toBe(422);
-      expect((await res.json()).fields[0]).toMatchObject({ field: "primaryClassId", message: expect.stringContaining("faixa etária") });
+    const preview = await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [judo], units: [] });
+    expect(preview.status).toBe(200);
+    const [warning] = (await preview.json()).ageWarnings;
+    expect(warning).toEqual({ classId: JUDO_KIDS, studentAge: expect.any(Number), minAge: 4, maxAge: 12 });
+    for (const [path, modalities] of [
+      ["enrollment/conclude", [judo]],
+      ["modalities", [judo]],
+      ["modalities", [{ ...judo, ageConfirmations: [{ ...warning, studentAge: warning.studentAge + 1 }] }]],
+    ] as const) {
+      const res = await send("POST", `/students/${ADULT}/${path}`, { modalities, units: [] });
+      expect(res.status).toBe(409);
+      const body = await res.json();
+      expect(body.code).toBe("AGE_RANGE_NOT_CONFIRMED");
+      expect(body.fields).toEqual([{ field: "primaryClassId", message: `Fora da faixa etária da turma: ${warning.studentAge} anos, faixa 4 a 12` }]);
     }
-    expect((await send("POST", `/students/${ADULT}/modalities`, { modalities: [judo] })).status).toBe(422);
     expect((await (await send("GET", `/students/${ADULT}/enrollment`)).json()).status).toBe("NONE");
+    const confirmed = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [{ ...judo, ageConfirmations: [warning] }], units: [{ unitId: CENTRO }] });
+    expect(confirmed.status).toBe(201);
+  });
+
+  it("#1281: a troca de turma em lote pede a confirmação por aluno; sem ela ninguém muda", async () => {
+    await login("ana@exemplo.com");
+    expect((await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj()], units: [{ unitId: CENTRO }] })).status).toBe(201);
+    const ranges = await (await send("GET", "/age-ranges")).json();
+    const infantil = ranges.items.find((r: { name: string }) => r.name === "Infantil");
+    const { head, modality } = await (await send("GET", `/classes/${BJJ_CLASS}`)).json();
+    const created = await send("POST", "/classes", { unitId: CENTRO, modalityId: modality.id, ageRangeId: infantil.id, headTeacherId: head.id, schedule: [{ weekday: 5, startsAt: "18:00", endsAt: "19:00" }] });
+    expect(created.status).toBe(201);
+    const kids = (await created.json()).id as string;
+    const { studentAge } = await (await send("GET", `/students/${ADULT}/enrollment/class-warnings?classId=${kids}`)).json();
+    const refused = await send("POST", "/students/class-change", { studentIds: [ADULT], classId: kids });
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).fields).toEqual([{ field: "studentIds[0]", message: `Aluno Adulto Fictício: Fora da faixa etária da turma: ${studentAge} anos, faixa 4 a 12` }]);
+    const still = await (await send("GET", `/students/${ADULT}/enrollment`)).json();
+    expect(still.modalities[0].primaryClass.id).toBe(BJJ_CLASS);
+    const accepted = await send("POST", "/students/class-change", { studentIds: [ADULT], classId: kids, ageConfirmations: [{ studentId: ADULT, studentAge, minAge: 4, maxAge: 12 }] });
+    expect(accepted.status).toBe(200);
+    expect(await accepted.json()).toEqual({ changed: 1, unchanged: 0 });
   });
 });

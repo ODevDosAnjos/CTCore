@@ -1,4 +1,5 @@
 import type { ChargeSituation } from "@/features/charges/types";
+import type { AgeConfirmation } from "./ageRange";
 // Formato do servidor (docs/openapi.yaml: StudentDetail, StudentGuardianRow, StudentRef, PortalStudentCard). As telas vêm na ficha (#60), na matrícula (#67) e no portal (#89).
 // ENDED: sem acesso (tirado pela gestão); EXPIRED: encerrado pelo prazo do ex-aluno (RN-INA-09), sem convite.
 export type StudentGuardianAccess = "PENDING" | "ACTIVE" | "ENDED" | "EXPIRED";
@@ -288,9 +289,9 @@ export interface GraduationTimeline {
 // RF-MAT-06: cadastro rápido em grade (corpo e respostas de POST /students/quick-registration).
 export type QuickRegistrationRow = {
   name?: string; birthDate?: string; phone?: string; email?: string; guardianName?: string; guardianPhone?: string;
-  modalityId?: string; classId?: string; planId?: string; confirmDuplicate?: boolean;
+  modalityId?: string; classId?: string; planId?: string; confirmDuplicate?: boolean; ageConfirmation?: AgeConfirmation;
 };
 export type QuickRegistrationInput = { unitId: string; dryRun?: boolean; rows: QuickRegistrationRow[] };
-export type QuickRowCheck = { index: number; errors: { field: string; message: string }[]; duplicate?: { id: string; name: string; photoUrl: string | null }; duplicateOfRow?: number };
+export type QuickRowCheck = { index: number; errors: { field: string; message: string }[]; duplicate?: { id: string; name: string; photoUrl: string | null }; duplicateOfRow?: number; ageWarning?: AgeConfirmation };
 export type QuickRegistrationCheck = { rows: QuickRowCheck[] };
 export type QuickRegistrationCreated = { created: number; students: { id: string; name: string }[] };

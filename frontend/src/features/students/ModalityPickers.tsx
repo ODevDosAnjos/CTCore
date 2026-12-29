@@ -17,7 +17,7 @@ import { ActionError } from "@/components/errors/ActionError";
 export interface Choice {
   id: string;
   name: string;
-  /** Opção visível mas não escolhível, com o motivo em `hint` (turma fora da faixa etária, RN-MAT-23). */
+  /** Opção visível mas não escolhível, com o motivo em `hint` (no portal, turma fora da faixa etária, RN-MAT-23). */
   disabled?: boolean;
   hint?: string;
 }
@@ -74,7 +74,7 @@ export function ReadOnlyField({ label, value }: { label: string; value: string }
 }
 
 // Outros horários: as demais turmas da modalidade, marcadas uma a uma.
-export function OtherClasses({ options, primary, value, onChange, error, popover }: { options: ClassChoice[]; primary: string; value: string[]; onChange: (v: string[]) => void; error?: string; popover?: boolean }) {
+export function OtherClasses({ options, primary, value, onChange, error, popover }: { options: (ClassChoice & { hint?: string })[]; primary: string; value: string[]; onChange: (v: string[]) => void; error?: string; popover?: boolean }) {
   const { t } = useTranslation();
   const rest = options.filter((o) => o.id !== primary);
   if (rest.length === 0) return null;
@@ -83,7 +83,7 @@ export function OtherClasses({ options, primary, value, onChange, error, popover
   const boxes = rest.map((o) => (
     <label key={o.id} className="flex min-h-11 items-center gap-2">
       <input type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />
-      {o.name}
+      {o.hint ? `${o.name} · ${o.hint}` : o.name}
     </label>
   ));
   const fail = error && <p className="text-sm text-danger-foreground">{error}</p>;

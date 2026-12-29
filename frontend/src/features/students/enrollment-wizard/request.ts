@@ -61,6 +61,7 @@ export function buildRequest(modalities: ModalityDraft[], drafts: Drafts): Concl
         primaryClassId: m.primaryClassId,
         otherClassIds: m.otherClassIds,
         planId: m.planId,
+        ...(m.ageConfirmations?.length ? { ageConfirmations: m.ageConfirmations } : {}),
         ...(m.benefit.on && value !== null
           ? { benefit: { type: m.benefit.type, value, reason: m.benefit.reason.code, ...reasonBody(m.benefit.reason), validUntil: m.benefit.validUntil || null } }
           : {}),

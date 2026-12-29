@@ -1187,6 +1187,21 @@
       "status": "Situação",
       "financial": "Financeiro"
     },
+    "ageRange": {
+      "warning_zero": "Fora da faixa etária da turma: 0 anos, faixa {{range}}",
+      "warning_one": "Fora da faixa etária da turma: {{count}} ano, faixa {{range}}",
+      "warning_other": "Fora da faixa etária da turma: {{count}} anos, faixa {{range}}",
+      "named_zero": "{{name}}: fora da faixa etária da turma: 0 anos, faixa {{range}}",
+      "named_one": "{{name}}: fora da faixa etária da turma: {{count}} ano, faixa {{range}}",
+      "named_other": "{{name}}: fora da faixa etária da turma: {{count}} anos, faixa {{range}}",
+      "person_zero": "{{name}}: 0 anos",
+      "person_one": "{{name}}: {{count}} ano",
+      "person_other": "{{name}}: {{count}} anos",
+      "between": "{{min}} a {{max}}",
+      "from": "{{min}} ou mais",
+      "accept": "Confirmo a entrada fora da faixa etária",
+      "acceptBatch": "Confirmo a entrada destes alunos fora da faixa etária"
+    },
     "age_one": "{{count}} ano",
     "age_other": "{{count}} anos",
     "filters": {
@@ -4811,7 +4826,6 @@
       "noModality": "Esta unidade não tem modalidade para este aluno.",
       "noClass": "Não há turma ativa para esta modalidade na unidade. Crie uma turma e volte.",
       "outOfRange": "fora da faixa etária ({{range}})",
-      "outOfRangeChosen": "A idade do aluno está fora da faixa etária desta turma. Escolha outra turma.",
       "noPlan": "Não há plano ativo para esta modalidade na unidade. Crie um plano e volte.",
       "benefit": {
         "title": "Benefício (Opcional)",
