@@ -2188,6 +2188,7 @@
       "shiftNone": "Data e horário das seguintes ficam como estão.",
       "reach_one": "Atinge só aulas ainda não iniciadas da turma: {{count}} aula até {{until}}.",
       "reach_other": "Atinge só aulas ainda não iniciadas da turma: {{count}} aulas até {{until}}.",
+      "sameHoursOnly": "O horário novo vale nos dias da turma que têm este mesmo horário.",
       "substitution": "O titular da turma não muda; a aula vira “Substituição”.",
       "notify": "Avisar a Turma",
       "notifyHelp": "Abre o comunicado pronto depois de salvar",
@@ -2832,7 +2833,7 @@
       "newTitle": "Nova Turma",
       "sections": {
         "data": "Dados da turma",
-        "schedule": "Dias e Horário",
+        "schedule": "Dias e Horários",
         "team": "Professores e vagas"
       },
       "editTitle": "Editar Turma",
@@ -2851,8 +2852,10 @@
       "choose": "Escolha",
       "days": "Dias da Semana",
       "start": "Início",
+      "startOf": "Início de {{day}}",
       "end": "Término",
-      "scheduleChanged": "Você mudou os horários. As aulas futuras serão refeitas, menos as alteradas à mão.",
+      "endOf": "Término de {{day}}",
+      "scheduleChanged": "Você mudou os horários. As aulas futuras dos dias alterados serão refeitas, menos as alteradas à mão.",
       "notify": "Avisar a Turma",
       "headSwap": "Para salvar, troque o titular",
       "assistantsSearch": "Buscar Professor",

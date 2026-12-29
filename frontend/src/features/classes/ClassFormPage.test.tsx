@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, useLocation } from "react-router";
@@ -166,11 +166,12 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(within(dialog).getByLabelText("Professor Titular")).toHaveValue("");
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
     await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Marcos Dias");
-    expect(within(dialog).getByLabelText("Início")).toHaveValue("19:00");
-    expect(within(dialog).getByLabelText("Término")).toHaveValue("20:00");
+    expect(within(dialog).queryByLabelText("Início")).toBeNull(); // sem dia marcado não há horário
     await user.click(within(dialog).getByRole("checkbox", { name: "Segunda-feira" }));
-    await user.clear(within(dialog).getByLabelText("Término"));
-    await user.type(within(dialog).getByLabelText("Término"), "18:00");
+    expect(within(dialog).getByLabelText("Início de Segunda-feira")).toHaveValue("19:00");
+    expect(within(dialog).getByLabelText("Término de Segunda-feira")).toHaveValue("20:00");
+    await user.clear(within(dialog).getByLabelText("Término de Segunda-feira"));
+    await user.type(within(dialog).getByLabelText("Término de Segunda-feira"), "18:00");
     const capacidade = within(dialog).getByLabelText("Capacidade");
     await user.type(capacidade, "31");
     expect(capacidade).toHaveValue("3"); // o dígito que passa de 30 não entra
@@ -228,16 +229,17 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(within(dialog).getByRole("button", { name: "Remover João Lima" })).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "Segunda-feira" })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "Terça-feira" })).not.toBeChecked();
-    expect(within(dialog).getByLabelText("Início")).toHaveValue("19:00");
-    expect(within(dialog).getByLabelText("Término")).toHaveValue("20:00");
+    expect(within(dialog).getByLabelText("Início de Segunda-feira")).toHaveValue("19:00");
+    expect(within(dialog).getByLabelText("Término de Segunda-feira")).toHaveValue("20:00");
+    expect(within(dialog).queryByLabelText("Início de Terça-feira")).toBeNull();
     expect(within(dialog).queryByRole("checkbox", { name: "Avisar a Turma" })).toBeNull();
     expect(within(dialog).queryByText(/Você mudou os horários/)).toBeNull();
 
-    const end = within(dialog).getByLabelText("Término");
+    const end = within(dialog).getByLabelText("Término de Segunda-feira");
     await user.clear(end);
     await user.type(end, "21:00");
     expect(within(dialog).getByRole("checkbox", { name: "Avisar a Turma" })).toBeChecked();
-    expect(within(dialog).getByText("Você mudou os horários. As aulas futuras serão refeitas, menos as alteradas à mão.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Você mudou os horários. As aulas futuras dos dias alterados serão refeitas, menos as alteradas à mão.")).toBeInTheDocument();
     await user.clear(end);
     await user.type(end, "20:00");
     expect(within(dialog).queryByRole("checkbox", { name: "Avisar a Turma" })).toBeNull();
@@ -355,6 +357,63 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(sent[0].body).toMatchObject({ notifyClass: true });
   });
 
+  it("RN-TUR-01 (issue 1282): marcar um dia copia o horário do anterior; mudar um não muda os outros; envia um item por dia", async () => {
+    const user = userEvent.setup();
+    setup({ single: true });
+    const dialog = await openNew(user);
+    await within(dialog).findByRole("status", { name: "Nome da Turma" });
+    const day = (name: string) => within(dialog).getByRole("checkbox", { name });
+    const hours = (name: string) => ["Início", "Término"].map((part) => (within(dialog).getByLabelText(`${part} de ${name}`) as HTMLInputElement).value);
+    const change = (label: string, value: string) => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
+    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
+
+    await user.click(day("Sexta-feira"));
+    change("Início de Sexta-feira", "20:00");
+    change("Término de Sexta-feira", "21:00");
+    await user.click(day("Segunda-feira")); // sem dia antes, copia o próximo
+    expect(hours("Segunda-feira")).toEqual(["20:00", "21:00"]);
+    change("Início de Segunda-feira", "19:00");
+    change("Término de Segunda-feira", "20:00");
+    expect(hours("Sexta-feira")).toEqual(["20:00", "21:00"]);
+    await user.click(day("Quarta-feira")); // copia o anterior, não o seguinte
+    expect(hours("Quarta-feira")).toEqual(["19:00", "20:00"]);
+    expect(within(dialog).getByRole("status", { name: "Nome da Turma" })).toHaveTextContent("Judô · Seg e Qua 19h, Sex 20h");
+
+    await user.click(day("Sexta-feira"));
+    expect(within(dialog).queryByLabelText("Início de Sexta-feira")).toBeNull();
+    await user.click(day("Sexta-feira")); // volta com o horário que tinha
+    expect(hours("Sexta-feira")).toEqual(["20:00", "21:00"]);
+
+    await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body.schedule).toEqual([
+      { weekday: 1, startsAt: "19:00", endsAt: "20:00" },
+      { weekday: 3, startsAt: "19:00", endsAt: "20:00" },
+      { weekday: 5, startsAt: "20:00", endsAt: "21:00" },
+    ]);
+  });
+
+  it("issue 1282: o erro de ordem fica no próprio dia; o feriado da edição é só o dos dias que mudaram", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/turmas/c1", klass: detail({ schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }, { weekday: 2, startsAt: "20:00", endsAt: "21:00" }] }) });
+    const dialog = await openEdit(user);
+    await within(dialog).findByRole("status", { name: "Nome da Turma" });
+    const change = (label: string, value: string) => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+    change("Término de Segunda-feira", "18:00");
+    expect(within(dialog).queryByText(/Tiradentes/)).toBeNull(); // o feriado cai na terça, que não mudou
+    await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
+    expect(within(dialog).getAllByText("O término deve ser depois do início.")).toHaveLength(1);
+    expect(within(dialog).getByLabelText("Término de Segunda-feira")).toHaveAttribute("aria-invalid", "true");
+    expect(within(dialog).getByLabelText("Término de Segunda-feira")).toHaveAccessibleDescription("O término deve ser depois do início.");
+    expect(within(dialog).getByLabelText("Término de Terça-feira")).not.toHaveAttribute("aria-invalid");
+    expect(sent).toEqual([]);
+    change("Término de Segunda-feira", "20:00");
+    change("Início de Terça-feira", "18:00");
+    expect(within(dialog).queryByText("O término deve ser depois do início.")).toBeNull();
+    expect(within(dialog).getByText(/Tiradentes · ter, 21\/04/)).toBeInTheDocument();
+  });
+
   it("opções: com erro oferece Tentar de novo; carregando mostra Carregando; 403 mostra sem permissão", async () => {
     const user = userEvent.setup();
     let fail = true;
@@ -423,7 +482,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     const user = userEvent.setup();
-    setup({ path: "/turmas/c1" });
+    setup({ path: "/turmas/c1", klass: detail({ schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }, { weekday: 5, startsAt: "20:00", endsAt: "21:00" }] }) });
     const dialog = await openEdit(user);
     await within(dialog).findByRole("status", { name: "Nome da Turma" });
     expect(await axeViolations(dialog)).toEqual([]);
@@ -465,7 +524,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const dialog = await openEdit(user);
     await within(dialog).findByRole("status", { name: "Nome da Turma" });
     expect(within(dialog).queryByText(/Tiradentes/)).toBeNull();
-    const end = within(dialog).getByLabelText("Término");
+    const end = within(dialog).getByLabelText("Término de Terça-feira");
     await user.clear(end);
     await user.type(end, "21:00");
     expect(within(dialog).getByText(/Tiradentes · ter, 21\/04/)).toBeInTheDocument();

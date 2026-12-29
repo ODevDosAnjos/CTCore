@@ -24,11 +24,13 @@ import { hrefOf } from "@/routes";
 import { createClass, updateClass, useClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
 import { ActionError } from "@/components/errors/ActionError";
 
-type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | "capacity" | "head" | "assistants" | "form";
+type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | `day${number}` | "capacity" | "head" | "assistants" | "form";
 type Errors = Partial<Record<FieldName, string>>;
 // Campo do servidor -> campo da tela.
 const FIELD: Record<string, FieldName> = { unitId: "unit", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", capacity: "capacity", headTeacherId: "head", assistantIds: "assistants" };
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
+type Hours = { from: string; to: string };
+const FIRST_HOURS: Hours = { from: "19:00", to: "20:00" };
 const FORM_ID = "class-form";
 
 // RF-TUR-03 e RNF-59: criação (sem `klass`) e edição da turma como tela (modelo Formulário), com trilha e Salvar e Cancelar fixos.
@@ -99,10 +101,9 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   const unit = options.units.find((u) => u.id === unitId);
   const [variation, setVariation] = useState(klass?.variation ?? "");
   const [ageRangeId, setAgeRangeId] = useState(klass?.ageRange?.id ?? "");
-  // RN-TUR-01: um horário só para todos os dias marcados.
+  // RN-TUR-01: cada dia marcado tem o próprio horário; o desmarcado guarda o dele para quando voltar.
   const [days, setDays] = useState(() => (klass?.schedule ?? []).map((s) => s.weekday));
-  const [from, setFrom] = useState(klass?.schedule[0]?.startsAt ?? "19:00");
-  const [to, setTo] = useState(klass?.schedule[0]?.endsAt ?? "20:00");
+  const [hours, setHours] = useState<Record<number, Hours>>(() => Object.fromEntries((klass?.schedule ?? []).map((s) => [s.weekday, { from: s.startsAt, to: s.endsAt }])));
   const [capacity, setCapacity] = useState(klass?.capacity?.toString() ?? "");
   const [modalityId, setModalityId] = useState(klass?.modality.id ?? "");
   const unitTeachers = unit?.teachers ?? [];
@@ -122,7 +123,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   );
   const [busy, setBusy] = useState(false);
 
-  const schedule = DAYS.filter((d) => days.includes(d)).map((weekday) => ({ weekday, startsAt: from, endsAt: to }));
+  const schedule = DAYS.filter((d) => days.includes(d)).map((weekday) => ({ weekday, startsAt: hours[weekday].from, endsAt: hours[weekday].to }));
   const changed = !!klass && JSON.stringify(schedule) !== JSON.stringify(klass.schedule);
   // RN-AGE-02 (issue 1183): horário ou titular novo avisa a turma por e-mail, um só.
   const newHead = !!klass && !!headId && headId !== klass.head.id;
@@ -131,23 +132,31 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   // Prévia do nome (RN-TUR-01), no mesmo formato do servidor; na edição, o nome atual até mudar faixa, variação ou horários.
   const modalityName = klass?.modality.name ?? unit?.modalities.find((m) => m.id === modalityId)?.name;
   const unchanged = !!klass && !changed && ageRangeId === (klass.ageRange?.id ?? "") && variation === (klass.variation ?? "");
-  const complete = schedule.length > 0 && !!from;
+  const complete = schedule.length > 0 && schedule.every((s) => !!s.startsAt);
   const generated = unchanged
     ? klass.name
     : modalityName && complete
       ? classNameText(t, { modality: modalityName, ageRange: options.ageRanges.find((a) => a.id === ageRangeId)?.name ?? null, variation: variation || null, schedule })
       : "";
-  // RF-TUR-03 (D5): feriados das próximas 8 semanas nos dias da turma; na edição, só depois de mudar os horários.
-  const holidays =
-    klass && !changed
-      ? []
-      : holidaysOn(unit?.holidays ?? [], schedule.map((s) => s.weekday)).map((h) =>
-          t("classes.form.holidayItem", {
-            name: t(`noClassDays.holidays.${h.code}`),
-            day: t(`classes.weekdays.${new Date(`${h.date}T12:00:00Z`).getUTCDay() || 7}`).toLocaleLowerCase("pt-BR"),
-            date: `${h.date.slice(8, 10)}/${h.date.slice(5, 7)}`,
-          }),
-        );
+  // RF-TUR-03 (D5): feriados das próximas 8 semanas nos dias da turma; na edição, só nos dias que entraram ou mudaram de horário.
+  const newDays = schedule.filter((s) => !klass?.schedule.some((k) => k.weekday === s.weekday && k.startsAt === s.startsAt && k.endsAt === s.endsAt)).map((s) => s.weekday);
+  const holidays = holidaysOn(unit?.holidays ?? [], newDays).map((h) =>
+    t("classes.form.holidayItem", {
+      name: t(`noClassDays.holidays.${h.code}`),
+      day: t(`classes.weekdays.${new Date(`${h.date}T12:00:00Z`).getUTCDay() || 7}`).toLocaleLowerCase("pt-BR"),
+      date: `${h.date.slice(8, 10)}/${h.date.slice(5, 7)}`,
+    }),
+  );
+
+  // Marcar um dia repete o horário do dia marcado anterior na semana (ou do próximo); sem nenhum, 19:00 às 20:00.
+  function toggleDay(day: number, on: boolean) {
+    if (!on) return setDays((all) => all.filter((x) => x !== day));
+    const near = [...days].sort((a, b) => a - b);
+    const source = near.filter((x) => x < day).at(-1) ?? near.find((x) => x > day);
+    setHours((all) => (all[day] ? all : { ...all, [day]: source === undefined ? FIRST_HOURS : all[source] }));
+    setDays((all) => [...all, day]);
+  }
+  const setHour = (day: number, part: keyof Hours, value: string) => setHours((all) => ({ ...all, [day]: { ...all[day], [part]: value } }));
 
   function pickUnit(id: string) {
     setUnitId(id);
@@ -178,7 +187,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
     if (!headId) found.head = t("classes.form.headRequired");
     if (compact) return found;
     if (schedule.length === 0) found.schedule = t("classes.form.scheduleRequired");
-    else if (!from || !to || to <= from) found.schedule = t("classes.form.scheduleOrder");
+    for (const s of schedule) if (!s.startsAt || !s.endsAt || s.endsAt <= s.startsAt) found[`day${s.weekday}`] = t("classes.form.scheduleOrder");
     const cap = capacity.trim();
     if (!(/^\d+$/.test(cap) && Number(cap) >= 1 && Number(cap) <= LIMITS.capacity.max)) found.capacity = t("classes.form.capacityInvalid");
     return found;
@@ -307,21 +316,45 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
           <div className="flex flex-col gap-2">
             <fieldset aria-describedby={errors.schedule ? "class-schedule-erro" : undefined}>
               <legend className="mb-1 text-sm font-medium">{t("classes.form.days")}</legend>
-              <div className="flex flex-wrap gap-x-4">
-                {DAYS.map((d) => (
-                  <Checkbox
-                    key={d}
-                    label={t(`classes.weekdaysLong.${d}`)}
-                    checked={days.includes(d)}
-                    onChange={(e) => setDays((all) => (e.target.checked ? [...all, d] : all.filter((x) => x !== d)))}
-                  />
-                ))}
+              <div className="flex flex-col gap-2">
+                {DAYS.map((d) => {
+                  const day = t(`classes.weekdaysLong.${d}`);
+                  const error = errors[`day${d}`];
+                  const invalid = error ? { "aria-invalid": true, "aria-describedby": `class-day-${d}-erro` } : {};
+                  return (
+                    <div key={d} className="flex flex-col gap-1">
+                      <div className="grid grid-cols-2 items-end gap-x-4 sm:grid-cols-3">
+                        <Checkbox
+                          className="col-span-2 justify-self-start sm:col-span-1"
+                          label={day}
+                          checked={days.includes(d)}
+                          onChange={(e) => toggleDay(d, e.target.checked)}
+                        />
+                        {days.includes(d) && (
+                          <>
+                            <Field label={t("classes.form.start")}>
+                              {(c) => (
+                                <Input {...c} {...invalid} type="time" className="min-h-11" aria-label={t("classes.form.startOf", { day })} value={hours[d].from} onChange={(e) => setHour(d, "from", e.target.value)} />
+                              )}
+                            </Field>
+                            <Field label={t("classes.form.end")}>
+                              {(c) => (
+                                <Input {...c} {...invalid} type="time" className="min-h-11" aria-label={t("classes.form.endOf", { day })} value={hours[d].to} onChange={(e) => setHour(d, "to", e.target.value)} />
+                              )}
+                            </Field>
+                          </>
+                        )}
+                      </div>
+                      {error && (
+                        <p id={`class-day-${d}-erro`} className="text-xs text-danger-foreground">
+                          {error}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </fieldset>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Field label={t("classes.form.start")}>{(c) => <Input {...c} type="time" className="min-h-11" value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
-              <Field label={t("classes.form.end")}>{(c) => <Input {...c} type="time" className="min-h-11" value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
-            </div>
             {errors.schedule && (
               <p id="class-schedule-erro" className="text-xs text-danger-foreground">
                 {errors.schedule}

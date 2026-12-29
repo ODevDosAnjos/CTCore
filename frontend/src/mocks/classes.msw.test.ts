@@ -175,16 +175,20 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     }
   });
 
-  it("#910 CA3: início ou término diferente entre os dias dá 400 em schedule, na criação e na edição", async () => {
+  it("RN-TUR-01 (issue 1282): cada dia tem o próprio horário na criação e na edição; término antes do início dá 400 em schedule", async () => {
     await login("ana@exemplo.com");
     const modalityId = (await (await fetch("/api/v1/classes/options")).json()).units[0].modalities[0].id;
-    for (const other of [{ startsAt: "19:00", endsAt: "21:00" }, { startsAt: "20:00", endsAt: "22:00" }]) {
-      const schedule = [{ weekday: 1, startsAt: "20:00", endsAt: "21:00" }, { weekday: 5, ...other }];
-      for (const res of [await send("POST", "/classes", ok({ modalityId, schedule })), await send("PUT", `/classes/${JJ}`, ok({ modalityId, schedule }))]) {
-        expect(res.status).toBe(400);
-        expect(await res.json()).toMatchObject({ fields: [{ field: "schedule" }] });
-      }
-    }
+    const schedule = [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }, { weekday: 5, startsAt: "20:00", endsAt: "22:00" }];
+    const created = await send("POST", "/classes", ok({ modalityId, schedule }));
+    expect(created.status).toBe(201);
+    const klass = await created.json();
+    expect(klass.schedule).toEqual(schedule);
+    expect(klass.name).toContain("Seg 19h, Sex 20h");
+    const edited = await send("PUT", `/classes/${klass.id}`, ok({ modalityId, schedule: [schedule[0], { weekday: 5, startsAt: "21:00", endsAt: "22:00" }] }));
+    expect(await edited.json()).toMatchObject({ scheduleChanged: true, name: expect.stringContaining("Seg 19h, Sex 21h") });
+    const bad = await send("PUT", `/classes/${klass.id}`, ok({ modalityId, schedule: [schedule[0], { weekday: 5, startsAt: "21:00", endsAt: "21:00" }] }));
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ fields: [{ field: "schedule" }] });
   });
 
   it("RN-TUR-05, RN-PRO-09: titular e auxiliar têm de ensinar a modalidade, as opções trazem modalityIds e tirar a modalidade com turma ativa dá 409", async () => {
