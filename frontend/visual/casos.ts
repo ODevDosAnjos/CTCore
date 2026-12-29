@@ -202,6 +202,9 @@ export const casos: Caso[] = [
   { nome: "contas-a-pagar-nova", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Nova conta" }] },
   { nome: "contas-a-pagar-pagar", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Ações de Aluguel do tatame" }, { clicar: "Pagar", papel: "menuitem" }] },
   { nome: "contas-a-pagar-confirmar", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Ações de Conta de energia" }, { clicar: "Confirmar Valor", papel: "menuitem" }] },
+  // RN-CPG-07 (issue 1278): a janela Desfazer Pagamento e a gaveta do histórico, com o pagamento que vale e um desfeito
+  { nome: "contas-a-pagar-desfazer", rota: "/contas-a-pagar?view=PAID", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Ações de Tatames novos" }, { clicar: "Desfazer Pagamento", papel: "menuitem" }] },
+  { nome: "contas-a-pagar-historico", rota: "/contas-a-pagar/00000000-0000-0000-0000-0000000c0004", perfil: ana, unidadeUnica: true },
   // RF-CPG-03 (issue 794): o resumo do mês corrente (hoje no teste é 29/10/2026); o vazio é abril/2026, o primeiro mês da unidade no mock, sem movimento
   { nome: "contas-a-pagar-resumo", rota: "/contas-a-pagar/resumo", perfil: ana, unidadeUnica: true },
   { nome: "contas-a-pagar-resumo-vazio", rota: "/contas-a-pagar/resumo?mes=2026-04", perfil: ana, unidadeUnica: true },

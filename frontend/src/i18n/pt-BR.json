@@ -4716,7 +4716,10 @@
     "UNRECORDED_GRADUATION": "Graduação Anterior Não Registrada",
     "WRONG_LEVEL_OR_DEGREE": "Nível ou Grau Errado",
     "WRONG_DATE": "Data Errada",
-    "DUPLICATE_RECORD": "Registro em Duplicidade"
+    "DUPLICATE_RECORD": "Registro em Duplicidade",
+    "PAID_WRONG_ACCOUNT": "Paguei a Conta Errada",
+    "PAID_WRONG_VALUE": "Valor Errado",
+    "PAID_WRONG_DATE_OR_METHOD": "Data ou Meio Errado"
   },
   "counter": {
     "nearLimit": "Faltam poucos caracteres para o limite.",
@@ -5035,6 +5038,8 @@
     },
     "actions": {
       "pay": "Pagar",
+      "undo": "Desfazer Pagamento",
+      "history": "Ver Histórico",
       "confirm": "Confirmar Valor",
       "edit": "Editar",
       "stop": "Parar Recorrência",
@@ -5117,6 +5122,39 @@
         "422": "Confira os dados informados. Nada foi salvo.",
         "generic": "Não foi possível confirmar o valor. Nada foi salvo. Tente de novo."
       }
+    },
+    "undo": {
+      "title": "Desfazer Pagamento",
+      "submit": "Desfazer",
+      "submitLabel": "Desfazer pagamento",
+      "done": "Pagamento desfeito.",
+      "reason": "Motivo",
+      "paid": "Pago em {{date}} · {{method}}",
+      "note": "A conta volta a ficar em aberto. O pagamento e o comprovante ficam no histórico.",
+      "failure": {
+        "403": "Você não tem permissão para desfazer pagamentos nesta unidade.",
+        "404": "Esta conta não existe mais.",
+        "409": "Este pagamento já foi desfeito ou mudou. Nada foi salvo. A lista foi atualizada.",
+        "422": "Confira os dados informados. Nada foi salvo."
+      }
+    },
+    "history": {
+      "eyebrow": "Conta a Pagar",
+      "title": "Histórico da Conta",
+      "subtitle": "{{category}} · {{value}} · Vence em {{due}}",
+      "heading": "Histórico",
+      "created": "Lançada por {{name}} em {{date}}",
+      "payment": "Pagamento",
+      "paid": "Pago em {{date}} · {{method}} · {{value}}",
+      "registered": "Registrado por {{name}} em {{date}}",
+      "registeredNoDate": "Registrado por {{name}}",
+      "receipt": "Ver Comprovante",
+      "undone": "Desfeito",
+      "undoneBy": "Desfeito por {{name}} em {{date}} · Motivo: {{reason}}",
+      "canceled": "Cancelada por {{name}} em {{date}} · Motivo: {{reason}}",
+      "noPayments": "Nenhum pagamento registrado.",
+      "notFound": "Conta Não Encontrada",
+      "notFoundText": "Ela não existe ou está fora das suas unidades."
     },
     "cancel": {
       "title": "Cancelar Conta",
@@ -7795,6 +7833,13 @@
         "2": "Confira se ela já foi paga ou cancelada."
       }
     },
+    "PAYABLE_PAYMENT_CHANGED": {
+      "message": "Este pagamento já foi desfeito ou mudou. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a lista de contas a pagar.",
+        "2": "Confira o histórico da conta antes de desfazer de novo."
+      }
+    },
     "PAYABLE_AMOUNT_NOT_CONFIRMED": {
       "message": "O valor da conta ainda não foi confirmado. Nada foi salvo.",
       "steps": {
@@ -8285,6 +8330,7 @@
       "payable_created": "Conta a Pagar Criada",
       "payable_generated": "Conta a Pagar Gerada",
       "payable_paid": "Conta a Pagar Paga",
+      "payable_payment_undone": "Pagamento de Conta a Pagar Desfeito",
       "payable_recurrence_stopped": "Repetição de Conta a Pagar Encerrada",
       "payable_updated": "Conta a Pagar Alterada",
       "payment_charged_back": "Pagamento Contestado",
