@@ -10,6 +10,7 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.organization.OrganizationBase;
 import br.com.ctcore.organization.UnitScope;
+import br.com.ctcore.payment.ReceivedMoney;
 import br.com.ctcore.student.Students;
 import br.com.ctcore.agenda.Agenda;
 import br.com.ctcore.student.EnrollmentFixtures;
@@ -46,6 +47,7 @@ class AdministratorHomeIT extends OrganizationBase {
     @Autowired TrainingClasses classes;
     @Autowired ObjectMapper json;
     @Autowired Students students;
+    @Autowired ReceivedMoney money;
 
     @BeforeEach
     @AfterEach
@@ -54,8 +56,8 @@ class AdministratorHomeIT extends OrganizationBase {
     }
 
     private AdministratorHome.View read(AccountPrincipal who, UUID unitId) {
-        var aggregates = new CoordinatorHome(jdbc, transactions, scope, students, classes, CLOCK);
-        var home = new AdministratorHome(jdbc, transactions, scope, classes, aggregates, CLOCK);
+        var aggregates = new CoordinatorHome(jdbc, transactions, scope, students, classes, money, CLOCK);
+        var home = new AdministratorHome(jdbc, transactions, scope, classes, aggregates, money, CLOCK);
         try (var ignored = OrganizationContext.open(who)) {
             return home.read(who, unitId);
         }
@@ -94,6 +96,10 @@ class AdministratorHomeIT extends OrganizationBase {
             adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
                     + "values (?, ?, ?, ?, ?, ?, 'PIX_MP', 'PORTAL', ?::timestamptz)", UUID.randomUUID(), t.orgId(), id, student, unit, amount, paidAt);
         }
+    }
+
+    private UUID payment(Tenant t, long amount) {
+        return adminJdbc().queryForObject("select id from payment where organization_id = ? and amount_cents = ?", UUID.class, t.orgId(), amount);
     }
 
     private UUID modality(Tenant t, UUID unit) {
@@ -144,7 +150,7 @@ class AdministratorHomeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-INI-02 (924): CA1: recebido hoje no fuso da unidade; ontem, estornado e unidade fora do vínculo ficam fora")
+    @DisplayName("RF-INI-02 (924): CA1: recebido hoje no fuso da unidade; o devolvido hoje desconta; ontem e unidade fora do vínculo ficam fora")
     void receivedToday() {
         var t = tenant();
         UUID out = addUnit(t, "Fora");
@@ -153,12 +159,13 @@ class AdministratorHomeIT extends OrganizationBase {
         charge(t, t.unitId(), s, "2026-10-05", 200, "PAID", "2026-10-16T01:00:00Z");
         charge(t, t.unitId(), s, "2026-10-05", 400, "PAID", "2026-10-15T02:00:00Z");
         charge(t, t.unitId(), s, "2026-10-05", 800, "REFUNDED", "2026-10-15T15:00:00Z");
-        adminJdbc().update("update payment set status = 'REFUNDED' where amount_cents = 800 and organization_id = ?", t.orgId());
+        BillingFixtures.refund(adminJdbc(), payment(t, 800), 800, "TOTAL", "2026-10-15T16:00:00Z");
         charge(t, out, other, "2026-10-05", 1600, "PAID", "2026-10-15T15:00:00Z");
 
         var v = read(admin(t, t.unitId()), null);
         assertThat(v.receivedTodayCents()).isEqualTo(300);
-        assertThat(v.receivedTodayCount()).isEqualTo(2);
+        assertThat(v.refundedTodayCents()).isEqualTo(800);
+        assertThat(v.receivedTodayCount()).isEqualTo(3);
     }
 
     @Test
@@ -289,6 +296,8 @@ class AdministratorHomeIT extends OrganizationBase {
         enroll(b, sb, b.unitId(), "ACTIVE", 0);
         charge(a, a.unitId(), sa, "2026-10-01", 1000, "OPEN", null);
         charge(b, b.unitId(), sb, "2026-10-01", 99000, "OPEN", null);
+        charge(b, b.unitId(), sb, "2026-10-05", 7000, "PAID", "2026-10-15T15:00:00Z");
+        BillingFixtures.refund(adminJdbc(), payment(b, 7000), 3000, "PARTIAL", "2026-10-15T16:00:00Z");
         UUID modB = modality(b, b.unitId());
         UUID profB = teacher(b, b.unitId(), "Prof Bia");
         adhoc(b, b.unitId(), modB, profB, "2026-10-15", "10:00", "Alheia");
@@ -296,19 +305,21 @@ class AdministratorHomeIT extends OrganizationBase {
         var v = read(admin(a, a.unitId()), null);
         assertThat(v.units()).extracting(AdministratorHome.UnitPendings::id).containsExactly(a.unitId());
         assertThat(unit(v, a.unitId()).overdueCount()).isEqualTo(1);
+        assertThat(v.receivedTodayCents()).isZero();
+        assertThat(v.refundedTodayCents()).isZero();
         assertThat(v.lessonsToday()).isEmpty();
 
         var response = call(route(null), admin(a, a.unitId())).getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
         JsonNode body = json.readTree(response.getContentAsString());
-        assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("receivedTodayCents", "receivedTodayCount", "dueTodayCents", "dueTodayCount",
+        assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("receivedTodayCents", "refundedTodayCents", "receivedTodayCount", "dueTodayCents", "dueTodayCount",
                 "termPendingCount", "incompleteCount", "emailProblemCount", "units", "lessonsToday");
         assertThat(body.toString()).doesNotContain(b.unitId().toString());
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             app.setAutoCommit(false);
             sql.execute("select set_config('app.organization_id', '" + a.orgId() + "', true)");
-            for (String table : new String[] {"unit", "enrollment_modality", "charge", "payment", "lesson", "training_class", "teacher"}) {
+            for (String table : new String[] {"unit", "enrollment_modality", "charge", "payment", "payment_refund", "lesson", "training_class", "teacher"}) {
                 try (var rows = sql.executeQuery("select count(*) from " + table + " where organization_id = '" + b.orgId() + "'")) {
                     assertThat(rows.next()).isTrue();
                     assertThat(rows.getInt(1)).as(table).isZero();

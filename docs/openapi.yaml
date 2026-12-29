@@ -588,7 +588,8 @@ paths:
       description: |
         Só leitura, sem auditoria. Resumo das unidades ativas da organização do vínculo, em ordem de nome (só a de `unitId`, quando dado):
         alunos ativos (aluno distinto com ao menos uma modalidade ativa), dinheiro do mês corrente no fuso de cada unidade e pendências.
-        `receivedCents` soma os pagamentos confirmados no mês; `receivedPreviousCents` os do mês anterior até o mesmo dia; `monthDueCents`
+        `receivedCents` é o recebido no mês: os pagamentos pela data do pagamento, menos o devolvido pela data da devolução (`refundedCents`); `receivedPreviousCents`
+        o mesmo no mês anterior até o mesmo dia; os dois podem ser negativos; `monthDueCents`
         as cobranças com vencimento no mês, fora canceladas, renegociadas e estornadas; `overdueCents` e `overdueCount` as em atraso, de
         qualquer mês. Valores em centavos. `studentsIn` e `studentsOut` comparam, por aluno distinto, quem estava ativo no início do mês com
         quem está ativo agora (modalidade bloqueada hoje fica fora dos dois lados). Por unidade: `pendingProofs` conta os comprovantes
@@ -610,8 +611,8 @@ paths:
     get:
       summary: Início do Administrador (RF-INI-02). Só o Administrador.
       description: |
-        Só leitura, sem auditoria. Resumo das unidades ativas do vínculo do Administrador (só a de `unitId`, quando dado): pagamentos confirmados
-        hoje (`receivedTodayCents`, `receivedTodayCount`), mensalidades (`MONTHLY`) em aberto que vencem hoje (`dueTodayCents`, `dueTodayCount`,
+        Só leitura, sem auditoria. Resumo das unidades ativas do vínculo do Administrador (só a de `unitId`, quando dado): o recebido hoje
+        (`receivedTodayCents`: pagamentos de hoje menos o devolvido hoje, `refundedTodayCents`, e pode ser negativo; `receivedTodayCount` conta os pagamentos), mensalidades (`MONTHLY`) em aberto que vencem hoje (`dueTodayCents`, `dueTodayCount`,
         como o `total` de `GET /billing/charges?quick=DUE_TODAY&type=MONTHLY`), o que pede ação por unidade (`units`, contagens como as das listas de
         destino; `termPendingCount`, `incompleteCount` e `emailProblemCount` são o `total` de `GET /students` ativos com o selo) e as aulas do dia
         (`lessonsToday`, em ordem de horário e depois nome da unidade; canceladas e já concluídas entram). Hoje é o dia no fuso de cada unidade.
@@ -2661,9 +2662,10 @@ paths:
     get:
       summary: Recebimentos da unidade em um período (RF-COB-08, RN-COB-12). `COLLECTIONS` com algum acesso.
       description: |
-        Pagamentos `CONFIRMED` cujo `paid_at`, no fuso da unidade, cai de `from` a `to` (AAAA-MM-DD, os dois dias inclusos; `from` padrão hoje no fuso da unidade e `to` padrão `from`): total, quantidade, total por meio,
+        Pagamentos (confirmados ou estornados depois) cujo `paid_at`, no fuso da unidade, cai de `from` a `to` (AAAA-MM-DD, os dois dias inclusos; `from` padrão hoje no fuso da unidade e `to` padrão `from`): total, quantidade, total por meio,
         total por pessoa que lançou (pagamento sem lançador, como o do portal, forma uma linha com `registeredBy` nulo), cada pessoa com a quebra por
-        meio. Só os totais: a lista de pagamentos não vem (issue 112). Estornados ficam fora. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
+        meio. Só os totais: a lista de pagamentos não vem (issue 112). A devolução não muda o dia do pagamento: conta no dia em que aconteceu (`refundedCents`,
+        no total e no meio do pagamento original, sem pessoa) e `netCents` é `totalCents` menos ela. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
         `today` e `since` (hoje e a data de criação da unidade, no fuso dela) limitam o calendário da tela. Unidade fora do alcance: resposta vazia,
         com `since` igual a `today` (não revela a data de criação).
         Só leitura: sem CSRF e sem auditoria.
@@ -6696,7 +6698,7 @@ paths:
     get:
       summary: Resumo do mês das contas a pagar (RF-CPG-03). Coordenador e Administrador.
       description: |
-        Recebido (pagamentos `CONFIRMED` pela data do pagamento no fuso de cada unidade; estornado por inteiro não entra), Pago (contas `PAID` pela data do pagamento, por
+        Recebido (pagamentos pela data do pagamento, menos o devolvido pela data da devolução, `refundedCents`, no fuso de cada unidade; pode ser negativo), Pago (contas `PAID` pela data do pagamento, por
         categoria), Resultado (recebido menos pago) e A pagar até o fim do mês (vencimento até o último dia, nem paga nem cancelada até o fim desse dia; a variável sem valor
         fica fora da soma e é contada em `toConfirmCount`), do mês pedido e do anterior. Sem `unitId`, soma as unidades do alcance (o Administrador, as dele); com `unitId`,
         só a unidade (de outra organização: 404; fora do alcance do Administrador: 403). Sem `month`, vale o mês corrente da unidade (em "todas", o mais adiantado). Mês futuro,
@@ -7942,11 +7944,12 @@ components:
         by: { type: string, nullable: true }
     CoordinatorHome:
       type: object
-      required: [activeStudents, receivedCents, receivedPreviousCents, monthDueCents, studentsIn, studentsOut, overdueCents, overdueCount, termPendingCount, incompleteCount, emailProblemCount, units, deletionRequests]
+      required: [activeStudents, receivedCents, receivedPreviousCents, refundedCents, monthDueCents, studentsIn, studentsOut, overdueCents, overdueCount, termPendingCount, incompleteCount, emailProblemCount, units, deletionRequests]
       properties:
         activeStudents: { type: integer, minimum: 0, description: Alunos distintos com ao menos uma modalidade ativa nas unidades. }
-        receivedCents: { type: integer, format: int64, minimum: 0 }
-        receivedPreviousCents: { type: integer, format: int64, minimum: 0 }
+        receivedCents: { type: integer, format: int64, description: 'Recebido no mês, já sem o devolvido; pode ser negativo.' }
+        receivedPreviousCents: { type: integer, format: int64, description: 'O mesmo no mês anterior até o mesmo dia; pode ser negativo.' }
+        refundedCents: { type: integer, format: int64, minimum: 0, description: Devolvido no mês corrente. }
         monthDueCents: { type: integer, format: int64, minimum: 0 }
         studentsIn: { type: integer, minimum: 0 }
         studentsOut: { type: integer, minimum: 0 }
@@ -7983,8 +7986,8 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         activeStudents: { type: integer, minimum: 0 }
-        receivedCents: { type: integer, format: int64, minimum: 0 }
-        receivedPreviousCents: { type: integer, format: int64, minimum: 0 }
+        receivedCents: { type: integer, format: int64, description: 'Recebido no mês, já sem o devolvido; pode ser negativo.' }
+        receivedPreviousCents: { type: integer, format: int64 }
         overdueCents: { type: integer, format: int64, minimum: 0 }
         overdueCount: { type: integer, minimum: 0 }
         dueTodayCount: { type: integer, minimum: 0 }
@@ -8013,9 +8016,10 @@ components:
               unitId: { type: string, format: uuid, nullable: true }
     AdministratorHome:
       type: object
-      required: [receivedTodayCents, receivedTodayCount, dueTodayCents, dueTodayCount, termPendingCount, incompleteCount, emailProblemCount, units, lessonsToday]
+      required: [receivedTodayCents, refundedTodayCents, receivedTodayCount, dueTodayCents, dueTodayCount, termPendingCount, incompleteCount, emailProblemCount, units, lessonsToday]
       properties:
-        receivedTodayCents: { type: integer, format: int64, minimum: 0 }
+        receivedTodayCents: { type: integer, format: int64, description: 'Recebido hoje, já sem o devolvido; pode ser negativo.' }
+        refundedTodayCents: { type: integer, format: int64, minimum: 0, description: Devolvido hoje. }
         receivedTodayCount: { type: integer, minimum: 0 }
         dueTodayCents: { type: integer, format: int64, minimum: 0 }
         dueTodayCount: { type: integer, minimum: 0 }
@@ -8930,23 +8934,26 @@ components:
         name: { type: string }
     DailyReceipts:
       type: object
-      required: [from, to, today, since, totalCents, count, byMethod, byRegistrar]
+      required: [from, to, today, since, totalCents, refundedCents, netCents, count, byMethod, byRegistrar]
       properties:
         from: { type: string, format: date }
         to: { type: string, format: date }
         today: { type: string, format: date, description: Hoje no fuso da unidade; última data que o calendário aceita. }
         since: { type: string, format: date, description: Data de criação da unidade no fuso dela; primeira data que o calendário aceita. }
-        totalCents: { type: integer, format: int64 }
-        count: { type: integer }
+        totalCents: { type: integer, format: int64, description: O que entrou no período (pela data do pagamento). }
+        refundedCents: { type: integer, format: int64, minimum: 0, description: O que foi devolvido no período (pela data da devolução). }
+        netCents: { type: integer, format: int64, description: 'Recebido: `totalCents` menos `refundedCents`; pode ser negativo.' }
+        count: { type: integer, description: Pagamentos que entraram no período; a devolução não diminui. }
         byMethod:
           type: array
           items:
             type: object
-            required: [method, count, totalCents]
+            required: [method, count, totalCents, refundedCents]
             properties:
               method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
               count: { type: integer }
               totalCents: { type: integer, format: int64 }
+              refundedCents: { type: integer, format: int64, minimum: 0, description: 'Devolvido dos pagamentos deste meio; o meio só com devolução vem com `count` 0.' }
         byRegistrar:
           type: array
           items:
@@ -12603,10 +12610,11 @@ components:
         count: { type: integer }
     PayableMonthTotals:
       type: object
-      required: [month, receivedCents, receivedCount, paidCents, paidCount, paidByCategory, resultCents, toPayCents, toPayCount, toConfirmCount]
+      required: [month, receivedCents, refundedCents, receivedCount, paidCents, paidCount, paidByCategory, resultCents, toPayCents, toPayCount, toConfirmCount]
       properties:
         month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
-        receivedCents: { type: integer, format: int64, description: "Pagamentos confirmados no mês (data do pagamento no fuso da unidade)." }
+        receivedCents: { type: integer, format: int64, description: "Pagamentos do mês (data do pagamento no fuso da unidade) menos o devolvido no mês; pode ser negativo." }
+        refundedCents: { type: integer, format: int64, minimum: 0, description: "Devolvido no mês (data da devolução)." }
         receivedCount: { type: integer }
         paidCents: { type: integer, format: int64, description: "Contas pagas no mês (data do pagamento)." }
         paidCount: { type: integer }
