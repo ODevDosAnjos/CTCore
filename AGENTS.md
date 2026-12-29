@@ -11,7 +11,7 @@ Plataforma SaaS de gestão para academias de artes marciais. Monorepo:
 | `backend/` | Java 21, Spring Boot 3, Maven, Flyway, PostgreSQL com row-level security, API REST em `/api/v1` |
 | `frontend/` | TypeScript, React, Vite, shadcn/ui, Tailwind CSS, Radix, MSW |
 | `infra/` | docker-compose (PostgreSQL, arquivos compatíveis com S3, caixa de e-mail falsa), scripts e publicação |
-| `docs/` | especificação, OpenAPI e design (`docs/design/`: tokens, componentes, vitrine e o canvas como histórico) |
+| `docs/` | especificação, OpenAPI, design (`docs/design/`: tokens, componentes, vitrine e o canvas como histórico), desenvolvimento, operação e histórico; mapa em `docs/README.md` |
 
 ## Fontes
 
@@ -19,7 +19,7 @@ Plataforma SaaS de gestão para academias de artes marciais. Monorepo:
 - **A regra de cada código** (RN, RF, RNF): `docs/especificacao/`. Mudou uma regra, muda primeiro a especificação.
 - **Qualidade e definição de pronto:** `docs/plano-de-sprints.md`. A tabela de sprints de lá é histórico; a ordem de trabalho é a fila (seção "Backlog").
 - **Visual:** `docs/design/README.md` (tokens, componentes e regras). Uma tela citada na issue como `Tela.dc.html` está em `docs/design/canvas/`, só como histórico; o print sai com `node scripts/canvas-shot.mjs Tela`, de dentro de `frontend/`.
-- O PDF `docs/ctcore-especificacao-1.2.pdf` é só registro da versão 1.2; não é preciso lê-lo.
+- O PDF `docs/historico/ctcore-especificacao-1.2.pdf` é só registro da versão 1.2; não é preciso lê-lo.
 
 ## Backlog
 
@@ -48,7 +48,7 @@ Plataforma SaaS de gestão para academias de artes marciais. Monorepo:
 - Cada item sai de `origin/dev` num branch `item/<número>-slug` e volta para `dev` por **um único PR**.
 - Commit do item: `#<número>: <título da issue>`. A descrição do PR traz `Closes #<número>`, para a issue fechar no merge.
 - **O agente faz o push, abre o PR e faz o merge em `dev` por squash**, só com as verificações do PR verdes.
-- **`main` é produção e é do dono.** O agente nunca faz commit, PR de item nem merge em `main`. Quando o dono decide publicar, ele revisa o que entrou na `dev` desde a última publicação e faz o PR de `dev` para `main` com o método "Merge" (nunca squash). Não há publicação por fim de sprint; a rotina do dono é semanal (README, "Revisão e publicação semanal").
+- **`main` é produção e é do dono.** O agente nunca faz commit, PR de item nem merge em `main`. Quando o dono decide publicar, ele revisa o que entrou na `dev` desde a última publicação e faz o PR de `dev` para `main` com o método "Merge" (nunca squash). Não há publicação por fim de sprint; a rotina do dono é semanal (`docs/operacao/revisao-semanal.md`).
 - Nada de `push --force`, `rebase`, `reset --hard` ou `stash`.
 
 ## Quando o loop para
@@ -140,7 +140,7 @@ O repositório fica público durante o desenvolvimento, para o CI rodar sem limi
 
 ## Comandos
 
-- Subir o ambiente local (PostgreSQL, armazenamento S3, caixa de e-mail): `docker compose -f infra/docker-compose.yml up -d --wait` (ou `docker compose up -d --wait` dentro de `infra/`). Parar: `down`; apagar dados: `down -v`. Portas e endereços: README da raiz.
+- Subir o ambiente local (PostgreSQL, armazenamento S3, caixa de e-mail): `docker compose -f infra/docker-compose.yml up -d --wait` (ou `docker compose up -d --wait` dentro de `infra/`). Parar: `down`; apagar dados: `down -v`. Portas e endereços: `docs/desenvolvimento/ambiente-local.md`.
 - Back-end (Docker ativo para os `*IT`; detalhes em `backend/README.md`): compilar `./backend/mvnw -f backend/pom.xml compile`; testes rápidos `./backend/mvnw -f backend/pom.xml test`; testes completos (rápidos e de integração) `./backend/mvnw -f backend/pom.xml verify`; rodar `./backend/mvnw -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=local`.
 - Dados fictícios (#12), com o ambiente de pé e o back-end já rodado uma vez (migrações): `bash infra/scripts/seed.sh`. Idempotente; cada item que cria tabela acrescenta `infra/seed/NN-nome.sql` (`on conflict do nothing`); o `SeedDataIT` os aplica no CI. O seed que apaga (`CTCORE_SEED`, `seed.sh --url`) só roda em banco declarado com `infra/scripts/declarar-homologacao.sql`; ambiente de teste novo declara o próprio banco.
 - Numeração sem repetição (#932): `bash infra/scripts/numeracao.sh` reprova migração `V<n>__` ou seed `NN-` com número repetido (prova: `bash infra/scripts/numeracao.test.sh`; roda no job `security` do CI). Porta do e2e: no CI, 5173; fora dele, `E2E_PORT` ou uma porta de 5200 a 5299 derivada da pasta `frontend/`, para duas worktrees rodarem `npm run e2e` ao mesmo tempo (se as duas caírem na mesma porta, definir `E2E_PORT`).
@@ -150,7 +150,7 @@ O repositório fica público durante o desenvolvimento, para o CI rodar sem limi
 - Front-end (de dentro de `frontend/`, Node 24; detalhes em `frontend/README.md`): instalar `npm ci`; subir `npm run dev`; build `npm run build`; lint (inclui texto literal) `npm run lint`; tipos `npm run typecheck`; testes `npm test` (suíte inteira: só CI); testes de estrutura `npm run test:estrutura`; cobertura (exige 80%) `npm run test:cov`; ponta a ponta `npm run e2e` (só `@critical`) e `npm run e2e:full` (primeira vez: `npx playwright install chromium`); dependências `npm run audit`; teste visual (#416) `npm run test:visual:docker` (container do CI; na verificação, em item de tela, rodar `-- -g "<telas do item>" --workers=2` sem `--update-snapshots` e registrar o resultado por caso no arquivo do item; `-- --update-snapshots -g "<caso>"` atualiza `visual/referencias`, só da tela do item e só com mudança visual pedida). No CI o `e2e` roda na imagem `mcr.microsoft.com/playwright:v<versão>-noble`, sem `playwright install`; a tag acompanha `@playwright/test` do lockfile (um passo do `ci.yml` confere).
 - Testes da construção: `lint`, `typecheck` e os testes do item (unitários e cada `*IT` criado ou alterado, com o comando abaixo). Regressão local reduzida (só a verificação): no back-end, `./backend/mvnw -f backend/pom.xml test` e, para cada IT criado ou alterado pelo item, `./backend/mvnw -f backend/pom.xml verify -Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=<Classe> -Djacoco.skip=true` (só o IT, sem unitários nem JaCoCo); em `frontend/`, `npm run lint && npm run typecheck && npm run build && npm run test:estrutura && npx vitest related <arquivos alterados> --run` e, em item de tela, `npm run e2e:full -- <spec>` (o `npm run e2e` só rodaria os `@critical` do arquivo). O visual das telas do item (`test:visual:docker -- -g "<telas do item>" --workers=2`, sem `--update-snapshots`) roda na verificação; a suíte visual inteira é só do CI. O que o CI exige está na linha seguinte e roda no PR.
 - Regressão local e o que o CI exige (`.github/workflows/ci.yml`, status `ci-gate`): `./backend/mvnw -f backend/pom.xml verify` (JaCoCo: 80% de linhas; 100% nos pacotes `billing`, `payment`, `subscription`, `deactivation`, `isolation`, `payable`) e, em `frontend/`, `npm run lint && npm run typecheck && npm run build && npm run test:cov && npm run e2e:full` (100% em `src/features/{billing,charges,payments,subscription,deactivation}`). O CI ainda roda gitleaks e OSV-Scanner a cada PR (reprova nota 7 ou mais e alerta sem nota; filtro em `infra/scripts/osv-high.sh`, prova `bash infra/scripts/osv-high.test.sh`); o `e2e:full` roda também no PR para a `dev`, e no push da `dev` rodam todos os jobs (é a prova do PR para a `main`). Seleção por pasta: `bash infra/scripts/changed-areas.test.sh`.
-- Imagens (#11): `docker build -f backend/Dockerfile -t ctcore-backend .` e `docker build -t ctcore-frontend frontend`; o CI as constrói quando a pasta muda e exige no `ci-gate`. Subir e provar: README, seção "Imagens e Publicação". Publicação (`publish.yml`, pulada sem chaves): `PUBLISH_REGISTRY`, `PUBLISH_REGISTRY_USER`, `PUBLISH_REGISTRY_TOKEN`; teste local do envio: `bash infra/scripts/publish-image.sh <backend|frontend> <branch>` contra `registry:2`.
+- Imagens (#11): `docker build -f backend/Dockerfile -t ctcore-backend .` e `docker build -t ctcore-frontend frontend`; o CI as constrói quando a pasta muda e exige no `ci-gate`. Subir e provar: `docs/operacao/imagens-e-publicacao.md`. Publicação (`publish.yml`, pulada sem chaves): `PUBLISH_REGISTRY`, `PUBLISH_REGISTRY_USER`, `PUBLISH_REGISTRY_TOKEN`; teste local do envio: `bash infra/scripts/publish-image.sh <backend|frontend> <branch>` contra `registry:2`.
 - Banco do back-end (#14): antes de iniciar o back-end local (e depois de `down -v`), `bash infra/scripts/prepare-runtime-db.sh` cria o papel operacional sem superusuário e sem `BYPASSRLS`. Precisa vir antes da primeira migração; permissão de tabela é só das migrações, nunca do script. O back-end usa `DB_RUNTIME_USER/PASSWORD`; o Flyway usa `DB_MIGRATION_USER/PASSWORD` (padrão: `POSTGRES_USER/PASSWORD`). Nunca rodar o back-end com credencial administrativa.
 
 ## Docker local
@@ -165,7 +165,7 @@ O repositório fica público durante o desenvolvimento, para o CI rodar sem limi
 
 - Desafio invisível (Turnstile, #20): o script é carregado direto no front, só quando existe `VITE_*` com a chave; sem chave nada é carregado. O nome do fornecedor só aparece em `Turnstile.tsx` e na configuração. Troca por porta ou adaptador na conexão real (#179).
 - E-mail simulado (#1201): no perfil `local` chega na caixa falsa (`http://localhost:8025`); no staging ninguém vê o texto, e nova senha, convite da equipe, troca de e-mail e confirmação do cadastro só se provam no local. Não criar tela nem rota que mostre esses links.
-- **Staging publica cada merge na `dev`**, sozinho: front na Vercel (`stg.ctcore.com.br`), API no Render (plano gratuito, que dorme sem uso e leva minutos para subir) e banco no Supabase (README, "Ambientes"). O agente não mexe na hospedagem nem depende do staging para provar nada: a prova é local e no CI. Produção ainda não existe; é ligada na #192, a partir da `main`, pelo dono.
+- **Staging publica cada merge na `dev`**, sozinho: front na Vercel (`stg.ctcore.com.br`), API no Render (plano gratuito, que dorme sem uso e leva minutos para subir) e banco no Supabase (`docs/operacao/ambientes.md`). O agente não mexe na hospedagem nem depende do staging para provar nada: a prova é local e no CI. Produção ainda não existe; é ligada na #192, a partir da `main`, pelo dono.
 
 ## Issues
 
