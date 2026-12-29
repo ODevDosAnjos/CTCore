@@ -44,6 +44,7 @@ Os padrões servem ao ambiente local de `../infra/` (valores de desenvolvimento,
 | `TRUSTED_PROXY_HOPS` | `0`; quantos proxies da hospedagem acrescentam endereço ao `X-Forwarded-For` (`docs/operacao/ambientes.md`) |
 | `FRONT_PROXY_SECRET` | vazio; segredo que o front manda para a API reconhecer que a chamada passou por ele (`docs/operacao/ambientes.md`) |
 | `TWO_FACTOR_ENCRYPTION_KEY` | sem padrão; só o perfil `local` traz uma chave fixa de desenvolvimento |
+| `PAYMENT_LINK_KEY` | sem padrão; só o perfil `local` traz um valor fixo de desenvolvimento. Segredo do link de pagamento sem login, base64 de 32 bytes ou mais (`docs/operacao/ambientes.md`) |
 | `MAILBOX_URL` | só no perfil `local`: `http://localhost:${MAILPIT_WEB_PORT:8025}`, a caixa de e-mail falsa; vazia, os e-mails ficam só na memória. Só aceita `localhost`, `127.0.0.1` ou `[::1]`; fora do perfil `local` é ignorada |
 | `PLATFORM_SUGGESTIONS_EMAIL` | `sugestoes@ctcore.example`; caixa da equipe da plataforma que recebe as sugestões da gestão (issue 797) |
 | `PLATFORM_SUPPORT_EMAIL` | `suporte@ctcore.example`; caixa do suporte da plataforma que recebe os chamados (issue 134) |
