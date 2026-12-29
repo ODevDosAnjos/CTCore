@@ -1,5 +1,6 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.integration.Outbox;
@@ -181,5 +182,23 @@ class BlockWarningIT extends ReminderBase {
         assertThat(history(loose)).isEmpty();
         assertThat(history(kept)).extracting(h -> h.get("kind") + ":" + h.get("channel")).containsExactlyInAnyOrder("BLOCK_WARNING:EMAIL", "BLOCK_WARNING:SMS");
         assertThat(sms()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#1288: o aviso de bloqueio entra no portal de quem paga com a data a partir da qual o bloqueio pode acontecer")
+    void portalNotice() {
+        var t = tenant();
+        UUID s = adult(t, "rem-portal@example.com");
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), s);
+        UUID c = monthly(t, s);
+        job().runOnce();
+        job().runOnce();
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "BLOCK_WARNING")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(account);
+            assertThat(n.get("ref_id")).isEqualTo(c);
+            assertThat(n.get("title")).isEqualTo("Aviso de bloqueio");
+            assertThat((String) n.get("body")).endsWith("venceu em 10/09/2026 e segue em aberto. O bloqueio pode acontecer a partir de 10/10/2026.")
+                    .doesNotContain("Maria");
+        });
     }
 }

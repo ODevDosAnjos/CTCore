@@ -3,6 +3,8 @@ package br.com.ctcore.billing;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.subscription.OrganizationsInService;
 import java.sql.Types;
 import java.text.NumberFormat;
@@ -38,16 +40,18 @@ public class ChargeNoticeJob {
     private final JdbcClient jdbc;
     private final OrganizationsInService organizations;
     private final EmailService email;
+    private final PortalNotices notices;
     private final Clock clock;
     private final String baseUrl;
 
-    public ChargeNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, Clock clock,
+    public ChargeNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, PortalNotices notices, Clock clock,
             @Value("${ctcore.app.base-url}") String baseUrl) {
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.organizations = organizations;
         this.email = email;
+        this.notices = notices;
         this.clock = clock;
     }
 
@@ -86,6 +90,9 @@ public class ChargeNoticeJob {
                 + "from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id "
                 + "where c.id = :id and c.organization_id = :org").param("now", now).param("id", id).param("org", org).query().singleRow();
+        // RF-POR-06 (#1288): o aviso do portal sai também para quem não tem e-mail.
+        notices.toPayer(org, PortalNoticeType.CHARGE_CREATED, notices.text(PortalNoticeType.CHARGE_CREATED, ReminderSender.describe(row.get("description"), row.get("reference_month")),
+                ReminderSender.money(row.get("amount_cents")), ReminderSender.date(row.get("due_on"))), id);
         String to = (String) row.get("email");
         if (to == null || !to.contains("@")) {
             record(org, id, "NO_ADDRESS", null, now);

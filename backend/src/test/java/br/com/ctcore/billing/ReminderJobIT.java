@@ -1,5 +1,6 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.mail.EmailTemplate;
@@ -174,7 +175,7 @@ class ReminderJobIT extends ReminderBase {
         UUID bad = charge(t, adult(t, "rem-erro@example.com"), "2026-10-08", "OPEN");
         UUID good = charge(t, adult(t, "rem-boa@example.com"), "2026-10-08", "OPEN");
         var clock = java.time.Clock.fixed(java.time.Instant.parse(NOON), java.time.ZoneOffset.UTC);
-        var real = new ReminderSender(jdbc, email, clock, "https://app.test/");
+        var real = new ReminderSender(jdbc, email, notices(clock), clock, "https://app.test/");
         var failing = Mockito.spy(real);
         Mockito.doThrow(new IllegalStateException("rem-erro@example.com")).when(failing).send(ArgumentMatchers.any(), ArgumentMatchers.eq(bad),
                 ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(EmailTemplate.class), ArgumentMatchers.any(), ArgumentMatchers.any());
@@ -205,5 +206,27 @@ class ReminderJobIT extends ReminderBase {
         assertThat(history(good)).hasSize(1);
         assertThat(logs.list).filteredOn(e -> e.getFormattedMessage().contains(broken.orgId().toString())).singleElement()
                 .satisfies(e -> assertThat(e.getFormattedMessage()).startsWith("charge reminders failed").doesNotContain("infinit", "@"));
+    }
+
+    @Test
+    @DisplayName("#1288: cada lembrete vira um aviso no portal de quem paga, também sem e-mail; rodar de novo não repete")
+    void portalNotices() {
+        var t = tenant();
+        UUID s = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Sem Endereço");
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), s);
+        UUID before = charge(t, s, "2026-10-08", "OPEN"), due = charge(t, s, "2026-10-05", "OPEN"), late = charge(t, s, "2026-10-02", "OPEN");
+        job().runOnce();
+        job().runOnce();
+        var cases = new Object[][] {{"REMINDER_BEFORE", before, "Cobrança perto do vencimento", "150,00, vence em 08/10/2026."},
+                {"REMINDER_DUE", due, "Cobrança no dia do vencimento", "150,00, vence em 05/10/2026."},
+                {"REMINDER_OVERDUE", late, "Cobrança em atraso", "150,00, venceu em 02/10/2026."}};
+        for (Object[] expected : cases) {
+            assertThat(PortalNoticeFixtures.rows(adminJdbc(), (String) expected[0])).singleElement().satisfies(n -> {
+                assertThat(n.get("account_id")).isEqualTo(account);
+                assertThat(n.get("ref_id")).isEqualTo(expected[1]);
+                assertThat(n.get("title")).isEqualTo(expected[2]);
+                assertThat((String) n.get("body")).startsWith("Kimono, de R$").endsWith((String) expected[3]).doesNotContain("Sem Endereço");
+            });
+        }
     }
 }

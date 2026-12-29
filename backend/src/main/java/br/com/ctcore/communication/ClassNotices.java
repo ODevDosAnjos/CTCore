@@ -3,6 +3,8 @@ package br.com.ctcore.communication;
 import br.com.ctcore.communication.AnnouncementTargets.Destination;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.trainingclass.TrainingClasses;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -22,7 +24,7 @@ import org.springframework.stereotype.Component;
 /**
  * Avisos automáticos de aula (issue 1183; RN-AGE-02, RN-AGE-05, RN-TUR-03, RN-COM-11). Rodam na transação de quem muda a aula ou a turma e só põem
  * na fila: nada é enviado sob as travas da agenda. Recebe quem receberia um comunicado para o mesmo destino (RN-COM-02), mesmo com os comunicados
- * desligados (RN-COM-13). Não geram comunicado.
+ * desligados (RN-COM-13). Não geram comunicado. No portal (RF-POR-06, #1288) o mesmo título e texto viram aviso automático de quem acompanha o aluno.
  */
 @Component
 public class ClassNotices {
@@ -40,8 +42,10 @@ public class ClassNotices {
     private final EmailService email;
     private final MessageSource messages;
     private final Clock clock;
+    private final PortalNotices notices;
 
-    public ClassNotices(@Lazy JdbcClient jdbc, AnnouncementRecipients recipients, EmailService email, MessageSource messages, Clock clock) {
+    public ClassNotices(@Lazy JdbcClient jdbc, AnnouncementRecipients recipients, EmailService email, MessageSource messages, Clock clock, PortalNotices notices) {
+        this.notices = notices;
         this.jdbc = jdbc;
         this.recipients = recipients;
         this.email = email;
@@ -54,7 +58,7 @@ public class ClassNotices {
         String name = eventName != null ? eventName : klass(org, classId).name();
         Destination dest = classId != null ? ofClass(classId) : new Destination("UNIT", null, null, unitId, null);
         String day = date.format(DATE);
-        send(org, dest, EmailTemplate.LESSON_CANCELED, text("lesson-canceled.subject", name, day), text("lesson-canceled.body", name, day, from, to, reason));
+        send(org, dest, EmailTemplate.LESSON_CANCELED, text("lesson-canceled.subject", name, day), text("lesson-canceled.body", name, day, from, to, reason), date);
     }
 
     /** Um e-mail só com o que mudou. O horário só entra se há aula à frente nele; sem nada a dizer, não sai. */
@@ -79,7 +83,18 @@ public class ClassNotices {
     }
 
     private void send(UUID org, Destination dest, EmailTemplate template, String subject, String body) {
-        email.enqueue(org, recipients.find(org, dest, now()).addresses(), template, subject, body, null, true);
+        send(org, dest, template, subject, body, null);
+    }
+
+    /** {@code lessonDate}: o dia da aula que "Ver Aula" abre. Turma dá a modalidade e a unidade; o Evento sem turma fica só com a unidade. */
+    private void send(UUID org, Destination dest, EmailTemplate template, String subject, String body, LocalDate lessonDate) {
+        var found = recipients.find(org, dest, now());
+        email.enqueue(org, found.addresses(), template, subject, body, null, true);
+        var place = dest.classId() == null ? PortalNotices.About.at(dest.unitId(), null)
+                : jdbc.sql("select unit_id, modality_id from training_class where organization_id = :org and id = :id").param("org", org).param("id", dest.classId())
+                        .query((rs, n) -> PortalNotices.About.at(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).single();
+        notices.toFollowers(org, found.studentIds(), PortalNoticeType.valueOf(template.name()), new PortalNotices.Text(subject, body),
+                new PortalNotices.About(place.unitId(), place.modalityId(), null, null, lessonDate));
     }
 
     private String text(String key, Object... args) {

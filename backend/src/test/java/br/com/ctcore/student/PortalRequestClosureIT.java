@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.audit.AuditService;
@@ -96,6 +97,7 @@ class PortalRequestClosureIT extends PortalRequestBase {
         UUID earlier = charge(t, s, m.row(), "2026-09-01", LocalDate.parse(today).minusDays(3).toString());
         UUID later = charge(t, s, m.row(), "2026-10-01", LocalDate.parse(today).plusDays(4).toString());
         var coordinator = coordinator(t);
+        PortalNoticeFixtures.link(adminJdbc(), t.orgId(), acc, "STUDENT");
 
         var preview = ok(call(MockMvcRequestBuilders.get("/api/v1/students/" + s + "/modalities/" + m.row() + "/end-preview"), coordinator).getResponse());
         for (var c : preview.get("openCharges")) assertThat(c.get("afterRequest").asBoolean()).isEqualTo(c.get("id").asText().equals(later.toString()));
@@ -111,6 +113,7 @@ class PortalRequestClosureIT extends PortalRequestBase {
         assertThat(adminJdbc().queryForObject("select status from portal_request where id = ?::uuid", String.class, requestId)).isEqualTo("CLOSED");
         assertThat(adminJdbc().queryForObject("select decided_by_account_id from portal_request where id = ?::uuid", UUID.class, requestId)).isEqualTo(coordinator.accountId());
         assertThat(auditsOf("portal_request.closed", requestId)).isEqualTo(1);
+        assertThat(adminJdbc().queryForList("select type from portal_notice where organization_id = ?", String.class, t.orgId())).containsExactly("REQUEST_CLOSED");
     }
 
     private String request(String id) {
@@ -130,6 +133,7 @@ class PortalRequestClosureIT extends PortalRequestBase {
         String klass = body(request(who, s, classChange(ending))).get("id").asText(), plan = body(request(who, s, planChange(ending))).get("id").asText();
         String otherClass = body(request(who, s, classChange(kept))).get("id").asText(), otherPlan = body(request(who, s, planChange(kept))).get("id").asText();
         var coordinator = coordinator(t);
+        PortalNoticeFixtures.link(adminJdbc(), t.orgId(), acc, "STUDENT");
 
         ok(call(MockMvcRequestBuilders.post("/api/v1/students/" + s + "/modalities/" + ending.row() + "/end").contentType("application/json")
                 .content("{\"reason\":\"FINANCIAL\",\"charges\":[]}"), coordinator).getResponse());
@@ -143,6 +147,8 @@ class PortalRequestClosureIT extends PortalRequestBase {
             assertThat(auditsOf("portal_request.closed", id)).isZero();
         }
         assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'PORTAL_REQUEST'", Integer.class)).isZero();
+        // #1288: os pedidos fechados em silêncio não viram aviso; o encerramento, sim.
+        assertThat(adminJdbc().queryForList("select type from portal_notice where organization_id = ?", String.class, t.orgId())).containsExactly("MODALITY_ENDED");
         assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'MODALITY_ENDED'", Integer.class)).isEqualTo(1);
     }
 }

@@ -29,13 +29,18 @@ abstract class ReminderBase extends OrganizationBase {
     @Autowired protected SmsSender sms;
     @Autowired protected MessageSource messages;
 
+    /** Os avisos do portal (#1288) no mesmo relógio do lembrete. */
+    protected br.com.ctcore.notification.PortalNotices notices(java.time.Clock clock) {
+        return new br.com.ctcore.notification.PortalNotices(jdbc, messages, clock);
+    }
+
     protected ReminderJob job(String instant) {
         return job(instant, sms);
     }
 
     protected ReminderJob job(String instant, SmsSender smsSender) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
-        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, clock, "https://app.test/"), new BlockWarningSms(jdbc, smsSender, messages, clock), clock);
+        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, notices(clock), clock, "https://app.test/"), new BlockWarningSms(jdbc, smsSender, messages, clock), clock);
     }
 
     protected ReminderJob job() {

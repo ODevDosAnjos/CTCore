@@ -1,5 +1,6 @@
 package br.com.ctcore.graduation;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -191,7 +192,14 @@ class GraduationBatchIT extends OrganizationBase {
     void registers() throws Exception {
         var w = world();
         String before = money();
+        UUID ana = PortalNoticeFixtures.studentAccount(adminJdbc(), w.ana());
         var ids = created(usual(w), coordinator(w)).get("ids");
+        // #1288: cada aluno do lote ganha o aviso dele no portal.
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "GRADUATION")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(ana);
+            assertThat(n.get("student_id")).isEqualTo(w.ana());
+            assertThat((String) n.get("body")).contains("Branca, 2º grau");
+        });
         assertThat(ids).hasSize(3);
         var saved = adminJdbc().queryForList("select s.name || ':' || l.name || ':' || g.degree || ':' || g.achieved_on || ':' || g.notify || ':' || (g.teacher_id = ?) "
                 + "|| ':' || (g.registered_by_account_id = ?) from student_graduation g join student s on s.id = g.student_id join graduation_level l on l.id = g.level_id "

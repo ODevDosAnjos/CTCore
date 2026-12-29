@@ -53,6 +53,7 @@ class ReactivationIT extends BlockBase {
         UUID unitB = secondUnit(b.t());
         AccountPrincipal admin = manager(b.t(), Role.ADMINISTRATOR, b.t().unitId()), elsewhere = manager(b.t(), Role.ADMINISTRATOR, unitB),
                 foreign = manager(other.t(), Role.ADMINISTRATOR, other.t().unitId());
+        UUID account = br.com.ctcore.notification.PortalNoticeFixtures.studentAccount(adminJdbc(), b.student());
 
         pay(coordinator(b.t()), b.charge());
 
@@ -61,6 +62,8 @@ class ReactivationIT extends BlockBase {
         assertThat(situation(other.row())).isEqualTo("BLOCKED_OVERDUE");
         assertThat(auditsOf("student.modality_reactivated", b.student().toString())).isEqualTo(2);
         assertThat(mails("MODALITY_REACTIVATED", "balcao@aluno.example")).isEqualTo(2);
+        assertThat(br.com.ctcore.notification.PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_REACTIVATED")).hasSize(2)
+                .extracting(n -> n.get("account_id")).containsOnly(account);
         assertThat(notices(admin)).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select ref_type || ' ' || ref_id || ' ' || (params ->> 'studentName') from notification where link_id = ? and type = 'MODALITY_REACTIVATED'",
                 String.class, admin.activeLinkId())).isEqualTo("student " + b.student() + " Aluno balcao@aluno.example");
