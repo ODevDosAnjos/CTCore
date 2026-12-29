@@ -61,7 +61,7 @@ public class SecurityConfig {
                                 "/api/v1/public/signup/*/email/resend", "/api/v1/public/signup/*/payment",
                                 "/api/v1/public/trial/*/requests").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/invitations/*", "/api/v1/public/receipts/*", "/api/v1/public/receipts/*/pdf",
-                                "/api/v1/public/signup/options", "/api/v1/public/documents/*", "/api/v1/public/signup/*/email-status", "/api/v1/public/signup/*/first-invoice",
+                                "/api/v1/public/signup/options", "/api/v1/public/documents/*", "/api/v1/public/prices", "/api/v1/public/signup/*/email-status", "/api/v1/public/signup/*/first-invoice",
                                 "/api/v1/public/trial/*").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))

@@ -62,15 +62,13 @@
   },
   "precos": {
     "titulo": "Preços · ctcore",
-    "descricao": "Base de R$ 150,00 por mês com todas as unidades e o Coordenador, mais R$ 50,00 por vaga de Administrador. Alunos não pagam.",
+    "descricao": "Uma base mensal por organização, com todas as unidades e o Coordenador, mais um valor por vaga de Administrador. Alunos não pagam.",
     "h1": "Preços",
     "texto": "Uma base por organização e uma vaga por Administrador. Unidades e alunos não mudam o valor.",
     "baseNome": "Base da organização",
-    "baseValor": "R$ 150,00",
     "baseUnidade": "por mês",
     "baseTexto": "Inclui a organização, todas as unidades e o Coordenador.",
     "vagaNome": "Vaga de Administrador",
-    "vagaValor": "R$ 50,00",
     "vagaUnidade": "por vaga, por mês",
     "vagaTexto": "Cada Administrador da equipe ocupa uma vaga.",
     "incluidoTitulo": "Tudo incluído",
@@ -83,6 +81,12 @@
       "Suporte por e-mail em até 1 dia útil"
     ],
     "nota": "Sem plano anual. A assinatura é cobrada todo mês.",
+    "carregando": "Carregando o preço…",
+    "indisponivel": "Preço indisponível no momento",
+    "falha": "Não foi possível carregar os preços agora.",
+    "tentar": "Tentar de novo",
+    "ajuda": "Se continuar assim, escreva para",
+    "semScript": "Ative o JavaScript para ver os preços ou escreva para",
     "cta": "Criar minha academia"
   },
   "contato": {

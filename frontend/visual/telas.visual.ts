@@ -883,6 +883,7 @@ for (const caso of casos) {
         await page.setViewportSize({ width: l.width, height: l.height });
         await page.emulateMedia({ colorScheme: t.colorScheme, reducedMotion: "reduce" });
         await page.clock.setFixedTime(AGORA);
+        if (caso.precoDoSite) await page.route("**/api/v1/public/prices", (r) => r.fulfill(caso.precoDoSite === "falha" ? { status: 503 } : { json: { baseCents: 15000, seatCents: 5000 } }));
         await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.unidadesCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.unidadeUnica, caso.modoSuporte);
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });

@@ -1129,6 +1129,13 @@ paths:
       responses:
         '200': { description: Documento., content: { application/json: { schema: { type: object, properties: { kind: { type: string }, version: { type: integer }, publishedAt: { type: string, format: date-time, nullable: true }, body: { type: string } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+  /public/prices:
+    get:
+      summary: Preço da assinatura em vigor hoje (RF-PNL-06, RN-SIT-03). Rota pública, sem sessão, com CORS liberado.
+      description: "Valores em centavos, na data de Brasília. O preço programado não aparece antes da data de início. Sem cache."
+      security: []
+      responses:
+        '200': { description: Preço em vigor., content: { application/json: { schema: { $ref: '#/components/schemas/PublicPrices' } } } }
   /organization/platform-terms:
     get:
       summary: Documentos da plataforma que o Coordenador ainda precisa aceitar (RF-PNL-07).
@@ -7035,6 +7042,12 @@ components:
         organizations:
           type: array
           items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+    PublicPrices:
+      type: object
+      required: [baseCents, seatCents]
+      properties:
+        baseCents: { type: integer, format: int64 }
+        seatCents: { type: integer, format: int64 }
     PlatformPrices:
       type: object
       required: [current, scheduled]

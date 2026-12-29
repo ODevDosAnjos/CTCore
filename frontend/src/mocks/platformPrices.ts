@@ -16,19 +16,26 @@ export const resetPlatformPrices = () => {
 export const setMockScheduledPrice = (price: ScheduledPrice | null) => void (scheduled = price);
 
 const fail = (status: number, code: string, field?: string): Out => ({ status, body: { code, message: code, changed: false, fields: field ? [{ field, message: code }] : [], traceId: "t" } });
+const started = () => scheduled !== null && scheduled.effectiveFrom <= todayIso();
+
+/** RN-SIT-03: a rota do site, só com os dois valores em vigor hoje. */
+export function publicPrices(): PriceValues {
+  const { baseCents, seatCents } = scheduled && started() ? scheduled : LAUNCH;
+  return { baseCents, seatCents };
+}
+
 const int = (v: unknown, min: number) => Number.isInteger(v) && (v as number) >= min && (v as number) <= 1_000_000;
 
 export function platformPrices(role: string | undefined, method: string, id: string | null, body: Record<string, unknown>): Out {
   if (role !== "OWNER") return fail(403, "FORBIDDEN");
-  const started = scheduled !== null && scheduled.effectiveFrom <= todayIso();
-  const pending = started ? null : scheduled;
+  const pending = started() ? null : scheduled;
   if (method === "GET") {
-    const current = started && scheduled ? { baseCents: scheduled.baseCents, seatCents: scheduled.seatCents, effectiveFrom: scheduled.effectiveFrom } : { ...LAUNCH, effectiveFrom: null };
+    const current = { ...publicPrices(), effectiveFrom: started() ? scheduled!.effectiveFrom : null };
     return { status: 200, body: { current, scheduled: pending } };
   }
   if (method === "DELETE") {
     if (scheduled?.id !== id) return fail(404, "NOT_FOUND");
-    if (started) return fail(409, "CONFLICT");
+    if (started()) return fail(409, "CONFLICT");
     scheduled = null;
     return { status: 204 };
   }

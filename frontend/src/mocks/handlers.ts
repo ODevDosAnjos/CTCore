@@ -12,7 +12,7 @@ import { latestDate, newsContent } from "@/features/news/content";
 import { platformActiveNotices, platformNotices, platformPublishedNotes, platformReleaseNotes, resetPlatformNotices } from "./platformNotices";
 import { platformCatalog, resetPlatformCatalog } from "./platformCatalog";
 import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
-import { platformPrices, resetPlatformPrices } from "./platformPrices";
+import { platformPrices, publicPrices, resetPlatformPrices } from "./platformPrices";
 import { platformDocuments, platformTerms, publicDocument, resetPlatformDocuments } from "./platformDocuments";
 import { trialPage, trialRequest } from "./trial";
 import { platformAccounts, resetPlatformAccounts } from "./platformAccounts";
@@ -3979,6 +3979,7 @@ export const routes: Route[] = [
       return HttpResponse.json(r.body as object, { status: r.status });
     },
   })),
+  { method: "get", path: "/public/prices", resolver: () => HttpResponse.json(publicPrices()) },
   // RF-PNL-06: preços da assinatura no painel (só o Dono; as regras estão em platformPrices.ts).
   ...(
     [
