@@ -3,8 +3,8 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { CpfField, PhoneField } from "@/components/fields/fields";
-import { formatCep, isValidCpf, isValidPhone, onlyDigits } from "@/components/fields/masks";
-import { STATES } from "@/components/fields/states";
+import { formatCep, isValidCpf, isValidPhone } from "@/components/fields/masks";
+import { addressBody, addressErrors, EMPTY_ADDRESS, hasAddress } from "@/components/forms/address";
 import { AddressFields, type AddressValue } from "@/components/forms/AddressFields";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { listSearch, useListTo } from "@/components/query/useListTo";
@@ -85,7 +85,6 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
   const [address, setAddress] = useState<AddressValue>({
     postalCode: formatCep(student.postalCode ?? ""), street: student.street ?? "", number: student.number ?? "", complement: student.complement ?? "", district: student.district ?? "", city: student.city ?? "", state: student.state ?? "",
   });
-  const { postalCode, street, number, complement, district, city, state } = address;
   const [gender, setGender] = useState(student.gender ?? "");
   const [referral, setReferral] = useState(student.referral ?? "");
   const [emergencyName, setEmergencyName] = useState(student.emergencyName ?? "");
@@ -118,12 +117,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
     if (cpf ? !isValidCpf(cpf) : adult) found.cpf = cpf ? t("students.edit.cpfInvalid") : required;
     if (email.trim() ? !EMAIL.test(email.trim()) : adult) found.email = email.trim() ? t("students.edit.emailInvalid") : required;
     if (phone ? !isValidPhone(phone) : adult) found.phone = phone ? t("students.edit.phoneInvalid") : required;
-    if (onlyDigits(postalCode).length !== 8) found.postalCode = t("students.edit.postalCodeInvalid");
-    if (!street.trim()) found.street = required;
-    if (!number.trim()) found.number = required;
-    if (!district.trim()) found.district = required;
-    if (!city.trim()) found.city = required;
-    if (!STATES.includes(state)) found.state = required;
+    Object.assign(found, addressErrors(address, { required, postalCode: t("students.edit.postalCodeInvalid") }));
     const given = [emergencyName.trim(), emergencyRelationship.trim(), emergencyPhone].filter(Boolean).length;
     if (given > 0 && given < 3) {
       if (!emergencyName.trim()) found.emergencyName = t("students.edit.emergencyAll");
@@ -136,13 +130,7 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
   const input = (confirmDuplicate: boolean): StudentUpdate => ({
     name: name.trim(),
     birthDate,
-    postalCode: onlyDigits(postalCode),
-    street: street.trim(),
-    number: number.trim(),
-    complement: complement.trim() || null,
-    district: district.trim(),
-    city: city.trim(),
-    state,
+    ...addressBody(address),
     cpf: cpf || null,
     email: email.trim() || null,
     phone: phone || null,
@@ -299,12 +287,18 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
           </div>
           </FormCard>
           <FormCard title={t(`${k}sections.address`)}>
+          <p className="text-sm text-muted-foreground">{t("address.help")}</p>
           <AddressFields
             value={address}
             onChange={setAddress}
             errors={errors}
             labels={{ postalCode: t(`${k}postalCode`), street: t(`${k}street`), number: t(`${k}number`), complement: t(`${k}complement`), district: t(`${k}district`), city: t(`${k}city`), state: t(`${k}state`), stateChoose: t(`${k}stateChoose`) }}
           />
+          {hasAddress(address) && (
+            <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setAddress(EMPTY_ADDRESS)}>
+              {t("address.clear")}
+            </Button>
+          )}
           </FormCard>
           <FormCard title={t(`${k}optional`)}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

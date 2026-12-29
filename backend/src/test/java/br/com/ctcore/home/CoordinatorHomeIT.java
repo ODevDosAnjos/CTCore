@@ -185,9 +185,29 @@ class CoordinatorHomeIT extends OrganizationBase {
         assertThat(u.dueTodayCount()).isEqualTo(1);
         assertThat(u.blockingSoonCount()).isEqualTo(2);
         assertThat(u.overdueCount()).isEqualTo(4);
-        // Aluno sem endereço é cadastro incompleto.
+        // Aluno sem CPF e sem e-mail é cadastro incompleto.
         assertThat(u.incompleteCount()).isEqualTo(1);
         assertThat(u.emailProblemCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("Issue 1292: \"cadastro incompleto\" não conta quem só não tem endereço e bate com o total da lista")
+    void missingAddressIsNotIncomplete() throws Exception {
+        var t = tenant();
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta");
+        UUID ana = student(t, t.unitId(), "Ana"), bia = student(t, t.unitId(), "Bia");
+        adminJdbc().update("update student set cpf = '52998224725', email = 'bia@ficticia.example', postal_code = null, street = null, number = null, district = null, "
+                + "city = null, state = null where id = ?", bia);
+        enroll(t, ana, t.unitId(), "ACTIVE", 0);
+        enroll(t, bia, t.unitId(), "ACTIVE", 1);
+
+        var coordinator = who(t, Role.COORDINATOR);
+        var v = read(coordinator, null);
+        assertThat(v.incompleteCount()).isEqualTo(1);
+        assertThat(unit(v, t.unitId()).incompleteCount()).isEqualTo(1);
+        var list = call(MockMvcRequestBuilders.get("/api/v1/students").param("seal", "INCOMPLETE_REGISTRATION"), coordinator).getResponse();
+        assertThat(list.getStatus()).as(list.getContentAsString()).isEqualTo(200);
+        assertThat(list.getContentAsString()).contains("\"total\":1").contains("Ana").doesNotContain("Bia");
     }
 
     @Test

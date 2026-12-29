@@ -251,6 +251,7 @@ for (const scheme of ["light", "dark"] as const) test(`@critical Pessoa nova sai
   await page.getByLabel(/^Data de Nascimento/).fill("1995-04-20");
   await page.getByLabel(/^E-mail/).fill("aluna.nova@ficticia.example");
   await page.getByLabel(/^Celular/).fill("21987654321");
+  await page.getByRole("button", { name: "Adicionar Endereço" }).click();
   await page.getByLabel(/^CEP/).fill("01001000");
   await expect(page.getByLabel(/^Rua/)).not.toHaveValue("");
   await page.getByLabel(/^Número/).fill("10");
@@ -289,6 +290,61 @@ for (const scheme of ["light", "dark"] as const) test(`@critical Pessoa nova sai
   expect(await exists()).toBe(200);
   await page.getByRole("button", { name: "Abrir Ficha" }).click();
   await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
+});
+
+// Issue 1292 (RN-ALU-01): o endereço é opcional. A 360 px, nos dois temas, o bloco aberto e limpo não trava, a matrícula conclui e não há selo.
+for (const scheme of ["light", "dark"] as const) test(`@critical Matrícula sem endereço vai até o fim, sem cadastro incompleto (${scheme})`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.clock.install({ time: AGORA });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await login(page);
+  await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
+  await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
+  const noOverflow = async () => expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  const violations = async () => {
+    await page.addScriptTag({ path: axePath });
+    return page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations);
+  };
+
+  await open(page, "/alunos/nova-matricula");
+  await expect(page.getByRole("banner")).toBeVisible();
+  await page.getByLabel("CPF do Aluno").fill(CPF_NOVO);
+  await expect(page.getByRole("status").filter({ hasText: "CPF Novo" })).toBeAttached();
+  await page.getByLabel(/^Nome Completo/).fill("Aluna Sem Endereço Fictícia");
+  await page.getByLabel(/^Data de Nascimento/).fill("1995-04-20");
+  await page.getByLabel(/^E-mail/).fill("sem.endereco@ficticia.example");
+  await page.getByLabel(/^Celular/).fill("21987654321");
+  await expect(page.getByLabel(/^CEP/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Adicionar Endereço" }).click();
+  await page.getByLabel(/^CEP/).fill("01001000");
+  await expect(page.getByLabel(/^Rua/)).not.toHaveValue("");
+  await noOverflow();
+  expect(await violations()).toEqual([]);
+  await page.getByRole("button", { name: "Limpar Endereço" }).click();
+  await expect(page.getByLabel(/^CEP/)).toHaveValue("");
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+
+  await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
+  await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
+  await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
+  await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(page.getByText(/Etapa 3 de 4 · Resumo/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Termo de Matrícula" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Endereço" })).toHaveCount(0);
+  await noOverflow();
+  await page.mouse.move(0, 0);
+  expect(await violations()).toEqual([]);
+  await page.getByRole("button", { name: "Concluir Matrícula" }).click();
+
+  await expect(page.getByRole("heading", { name: /está matriculad/ })).toBeVisible();
+  await noOverflow();
+  await page.getByRole("button", { name: "Abrir Ficha" }).click();
+  await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
+  await expect(page.getByRole("heading", { name: "Aluna Sem Endereço Fictícia", level: 1 })).toBeVisible();
+  await expect(page.getByText("Cadastro Incompleto")).toHaveCount(0);
+  await noOverflow();
 });
 
 // CA16: o duplo clique em "Começar de Novo" apaga o rascunho uma vez e não cria nada.

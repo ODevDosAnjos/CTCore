@@ -4517,7 +4517,7 @@ paths:
         telefone (com DDD) e e-mail. Menor de 18 anos (no fuso da unidade) exige `guardianName` e `guardianPhone` (responsável provisório, guardado no aluno, sem conta nem
         convite); adulto com campo de responsável, erro. `modalityId`, `classId` e `planId` são tudo ou nada: preenchidos, a linha vira matrícula pelo mesmo caminho de
         `POST /students/{id}/enrollment/conclude` (inclusive a faixa etária da turma, a primeira cobrança e a taxa da unidade); vazios, o aluno é só cadastrado. O aluno nasce
-        sem CPF e sem endereço, com o selo `INCOMPLETE_REGISTRATION`; adulto com e-mail recebe convite do portal pendente, sem e-mail enviado (o link sai pela ficha); sem
+        sem CPF, com o selo `INCOMPLETE_REGISTRATION`, e sem endereço (que não gera selo); adulto com e-mail recebe convite do portal pendente, sem e-mail enviado (o link sai pela ficha); sem
         e-mail, ou com e-mail que já é de outra pessoa da academia no portal (RN-ACE-28), sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
         em `fields`, repetível com `confirmDuplicate` igual a `true` na linha. Erro de regra de uma linha: 422 com `fields` no formato `rows[i].<campo>` (todos de uma vez).
         Com `dryRun` igual a `true` nada é gravado (nem aluno, conta, convite, cobrança ou auditoria) e a resposta é 200 com os erros e a duplicidade de cada linha.
@@ -5829,7 +5829,7 @@ paths:
       summary: Edita telefone, endereço e contato de emergência pelo portal (RN-ALU-11, RN-ALU-03, RF-POR-07). Responsável e Aluno.
       description: |
         Corpo com `phone`, `postalCode`, `street`, `number`, `complement`, `district`, `city`, `state`, `emergencyName`, `emergencyRelationship` e
-        `emergencyPhone`, com as mesmas validações do cadastro (celular com DDD, CEP, UF, endereço completo, contato de emergência completo ou vazio). Campo fora da
+        `emergencyPhone`, com as mesmas validações do cadastro (celular com DDD, CEP, UF, endereço completo ou vazio, contato de emergência completo ou vazio). Campo fora da
         lista (nome, CPF, nascimento, e-mail ou qualquer outro) é 422 e nada muda. Vale para qualquer conta ligada ao aluno (o próprio adulto ou um dos responsáveis do
         menor). Aluno não ligado à conta ou de outra organização: 404. Gestão e Professor: 403. Com termo pendente: 403 `TERM_PENDING`. Grava `student.updated` com
         ator `PORTAL`, só com os campos mudados (sem o valor); repetir o mesmo corpo não grava. Resposta `Cache-Control: private, no-store`.
@@ -5845,13 +5845,13 @@ paths:
               additionalProperties: false
               properties:
                 phone: { type: string, nullable: true }
-                postalCode: { type: string }
-                street: { type: string }
-                number: { type: string }
+                postalCode: { type: string, nullable: true }
+                street: { type: string, nullable: true }
+                number: { type: string, nullable: true }
                 complement: { type: string, nullable: true }
-                district: { type: string }
-                city: { type: string }
-                state: { type: string }
+                district: { type: string, nullable: true }
+                city: { type: string, nullable: true }
+                state: { type: string, nullable: true }
                 emergencyName: { type: string, nullable: true }
                 emergencyRelationship: { type: string, nullable: true }
                 emergencyPhone: { type: string, nullable: true }
@@ -10321,18 +10321,18 @@ components:
         canRemoveAccess: { type: boolean }
     StudentInput:
       type: object
-      required: [registeredUnitId, name, birthDate, postalCode, street, number, district, city, state]
+      required: [registeredUnitId, name, birthDate]
       properties:
         registeredUnitId: { type: string, format: uuid }
         name: { type: string, minLength: 2, maxLength: 80 }
         birthDate: { type: string, format: date }
-        postalCode: { type: string }
-        street: { type: string }
-        number: { type: string }
+        postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos." }
+        street: { type: string, nullable: true, maxLength: 120 }
+        number: { type: string, nullable: true, maxLength: 20 }
         complement: { type: string, nullable: true }
-        district: { type: string }
-        city: { type: string }
-        state: { type: string, description: UF. }
+        district: { type: string, nullable: true, maxLength: 80 }
+        city: { type: string, nullable: true, maxLength: 80 }
+        state: { type: string, nullable: true, description: UF. }
         cpf: { type: string, nullable: true, description: Obrigatório para adulto. }
         email: { type: string, nullable: true, description: Obrigatório para adulto. }
         phone: { type: string, nullable: true, description: Celular com DDD; obrigatório para adulto. }
@@ -10349,17 +10349,17 @@ components:
     StudentUpdate:
       type: object
       description: Dados pessoais do aluno (RF-ALU-04); os mesmos de `StudentInput`, sem unidade de cadastro nem responsáveis.
-      required: [name, birthDate, postalCode, street, number, district, city, state]
+      required: [name, birthDate]
       properties:
         name: { type: string, minLength: 2, maxLength: 80 }
         birthDate: { type: string, format: date }
-        postalCode: { type: string }
-        street: { type: string }
-        number: { type: string }
+        postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos. Na edição, ausente, nulo ou vazio nos sete campos apaga o endereço gravado." }
+        street: { type: string, nullable: true, maxLength: 120 }
+        number: { type: string, nullable: true, maxLength: 20 }
         complement: { type: string, nullable: true }
-        district: { type: string }
-        city: { type: string }
-        state: { type: string, description: UF. }
+        district: { type: string, nullable: true, maxLength: 80 }
+        city: { type: string, nullable: true, maxLength: 80 }
+        state: { type: string, nullable: true, description: UF. }
         cpf: { type: string, nullable: true, description: Obrigatório para adulto. }
         email: { type: string, nullable: true, description: Obrigatório para adulto. }
         phone: { type: string, nullable: true, description: Celular com DDD; obrigatório para adulto. }
@@ -11279,17 +11279,17 @@ components:
     NewStudentInput:
       type: object
       description: Os dados de `StudentInput` sem unidade de cadastro nem "Como conheceu" (#900).
-      required: [name, birthDate, postalCode, street, number, district, city, state]
+      required: [name, birthDate]
       properties:
         name: { type: string, minLength: 2, maxLength: 80 }
         birthDate: { type: string, format: date }
-        postalCode: { type: string }
-        street: { type: string }
-        number: { type: string }
+        postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos." }
+        street: { type: string, nullable: true, maxLength: 120 }
+        number: { type: string, nullable: true, maxLength: 20 }
         complement: { type: string, nullable: true }
-        district: { type: string }
-        city: { type: string }
-        state: { type: string, description: UF. }
+        district: { type: string, nullable: true, maxLength: 80 }
+        city: { type: string, nullable: true, maxLength: 80 }
+        state: { type: string, nullable: true, description: UF. }
         cpf: { type: string, nullable: true, description: Obrigatório para adulto. }
         email: { type: string, nullable: true, description: Obrigatório para adulto. }
         phone: { type: string, nullable: true, description: Celular com DDD; obrigatório para adulto. }

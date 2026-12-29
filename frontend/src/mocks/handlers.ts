@@ -1781,6 +1781,23 @@ const savePay = (id: string, pay: MockPay | undefined, unitIds: string[]) => {
   const next = pay ? (pay.kind === "NONE" ? NO_PAY : pay) : (teacherPays[id] ?? NO_PAY);
   teacherPays[id] = next.unitId && !unitIds.includes(next.unitId) ? NO_PAY : next;
 };
+// Aluno e professor (RN-ALU-01, RF-PRO-03): endereço opcional, mas todo ou nada (só o complemento é opcional); o primeiro campo que falta dá o erro.
+type AddressInput = Partial<Record<"postalCode" | "street" | "number" | "complement" | "district" | "city" | "state", unknown>>;
+type CheckedAddress = { field: string; message: string } | { address: Record<keyof AddressInput, string | null> };
+const optionalAddress = (b: AddressInput): CheckedAddress => {
+  const text = (v: unknown) => (typeof v === "string" && v.trim()) || null;
+  const postalCode = text(b.postalCode);
+  const address = { postalCode: postalCode && onlyDigits(postalCode), street: text(b.street), number: text(b.number), complement: text(b.complement), district: text(b.district), city: text(b.city), state: text(b.state)?.toUpperCase() ?? null };
+  if (Object.values(address).every((v) => v === null)) return { address };
+  for (const [field, max] of [["postalCode", 8], ["street", 120], ["number", 20], ["district", 80], ["city", 80], ["state", 2]] as const) {
+    const v = address[field];
+    if (v === null) return { field, message: "obrigatório" };
+    if (field === "postalCode" ? v.length !== 8 : v.length > max) return { field, message: field === "postalCode" ? "CEP inválido" : `no máximo ${max} caracteres` };
+  }
+  if (!STATES.includes(address.state!)) return { field: "state", message: "UF inválida" };
+  if ((address.complement?.length ?? 0) > 60) return { field: "complement", message: "no máximo 60 caracteres" };
+  return { address };
+};
 const teacherBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 // Devolve o cadastro validado ou a resposta de erro. `current` é o professor editado (null na criação): o Administrador mantém as unidades de fora do alcance dele.
 const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
@@ -1801,18 +1818,9 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
   if (consent && !declared) return teacherBad("consentDeclaredByManagement", "declare que o professor autorizou");
   const cpf = b.cpf?.trim() ? onlyDigits(b.cpf) : null;
   if (cpf !== null && (cpf.length !== 11 || !isValidCpf(cpf))) return teacherBad("cpf", "CPF inválido");
-  // Endereço opcional, mas todo ou nada (só o complemento é opcional); o primeiro campo que falta dá o erro.
-  const text = (v: string | null | undefined) => v?.trim() || null;
-  const address = { postalCode: text(b.postalCode) === null ? null : onlyDigits(b.postalCode!), street: text(b.street), number: text(b.number), complement: text(b.complement), district: text(b.district), city: text(b.city), state: text(b.state)?.toUpperCase() ?? null };
-  if (Object.values(address).some((v) => v !== null)) {
-    for (const [field, max] of [["postalCode", 8], ["street", 120], ["number", 20], ["district", 80], ["city", 80], ["state", 2]] as const) {
-      const v = address[field];
-      if (v === null) return teacherBad(field, "obrigatório");
-      if (field === "postalCode" ? v.length !== 8 : v.length > max) return teacherBad(field, field === "postalCode" ? "CEP inválido" : `no máximo ${max} caracteres`);
-    }
-    if (!STATES.includes(address.state!)) return teacherBad("state", "UF inválida");
-    if ((address.complement?.length ?? 0) > 60) return teacherBad("complement", "no máximo 60 caracteres");
-  }
+  const checked = optionalAddress(b);
+  if ("field" in checked) return teacherBad(checked.field, checked.message);
+  const address = checked.address;
   const asked = [...new Set(b.unitIds ?? [])];
   const kept = activeRole() === "ADMINISTRATOR" ? (current?.units ?? []).filter((u) => u.id !== ADMIN_UNIT) : [];
   // RN-PRO-05: vazia só quando o Administrador tira o professor das unidades dele e sobra outra ativa.
@@ -2314,6 +2322,8 @@ const buildStudent = (b: Partial<StudentInput>): Response | StudentDetail => {
   if (cpf && !isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
   const phone = b.phone ? onlyDigits(b.phone) : null;
   if (phone && !/^\d{10,11}$/.test(phone)) return studentBad("phone", "celular com DDD");
+  const checked = optionalAddress(b);
+  if ("field" in checked) return studentBad(checked.field, checked.message);
   const minor = isMinor(b.birthDate);
   if (!minor) {
     if (!cpf) return studentBad("cpf", "obrigatório");
@@ -2338,8 +2348,7 @@ const buildStudent = (b: Partial<StudentInput>): Response | StudentDetail => {
     rows.push(row);
   }
   const created: StudentDetail = {
-    id: crypto.randomUUID(), registeredUnitId: b.registeredUnitId!, name, birthDate: b.birthDate, minor, postalCode: onlyDigits(b.postalCode ?? ""), street: b.street ?? "", number: b.number ?? "",
-    complement: b.complement ?? null, district: b.district ?? "", city: b.city ?? "", state: (b.state ?? "").toUpperCase(), cpf, email: b.email ?? null, phone, gender: b.gender ?? null,
+    id: crypto.randomUUID(), registeredUnitId: b.registeredUnitId!, name, birthDate: b.birthDate, minor, ...checked.address, cpf, email: b.email ?? null, phone, gender: b.gender ?? null,
     referral: b.referral ?? null, emergencyName: b.emergencyName ?? null, emergencyRelationship: b.emergencyRelationship ?? null, emergencyPhone: b.emergencyPhone ? onlyDigits(b.emergencyPhone) : null,
     photoUrl: null, emailProblem: false, guardians: sortedGuardians(rows),
   };
@@ -2593,13 +2602,12 @@ const portalContact = (id: string, body: Record<string, unknown>) => {
   const text = (k: string) => (typeof body[k] === "string" ? (body[k] as string).trim() : "");
   const phone = text("phone");
   if (phone && !/^\d{10,11}$/.test(phone)) return bad("phone", "celular com DDD");
-  if (!/^\d{8}$/.test(text("postalCode"))) return bad("postalCode", "8 dígitos");
-  for (const k of ["street", "number", "district", "city"]) if (!text(k) || text(k).length > 120) return bad(k, "obrigatório");
-  if (!/^[A-Z]{2}$/.test(text("state"))) return bad("state", "UF válida");
+  const checked = optionalAddress(body);
+  if ("field" in checked) return bad(checked.field, checked.message);
   const em = ["emergencyName", "emergencyRelationship", "emergencyPhone"].map(text);
   if (em.some(Boolean) && !em.every(Boolean)) return bad("emergencyName", "nome, parentesco e telefone, ou nenhum");
   if (em[2] && !/^\d{10,11}$/.test(em[2])) return bad("emergencyPhone", "celular com DDD");
-  portalInfoEdits.set(id, { ...portalInfoEdits.get(id), ...Object.fromEntries(CONTACT_FIELDS.map((k) => [k, text(k) || null])) });
+  portalInfoEdits.set(id, { ...portalInfoEdits.get(id), ...Object.fromEntries(CONTACT_FIELDS.map((k) => [k, text(k) || null])), ...checked.address });
   return HttpResponse.json(infoPersonal(id), { headers: { "Cache-Control": "private, no-store" } });
 };
 const homeCharges = (studentId: string) => {
@@ -3062,7 +3070,7 @@ const sealsOf = (s: StudentDetail): StudentSeal[] => {
   const isNew = latest !== null && Math.floor((now.getTime() - latest) / 86_400_000) <= 30;
   // RF-BEN-02, D10: Bolsista = bolsa percentual ativa (não vencida) numa modalidade ativa.
   const scholarship = benefitRows.some((b) => b.student.id === s.id && b.type === "PERCENT" && b.status === "ACTIVE" && (mockEnrollments[s.id]?.modalities ?? []).some((m) => m.id === b.rowId && m.status === "ACTIVE"));
-  return SEALS.filter((seal) => (seal === "INCOMPLETE_REGISTRATION" ? !hasCpf || !email || !s.street : seal === "EMAIL_PROBLEM" ? problem : seal === "BIRTHDAY_TODAY" ? birthday : seal === "SCHOLARSHIP" ? scholarship : seal === "TERM_PENDING" ? termPending(s.id) : isNew));
+  return SEALS.filter((seal) => (seal === "INCOMPLETE_REGISTRATION" ? !hasCpf || !email : seal === "EMAIL_PROBLEM" ? problem : seal === "BIRTHDAY_TODAY" ? birthday : seal === "SCHOLARSHIP" ? scholarship : seal === "TERM_PENDING" ? termPending(s.id) : isNew));
 };
 // RF-BEN-02: validação e alvo da concessão (mesma ordem do servidor: 401/403, 400, 404, 403 fora do alcance, 400 de validade).
 type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; reasonText?: string; validUntil?: string | null };
@@ -6650,7 +6658,8 @@ export const routes: Route[] = [
       if (!isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
       const linked = mockStudents.flatMap((s) => s.guardians.filter((g) => guardianCpfs[g.guardianId] === cpf).map((g) => ({ s, g })));
       if (!linked.length) return error(404, "NOT_FOUND", "Não encontrado.");
-      const near = linked.find((x) => studentInReach(x.s));
+      const reachable = linked.filter((x) => studentInReach(x.s));
+      const near = reachable.find((x) => x.s.street) ?? reachable[0];
       return HttpResponse.json(
         near
           ? { name: near.g.name, email: near.g.email, phone: near.g.phone, address: near.s.street ? { postalCode: near.s.postalCode, street: near.s.street, number: near.s.number, complement: near.s.complement, district: near.s.district, city: near.s.city, state: near.s.state } : null }
@@ -7400,8 +7409,8 @@ export const routes: Route[] = [
       const name = b.name?.trim() ?? "";
       if (name.length < 2 || name.length > 80) return studentBad("name", "de 2 a 80 caracteres");
       if (!b.birthDate || new Date(b.birthDate).getTime() >= Date.now()) return studentBad("birthDate", "informe uma data no passado");
-      if (onlyDigits(b.postalCode ?? "").length !== 8) return studentBad("postalCode", "CEP inválido");
-      for (const f of ["street", "number", "district", "city"] as const) if (!b[f]?.trim()) return studentBad(f, "obrigatório");
+      const checked = optionalAddress(b);
+      if ("field" in checked) return studentBad(checked.field, checked.message);
       const cpf = b.cpf ? onlyDigits(b.cpf) : null;
       if (cpf && !isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
       const phone = b.phone ? onlyDigits(b.phone) : null;
@@ -7427,8 +7436,7 @@ export const routes: Route[] = [
         found.emailProblem = false;
       }
       Object.assign(found, {
-        name, birthDate: b.birthDate, minor, postalCode: onlyDigits(b.postalCode ?? ""), street: b.street!.trim(), number: b.number!.trim(), complement: b.complement ?? null, district: b.district!.trim(),
-        city: b.city!.trim(), state: (b.state ?? "").toUpperCase(), cpf, email: b.email ?? null, phone, gender: b.gender ?? null, referral: b.referral ?? null, emergencyName: b.emergencyName ?? null,
+        name, birthDate: b.birthDate, minor, ...checked.address, cpf, email: b.email ?? null, phone, gender: b.gender ?? null, referral: b.referral ?? null, emergencyName: b.emergencyName ?? null,
         emergencyRelationship: b.emergencyRelationship ?? null, emergencyPhone: b.emergencyPhone ? onlyDigits(b.emergencyPhone) : null,
       });
       logStudent(found.id, "student.updated", null);
