@@ -5462,6 +5462,7 @@
     "daily": {
       "cards": {
         "total": "Recebido no período",
+        "count_zero": "0 pagamentos",
         "count_one": "{{count}} pagamento",
         "count_other": "{{count}} pagamentos"
       },
