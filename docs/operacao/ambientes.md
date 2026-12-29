@@ -59,7 +59,7 @@ O botão "Pagar agora" dos e-mails de cobrança abre `/pagar/{código}`, sem log
 
 - O log da subida não traz `PAYMENT_LINK_KEY` na linha "Variáveis ausentes ou com valor que só serve ao desenvolvimento".
 - `<endereço do aplicativo>/pagar/teste` mostra "Link Não Encontrado", sem pedir login. Isto confere só o aplicativo e a API, não a variável.
-- Depois do primeiro aviso ou lembrete de cobrança (o aviso roda a cada 15 minutos, para cobrança em aberto que vence em até 10 dias), `select count(*) from charge_pay_link;` no banco passa de zero. Sem a variável, fica em zero.
+- Depois do primeiro aviso ou lembrete de cobrança (o aviso roda a cada 15 minutos, para cobrança em aberto que vence em até 10 dias), `select count(*) from charge_pay_link;`, rodado no banco com o usuário das migrações, passa de zero (com o usuário da aplicação, a RLS mostra sempre zero). Sem a variável, fica em zero.
 - Em produção, o "Pagar agora" de um e-mail abre a cobrança. No staging nenhum e-mail sai, então não há link para clicar.
 
 **Trocar o segredo:** mude o valor na API e publique de novo. Os links já enviados continuam abrindo até o próximo e-mail da mesma cobrança, que grava o código novo e derruba o anterior. Tirar ou trocar a variável **não** desliga link já enviado. Se o segredo vazou, ou é preciso desligar todos já, rode também, com o usuário das migrações, `truncate table charge_pay_link;`. Não use `delete`: a tabela tem RLS forçada, e o dono do banco sem `BYPASSRLS` não apagaria nenhuma linha, sem erro.
