@@ -15,6 +15,7 @@ import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
 import { platformPrices, resetPlatformPrices } from "./platformPrices";
 import { platformDocuments, platformTerms, publicDocument, resetPlatformDocuments } from "./platformDocuments";
 import { trialPage, trialRequest } from "./trial";
+import { payByLinkStart, payByLinkView, resetPayByLink } from "./payByLink";
 import { platformAccounts, resetPlatformAccounts } from "./platformAccounts";
 import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { mockPermissions } from "./permissions";
@@ -295,6 +296,7 @@ export const restoreMockLogin = () => {
 export const resetMockSession = () => {
   Object.keys(mockPendingGuardians).forEach((id) => delete mockPendingGuardians[id]);
   rememberLogin();
+  resetPayByLink();
   loggedIn = false;
   current = session;
   ticketAccount = null;
@@ -7030,6 +7032,23 @@ export const routes: Route[] = [
     resolver: async ({ params, request }) => {
       const r = trialRequest(String(params.shortName), ((await request.json().catch(() => ({}))) ?? {}) as Record<string, unknown>);
       return r.body ? HttpResponse.json(r.body, { status: r.status }) : new HttpResponse(null, { status: r.status });
+    },
+  },
+  {
+    // RN-COB-21 (issue 1290): pagamento pelo link do e-mail, sem sessão.
+    method: "get",
+    path: "/public/charges/{code}",
+    resolver: ({ params }) => {
+      const r = payByLinkView(String(params.code));
+      return HttpResponse.json(r.body, { status: r.status });
+    },
+  },
+  {
+    method: "post",
+    path: "/public/charges/{code}/payments",
+    resolver: ({ params }) => {
+      const r = payByLinkStart(String(params.code));
+      return HttpResponse.json(r.body, { status: r.status });
     },
   },
   {

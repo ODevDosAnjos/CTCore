@@ -116,6 +116,7 @@ describe("site: regras (RNF-03, RN-SIT)", () => {
     vi.unstubAllEnvs();
     expect(config.headers).toEqual([
       { source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      { source: "/pagar/(.*)", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] }, // issue 1290
     ]);
   });
 

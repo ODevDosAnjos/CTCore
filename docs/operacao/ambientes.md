@@ -58,7 +58,7 @@ O botão "Pagar agora" dos e-mails de cobrança abre `/pagar/{código}`, sem log
 **Como saber que funcionou:**
 
 - O log da subida não traz `PAYMENT_LINK_KEY` na linha "Variáveis ausentes ou com valor que só serve ao desenvolvimento".
-- `<endereço do aplicativo>/pagar/teste` mostra "Link não encontrado", sem pedir login. Isto confere só o aplicativo e a API, não a variável.
+- `<endereço do aplicativo>/pagar/teste` mostra "Link Não Encontrado", sem pedir login. Isto confere só o aplicativo e a API, não a variável.
 - Depois do primeiro aviso ou lembrete de cobrança (o aviso roda a cada 15 minutos, para cobrança em aberto que vence em até 10 dias), `select count(*) from charge_pay_link;` no banco passa de zero. Sem a variável, fica em zero.
 - Em produção, o "Pagar agora" de um e-mail abre a cobrança. No staging nenhum e-mail sai, então não há link para clicar.
 
