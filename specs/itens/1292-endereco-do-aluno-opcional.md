@@ -9,7 +9,7 @@ O endereço deixa de travar a matrícula, a edição e o contato pelo portal. Qu
 
 **Depende do PR #1262**, que traz a RN-ALU-01 nova ("o endereço é opcional e não gera selo nem pendência") e ainda não entrou na `dev`.
 
-Fora do escopo: endereço do professor e da unidade; CPF, e-mail e celular; migração, seed e restrição no banco; os achados da seção 7.
+Fora do escopo: regra do endereço do professor e da unidade; CPF, e-mail e celular; migração, seed e restrição no banco; os achados da seção 7.
 
 ## 2. Requisitos
 
@@ -59,19 +59,19 @@ Da construção:
 - D6: "Limpar Endereço" fica em cada tela, não em `AddressFields`, para a vitrine e o formulário do professor não mudarem.
 - D7: na matrícula, o bloco é remontado só quando "Mesmo endereço de" preenche um endereço em branco, para não repetir a consulta de CEP de quem já digitou.
 - D8: `docs/especificacao` não muda neste item.
+- D9 (na revisão): **o CEP que já estava no campo ao abrir a tela não é consultado.** Antes, abrir Editar aluno consultava o CEP e trocava rua, bairro, cidade e UF gravados pelos do serviço, e salvar sem tocar gravava a troca (reproduzido: "Rua Um, Centro, Rio, RJ" virava "Praça da Sé, Sé, São Paulo, SP"). O defeito é anterior ao item, mas quebrava "salvar sem tocar não altera o endereço". A correção é em `usePostalCode`, então vale também para Editar professor. Mudar o CEP continua consultando.
 
 **Pendência para quando o #1262 entrar:** acrescentar à RN-ALU-01: "Informado, o endereço vem completo (só o complemento é opcional); deixar tudo em branco apaga o endereço gravado."
 
 ## Telas que este item pode mudar
 
 - Alunos › Nova matrícula, etapa 1: o endereço vira o bloco recolhido "Adicionar Endereço". O bloco só aparece depois dos dados válidos, por isso o caso `matricula-aluno` não muda.
-- Alunos › Editar (`aluno-editar`): "(Opcional)", frase de ajuda e "Limpar Endereço".
+- Alunos › Editar (`aluno-editar`): "(Opcional)", frase de ajuda e "Limpar Endereço"; os campos mostram o endereço gravado, sem a troca pelo do CEP (D9).
 - Portal › Editar Contato (`portal-editar-contato`): idem.
 
 ## 7. Achados fora do escopo (não corrigidos)
 
-1. **Abrir Editar aluno consulta o CEP e troca o endereço gravado.** `usePostalCode` consulta já na abertura e substitui rua, bairro, cidade e UF pelos do serviço; salvar grava a troca. É anterior a este item (a referência visual antiga já mostrava o resultado) e foi reproduzido: aluno com "Rua Um, Centro, Rio, RJ" salva "Praça da Sé, Sé, São Paulo, SP" quando o serviço responde isso. Por causa dele, "salvar sem tocar não altera o endereço" só vale quando o serviço de CEP não responde ou responde o mesmo. Nada é apagado. O portal não consulta CEP e não tem o problema. O plano o deixa para o follow-up da #1296; há uma correção provada, fora deste item.
-2. Aluno adulto sem CPF (cadastro rápido) não consegue salvar o contato no portal: o 422 vem no campo `cpf`, que a janela não mostra.
+1. Aluno adulto sem CPF (cadastro rápido) não consegue salvar o contato no portal: o 422 vem no campo `cpf`, que a janela não mostra.
 
 Para saber: `PUT` sem os campos de endereço passa a apagar (antes dava erro); o número de "Cadastros incompletos" cai depois da publicação; o boleto real (#184) pode exigir endereço de quem paga.
 
@@ -99,5 +99,13 @@ Com a mudança:
 | `npm run test:visual:docker -- -g "aluno-editar\|portal-editar-contato\|matricula-\|ficha-aluno" --workers=2` | 88 passam |
 
 Ambiente: sem Java na máquina (Maven num contêiner com JDK 21); Node 26, e não 24; o Chromium do Playwright foi instalado na primeira execução do e2e.
+
+Depois da correção do CEP (D9), a tabela acima não foi repetida. Rodaram:
+
+- Vitest dos formulários, de alunos e de professores: 133 testes, 0 falhas.
+- `npm run lint` e `npm run typecheck`: passam.
+- Visual com `--update-snapshots` em `aluno-editar` e `professor-editar`: só as 4 de `aluno-editar` mudaram, abertas e conferidas.
+
+O resto fica para o CI, por decisão do usuário em 29/12/2026.
 
 Não rodaram: suíte inteira do front, `test:cov`, `verify` completo, `e2e` inteiro, suíte visual inteira e fumaça (ficam para o CI).

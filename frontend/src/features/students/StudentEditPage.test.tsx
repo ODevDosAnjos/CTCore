@@ -397,13 +397,15 @@ describe("StudentEditPage, endereço opcional (issue 1292)", () => {
   const noLookup = () => server.use(http.get("/api/v1/postal-codes/:cep", () => HttpResponse.json({}, { status: 404 })));
   const save = (page: HTMLElement, user: ReturnType<typeof userEvent.setup>) => user.click(within(page).getByRole("button", { name: "Salvar" }));
 
-  it("abrir e salvar sem tocar no endereço envia o que está gravado", async () => {
+  it("abrir e salvar sem tocar no endereço envia o que está gravado, sem consultar o CEP", async () => {
     const user = userEvent.setup();
     setup();
-    noLookup();
+    let lookups = 0;
+    server.use(http.get("/api/v1/postal-codes/:cep", () => (lookups++, HttpResponse.json({ street: "Praça da Sé", district: "Sé", city: "São Paulo", state: "SP" }))));
     const page = await openEdit(user);
     expect(within(page).getByRole("heading", { name: "Endereço do aluno (Opcional)" })).toBeInTheDocument();
-    await within(page).findByText("Não achamos o CEP; preencha o endereço.");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(lookups).toBe(0);
     await save(page, user);
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(sent()).toEqual({ postalCode: "01001000", street: "Rua Um", number: "1", complement: null, district: "Centro", city: "Rio", state: "RJ" });
