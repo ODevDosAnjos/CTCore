@@ -48,9 +48,9 @@ export function PortalCardPage() {
   return (
     <>
       {offline && data && (
-        <Banner tone="warn" className="mb-4">
-          {t("portalCard.offlineBanner", { date: formatDateTime(data.generatedAt, data.timezone) })}
-        </Banner>
+        <div className="mb-4">
+          <Banner tone="warn">{t("portalCard.offlineBanner", { date: formatDateTime(data.generatedAt, data.timezone) })}</Banner>
+        </div>
       )}
       {narrow && back}
       <PortalHeading
