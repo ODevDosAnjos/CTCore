@@ -2841,6 +2841,44 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: "A unidade não está recebendo pedidos (CONFLICT).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Limite de envios por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/charges/{code}:
+    get:
+      summary: Cobrança do link de pagamento do e-mail (RN-COB-21). Rota pública, sem sessão.
+      description: |
+        `code` é o código do endereço `/pagar/{code}`; o banco só guarda o hash dele. Devolve o mínimo para pagar aquela cobrança: sem id, sobrenome, CPF, contato,
+        nome do pagador, outras cobranças nem endereço de boleto. `status`: `OPEN` (dá para pagar, se `online`), `IN_REVIEW` (comprovante de Pix em conferência),
+        `PAID` (com `paidAt` e `receipt`), `CLOSED` (cancelada, renegociada ou estornada) e `UNAVAILABLE` (academia suspensa ou encerrada); nos dois últimos todo o
+        resto é nulo ou falso. Código malformado, inexistente ou enviado a quem não paga mais a cobrança: o mesmo 404. Cada 404 conta no limite do IP (30 por hora);
+        passado o limite, as duas rotas respondem 429. A resposta é a mesma com ou sem sessão, não altera cobrança nem pagamento e não é guardada em cache.
+      security: []
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: A cobrança.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PublicCharge' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { description: "Muitos códigos errados deste IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/charges/{code}/payments:
+    post:
+      summary: Inicia o pagamento online da cobrança do link (RN-COB-21, RN-PAG-03, RN-PAG-06). Rota pública, sem sessão, com CSRF.
+      description: |
+        Sem corpo: nada do que o navegador mande é usado, e o id da tentativa é gerado no servidor. Usa a mesma tentativa do portal (link de 15 minutos, reaproveitado
+        quando ainda vale; um segundo pagamento vira duplicidade, nunca outra baixa), sem conta: a auditoria grava o ator `SITE` com o IP e o recibo vai ao pagador da
+        cobrança. Limite de 20 por hora por IP, além do limite de códigos errados. Somente leitura da assinatura não impede o pagamento.
+      security: []
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '201':
+          description: Link da página de pagamento.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PublicChargePayment' } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "A cobrança não está em aberto (CHARGE_NOT_PAYABLE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: "Unidade não conectada (PAYMENT_ACCOUNT_NOT_CONNECTED) ou sem meio ligado (PAYMENT_METHOD_DISABLED).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "Limite de pagamentos iniciados ou de códigos errados deste IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Provedor desligado ou sem resposta, ou academia suspensa ou encerrada (PAYMENT_UNAVAILABLE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /public/signup/options:
     get:
       summary: Opções do cadastro da organização (RF-CAD-01). Rota pública, sem sessão.
@@ -8814,6 +8852,46 @@ components:
         message: { type: string, nullable: true, maxLength: 500 }
         acceptPrivacy: { type: boolean }
         challengeToken: { type: string, nullable: true }
+    PublicCharge:
+      type: object
+      required: [status, academyName, studentFirstName, reference, dueOn, amountCents, online, paymentUnderReview, pendingBoleto, paidAt, timezone, receipt]
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [OPEN, IN_REVIEW, PAID, CLOSED, UNAVAILABLE] }
+        academyName: { type: string, nullable: true }
+        studentFirstName: { type: string, nullable: true }
+        reference: { type: string, nullable: true, description: '"Jiu-Jitsu · nov/2026" na mensalidade; a descrição nos demais tipos.' }
+        dueOn: { type: string, format: date, nullable: true }
+        amountCents: { type: integer, format: int64, nullable: true }
+        online: { type: boolean, description: 'Só em aberto: a unidade recebe pelo provedor agora.' }
+        paymentUnderReview: { type: boolean, description: 'Há dinheiro recebido sem baixa, em conferência pela academia.' }
+        pendingBoleto:
+          type: object
+          nullable: true
+          required: [dueOn]
+          additionalProperties: false
+          description: 'Há boleto gerado e a vencer; o endereço dele não sai aqui.'
+          properties:
+            dueOn: { type: string, format: date }
+        paidAt: { type: string, format: date-time, nullable: true }
+        timezone: { type: string, nullable: true, description: 'Fuso da unidade, para mostrar paidAt como no recibo.' }
+        receipt:
+          type: object
+          nullable: true
+          required: [number, suffix, code]
+          additionalProperties: false
+          description: 'Recibo vigente; o PDF público é /public/receipts/{code}/pdf, com o CPF mascarado.'
+          properties:
+            number: { type: integer }
+            suffix: { type: string, pattern: '^[A-Z]?$' }
+            code: { type: string }
+    PublicChargePayment:
+      type: object
+      required: [checkoutUrl, expiresAt]
+      additionalProperties: false
+      properties:
+        checkoutUrl: { type: string, description: 'Página de pagamento do provedor (no simulado, endereço relativo do ctcore).' }
+        expiresAt: { type: string, format: date-time }
     PublicReceipt:
       type: object
       required: [unit, number, suffix, reference, amountCents, paidAt, payerInitials, note, canceled, canceledAt]
