@@ -103,4 +103,19 @@ describe("somente leitura no mock (RF-ASS-05)", () => {
     expect((await send("PUT", "/subscription/billing", { holderName: "A", holderDocument: null, billingEmail: null })).status).not.toBe(403);
     expect((await send("PUT", "/auth/session/link", { linkId: "x" })).status).not.toBe(403);
   });
+
+  it("RN-ASS-28: registrar pagamento e conferir comprovante passam; cancelar e estornar não, e o contrato diz o mesmo", async () => {
+    await login("ana@exemplo.com");
+    setMockSubscriptionStatus("READ_ONLY");
+    const code = async (path: string) => ((await (await send("POST", path, {})).json()) as { code?: string }).code;
+    for (const path of ["/charges/nada/payments", "/payment-proofs/nada/confirm", "/payment-proofs/nada/refuse"]) {
+      expect(await code(path), path).not.toBe("SUBSCRIPTION_READ_ONLY");
+    }
+    for (const path of ["/charges/nada/cancel", "/charges/cancel", "/charges/nada/refund", "/charges/renegotiate", "/charges/reminders"]) {
+      expect(await code(path), path).toBe("SUBSCRIPTION_READ_ONLY");
+    }
+    for (const path of ["/charges/{id}/payments", "/payment-proofs/{id}/confirm", "/payment-proofs/{id}/refuse"]) {
+      expect(openapi.paths[path].post.description, path).toContain("Somente leitura (RN-ASS-28)");
+    }
+  });
 });
