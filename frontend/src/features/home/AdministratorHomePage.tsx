@@ -14,7 +14,7 @@ import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvide
 import { AttentionList, attentionGroups } from "@/features/home/AttentionList";
 import { GettingStartedCard } from "@/features/home/GettingStartedCard";
 import { PaymentCases } from "@/features/home/PaymentCases";
-import { DEFAULT_TZ, formatCurrency } from "@/lib/format";
+import { DEFAULT_TZ, formatCurrency, signedMoney } from "@/lib/format";
 import { hrefOf } from "@/routes";
 
 // Espelha AdministratorHome do OpenAPI (RF-INI-02); valores em centavos.
@@ -48,6 +48,8 @@ export interface AdministratorHomeUnit extends Ref {
 }
 export interface AdministratorHomeData {
   receivedTodayCents: number;
+  /** Devolvido hoje; o recebido já vem sem ele. */
+  refundedTodayCents: number;
   receivedTodayCount: number;
   dueTodayCents: number;
   dueTodayCount: number;
@@ -95,12 +97,20 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat
             label={t("home.administrator.received")}
-            value={formatCurrency(data.receivedTodayCents)}
+            value={signedMoney(data.receivedTodayCents)}
             tone="ok"
             note={
-              <Link to={hrefOf("dailyReceipts")} className={NOTE_LINK}>
-                {t("home.administrator.receivedCount", { count: data.receivedTodayCount })}
-              </Link>
+              <>
+                <Link to={hrefOf("dailyReceipts")} className={NOTE_LINK}>
+                  {t("home.administrator.receivedCount", { count: data.receivedTodayCount })}
+                </Link>
+                {data.refundedTodayCents > 0 && (
+                  <>
+                    {" · "}
+                    <span className="whitespace-nowrap">{t("home.administrator.refundedHint", { value: formatCurrency(data.refundedTodayCents) })}</span>
+                  </>
+                )}
+              </>
             }
           />
           <Stat

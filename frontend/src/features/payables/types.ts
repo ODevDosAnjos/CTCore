@@ -89,6 +89,7 @@ export interface SummaryCategory {
 export interface MonthTotals {
   month: string;
   receivedCents: number;
+  refundedCents: number;
   receivedCount: number;
   paidCents: number;
   paidCount: number;

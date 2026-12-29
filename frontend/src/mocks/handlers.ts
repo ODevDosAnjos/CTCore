@@ -4710,6 +4710,7 @@ export const routes: Route[] = [
         activeStudents: sum("activeStudents"),
         receivedCents: sum("receivedCents"),
         receivedPreviousCents: sum("receivedPreviousCents"),
+        refundedCents: 0,
         monthDueCents: rows.length ? 3200000 : 0,
         studentsIn: rows.length ? 9 : 0,
         studentsOut: rows.length ? 3 : 0,
@@ -4764,6 +4765,7 @@ export const routes: Route[] = [
       };
       return HttpResponse.json({
         receivedTodayCents: n(54000),
+        refundedTodayCents: 0,
         receivedTodayCount: n(3),
         dueTodayCents: n(80000),
         dueTodayCount: n(4),
@@ -7173,11 +7175,17 @@ export const routes: Route[] = [
         if (from < since) return studentBad("from", "anterior à criação da unidade");
         if ((Date.parse(to) - Date.parse(from)) / 86_400_000 >= 366) return studentBad("to", "intervalo de no máximo 366 dias");
       }
-      const ofDay = mockReceipts.filter((r) => reach && r.unitId === unitId && localDay(new Date(r.paidAt)) >= from && localDay(new Date(r.paidAt)) <= to);
+      const inReach = mockReceipts.filter((r) => reach && r.unitId === unitId);
+      const inPeriod = (at: string) => localDay(new Date(at)) >= from && localDay(new Date(at)) <= to;
       // Só os totais: a lista de pagamentos não vai ao cliente (issue 112).
-      const payments = ofDay
+      const payments = inReach
+        .filter((r) => inPeriod(r.paidAt))
         .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
         .map((r) => ({ method: r.method ?? "CASH", registeredBy: r.by ?? null, amountCents: r.amountCents }));
+      // A devolução conta no dia em que aconteceu, no meio do pagamento original e sem pessoa (issue 1265).
+      const refunds = inReach.flatMap((r) => (r.refunds ?? []).filter((f) => inPeriod(f.refundedAt)).map((f) => ({ method: r.method ?? "CASH", amountCents: f.amountCents })));
+      const refundedOfMethod = (method: string) => refunds.filter((f) => f.method === method).reduce((t, f) => t + f.amountCents, 0);
+      const refundedCents = refunds.reduce((t, f) => t + f.amountCents, 0);
       const total = (list: typeof payments) => ({ count: list.length, totalCents: list.reduce((t, p) => t + p.amountCents, 0) });
       const group = (list: typeof payments, id: (p: (typeof payments)[number]) => string) => {
         const groups = new Map<string, typeof payments>();
@@ -7185,13 +7193,19 @@ export const routes: Route[] = [
         return [...groups.values()];
       };
       const byMethod = (list: typeof payments) => group(list, (p) => p.method).map((g) => ({ method: g[0].method, ...total(g) }));
+      const onlyRefunded = [...new Set(refunds.map((f) => f.method))].filter((m) => !payments.some((p) => p.method === m));
       return HttpResponse.json({
         from,
         to,
         today,
         since,
         ...total(payments),
-        byMethod: byMethod(payments),
+        refundedCents,
+        netCents: total(payments).totalCents - refundedCents,
+        byMethod: [
+          ...byMethod(payments).map((m) => ({ ...m, refundedCents: refundedOfMethod(m.method) })),
+          ...onlyRefunded.map((method) => ({ method, count: 0, totalCents: 0, refundedCents: refundedOfMethod(method) })),
+        ],
         byRegistrar: group(payments, (p) => p.registeredBy?.id ?? "").map((g) => ({ registeredBy: g[0].registeredBy, ...total(g), byMethod: byMethod(g) })),
       });
     },

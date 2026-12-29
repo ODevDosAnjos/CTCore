@@ -50,6 +50,21 @@ const viaMais = (acao: string): Passo[] => [{ clicar: "Ações de" }, { clicar: 
 const abrirPlano = (nome: string): Passo[] => [{ clicar: `Ações do plano ${nome}`, seExistir: true }, { clicar: "Editar", papel: "menuitem", seExistir: true }, { clicar: `Editar o plano ${nome}`, seExistir: true }];
 const abrirBeneficio = (nome: string): Passo[] => [{ clicar: `Ações do benefício de ${nome}` }, { clicar: "Editar", papel: "menuitem" }];
 
+// issue 1265: período e mês com devolução; o MSW começa sem pagamentos, então o caso responde a rota pronta.
+const recebimentosComDevolucao = {
+  from: "2026-10-29", to: "2026-10-29", today: "2026-10-29", since: "2025-01-01", count: 3, totalCents: 60000, refundedCents: 15000, netCents: 45000,
+  byMethod: [{ method: "CASH", count: 2, totalCents: 40000, refundedCents: 5000 }, { method: "PIX_KEY", count: 1, totalCents: 20000, refundedCents: 0 }, { method: "TRANSFER", count: 0, totalCents: 0, refundedCents: 10000 }],
+  byRegistrar: [{ registeredBy: { id: "00000000-0000-0000-0000-000000001265", name: "Ana" }, count: 3, totalCents: 60000, byMethod: [{ method: "CASH", count: 2, totalCents: 40000 }, { method: "PIX_KEY", count: 1, totalCents: 20000 }] }],
+};
+const totaisDoMes = (month: string, receivedCents: number, refundedCents: number, receivedCount: number) => ({
+  month, receivedCents, refundedCents, receivedCount, paidCents: 120000, paidCount: 1, paidByCategory: [{ category: "MATERIAL_EQUIPMENT", totalCents: 120000, count: 1 }],
+  resultCents: receivedCents - 120000, toPayCents: 18000, toPayCount: 1, toConfirmCount: 0,
+});
+const resumoComDevolucao = {
+  month: "2026-10", currentMonth: "2026-10", since: "2026-04", unitId: "00000000-0000-0000-0000-000000000021",
+  current: totaisDoMes("2026-10", 90000, 130000, 2), previous: totaisDoMes("2026-09", 450000, 0, 11),
+};
+
 // issue 796: escolhe a Unidade Centro no seletor da moldura (no celular, dentro do menu).
 const escolherCentro: Passo[] = [{ clicar: "Menu", seExistir: true }, { clicar: "Unidade ativa" }, { clicar: "Unidade Centro", seExistir: true }, { clicar: "Unidade Centro", papel: "radio", seExistir: true }, { clicar: "Fechar Menu", seExistir: true }];
 
@@ -207,6 +222,7 @@ export const casos: Caso[] = [
   { nome: "contas-a-pagar-historico", rota: "/contas-a-pagar/00000000-0000-0000-0000-0000000c0004", perfil: ana, unidadeUnica: true },
   // RF-CPG-03 (issue 794): o resumo do mês corrente (hoje no teste é 29/10/2026); o vazio é abril/2026, o primeiro mês da unidade no mock, sem movimento
   { nome: "contas-a-pagar-resumo", rota: "/contas-a-pagar/resumo", perfil: ana, unidadeUnica: true },
+  { nome: "contas-a-pagar-resumo-devolvido", rota: "/contas-a-pagar/resumo", perfil: ana, unidadeUnica: true, falha: { path: "/payables/summary", status: 200, body: resumoComDevolucao } },
   { nome: "contas-a-pagar-resumo-vazio", rota: "/contas-a-pagar/resumo?mes=2026-04", perfil: ana, unidadeUnica: true },
   { nome: "graduacoes", rota: "/graduacao", perfil: ana }, // issue 105 (RF-GRA-01)
   { nome: "graduacoes-registrar", rota: "/graduacao", perfil: ana, passos: [{ clicar: "Registrar Graduação" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Aluno Adulto"] }, { clicar: "Aluno Adulto" }, { escolher: ["Modalidade *", "Jiu-Jitsu"] }, { escolher: ["Nível *", "Roxa"] }] }, // issue 106: janela com o aviso de pulo
@@ -225,6 +241,7 @@ export const casos: Caso[] = [
   { nome: "cobrancas-conferencia", rota: "/cobrancas/conferencia", perfil: ana },
   { nome: "cobrancas-conferencia-janela", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ clicar: "Conferir comprovante de Lucas" }] },
   { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
+  { nome: "cobrancas-recebimentos-devolvido", rota: "/cobrancas/recebimentos", perfil: admin, falha: { path: "/billing/daily-receipts", status: 200, body: recebimentosComDevolucao } },
   { nome: "cobrancas-previa", rota: "/cobrancas/proximas-mensalidades", perfil: admin },
   { nome: "cobrancas-previa-alunos", rota: "/cobrancas/proximas-mensalidades", perfil: admin, passos: [{ clicar: "Dia ", papel: "link" }], aguardar: 'button[aria-label*="Dia 10"]' }, // issue 915: os alunos do dia, com os valores alinhados
   { nome: "cobrancas-previa-nao-cobrados", rota: "/cobrancas/proximas-mensalidades?lista=nao-cobrados", perfil: admin }, // issue 915: quem não vai ser cobrado, com o motivo
