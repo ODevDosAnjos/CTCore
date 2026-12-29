@@ -73,7 +73,7 @@ Nova Matrícula (Modalidades e Resumo), Cadastro Rápido, ficha do aluno (Trocar
 
 ## 8. Construção
 
-Um commit por etapa. Sem Java na máquina: a compilação roda num container JDK 21, pela trava `pesada.sh`. Os testes rodam só no CI do PR.
+Um commit por etapa. Arquivos contáveis: 50 (mais 16 imagens). Sem Java na máquina: a compilação roda num container JDK 21, pela trava `pesada.sh`. Os testes rodam só no CI do PR.
 
 Segue o padrão de rotas e telas: nenhuma rota nem tela nova; `test:estrutura` **não rodou local; fica para o CI**.
 
