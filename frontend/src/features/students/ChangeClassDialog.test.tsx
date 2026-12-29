@@ -19,7 +19,7 @@ const dialog = () => (
   </ThemeProvider>
 );
 
-function setup(put?: () => Response) {
+function setup(put?: () => Response, ...routes: Parameters<typeof server.use>) {
   bodies = [];
   onDone.mockClear();
   onClose.mockClear();
@@ -30,6 +30,7 @@ function setup(put?: () => Response) {
       return put ? put() : HttpResponse.json(enrollmentOf([modalityRow()]));
     }),
   );
+  if (routes.length) server.use(...routes);
   return render(dialog());
 }
 
@@ -39,7 +40,7 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     setup();
     await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
     const submit = screen.getByRole("button", { name: "Trocar turma" });
-    expect(submit).toBeEnabled();
+    await waitFor(() => expect(submit).toBeEnabled());
     await pickReason(user, screen, "OTHER", "ab");
     expect(submit).toBeDisabled();
     await user.selectOptions(screen.getByLabelText("Motivo (Opcional)"), "");
@@ -62,6 +63,7 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     await user.click(screen.getByRole("checkbox", { name: "Turma Manhã" }));
     await user.click(screen.getByRole("checkbox", { name: "Turma Noite" }));
     await pickReason(user, screen, "OTHER", "Mudou o horário de trabalho");
+    await waitFor(() => expect(submit).toBeEnabled());
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(bodies).toEqual([{ primaryClassId: "k3", otherClassIds: ["k1"], reason: "OTHER", reasonText: "Mudou o horário de trabalho" }]);
@@ -82,6 +84,7 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ code: "UNPROCESSABLE", fields: [{ field: "primaryClassId", message: "turma inativa" }] }, { status: 422 }));
     await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Trocar turma" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Trocar turma" }));
     expect(await screen.findByText("Turma inativa.")).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
@@ -92,6 +95,7 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Trocar turma" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Trocar turma" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Você não tem permissão para alterar esta modalidade.");
     expect(onClose).not.toHaveBeenCalled();
@@ -105,6 +109,72 @@ describe("janela Trocar turma (R9, R25, CA34, CA5 da #468)", () => {
     server.use(http.get("/api/v1/classes", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
     render(dialog());
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
+  });
+
+  const ACCEPT = "Confirmo a entrada fora da faixa etária";
+  const ranged = () =>
+    http.get("/api/v1/classes", () =>
+      HttpResponse.json({
+        items: [
+          { id: "k1", name: "Turma Manhã", ageRange: { name: "Infantil", minAge: 4, maxAge: 12 } },
+          { id: "k2", name: "Turma Noite" },
+          { id: "k3", name: "Turma Tarde", ageRange: { name: "Juvenil", minAge: 13, maxAge: 17 } },
+        ],
+        page: 0,
+        size: 100,
+        total: 3,
+      }),
+    );
+  const ageIs = (studentAge: number) => http.get("/api/v1/students/s1/enrollment/class-warnings", () => HttpResponse.json({ studentAge, ageRange: null, ageOutOfRange: false }));
+
+  it("#1281: turma fora da faixa etária avisa, segura o botão até a marca e envia o que foi visto; a turma que o aluno já tem não pede", async () => {
+    const user = userEvent.setup();
+    setup(undefined, ranged(), ageIs(30));
+    await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
+    expect(await screen.findByText("Fora da faixa etária da turma: 30 anos, faixa 13 a 17")).toBeInTheDocument();
+    // Turma Manhã (infantil) é a principal atual: fica marcada como outro horário sem pedir confirmação
+    await user.click(screen.getByRole("checkbox", { name: "Turma Manhã" }));
+    const submit = screen.getByRole("button", { name: "Trocar turma" });
+    expect(submit).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: ACCEPT }));
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(bodies).toEqual([{ primaryClassId: "k3", otherClassIds: ["k2", "k1"], ageConfirmations: [{ classId: "k3", studentAge: 30, minAge: 13, maxAge: 17 }] }]);
+  });
+
+  it("#1281: recusa do servidor por faixa etária recarrega a idade e a marca cai quando o que se vê mudou", async () => {
+    const user = userEvent.setup();
+    let age = 30;
+    setup(
+      () => HttpResponse.json({ code: "AGE_RANGE_NOT_CONFIRMED", message: "x", fields: [{ field: "primaryClassId", message: "Fora da faixa etária da turma: 31 anos, faixa 13 a 17" }] }, { status: 409 }),
+      ranged(),
+      http.get("/api/v1/students/s1/enrollment/class-warnings", () => HttpResponse.json({ studentAge: age, ageRange: null, ageOutOfRange: true })),
+    );
+    await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
+    await user.click(await screen.findByRole("checkbox", { name: ACCEPT }));
+    age = 31;
+    await user.click(screen.getByRole("button", { name: "Trocar turma" }));
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: ACCEPT })).not.toBeChecked());
+    expect(screen.getByRole("button", { name: "Trocar turma" })).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("#1281: falha ao conferir a idade mostra o erro com nova tentativa; sem permissão mostra o estado próprio; nos dois o botão espera", async () => {
+    const user = userEvent.setup();
+    setup();
+    server.use(http.get("/api/v1/students/s1/enrollment/class-warnings", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
+    await user.selectOptions(await screen.findByLabelText("Nova Turma Principal"), "k3");
+    const retry = await screen.findByRole("button", { name: "Tentar de Novo" });
+    expect(screen.getByRole("button", { name: "Trocar turma" })).toBeDisabled();
+    server.use(ageIs(30));
+    await user.click(retry);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Trocar turma" })).toBeEnabled());
+    expect(bodies).toEqual([]);
+    server.use(http.get("/api/v1/students/s1/enrollment/class-warnings", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
+    await user.selectOptions(screen.getByLabelText("Nova Turma Principal"), "k2");
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trocar turma" })).toBeDisabled();
   });
 
   it.each([

@@ -1,6 +1,7 @@
 import type { BenefitRow } from "@/features/benefits/useBenefits";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
+import type { AgeConfirmation } from "./ageRange";
 import type { ChargeDecision, GraduationTimeline, EndPreview, Enrollment, StudentDetail, StudentHistoryEntry, StudentRecord, StudentUpdate } from "./types";
 
 // GET de um recurso da ficha, guardado em cache: 403 vira "sem permissão" e 404 "não encontrado"; `reload` busca de novo (ex.: depois de vincular um responsável).
@@ -32,10 +33,11 @@ export const useStudentBenefits = (id: string, enabled: boolean) => useResource<
 
 // Trocas da matrícula (R9 a R11); cada uma devolve a matrícula inteira.
 const row = (id: string, rowId: string) => `/students/${id}/modalities/${rowId}`;
-export const changeClass = (id: string, rowId: string, body: { primaryClassId: string; otherClassIds: string[]; reason?: string; reasonText?: string; portalRequestId?: string }) => api<Enrollment>(`${row(id, rowId)}/class`, { method: "PUT", body });
-export const changeClassBatch = (body: { studentIds: string[]; classId: string; reason?: string; reasonText?: string }) => api<{ changed: number; unchanged: number }>("/students/class-change", { method: "POST", body });
+export const changeClass = (id: string, rowId: string, body: { primaryClassId: string; otherClassIds: string[]; reason?: string; reasonText?: string; portalRequestId?: string; ageConfirmations?: AgeConfirmation[] }) => api<Enrollment>(`${row(id, rowId)}/class`, { method: "PUT", body });
+export type StudentAgeConfirmation = Omit<AgeConfirmation, "classId"> & { studentId: string };
+export const changeClassBatch = (body: { studentIds: string[]; classId: string; reason?: string; reasonText?: string; ageConfirmations?: StudentAgeConfirmation[] }) => api<{ changed: number; unchanged: number }>("/students/class-change", { method: "POST", body });
 export const changePlan = (id: string, rowId: string, planId: string, reason: { reason?: string; reasonText?: string; portalRequestId?: string } = {}) => api<Enrollment>(`${row(id, rowId)}/plan`, { method: "PUT", body: { planId, ...reason } });
-export const transferModality = (id: string, rowId: string, body: { unitId: string; primaryClassId: string; otherClassIds: string[]; planId: string; reason?: string; reasonText?: string }) =>
+export const transferModality = (id: string, rowId: string, body: { unitId: string; primaryClassId: string; otherClassIds: string[]; planId: string; reason?: string; reasonText?: string; ageConfirmations?: AgeConfirmation[] }) =>
   api<Enrollment>(`${row(id, rowId)}/transfer`, { method: "POST", body });
 export const endModality = (id: string, rowId: string, body: { reason: string; reasonText?: string; note?: string; charges?: ChargeDecision[] }) => api<Enrollment>(`${row(id, rowId)}/end`, { method: "POST", body });
 type SituationBody = { modalityRowIds: string[]; reason: string; reasonText?: string };

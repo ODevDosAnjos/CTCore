@@ -30,8 +30,12 @@ export function ageWarnings(age: number | undefined, classes: ClassChoice[], ids
   });
 }
 
+/** "13 a 17", ou "18 ou mais" sem idade máxima. */
+export const ageRangeLabel = (t: TFunction, minAge: number, maxAge: number | null): string =>
+  maxAge === null ? t("students.ageRange.from", { min: minAge }) : t("students.ageRange.between", { min: minAge, max: maxAge });
+
 /** "Fora da faixa etária da turma: 12 anos, faixa 13 a 17"; com `name`, o nome da turma vem antes. */
 export function ageText(t: TFunction, w: AgeConfirmation, name?: string): string {
-  const range = w.maxAge === null ? t("students.ageRange.from", { min: w.minAge }) : t("students.ageRange.between", { min: w.minAge, max: w.maxAge });
+  const range = ageRangeLabel(t, w.minAge, w.maxAge);
   return name ? t("students.ageRange.named", { count: w.studentAge, range, name }) : t("students.ageRange.warning", { count: w.studentAge, range });
 }

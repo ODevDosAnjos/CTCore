@@ -1197,6 +1197,8 @@
       "person_zero": "{{name}}: 0 anos",
       "person_one": "{{name}}: {{count}} ano",
       "person_other": "{{name}}: {{count}} anos",
+      "batch": "Fora da faixa etária da turma, faixa {{range}}:",
+      "batchList": "Alunos fora da faixa etária",
       "between": "{{min}} a {{max}}",
       "from": "{{min}} ou mais",
       "accept": "Confirmo a entrada fora da faixa etária",
