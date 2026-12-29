@@ -3,7 +3,6 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router";
-import { NumberField } from "@/components/fields/fields";
 import { LastChange } from "@/components/LastChange";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { listSearch, useListTo } from "@/components/query/useListTo";
@@ -18,16 +17,15 @@ import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
-import { LIMITS } from "@/lib/limits";
 import { classNameText, holidaysOn, VARIATIONS } from "./classText";
 import { hrefOf } from "@/routes";
 import { createClass, updateClass, useClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
 import { ActionError } from "@/components/errors/ActionError";
 
-type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | `day${number}` | "capacity" | "head" | "assistants" | "form";
+type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | `day${number}` | "head" | "assistants" | "form";
 type Errors = Partial<Record<FieldName, string>>;
 // Campo do servidor -> campo da tela.
-const FIELD: Record<string, FieldName> = { unitId: "unit", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", capacity: "capacity", headTeacherId: "head", assistantIds: "assistants" };
+const FIELD: Record<string, FieldName> = { unitId: "unit", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", headTeacherId: "head", assistantIds: "assistants" };
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 type Hours = { from: string; to: string };
 const FIRST_HOURS: Hours = { from: "19:00", to: "20:00" };
@@ -104,7 +102,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   // RN-TUR-01: cada dia marcado tem o próprio horário; o desmarcado guarda o dele para quando voltar.
   const [days, setDays] = useState(() => (klass?.schedule ?? []).map((s) => s.weekday));
   const [hours, setHours] = useState<Record<number, Hours>>(() => Object.fromEntries((klass?.schedule ?? []).map((s) => [s.weekday, { from: s.startsAt, to: s.endsAt }])));
-  const [capacity, setCapacity] = useState(klass?.capacity?.toString() ?? "");
   const [modalityId, setModalityId] = useState(klass?.modality.id ?? "");
   const unitTeachers = unit?.teachers ?? [];
   const teachers = unitTeachers.filter((x) => x.modalityIds.includes(modalityId));
@@ -188,8 +185,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
     if (compact) return found;
     if (schedule.length === 0) found.schedule = t("classes.form.scheduleRequired");
     for (const s of schedule) if (!s.startsAt || !s.endsAt || s.endsAt <= s.startsAt) found[`day${s.weekday}`] = t("classes.form.scheduleOrder");
-    const cap = capacity.trim();
-    if (!(/^\d+$/.test(cap) && Number(cap) >= 1 && Number(cap) <= LIMITS.capacity.max)) found.capacity = t("classes.form.capacityInvalid");
     return found;
   }
 
@@ -202,7 +197,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
       modalityId,
       ageRangeId: ageRangeId || null,
       schedule,
-      capacity: Number(capacity),
       headTeacherId: headId,
       assistantIds: assistants.filter((a) => a !== headId),
       ...(klass ? (changed || newHead ? { notifyClass: notify } : {}) : { unitId }),
@@ -366,18 +360,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
           </FormCard>
         )}
         <FormCard title={t("classes.form.sections.team")}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {!compact && (
-            <NumberField
-              label={t("classes.form.capacity")}
-              min={LIMITS.capacity.min}
-              max={LIMITS.capacity.max}
-              value={capacity === "" ? null : Number(capacity)}
-              error={errors.capacity}
-              hint={t("classes.form.capacityHelp")}
-              onChange={(v) => setCapacity(v === null ? "" : String(v))}
-            />
-          )}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t("classes.form.head")} error={errors.head} hint={t("classes.form.teachersHelp")}>
             {(c) => (
               <Select {...c} className="min-h-11" value={headId} onChange={(e) => setHeadId(e.target.value)}>

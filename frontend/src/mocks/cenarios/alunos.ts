@@ -88,17 +88,17 @@ export function alunosCenario(ctx: Ctx) {
 
   const sul = { id: ID.sul, name: "Unidade Sul", shortName: "alfa-sul", shortNameAdjusted: false, city: "Niterói" as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: true, deactivatedAt: null as string | null };
   const planSul: MockPlan = { id: ID.planSul, unitId: ID.sul, unitName: "Unidade Sul", modalityIndex: 3, name: "Jiu-Jitsu Sul Mensal", valueCents: 18000, ageRangeId: null, weeklyFrequency: 3, validOtherUnits: false, status: "ACTIVE" };
-  const klass = (id: string, name: string, unitId: string, modalityId: string, ageRange: string | null, schedule: MockClass["schedule"], head: string, capacity: number | null, extra: Partial<MockClass> = {}): MockClass => ({
-    id, name, unitId, modalityId, ageRange, schedule, head, assistants: [], capacity, status: "ACTIVE", ...extra,
+  const klass = (id: string, name: string, unitId: string, modalityId: string, ageRange: string | null, schedule: MockClass["schedule"], head: string, extra: Partial<MockClass> = {}): MockClass => ({
+    id, name, unitId, modalityId, ageRange, schedule, head, assistants: [], status: "ACTIVE", ...extra,
   });
   const roster = [ID.bruno, ID.diego, ID.fabio, ID.joao, ID.lucas].map((id) => ({ id, name: students.find((s) => s.id === id)!.name, primary: true }));
   const classes = {
-    // Jiu-Jitsu Adulto (601) passa a ter 31 de 30 e cinco alunos no painel.
+    // Jiu-Jitsu Adulto (601) passa a ter 31 alunos e cinco no painel.
     jiuAdulto: { activeStudents: 31, roster },
     novas: [
-      klass(ID.classSul, "Jiu-Jitsu Sul", ID.sul, jiu, "Adulto", [[2, "19:00", "20:00"], [4, "19:00", "20:00"]], ctx.teachers.ana, 25),
-      klass(ID.classMuay, "Muay Thai Noite", centro, mod("Muay Thai"), null, [[2, "20:00", "21:00"]], ctx.teachers.joao, null),
-      klass(ID.classJuvenil, "Judô Juvenil", centro, judo, "Juvenil", [[3, "17:00", "18:00"], [5, "17:00", "18:00"]], ctx.teachers.joao, 15),
+      klass(ID.classSul, "Jiu-Jitsu Sul", ID.sul, jiu, "Adulto", [[2, "19:00", "20:00"], [4, "19:00", "20:00"]], ctx.teachers.ana),
+      klass(ID.classMuay, "Muay Thai Noite", centro, mod("Muay Thai"), null, [[2, "20:00", "21:00"]], ctx.teachers.joao),
+      klass(ID.classJuvenil, "Judô Juvenil", centro, judo, "Juvenil", [[3, "17:00", "18:00"], [5, "17:00", "18:00"]], ctx.teachers.joao),
     ],
   };
   // Faixa atual na lista (issue 899): [aluno, modalidade, nível, grau]; Lucas fica sem graduação no Judô e quem não está aqui, sem graduação.

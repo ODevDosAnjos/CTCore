@@ -47,7 +47,7 @@ public class TrainingClassWrite {
 
     public record SlotInput(Integer weekday, String startsAt, String endsAt) {}
 
-    public record Input(UUID unitId, String variation, UUID modalityId, UUID ageRangeId, List<SlotInput> schedule, Integer capacity,
+    public record Input(UUID unitId, String variation, UUID modalityId, UUID ageRangeId, List<SlotInput> schedule,
             UUID headTeacherId, List<UUID> assistantIds, Boolean notifyClass) {}
 
     /** RN-TUR-05: cada professor traz as modalidades que ensina, para a janela só oferecer quem ensina a da turma. */
@@ -60,7 +60,7 @@ public class TrainingClassWrite {
 
     public record Options(List<UnitOption> units, List<TrainingClasses.AgeRangeRef> ageRanges) {}
 
-    private record Clean(UUID unitId, String variation, UUID modalityId, UUID ageRangeId, List<TrainingClasses.Slot> schedule, Integer capacity,
+    private record Clean(UUID unitId, String variation, UUID modalityId, UUID ageRangeId, List<TrainingClasses.Slot> schedule,
             UUID headId, Set<UUID> assistants, Boolean notifyClass) {}
 
     private final JdbcClient jdbc;
@@ -95,7 +95,6 @@ public class TrainingClassWrite {
         if (in == null || in.modalityId() == null) throw new ApiValidationException("modalityId", "obrigatório");
         if (in.headTeacherId() == null) throw new ApiValidationException("headTeacherId", "obrigatório");
         if (in.variation() != null && !TrainingClasses.VARIATIONS.containsKey(in.variation())) throw new ApiValidationException("variation", "valor inválido");
-        if (in.capacity() == null || in.capacity() < 1 || in.capacity() > 30) throw new ApiValidationException("capacity", "de 1 a 30");
         List<TrainingClasses.Slot> schedule = slots(in.schedule());
         Set<UUID> assistants = new LinkedHashSet<>();
         for (UUID a : in.assistantIds() == null ? List.<UUID>of() : in.assistantIds()) {
@@ -103,7 +102,7 @@ public class TrainingClassWrite {
                 throw new ApiValidationException("assistantIds", "auxiliar repetido ou igual ao titular");
             }
         }
-        return new Clean(in.unitId(), in.variation(), in.modalityId(), in.ageRangeId(), schedule, in.capacity(), in.headTeacherId(), assistants,
+        return new Clean(in.unitId(), in.variation(), in.modalityId(), in.ageRangeId(), schedule, in.headTeacherId(), assistants,
                 in.notifyClass());
     }
 
@@ -142,18 +141,18 @@ public class TrainingClassWrite {
             refuseTakenName(who, c.unitId(), name, null);
             UUID id = UUID.randomUUID();
             try {
-                jdbc.sql("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, variation, capacity, "
-                        + "head_teacher_id) values (:id, :org, :unit, :name, :key, :modality, :age, :variation, :capacity, :head)")
+                jdbc.sql("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, variation, "
+                        + "head_teacher_id) values (:id, :org, :unit, :name, :key, :modality, :age, :variation, :head)")
                         .param("id", id).param("org", who.organizationId()).param("unit", c.unitId()).param("name", name)
                         .param("key", Modalities.normalize(name)).param("variation", c.variation()).param("modality", c.modalityId()).param("age", c.ageRangeId())
-                        .param("capacity", c.capacity()).param("head", c.headId()).update();
+                        .param("head", c.headId()).update();
             } catch (DuplicateKeyException e) {
                 throw nameTaken();
             }
             replaceChildren(who, id, c);
             lessons.forClass(who.organizationId(), id, clock.instant(), actor(who), "CLASS_CREATED", ip); // RN-AGE-01 (D3)
             audit.record(new AuditEntry(actor(who), "class.created", "training_class", id.toString(), c.unitId(), null,
-                    snapshot(name, c.variation(), c.modalityId(), c.ageRangeId(), c.schedule(), c.capacity(), c.headId(), c.assistants()),
+                    snapshot(name, c.variation(), c.modalityId(), c.ageRangeId(), c.schedule(), c.headId(), c.assistants()),
                     null, ip));
             return classes.get(who, id);
         });
@@ -176,10 +175,10 @@ public class TrainingClassWrite {
             String name = generatedName(who, c);
             refuseTakenName(who, unit, name, id);
             try {
-                jdbc.sql("update training_class set name = :name, name_key = :key, modality_id = :modality, age_range_id = :age, variation = :variation, capacity = :capacity, "
+                jdbc.sql("update training_class set name = :name, name_key = :key, modality_id = :modality, age_range_id = :age, variation = :variation, "
                         + "head_teacher_id = :head where id = :id and organization_id = :org")
                         .param("name", name).param("key", Modalities.normalize(name)).param("variation", c.variation()).param("modality", c.modalityId())
-                        .param("age", c.ageRangeId()).param("capacity", c.capacity()).param("head", c.headId())
+                        .param("age", c.ageRangeId()).param("head", c.headId())
                         .param("id", id).param("org", who.organizationId()).update();
             } catch (DuplicateKeyException e) {
                 throw nameTaken();
@@ -195,8 +194,8 @@ public class TrainingClassWrite {
             if (notify) notices.classChanged(who.organizationId(), id, changed, newTimes, toNewHead > 0); // RN-AGE-02: depois das aulas refeitas, um e-mail só
             Set<UUID> oldAssistants = new LinkedHashSet<>(before.assistants().stream().map(TrainingClasses.Ref::id).toList());
             Map<String, Object> old = snapshot(before.name(), before.variation(), before.modality().id(), before.ageRange() == null ? null : before.ageRange().id(),
-                    before.schedule(), before.capacity(), before.head().id(), oldAssistants);
-            Map<String, Object> next = snapshot(name, c.variation(), c.modalityId(), c.ageRangeId(), c.schedule(), c.capacity(), c.headId(), c.assistants());
+                    before.schedule(), before.head().id(), oldAssistants);
+            Map<String, Object> next = snapshot(name, c.variation(), c.modalityId(), c.ageRangeId(), c.schedule(), c.headId(), c.assistants());
             if (changed || newHead) next.put("notifyClass", notify);
             if (newHead) next.put("lessonsToNewHead", toNewHead);
             audit.record(new AuditEntry(actor(who), "class.updated", "training_class", id.toString(), unit, old, next, null, ip));
@@ -326,7 +325,7 @@ public class TrainingClassWrite {
         }
     }
 
-    private static Map<String, Object> snapshot(String name, String variation, UUID modality, UUID age, List<TrainingClasses.Slot> schedule, Integer capacity,
+    private static Map<String, Object> snapshot(String name, String variation, UUID modality, UUID age, List<TrainingClasses.Slot> schedule,
             UUID head, Set<UUID> assistants) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", name);
@@ -334,7 +333,6 @@ public class TrainingClassWrite {
         m.put("modalityId", modality == null ? null : modality.toString());
         m.put("ageRangeId", age == null ? null : age.toString());
         m.put("schedule", schedule.stream().map(s -> s.weekday() + " " + s.startsAt() + "-" + s.endsAt()).toList());
-        m.put("capacity", capacity);
         m.put("headTeacherId", head.toString());
         m.put("assistantIds", new TreeSet<>(assistants).stream().map(UUID::toString).toList());
         return m;

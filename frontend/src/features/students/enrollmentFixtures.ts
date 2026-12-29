@@ -36,7 +36,7 @@ export function choiceRoutes(calls: string[] = []) {
   return [
     http.get("/api/v1/classes", ({ request }) => {
       calls.push(request.url);
-      return HttpResponse.json({ items: [{ id: "k1", name: "Turma Manhã" }, { id: "k2", name: "Turma Noite" }, { id: "k3", name: "Turma Tarde", schedule: [{ weekday: 3, startsAt: "15:00", endsAt: "16:00" }], activeStudents: 18, capacity: 25 }], page: 1, size: 100, total: 3 });
+      return HttpResponse.json({ items: [{ id: "k1", name: "Turma Manhã" }, { id: "k2", name: "Turma Noite" }, { id: "k3", name: "Turma Tarde", schedule: [{ weekday: 3, startsAt: "15:00", endsAt: "16:00" }], activeStudents: 18 }], page: 1, size: 100, total: 3 });
     }),
     http.get("/api/v1/plans", ({ request }) => {
       calls.push(request.url);

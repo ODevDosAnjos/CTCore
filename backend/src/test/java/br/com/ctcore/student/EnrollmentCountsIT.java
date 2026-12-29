@@ -80,9 +80,6 @@ class EnrollmentCountsIT extends OrganizationBase {
         assertThat(panelY.get("deactivation").get("blockingStudents").asInt()).isEqualTo(1);
         assertThat(get("/api/v1/classes/" + x, coordinator).get("activeStudents").asInt()).isEqualTo(1);
         assertThat(get("/api/v1/classes?q=turma", coordinator).get("items").findValues("activeStudents").stream().map(JsonNode::asInt)).containsExactlyInAnyOrder(1, 2, 0);
-        // Capacidade excedida só avisa (RN-TUR-02).
-        adminJdbc().update("update training_class set capacity = 1 where id = ?", y);
-        assertThat(get("/api/v1/classes/" + y, coordinator).get("overCapacity").asBoolean()).isTrue();
 
         assertThat(call(MockMvcRequestBuilders.post("/api/v1/classes/" + x + "/deactivate"), coordinator).getResponse().getStatus()).isEqualTo(409);
         assertThat(call(MockMvcRequestBuilders.post("/api/v1/classes/" + z + "/deactivate"), coordinator).getResponse().getStatus()).isEqualTo(200);

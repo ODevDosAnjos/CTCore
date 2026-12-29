@@ -59,7 +59,6 @@ abstract class FutureLessonsBase extends NoClassDayBase {
         for (int d : weekdays) slots.add(Map.of("weekday", d, "startsAt", from, "endsAt", to));
         Map<String, Object> b = new LinkedHashMap<>();
         b.put("unitId", s.t().unitId());
-        b.put("capacity", 20);
         b.put("modalityId", s.judo());
         b.put("schedule", slots);
         b.put("headTeacherId", head);

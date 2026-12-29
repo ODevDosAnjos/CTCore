@@ -281,21 +281,11 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     server.events.removeAllListeners();
   });
 
-  it("RF-MAT-02 (item 659): turma cheia mostra só o aviso de capacidade e não bloqueia avançar", async () => {
+  it("issue 1282: a turma não tem limite de alunos: nenhum aviso de lotação e Continuar segue", async () => {
     const user = userEvent.setup();
     await setup("COORDINATOR", `/alunos/nova-matricula?aluno=${ADULT_ID}`);
-    server.use(
-      http.get("/api/v1/students/:id/enrollment/class-warnings", ({ request }) =>
-        HttpResponse.json(
-          new URL(request.url).searchParams.get("classId") === "00000000-0000-0000-0000-000000000601"
-            ? { studentAge: 10, ageRange: { id: "r", name: "Adulto", minAge: 18, maxAge: null }, ageOutOfRange: true, capacity: 2, activeStudents: 2, overCapacity: true }
-            : { studentAge: 10, ageRange: null, ageOutOfRange: false, capacity: null, activeStudents: 0, overCapacity: false },
-        ),
-      ),
-    );
     await fillModality(user);
-    expect(await screen.findByText(/a turma fica com/i)).toBeInTheDocument();
-    expect(screen.queryByText(/fora da faixa etária/i)).toBeNull();
+    expect(screen.queryByText(/a turma fica com|capacidade/i)).toBeNull();
     expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeEnabled();
   });
 

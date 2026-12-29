@@ -3396,7 +3396,7 @@ paths:
         Ordenada pela criação, mais recente primeiro (RNF-51); `sort=name` ordena pelo nome; o id desempata. O Coordenador vê todas as unidades; o Administrador, as dele (`unitId` fora do alcance
         some do resultado, sem erro). Professor, Aluno e Responsável recebem 403. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e
         maiúsculas; `teacherId` casa titular e auxiliar; `weekday` vai de 1 (segunda) a 7 (domingo); os filtros combinam (E).
-        `activeStudents` conta alunos distintos com modalidade ativa na turma, principal ou outro horário; `overCapacity` só avisa (RN-TUR-02). A resposta não traz link do grupo nem contato. `counts.active` e `counts.inactive` trazem as turmas ativas e desativadas do alcance e da unidade escolhida, sem os demais filtros.
+        `activeStudents` conta alunos distintos com modalidade ativa na turma, principal ou outro horário; a turma não tem limite de alunos. A resposta não traz link do grupo nem contato. `counts.active` e `counts.inactive` trazem as turmas ativas e desativadas do alcance e da unidade escolhida, sem os demais filtros.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
@@ -3423,7 +3423,7 @@ paths:
         Nasce `ACTIVE` na `unitId` informada. O `name` é gerado pelo servidor (RN-TUR-01), "Modalidade · Faixa etária · Variação · dias e hora de início"
         (ex.: "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h"), sem a faixa e a variação quando não houver; `name` enviado é ignorado. O nome gerado é único
         entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `variation` opcional, da lista fixa (outro valor: 400 em `variation`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um dia (um item por dia de 1 a 7, `HH:mm`,
-        término depois do início; cada dia pode ter o próprio horário); `capacity` obrigatória, de 1 a 30, e nunca bloqueia matrícula (RN-TUR-02); `headTeacherId` obrigatório; titular e auxiliares são
+        término depois do início; cada dia pode ter o próprio horário); sem limite de alunos; `headTeacherId` obrigatório; titular e auxiliares são
         professores ativos da unidade que ensinam a modalidade da turma (RN-TUR-05; outro: 400 em `headTeacherId` ou `assistantIds`). O Administrador só cria em unidade dele (outra: 403).
         Grava `class.created`. Sem presença nem frequência (RN-TUR-06).
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -3460,8 +3460,7 @@ paths:
       description: |
         Substitui os campos de `ClassInput`, menos `unitId` (ignorado: a unidade não muda); horários e auxiliares são o conjunto completo.
         Cada item de `schedule` tem o horário do próprio dia.
-        Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Capacidade abaixo dos alunos ativos salva
-        (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário de um dia (ou o dia entrou ou saiu), são refeitas só as daquele dia, menos as canceladas à mão,
+        Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário de um dia (ou o dia entrou ou saiu), são refeitas só as daquele dia, menos as canceladas à mão,
         as alteradas e as com substituto (RN-AGE-02); as dos outros dias mantêm o `id`; mudou o titular, passam a ele, menos as com substituto.
         Com `notifyClass` (padrão verdadeiro) e aula futura afetada, a turma recebe um e-mail com o que mudou (o horário novo inteiro, agrupado por início e término), um só quando horário e titular mudam juntos.
         Trocar `modalityId` de turma com aluno (matrícula não encerrada, na turma principal ou em outro horário) dá 409 em `modalityId` (RN-TUR-01). Grava `class.updated`, sem o link do grupo.
@@ -4975,11 +4974,10 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /students/{id}/enrollment/class-warnings:
     get:
-      summary: Avisos da turma na matrícula (RF-MAT-02, RN-MOD-07, RN-TUR-02). Coordenador e Administrador.
+      summary: Avisos da turma na matrícula (RF-MAT-02, RN-MOD-07). Coordenador e Administrador.
       description: |
         Só lê (nada é gravado nem auditado). `ageOutOfRange` é verdadeiro quando a turma tem faixa etária e a idade do aluno hoje, no fuso da unidade
-        da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). `overCapacity` é verdadeiro quando a turma tem capacidade e os alunos ativos
-        mais esta matrícula passam dela; aluno já ativo na turma não conta de novo. A capacidade só avisa; a faixa etária fora impede a matrícula e a troca de
+        da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). A turma não tem limite de alunos. A faixa etária fora impede a matrícula e a troca de
         turma (RN-MAT-23: a conclusão, a prévia, a adição, a troca e a transferência respondem 422). Exige `STUDENT_MANAGE` na
         unidade da turma (403), conferido antes do aluno, que pode ser de qualquer unidade da organização (RN-ALU-06); aluno ou turma de outra organização, 404; `classId` ausente ou inválido, 400.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -8975,7 +8973,7 @@ components:
         access: { type: string, enum: [NONE, PENDING, ACTIVE, ENDED], description: Estado do vínculo TEACHER da conta; NONE sem conta ou sem vínculo. }
     ClassRow:
       type: object
-      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, capacity, overCapacity, status, withoutActiveHead]
+      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, status, withoutActiveHead]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -9004,8 +9002,6 @@ components:
         head: { $ref: '#/components/schemas/ClassRef' }
         assistants: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
         activeStudents: { type: integer, minimum: 0 }
-        capacity: { type: integer, minimum: 1, maximum: 30, description: Turmas existentes sem capacidade ou acima de 30 passaram a 30 (#656). }
-        overCapacity: { type: boolean, description: Verdadeiro quando `activeStudents` passa de `capacity`; só avisa. }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
         withoutActiveHead: { type: boolean, description: Turma ativa cujo titular está inativo (RN-PRO-05); `head` continua com o nome dele. }
     Agenda:
@@ -9238,7 +9234,7 @@ components:
       enum: [GI, NO_GI, BEGINNER, INTERMEDIATE, ADVANCED, COMPETITION, WOMEN]
     ClassInput:
       type: object
-      required: [modalityId, schedule, capacity, headTeacherId]
+      required: [modalityId, schedule, headTeacherId]
       description: Sem `name`, gerado pelo servidor (RN-TUR-01); se vier, é ignorado.
       properties:
         unitId: { type: string, format: uuid, description: Obrigatório na criação; ignorado na edição. }
@@ -9255,7 +9251,6 @@ components:
               weekday: { type: integer, minimum: 1, maximum: 7 }
               startsAt: { type: string, example: '19:00' }
               endsAt: { type: string, example: '20:00' }
-        capacity: { type: integer, minimum: 1, maximum: 30 }
         headTeacherId: { type: string, format: uuid }
         assistantIds: { type: array, items: { type: string, format: uuid } }
         notifyClass: { type: boolean, description: Só na edição; padrão verdadeiro quando os horários ou o titular mudam; ignorado quando nenhum dos dois muda. }
@@ -11224,7 +11219,7 @@ components:
         secondChargeCents: { type: integer, format: int64, minimum: 0, description: 'Soma das mensalidades da unidade no dia 1º do mês de `secondDueOn`, com o benefício ainda válido nesse dia; 0 quando esse mês não gera mensalidade (RN-COB-04) e não há segunda cobrança a anunciar.' }
     ClassWarnings:
       type: object
-      required: [studentAge, ageRange, ageOutOfRange, capacity, activeStudents, overCapacity]
+      required: [studentAge, ageRange, ageOutOfRange]
       properties:
         studentAge: { type: integer, minimum: 0 }
         ageRange:
@@ -11238,9 +11233,6 @@ components:
             minAge: { type: integer }
             maxAge: { type: integer, nullable: true }
         ageOutOfRange: { type: boolean }
-        capacity: { type: integer, nullable: true }
-        activeStudents: { type: integer, minimum: 0 }
-        overCapacity: { type: boolean }
     OpenDebt:
       type: object
       description: RN-MAT-19, cobranças em aberto do aluno nas unidades do pedido (a decisão por cobrança é da #73).

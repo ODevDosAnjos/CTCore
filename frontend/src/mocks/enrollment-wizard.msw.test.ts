@@ -106,7 +106,9 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await send("GET", `/students/${id}/enrollment`)).status).toBe(404);
     const body = { modalities: [bjj()], units: [{ unitId: CENTRO }] };
-    expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${BJJ_CLASS}`)).status).toBe(200);
+    const warnings = await send("GET", `/students/${id}/enrollment/class-warnings?classId=${BJJ_CLASS}`);
+    expect(warnings.status).toBe(200);
+    expect(Object.keys(await warnings.json()).sort()).toEqual(["ageOutOfRange", "ageRange", "studentAge"]); // issue 1282: só a faixa etária
     expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${NORTE_CLASS}`)).status).toBe(403);
     expect((await send("POST", `/students/${id}/enrollment/preview`, body)).status).toBe(200);
     for (const path of ["enrollment/preview", "enrollment/conclude", "modalities"]) {
