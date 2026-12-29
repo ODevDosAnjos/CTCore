@@ -3,8 +3,9 @@
 // D4 (#419): passos antes do print, para chegar a janelas e estados. `preencher`: [rótulo exato, valor]; `clicar`: início do nome do botão.
 // seExistir: o botão só aparece em parte das larguras (ex.: "Filtros" abaixo de 640 px)
 // escolher: [rótulo exato do select, trecho do texto da opção] (select não aceita `fill`); papel "radio" marca o seletor segmentado (#469)
+// rolarAte (#1281): rótulo exato do campo; rola até ele ficar na borda direita (coluna fora da vista numa grade larga, sem cair sob a coluna fixa)
 // responder (issue 100): troca a resposta de uma rota do MSW no meio dos passos (ex.: o cartão recusado, depois do Pix do Financeiro do canvas)
-export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { responder: { method: "get" | "post" | "put"; path: string; status: number; body: object } } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" | "link" };
+export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { responder: { method: "get" | "post" | "put"; path: string; status: number; body: object } } | { rolarAte: string } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" | "link" };
 export type Caso = {
   nome: string;
   rota: string;
@@ -190,6 +191,8 @@ export const casos: Caso[] = [
   { nome: "alunos-cadastro-rapido-sem-unidade", rota: "/alunos/cadastro-rapido", perfil: ana },
   { nome: "alunos-cadastro-rapido", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [...escolherCentro] },
   { nome: "alunos-cadastro-rapido-erro", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [...escolherCentro, { preencher: ["Nome da linha 1", "A"] }, { preencher: ["Nascimento da linha 1", "10/10/2030"] }, { preencher: ["Telefone da linha 1", "123"] }, { clicar: "Adicionar linha" }] },
+  // #1281: criança em turma de adultos; o aviso e a confirmação ficam na célula da turma.
+  { nome: "alunos-cadastro-rapido-fora-da-faixa", rota: "/alunos/cadastro-rapido", perfil: ana, oferta: true, passos: [...escolherCentro, { preencher: ["Nome da linha 1", "Criança Fictícia"] }, { preencher: ["Nascimento da linha 1", "12/04/2016"] }, { preencher: ["Responsável da linha 1", "Responsável Fictício"] }, { preencher: ["Telefone do Responsável da linha 1", "21990000000"] }, { escolher: ["Modalidade da linha 1", "Jiu-Jitsu"] }, { escolher: ["Plano da linha 1", "Jiu-Jitsu Livre"] }, { escolher: ["Turma da linha 1", "Jiu-Jitsu Adulto"] }, { rolarAte: "Turma da linha 1" }], aguardar: "td label:has-text('Confirmo a entrada')" },
   { nome: "professores", rota: "/professores", perfil: ana },
   { nome: "agenda", rota: "/agenda", perfil: ana },
   { nome: "agenda-painel", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, matricula: true },
@@ -230,7 +233,8 @@ export const casos: Caso[] = [
   { nome: "pedido-recusar", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
   // #661: Aprovar abre o fluxo já preenchido numa janela sobre a lista (turma, plano e o assistente da nova modalidade).
   // o filtro vai no endereço: clicando no chip, o menu abria a linha da lista ainda sem filtro
-  { nome: "pedido-aprovar-turma", rota: "/operacao/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] button:has-text('Sim, trocar de turma')" },
+  // #1281: o pedido leva um adulto à turma infantil; a janela avisa e pede a confirmação (RN-MAT-23).
+  { nome: "pedido-aprovar-turma", rota: "/operacao/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] label:has-text('Confirmo a entrada')" },
   { nome: "pedido-aprovar-plano", rota: "/operacao/pedidos?kind=PLAN_CHANGE", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] button:has-text('Sim, trocar de plano')" },
   { nome: "pedido-aprovar-modalidade", rota: "/operacao/pedidos?kind=NEW_MODALITY", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] :text('Não há turma ativa')" },
   { nome: "pedidos-aviso", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
@@ -407,6 +411,8 @@ export const casos: Caso[] = [
   { nome: "cobranca-renegociar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Renegociar")] },
   { nome: "aluno-encerrar-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Encerrar", papel: "menuitem" }] },
   { nome: "aluno-trocar-turma", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Trocar Turma", papel: "menuitem" }] },
+  // #1281: turma fora da faixa etária só avisa e pede a confirmação (Carla tem 33 anos no relógio do teste).
+  { nome: "aluno-trocar-turma-fora-da-faixa", rota: "/alunos/00000000-0000-0000-0000-000000000722", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Judô" }, { clicar: "Trocar Turma", papel: "menuitem" }, { escolher: ["Nova turma principal", "Judô Juvenil"] }], aguardar: "[role=dialog] label:has-text('Confirmo a entrada')" },
   { nome: "aluno-trocar-plano", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Trocar Plano", papel: "menuitem" }] },
   { nome: "aluno-transferir-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Transferir", papel: "menuitem" }] },
   { nome: "aluno-desligar-responsavel", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }, { clicar: "Desligar" }] },
@@ -418,6 +424,8 @@ export const casos: Caso[] = [
   // Item 659: sem a etapa Vencimento (RN-MAT-22), Continuar em Modalidades leva direto ao Resumo.
   { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
   { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
+  // #1281: o Heitor (10 anos no relógio do teste) na turma de adultos do Centro.
+  { nome: "matricula-fora-da-faixa", rota: "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000727", perfil: ana, oferta: true, passos: [{ escolher: ["Unidade", "Centro"] }, { escolher: ["Modalidade", "Jiu-Jitsu"] }, { escolher: ["Turma principal", "Jiu-Jitsu Adulto"] }, { escolher: ["Plano", "Jiu-Jitsu Livre"] }], aguardar: "label:has-text('Confirmo a entrada')" },
   { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },
   { nome: "portal-editar-contato", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Editar(?: contato)?$" }] },
   { nome: "portal-familia", rota: "/portal/financeiro", perfil: familia },

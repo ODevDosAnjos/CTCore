@@ -837,6 +837,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   let anterior: ReturnType<Page["getByRole"]> | undefined; // último botão clicado (o "⋯" que abre o menu)
   for (const p of passos) {
     if ("preencher" in p) await page.getByLabel(rotulo(p.preencher[0])).fill(p.preencher[1]);
+    else if ("rolarAte" in p) await page.getByLabel(rotulo(p.rolarAte)).evaluate((campo) => campo.scrollIntoView({ block: "nearest", inline: "end" }));
     else if ("responder" in p) await page.evaluate((o) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(o), p.responder);
     else if ("escolher" in p) {
       const campo = page.getByLabel(rotulo(p.escolher[0]));
