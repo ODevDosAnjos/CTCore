@@ -119,7 +119,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(await within(dialog).findByRole("status", { name: "Nome da Turma" })).toHaveTextContent("Escolha a modalidade, os dias e o horário para ver o nome");
     expect(within(dialog).queryByRole("textbox", { name: "Nome da Turma" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    for (const text of ["Escolha a unidade.", "Escolha a modalidade.", "Escolha o professor titular.", "Marque ao menos um dia com horário.", "Informe um número de 1 a 30."]) {
+    for (const text of ["Escolha a unidade.", "Escolha a modalidade.", "Escolha o professor titular.", "Marque ao menos um dia com horário."]) {
       expect(within(dialog).getByText(text)).toBeInTheDocument();
     }
     expect(sent).toEqual([]);

@@ -8,6 +8,7 @@ describe("textos das janelas de ação do aluno", () => {
     const schedule = [2, 4].map((weekday) => ({ weekday, startsAt: "07:00", endsAt: "08:00" }));
     expect(classLabel(t, { id: "k", name: "Jiu-Jitsu Adulto · Manhã", schedule, activeStudents: 18 })).toBe("Jiu-Jitsu Adulto · Manhã · 18 alunos");
     expect(classLabel(t, { id: "k", name: "No-Gi Adulto", schedule: [{ weekday: 6, startsAt: "10:00", endsAt: "11:00" }], activeStudents: 14 })).toBe("No-Gi Adulto · 14 alunos");
+    expect(classLabel(t, { id: "k", name: "Turma Nova", activeStudents: 0 })).toBe("Turma Nova · 0 alunos"); // issue 1282: sem "0 aluno"
     expect(classLabel(t, { id: "k", name: "Turma Manhã" })).toBe("Turma Manhã");
   });
 

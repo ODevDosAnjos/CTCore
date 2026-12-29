@@ -1444,6 +1444,7 @@
         "reasonOptional": "Motivo (Opcional)",
         "reasonLabel": "Motivo",
         "summaryLabel": "Resumo",
+        "enrolled_zero": "0 alunos",
         "enrolled_one": "{{count}} aluno",
         "enrolled_other": "{{count}} alunos",
         "months": {
@@ -2749,6 +2750,7 @@
     "slotText": "{{days}} · {{from}}–{{to}}",
     "none": "—",
     "assistants": "aux. {{names}}",
+    "cardStudents_zero": "0 alunos",
     "cardStudents_one": "{{count}} aluno",
     "cardStudents_other": "{{count}} alunos",
     "cardLine": "{{days}} · {{teacher}}",

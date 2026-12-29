@@ -179,7 +179,7 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
 
   it("RN-TUR-01 (issue 1282): cada dia tem o próprio horário na criação e na edição; término antes do início dá 400 em schedule", async () => {
     await login("ana@exemplo.com");
-    const modalityId = (await (await fetch("/api/v1/classes/options")).json()).units[0].modalities[0].id;
+    const modalityId = (await (await fetch("/api/v1/classes/options")).json()).units[0].modalities.find((m: { name: string }) => m.name === "Judô").id;
     const schedule = [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }, { weekday: 5, startsAt: "20:00", endsAt: "22:00" }];
     const created = await send("POST", "/classes", ok({ modalityId, schedule }));
     expect(created.status).toBe(201);
