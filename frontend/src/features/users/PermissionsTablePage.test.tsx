@@ -59,7 +59,7 @@ describe("PermissionsTablePage", () => {
     await ready();
     expect(cells(/^Auxiliares/).map((c) => c.textContent)).toEqual(["Tudo", "Não Acessa", "Não Acessa"]);
     expect(cells(/^Nome, marca e redes da academia/).map((c) => c.textContent)).toEqual(["Tudo", "Só Consulta", "Não Acessa"]);
-    expect(cells(/^Funções$/).map((c) => c.textContent)).toEqual(["Tudo", "Só Consulta", "Não Acessa"]);
+    expect(cells(/^Funções/).map((c) => c.textContent)).toEqual(["Tudo", "Só Consulta", "Não Acessa"]);
     expect(cells(/^Agenda: ver/i).map((c) => c.textContent)).toEqual(["Tudo", "Na Sua Academia", "Nas Turmas Dele"]);
     expect(cells(/^Assinatura e faturas/)[1].textContent).toBe("Não Acessasó a faixa de aviso");
     expect(cells(/^Relatórios/)[2].textContent).toBe("Nas Turmas Delesó o próprio resumo");
