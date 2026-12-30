@@ -1880,7 +1880,7 @@ const openRow = (m: { status: string }) => m.status !== "ENDED";
 const blockedStudent = (studentId: string) => !!mockEnrollments[studentId]?.modalities.some((m) => m.status.startsWith("BLOCKED"));
 // RN-INA-01: o mock usa os dias até o bloqueio da própria cobrança em atraso.
 const blocksOn = (m: { id: string; status: string }) =>
-  m.status !== "ACTIVE" ? null : (mockCharges.filter((c) => c.modalityRowId === m.id && c.status === "OPEN" && c.daysToBlock !== undefined).map((c) => dayShift(c.daysToBlock!)).sort()[0] ?? null);
+  m.status !== "ACTIVE" || !mockFunctions()["overdue-block"] ? null : (mockCharges.filter((c) => c.modalityRowId === m.id && c.status === "OPEN" && c.daysToBlock !== undefined).map((c) => dayShift(c.daysToBlock!)).sort()[0] ?? null);
 // RN-INA-07: a bloqueada pela gestão só volta à mão 2 dias depois.
 const reactivableOn = (m: MockEnrollmentModality) => (m.status === "BLOCKED_MANAGEMENT" && m.blockedAt ? isoDay(new Date(Date.parse(m.blockedAt) + 2 * 86_400_000)) : null);
 const enrollmentView = (studentId: string) => {
