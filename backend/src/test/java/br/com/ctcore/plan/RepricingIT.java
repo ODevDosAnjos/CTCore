@@ -73,9 +73,11 @@ class RepricingIT extends OrganizationBase {
     private UUID charge(Setup s, UUID row, LocalDate due, LocalDate ref, long amount, String status, UUID benefit, long benefitCents) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, benefit_id, reference_month, due_on, "
-                + "plan_cents, benefit_cents, amount_cents, status, benefit_type, benefit_value) values (?, ?, ?, ?, 'MONTHLY', ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                + "(select type from benefit where id = ?), (select value from benefit where id = ?))",
-                id, s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), benefit, ref, due, amount + benefitCents, benefitCents, amount, status, benefit, benefit);
+                + "plan_cents, benefit_cents, amount_cents, status, benefit_type, benefit_value, period_start, period_end, full_months) "
+                + "values (?, ?, ?, ?, 'MONTHLY', ?, ?, ?, ?, ?, ?, ?, ?, ?, (select type from benefit where id = ?), (select value from benefit where id = ?), "
+                + "cast(? as date), cast(? as date) + 1, 1)",
+                id, s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), benefit, ref, due, amount + benefitCents, benefitCents, amount, status, benefit, benefit,
+                due, due);
         return id;
     }
 
@@ -110,9 +112,9 @@ class RepricingIT extends OrganizationBase {
         return new br.com.ctcore.identity.AccountPrincipal(account, UUID.randomUUID(), UUID.randomUUID(), s.t().orgId(), Role.COORDINATOR, java.util.Set.of(s.t().unitId()));
     }
 
-    /** A mensalidade do mês corrente, criada pela geração mensal; a unidade passa a vencer no dia 28, porque o dia 10 da fixture já passou em 20/10. */
+    /** A mensalidade que vence em 28/10, criada pela geração (nasce 10 dias antes, e o relógio está em 20/10); chamada de novo, volta à mesma data. */
     private UUID generated(Setup s, UUID row) {
-        adminJdbc().update("update unit_settings set due_day = 28 where unit_id = ?", s.t().unitId());
+        BillingFixtures.nextDue(adminJdbc(), row, "2026-10-28");
         transactions.provision(s.t().orgId(), () -> generation.runUnit(s.t().orgId(), s.t().unitId()));
         return adminJdbc().queryForObject("select id from charge where enrollment_modality_id = ? and type = 'MONTHLY'", UUID.class, row);
     }
@@ -313,7 +315,7 @@ class RepricingIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#1174 CA7: a mensalidade cancelada por zerar não volta quando o mesmo mês é gerado de novo nem quando o plano sobe")
+    @DisplayName("#1174 CA7: a mensalidade cancelada por zerar não volta quando o mesmo vencimento é gerado de novo nem quando o plano sobe")
     void zeroedStaysCanceled() throws Exception {
         var s = setup();
         UUID row = s.rows()[0];
@@ -323,7 +325,6 @@ class RepricingIT extends OrganizationBase {
 
         for (long value : new long[] {4000, 25000}) {
             repriced(s, value, "ADJUST");
-            adminJdbc().update("update enrollment_modality set next_charge_ref = null where id = ?", row); // o mês corrente volta a ser o próximo a gerar
             assertThat(generated(s, row)).as("única mensalidade com o plano em " + value).isEqualTo(zeroed);
             assertThat(status(zeroed)).isEqualTo("CANCELED");
             assertThat(composition(zeroed)).isEqualTo("20000 - 5000 = 15000");

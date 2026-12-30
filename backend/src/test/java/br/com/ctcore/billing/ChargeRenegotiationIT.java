@@ -64,8 +64,8 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         UUID s = student(t);
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 10, 10000);
         UUID original = UUID.randomUUID();
-        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status) "
-                + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2028-10-01', date '2028-10-10', 10000, 10000, 'OPEN')", original, t.orgId(), t.unitId(), s, row);
+        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status, period_start, period_end, full_months) "
+                + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2028-10-01', date '2028-10-10', 10000, 10000, 'OPEN', date '2028-10-10', date '2028-11-10', 1)", original, t.orgId(), t.unitId(), s, row);
         adminJdbc().update("update charge set benefit_id = ?, benefit_type = 'PERCENT', benefit_value = 10 where id = ?",
                 BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), s, row, "PERCENT", 10, null, "ACTIVE"), original);
 
