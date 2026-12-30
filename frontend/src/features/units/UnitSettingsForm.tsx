@@ -30,7 +30,7 @@ export interface UnitSections {
 
 // Aba de cada erro do servidor; o que não é de Recebimento nem de Regras (endereço, contatos...) é da aba Dados.
 const sectionOfServerField = (field: string): UnitSection => {
-  if (/^settings\.(dueDay|enrollmentFee|pixKey|onlineMethods|pixKeyFallbackEnabled)/.test(field)) return "recebimento";
+  if (/^settings\.(enrollmentFee|pixKey|onlineMethods|pixKeyFallbackEnabled)/.test(field)) return "recebimento";
   return /^settings\.(reminders|portalRequests|teacherPermissions)/.test(field) ? "regras" : "dados";
 };
 
@@ -83,7 +83,6 @@ export function UnitSettingsForm({
         : undefined,
     phone: d.phone !== "" && !isValidPhone(d.phone) ? t("fields.phoneInvalid") : undefined,
     email: d.email.trim() !== "" && !EMAIL.test(d.email.trim()) ? t("unitSettings.emailInvalid") : undefined,
-    dueDay: d.dueDay === null || d.dueDay < 5 || d.dueDay > 28 ? t("unitSettings.dueDayInvalid") : undefined,
     about: d.about.trim().length > ABOUT_MAX ? t("unitSettings.aboutTooLong") : undefined,
     // RN-PAG-04a: ao menos um meio online fica ligado, como no servidor.
     onlineMethods: ONLINE_KEYS.some((k) => d.onlineMethods[k]) ? undefined : t("unitSettings.onlineNone"),
@@ -92,8 +91,8 @@ export function UnitSettingsForm({
   for (const { index, problem } of openingHoursProblems(d.hours)) problems[`openingHours[${index}]`] ??= t(`unitSettings.hours.problems.${problem}`);
   const dirty = JSON.stringify(d) !== JSON.stringify(base);
   const blocked = Object.values(problems).some(Boolean);
-  // Abas com erro: o que foi digitado (vencimento e meios online são de Recebimento, lembretes são de Regras, o resto é de Dados) e o que o servidor recusou.
-  const sectionOfProblem = (key: string): UnitSection => (key.startsWith("reminders.") ? "regras" : key === "dueDay" || key === "onlineMethods" ? "recebimento" : "dados");
+  // Abas com erro: o que foi digitado (meios online são de Recebimento, lembretes são de Regras, o resto é de Dados) e o que o servidor recusou.
+  const sectionOfProblem = (key: string): UnitSection => (key.startsWith("reminders.") ? "regras" : key === "onlineMethods" ? "recebimento" : "dados");
   const localErrors = new Set(Object.entries(problems).flatMap(([k, v]): UnitSection[] => (v ? [sectionOfProblem(k)] : [])));
   const withError = new Set<string>([...localErrors, ...Object.keys(errors).map(sectionOfServerField)]);
 
@@ -151,7 +150,6 @@ export function UnitSettingsForm({
       [t("unitSettings.longitude"), d.longitude, c.longitude, text],
       [t("unitSettings.phone"), d.phone, c.phone, text],
       [t("unitSettings.email"), d.email.trim(), c.email, text],
-      [t("unitSettings.dueDayLabel"), d.dueDay, c.dueDay, text],
       [t("unitSettings.enrollmentFee"), d.enrollmentFeeEnabled, c.enrollmentFeeEnabled, text],
       [t("unitSettings.enrollmentFeeValue"), d.enrollmentFeeCents, c.enrollmentFeeCents, money],
       [t("unitSettings.pixKey"), d.pixKey, c.pixKey, text],

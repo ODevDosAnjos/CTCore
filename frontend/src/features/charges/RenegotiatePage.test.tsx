@@ -28,7 +28,7 @@ const row: ChargeRow = {
 function setup({ entry = "/cobrancas/c1/renegociar" as string | { pathname: string; state: unknown }, renegotiate = true, status = 201, body = [] as object, get = 200 } = {}) {
   const sent: unknown[] = [];
   const detail: ChargeDetail = {
-    charge: row, composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 16000 }, createdOn: "2026-07-20", toleranceDays: 5, payer: { id: "s1", name: "Gabriel Rocha", kind: "STUDENT", email: null },
+    charge: row, composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 16000, periodStart: null, periodEnd: null, proratedDays: 0, proratedCents: 0 }, createdOn: "2026-07-20", toleranceDays: 5, payer: { id: "s1", name: "Gabriel Rocha", kind: "STUDENT", email: null },
     origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedAt: null, renegotiatedBy: null, payments: [], refunds: [], reminders: [],
     actions: { cancel: true, renegotiate, registerPayment: true, refund: false },
   };

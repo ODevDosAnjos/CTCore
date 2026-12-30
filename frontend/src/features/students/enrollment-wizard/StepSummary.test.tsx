@@ -36,7 +36,7 @@ const detail = {
 
 function stub({ fee = 8000, preview }: { fee?: number; preview?: (body: ConclusionRequest) => Response } = {}) {
   server.use(
-    http.get(`/api/v1/units/${UNIT}`, () => HttpResponse.json({ id: UNIT, name: "Tijuca", settings: { dueDay: 10, enrollmentFeeEnabled: fee > 0, enrollmentFeeCents: fee } })),
+    http.get(`/api/v1/units/${UNIT}`, () => HttpResponse.json({ id: UNIT, name: "Tijuca", settings: { enrollmentFeeEnabled: fee > 0, enrollmentFeeCents: fee } })),
     http.get(`/api/v1/units/${UNIT}/modalities`, () => HttpResponse.json({ canManage: true, items: [{ id: MODALITY, name: "Jiu-Jitsu", offered: true }] })),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: CLASS, name: "Jiu-Jitsu Kids", schedule: [{ weekday: 2, startsAt: "17:00", endsAt: "18:00" }, { weekday: 4, startsAt: "17:00", endsAt: "18:00" }] }] })),
     http.post("/api/v1/students/:id/enrollment/preview", async ({ request }) => {
@@ -44,7 +44,7 @@ function stub({ fee = 8000, preview }: { fee?: number; preview?: (body: Conclusi
       if (preview) return preview(body);
       const exempt = Boolean(body.units[0]?.feeExempt);
       return HttpResponse.json({
-        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500 }],
+        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500, firstCents: 13500, proratedDays: 0, nextDueOn: "2026-11-10" }],
         units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : fee, feeExempt: exempt, feeExemptReason: exempt ? "OTHER" : null, feeExemptReasonText: exempt ? "bolsa" : null, firstChargeCents: exempt ? 13500 : 13500 + fee, secondDueOn: "2026-11-10", secondChargeCents: 13500 }],
         openDebt: { count: 1, totalCents: 25000 },
       });
@@ -113,7 +113,8 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     expect(modality.getByText("10% · motivo: irmão")).toBeInTheDocument();
     expect(await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)")).toBeInTheDocument();
     expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 215,00");
-    expect(screen.getByText("Vence em 10/11/2026: o dia de vencimento da academia, com pelo menos 15 dias depois da matrícula.")).toBeInTheDocument();
+    expect(screen.getByText("Vence todo dia 10.")).toBeInTheDocument();
+    expect(clean(screen.getByText(/^Vence em 10\/11\/2026/).textContent)).toBe("Vence em 10/11/2026, no valor de R$ 135,00.");
     expect(screen.queryByRole("columnheader", { name: "Por meio, com a taxa" })).toBeNull();
     expect(screen.queryByText(/^Pix /)).toBeNull();
     expect(screen.queryByText("Dia de Vencimento")).toBeNull();
@@ -121,10 +122,29 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     expect(screen.getByText("Débito anterior: 1 cobrança em aberto, R$ 250,00")).toBeInTheDocument();
   });
 
+  it("#1269: modalidade a mais cobra só os dias até o vencimento do aluno; sem nada a cobrar, diz a próxima data", async () => {
+    const answer = (firstCents: number, proratedDays: number) => () =>
+      HttpResponse.json({
+        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 16000, discountCents: 0, monthlyCents: 16000, firstCents, proratedDays, nextDueOn: "2026-10-12" }],
+        units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 12, firstDueOn: "2026-10-05", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: firstCents, secondDueOn: "2026-10-12", secondChargeCents: 16000 }],
+        openDebt: { count: 0, totalCents: 0 },
+      });
+    stub({ preview: answer(3733, 7) });
+    const first = render(<Host />);
+    expect(await screen.findByText("Jiu-Jitsu · 7 dias, até 12/10")).toBeInTheDocument();
+    expect(screen.getByText("Vence todo dia 12.")).toBeInTheDocument();
+    expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 37,33");
+    first.unmount();
+    stub({ preview: answer(0, 0) });
+    render(<Host />);
+    expect(await screen.findByText("Nada a pagar agora. A próxima mensalidade vence em 12/10/2026.")).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /Total/ })).toBeNull();
+  });
+
   it("#1179 CA15: sem mensalidade no mês da segunda (bolsa de 100%), o cartão Segunda Cobrança não aparece; com ela, aparece", async () => {
     const answer = (secondChargeCents: number) => () =>
       HttpResponse.json({
-        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 15000, monthlyCents: 0 }],
+        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 15000, monthlyCents: 0, firstCents: 0, proratedDays: 0, nextDueOn: "2026-11-10" }],
         units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: 0, secondDueOn: "2026-11-10", secondChargeCents }],
         openDebt: { count: 0, totalCents: 0 },
       });
@@ -160,7 +180,7 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
         asked.push(body);
         const exempt = Boolean(body.units[0]?.feeExempt);
         return HttpResponse.json({
-          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500 }],
+          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500, firstCents: 13500, proratedDays: 0, nextDueOn: "2026-11-10" }],
           units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : 8000, feeExempt: exempt, feeExemptReason: exempt ? "OTHER" : null, feeExemptReasonText: exempt ? "bolsa" : null, firstChargeCents: exempt ? 13500 : 21500, secondDueOn: "2026-11-10", secondChargeCents: 13500 }],
           openDebt: { count: 0, totalCents: 0 },
         });
@@ -222,7 +242,7 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
       preview: (body) => {
         bodies.push(body);
         return HttpResponse.json({
-          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 0, monthlyCents: 15000 }],
+          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 0, monthlyCents: 15000, firstCents: 15000, proratedDays: 0, nextDueOn: "2026-11-10" }],
           units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: 15000, secondDueOn: "2026-11-10", secondChargeCents: 15000 }],
           openDebt: { count: 0, totalCents: 0 },
           ageWarnings: [warning],

@@ -23,7 +23,6 @@ import type { ConclusionRequest, EnrollmentPreview, ModalityDraft, PersonInfo, U
 export interface UnitInfo {
   name: string;
   settings: {
-    dueDay: number;
     enrollmentFeeEnabled: boolean;
     enrollmentFeeCents: number;
   };
@@ -112,8 +111,13 @@ function UnitBlock({
   const modalityName = (id: string) => offered.data?.items.find((m) => m.id === id)?.name ?? "";
   const rows: ChargeRow[] = [];
   if (u && preview) {
-    for (const m of preview.modalities.filter((x) => x.unitId === unitId)) {
-      rows.push({ key: `${m.modalityId}-${m.planId}`, label: t(`${k}firstMonth`, { name: modalityName(m.modalityId), month: monthYear(u.firstDueOn) }), due: formatDate(u.firstDueOn), cents: m.monthlyCents });
+    for (const m of preview.modalities.filter((x) => x.unitId === unitId && x.firstCents > 0)) {
+      const name = modalityName(m.modalityId);
+      // RN-MAT-05: na modalidade a mais, a primeira cobrança é só dos dias até o vencimento do aluno.
+      const label = m.proratedDays > 0
+        ? t(`${k}daysRow`, { name, count: m.proratedDays, date: formatDate(m.nextDueOn).slice(0, 5) })
+        : t(`${k}firstMonth`, { name, month: monthYear(u.firstDueOn) });
+      rows.push({ key: `${m.modalityId}-${m.planId}`, label, due: formatDate(u.firstDueOn), cents: m.firstCents });
     }
     if (u.feeExempt) rows.push({ key: "fee", label: t(`${k}feeRow`), badge: t(`${k}exemptBadge`), due: formatDate(u.firstDueOn), struck: settings?.enrollmentFeeCents, cents: 0 });
     else if (u.feeCents > 0) rows.push({ key: "fee", label: t(`${k}feeRow`), due: formatDate(u.firstDueOn), cents: u.feeCents });
@@ -125,8 +129,15 @@ function UnitBlock({
         <h2 className="font-medium">{t(`${k}firstCharge`)}</h2>
         {u ? (
           <>
-            <p className="text-sm text-muted-foreground">{t(`${k}firstRule`, { days: u.toleranceDays })}</p>
-            <FirstChargeTable rows={rows} total={u.firstChargeCents} />
+            <p className="text-sm font-medium">{t(`${k}dueEveryDay`, { day: u.dueDay })}</p>
+            {rows.length > 0 ? (
+              <>
+                <p className="text-sm text-muted-foreground">{t(`${k}firstRule`, { days: u.toleranceDays })}</p>
+                <FirstChargeTable rows={rows} total={u.firstChargeCents} />
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t(`${k}nothingNow`, { date: formatDate(u.secondDueOn) })}</p>
+            )}
           </>
         ) : loading ? (
           <LoadingState />
@@ -149,7 +160,7 @@ function UnitBlock({
       {u?.secondChargeCents !== 0 && (
         <div className="flex flex-col gap-3 rounded-lg border p-4">
           <h2 className="font-medium">{t(`${k}secondCharge`)}</h2>
-          <p className="text-sm text-muted-foreground">{u ? t(`${k}secondOn`, { date: formatDate(u.secondDueOn) }) : t(`${k}firstPending`)}</p>
+          <p className="text-sm text-muted-foreground">{u ? t(`${k}secondOn`, { date: formatDate(u.secondDueOn), value: formatMoney(u.secondChargeCents) }) : t(`${k}firstPending`)}</p>
         </div>
       )}
     </div>

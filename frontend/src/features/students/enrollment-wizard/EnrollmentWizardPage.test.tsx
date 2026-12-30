@@ -350,7 +350,8 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const user = userEvent.setup();
     await toSummary(user);
     expect(screen.queryByRole("radiogroup", { name: /^Dia de vencimento$/i })).toBeNull();
-    expect(await screen.findByText(/^Vence em \d{2}\/\d{2}\/\d{4}: o dia de vencimento da academia/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Vence em \d{2}\/\d{2}\/\d{4}, no valor de/)).toBeInTheDocument();
+    expect(screen.getByText(/^Vence todo dia \d{1,2}\.$/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Data da segunda cobrança")).toBeNull();
   });
 
@@ -358,7 +359,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const user = userEvent.setup();
     server.use(
       http.get("/api/v1/units/:id", ({ params }) =>
-        params.id === "current" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { dueDay: 10, enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
+        params.id === "current" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
       ),
     );
     await toSummary(user);
@@ -501,7 +502,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     server.use(
       http.post("/api/v1/students/:id/enrollment/preview", () =>
         HttpResponse.json({
-          modalities: [{ unitId: "u", modalityId: "m", planId: "p", planName: "Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000 }],
+          modalities: [{ unitId: "u", modalityId: "m", planId: "p", planName: "Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000, firstCents: 20000, proratedDays: 0, nextDueOn: "2026-11-10" }],
           units: [{ unitId: "u", unitName: "Centro", dueDay: 5, firstDueOn: "2026-10-21", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, firstChargeCents: 20000, secondDueOn: "2026-11-05", secondChargeCents: 20000 }],
           openDebt: { count: 2, totalCents: 25000 },
         }),
@@ -648,7 +649,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       http.post("/api/v1/students/:id/enrollment/preview", () => {
         previews++;
         return HttpResponse.json({
-          modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", planId: "00000000-0000-0000-0000-000000000602", planName: "Jiu-Jitsu Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000 }],
+          modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", planId: "00000000-0000-0000-0000-000000000602", planName: "Jiu-Jitsu Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000, firstCents: 20000, proratedDays: 0, nextDueOn: "2026-11-10" }],
           units: [{ unitId: "00000000-0000-0000-0000-000000000021", unitName: "Unidade Centro", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: 20000, secondDueOn: "2026-11-10", secondChargeCents: 20000 }],
           openDebt: { count: 0, totalCents: 0 },
           ageWarnings: [warning],

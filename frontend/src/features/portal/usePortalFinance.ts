@@ -1,3 +1,4 @@
+import type { ChargePeriodFields } from "@/features/charges/chargePeriod";
 import { useResource } from "@/features/students/useStudentRecord";
 import type { HomeRef, HomeStudent } from "./usePortalHome";
 import type { PendingBoleto } from "./usePortalPayment";
@@ -6,7 +7,7 @@ import type { PendingBoleto } from "./usePortalPayment";
 export type FinanceScope = "STUDENT" | "FAMILY";
 export type FinanceSituation = "OVERDUE" | "DUE_TODAY" | "DUE_SOON" | "PENDING" | "IN_REVIEW";
 export type HistoryStatus = "PAID" | "REFUNDED" | "CANCELED" | "RENEGOTIATED";
-export interface FinanceCharge {
+export interface FinanceCharge extends ChargePeriodFields {
   id: string;
   studentId: string;
   studentName: string;

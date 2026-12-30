@@ -26,7 +26,7 @@ const benefit: BenefitRow = {
   status: "ACTIVE",
   monthlyValueCents: 10500,
   planValueCents: 15000,
-  nextChargeMonth: "2026-11",
+  nextDueOn: "2026-11-10",
 };
 const onDone = vi.fn();
 const onClose = vi.fn();
@@ -37,7 +37,7 @@ function setup(put: () => Response = () => HttpResponse.json(benefit), newMonthl
   onDone.mockClear();
   onClose.mockClear();
   server.use(
-    http.post("/api/v1/benefits/preview", () => HttpResponse.json({ plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: benefit, newMonthlyValueCents: newMonthly, effectiveFrom: "2026-11" })),
+    http.post("/api/v1/benefits/preview", () => HttpResponse.json({ plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: benefit, newMonthlyValueCents: newMonthly, nextDueOn: "2026-11-10" })),
     http.put("/api/v1/benefits/b1", async ({ request }) => {
       sent.push(await request.json());
       return put();

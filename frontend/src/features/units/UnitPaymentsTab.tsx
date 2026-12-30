@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LIMITS } from "@/lib/limits";
 import { Card } from "@/components/Card";
-import { MoneyField, NumberField } from "@/components/fields/fields";
+import { MoneyField } from "@/components/fields/fields";
 import { formatCpfCnpj, onlyDigits } from "@/components/fields/masks";
 import { Field, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
@@ -105,18 +105,6 @@ export function UnitPaymentsTab({ d, set, problems, errors, account, coordinator
 
       <Card heading="h2" title={t("unitSettings.sections.billing")}>
         <div className="flex flex-col gap-3">
-          <div>
-            <NumberField
-              label={t("unitSettings.dueDayLabel")}
-              min={5}
-              max={28}
-              className="w-24"
-              value={d.dueDay}
-              error={problems.dueDay ?? errors["settings.dueDay"]}
-              onChange={set("dueDay")}
-            />
-            <p className="mt-1 text-xs text-muted-foreground">{t("unitSettings.dueDayHelp")}</p>
-          </div>
           <SwitchRow label={t("unitSettings.enrollmentFee")} description={t("unitSettings.enrollmentFeeHelp")} checked={d.enrollmentFeeEnabled} onChange={set("enrollmentFeeEnabled")} />
           <div>
             <MoneyField label={t("unitSettings.enrollmentFeeValue")} initial={d.enrollmentFeeCents} max={LIMITS.enrollmentFeeCents} onChange={set("enrollmentFeeCents")} disabled={!d.enrollmentFeeEnabled} />
