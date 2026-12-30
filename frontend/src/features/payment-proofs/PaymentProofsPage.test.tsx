@@ -242,6 +242,63 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
   });
 });
 
+describe("PaymentProofsPage em Somente leitura (RN-ASS-28)", () => {
+  const readOnly = () =>
+    server.use(
+      http.get("/api/v1/subscription", () =>
+        HttpResponse.json({ status: "READ_ONLY", notice: "READ_ONLY", cycleStart: null, cycleEnd: null, seatsNow: null, seatsPeak: null, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: null, exportDays: null, billing: null }),
+      ),
+    );
+  // Só depois de a faixa aparecer é que a situação chegou aos botões.
+  const banner = () => screen.findByRole("region", { name: "Aviso da assinatura" });
+  const enabled = (name: string) => expect(screen.getByRole("button", { name })).not.toHaveAttribute("aria-disabled");
+
+  it("Confirmar, Recusar e Conferir ficam ativos e enviam", async () => {
+    const user = userEvent.setup();
+    readOnly();
+    setup();
+    await featured();
+    await banner();
+    enabled("Confirmar comprovante de Ana Souza");
+    enabled("Recusar comprovante de Ana Souza");
+    enabled("Conferir comprovante de João Pereira");
+    await user.click(screen.getByRole("button", { name: "Confirmar comprovante de Ana Souza" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Confirmar Comprovante" })).getByRole("button", { name: "Confirmar Pagamento" }));
+    await waitFor(() => expect(posts.map((x) => x.url)).toEqual(["/api/v1/payment-proofs/p1/confirm"]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(await screen.findByRole("button", { name: "Recusar comprovante de Ana Souza" }));
+    const refuse = await screen.findByRole("dialog", { name: "Recusar Comprovante" });
+    await pickReason(user, within(refuse), "WRONG_VALUE", undefined, /Motivo da Recusa/);
+    await user.click(within(refuse).getByRole("button", { name: "Recusar comprovante" }));
+    await waitFor(() => expect(posts.map((x) => x.url)).toEqual(["/api/v1/payment-proofs/p1/confirm", "/api/v1/payment-proofs/p1/refuse"]));
+  });
+
+  it("a 360 px, pela janela Conferir, os dois envios funcionam e o axe não acusa violação nos dois temas", async () => {
+    const user = userEvent.setup();
+    for (const dark of [false, true]) {
+      setDeviceNarrow(true, dark);
+      window.innerWidth = 360;
+      readOnly();
+      const { container, unmount } = setup(grouped);
+      await screen.findByText("Lucas Almeida");
+      await banner();
+      enabled("Confirmar comprovante de Juliana Costa");
+      enabled("Recusar comprovante de Juliana Costa");
+      expect(await axeViolations(container)).toEqual([]);
+      await user.click(screen.getByRole("button", { name: "Conferir comprovante de Lucas Almeida" }));
+      const dialog = await screen.findByRole("dialog", { name: "Conferir Comprovante" });
+      enabled("Recusar Muay Thai · out/2026");
+      await user.click(within(dialog).getByRole("button", { name: "Confirmar Jiu-Jitsu · out/2026" }));
+      const confirm = await screen.findByRole("dialog", { name: "Confirmar Comprovante" });
+      expect(await axeViolations(document.body)).toEqual([]);
+      await user.click(within(confirm).getByRole("button", { name: "Confirmar Pagamento" }));
+      await waitFor(() => expect(posts.map((x) => x.url)).toEqual(["/api/v1/payment-proofs/g1/confirm"]));
+      unmount();
+    }
+  });
+});
+
 describe("PaymentProofsPage: escopo de unidade da barra", () => {
   it("manda unitId da unidade escolhida e não manda com Todas as unidades", async () => {
     const seen: (string | null)[] = [];

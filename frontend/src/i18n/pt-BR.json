@@ -4594,7 +4594,7 @@
       },
       "readOnly": {
         "title": "Assinatura em Somente Leitura",
-        "text": "Você consulta e exporta, mas não cadastra nem altera, até a fatura ser paga."
+        "text": "Você consulta, exporta e registra pagamentos; o resto volta quando a fatura for paga."
       },
       "suspended": {
         "title": "Assinatura Suspensa",
