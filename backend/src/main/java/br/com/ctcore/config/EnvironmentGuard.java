@@ -1,5 +1,6 @@
 package br.com.ctcore.config;
 
+import br.com.ctcore.billing.PayLinks;
 import java.net.URI;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -22,6 +23,9 @@ import org.springframework.core.env.Profiles;
  */
 public class EnvironmentGuard implements ApplicationContextInitializer<ConfigurableApplicationContext> {
     private static final Logger LOG = LoggerFactory.getLogger(EnvironmentGuard.class);
+
+    /** Issue 1290: the fixed value of the local profile and of the tests (32 letters "a"), refused everywhere else. */
+    static final String LOCAL_PAYMENT_LINK_KEY = "YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=";
 
     interface RoleCheck {
         boolean ignoresRls(String url, String user, String password) throws SQLException;
@@ -71,7 +75,18 @@ public class EnvironmentGuard implements ApplicationContextInitializer<Configura
         if (access.isEmpty() || access.equals("dev")) wrong.add("STORAGE_ACCESS_KEY");
         if (secret.isEmpty() || secret.equals("dev-secret")) wrong.add("STORAGE_SECRET_KEY");
         if (text(env, "ctcore.security.two-factor-key").isEmpty()) wrong.add("TWO_FACTOR_ENCRYPTION_KEY");
+        if (!usablePaymentLinkKey(text(env, "ctcore.security.payment-link-key"))) wrong.add("PAYMENT_LINK_KEY");
         return wrong;
+    }
+
+    private static boolean usablePaymentLinkKey(String value) {
+        if (value.isEmpty() || value.equals(LOCAL_PAYMENT_LINK_KEY)) return false;
+        try {
+            PayLinks.key(value);
+            return true;
+        } catch (IllegalStateException e) {
+            return false;
+        }
     }
 
     private static String text(Environment env, String key) {

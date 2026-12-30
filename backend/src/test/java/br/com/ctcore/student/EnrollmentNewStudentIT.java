@@ -193,6 +193,72 @@ class EnrollmentNewStudentIT extends OrganizationBase {
         assertThat(stored.get("proofKey").asText()).startsWith("origin-proof-new-");
     }
 
+    private static String withoutAddress(String body) {
+        return body.replace("\"postalCode\":\"01001000\",\"street\":\"Rua das Flores\",\"number\":\"1\",", "")
+                .replace("\"district\":\"Centro\",\"city\":\"Cidade\",\"state\":\"SP\",", "");
+    }
+
+    private static String sibling(String name) {
+        return child().replace("Criança Fictícia", name);
+    }
+
+    private JsonNode lookup(AccountPrincipal who) throws Exception {
+        return tree(call(MockMvcRequestBuilders.get("/api/v1/guardians/lookup").param("cpf", GUARDIAN), who).getResponse(), 200);
+    }
+
+    @Test
+    @DisplayName("Issue 1292: \"mesmo endereço\" vem do aluno que tem endereço; sem nenhum, o endereço é nulo e o contato continua só no alcance")
+    void guardianLookupWithoutAddress() throws Exception {
+        var t = tenant();
+        var c = as(t, Role.COORDINATOR, t.unitId());
+        Offer o = offer(t);
+        tree(post("/enrollments/conclude", body(withoutAddress(sibling("Criança Um")), o), c), 201);
+        JsonNode none = lookup(c);
+        assertThat(none.get("address").isNull()).as(none.toString()).isTrue();
+        assertThat(none.get("email").asText()).isEqualTo("resp@new.example");
+        assertThat(none.get("phone").asText()).isEqualTo("11987654322");
+        var far = lookup(as(t, Role.ADMINISTRATOR, UUID.randomUUID()));
+        assertThat(far.get("name").asText()).isEqualTo("Responsável Fictício");
+        assertThat(far.get("email").isNull() && far.get("phone").isNull() && far.get("address").isNull()).isTrue();
+
+        // o mais novo sem endereço não esconde o do irmão que tem
+        tree(post("/enrollments/conclude", body(sibling("Criança Dois"), o), c), 201);
+        tree(post("/enrollments/conclude", body(withoutAddress(sibling("Criança Três")), o), c), 201);
+        assertThat(lookup(c).at("/address/street").asText()).isEqualTo("Rua das Flores");
+    }
+
+    @Test
+    @DisplayName("Issue 1292: matrícula sem endereço vai até o termo aceito no portal e o recibo, sem \"null\" nem vírgula solta")
+    void enrollmentWithoutAddressUntilReceipt() throws Exception {
+        var t = tenant();
+        var c = as(t, Role.COORDINATOR, t.unitId());
+        Offer o = offer(t);
+        adminJdbc().update("insert into terms_version (id, organization_id, kind, version, body, reaccept, published_by_account_id) values (?, ?, 'ENROLLMENT', 9, ?, true, ?)",
+                UUID.randomUUID(), t.orgId(), "Texto do termo de teste, com mais de vinte caracteres.", c.accountId());
+
+        UUID student = UUID.fromString(tree(post("/enrollments/conclude", body(withoutAddress(adult(CPF)), o), c), 201).get("studentId").asText());
+        assertThat(adminJdbc().queryForObject("select count(*) from student where id = ? and postal_code is null and street is null and state is null", Integer.class, student))
+                .isEqualTo(1);
+        var list = tree(call(MockMvcRequestBuilders.get("/api/v1/students"), c).getResponse(), 200);
+        assertThat(list.at("/items/0/seals").toString()).doesNotContain("INCOMPLETE_REGISTRATION");
+
+        UUID account = adminJdbc().queryForObject("select account_id from student where id = ?", UUID.class, student);
+        var portal = new AccountPrincipal(account, UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.STUDENT, Set.of());
+        var term = tree(call(MockMvcRequestBuilders.get("/api/v1/portal/term"), portal).getResponse(), 200).at("/0/term");
+        assertThat(term.get("body").asText()).contains("Endereço: não informado").doesNotContain("null").doesNotContain(", ,").doesNotContain(",\n");
+        tree(post("/portal/students/" + student + "/term-acceptance", "{\"version\":9,\"imageUse\":false,\"hash\":\"" + term.get("hash").asText() + "\"}", portal), 201);
+
+        UUID charge = adminJdbc().queryForObject("select id from charge where student_id = ? order by due_on limit 1", UUID.class, student);
+        String code = tree(post("/charges/" + charge + "/payments", "{\"method\":\"PIX_KEY\"}", c), 201).at("/receipt/code").asText();
+        var pdf = mvc.perform(MockMvcRequestBuilders.get("/api/v1/public/receipts/" + code + "/pdf").secure(true)).andReturn().getResponse();
+        assertThat(pdf.getStatus()).isEqualTo(200);
+        try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf.getContentAsByteArray())) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(doc);
+            assertThat(text).contains("Pessoa Fictícia").doesNotContain("null").doesNotContain(", ,");
+            assertThat(text.strip().lines()).noneMatch(line -> line.isBlank() || line.strip().equals(",") || line.strip().endsWith(","));
+        }
+    }
+
     @Test
     @DisplayName("CA11: responsável já cadastrado devolve nome, e-mail, celular e endereço só com aluno dele no alcance")
     void guardianLookup() throws Exception {

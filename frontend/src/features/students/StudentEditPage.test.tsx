@@ -388,3 +388,62 @@ describe("StudentEditPage, erro na hora e CEP (issue 894)", () => {
     expect(within(page).getByLabelText("Número")).toHaveFocus();
   });
 });
+
+describe("StudentEditPage, endereço opcional (issue 1292)", () => {
+  const KEYS = ["postalCode", "street", "number", "complement", "district", "city", "state"];
+  const sent = () => Object.fromEntries(KEYS.map((k) => [k, puts[0][k]]));
+  const nulls = Object.fromEntries(KEYS.map((k) => [k, null]));
+  // O serviço de CEP não acha nada: o que está na tela é só o que veio da ficha.
+  const noLookup = () => server.use(http.get("/api/v1/postal-codes/:cep", () => HttpResponse.json({}, { status: 404 })));
+  const save = (page: HTMLElement, user: ReturnType<typeof userEvent.setup>) => user.click(within(page).getByRole("button", { name: "Salvar" }));
+
+  it("abrir e salvar sem tocar no endereço envia o que está gravado, sem consultar o CEP", async () => {
+    const user = userEvent.setup();
+    setup();
+    let lookups = 0;
+    server.use(http.get("/api/v1/postal-codes/:cep", () => (lookups++, HttpResponse.json({ street: "Praça da Sé", district: "Sé", city: "São Paulo", state: "SP" }))));
+    const page = await openEdit(user);
+    expect(within(page).getByRole("heading", { name: "Endereço do aluno (Opcional)" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(lookups).toBe(0);
+    await save(page, user);
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(sent()).toEqual({ postalCode: "01001000", street: "Rua Um", number: "1", complement: null, district: "Centro", city: "Rio", state: "RJ" });
+  });
+
+  it("Limpar Endereço e salvar envia os sete campos nulos", async () => {
+    const user = userEvent.setup();
+    setup();
+    noLookup();
+    const page = await openEdit(user);
+    await user.click(within(page).getByRole("button", { name: "Limpar Endereço" }));
+    expect(within(page).getByLabelText("CEP")).toHaveValue("");
+    expect(within(page).queryByRole("button", { name: "Limpar Endereço" })).toBeNull();
+    await save(page, user);
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(sent()).toEqual(nulls);
+  });
+
+  it("endereço parcial não é enviado e os campos que faltam acusam", async () => {
+    const user = userEvent.setup();
+    setup();
+    noLookup();
+    const page = await openEdit(user);
+    await user.click(within(page).getByRole("button", { name: "Limpar Endereço" }));
+    await user.type(within(page).getByLabelText("CEP"), "22222222");
+    await save(page, user);
+    expect(within(page).getAllByText("Preencha este campo.")).toHaveLength(5);
+    expect(puts).toEqual([]);
+  });
+
+  it("aluno sem endereço abre em branco, sem botão de limpar, e salva", async () => {
+    const user = userEvent.setup();
+    setup({ detail: () => HttpResponse.json(detail({ postalCode: null, street: null, number: null, district: null, city: null, state: null })) });
+    const page = await openEdit(user);
+    expect(within(page).getByLabelText("CEP")).toHaveValue("");
+    expect(within(page).queryByRole("button", { name: "Limpar Endereço" })).toBeNull();
+    await save(page, user);
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(sent()).toEqual(nulls);
+  });
+});

@@ -62,8 +62,8 @@ function Own({
     <ul className="grid gap-3 sm:grid-cols-2">
       {items.map((m) => (
         <li key={m.id}>
-          <Card className="flex h-full flex-col gap-3 px-4 py-3">
-            <div className="flex items-start justify-between gap-2">
+          <Card padding="compact" className="flex h-full flex-col">
+            <div className="mb-3 flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="break-words text-sm font-semibold">{m.name}</p>
                 <p className="text-xs text-muted-foreground">{counts(m)}</p>
@@ -98,16 +98,18 @@ function Available({ items, onActivate }: { items: Modality[]; onActivate: (m: M
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {items.map((m) => (
         <li key={m.id}>
-          <Card className="flex items-center justify-between gap-2 px-4 py-3">
-            <div className="min-w-0">
-              <p className="break-words text-sm font-semibold">{m.name}</p>
-              <p className="text-xs text-muted-foreground">{t("modalities.catalog")}</p>
+          <Card padding="compact">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="break-words text-sm font-semibold">{m.name}</p>
+                <p className="text-xs text-muted-foreground">{t("modalities.catalog")}</p>
+              </div>
+              <Button writes variant="ghost" size="sm" onClick={() => onActivate(m)}>
+                <Plus aria-hidden />
+                {t("modalities.activate")}
+                <span className="sr-only"> {m.name}</span>
+              </Button>
             </div>
-            <Button writes variant="ghost" size="sm" onClick={() => onActivate(m)}>
-              <Plus aria-hidden />
-              {t("modalities.activate")}
-              <span className="sr-only"> {m.name}</span>
-            </Button>
           </Card>
         </li>
       ))}
@@ -119,7 +121,7 @@ function Available({ items, onActivate }: { items: Modality[]; onActivate: (m: M
 function ReadOnlyTable({ items, onGraduation }: { items: Modality[]; onGraduation: (m: Modality) => void }) {
   const { t } = useTranslation();
   return (
-    <Card className="overflow-hidden p-0">
+    <Card padding="none" className="overflow-hidden">
       <div className="relative overflow-x-auto">
         <table aria-label={t("modalities.tableLabel")} className="w-full text-left text-sm">
           <thead className="border-b border-divider bg-surface-soft">

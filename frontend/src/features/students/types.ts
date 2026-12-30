@@ -20,7 +20,7 @@ export interface StudentDetail {
   name: string;
   birthDate: string;
   minor: boolean;
-  // Sem endereço (nulo) no aluno do cadastro rápido (RF-MAT-06).
+  // Endereço opcional (RN-ALU-01): sem ele, os sete campos vêm nulos.
   postalCode: string | null;
   street: string | null;
   number: string | null;
@@ -80,13 +80,14 @@ export interface StudentInput {
   registeredUnitId: string;
   name: string;
   birthDate: string;
-  postalCode: string;
-  street: string;
-  number: string;
+  // Opcional, mas todo ou nada (só o complemento é opcional): RN-ALU-01.
+  postalCode?: string | null;
+  street?: string | null;
+  number?: string | null;
   complement?: string | null;
-  district: string;
-  city: string;
-  state: string;
+  district?: string | null;
+  city?: string | null;
+  state?: string | null;
   cpf?: string | null;
   email?: string | null;
   phone?: string | null;

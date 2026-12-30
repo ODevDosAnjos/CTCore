@@ -5,7 +5,7 @@ import { Button } from "./button";
 import { axeViolations } from "@/test/axe";
 import { ReadOnlyContext } from "@/features/subscription/ReadOnlyContext";
 
-const VARIANTS = ["primary", "secondary", "ghost", "danger", "dangerSolid", "accent", "default", "outline"] as const;
+const VARIANTS = ["primary", "secondary", "ghost", "ghostMuted", "danger", "dangerSolid", "accent", "default", "outline"] as const;
 const SIZES = { sm: "h-8", md: "h-10", lg: "h-12" } as const;
 
 describe("Button", () => {
@@ -26,6 +26,13 @@ describe("Button", () => {
     const c = screen.getByRole("button").className;
     expect(c).toMatch(/(^| )hover:/);
     expect(c).toMatch(/(^| )active:/);
+  });
+
+  it("817: ghostMuted é o ghost com o texto apagado", () => {
+    render(<Button variant="ghostMuted">Voltar</Button>);
+    const b = screen.getByRole("button");
+    expect(b).toHaveClass("text-muted-foreground", "hover:bg-accent", "hover:text-accent-foreground", "active:bg-accent/70");
+    expect(b).not.toHaveClass("text-foreground");
   });
 
   it("CA2: clique tem escala só com movimento permitido e não age desabilitado", () => {

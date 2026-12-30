@@ -248,7 +248,8 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await user.type(screen.getByLabelText(/Data de nascimento/i), "1990-04-05");
     await paste(user, screen.getByLabelText(/^E-mail/), "nova@exemplo.example");
     await user.type(screen.getByLabelText(/Celular/), "21999990000");
-    await user.type(await screen.findByLabelText(/^CEP/), "01001000");
+    await user.click(await screen.findByRole("button", { name: "Adicionar Endereço" }));
+    await user.type(screen.getByLabelText(/^CEP/), "01001000");
     const fill = async (label: RegExp, value: string) => {
       await user.clear(screen.getByLabelText(label));
       await paste(user, screen.getByLabelText(label), value);

@@ -160,12 +160,12 @@ describe("NotificationPanel (RF-NOT-01)", () => {
     expect(link).toHaveAttribute("href", "/cobrancas");
   });
 
-  it("RN-NOT-04 (issue 155, CA12): o pedido de aula experimental mostra nome e WhatsApp e leva ao Início", async () => {
+  it("RN-NOT-04 (issue 155, CA12): o pedido de aula experimental mostra nome e celular e leva ao Início", async () => {
     const user = userEvent.setup();
     const asked = { ...note("12", "TRIAL_REQUEST", "TODAY", false, { name: "Visitante Sintético", phone: "21900000155" }), createdAt: "2026-10-24T10:00:00Z", refType: "trial_request" };
     setup("ADMINISTRATOR", { list: () => HttpResponse.json({ items: [asked], unreadCount: 1 }) });
     const panel = await openPanel(user);
-    const link = await within(panel).findByRole("link", { name: /Pedido de Aula Experimental.*Visitante Sintético pediu uma aula experimental. WhatsApp: \(21\) 90000-0155/i });
+    const link = await within(panel).findByRole("link", { name: /Pedido de Aula Experimental.*Visitante Sintético pediu uma aula experimental. Celular: \(21\) 90000-0155/i });
     expect(link).toHaveAttribute("href", "/");
   });
 

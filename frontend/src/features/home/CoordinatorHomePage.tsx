@@ -12,7 +12,7 @@ import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvide
 import { AttentionList, attentionGroups, GROUPS } from "@/features/home/AttentionList";
 import { GettingStartedCard } from "@/features/home/GettingStartedCard";
 import { PaymentCases } from "@/features/home/PaymentCases";
-import { DEFAULT_TZ, formatCurrency, formatDate, relativeDay } from "@/lib/format";
+import { DEFAULT_TZ, formatCurrency, formatDate, relativeDay, signedMoney } from "@/lib/format";
 import { hrefOf } from "@/routes";
 
 // Espelha CoordinatorHome do OpenAPI (RF-INI-01); valores em centavos.
@@ -37,6 +37,8 @@ export interface CoordinatorHomeData {
   activeStudents: number;
   receivedCents: number;
   receivedPreviousCents: number;
+  /** Devolvido no mês corrente; o recebido já vem sem ele. */
+  refundedCents: number;
   monthDueCents: number;
   studentsIn: number;
   studentsOut: number;
@@ -110,8 +112,22 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
 
     const previous = previousPeriod(now());
     const delta = data.receivedPreviousCents > 0 ? Math.round(((data.receivedCents - data.receivedPreviousCents) * 100) / data.receivedPreviousCents) : null;
-    const receivedNote =
-      delta === null ? t("home.coordinator.receivedNone", previous) : t(delta < 0 ? "home.coordinator.receivedLess" : "home.coordinator.receivedMore", { ...previous, percent: Math.abs(delta) });
+    // Sem base positiva não há percentual; "nada recebido" só quando o mês anterior fechou em zero.
+    const comparison =
+      delta !== null
+        ? t(delta < 0 ? "home.coordinator.receivedLess" : "home.coordinator.receivedMore", { ...previous, percent: Math.abs(delta) })
+        : data.receivedPreviousCents === 0
+          ? t("home.coordinator.receivedNone", previous)
+          : "";
+    const refunded = data.refundedCents > 0 && <span className="whitespace-nowrap">{t("home.coordinator.refundedHint", { value: formatCurrency(data.refundedCents) })}</span>;
+    const receivedNote = refunded ? (
+      <>
+        {comparison && `${comparison} · `}
+        {refunded}
+      </>
+    ) : (
+      comparison || undefined
+    );
     // referenceMonth "aaaa-mm-dd": o mês que nasce no próximo dia 1º.
     const [year, month] = preview.data.referenceMonth.split("-").map(Number);
 
@@ -122,9 +138,9 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
         key: "received",
         label: t("home.coordinator.received"),
         numeric: true,
-        render: (u) => <span className="whitespace-nowrap">{formatCurrency(u.receivedCents)}</span>,
+        render: (u) => <span className="whitespace-nowrap">{signedMoney(u.receivedCents)}</span>,
       },
-      { key: "previous", label: t("home.coordinator.previous"), numeric: true, render: (u) => <span className="whitespace-nowrap">{formatCurrency(u.receivedPreviousCents)}</span> },
+      { key: "previous", label: t("home.coordinator.previous"), numeric: true, render: (u) => <span className="whitespace-nowrap">{signedMoney(u.receivedPreviousCents)}</span> },
       { key: "overdue", label: t("home.coordinator.overdue"), numeric: true, render: (u) => <span className="whitespace-nowrap">{formatCurrency(u.overdueCents)}</span> },
       {
         key: "pendings",
@@ -168,7 +184,7 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
           </Section>
         )}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat label={t("home.coordinator.received")} value={formatCurrency(data.receivedCents)} note={receivedNote} tone={delta === null ? "neutral" : delta < 0 ? "danger" : "ok"} />
+          <Stat label={t("home.coordinator.received")} value={signedMoney(data.receivedCents)} note={receivedNote} tone={delta === null ? "neutral" : delta < 0 ? "danger" : "ok"} />
           <Stat
             label={t("home.coordinator.overdue")}
             value={formatCurrency(data.overdueCents)}

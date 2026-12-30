@@ -35,6 +35,7 @@ class DailyReceiptsIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
     @Autowired OrganizationTransactions transactions;
     @Autowired Permissions permissions;
+    @Autowired ReceivedMoney money;
     @Autowired ObjectMapper json;
 
     /** Unidade criada em 2026-10-15 (São Paulo), antes do relógio fixo de 2026-10-20 (#652). */
@@ -47,7 +48,7 @@ class DailyReceiptsIT extends OrganizationBase {
 
     /** 2026-10-20 12:00 em São Paulo. */
     private DailyReceipts service() {
-        return new DailyReceipts(jdbc, transactions, permissions, Clock.fixed(Instant.parse("2026-10-20T15:00:00Z"), ZoneOffset.UTC));
+        return new DailyReceipts(jdbc, transactions, permissions, money, Clock.fixed(Instant.parse("2026-10-20T15:00:00Z"), ZoneOffset.UTC));
     }
 
     private DailyReceipts.Day day(AccountPrincipal who, UUID unit, String date) {
@@ -100,12 +101,12 @@ class DailyReceiptsIT extends OrganizationBase {
         assertThat(d.byRegistrar()).extracting(r -> r.registeredBy().name(), DailyReceipts.ByRegistrar::count, DailyReceipts.ByRegistrar::totalCents)
                 .containsExactlyInAnyOrder(tuple("Ana Admin", 2, 15000L), tuple(coordEmail, 1, 20000L));
         assertThat(d.byRegistrar()).flatExtracting(DailyReceipts.ByRegistrar::byMethod).containsExactly(
-                new DailyReceipts.ByMethod("PIX_KEY", 1, 20000), new DailyReceipts.ByMethod("CASH", 2, 15000));
+                new DailyReceipts.RegistrarMethod("PIX_KEY", 1, 20000), new DailyReceipts.RegistrarMethod("CASH", 2, 15000));
         assertThat(json.valueToTree(d.byRegistrar().get(0)).has("byMethod")).isTrue();
     }
 
     @Test
-    @DisplayName("CA2: estornado, ontem e amanhã ficam fora; 23h30 locais conta no dia mesmo caindo no dia seguinte em UTC")
+    @DisplayName("CA2: ontem e amanhã ficam fora; 23h30 locais conta no dia mesmo caindo no dia seguinte em UTC; o estornado entra e sai no dia da devolução")
     void localDay() {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR, "Ana Admin");
@@ -115,8 +116,42 @@ class DailyReceiptsIT extends OrganizationBase {
         pay(adminJdbc(), t, "Noite", 800, "CASH", "MANAGEMENT", "2026-10-21T02:30:00Z", admin.accountId(), "CONFIRMED");
         pay(adminJdbc(), t, "Madrugada", 1600, "CASH", "MANAGEMENT", "2026-10-20T02:59:00Z", admin.accountId(), "CONFIRMED");
 
-        assertThat(day(admin, t.unitId(), null)).extracting(DailyReceipts.Day::count, DailyReceipts.Day::totalCents).containsExactly(1, 800L);
+        BillingFixtures.refund(adminJdbc(), payment(t, 100), 100, "TOTAL", "2026-10-20T13:00:00Z");
+
+        assertThat(day(admin, t.unitId(), null)).extracting(DailyReceipts.Day::count, DailyReceipts.Day::totalCents, DailyReceipts.Day::refundedCents, DailyReceipts.Day::netCents)
+                .containsExactly(2, 900L, 100L, 800L);
         assertThat(day(admin, t.unitId(), "2026-10-19")).extracting(DailyReceipts.Day::count, DailyReceipts.Day::totalCents).containsExactly(2, 1800L);
+    }
+
+    private UUID payment(Tenant t, long amount) {
+        return adminJdbc().queryForObject("select id from payment where organization_id = ? and amount_cents = ?", UUID.class, t.orgId(), amount);
+    }
+
+    @Test
+    @DisplayName("1265: a devolução parcial desconta só a parte, no meio do pagamento; o meio só com devolução vem zerado, sem lançador; o período só de devolução é negativo")
+    void refunds() {
+        var t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR, "Ana Admin");
+        pay(adminJdbc(), t, "Antes", 4000, "PIX_KEY", "MANAGEMENT", "2026-10-16T12:00:00Z", admin.accountId(), "CONFIRMED");
+        pay(adminJdbc(), t, "Outro", 7000, "CASH", "MANAGEMENT", "2026-10-17T12:00:00Z", admin.accountId(), "CONFIRMED");
+        pay(adminJdbc(), t, "Hoje", 10000, "CASH", "MANAGEMENT", "2026-10-20T12:00:00Z", admin.accountId(), "CONFIRMED");
+        BillingFixtures.refund(adminJdbc(), payment(t, 10000), 2500, "PARTIAL", "2026-10-20T13:00:00Z");
+        BillingFixtures.refund(adminJdbc(), payment(t, 4000), 4000, "TOTAL", "2026-10-20T14:00:00Z");
+
+        var d = day(admin, t.unitId(), null);
+
+        assertThat(d).extracting(DailyReceipts.Day::count, DailyReceipts.Day::totalCents, DailyReceipts.Day::refundedCents, DailyReceipts.Day::netCents)
+                .containsExactly(1, 10000L, 6500L, 3500L);
+        assertThat(d.byMethod()).containsExactly(new DailyReceipts.ByMethod("CASH", 1, 10000, 2500), new DailyReceipts.ByMethod("PIX_KEY", 0, 0, 4000));
+        assertThat(d.byRegistrar()).extracting(r -> r.registeredBy().name(), DailyReceipts.ByRegistrar::count, DailyReceipts.ByRegistrar::totalCents)
+                .containsExactly(tuple("Ana Admin", 1, 10000L));
+        assertThat(d.byRegistrar().get(0).byMethod()).containsExactly(new DailyReceipts.RegistrarMethod("CASH", 1, 10000));
+        // O dia do pagamento não muda; um dia só de devolução fica negativo.
+        assertThat(day(admin, t.unitId(), "2026-10-16")).extracting(DailyReceipts.Day::totalCents, DailyReceipts.Day::refundedCents).containsExactly(4000L, 0L);
+        BillingFixtures.refund(adminJdbc(), payment(t, 7000), 500, "PARTIAL", "2026-10-19T12:00:00Z");
+        var onlyRefund = day(admin, t.unitId(), "2026-10-19");
+        assertThat(onlyRefund).extracting(DailyReceipts.Day::count, DailyReceipts.Day::netCents).containsExactly(0, -500L);
+        assertThat(onlyRefund.byRegistrar()).isEmpty();
     }
 
     @Test

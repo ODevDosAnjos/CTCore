@@ -177,7 +177,11 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
           {units.map((u) => (
             <div key={u.id}>
               <Checkbox label={u.name} checked={keep.includes(u.id)} onChange={() => toggle(u.id)} />
-              {alone.has(u.id) && !keep.includes(u.id) && <Banner tone="warn" className="ml-6">{t("organization.transfer.aloneWarning", { name: first })}</Banner>}
+              {alone.has(u.id) && !keep.includes(u.id) && (
+                <div className="ml-6">
+                  <Banner tone="warn">{t("organization.transfer.aloneWarning", { name: first })}</Banner>
+                </div>
+              )}
             </div>
           ))}
           <p className="text-sm font-medium" aria-live="polite">

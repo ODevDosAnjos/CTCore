@@ -5,13 +5,13 @@ import java.util.stream.Stream;
 
 /** RF-AUD-01 (issue 114, D2): a área de um registro sai do prefixo da ação (antes do ponto), com poucas exceções por ação. */
 public enum AuditArea {
-    STUDENTS("student", "guardian", "enrollment", "portal_request", "deletion_request", "term", "term_acceptance", "benefit"),
+    STUDENTS("student", "guardian", "enrollment", "portal_request", "deletion_request", "term", "term_acceptance", "benefit", "image-use"),
     FINANCIAL("charge", "payment", "payment_account", "payment_attempt", "payment_case", "payment_duplicate", "payment_proof", "payment_unmatched", "plan",
             "payable", "subscription", "invoice_attempt", "coupon"),
     AGENDA("agenda_event", "no_class_day", "lesson", "class", "trial_request"),
     COMMUNICATION("announcement", "portal_announcement", "notification", "platform_notice", "release_note", "suggestion", "support_ticket"),
     SETTINGS("organization", "unit", "modality", "age_range", "teacher", "terms", "audit", "import_file", "onboarding", "import_batch",
-            "report"),
+            "report", "platform-document"),
     ACCESS("account", "link", "invite", "platform_staff", "support");
 
     /** Ações de professor que mexem em acesso: saem de Configurações para Acesso. */

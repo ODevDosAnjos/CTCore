@@ -92,6 +92,14 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     onInvalid.mockReset();
   });
 
+  it("issue 1292: aluno sem endereço não tem o cartão Endereço no resumo", async () => {
+    stub();
+    render(<Host studentDetail={{ ...detail, street: null, number: null, complement: null, district: null } as unknown as StudentDetail} />);
+    expect(await screen.findByRole("heading", { name: "Termo de Matrícula" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Endereço" })).toBeNull();
+    expect(screen.queryByText(/null|^, /)).toBeNull();
+  });
+
   it("CA15: cartões com dados reais, primeira cobrança com a taxa, segunda data, termo e sem valores por meio", async () => {
     stub();
     render(<Host />);

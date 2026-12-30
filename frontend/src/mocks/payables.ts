@@ -2,7 +2,7 @@ import { HttpResponse } from "msw";
 import type { Route } from "./handlers";
 
 // RF-CPG-01 (#792): contas a pagar em memória, no formato do OpenAPI. Coordenador e Administrador (este só na unidade Centro); o resto recebe 403.
-// Cenário: uma conta em cada situação (a pagar fixa, variável a confirmar, vencida, paga com comprovante, cancelada).
+// Cenário: uma conta em cada situação (a pagar fixa, variável a confirmar, vencida, paga com comprovante, cancelada). A paga já teve um pagamento desfeito (RN-CPG-07).
 type Kind = "FIXED" | "VARIABLE" | "ONE_TIME";
 type Payable = {
   id: string; unitId: string; unitName: string; description: string; category: string; categoryText: string | null; teacherId: string | null; teacherName: string | null;
@@ -11,11 +11,16 @@ type Payable = {
   paidBy: string | null; paidAt: string | null; cancelReason: string | null; cancelReasonText: string | null; canceledBy: string | null; canceledAt: string | null;
   createdBy: string | null; createdAt: string;
 };
+type Undone = {
+  id: string; amountCents: number; paidOn: string; method: string; receiptUrl: string | null; paidBy: string | null; paidAt: string | null;
+  reason: string; reasonText: string | null; undoneBy: string | null; undoneAt: string;
+};
 type Deps = { access: () => Response | null; role: () => string | undefined; unitNames: Record<string, string>; centro: string; actor: string; teacher: { id: string; name: string } };
 
 const CATEGORIES = ["RENT", "ENERGY", "WATER", "INTERNET_PHONE", "PROPERTY_TAX", "TEACHER_PAY", "MATERIAL_EQUIPMENT", "CLEANING_MAINTENANCE", "OTHER"];
 const METHODS = ["PIX", "TRANSFER", "CASH", "CARD", "BOLETO", "OTHER"];
 const REASONS = ["ENTERED_BY_MISTAKE", "DUPLICATE", "NOT_OWED", "SERVICE_CANCELED", "OTHER"];
+const UNDO_REASONS = ["PAID_WRONG_ACCOUNT", "PAID_WRONG_VALUE", "PAID_WRONG_DATE_OR_METHOD", "OTHER"];
 const MAX = 100_000_000;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const day = (shift: number) => { const d = new Date(); d.setDate(d.getDate() + shift); return iso(d); };
@@ -42,6 +47,11 @@ export function payableRoutes(deps: Deps): Route[] {
     base(4, { description: "Tatames novos", category: "MATERIAL_EQUIPMENT", amountCents: 120000, dueOn: day(-20), status: "PAID", paidOn: day(-18), method: "PIX", receiptUrl: MOCK_RECEIPT, paidBy: actor, paidAt: new Date().toISOString() }),
     base(5, { description: "Limpeza em duplicidade", category: "CLEANING_MAINTENANCE", amountCents: 25000, dueOn: day(3), status: "CANCELED", cancelReason: "DUPLICATE", canceledBy: actor, canceledAt: new Date().toISOString() }),
   ];
+  // Os desfeitos ficam fora de `rows`, para não saírem na lista; só o detalhe os devolve.
+  const undone = new Map<string, Undone[]>([[uuid(4), [{
+    id: uuid(401), amountCents: 100000, paidOn: day(-19), method: "TRANSFER", receiptUrl: MOCK_RECEIPT, paidBy: actor, paidAt: `${day(-19)}T15:00:00.000Z`,
+    reason: "PAID_WRONG_VALUE", reasonText: null, undoneBy: actor, undoneAt: `${day(-18)}T13:30:00.000Z`,
+  }]]]);
   const reach = (p: Payable) => role() === "COORDINATOR" || p.unitId === centro;
   const shown = (p: Payable): Payable => ({ ...p, status: p.status === "PAYABLE" && p.dueOn < day(0) ? "OVERDUE" : p.status });
   const find = (id: string) => rows.find((p) => p.id === id && reach(p));
@@ -142,7 +152,7 @@ export function payableRoutes(deps: Deps): Route[] {
           const [receivedCents, receivedCount] = unit && unit !== centro ? [0, 0] : month === current ? [480000, 12] : month === shift(current, -1) ? [450000, 11] : [0, 0];
           const paidCents = byCategory.reduce((s, c) => s + c.totalCents, 0);
           return {
-            month, receivedCents, receivedCount, paidCents, paidCount: paid.length, paidByCategory: byCategory, resultCents: receivedCents - paidCents,
+            month, receivedCents, refundedCents: 0, receivedCount, paidCents, paidCount: paid.length, paidByCategory: byCategory, resultCents: receivedCents - paidCents,
             toPayCents: open.reduce((s, p) => s + (p.amountCents ?? 0), 0), toPayCount: open.filter((p) => p.amountCents !== null).length, toConfirmCount: open.filter((p) => p.kind === "VARIABLE" && p.amountCents === null).length,
           };
         };
@@ -150,7 +160,34 @@ export function payableRoutes(deps: Deps): Route[] {
         return HttpResponse.json({ month: wanted, currentMonth: current, since, unitId: unit, current: totals(wanted), previous: before < since ? null : totals(before) });
       },
     },
-    { method: "get", path: "/payables/{id}", resolver: ({ params }) => access() ?? (find(String(params.id)) ? HttpResponse.json(shown(find(String(params.id))!)) : error(404, "NOT_FOUND")) },
+    {
+      method: "get", path: "/payables/{id}",
+      resolver: ({ params }) => {
+        const denied = access();
+        if (denied) return denied;
+        const p = find(String(params.id));
+        return p ? HttpResponse.json({ ...shown(p), undonePayments: undone.get(p.id) ?? [] }) : error(404, "NOT_FOUND");
+      },
+    },
+    {
+      method: "post", path: "/payables/{id}/undo-payment",
+      resolver: async ({ params, request }) => {
+        const denied = access();
+        if (denied) return denied;
+        const b = ((await request.json().catch(() => null)) ?? {}) as { paidAt?: string | null; reason?: string; reasonText?: string };
+        if (!b.reason || !UNDO_REASONS.includes(b.reason)) return bad("reason", "motivo inválido");
+        const text = b.reasonText?.trim() ?? "";
+        if (b.reason === "OTHER" && (text.length < 3 || text.length > 200)) return bad("reasonText", "de 3 a 200 caracteres");
+        const p = find(String(params.id));
+        if (!p) return error(404, "NOT_FOUND");
+        if (p.status !== "PAID" || p.paidAt !== (b.paidAt ?? null)) return error(409, "PAYABLE_PAYMENT_CHANGED");
+        undone.set(p.id, [{
+          id: uuid(++seq), amountCents: p.amountCents!, paidOn: p.paidOn!, method: p.method!, receiptUrl: p.receiptUrl, paidBy: p.paidBy, paidAt: p.paidAt,
+          reason: b.reason, reasonText: b.reason === "OTHER" ? text : null, undoneBy: actor, undoneAt: new Date().toISOString(),
+        }, ...(undone.get(p.id) ?? [])]);
+        return replace({ ...p, status: "PAYABLE", paidOn: null, method: null, receiptUrl: null, paidBy: null, paidAt: null });
+      },
+    },
     {
       method: "put", path: "/payables/{id}",
       resolver: async ({ params, request }) => {

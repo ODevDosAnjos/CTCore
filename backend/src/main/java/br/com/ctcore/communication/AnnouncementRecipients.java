@@ -23,7 +23,7 @@ public class AnnouncementRecipients {
     record Person(String key, String email, boolean eligible) {}
 
     /** Pessoas distintas e endereços (todos os que existem, para o {@code EmailService} registrar também os pulados). */
-    record Result(int recipients, int emails, List<String> addresses, int adults, int guardians, int students) {}
+    record Result(int recipients, int emails, List<String> addresses, int adults, int guardians, int students, List<UUID> studentIds) {}
 
     /** S1: hoje só ACTIVE; "Encerramento solicitado" e as bloqueadas entram aqui quando existirem (Sprint 12). */
     private static final String RECEIVING = "('ACTIVE')";
@@ -86,6 +86,7 @@ public class AnnouncementRecipients {
         List<String> addresses = people.values().stream().map(Person::email).filter(e -> e != null).distinct().toList();
         int emails = (int) people.values().stream().filter(Person::eligible).map(Person::email).distinct().count();
         int adults = (int) people.keySet().stream().filter(k -> k.startsWith("S:")).count();
-        return new Result(people.size(), emails, new ArrayList<>(addresses), adults, people.size() - adults, (int) rows.stream().map(r -> r[3]).distinct().count());
+        List<UUID> studentIds = rows.stream().map(r -> UUID.fromString(r[3])).distinct().toList();
+        return new Result(people.size(), emails, new ArrayList<>(addresses), adults, people.size() - adults, studentIds.size(), studentIds);
     }
 }

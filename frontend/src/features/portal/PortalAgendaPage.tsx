@@ -105,7 +105,8 @@ export function PortalAgendaPage() {
         {shown && (
           <SegmentedChoice
             label={t("portalAgenda.scopeLabel")}
-            className="gap-0.5 rounded-lg border-0 bg-surface-soft p-[3px] max-sm:w-full max-sm:[&_label]:flex-1 [&_label]:min-h-8 [&_label]:rounded-md [&_label]:px-3 [&_label]:text-[13px]"
+            variant="soft"
+            className="max-sm:w-full max-sm:[&_label]:flex-1"
             options={[
               { value: "MAIN", label: t("portalAgenda.scopeMain") },
               { value: "ALL", label: t("portalAgenda.scopeAll") },

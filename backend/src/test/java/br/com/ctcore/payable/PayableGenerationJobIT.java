@@ -181,6 +181,41 @@ class PayableGenerationJobIT extends PayableBase {
     }
 
     @Test
+    @DisplayName("RN-CPG-07: desfazer e pagar de novo não cria conta nem muda a do mês seguinte, na fixa e na variável; sem sucessora, nasce uma só")
+    void undoneAndPaidAgain() throws Exception {
+        var t = tenant();
+        var who = staff(t, br.com.ctcore.identity.Role.COORDINATOR);
+        UUID fixed = payable(t, "FIXED", 500L, "2026-11-05", "PAYABLE");
+        UUID variable = payable(t, "VARIABLE", 800L, "2026-11-05", "PAYABLE");
+        for (UUID id : new UUID[] {fixed, variable}) ok(pay(id, "2026-11-05", "PIX", null, who), 200);
+        assertThat(job("2026-12-01T12:00:00Z").runOnce()).isEqualTo(2);
+        var next = List.of(chain(fixed).get(1), chain(variable).get(1));
+
+        for (UUID id : new UUID[] {fixed, variable}) {
+            undo(id, who);
+            assertThat(job("2026-12-02T12:00:00Z").runOnce()).isZero();
+            ok(pay(id, "2026-12-08", "CASH", null, who), 200);
+        }
+        assertThat(job("2026-12-09T12:00:00Z").runOnce()).isZero();
+        assertThat(chain(fixed)).hasSize(2);
+        assertThat(chain(variable)).hasSize(2);
+        assertThat(List.of(chain(fixed).get(1), chain(variable).get(1))).isEqualTo(next);
+
+        UUID alone = payable(t, "FIXED", 100L, "2026-11-10", "PAYABLE");
+        ok(pay(alone, "2026-11-10", "PIX", null, who), 200);
+        undo(alone, who);
+        ok(pay(alone, "2026-12-08", "PIX", null, who), 200);
+        assertThat(job("2026-12-09T12:00:00Z").runOnce()).isEqualTo(1);
+        assertThat(job("2026-12-09T12:00:00Z").runOnce()).isZero();
+        assertThat(chain(alone)).hasSize(2);
+    }
+
+    private void undo(UUID id, br.com.ctcore.identity.AccountPrincipal who) throws Exception {
+        var paidAt = ok(send(org.springframework.http.HttpMethod.GET, "/" + id, null, who), 200).get("paidAt").asText();
+        ok(send(org.springframework.http.HttpMethod.POST, "/" + id + "/undo-payment", Map.of("paidAt", paidAt, "reason", "PAID_WRONG_DATE_OR_METHOD"), who), 200);
+    }
+
+    @Test
     @DisplayName("CA11: a falha de uma unidade vai para o log e não impede as outras")
     void failureIsolated() {
         var good = tenant();

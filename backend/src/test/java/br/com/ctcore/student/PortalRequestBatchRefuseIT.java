@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.Role;
@@ -55,5 +56,25 @@ class PortalRequestBatchRefuseIT extends PortalRequestBase {
         assertThat(manage("POST", "/refuse", manager(t, Role.ADMINISTRATOR, secondUnit(t)), body(mine)).getStatus()).isEqualTo(404);
         assertThat(manage("POST", "/refuse", coordinator, body(mine, theirs)).getStatus()).isEqualTo(404);
         assertThat(requests("status = 'OPEN'")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("#1288: a recusa avisa no portal quem pediu, com a mensagem da academia; o lote desfeito não deixa aviso")
+    void portalNotice() throws Exception {
+        Tenant t = tenant();
+        var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
+        String a = open(t, 0), b = open(t, 1);
+        for (UUID account : adminJdbc().queryForList("select requested_by_account_id from portal_request where organization_id = ?", UUID.class, t.orgId())) {
+            PortalNoticeFixtures.link(adminJdbc(), t.orgId(), account, "STUDENT");
+        }
+        assertThat(manage("POST", "/refuse", admin, body(a)).getStatus()).isEqualTo(200);
+        assertThat(manage("POST", "/refuse", admin, body(b, a)).getStatus()).isEqualTo(409);
+
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "REQUEST_REFUSED")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id"))
+                    .isEqualTo(adminJdbc().queryForObject("select requested_by_account_id from portal_request where id = ?::uuid", UUID.class, a));
+            assertThat(n.get("title")).isEqualTo("Pedido recusado");
+            assertThat(n.get("body")).isEqualTo("O seu pedido de troca de turma foi recusado. Nada foi alterado na sua matrícula.\n\nMensagem da academia: Sem vaga");
+        });
     }
 }

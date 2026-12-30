@@ -41,7 +41,6 @@ class EmailScopeIT extends PostgresIT {
 
     @Autowired EmailService service;
     @Autowired EmailRetryJob job;
-    @Autowired EmailOpens opens;
     @Autowired EmailBounces bounces;
     @Autowired OrganizationTransactions transactions;
     @Autowired JdbcClient runtime;
@@ -143,6 +142,17 @@ class EmailScopeIT extends PostgresIT {
     }
 
     @Test
+    @DisplayName("RNF-14: mensagem pendente de um modelo já retirado (diferença de reajuste) ainda é entregue")
+    void retiredTemplateStillLeaves() {
+        UUID old = mail(a, "antiga@escopo.example", "PENDING", "2026-12-10T11:00:00Z");
+        admin.update("update email_message set template = 'READJUSTMENT_DIFF' where id = ?", old);
+
+        job.runOnce();
+
+        assertThat(status(old)).isEqualTo("SENT");
+    }
+
+    @Test
     @DisplayName("RF-COM-04: CA4: a limpeza apaga a de organização com mais de 12 meses e a de conta com mais de 30 dias; as novas e as pendentes ficam")
     void purge() {
         mail(a, "a-velha@escopo.example", "SENT", "2025-12-09T12:00:00Z");
@@ -179,18 +189,15 @@ class EmailScopeIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("RN-COM-14, RN-COB-17: CA7: devolução, abertura e reenvio manual, só com o id e sem contexto, atualizam a mensagem da organização")
+    @DisplayName("RN-COM-14: CA7: devolução e reenvio manual, só com o id e sem contexto, atualizam a mensagem da organização")
     void registersById() {
-        UUID opened = mail(a, "abriu@escopo.example", "SENT", "2026-12-10T11:00:00Z");
         UUID bounced = mail(b, "voltou@escopo.example", "SENT", "2026-12-10T11:00:00Z");
         UUID account = mail(null, "conta@escopo.example", "SENT", "2026-12-10T11:00:00Z");
         UUID failed = mail(a, "falhou@escopo.example", "FAILED", "2026-12-10T11:00:00Z");
-        opens.register(opened);
-        opens.register(account);
         bounces.register(bounced);
+        bounces.register(account);
         service.requeue(failed);
-        assertThat(admin.queryForList("select to_email from email_message where opened_at is not null order by 1", String.class))
-                .containsExactly("abriu@escopo.example", "conta@escopo.example");
+        assertThat(status(account)).isEqualTo("BOUNCED");
         assertThat(status(bounced)).isEqualTo("BOUNCED");
         assertThat(status(failed)).isEqualTo("SENT");
     }

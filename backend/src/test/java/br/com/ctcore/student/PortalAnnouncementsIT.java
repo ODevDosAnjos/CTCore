@@ -452,4 +452,213 @@ class PortalAnnouncementsIT extends PortalTermBase {
         assertThat(opened.get("summary").asText()).isEqualTo("Atenção <b> - item 1 Veja o site (https://exemplo.test/x)");
         assertThat(opened.get("timeZone").asText()).isNotBlank();
     }
+
+    /** Aviso automático direto no banco, com uma linha por aluno para a conta. */
+    private UUID automatic(Tenant t, String type, String category, String createdAt, UUID modality, String refType, UUID refId, UUID account, UUID... students) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into portal_notice (id, organization_id, unit_id, modality_id, type, category, title, body, ref_type, ref_id, ref_date, created_at) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'Texto do aviso', ?, ?, ?, ?::timestamptz)", id, t.orgId(), t.unitId(), modality, type, category, "Título " + type, refType, refId,
+                "LESSON_CANCELED".equals(type) ? java.sql.Date.valueOf("2026-12-21") : null, createdAt);
+        for (UUID student : students) {
+            adminJdbc().update("insert into portal_notice_recipient (organization_id, notice_id, account_id, student_id) values (?, ?, ?, ?)", t.orgId(), id, account, student);
+        }
+        return id;
+    }
+
+    private record Family(Tenant t, UUID account, UUID first, UUID second, UUID modality, UUID pinned, UUID announcement, UUID charge, UUID closed, UUID request) {}
+
+    /** Dois filhos: um comunicado fixado, um comum, três automáticos (um dos dois) e um automático com 12 meses, que já saiu. */
+    private Family family() {
+        Tenant t = tenant();
+        UUID acc = account("responsavel@portal.example");
+        UUID first = student(t, "Filho A", "2015-01-01", null), second = student(t, "Filho B", "2016-01-01", null);
+        guardian(t, acc, "52998224725", true, first, second);
+        UUID modality = modalityOf(enroll(t, first, "ACTIVE", 0).row());
+        enroll(t, second, "ACTIVE", 1);
+        UUID pinned = notice(t, "ORGANIZATION", null, null, null, "2026-01-01T12:00:00Z", PortalClock.today("America/Sao_Paulo"));
+        UUID announcement = notice(t, "ORGANIZATION", null, null, null, "2026-01-02T12:00:00Z");
+        UUID charge = automatic(t, "CHARGE_CREATED", "FINANCIAL", "2026-01-03T12:00:00Z", modality, "charge", UUID.randomUUID(), acc, first);
+        UUID closed = automatic(t, "CLASS_CLOSED", "CLASS", "2026-01-04T12:00:00Z", null, null, null, acc, first, second);
+        UUID request = automatic(t, "REQUEST_APPROVED", "REQUEST", "2025-12-16T15:00:01Z", null, null, null, acc, second);
+        automatic(t, "CHARGE_CREATED", "FINANCIAL", "2025-12-16T15:00:00Z", modality, "charge", UUID.randomUUID(), acc, first);
+        return new Family(t, acc, first, second, modality, pinned, announcement, charge, closed, request);
+    }
+
+    @Test
+    @DisplayName("#1288: comunicados e automáticos numa lista só, na ordem, com filtros, contagens por aluno e o mesmo número no sino e no Início; o de 12 meses não aparece")
+    void automaticsInTheList() throws Exception {
+        Family f = family();
+        Tenant t = f.t();
+
+        JsonNode view = list(t, f.account(), Role.GUARDIAN, "?studentId=" + f.first());
+        assertThat(ids(view)).containsExactly(f.pinned().toString(), f.closed().toString(), f.charge().toString(), f.announcement().toString());
+        assertThat(view.get("total").asInt()).isEqualTo(4);
+        assertThat(view.get("allCount").asInt()).isEqualTo(4);
+        assertThat(view.get("unreadCount").asInt()).isEqualTo(4);
+        assertThat(view.get("academyCount").asInt()).isEqualTo(2);
+        assertThat(view.get("financialCount").asInt()).isEqualTo(1);
+        assertThat(view.get("modalities").get(0).get("count").asInt()).isEqualTo(3);
+        assertThat(view.get("students").findValues("unreadCount")).extracting(JsonNode::asInt).containsExactly(4, 4);
+        JsonNode charge = view.get("items").get(2);
+        assertThat(charge.get("origin").asText()).isEqualTo("AUTOMATIC");
+        assertThat(charge.get("type").asText()).isEqualTo("CHARGE_CREATED");
+        assertThat(charge.get("category").asText()).isEqualTo("FINANCIAL");
+        assertThat(charge.get("author").isNull()).isTrue();
+        assertThat(charge.get("pinned").asBoolean()).isFalse();
+        assertThat(charge.get("unread").asBoolean()).isTrue();
+        assertThat(charge.get("destination").get("kind").asText()).isEqualTo("STUDENTS");
+        assertThat(charge.get("destination").get("names")).isEmpty();
+        assertThat(charge.get("modality").asText()).isNotBlank();
+        assertThat(charge.get("unit").asText()).isEqualTo("Unit");
+        assertThat(view.get("items").get(0).get("origin").asText()).isEqualTo("ANNOUNCEMENT");
+        assertThat(view.get("items").get(0).get("category").isNull()).isTrue();
+
+        String first = "?studentId=" + f.first();
+        assertThat(ids(list(t, f.account(), Role.GUARDIAN, first + "&filter=ACADEMY"))).containsExactly(f.pinned().toString(), f.announcement().toString());
+        assertThat(ids(list(t, f.account(), Role.GUARDIAN, first + "&filter=FINANCIAL"))).containsExactly(f.charge().toString());
+        assertThat(ids(list(t, f.account(), Role.GUARDIAN, first + "&filter=MODALITY&modalityId=" + f.modality())))
+                .containsExactly(f.pinned().toString(), f.charge().toString(), f.announcement().toString());
+        assertThat(ids(list(t, f.account(), Role.GUARDIAN, first + "&filter=UNREAD"))).hasSize(4);
+        JsonNode page = list(t, f.account(), Role.GUARDIAN, first + "&size=2&page=2");
+        assertThat(ids(page)).containsExactly(f.charge().toString(), f.announcement().toString());
+        assertThat(page.get("total").asInt()).isEqualTo(4);
+        assertThat(ids(list(t, f.account(), Role.GUARDIAN, "?studentId=" + f.second())))
+                .containsExactly(f.pinned().toString(), f.closed().toString(), f.announcement().toString(), f.request().toString());
+
+        // Sino: dois comunicados e três automáticos, o dos dois filhos uma vez.
+        assertThat(bell(t, f.account(), Role.GUARDIAN)).isEqualTo(5);
+        JsonNode home = body(get(portal(t, f.account(), Role.GUARDIAN), "/home?studentId=" + f.first())).get("announcements");
+        assertThat(home.get("unreadCount").asInt()).isEqualTo(4);
+        List<String> shown = new ArrayList<>();
+        home.get("items").forEach(n -> shown.add(n.get("id").asText()));
+        assertThat(shown).containsExactly(f.pinned().toString(), f.closed().toString(), f.charge().toString(), f.announcement().toString());
+    }
+
+    @Test
+    @DisplayName("#1288: abrir o automático grava a leitura dos dois filhos e audita uma vez, sem título nem texto; \"Marcar todos\" limpa os dois tipos")
+    void opensAndDismissesAutomatics() throws Exception {
+        Family f = family();
+        Tenant t = f.t();
+
+        JsonNode detail = open(t, f.account(), Role.GUARDIAN, f.closed(), null);
+        assertThat(detail.get("body").asText()).isEqualTo("Texto do aviso");
+        assertThat(detail.get("unread").asBoolean()).isFalse();
+        assertThat(detail.get("origin").asText()).isEqualTo("AUTOMATIC");
+        assertThat(detail.get("authorRole").isNull()).isTrue();
+        assertThat(detail.get("situation").isNull()).isTrue();
+        assertThat(detail.get("action").get("kind").asText()).isEqualTo("CONTACT");
+        assertThat(detail.get("timeZone").asText()).isEqualTo("America/Sao_Paulo");
+        assertThat(adminJdbc().queryForObject("select count(*) from portal_notice_recipient where notice_id = ? and read_at is not null", Integer.class, f.closed())).isEqualTo(2);
+        assertThat(bell(t, f.account(), Role.GUARDIAN)).isEqualTo(4);
+        open(t, f.account(), Role.GUARDIAN, f.closed(), f.second());
+        assertThat(audits("portal_announcement.opened", f.closed())).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select entity_type || ' ' || after_data::text from audit_log where action = 'portal_announcement.opened' and entity_id = ?",
+                String.class, f.closed().toString())).startsWith("portal_notice ").doesNotContain("Título", "Texto do aviso");
+        assertThat(postTo(portal(t, f.account(), Role.GUARDIAN), "/" + f.charge() + "/open?studentId=" + f.second()).getStatus()).isEqualTo(404);
+
+        var done = postTo(portal(t, f.account(), Role.GUARDIAN), "/read-all");
+        assertThat(body(done).get("dismissed").asInt()).isEqualTo(4);
+        assertThat(bell(t, f.account(), Role.GUARDIAN)).isZero();
+        assertThat(list(t, f.account(), Role.GUARDIAN, "").get("unreadCount").asInt()).isZero();
+        assertThat(adminJdbc().queryForObject("select read_at is null and dismissed_at is not null from portal_notice_recipient where notice_id = ?", Boolean.class, f.charge())).isTrue();
+        assertThat(body(postTo(portal(t, f.account(), Role.GUARDIAN), "/read-all")).get("dismissed").asInt()).isZero();
+        assertThat(audits("portal_announcement.read_all", f.account())).isEqualTo(1);
+    }
+
+    private UUID charge(Tenant t, UUID student, String status) {
+        return br.com.ctcore.billing.BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 15000, status);
+    }
+
+    private JsonNode opened(Tenant t, UUID account, Role role, String type, String refType, UUID ref, UUID student) throws Exception {
+        return open(t, account, role, automatic(t, type, "FINANCIAL", "2026-12-01T12:00:00Z", null, refType, ref, account, student), null);
+    }
+
+    @Test
+    @DisplayName("#1288: o botão vale pela situação de agora: Pagar só para quem paga; em conferência, paga, cancelada ou apagada mudam o botão")
+    void actions() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        UUID s = student(t, "Aluno Um", "1990-01-01", acc);
+        enroll(t, s, "ACTIVE", 0);
+        UUID open = charge(t, s, "OPEN"), review = charge(t, s, "IN_REVIEW"), paid = charge(t, s, "PAID"), canceled = charge(t, s, "CANCELED");
+
+        JsonNode pay = opened(t, acc, Role.STUDENT, "CHARGE_CREATED", "charge", open, s);
+        assertThat(pay.get("situation").asText()).isEqualTo("OPEN");
+        assertThat(pay.get("action").get("kind").asText()).isEqualTo("PAY");
+        assertThat(pay.get("action").get("chargeId").asText()).isEqualTo(open.toString());
+        assertThat(pay.get("action").get("studentId").asText()).isEqualTo(s.toString());
+        JsonNode inReview = opened(t, acc, Role.STUDENT, "REMINDER_DUE", "charge", review, s);
+        assertThat(inReview.get("situation").asText()).isEqualTo("IN_REVIEW");
+        assertThat(inReview.get("action").get("kind").asText()).isEqualTo("CHARGE");
+        JsonNode receipt = opened(t, acc, Role.STUDENT, "PAYMENT_CONFIRMED", "charge", paid, s);
+        assertThat(receipt.get("situation").asText()).isEqualTo("PAID");
+        assertThat(receipt.get("action").get("kind").asText()).isEqualTo("RECEIPT");
+        assertThat(receipt.get("action").get("chargeId").asText()).isEqualTo(paid.toString());
+        for (UUID gone : new UUID[] {canceled, UUID.randomUUID()}) {
+            JsonNode closed = opened(t, acc, Role.STUDENT, "CHARGE_CREATED", "charge", gone, s);
+            assertThat(closed.get("situation").asText()).isEqualTo("CLOSED");
+            assertThat(closed.get("action").isNull()).isTrue();
+        }
+
+        UUID attempt = UUID.randomUUID();
+        adminJdbc().update("insert into payment_attempt (id, organization_id, unit_id, method, amount_cents, provider_id, expires_at) values (?, ?, ?, 'PIX', 30000, ?, now())",
+                attempt, t.orgId(), t.unitId(), attempt.toString());
+        for (UUID c : new UUID[] {open, charge(t, s, "OPEN")}) {
+            adminJdbc().update("insert into payment_attempt_charge (organization_id, attempt_id, charge_id, amount_cents) values (?, ?, ?, 15000)", t.orgId(), attempt, c);
+        }
+        JsonNode many = opened(t, acc, Role.STUDENT, "PAYMENT_REFUSED", "payment_attempt", attempt, s);
+        assertThat(many.get("action").get("kind").asText()).isEqualTo("PAY");
+        assertThat(many.get("action").get("chargeId").isNull()).isTrue();
+
+        JsonNode lesson = opened(t, acc, Role.STUDENT, "LESSON_CANCELED", null, null, s);
+        assertThat(lesson.get("action").get("kind").asText()).isEqualTo("LESSON");
+        assertThat(lesson.get("action").get("date").asText()).isEqualTo("2026-12-21");
+        for (String[] expected : new String[][] {{"PLAN_PRICE_CHANGED", "FINANCE"}, {"CLASS_CHANGED", "AGENDA"}, {"CLASS_CLOSED", "CONTACT"}, {"REQUEST_EXPIRED", "REQUESTS"},
+                {"GRADUATION", "GRADUATION"}, {"MODALITY_BLOCKED", "FINANCE"}, {"MODALITY_REACTIVATED", "AGENDA"}, {"MODALITY_ENDED", "CONTACT"}, {"STUDENT_MAJORITY", "CONTACT"}}) {
+            JsonNode other = opened(t, acc, Role.STUDENT, expected[0], null, null, s);
+            assertThat(other.get("action").get("kind").asText()).as(expected[0]).isEqualTo(expected[1]);
+            assertThat(other.get("situation").isNull()).isTrue();
+        }
+
+        // Quem não paga (responsável não financeiro do menor) não vê Pagar nem o caminho do Financeiro.
+        UUID other = account("outro@portal.example");
+        UUID minor = student(t, "Menor", "2015-01-01", null);
+        guardian(t, other, "11144477735", false, minor);
+        enroll(t, minor, "ACTIVE", 1);
+        JsonNode noPay = opened(t, other, Role.GUARDIAN, "CHARGE_CREATED", "charge", charge(t, minor, "OPEN"), minor);
+        assertThat(noPay.get("situation").asText()).isEqualTo("OPEN");
+        assertThat(noPay.get("action").isNull()).isTrue();
+        assertThat(opened(t, other, Role.GUARDIAN, "MODALITY_BLOCKED", null, null, minor).get("action").get("kind").asText()).isEqualTo("CONTACT");
+    }
+
+    @Test
+    @DisplayName("#1288: o automático é só da conta: outra conta, outra organização, 12 meses ou portal reduzido dão 404 e não contam")
+    void automaticIsolation() throws Exception {
+        Tenant a = tenant(), b = tenant();
+        UUID x = account("x@portal.example"), y = account("y@portal.example"), z = account("z@portal.example"), gone = account("saiu@portal.example");
+        UUID sx = student(a, "Aluno X", "1990-01-01", x), sy = student(a, "Aluno Y", "1990-01-01", y), sb = student(b, "Aluno B", "1990-01-01", z);
+        UUID former = student(a, "Ex Aluno", "1990-01-01", gone);
+        enroll(a, sx, "ACTIVE", 0);
+        enroll(a, sy, "ACTIVE", 1);
+        enroll(b, sb, "ACTIVE", 0);
+        enroll(a, former, "ENDED", 2);
+        UUID mine = automatic(a, "CLASS_CLOSED", "CLASS", "2026-12-01T12:00:00Z", null, null, null, x, sx);
+        UUID old = automatic(a, "CLASS_CLOSED", "CLASS", "2025-12-16T15:00:00Z", null, null, null, x, sx);
+        UUID reduced = automatic(a, "MODALITY_ENDED", "SITUATION", "2026-12-01T12:00:00Z", null, null, null, gone, former);
+
+        for (var who : new AccountPrincipal[] {portal(a, y, Role.STUDENT), portal(b, z, Role.STUDENT)}) {
+            assertThat(postTo(who, "/" + mine + "/open").getStatus()).isEqualTo(404);
+            assertThat(body(postTo(who, "/read-all")).get("dismissed").asInt()).isZero();
+        }
+        assertThat(postTo(portal(a, x, Role.STUDENT), "/" + old + "/open").getStatus()).isEqualTo(404);
+        assertThat(postTo(portal(a, gone, Role.STUDENT), "/" + reduced + "/open").getStatus()).isEqualTo(404);
+        assertThat(bell(a, gone, Role.STUDENT)).isZero();
+        assertThat(list(a, gone, Role.STUDENT, "").get("items")).isEmpty();
+        assertThat(list(a, y, Role.STUDENT, "").get("items")).isEmpty();
+        assertThat(bell(a, x, Role.STUDENT)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select count(*) from portal_notice_recipient where read_at is not null or dismissed_at is not null", Integer.class)).isZero();
+        for (Role role : new Role[] {Role.ADMINISTRATOR, Role.COORDINATOR, Role.TEACHER}) {
+            assertThat(postTo(portal(a, x, role), "/" + mine + "/open").getStatus()).isEqualTo(403);
+        }
+    }
 }

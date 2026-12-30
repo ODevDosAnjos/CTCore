@@ -5,6 +5,7 @@ import { join } from "node:path";
 // `SessionService.java`. Consulta nova por relógio: ponha a rota lá e só então o arquivo aqui.
 const conhecidos = [
   "features/notifications/useNotifications.ts",
+  "features/payments/PayByLinkPage.tsx", // issue 1290: volta da página do provedor
   "features/portal/usePaymentReturn.ts",
   "features/portal/usePortalShell.ts",
   "features/signup/useSignup.ts", // público, sem sessão

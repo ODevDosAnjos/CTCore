@@ -115,6 +115,23 @@ class PortalFinanceIT extends PortalTermBase {
     }
 
     @Test
+    @DisplayName("RN-PLA-05: a diferença de reajuste já gravada continua no portal e pode ser paga")
+    void oldReadjustmentDifference() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("aluno@portal.example");
+        UUID s = student(t, "Aluno Um", "1990-01-01", acc);
+        enroll(t, s, "ACTIVE", 0);
+        UUID diff = charge(t, s, 2, 500, "OPEN");
+        adminJdbc().update("update charge set type = 'READJUSTMENT_DIFF' where id = ?", diff);
+
+        JsonNode open = finance(t, acc, Role.STUDENT, "").get("open");
+
+        assertThat(ids(open)).containsExactly(diff.toString());
+        assertThat(open.get(0).get("type").asText()).isEqualTo("READJUSTMENT_DIFF");
+        assertThat(open.get(0).get("canPay").asBoolean()).isTrue();
+    }
+
+    @Test
     @DisplayName("CA2: scope=FAMILY traz as abertas dos filhos em unidades diferentes, com aluno e unidade, total da família do servidor; filho que não paga e histórico fora")
     void family() throws Exception {
         Tenant t = tenant();

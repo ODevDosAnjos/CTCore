@@ -1,5 +1,6 @@
 package br.com.ctcore.agenda;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.billing.BillingFixtures;
@@ -160,7 +161,11 @@ class ClassNoticesIT extends FutureLessonsBase {
         assertThat(cancel(narrow, me).getStatus()).isEqualTo(200);
         assertThat(to("LESSON_CANCELED")).containsExactly("da-turma@example.test");
         adminJdbc().update("delete from email_message");
+        adminJdbc().queryForList("select id from student where email = 'da-outra@example.test'", UUID.class).forEach(id -> PortalNoticeFixtures.studentAccount(adminJdbc(), id));
         assertThat(cancel(open, me).getStatus()).isEqualTo(200);
+        // #1288: o Evento sem turma fica só com a unidade.
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "LESSON_CANCELED")).singleElement()
+                .satisfies(n -> assertThat(n).containsEntry("unit_id", s.t().unitId()).containsEntry("modality_id", null));
         assertThat(to("LESSON_CANCELED")).containsExactly("da-outra@example.test", "da-turma@example.test");
     }
 
@@ -287,11 +292,45 @@ class ClassNoticesIT extends FutureLessonsBase {
         UUID main = klass(s.t(), "Principal", s.judo(), s.ana(), "ACTIVE"), idle = klass(s.t(), "Parada", s.judo(), s.ana(), "ACTIVE");
         student(s, "1990-01-01", "outro-horario@example.test", "ACTIVE", main, s.klass());
         student(s, "1990-01-01", "da-parada@example.test", "ACTIVE", main, idle);
+        adminJdbc().queryForList("select id from student where email = 'outro-horario@example.test'", UUID.class).forEach(id -> PortalNoticeFixtures.studentAccount(adminJdbc(), id));
         var me = who(s.t(), Role.COORDINATOR);
         assertThat(deactivateClass(s.klass(), me).getStatus()).isEqualTo(200);
         assertThat(to("CLASS_CLOSED")).containsExactly("outro-horario@example.test");
         assertThat(text("CLASS_CLOSED")).contains("A turma Judô foi encerrada");
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "CLASS_CLOSED")).singleElement()
+                .satisfies(n -> assertThat((String) n.get("body")).contains("A turma Judô foi encerrada"));
         assertThat(deactivateClass(idle, me).getStatus()).isEqualTo(200);
         assertThat(emails()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#1288: cancelar e mudar entram no portal de quem acompanha (os dois responsáveis do menor), com o título e o texto do e-mail; sem \"Avisar a turma\", nada")
+    void portalNotices() throws Exception {
+        Setup s = generated(MONDAY);
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), adult(s, "adulto@example.test"));
+        UUID kid = student(s, "2018-01-01", null, "ACTIVE");
+        guardian(s, kid, true, "mae@example.test");
+        guardian(s, kid, false, "pai@example.test");
+        PortalNoticeFixtures.guardianLinks(adminJdbc(), kid);
+        List<UUID> parents = adminJdbc().queryForList("select g.account_id from student_guardian sg join guardian g on g.id = sg.guardian_id where sg.student_id = ?", UUID.class, kid);
+        var me = who(s.t(), Role.COORDINATOR);
+
+        assertThat(cancel(at(s.klass(), next(MONDAY, 0)), me).getStatus()).isEqualTo(200);
+
+        var canceled = PortalNoticeFixtures.rows(adminJdbc(), "LESSON_CANCELED");
+        assertThat(canceled).extracting(n -> n.get("account_id")).containsExactlyInAnyOrder(account, parents.get(0), parents.get(1));
+        assertThat(canceled).extracting(n -> n.get("notice_id")).containsOnly(canceled.get(0).get("notice_id"));
+        assertThat(canceled.get(0)).containsEntry("title", "Aula cancelada: Judô, 21/06/2027").containsEntry("ref_date", "2027-06-21")
+                .containsEntry("modality_id", s.judo()).containsEntry("unit_id", s.t().unitId()).containsEntry("category", "CLASS");
+        assertThat((String) canceled.get(0).get("body")).contains("21/06/2027, das 19:00 às 20:00", "Motivo: Chuva forte").doesNotContain("Sintetico");
+        assertThat(text("LESSON_CANCELED")).startsWith("Aula cancelada: Judô, 21/06/2027 # ");
+
+        newTime(s, "20:00", "21:00", me, MONDAY);
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "CLASS_CHANGED")).isEmpty();
+        body(putClass(s.klass(), notifying(classBody(s, s.ana(), "19:00", "20:00", MONDAY)), me), 200);
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "CLASS_CHANGED")).hasSize(3).allSatisfy(n -> {
+            assertThat(n.get("title")).isEqualTo("Mudança na turma Judô");
+            assertThat((String) n.get("body")).contains("das 19:00 às 20:00");
+        });
     }
 }

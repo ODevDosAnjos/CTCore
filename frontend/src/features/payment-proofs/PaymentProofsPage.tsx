@@ -8,6 +8,7 @@ import { Person } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SupportLink } from "@/features/auth/SupportContact";
+import { ReadOnlyFree } from "@/features/subscription/ReadOnlyContext";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { groupProofs, type ProofGroup } from "./groupProofs";
@@ -101,5 +102,10 @@ function Content() {
 
 // RF-COB-05: comprovantes de Pix na chave em conferência; a barreira de dados é o servidor (403 vira "sem permissão" na própria tela).
 export function PaymentProofsPage() {
-  return <Content />;
+  // RN-ASS-28: a tela só confirma e recusa comprovante, que seguem livres com a assinatura em Somente leitura.
+  return (
+    <ReadOnlyFree>
+      <Content />
+    </ReadOnlyFree>
+  );
 }

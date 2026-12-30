@@ -3,14 +3,17 @@ package br.com.ctcore.payment;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.billing.PayLinks;
 import br.com.ctcore.integration.PaymentCharge;
 import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.integration.PaymentMethod;
 import br.com.ctcore.integration.PaymentStatus;
 import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
+import br.com.ctcore.isolation.OrganizationTransactions;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
@@ -42,11 +45,15 @@ class SimulatorController {
     private final PaymentGateway gateway;
     private final PaymentNotices notices;
     private final JdbcClient jdbc;
+    private final OrganizationTransactions transactions;
+    private final PayLinks payLinks;
 
-    SimulatorController(PaymentGateway gateway, PaymentNotices notices, @Lazy JdbcClient jdbc) {
+    SimulatorController(PaymentGateway gateway, PaymentNotices notices, @Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PayLinks payLinks) {
         this.gateway = gateway;
         this.notices = notices;
         this.jdbc = jdbc;
+        this.transactions = transactions;
+        this.payLinks = payLinks;
     }
 
     @GetMapping("/{id}")
@@ -110,11 +117,23 @@ class SimulatorController {
     }
 
     private String returnUrl(UUID reference) {
-        String kind = jdbc.sql("select kind from payment_reference_owner(:r)").param("r", reference).query(String.class).optional().orElse("CHARGE");
-        return switch (kind) {
+        var owner = jdbc.sql("select kind, organization_id from payment_reference_owner(:r)").param("r", reference)
+                .query((rs, n) -> new Owner(rs.getString(1), rs.getObject(2, UUID.class))).optional().orElse(new Owner("CHARGE", null));
+        return switch (owner.kind()) {
             case "INVOICE" -> "/configuracoes/assinatura?aba=faturas&pagamento=" + reference + "&resultado=";
             case "SIGNUP" -> "/cadastro/aceite/" + jdbc.sql("select signup_id from signup_charge where id = :r").param("r", reference).query(UUID.class).single() + "?retorno=";
-            default -> "/portal/financeiro?pagamento=" + reference + "&resultado=";
+            default -> Optional.ofNullable(owner.organization()).flatMap(org -> payLinkReturn(org, reference))
+                    .orElse("/portal/financeiro?pagamento=" + reference + "&resultado=");
         };
     }
+
+    /** Issue 1290: a tentativa sem conta veio do link de pagamento e volta para ele, se o código ainda puder ser refeito. */
+    private Optional<String> payLinkReturn(UUID org, UUID attempt) {
+        return transactions.provision(org, () -> jdbc.sql("select pc.charge_id from payment_attempt a join payment_attempt_charge pc on pc.organization_id = a.organization_id "
+                + "and pc.attempt_id = a.id where a.organization_id = :org and a.id = :id and a.created_by_account_id is null order by pc.charge_id limit 1")
+                .param("org", org).param("id", attempt).query(UUID.class).optional()
+                .flatMap(charge -> payLinks.current(org, charge)).map(code -> "/pagar/" + code + "?resultado="));
+    }
+
+    private record Owner(String kind, UUID organization) {}
 }

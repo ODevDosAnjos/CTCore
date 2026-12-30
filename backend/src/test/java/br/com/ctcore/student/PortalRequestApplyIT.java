@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -51,6 +52,7 @@ class PortalRequestApplyIT extends PortalRequestBase {
     @DisplayName("CA1, CA8: trocar a turma com portalRequestId muda a turma, aprova o pedido, audita as duas coisas e manda um e-mail; sem ele, o pedido não muda")
     void classChangeApproves() throws Exception {
         World w = world();
+        PortalNoticeFixtures.link(adminJdbc(), w.t().orgId(), w.acc(), "STUDENT");
         assertThat(put(w.admin(), w.student(), w.m().row(), "class", classBody(w.m(), null)).getStatus()).isEqualTo(200);
         assertThat(status(w.classId())).isEqualTo("OPEN");
         assertThat(mails(w.acc())).isZero();
@@ -65,6 +67,14 @@ class PortalRequestApplyIT extends PortalRequestBase {
         assertThat(auditsOf("portal_request.approved", w.classId())).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'student.class_changed' and entity_id = ?", Integer.class, w.student().toString())).isEqualTo(2);
         assertThat(mails(w.acc())).isEqualTo(1);
+        // #1288: o desfecho vira aviso do portal de quem pediu.
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "REQUEST_APPROVED")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(w.acc());
+            assertThat(n.get("student_id")).isEqualTo(w.student());
+            assertThat(n.get("modality_id")).isEqualTo(w.m().modality());
+            assertThat(n.get("title")).isEqualTo("Pedido aprovado");
+            assertThat(n.get("body")).isEqualTo("O seu pedido de troca de turma foi aprovado.");
+        });
     }
 
     @Test

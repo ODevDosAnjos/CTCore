@@ -178,6 +178,32 @@ class StudentSealsIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("Issue 1292 (RN-ALU-01, RN-ALU-09): sem endereço não há selo; sem CPF, sem e-mail e menor sem responsável financeiro continuam com ele")
+    void addressDoesNotSeal() throws Exception {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        today(LocalDate.of(2025, 6, 1));
+        LocalDate kid = LocalDate.of(2015, 1, 1);
+        adult(t, "Adulto Completo", "11111111111", "a@ficticia.example");
+        adult(t, "Adulto Sem Cpf", null, "b@ficticia.example");
+        adult(t, "Adulto Sem Email", "22222222222", null);
+        financial(t, student(t, "Menor Completo", kid, null, null, false), "33333333333", "r@ficticia.example", false);
+        student(t, "Menor Sem Financeiro", kid, "44444444444", "m@ficticia.example", false);
+        adminJdbc().update("update student set postal_code = null, street = null, number = null, complement = null, district = null, city = null, state = null "
+                + "where organization_id = ?", t.orgId());
+
+        JsonNode b = body("", c);
+        assertThat(seals(b, "Adulto Completo")).isEmpty();
+        assertThat(seals(b, "Menor Completo")).isEmpty();
+        for (String name : new String[] {"Adulto Sem Cpf", "Adulto Sem Email", "Menor Sem Financeiro"}) {
+            assertThat(seals(b, name)).as(name).containsExactly("INCOMPLETE_REGISTRATION");
+        }
+        JsonNode filtered = body("?seal=INCOMPLETE_REGISTRATION", c);
+        assertThat(names(filtered)).containsExactly("Adulto Sem Cpf", "Adulto Sem Email", "Menor Sem Financeiro");
+        assertThat(filtered.get("total").asLong()).isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("CA4, CA5: e-mail com problema de quem paga; só o do aluno menor não conta; ordem dos selos; sem selo, lista vazia")
     void emailProblemAndOrder() throws Exception {
         Tenant t = tenant();
