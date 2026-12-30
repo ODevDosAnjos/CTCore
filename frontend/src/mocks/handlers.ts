@@ -348,6 +348,7 @@ export const resetMockSession = () => {
   chosenAccounts = {};
   for (const k of Object.keys(mockDrafts)) delete mockDrafts[k];
   mockCharges = [];
+  mockBatches.clear();
   mockPaymentCases = initialPaymentCases();
   mockReminders = [];
   mockAnnouncements = initialAnnouncements();
@@ -1930,6 +1931,13 @@ let mockCharges: MockCharge[] = [];
 export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } | null; /** Feito no provedor, sem pessoa nem motivo (RN-PAG-14). */ origin?: "PROVIDER" };
 export type MockReceipt = { code: string; unitId: string; number: number; chargeId: string; amountCents: number; paidAt: string; studentName: string; method?: string; observation?: string | null; by?: { id: string; name: string }; suffix?: string; note?: string; refunds?: MockRefund[]; canceled?: { code: string; suffix: string; amountCents: number; note?: string; canceledAt: string }[] };
 let mockReceipts: MockReceipt[] = [];
+// Issue 1279: pedidos em lote já atendidos; o mesmo requestId com os mesmos dados repete a resposta (200), com outros é 409.
+const mockBatches = new Map<string, { hash: string; body: Record<string, unknown> }>();
+const batchRepeat = (requestId: string, hash: string) => {
+  const done = mockBatches.get(requestId);
+  if (!done) return null;
+  return done.hash === hash ? HttpResponse.json(done.body) : conflict();
+};
 const refundedOf = (r: MockReceipt) => (r.refunds ?? []).reduce((t, f) => t + f.amountCents, 0);
 const totalRefund = (r: MockReceipt) => r.refunds?.find((f) => f.kind === "TOTAL");
 // Recibo pelo código: o vigente ou um que o estorno cancelou (continua abrindo, com "cancelado").
@@ -2206,7 +2214,17 @@ const initialPaymentCases = () =>
   }));
 let mockPaymentCases = initialPaymentCases();
 const studentBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
-const batchIds = (ids: string[]) => ids.length >= 1 && ids.length <= 100 && new Set(ids).size === ids.length;
+// RN-COB-11: descrição, valor e formato do vencimento da avulsa, de um aluno ou em grupo.
+const oneOffFields = (b: { description?: unknown; amountCents?: unknown; dueOn?: unknown }) => {
+  const description = typeof b.description === "string" ? b.description.trim() : "";
+  const amountCents = b.amountCents as number;
+  const dueOn = typeof b.dueOn === "string" ? b.dueOn : "";
+  if (description.length < 1 || description.length > 80) return studentBad("description", "de 1 a 80 caracteres");
+  if (!Number.isInteger(amountCents) || amountCents < 1 || amountCents > 10_000_000) return studentBad("amountCents", "de 1 a 10000000");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueOn) || Number.isNaN(Date.parse(`${dueOn}T00:00:00Z`)) || isoDay(new Date(`${dueOn}T00:00:00Z`)) !== dueOn) return studentBad("dueOn", "use AAAA-MM-DD");
+  return { description, amountCents, dueOn };
+};
+const batchIds = (ids: string[], max = 100) => ids.length >= 1 && ids.length <= max && new Set(ids).size === ids.length;
 // 401 sem sessão, 403 sem STUDENT_MANAGE (só Coordenador e Administrador).
 const studentAccess = () => {
   if (!loggedIn) return unauthenticated();
@@ -6817,6 +6835,55 @@ export const routes: Route[] = [
     },
   },
   {
+    // Issue 1279 (RF-COB-04): pagamento de várias cobranças, tudo ou nada; o valor conferido vai junto e o mesmo requestId não paga de novo.
+    method: "post",
+    path: "/charges/payments",
+    resolver: async ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const b = ((await request.json().catch(() => ({}))) as { requestId?: string; method?: string; paidAt?: string; observation?: string; sendReceipt?: boolean; items?: { chargeId: string; amountCents?: number }[] }) ?? {};
+      if (!b.requestId) return studentBad("requestId", "obrigatório");
+      if (!["CASH", "PIX_KEY", "CARD_MACHINE", "TRANSFER"].includes(b.method ?? "")) return studentBad("method", "valor inválido");
+      if (b.paidAt && Date.parse(b.paidAt) > Date.now()) return studentBad("paidAt", "não pode ser futuro");
+      const observation = b.observation?.trim() || null;
+      if ((observation ?? "").length > 200) return studentBad("observation", "até 200 caracteres");
+      const items = b.items ?? [];
+      const ids = items.map((i) => i.chargeId);
+      if (!batchIds(ids)) return studentBad("items", "de 1 a 100, sem repetir");
+      if (items.some((i) => !Number.isInteger(i.amountCents))) return studentBad("items", "informe o valor de cada cobrança");
+      const send = !!b.sendReceipt;
+      const hash = JSON.stringify(["PAYMENTS", session.account.id, b.method, b.paidAt ?? null, observation, send, items.map((i) => `${i.chargeId}:${i.amountCents}`).sort()]);
+      const repeated = batchRepeat(b.requestId, hash);
+      if (repeated) return repeated;
+      const found = ids.map((id) => mockCharges.find((c) => c.id === id && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT)));
+      if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
+      const charges = found as MockCharge[];
+      const failures: { field: string; message: string }[] = [];
+      let notOpen = false;
+      charges.forEach((c, n) => {
+        const name = mockStudents.find((s) => s.id === c.studentId)?.name ?? "";
+        if (c.status !== "OPEN") {
+          failures.push({ field: `items[${n}]`, message: `${name}: a cobrança não está mais em aberto` });
+          notOpen = true;
+        } else if (c.amountCents !== items[n].amountCents) failures.push({ field: `items[${n}]`, message: `${name}: o valor mudou` });
+      });
+      if (failures.length) return error(409, notOpen ? "CHARGE_NOT_PAYABLE" : "CONFLICT", "Conflito.", failures);
+      const paidAt = b.paidAt ?? new Date().toISOString();
+      const receipts = { queued: 0, withoutAddress: 0 };
+      for (const c of [...charges].sort((x, y) => x.unitId.localeCompare(y.unitId) || x.id.localeCompare(y.id))) {
+        const number = mockReceipts.filter((r) => r.unitId === c.unitId).length + 1;
+        const code = crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase();
+        c.status = "PAID";
+        mockReceipts.push({ code, unitId: c.unitId, number, chargeId: c.id, amountCents: c.amountCents, paidAt, studentName: mockStudents.find((s) => s.id === c.studentId)?.name ?? "", method: b.method, observation, by: { id: session.account.id, name: session.account.name } });
+        const payer = payerOf(c.studentId);
+        if (send) receipts[payer.email && !payer.problem ? "queued" : "withoutAddress"] += 1;
+      }
+      const body = { paid: charges.length, totalCents: charges.reduce((t, c) => t + c.amountCents, 0), receipts };
+      mockBatches.set(b.requestId, { hash, body });
+      return HttpResponse.json(body, { status: 201 });
+    },
+  },
+  {
     // RF-COB-06 (#79): cobranças em atraso; mesma regra de "Em atraso" da lista. Administrador só a unidade dele; sem conta conectada, `daysToBlock` é nulo.
     method: "get",
     path: "/charges/overdue",
@@ -7225,13 +7292,10 @@ export const routes: Route[] = [
       const denied = studentAccess();
       if (denied) return denied;
       const b = ((await request.json().catch(() => ({}))) as { requestId?: string; unitId?: string; description?: unknown; amountCents?: unknown; dueOn?: unknown }) ?? {};
-      const description = typeof b.description === "string" ? b.description.trim() : "";
-      const amount = b.amountCents;
-      const dueOn = typeof b.dueOn === "string" ? b.dueOn : "";
       if (!b.unitId) return studentBad("unitId", "obrigatório");
-      if (description.length < 1 || description.length > 80) return studentBad("description", "de 1 a 80 caracteres");
-      if (!Number.isInteger(amount) || (amount as number) < 1 || (amount as number) > 10_000_000) return studentBad("amountCents", "de 1 a 10000000");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dueOn) || Number.isNaN(Date.parse(`${dueOn}T00:00:00Z`)) || isoDay(new Date(`${dueOn}T00:00:00Z`)) !== dueOn) return studentBad("dueOn", "use AAAA-MM-DD");
+      const fields = oneOffFields(b);
+      if (fields instanceof Response) return fields;
+      const { description, amountCents: amount, dueOn } = fields;
       if (dueOn < isoDay(new Date())) return studentBad("dueOn", "não pode ser anterior a hoje");
       const found = studentFor(params.id as string);
       if (found instanceof Response) return found;
@@ -7243,9 +7307,57 @@ export const routes: Route[] = [
       }
       if (!(mockEnrollments[found.id]?.modalities ?? []).some((m) => m.unitId === b.unitId) || (found.minor && !found.guardians.some((g) => g.financial)))
         return error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.");
-      const c: MockCharge = { id: b.requestId ?? crypto.randomUUID(), type: "ONE_OFF", studentId: found.id, unitId: b.unitId, modalityRowId: null, referenceMonth: null, dueOn, toleranceDays: 0, amountCents: amount as number, status: "OPEN", description, createdBy: { id: session.account.id, name: session.account.name } };
+      const c: MockCharge = { id: b.requestId ?? crypto.randomUUID(), type: "ONE_OFF", studentId: found.id, unitId: b.unitId, modalityRowId: null, referenceMonth: null, dueOn, toleranceDays: 0, amountCents: amount, status: "OPEN", description, createdBy: { id: session.account.id, name: session.account.name } };
       mockCharges.push(c);
       return HttpResponse.json(chargeRowView(c, isoDay(new Date())), { status: 201 });
+    },
+  },
+  {
+    // Issue 1279 (RN-COB-11): uma cobrança avulsa por aluno marcado ou da turma, tudo ou nada. A recusa diz todas as falhas em `studentIds[n]`; sem matrícula na unidade, sem nome.
+    method: "post",
+    path: "/charges/one-off",
+    resolver: async ({ request }) => {
+      const denied = studentAccess();
+      if (denied) return denied;
+      const b = ((await request.json().catch(() => ({}))) as { requestId?: string; unitId?: string; classId?: string; studentIds?: string[]; description?: unknown; amountCents?: unknown; dueOn?: unknown }) ?? {};
+      if (!b.requestId) return studentBad("requestId", "obrigatório");
+      if (!b.unitId) return studentBad("unitId", "obrigatório");
+      const fields = oneOffFields(b);
+      if (fields instanceof Response) return fields;
+      const { description, amountCents, dueOn } = fields;
+      const ids = b.studentIds ?? [];
+      const max = b.classId ? 200 : 100;
+      if (!batchIds(ids, max)) return studentBad("studentIds", `de 1 a ${max}, sem repetir`);
+      const hash = JSON.stringify(["ONE_OFF_CHARGES", session.account.id, b.unitId, b.classId ?? null, description, amountCents, dueOn, [...ids].sort()]);
+      const repeated = batchRepeat(b.requestId, hash);
+      if (repeated) return repeated;
+      const unitId = b.unitId;
+      if (!units.some((u) => u.id === unitId) || (activeRole() === "ADMINISTRATOR" && unitId !== ADMIN_UNIT)) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (dueOn < isoDay(new Date())) return studentBad("dueOn", "não pode ser anterior a hoje");
+      const klass = b.classId ? mockClasses.find((c) => c.id === b.classId && c.unitId === unitId) : undefined;
+      if (b.classId && !klass) return error(404, "NOT_FOUND", "Não encontrado.");
+      const found = ids.map((id) => mockStudents.find((s) => s.id === id));
+      if (found.some((s) => !s)) return error(404, "NOT_FOUND", "Não encontrado.");
+      const failures: { field: string; message: string }[] = [];
+      let stale = false;
+      (found as StudentDetail[]).forEach((s, n) => {
+        const field = `studentIds[${n}]`;
+        const rows = (mockEnrollments[s.id]?.modalities ?? []).filter((m) => m.unitId === unitId);
+        const inClass = !!klass && (!!klass.scenario?.roster.some((r) => r.id === s.id) || rows.some((m) => m.status === "ACTIVE" && (m.primaryClassId === klass.id || m.otherClassIds.includes(klass.id))));
+        if (studentAnonymizedAt[s.id]) {
+          failures.push({ field, message: "cadastro anonimizado" });
+          stale = true;
+        } else if (!rows.length) failures.push({ field, message: "aluno sem matrícula nesta unidade" });
+        else if (klass && !inClass) {
+          failures.push({ field, message: `${s.name}: não está mais nesta turma` });
+          stale = true;
+        } else if (s.minor && !s.guardians.some((g) => g.financial)) failures.push({ field, message: `${s.name}: menor sem responsável financeiro` });
+      });
+      if (failures.length) return stale ? error(409, "CONFLICT", "Conflito.", failures) : error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", failures);
+      for (const id of ids) mockCharges.push({ id: crypto.randomUUID(), type: "ONE_OFF", studentId: id, unitId, modalityRowId: null, referenceMonth: null, dueOn, toleranceDays: 0, amountCents, status: "OPEN", description, createdBy: { id: session.account.id, name: session.account.name } });
+      const body = { created: ids.length, totalCents: ids.length * amountCents };
+      mockBatches.set(b.requestId, { hash, body });
+      return HttpResponse.json(body, { status: 201 });
     },
   },
   {
@@ -8702,7 +8814,7 @@ function studentDataExport(list: StudentDetail[], fileName: string) {
 // RF-ASS-05 (RN-ASS-08): com a assinatura em Somente leitura, escrita da gestão volta 403; portal, /subscription, /auth, /platform e o aviso do provedor seguem livres, como no servidor.
 const somenteLeituraLivre = /^\/(portal|subscription|support-tickets|auth|platform|webhooks|simulator)(\/|$)/;
 // RN-ASS-28: as únicas escritas da gestão que Somente leitura aceita.
-const somenteLeituraPagamento = new Set(["post /charges/{id}/payments", "post /payment-proofs/{id}/confirm", "post /payment-proofs/{id}/refuse"]);
+const somenteLeituraPagamento = new Set(["post /charges/{id}/payments", "post /charges/payments", "post /payment-proofs/{id}/confirm", "post /payment-proofs/{id}/refuse"]);
 // Sem sessão, o painel responde 401 antes de olhar o perfil, como o servidor (issue 1192).
 const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
   !loggedIn && r.path.startsWith("/platform/") ? unauthenticated() :

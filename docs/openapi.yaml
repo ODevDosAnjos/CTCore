@@ -2617,8 +2617,8 @@ paths:
         409 `CHARGE_NOT_PAYABLE` e valor diferente do confirmado é 409 `CONFLICT` (se houver os dois, `CHARGE_NOT_PAYABLE`). Idempotente (RNF-12): `requestId`
         obrigatório; o mesmo pedido devolve 200 com o mesmo resultado, sem pagar, avisar nem auditar de novo; o mesmo `requestId` com outro corpo, ou de outra
         pessoa, é 409 `CONFLICT` sem campos. Com `sendReceipt`, o e-mail de cada recibo (e o de reativação) entra na fila e sai pela tarefa de envio, fora do
-        pedido; `receipts` conta os que entraram na fila e os de pagador sem e-mail ou com o endereço "Com problema". Funciona com a assinatura em Somente
-        leitura (RN-ASS-28).
+        pedido; `receipts` conta os que entraram na fila e os de pagador sem e-mail ou com o endereço "Com problema". Funciona com a assinatura em
+        Somente leitura (RN-ASS-28).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true

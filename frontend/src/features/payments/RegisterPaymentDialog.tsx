@@ -13,11 +13,10 @@ import { useToast } from "@/components/ui/toast";
 import { ReadOnlyFree } from "@/features/subscription/ReadOnlyContext";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { PAYMENT_METHODS, registerPayment, useReceiptDownload, type PaymentMethod, type PaymentReceipt } from "./usePayment";
+import { localDay, paidAtFor, PAYMENT_METHODS, registerPayment, useReceiptDownload, type PaymentMethod, type PaymentReceipt } from "./usePayment";
 import { ActionError } from "@/components/errors/ActionError";
 
 const MAX_OBSERVATION = 200;
-const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** O que a janela mostra da cobrança; `payerEmail` indefinido = o chamador não sabe (o recibo segue o e-mail cadastrado), nulo = sem e-mail cadastrado. */
 export interface PayingCharge {
@@ -69,7 +68,7 @@ export function RegisterPaymentDialog({
         method,
         amountCents,
         sendReceipt: sendReceipt && !noEmail,
-        ...(day === today ? {} : { paidAt: new Date(`${day}T12:00:00`).toISOString() }),
+        ...paidAtFor(day, today),
         ...(observation.trim() ? { observation: observation.trim() } : {}),
       });
       setPaid(done);

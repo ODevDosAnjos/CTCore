@@ -174,6 +174,15 @@ export interface OneOffInput {
   amountCents: number;
   dueOn: string;
 }
+// Espelham OneOffBatchInput e OneOffBatchResult do OpenAPI (issue 1279): `classId` só quando o alvo é uma turma.
+export interface OneOffBatchInput extends OneOffInput {
+  classId?: string;
+  studentIds: string[];
+}
+export interface OneOffBatchResult {
+  created: number;
+  totalCents: number;
+}
 // Espelha DailyReceipts do OpenAPI (RF-COB-08).
 export interface DailyReceiptsPerson {
   id: string;
