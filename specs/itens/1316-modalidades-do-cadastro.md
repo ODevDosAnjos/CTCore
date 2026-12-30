@@ -53,6 +53,7 @@ Só o Início do site (`site-inicio`). Gestão sem mudança de código: o assist
 
 ## 8. Prova
 
+- `tsc -p tsconfig.app.json --noEmit --incremental false` (sem gravar no `node_modules` compartilhado) e `eslint` dos dois testes alterados, pela trava: passaram.
 - Java: não compilado (máquina ocupada); fica para o CI.
 - Testes (ITs, Vitest, e2e, visual): não rodaram local; ficam para o CI.
 - Referências visuais: não geradas. Mudam os quatro casos de `site-inicio`.
