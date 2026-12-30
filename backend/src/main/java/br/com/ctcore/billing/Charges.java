@@ -112,6 +112,11 @@ public class Charges {
         return "(case when " + minor(charge, student) + " then " + account + ".email else coalesce(" + account + ".email, " + student + ".email) end)";
     }
 
+    /** A conta do portal de quem paga, pela mesma regra de {@link #payerEmail}; {@code guardian} é o responsável de {@link #payerGuardian}. */
+    public static String payerAccount(String charge, String student, String guardian) {
+        return "(case when " + minor(charge, student) + " then " + guardian + ".account_id else coalesce(" + guardian + ".account_id, " + student + ".account_id) end)";
+    }
+
     /** O telefone, pela mesma regra de {@link #payerEmail}; {@code guardian} é o de {@link #payerGuardian}. */
     public static String payerPhone(String charge, String student, String guardian) {
         return "(case when " + minor(charge, student) + " or " + guardian + ".id is not null then " + guardian + ".phone else " + student + ".phone end)";

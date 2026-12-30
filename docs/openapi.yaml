@@ -5932,17 +5932,20 @@ paths:
     get:
       summary: Avisos do aluno (RF-POR-06, RN-POR-01, RN-POR-02). Responsável e Aluno.
       description: |
-        Comunicados enviados (nunca o agendado) que alcançam o aluno escolhido por uma modalidade ativa, com o mesmo alcance do Início e do sino. Fixados no topo
-        (`pinned_until` ainda valendo no fuso da unidade do aviso), depois do mais recente ao mais antigo. `filter` `ALL` (padrão), `UNREAD` ou `MODALITY` (com
-        `modalityId` de modalidade ativa do aluno); `filter` desconhecido ou `modalityId` que o aluno não pratica: 400. `page` a partir de 1 e `size` padrão 20,
-        limitado a 50. `unread` é verdadeiro sem leitura do aluno e sem "limpo" da conta; `unreadCount` não depende do filtro. Com o portal reduzido, 200 com `reduced`
-        e lista vazia. `studentId` de aluno não ligado à conta ou de outra organização: 404. Gestão e Professor: 403. Com termo pendente: 403 `TERM_PENDING`.
-        Sem contato do professor, presença, frequência, progresso nem dado financeiro. Não altera dado. Cada item traz `pinnedUntil`, `summary`, `modality` e `unit`;
-        a resposta traz `allCount` e `modalities[].count` (avisos que o aluno alcança, sem o filtro).
+        Comunicados enviados (nunca o agendado) que alcançam o aluno escolhido por uma modalidade ativa, com o mesmo alcance do Início e do sino, mais os avisos
+        automáticos da conta sobre esse aluno (`origin` `AUTOMATIC`: cobrança, pagamento, aula, pedido, graduação, situação e 18 anos), com menos de 12 meses.
+        Comunicados fixados no topo (`pinned_until` ainda valendo no fuso da unidade do aviso), depois do mais recente ao mais antigo; o automático nunca é fixado.
+        `filter` `ALL` (padrão), `UNREAD`, `MODALITY` (com `modalityId` de modalidade ativa do aluno), `ACADEMY` (só comunicados) ou `FINANCIAL` (só automáticos de
+        categoria `FINANCIAL`); `filter` desconhecido ou `modalityId` que o aluno não pratica: 400. `page` a partir de 1 e `size` padrão 20, limitado a 50.
+        `unread` é verdadeiro sem leitura e sem "limpo"; as contagens não dependem do filtro. Com o portal reduzido, 200 com `reduced` e lista vazia.
+        `studentId` de aluno não ligado à conta ou de outra organização: 404. Gestão e Professor: 403. Com termo pendente: 403 `TERM_PENDING`.
+        Sem contato do professor, presença, frequência nem progresso; valor de cobrança só no aviso automático de quem paga. Não altera dado. Cada item traz
+        `pinnedUntil`, `summary`, `modality`, `unit`, `origin` e `category`; a resposta traz `allCount`, `academyCount`, `financialCount`, `modalities[].count` e
+        `students[].unreadCount`.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: studentId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: filter, in: query, required: false, schema: { type: string, enum: [ALL, UNREAD, MODALITY], default: ALL } }
+        - { name: filter, in: query, required: false, schema: { type: string, enum: [ALL, UNREAD, MODALITY, ACADEMY, FINANCIAL], default: ALL } }
         - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: page, in: query, required: false, description: Abaixo de 1 vale 1., schema: { type: integer, default: 1 } }
         - { name: size, in: query, required: false, description: Fora de 1 a 50 é ajustado para o limite mais próximo., schema: { type: integer, default: 20 } }
@@ -5962,6 +5965,10 @@ paths:
         responsável conta uma vez); repetir não duplica nem muda a abertura. Aviso que não alcança o aluno, agendado, de outra organização ou com o portal
         reduzido: 404, sem distinguir. Audita `portal_announcement.opened` na primeira abertura, sem título nem texto. Gestão e Professor: 403. Com termo pendente:
         403 `TERM_PENDING`.
+        Aviso automático: abre só para a conta destinatária, pelo aluno dela (sem `studentId`, o primeiro cartão que o tem); com 12 meses ou mais, 404. A leitura
+        vale para todos os alunos da conta no mesmo aviso. A resposta traz `situation` e `action`, calculados na hora: cobrança em aberto e a conta paga, `PAY`
+        (`chargeId` nulo quando são várias); em aberto e a conta não paga, sem botão; em conferência, `CHARGE`; paga, `RECEIPT`; cancelada, renegociada, estornada
+        ou apagada, `CLOSED` sem botão. Nos demais tipos `situation` é nulo.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5977,7 +5984,7 @@ paths:
     post:
       summary: Marcar todos os avisos como lidos (RF-POR-06, RN-COM-08). Responsável e Aluno.
       description: |
-        Limpa, para a conta, todos os avisos hoje não lidos de qualquer aluno ligado a ela; grava só uma marca de "limpo", nunca uma leitura (a gestão continua
+        Limpa, para a conta, todos os avisos hoje não lidos (comunicados e automáticos) de qualquer aluno ligado a ela; grava só uma marca de "limpo", nunca uma leitura (a gestão continua
         vendo zero leitores). Aviso enviado depois volta a contar. Responde com quantos foram limpos; repetir responde 0. Audita `portal_announcement.read_all`
         só se limpou algo. Com o portal reduzido, 0 sem gravar. Gestão e Professor: 403. Com termo pendente: 403 `TERM_PENDING`.
       security: [{ sessionCookie: [] }]
@@ -5998,7 +6005,8 @@ paths:
       summary: Moldura do portal (RF-POR-01, RN-POR-08). Responsável, Aluno e Professor.
       description: |
         Marca da organização do vínculo (`logoUrl` é a URL temporária assinada, nulo sem logo), `reduced` (a conta tem aluno matriculado e nenhum com modalidade
-        ativa) e `unreadAnnouncements` (comunicados enviados e ainda não lidos por algum aluno ligado à conta e não limpos por "Marcar todos como lidos"; 0 no portal reduzido). Considera só os alunos
+        ativa) e `unreadAnnouncements` (comunicados enviados e ainda não lidos por algum aluno ligado à conta e não limpos por "Marcar todos como lidos", mais os avisos
+        automáticos da conta não lidos e não limpos, com menos de 12 meses; cada aviso conta uma vez; 0 no portal reduzido). Considera só os alunos
         da conta da sessão. Com termo pendente que a conta deve aceitar: 403 `TERM_PENDING`. Não altera dado.
         `unitId` (opcional): escolhe, entre as `units` da pessoa, a unidade do rodapé (`unit`); id que não é dela é ignorado e vale a primeira.
         Professor (RF-ACE-05): a mesma moldura, sem termo de portal; traz a marca da organização do vínculo, `reduced` falso, `unit` nulo e
@@ -12101,11 +12109,18 @@ components:
               unit: { $ref: '#/components/schemas/PortalHomeRef' }
     PortalAnnouncementItem:
       type: object
-      required: [id, title, type, sentAt, pinned, unread, destination, author, pinnedUntil, summary, modality, unit]
+      required: [id, title, type, sentAt, pinned, unread, destination, author, pinnedUntil, summary, modality, unit, origin, category]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
-        type: { type: string, enum: [CANCELED_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL] }
+        type:
+          type: string
+          description: Os cinco primeiros são de comunicado; os demais, de aviso automático.
+          enum: [CANCELED_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL, CHARGE_CREATED, REMINDER_BEFORE, REMINDER_DUE, REMINDER_OVERDUE, BLOCK_WARNING,
+            PAYMENT_CONFIRMED, PAYMENT_REFUSED, PROOF_REFUSED, PLAN_PRICE_CHANGED, LESSON_CANCELED, CLASS_CHANGED, CLASS_CLOSED, REQUEST_APPROVED, REQUEST_REFUSED,
+            REQUEST_EXPIRED, REQUEST_CLOSED, GRADUATION, MODALITY_BLOCKED, MODALITY_REACTIVATED, MODALITY_ENDED, STUDENT_MAJORITY]
+        origin: { type: string, enum: [ANNOUNCEMENT, AUTOMATIC] }
+        category: { type: string, enum: [FINANCIAL, CLASS, REQUEST, GRADUATION, SITUATION], nullable: true, description: 'Assunto do aviso automático; nulo no comunicado.' }
         sentAt: { type: string, format: date-time }
         pinned: { type: boolean }
         unread: { type: boolean }
@@ -12124,27 +12139,39 @@ components:
       allOf:
         - $ref: '#/components/schemas/PortalAnnouncementItem'
         - type: object
-          required: [body, authorRole, timeZone]
+          required: [body, authorRole, timeZone, situation, action]
           properties:
+            situation: { type: string, enum: [OPEN, IN_REVIEW, PAID, CLOSED], nullable: true, description: 'Situação atual da cobrança do aviso automático; nulo nos demais.' }
+            action:
+              type: object
+              nullable: true
+              description: Botão do aviso automático; nulo no comunicado e quando não há o que fazer.
+              required: [kind, chargeId, date, studentId]
+              properties:
+                kind: { type: string, enum: [PAY, CHARGE, RECEIPT, FINANCE, LESSON, AGENDA, REQUESTS, GRADUATION, CONTACT] }
+                chargeId: { type: string, format: uuid, nullable: true }
+                date: { type: string, format: date, nullable: true, description: 'Dia da aula cancelada (`LESSON`).' }
+                studentId: { type: string, format: uuid, description: Aluno da tela de destino. }
             body: { type: string, description: 'Texto puro com quebras de linha, sem os sinais do formato (o link vira `texto (endereço)`); nunca HTML.' }
             authorRole: { type: string, enum: [COORDINATOR, ADMINISTRATOR, TEACHER], nullable: true, description: 'Papel de gestão mais alto do autor na organização (Coordenador, Administrador, Professor); nulo se não houver.' }
             timeZone: { type: string, description: 'Fuso IANA da unidade do aviso (sem unidade, o da unidade de matrícula do aluno); data e hora do aviso aberto são mostradas nele (America/Sao_Paulo, por exemplo).' }
     PortalAnnouncements:
       type: object
-      required: [reduced, students, studentId, filter, modalityId, modalities, unreadCount, allCount, items, page, size, total]
+      required: [reduced, students, studentId, filter, modalityId, modalities, unreadCount, allCount, academyCount, financialCount, items, page, size, total]
       properties:
         reduced: { type: boolean }
         students:
           type: array
           items:
             type: object
-            required: [id, name, self]
+            required: [id, name, self, unreadCount]
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
               self: { type: boolean }
+              unreadCount: { type: integer, minimum: 0, description: 'Não lidos deste aluno para a conta, comunicados e automáticos.' }
         studentId: { type: string, format: uuid }
-        filter: { type: string, enum: [ALL, UNREAD, MODALITY] }
+        filter: { type: string, enum: [ALL, UNREAD, MODALITY, ACADEMY, FINANCIAL] }
         modalityId: { type: string, format: uuid, nullable: true }
         modalities:
           type: array
@@ -12157,7 +12184,9 @@ components:
               name: { type: string }
               count: { type: integer, minimum: 0 }
         unreadCount: { type: integer, minimum: 0, description: 'Não lidos do aluno, independente do filtro.' }
-        allCount: { type: integer, minimum: 0, description: 'Total de avisos enviados que o aluno alcança, independente do filtro e da página.' }
+        allCount: { type: integer, minimum: 0, description: 'Total de avisos (comunicados e automáticos) do aluno, independente do filtro e da página.' }
+        academyCount: { type: integer, minimum: 0, description: 'Comunicados do aluno ("Da academia").' }
+        financialCount: { type: integer, minimum: 0, description: 'Avisos automáticos de categoria `FINANCIAL` do aluno.' }
         items: { type: array, items: { $ref: '#/components/schemas/PortalAnnouncementItem' } }
         page: { type: integer, minimum: 1 }
         size: { type: integer, minimum: 1, maximum: 50 }

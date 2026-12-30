@@ -37,7 +37,7 @@
   "/portal/card": {"status":400,"params":{"studentId":{"type":"string","format":"uuid"}}},
   "/portal/info": {"status":400,"params":{"studentId":{"type":"string","format":"uuid"}}},
   "/portal/schedule": {"status":400,"params":{"studentId":{"type":"string","format":"uuid"},"week":{"type":"string","format":"date"},"scope":{"type":"string","enum":["ALL","MAIN"]}}},
-  "/portal/announcements": {"status":400,"params":{"studentId":{"type":"string","format":"uuid"},"filter":{"type":"string","enum":["ALL","UNREAD","MODALITY"]},"modalityId":{"type":"string","format":"uuid"},"page":{"type":"integer"},"size":{"type":"integer"}}},
+  "/portal/announcements": {"status":400,"params":{"studentId":{"type":"string","format":"uuid"},"filter":{"type":"string","enum":["ALL","UNREAD","MODALITY","ACADEMY","FINANCIAL"]},"modalityId":{"type":"string","format":"uuid"},"page":{"type":"integer"},"size":{"type":"integer"}}},
   "/portal/shell": {"status":400,"params":{"unitId":{"type":"string","format":"uuid"}}},
   "/audit": {"status":422,"params":{"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},"actorId":{"type":"string","format":"uuid"},"unitId":{"type":"string","format":"uuid"},"area":{"type":"string","enum":["STUDENTS","FINANCIAL","AGENDA","COMMUNICATION","SETTINGS","ACCESS"]},"page":{"type":"integer","minimum":1},"size":{"type":"integer","enum":["25","50","100"]}}},
   "/audit/export": {"status":422,"params":{"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},"actorId":{"type":"string","format":"uuid"},"unitId":{"type":"string","format":"uuid"},"area":{"type":"string","enum":["STUDENTS","FINANCIAL","AGENDA","COMMUNICATION","SETTINGS","ACCESS"]}}},

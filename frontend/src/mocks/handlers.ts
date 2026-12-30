@@ -2666,18 +2666,27 @@ const portalNotices = [
   { id: "00000000-0000-0000-0000-0000000007e3", title: "Recesso de fim de ano", body: "A academia fecha de 24 a 31 de dezembro (texto fictício).", type: "GENERAL", daysAgo: 3, pinned: false, kind: "ORGANIZATION", names: [] as string[], modality: null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: null },
   { id: "00000000-0000-0000-0000-0000000007e4", title: "Judô Infantil sem aula na quarta", body: "Sem aula na quarta (texto fictício).", type: "CANCELED_CLASS", daysAgo: 4, pinned: false, kind: "CLASS", names: ["Judô Infantil"], modality: "Judô", reach: [CHILD_TWO], unit: "Unidade Centro" },
 ];
+// Avisos automáticos do portal (#1288): sem autor, com categoria e botão. Só do segundo filho e nascem lidos, para o número da aba, o Início e as contagens do
+// primeiro cartão não mudarem; não lido em teste vem por troca de resposta.
+const automaticNotices = [
+  { id: "00000000-0000-0000-0000-0000000007a1", title: "Cobrança perto do vencimento", body: "Mensalidade de Judô, de R$ 50,00, vence em breve (texto fictício).", type: "REMINDER_BEFORE", daysAgo: 2, category: "FINANCIAL", modality: "Judô", action: "PAY", chargeId: SECOND_CHARGE as string | null },
+  { id: "00000000-0000-0000-0000-0000000007a2", title: "Aula cancelada", body: "A aula de Judô Infantil foi cancelada (texto fictício).", type: "LESSON_CANCELED", daysAgo: 5, category: "CLASS", modality: "Judô", action: "LESSON", chargeId: null as string | null },
+].map((n) => ({ ...n, pinned: false, kind: "STUDENTS", names: [] as string[], reach: [CHILD_TWO], unit: "Unidade Centro" as string | null }));
+const mockNotices = [...portalNotices.map((n) => ({ ...n, category: null as string | null, action: null as string | null, chargeId: null as string | null })), ...automaticNotices];
+type MockNotice = (typeof mockNotices)[number];
 const noticeRead = new Set<string>();
 const noticeDismissed = new Set<string>();
 const NOTICE_AUTHOR = "Coordenação Fictícia";
 const studentModalities = (studentId: string) => (studentId === CHILD_TWO ? ["Judô"] : ["Jiu-Jitsu", "Judô"]);
-const noticeUnread = (studentId: string, id: string) => !noticeRead.has(`${studentId}:${id}`) && !noticeDismissed.has(id);
+const noticeUnread = (studentId: string, id: string) => !automaticNotices.some((n) => n.id === id) && !noticeRead.has(`${studentId}:${id}`) && !noticeDismissed.has(id);
 const noticesFor = (studentId: string, modality: string | null = null) =>
-  portalNotices
-    .filter((n) => n.reach.includes(studentId) && (modality === null || (n.modality ?? modality) === modality))
+  mockNotices
+    // Comunicado sem modalidade vale em todas; o automático só na dele.
+    .filter((n) => n.reach.includes(studentId) && (modality === null || (n.category ? n.modality : (n.modality ?? modality)) === modality))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.daysAgo - b.daysAgo || a.id.localeCompare(b.id));
-const noticeItem = (n: (typeof portalNotices)[number], studentId: string) => ({
+const noticeItem = (n: MockNotice, studentId: string) => ({
   id: n.id, title: n.title, type: n.type, sentAt: `${dayShift(-n.daysAgo)}T12:00:00Z`, pinned: n.pinned, unread: noticeUnread(studentId, n.id),
-  destination: { kind: n.kind, names: n.names }, author: NOTICE_AUTHOR,
+  destination: { kind: n.kind, names: n.names }, author: n.category ? null : NOTICE_AUTHOR, origin: n.category ? "AUTOMATIC" : "ANNOUNCEMENT", category: n.category,
   pinnedUntil: n.pinned ? dayShift(10) : null, summary: plainAnnouncement(n.body).replace(/\s+/g, " ").trim().slice(0, 100), modality: n.modality, unit: n.unit,
 });
 const unreadIds = (studentId: string) => noticesFor(studentId).filter((n) => noticeUnread(studentId, n.id)).map((n) => n.id);
@@ -2687,7 +2696,7 @@ const noticeSummary = (studentId: string) => ({
   items: noticesFor(studentId)
     .filter((n) => n.pinned || noticeUnread(studentId, n.id))
     .slice(0, 5)
-    .map((n) => ({ id: n.id, title: n.title, sentAt: `${dayShift(-n.daysAgo)}T12:00:00Z`, pinned: n.pinned, unread: noticeUnread(studentId, n.id), authorName: NOTICE_AUTHOR })),
+    .map((n) => ({ id: n.id, title: n.title, sentAt: `${dayShift(-n.daysAgo)}T12:00:00Z`, pinned: n.pinned, unread: noticeUnread(studentId, n.id), authorName: n.category ? null : NOTICE_AUTHOR })),
 });
 const portalNoticeGate = () => {
   const denied = portalAccess();
@@ -2703,14 +2712,17 @@ const portalAnnouncements = (url: URL) => {
   const filter = q.get("filter") ?? "ALL";
   const mine = studentModalities(selected).map(homeRef);
   const modalityId = filter === "MODALITY" ? q.get("modalityId") : null;
-  if (!["ALL", "UNREAD", "MODALITY"].includes(filter) || (filter === "MODALITY" && !mine.some((m) => m.id === modalityId))) return error(400, "VALIDATION_ERROR", "Dados inválidos.");
+  if (!["ALL", "UNREAD", "MODALITY", "ACADEMY", "FINANCIAL"].includes(filter) || (filter === "MODALITY" && !mine.some((m) => m.id === modalityId))) return error(400, "VALIDATION_ERROR", "Dados inválidos.");
   const size = Math.min(Math.max(Number(q.get("size") ?? 20) || 20, 1), 50);
   const page = Math.max(Number(q.get("page") ?? 1) || 1, 1);
-  const head = { students: cards.map((c) => ({ id: c.id, name: c.name, self: c.self })), studentId: selected, filter };
-  if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ ...head, reduced: true, modalityId: null, modalities: [], unreadCount: 0, allCount: 0, items: [], page, size, total: 0 });
-  const all = noticesFor(selected, mine.find((m) => m.id === modalityId)?.name ?? null).filter((n) => filter !== "UNREAD" || noticeUnread(selected, n.id));
+  const reduced = current.account.email === REDUCED_ACCOUNT;
+  const head = { students: cards.map((c) => ({ id: c.id, name: c.name, self: c.self, unreadCount: reduced ? 0 : unreadIds(c.id).length })), studentId: selected, filter };
+  if (reduced) return HttpResponse.json({ ...head, reduced, modalityId: null, modalities: [], unreadCount: 0, allCount: 0, academyCount: 0, financialCount: 0, items: [], page, size, total: 0 });
+  const kept = (n: MockNotice) => (filter === "UNREAD" ? noticeUnread(selected, n.id) : filter === "ACADEMY" ? !n.category : filter === "FINANCIAL" ? n.category === "FINANCIAL" : true);
+  const all = noticesFor(selected, mine.find((m) => m.id === modalityId)?.name ?? null).filter(kept);
+  const every = noticesFor(selected);
   return HttpResponse.json({
-    ...head, reduced: false, modalityId, modalities: mine.map((m) => ({ ...m, count: noticesFor(selected, m.name).length })), unreadCount: unreadIds(selected).length, allCount: noticesFor(selected).length, items: all.slice((page - 1) * size, page * size).map((n) => noticeItem(n, selected)), page, size, total: all.length,
+    ...head, reduced: false, modalityId, modalities: mine.map((m) => ({ ...m, count: noticesFor(selected, m.name).length })), unreadCount: unreadIds(selected).length, allCount: every.length, academyCount: every.filter((n) => !n.category).length, financialCount: every.filter((n) => n.category === "FINANCIAL").length, items: all.slice((page - 1) * size, page * size).map((n) => noticeItem(n, selected)), page, size, total: all.length,
   });
 };
 const portalOpenNotice = (id: string, studentId: string | null) => {
@@ -2719,7 +2731,16 @@ const portalOpenNotice = (id: string, studentId: string | null) => {
   const found = noticesFor(selected).find((n) => n.id === id);
   if (!cards.some((c) => c.id === selected) || !found || current.account.email === REDUCED_ACCOUNT) return error(404, "NOT_FOUND", "Não encontrado.");
   noticeRead.add(`${selected}:${id}`);
-  return HttpResponse.json({ ...noticeItem(found, selected), body: plainAnnouncement(found.body), authorRole: "COORDINATOR", timeZone: "America/Sao_Paulo" });
+  return HttpResponse.json({ ...noticeItem(found, selected), body: plainAnnouncement(found.body), authorRole: found.category ? null : "COORDINATOR", timeZone: "America/Sao_Paulo", ...noticeOutcome(found, selected) });
+};
+// O botão vale pela situação de agora da cobrança.
+const noticeOutcome = (n: MockNotice, studentId: string) => {
+  if (!n.action) return { situation: null, action: null };
+  const button = (kind: string) => ({ kind, chargeId: n.chargeId, date: kind === "LESSON" ? dayShift(1) : null, studentId });
+  if (!n.chargeId) return { situation: null, action: button(n.action) };
+  const situation = financeOpen().find((c) => c.id === n.chargeId)?.status ?? (financePaid.has(n.chargeId) ? "PAID" : "CLOSED");
+  const kind = { OPEN: "PAY", IN_REVIEW: "CHARGE", PAID: "RECEIPT" }[situation];
+  return { situation, action: kind ? button(kind) : null };
 };
 const portalReadAll = () => {
   if (current.account.email === REDUCED_ACCOUNT) return HttpResponse.json({ dismissed: 0 });

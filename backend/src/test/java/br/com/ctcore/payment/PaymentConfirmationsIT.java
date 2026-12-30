@@ -1,5 +1,6 @@
 package br.com.ctcore.payment;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -438,5 +439,53 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         expireLink(attempt.id());
         assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
         assertThat(refusedMails()).containsExactly(to + ":SENT");
+    }
+
+    @Test
+    @DisplayName("#1288: o responsável que iniciou a aprovada recebe no portal \"Pagamento confirmado\", um por cobrança; o e-mail não muda o aviso")
+    void confirmedNotices() {
+        var t = connected();
+        UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2016-01-01");
+        BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
+        UUID other = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, false);
+        PortalNoticeFixtures.guardianLinks(adminJdbc(), minor);
+        UUID starter = adminJdbc().queryForObject("select account_id from guardian where id = ?", UUID.class, other);
+        UUID c = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), minor, 15000, "OPEN");
+        var attempt = start(t, "PIX", new br.com.ctcore.audit.AuditActor(br.com.ctcore.audit.AuditActor.Type.ACCOUNT, starter, "GUARDIAN"), c);
+        sim().approve(attempt.providerId());
+        assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
+        assertThat(apply(t, attempt)).isEqualTo(Result.DUPLICATE);
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "PAYMENT_CONFIRMED")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(starter);
+            assertThat(n.get("ref_id")).isEqualTo(c);
+            assertThat(n.get("body")).isEqualTo("Recebemos o pagamento de R$ 150,00 por Pix em 08/12/2026 às 09:00, referente a Kimono. Recibo nº 1.");
+        });
+    }
+
+    @Test
+    @DisplayName("#1288: a recusa gera um aviso por tentativa, com os dois filhos, a quem iniciou; sem iniciador, a quem paga; repetir não duplica")
+    void refusedNotices() {
+        var t = connected();
+        var r = guardianRefusal(t);
+        PortalNoticeFixtures.link(adminJdbc(), t.orgId(), r.account(), "GUARDIAN");
+        // O segundo filho da tentativa também é do responsável que pagou.
+        adminJdbc().update("insert into student_guardian (organization_id, student_id, guardian_id, financial) "
+                + "select organization_id, id, ?, true from student where organization_id = ? and name = 'Ana Souza'", r.guardian(), t.orgId());
+        assertThat(apply(t, r.attempt())).isEqualTo(Result.APPLIED);
+        assertThat(apply(t, r.attempt())).isEqualTo(Result.DUPLICATE);
+        var rows = PortalNoticeFixtures.rows(adminJdbc(), "PAYMENT_REFUSED");
+        assertThat(rows).hasSize(2).extracting(n -> n.get("account_id")).containsOnly(r.account());
+        assertThat(rows).extracting(n -> n.get("notice_id")).containsOnly(rows.get(0).get("notice_id"));
+        assertThat(rows.get(0)).containsEntry("ref_type", "payment_attempt").containsEntry("ref_id", r.attempt().id()).containsEntry("title", "Pagamento não aprovado");
+        assertThat((String) rows.get(0).get("body")).contains("R$ 150,00", "Cartão de Débito", "Kimono", "Faixa", "continuam em aberto").doesNotContain("Pedro", "Ana Souza");
+
+        UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Maria Souza");
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), student);
+        var alone = start(t, "PIX", BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 10000, "OPEN"));
+        sim().refuse(alone.providerId());
+        expireLink(alone.id());
+        assertThat(apply(t, alone)).isEqualTo(Result.APPLIED);
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "PAYMENT_REFUSED")).filteredOn(n -> alone.id().equals(n.get("ref_id"))).singleElement()
+                .satisfies(n -> assertThat(n.get("account_id")).isEqualTo(account));
     }
 }

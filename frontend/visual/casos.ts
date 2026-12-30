@@ -176,6 +176,7 @@ export const casos: Caso[] = [
   { nome: "portal-agenda", rota: "/portal/agenda", perfil: aluno, agendaCanvas: true },
   { nome: "portal-avisos", rota: "/portal/avisos", perfil: aluno, avisosCanvas: true },
   { nome: "portal-aviso-aberto", rota: "/portal/avisos?aviso=00000000-0000-0000-0000-0000000007d2", perfil: aluno, avisosCanvas: true },
+  { nome: "portal-aviso-automatico", rota: "/portal/avisos?aviso=00000000-0000-0000-0000-0000000007a1", perfil: aluno, avisosCanvas: true },
   { nome: "portal-financeiro", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }] },
   { nome: "portal-pix-chave", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Enviar comprovante de Pix" }], aguardar: "[role=dialog] button[aria-label='Copiar chave' i], [role=dialog] button:has-text('Copiar chave')" },
   { nome: "portal-pagamento", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] button:has-text('Pagar R')" }, // issue 98: janela Pagar (a 390 px é página cheia)

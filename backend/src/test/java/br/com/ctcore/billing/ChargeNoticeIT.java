@@ -7,6 +7,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
+import br.com.ctcore.notification.PortalNoticeFixtures;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.organization.OrganizationBase;
 import java.time.Clock;
 import java.time.Instant;
@@ -25,9 +27,11 @@ class ChargeNoticeIT extends OrganizationBase {
     @Autowired br.com.ctcore.integration.Outbox outbox;
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
+    @Autowired org.springframework.context.MessageSource messages;
 
     private ChargeNoticeJob job() {
-        return new ChargeNoticeJob(transactions, jdbc, organizations, email, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/");
+        Clock clock = Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC);
+        return new ChargeNoticeJob(transactions, jdbc, organizations, email, new PortalNotices(jdbc, messages, clock), clock, "https://app.test/");
     }
 
     private UUID charge(Tenant t, UUID student, String due, String status) {
@@ -185,6 +189,7 @@ class ChargeNoticeIT extends OrganizationBase {
         var t = tenant();
         UUID bad = charge(t, adult(t, "notice-erro@example.com"), "2100-01-09", "OPEN");
         UUID good = charge(t, adult(t, "notice-boa@example.com"), "2100-01-10", "OPEN");
+        adminJdbc().queryForList("select student_id from charge where id in (?, ?)", UUID.class, bad, good).forEach(s -> PortalNoticeFixtures.studentAccount(adminJdbc(), s));
         EmailService failing = org.mockito.Mockito.mock(EmailService.class, org.mockito.AdditionalAnswers.delegatesTo(email));
         org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar notice-erro@example.com")).when(failing).send(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq("notice-erro@example.com"),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
@@ -193,7 +198,8 @@ class ChargeNoticeIT extends OrganizationBase {
         logs.start();
         root.addAppender(logs);
         try {
-            new ChargeNoticeJob(transactions, jdbc, organizations, failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/").runOnce();
+            new ChargeNoticeJob(transactions, jdbc, organizations, failing, new PortalNotices(jdbc, messages, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC)),
+                    Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), "https://app.test/").runOnce();
         } finally {
             root.detachAppender(logs);
         }
@@ -201,5 +207,25 @@ class ChargeNoticeIT extends OrganizationBase {
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("notice-erro") || e.getThrowableProxy() != null);
         assertThat(adminJdbc().queryForObject("select notified_at is null from charge where id = ?", Boolean.class, bad)).isTrue();
         assertThat(adminJdbc().queryForObject("select notified_at is not null from charge where id = ?", Boolean.class, good)).isTrue();
+        // #1288: o aviso do portal é desfeito junto com a cobrança que falhou.
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "CHARGE_CREATED")).extracting(n -> n.get("ref_id")).containsExactly(good);
+    }
+
+    @Test
+    @DisplayName("#1288: \"Nova cobrança\" no portal de quem paga, também sem e-mail; uma vez por cobrança, sem o nome do aluno")
+    void portalNotice() {
+        var t = tenant();
+        UUID s = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Sem Email");
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), s);
+        UUID c = charge(t, s, "2100-01-10", "OPEN");
+        job().runOnce();
+        job().runOnce();
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "CHARGE_CREATED")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(account);
+            assertThat(n.get("student_id")).isEqualTo(s);
+            assertThat(n.get("ref_id")).isEqualTo(c);
+            assertThat(n.get("title")).isEqualTo("Nova cobrança");
+            assertThat((String) n.get("body")).startsWith("Kimono, de R$").endsWith("150,00, vence em 10/01/2100.").doesNotContain("Sem Email");
+        });
     }
 }

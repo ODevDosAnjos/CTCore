@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -123,5 +124,27 @@ class ManualDeactivationIT extends BlockBase {
         assertThat(situation(elsewhere)).isEqualTo("ACTIVE");
         assertThat(situation(rowNone)).isEqualTo("BLOCKED_OVERDUE");
         assertThat(mails("MODALITY_BLOCKED", "a@aluno.example")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#1288 (D3): inativar avisa no portal os dois responsáveis do menor, não só o financeiro, sem o nome do aluno")
+    void portalNotice() throws Exception {
+        Tenant t = connected();
+        UUID minor = student(t, "Criança Sintética", "2016-01-01", null);
+        UUID financial = account("pai-" + UUID.randomUUID() + "@resp.example"), other = account("mae-" + UUID.randomUUID() + "@resp.example");
+        guardian(t, financial, "52998224725", true, minor);
+        guardian(t, other, "11144477735", false, minor);
+        PortalNoticeFixtures.guardianLinks(adminJdbc(), minor);
+        Setup m = setup(t, minor, 0);
+
+        assertThat(inactivate(coordinator(t), minor, body(REASON, m.row()))).isEqualTo(200);
+
+        String modality = adminJdbc().queryForObject("select name from modality where id = ?", String.class, m.modality());
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_BLOCKED")).hasSize(2).allSatisfy(n -> {
+            assertThat(n.get("account_id")).isIn(financial, other);
+            assertThat(n.get("modality_id")).isEqualTo(m.modality());
+            assertThat(n.get("title")).isEqualTo("Modalidade bloqueada");
+            assertThat(n.get("body")).isEqualTo("A modalidade " + modality + " foi bloqueada.");
+        }).extracting(n -> n.get("account_id")).doesNotHaveDuplicates();
     }
 }

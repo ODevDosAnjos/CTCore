@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.ScopedAudit;
@@ -23,6 +24,7 @@ class MajorityNoticeJobIT extends OrganizationBase {
     @Autowired br.com.ctcore.notification.Notifications notifications;
     @Autowired EmailService emails;
     @Autowired ScopedAudit audit;
+    @Autowired br.com.ctcore.notification.PortalNotices portalNotices;
 
     final Clock clock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
 
@@ -54,7 +56,7 @@ class MajorityNoticeJobIT extends OrganizationBase {
         guardian(t, late, "g3@majority.example", true, false);
         guardian(t, adultAtSignup, "g4@majority.example", true, false);
         guardian(t, tomorrow, "g5@majority.example", true, false);
-        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications, portalNotices);
 
         assertThat(job.runOnce()).isEqualTo(2);
         assertThat(adminJdbc().queryForList("select id from student where majority_notice_at is not null", UUID.class)).containsExactlyInAnyOrder(due, late);
@@ -75,12 +77,31 @@ class MajorityNoticeJobIT extends OrganizationBase {
         Tenant t = tenant();
         var admin = linked(t.orgId(), br.com.ctcore.identity.Role.ADMINISTRATOR, "majnot-", t.unitId());
         UUID due = student(t, "Aluno Dezoito", "2008-06-15", "2026-01-01T00:00:00Z");
-        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications, portalNotices);
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(job.runOnce()).isZero();
         var rows = adminJdbc().queryForList("select type, ref_type, ref_id, params::text as params from notification where link_id = ?", admin.activeLinkId());
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0)).containsEntry("type", "STUDENT_MAJORITY").containsEntry("ref_type", "student").containsEntry("ref_id", due);
         assertThat((String) rows.get(0).get("params")).contains("Aluno Dezoito");
+    }
+
+    @Test
+    @DisplayName("#1288: o aviso dos 18 anos entra no portal dos responsáveis ligados, uma vez, sem o nome do aluno")
+    void portalNotice() {
+        Tenant t = tenant();
+        UUID due = student(t, "Aluno Dezoito", "2008-06-15", "2026-01-01T00:00:00Z");
+        guardian(t, due, "p1@majority.example", true, false);
+        guardian(t, due, "p2@majority.example", false, false);
+        PortalNoticeFixtures.guardianLinks(adminJdbc(), due);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications, portalNotices);
+
+        job.runOnce();
+        job.runOnce();
+
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "STUDENT_MAJORITY")).hasSize(2).allSatisfy(n -> {
+            assertThat(n.get("title")).isEqualTo("Aluno completou 18 anos");
+            assertThat(n.get("body")).isEqualTo("O aluno completou 18 anos. A academia vai avaliar como seguir com o cadastro e com a cobrança.");
+        });
     }
 }
