@@ -86,6 +86,8 @@ const NOT_AUDITED = [
   "ENROLLMENT_MODALITY", "CHARGE", "GRADUATION", "TRAINING_CLASS", "PLAN",
   // Situações do pedido de aula experimental que nada grava ainda, e a tentativa de envio dele.
   "NO_SHOW", "ENROLLED", "NO_RESPONSE", "TRIAL",
+  // Limite de tentativas por IP da página de pagamento pelo link (`SignupRateLimit.Kind`, issue 1290).
+  "PAY_LINK", "PAY_LINK_START",
   // Cobrança automática não é da 1.0 (RNF-57): nada a grava.
   "AUTO_DEBIT",
 ];
