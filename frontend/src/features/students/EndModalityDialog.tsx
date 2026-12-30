@@ -6,6 +6,7 @@ import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { Select, Textarea } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { useBelowSm } from "@/components/query/useBelowSm";
+import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { chargeMonth, chargeName } from "./modalityDialogSummary";
 import { combine, ModalityDialog } from "./ModalityPickers";
@@ -29,6 +30,8 @@ export function EndModalityDialog({ studentId, studentName, row, others = [], on
   const k = "students.record.enrollment.end.";
   const noteId = useId();
   const narrow = useBelowSm();
+  // RN-ACE-32: sem a liberação de cancelar, a modalidade é encerrada e as cobranças em aberto ficam mantidas.
+  const canCancel = useOptionalPermissions()?.permissions?.CHARGE_CANCEL !== "NONE";
   const preview = useEndPreview(studentId, row.id);
   const [reason, setReason] = useState(EMPTY_REASON);
   const [note, setNote] = useState("");
@@ -60,7 +63,7 @@ export function EndModalityDialog({ studentId, studentName, row, others = [], on
       submitVariant="dangerSolid"
       cancelLabel={narrow ? t("common.cancel") : undefined}
       title={t(`${k}title`, { modality: row.modality.name })}
-      effect={t(`${k}effect`)}
+      effect={t(canCancel ? `${k}effect` : `${k}effectKeep`)}
       state={state}
       retry={retry}
       submitLabel={t(`${k}submit`)}
@@ -103,6 +106,8 @@ export function EndModalityDialog({ studentId, studentName, row, others = [], on
                     <span className="text-muted-foreground">{formatCurrency(c.amountCents)}</span>
                     {c.afterRequest ? (
                       <span>{t(`${k}autoCanceled`)}</span>
+                    ) : !canCancel ? (
+                      <span>{t(`${k}keep`)}</span>
                     ) : (
                       <Select aria-label={nameOf(c)} value={canceled[c.id] ? "cancel" : "keep"} onChange={(e) => setCanceled((s) => ({ ...s, [c.id]: e.target.value === "cancel" }))}>
                         <option value="keep">{t(`${k}keep`)}</option>
@@ -130,6 +135,8 @@ export function EndModalityDialog({ studentId, studentName, row, others = [], on
                         <td className="px-3 py-2">
                           {c.afterRequest ? (
                             t(`${k}autoCanceled`)
+                          ) : !canCancel ? (
+                            t(`${k}keep`)
                           ) : (
                             <SegmentedChoice
                               label={nameOf(c)}

@@ -71,7 +71,7 @@ class SignupFirstInvoiceIT extends SignupBase {
         assertThat(count("signup_charge") + count("signup_acceptance") + count("organization")).isZero();
         assertThat(pay(id, "k2", payBody()).getResponse().getStatus()).isEqualTo(200);
         assertThat(count("signup_acceptance")).isEqualTo(3);
-        assertThat(admin.queryForObject("select count(*) from signup_acceptance where (version = 1 or kind = 'DPA' and version = 2) and ip is not null and accepted_at = now() - interval '0'", Long.class))
+        assertThat(admin.queryForObject("select count(*) from signup_acceptance where (version = 1 or kind in ('TERMS', 'DPA') and version = 2) and ip is not null and accepted_at = now() - interval '0'", Long.class))
                 .isLessThanOrEqualTo(3);
     }
 
@@ -79,7 +79,7 @@ class SignupFirstInvoiceIT extends SignupBase {
     @DisplayName("RF-PNL-07: CA8: versão nova publicada depois de a tela abrir responde 409 e nada é gravado")
     void staleDocumentVersion() throws Exception {
         UUID id = confirmedSignup(null);
-        admin.update("insert into platform_document (kind, version, body) values ('TERMS', 2, 'Texto novo dos termos de uso.')");
+        admin.update("insert into platform_document (kind, version, body) values ('TERMS', 3, 'Texto novo dos termos de uso.')");
         try {
             var r = pay(id, "k1", payBody());
             assertThat(r.getResponse().getStatus()).isEqualTo(409);

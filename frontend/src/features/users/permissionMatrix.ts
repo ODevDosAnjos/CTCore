@@ -2,7 +2,8 @@ import { TEACHER_KEYS, type TeacherKey } from "@/features/units/useUnitSettings"
 
 // Matriz fixa da Tabela de permissões (RF-ACE-09): uma linha por linha da tabela "Permissões" de
 // docs/especificacao/02-contas-e-acesso.md, cada uma com a permissão do servidor (`key`, enum `Permission`) e o nível/escopo
-// de cada perfil no formato do CSV de testes do back-end (backend/src/test/resources/permission-table.csv).
+// de cada perfil no formato do CSV de testes do back-end (backend/src/test/resources/permission-table.csv). Na célula,
+// `#n` é a chave do Professor na unidade e `@nome` é a chave que o Coordenador libera a cada Administrador (RN-ACE-32).
 // permissionMatrix.test.ts reprova se um dos três lados mudar sem os outros. Textos em pt-BR.json (`permissionsTable`).
 export type Grants = [coordinator: string, administrator: string, teacher: string];
 export const AREAS = ["students", "finance", "operation", "communication", "people", "settings"] as const;
@@ -23,7 +24,10 @@ export const MATRIX: MatrixRow[] = [
   row("benefits", "BENEFITS", "finance"),
   row("plans", "PLANS", "finance"),
   row("collections", "COLLECTIONS", "finance"),
-  row("chargeAdjustments", "CHARGE_ADJUSTMENTS", "finance"),
+  row("refund", "REFUND", "finance", ["FULL/ALL", "FULL/UNITS@refund", "NONE"]),
+  row("chargeCancel", "CHARGE_CANCEL", "finance", ["FULL/ALL", "FULL/UNITS@cancelCharge", "NONE"]),
+  row("renegotiation", "RENEGOTIATION", "finance"),
+  row("revenue", "REVENUE", "finance", ["FULL/ALL", "FULL/UNITS@revenue", "NONE"]),
   row("classes", "CLASSES_MANAGE", "operation"),
   row("agendaView", "AGENDA_VIEW", "operation", ["FULL/ALL", "FULL/UNITS", "FULL/CLASSES"]),
   row("agendaEdit", "AGENDA_EDIT", "operation", ["FULL/ALL", "FULL/UNITS", "FULL/CLASSES#1"]),
@@ -53,7 +57,7 @@ const SCOPE_SEAL: Record<string, Seal> = { ALL: "all", UNITS: "units", CLASSES: 
 
 /** Selo da célula (D3): NONE e NOTICE não acessam; READ só consulta; FULL e OWN pelo escopo. */
 export function sealOf(grant: string): Seal {
-  const [level, scope = ""] = grant.replace(/#\d+$/, "").split("/");
+  const [level, scope = ""] = grant.replace(/[#@].*$/, "").split("/");
   if (level === "READ") return "read";
   if (level === "FULL" || level === "OWN") return SCOPE_SEAL[scope] ?? "none";
   return "none";

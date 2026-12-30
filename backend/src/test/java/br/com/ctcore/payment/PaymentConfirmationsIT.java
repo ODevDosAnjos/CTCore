@@ -367,7 +367,9 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
         assertThat(refusedMails()).containsExactly("pagador-recusa@example.com:SENT");
         assertThat(outbox.list().stream().filter(m -> m.recipient().equals("pagador-recusa@example.com")).map(br.com.ctcore.integration.Outbox.Message::content).toList())
-                .singleElement().satisfies(body -> assertThat(body).contains("Pix", "R$ 100,00"));
+                // Issue 1290: quem não entrou numa conta recebe o link que não pede login.
+                .singleElement().satisfies(body -> assertThat(body).contains("Pix", "R$ 100,00", "http://localhost:5173/pagar/" + br.com.ctcore.identity.Codes.derived(
+                        br.com.ctcore.billing.PayLinks.key("YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE="), "pay-link:v1|" + c + "|student")).doesNotContain("portal/financeiro"));
 
         UUID none = charge(t, "João Lima", 8000, "OPEN");
         adminJdbc().update("update student set email = null where id = (select student_id from charge where id = ?)", none);

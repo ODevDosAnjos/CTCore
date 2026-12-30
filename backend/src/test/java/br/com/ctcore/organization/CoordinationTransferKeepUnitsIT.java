@@ -19,7 +19,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RN-ORG-06 / RN-ORG-07 / RN-ASS-21 (#609): o antigo Coordenador sai sem acesso, ou fica Administrador só nas unidades marcadas. */
+/** RN-ORG-06 / RN-ORG-07 (#609): o antigo Coordenador sai sem acesso, ou fica Administrador só nas unidades marcadas. */
 class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
     @Autowired br.com.ctcore.permission.Permissions permissions;
 
@@ -71,11 +71,11 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
         assertThat(adminJdbc().queryForObject("select count(*) from account_session where id = ?", Integer.class, portalSession)).isEqualTo(1);
         assertThat(withSession(MockMvcRequestBuilders.get("/api/v1/organization"), a).getStatus()).isEqualTo(401);
         assertThat(emails(b.email)).isEqualTo(1);
-        assertThat(audit(t).get(0).toString()).contains("keptUnitIds", "seats");
+        assertThat(audit(t).get(0).toString()).contains("keptUnitIds").doesNotContain("seats");
     }
 
     @Test
-    @DisplayName("CA3 / CA4 / CA9: com unidades, o antigo é Administrador só nelas, reaproveita a linha encerrada, mantém a sessão e a auditoria traz as unidades e as vagas")
+    @DisplayName("CA3 / CA4 / CA9: com unidades, o antigo é Administrador só nelas, reaproveita a linha encerrada, mantém a sessão e a auditoria traz as unidades")
     void withUnits() throws Exception {
         var t = tenant();
         UUID second = unit(t, true);
@@ -96,7 +96,7 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
         assertThat(reachable.getStatus()).isEqualTo(200);
         assertThat(reachable.getContentAsString()).contains(t.unitId().toString(), second.toString());
         String trail = audit(t).get(0).toString();
-        assertThat(trail).contains("keptUnitIds", t.unitId().toString(), second.toString(), "seats").doesNotContain(a.reauth, "password");
+        assertThat(trail).contains("keptUnitIds", t.unitId().toString(), second.toString()).doesNotContain("seats", a.reauth, "password");
     }
 
     @Test
@@ -145,17 +145,12 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
     }
 
     @Test
-    @DisplayName("CA8: só o Coordenador lê o valor da vaga; o valor vem da tabela de preços")
-    void seatPrice() throws Exception {
+    @DisplayName("Issue 1266 (RN-ASS-20): a rota do valor da vaga não existe mais; com sessão é 404 para qualquer perfil e sem sessão 401")
+    void seatPriceIsGone() throws Exception {
         var t = tenant();
-        var a = new Member(t, Role.COORDINATOR, "ACTIVE");
-        var get = MockMvcRequestBuilders.get("/api/v1/organization/admin-seat-price");
-        var ok = call(get, a.principal()).getResponse();
-        assertThat(ok.getStatus()).isEqualTo(200);
-        assertThat(ok.getContentAsString()).contains("\"adminSeatCents\":5000");
-        for (Role role : List.of(Role.ADMINISTRATOR, Role.TEACHER, Role.STUDENT)) {
+        for (Role role : List.of(Role.COORDINATOR, Role.ADMINISTRATOR, Role.TEACHER, Role.STUDENT)) {
             assertThat(call(MockMvcRequestBuilders.get("/api/v1/organization/admin-seat-price"), new Member(t, role, "ACTIVE").principal()).getResponse().getStatus())
-                    .as(role.name()).isEqualTo(403);
+                    .as(role.name()).isEqualTo(404);
         }
         assertThat(call(MockMvcRequestBuilders.get("/api/v1/organization/admin-seat-price"), null).getResponse().getStatus()).isEqualTo(401);
     }

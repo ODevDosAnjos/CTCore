@@ -103,7 +103,7 @@ class TeacherManagementIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA3, CA5, CA12: conta ativa liga e vira Administrador ativo com vaga; o vínculo de Professor segue; repetir é idempotente")
+    @DisplayName("CA3, CA5, CA12: conta ativa liga e vira Administrador ativo; o vínculo de Professor segue; repetir é idempotente")
     void activeAccountTurnsOn() throws Exception {
         var t = tenant();
         UUID b = unit(t, "B");
@@ -122,11 +122,11 @@ class TeacherManagementIT extends OrganizationBase {
             assertThat(u.get("enabled").asBoolean()).isEqualTo(u.get("unitId").asText().equals(t.unitId().toString()));
             assertThat(u.get("invitePending").asBoolean()).isFalse();
         }
-        assertThat(adminRow(t, c, p).get("seats").asInt()).isEqualTo(1);
+        assertThat(adminRow(t, c, p).get("units")).hasSize(1);
         // segunda unidade entra no mesmo vínculo
         assertThat(put(p, b, true, c).getStatus()).isEqualTo(200);
         assertThat(units(link)).containsExactlyInAnyOrder(t.unitId(), b);
-        assertThat(adminRow(t, c, p).get("seats").asInt()).isEqualTo(2);
+        assertThat(adminRow(t, c, p).get("units")).hasSize(2);
         // CA12
         assertThat(put(p, b, true, c).getStatus()).isEqualTo(200);
         assertThat(adminJdbc().queryForObject("select count(*) from account_link where account_id = ? and role = 'ADMINISTRATOR'", Integer.class, p.account())).isEqualTo(1);
@@ -134,7 +134,7 @@ class TeacherManagementIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA4, CA6: conta convidada liga com vínculo pendente e convite, sem vaga; desligar cancela o convite")
+    @DisplayName("CA4, CA6: conta convidada liga com vínculo pendente e convite; desligar cancela o convite")
     void invitedAccountGetsInvite() throws Exception {
         var t = tenant();
         var c = coordinator(t);
@@ -146,7 +146,7 @@ class TeacherManagementIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select count(*) from account_invite where link_id = ? and canceled_at is null and used_at is null", Integer.class, link)).isEqualTo(1);
         assertThat(body(r).get("management").get("units").get(0).get("invitePending").asBoolean()).isTrue();
         assertThat(body(r).get("management").get("units").get(0).get("enabled").asBoolean()).isTrue();
-        assertThat(adminRow(t, c, p).get("seats").asInt()).isZero();
+        assertThat(adminRow(t, c, p).get("status").asText()).isEqualTo("PENDING");
         var off = put(p, t.unitId(), false, c);
         assertThat(off.getStatus()).as(off.getContentAsString()).isEqualTo(200);
         assertThat(status(link)).isEqualTo("ENDED");

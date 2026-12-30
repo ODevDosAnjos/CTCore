@@ -15,7 +15,7 @@ type Undone = {
   id: string; amountCents: number; paidOn: string; method: string; receiptUrl: string | null; paidBy: string | null; paidAt: string | null;
   reason: string; reasonText: string | null; undoneBy: string | null; undoneAt: string;
 };
-type Deps = { access: () => Response | null; role: () => string | undefined; unitNames: Record<string, string>; centro: string; actor: string; teacher: { id: string; name: string } };
+type Deps = { access: () => Response | null; role: () => string | undefined; revenue: () => boolean; unitNames: Record<string, string>; centro: string; actor: string; teacher: { id: string; name: string } };
 
 const CATEGORIES = ["RENT", "ENERGY", "WATER", "INTERNET_PHONE", "PROPERTY_TAX", "TEACHER_PAY", "MATERIAL_EQUIPMENT", "CLEANING_MAINTENANCE", "OTHER"];
 const METHODS = ["PIX", "TRANSFER", "CASH", "CARD", "BOLETO", "OTHER"];
@@ -133,6 +133,7 @@ export function payableRoutes(deps: Deps): Route[] {
         const unit = q.get("unitId");
         if (unit && !unitNames[unit]) return error(404, "NOT_FOUND");
         if (unit && role() !== "COORDINATOR" && unit !== centro) return error(403, "FORBIDDEN");
+        if (!deps.revenue()) return error(403, "FORBIDDEN"); // RN-ACE-32
         const current = day(0).slice(0, 7);
         const shift = (m: string, by: number) => { const [y, n] = m.split("-").map(Number); const d = new Date(y, n - 1 + by, 1); return iso(d).slice(0, 7); };
         const since = shift(current, -6);

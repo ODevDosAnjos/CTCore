@@ -21,7 +21,6 @@ export function PlatformPriceDialog({ onClose, onSaved }: { onClose: () => void;
   const toast = useToast();
   const actions = usePlatformPriceActions();
   const [base, setBase] = useState<number | null>(null);
-  const [seat, setSeat] = useState<number | null>(null);
   const [from, setFrom] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<ReactNode>("");
@@ -33,14 +32,13 @@ export function PlatformPriceDialog({ onClose, onSaved }: { onClose: () => void;
     ev.preventDefault();
     const found: Record<string, string> = {};
     if (base === null || base < 1 || base > MAX_CENTS) found.baseCents = e("baseCents");
-    if (seat === null || seat > MAX_CENTS) found.seatCents = e("seatCents");
     if (!from || from < min) found.effectiveFrom = e("effectiveFrom");
     setErrors(found);
     setFailure("");
     if (Object.keys(found).length > 0) return;
     setBusy(true);
     try {
-      await actions.schedule({ baseCents: base as number, seatCents: seat as number, effectiveFrom: from });
+      await actions.schedule({ baseCents: base as number, effectiveFrom: from });
     } catch (err) {
       const w = err instanceof WriteError ? err : new WriteError(e("generic"));
       setErrors(w.fields);
@@ -72,10 +70,7 @@ export function PlatformPriceDialog({ onClose, onSaved }: { onClose: () => void;
       <form id="platform-price-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
         {failure && <Banner tone="danger">{failure}</Banner>}
         <Banner tone="info">{t("platform.prices.notice")}</Banner>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <MoneyField label={t("platform.prices.base")} required max={MAX_CENTS} error={errors.baseCents} onChange={setBase} />
-          <MoneyField label={t("platform.prices.seat")} required max={MAX_CENTS} error={errors.seatCents} onChange={setSeat} />
-        </div>
+        <MoneyField label={t("platform.prices.base")} required max={MAX_CENTS} error={errors.baseCents} onChange={setBase} />
         <Field label={t("platform.prices.effectiveFrom")} required hint={t("platform.prices.effectiveFromHint")} error={errors.effectiveFrom}>
           {(c) => <DateField {...c} min={min} value={from} onChange={(ev) => setFrom(ev.target.value)} />}
         </Field>

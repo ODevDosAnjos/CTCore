@@ -14,10 +14,9 @@ export const platformOverview = {
   usage: { activeOrganizations7d: 131, activeStudents: 9420, paidChargesMonth: 6815 },
   health: { errorsPerHour: 0.4, emailQueue: 12, webhookFailuresToday: 3, openDivergences: 2 },
   alerts: [
-    { kind: "REFUND_REPEAT", organizationName: "Arena Fight Club", month: "2026-03", quantity: null, occurredAt: "2026-10-07T14:20:00Z" },
-    { kind: "SEAT_SWAP", organizationName: "Team Rocha", month: null, quantity: 18, occurredAt: "2026-10-07T09:05:00Z" },
-    { kind: "DIVERGENCE", organizationName: "Academia Alfa", month: null, quantity: null, occurredAt: "2026-10-06T18:40:00Z" },
-    { kind: "WEBHOOK_FAILURE", organizationName: "Dojo Norte", month: null, quantity: null, occurredAt: "2026-10-06T11:15:00Z" },
+    { kind: "REFUND_REPEAT", organizationName: "Arena Fight Club", month: "2026-03", occurredAt: "2026-10-07T14:20:00Z" },
+    { kind: "DIVERGENCE", organizationName: "Academia Alfa", month: null, occurredAt: "2026-10-06T18:40:00Z" },
+    { kind: "WEBHOOK_FAILURE", organizationName: "Dojo Norte", month: null, occurredAt: "2026-10-06T11:15:00Z" },
   ],
 };
 
@@ -28,15 +27,14 @@ const org = (
   name: string,
   coordinatorName: string | null,
   city: string | null,
-  o: { units?: number; seatsNow?: number; seatsPeak?: number | null; discount?: { kind: "PERCENT" | "FIXED"; value: number } | null; invoiceCents?: number | null; status?: string | null; courtesyUntil?: string | null; mp?: [string, string | null]; lastAccessAt?: string | null; joinedAt?: string; reasons?: Reason[]; incomplete?: boolean } = {},
+  o: { units?: number; administrators?: number; discount?: { kind: "PERCENT" | "FIXED"; value: number } | null; invoiceCents?: number | null; status?: string | null; courtesyUntil?: string | null; mp?: [string, string | null]; lastAccessAt?: string | null; joinedAt?: string; reasons?: Reason[]; incomplete?: boolean } = {},
 ) => ({
   id: `00000000-0000-0000-0000-0000000e${String(n).padStart(4, "0")}`,
   name,
   coordinatorName,
   city,
   units: o.units ?? 1,
-  seatsNow: o.seatsNow ?? 0,
-  seatsPeak: o.seatsPeak === undefined ? (o.status === null ? null : (o.seatsNow ?? 0)) : o.seatsPeak,
+  administrators: o.administrators ?? 0,
   discount: o.discount ?? null,
   invoiceCents: o.invoiceCents === undefined ? 15000 : o.invoiceCents,
   subscriptionStatus: o.status === undefined ? "ACTIVE" : o.status,
@@ -48,14 +46,14 @@ const org = (
   incomplete: o.incomplete ?? false,
 });
 const organizations = [
-  org(1, "Team Rocha", "Marcos Rocha", "Rio de Janeiro", { units: 3, seatsNow: 4, seatsPeak: 6, discount: { kind: "PERCENT", value: 20 }, invoiceCents: 28000 }),
-  org(2, "Academia Dragão", "Paula Torres", "Niterói", { units: 2, seatsNow: 2, invoiceCents: 22000, status: "OVERDUE", reasons: ["OVERDUE"] }),
-  org(3, "Ação Marcial Sul", "Renato Silveira", "Curitiba", { seatsNow: 1, invoiceCents: 15000, status: "COURTESY", courtesyUntil: "2027-01-10" }),
-  org(4, "Dojo Aurora", "Helena Brandão", "São Paulo", { seatsNow: 1, mp: ["DISCONNECTED", "2026-12-01T12:00:00Z"], reasons: ["MERCADO_PAGO"] }),
-  org(5, "Fight Club Norte", "Caio Mendes", "Manaus", { seatsNow: 2, lastAccessAt: "2026-11-20T12:00:00Z", reasons: ["NO_ACCESS", "STUDENTS_DROP"] }),
-  org(6, "Judô Tradição", "Iara Campos", "Porto Alegre", { units: 2, seatsNow: 3, seatsPeak: 3, invoiceCents: 25000, status: "READ_ONLY", reasons: ["OVERDUE"] }),
-  org(7, "Nova Academia", null, null, { units: 0, seatsPeak: null, invoiceCents: null, status: null, mp: ["NOT_CONNECTED", null], lastAccessAt: null, joinedAt: "2026-12-14T12:00:00Z", incomplete: true }),
-  org(8, "Studio Zen", "Lúcia Prado", "Belo Horizonte", { seatsNow: 1, mp: ["NOT_CONNECTED", null], incomplete: true }),
+  org(1, "Team Rocha", "Marcos Rocha", "Rio de Janeiro", { units: 3, administrators: 2, discount: { kind: "PERCENT", value: 20 }, invoiceCents: 28000 }),
+  org(2, "Academia Dragão", "Paula Torres", "Niterói", { units: 2, administrators: 1, invoiceCents: 22000, status: "OVERDUE", reasons: ["OVERDUE"] }),
+  org(3, "Ação Marcial Sul", "Renato Silveira", "Curitiba", { administrators: 1, invoiceCents: 15000, status: "COURTESY", courtesyUntil: "2027-01-10" }),
+  org(4, "Dojo Aurora", "Helena Brandão", "São Paulo", { administrators: 1, mp: ["DISCONNECTED", "2026-12-01T12:00:00Z"], reasons: ["MERCADO_PAGO"] }),
+  org(5, "Fight Club Norte", "Caio Mendes", "Manaus", { administrators: 2, lastAccessAt: "2026-11-20T12:00:00Z", reasons: ["NO_ACCESS", "STUDENTS_DROP"] }),
+  org(6, "Judô Tradição", "Iara Campos", "Porto Alegre", { units: 2, administrators: 1, invoiceCents: 25000, status: "READ_ONLY", reasons: ["OVERDUE"] }),
+  org(7, "Nova Academia", null, null, { units: 0, invoiceCents: null, status: null, mp: ["NOT_CONNECTED", null], lastAccessAt: null, joinedAt: "2026-12-14T12:00:00Z", incomplete: true }),
+  org(8, "Studio Zen", "Lúcia Prado", "Belo Horizonte", { administrators: 1, mp: ["NOT_CONNECTED", null], incomplete: true }),
 ];
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const quick: Record<string, (o: (typeof organizations)[number]) => boolean> = {
@@ -65,8 +63,8 @@ const quick: Record<string, (o: (typeof organizations)[number]) => boolean> = {
   INCOMPLETE: (o) => o.incomplete,
   AT_RISK: (o) => o.risk.atRisk,
 };
-const SORTS = ["name", "joinedAt", "lastAccessAt", "invoiceCents", "seatsNow"];
-type SortKey = "name" | "joinedAt" | "lastAccessAt" | "invoiceCents" | "seatsNow";
+const SORTS = ["name", "joinedAt", "lastAccessAt", "invoiceCents", "administrators"];
+type SortKey = "name" | "joinedAt" | "lastAccessAt" | "invoiceCents" | "administrators";
 
 // Mesma regra do servidor: busca sem caixa nem acento, um filtro rápido, contagens sobre a busca, ordem pelos campos declarados (vazios por último), página.
 export function platformOrganizationList(params: URLSearchParams): { status: number; body: Record<string, unknown> } {
@@ -119,12 +117,15 @@ export function platformOrganizationDetail(id: string): { status: number; body: 
   const organization = { ...found, incomplete: undefined };
   const n = organizations.indexOf(found) + 1;
   const names = Array.from({ length: found.units }, (_, i) => `Unidade ${["Centro", "Norte", "Sul"][i] ?? i + 1}`);
-  const admins = found.seatsNow > 0 ? [`Administrador de ${found.name.split(" ")[0]}`] : [];
+  const admins = Array.from({ length: found.administrators }, (_, i) => `Administrador${i ? ` ${i + 1}` : ""} de ${found.name.split(" ")[0]}`);
   const sub = found.subscriptionStatus;
+  // A fatura mostra o valor antes do desconto (total mais desconto), também nas emitidas antes do preço único (issue 1266).
+  const openTotal = found.invoiceCents ?? 15000;
+  const openDiscount = found.discount ? 2000 : 0;
   const invoices = sub === null ? [] : [
-    { cycleStart: "2026-12-01", cycleEnd: "2027-01-01", dueDate: "2026-12-10", baseCents: 15000, seats: found.seatsNow, discountCents: found.discount ? 2000 : 0, totalCents: found.invoiceCents ?? 15000, status: "OPEN", paidAt: null, paymentMethod: null },
-    { cycleStart: "2026-11-01", cycleEnd: "2026-12-01", dueDate: "2026-11-10", baseCents: 15000, seats: found.seatsNow, discountCents: 0, totalCents: 15000, status: "PAID", paidAt: "2026-11-09T13:00:00Z", paymentMethod: "PIX" },
-    { cycleStart: "2026-10-01", cycleEnd: "2026-11-01", dueDate: "2026-10-10", baseCents: 15000, seats: 0, discountCents: 0, totalCents: 15000, status: "PAID", paidAt: "2026-10-10T13:00:00Z", paymentMethod: "CREDIT_CARD" },
+    { cycleStart: "2026-12-01", cycleEnd: "2027-01-01", dueDate: "2026-12-10", baseCents: openTotal + openDiscount, discountCents: openDiscount, totalCents: openTotal, status: "OPEN", paidAt: null, paymentMethod: null },
+    { cycleStart: "2026-11-01", cycleEnd: "2026-12-01", dueDate: "2026-11-10", baseCents: 15000, discountCents: 0, totalCents: 15000, status: "PAID", paidAt: "2026-11-09T13:00:00Z", paymentMethod: "PIX" },
+    { cycleStart: "2026-10-01", cycleEnd: "2026-11-01", dueDate: "2026-10-10", baseCents: 15000, discountCents: 0, totalCents: 15000, status: "PAID", paidAt: "2026-10-10T13:00:00Z", paymentMethod: "CREDIT_CARD" },
   ];
   return {
     status: 200,
@@ -139,11 +140,11 @@ export function platformOrganizationDetail(id: string): { status: number; body: 
         administrators: i < admins.length ? admins : [],
       })),
       people: [
-        ...(found.coordinatorName ? [{ accountId: "c" + id.slice(-4), name: found.coordinatorName, role: "COORDINATOR", status: n === 8 ? "PENDING" : "ACTIVE", lastAccessAt: found.lastAccessAt, units: [], seats: 0 }] : []),
-        ...admins.map((name) => ({ accountId: platformAdminId(id), name, role: "ADMINISTRATOR", status: "ACTIVE", lastAccessAt: found.lastAccessAt, units: names.slice(0, found.seatsNow), seats: found.seatsNow })),
-        ...(n === 1 ? [{ accountId: "p" + id.slice(-4), name: people[6], role: "ADMINISTRATOR", status: "PENDING", lastAccessAt: null, units: [names[1]], seats: 0 }] : []),
+        ...(found.coordinatorName ? [{ accountId: "c" + id.slice(-4), name: found.coordinatorName, role: "COORDINATOR", status: n === 8 ? "PENDING" : "ACTIVE", lastAccessAt: found.lastAccessAt, units: [] }] : []),
+        ...admins.map((name, i) => ({ accountId: platformAdminId(id) + (i ? `-${i + 1}` : ""), name, role: "ADMINISTRATOR", status: "ACTIVE", lastAccessAt: found.lastAccessAt, units: names })),
+        ...(n === 1 ? [{ accountId: "p" + id.slice(-4), name: people[6], role: "ADMINISTRATOR", status: "PENDING", lastAccessAt: null, units: [names[1]] }] : []),
       ],
-      subscription: sub === null ? null : { status: p.canceled ? "CANCELED" : p.suspended ? "SUSPENDED" : sub, suspendedAt: p.suspended ? "2026-12-17T12:00:00Z" : null, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", courtesyUntil: found.courtesyUntil, cancelRequestedAt: n === 5 ? "2026-12-12T12:00:00Z" : null, seatsNow: found.seatsNow, seatsPeak: found.seatsPeak, invoiceCents: found.invoiceCents },
+      subscription: sub === null ? null : { status: p.canceled ? "CANCELED" : p.suspended ? "SUSPENDED" : sub, suspendedAt: p.suspended ? "2026-12-17T12:00:00Z" : null, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", courtesyUntil: found.courtesyUntil, cancelRequestedAt: n === 5 ? "2026-12-12T12:00:00Z" : null, invoiceCents: found.invoiceCents },
       activeDiscount: (p.discount === undefined ? found.discount : p.discount) ? { id: "d" + id.slice(-4), ...(p.discount ?? found.discount!), cyclesUsed: 1, cyclesTotal: p.discount ? p.discount.cyclesTotal : n === 1 ? 3 : null, source: n === 1 && !p.discount ? "COUPON" : "PANEL" } : null,
       coupon: n === 1 ? { code: "PROMO20", kind: "PERCENT", value: 20, cyclesTotal: 3 } : null,
       invoices,

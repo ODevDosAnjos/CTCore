@@ -23,7 +23,7 @@ class PlatformOrganizationsIT extends PlatformBase {
         admin.update("insert into subscription_discount (organization_id, kind, value, source, created_at, ended_at) values (?, 'PERCENT', 50, 'PANEL', '2026-01-01T12:00:00Z', '2026-02-01T12:00:00Z')", o);
         admin.update("insert into subscription_discount (organization_id, kind, value, cycles_total, cycles_used, source, created_at) values (?, 'FIXED', 100, 2, 2, 'PANEL', '2026-01-02T12:00:00Z')", o);
         admin.update("insert into subscription_discount (organization_id, kind, value, cycles_total, cycles_used, source, created_at) values (?, 'FIXED', 3000, 5, 1, 'PANEL', '2026-01-03T12:00:00Z')", o);
-        // 3 vagas hoje (Administradores ativos em uma unidade) e pico de 5 no ciclo.
+        // 3 Administradores ativos.
         UUID unit = admin.queryForObject("select id from unit where organization_id = ? and name = 'Sede'", UUID.class, o);
         for (int i = 0; i < 3; i++) {
             UUID account = UUID.randomUUID(), link = UUID.randomUUID();
@@ -31,15 +31,12 @@ class PlatformOrganizationsIT extends PlatformBase {
             admin.update("insert into account_link (id, account_id, organization_id, role, status) values (?, ?, ?, 'ADMINISTRATOR', 'ACTIVE')", link, account, o);
             admin.update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", link, o, unit);
         }
-        admin.update("delete from admin_seat_log");
-        admin.update("insert into admin_seat_log (organization_id, seats, occurred_at) values (?, 1, '2026-11-20T12:00:00Z'), (?, 5, '2026-12-05T12:00:00Z'), (?, 3, '2026-12-10T12:00:00Z')", o, o, o);
 
         var r = row("Alfa");
         assertThat(r.coordinatorName()).isEqualTo("Coordenador de Alfa");
         assertThat(r.city()).isEqualTo("Niterói");
         assertThat(r.units()).isEqualTo(2);
-        assertThat(r.seatsNow()).isEqualTo(3);
-        assertThat(r.seatsPeak()).isEqualTo(5);
+        assertThat(r.administrators()).isEqualTo(3);
         assertThat(r.discount()).isEqualTo(new PlatformOrganizations.Discount("FIXED", 3000));
         assertThat(r.invoiceCents()).isEqualTo(28000);
         assertThat(r.subscriptionStatus()).isEqualTo("ACTIVE");
@@ -57,7 +54,7 @@ class PlatformOrganizationsIT extends PlatformBase {
         assertThat(r.coordinatorName()).isNull();
         assertThat(r.city()).isNull();
         assertThat(r.units()).isZero();
-        assertThat(r.seatsPeak()).isNull();
+        assertThat(r.administrators()).isZero();
         assertThat(r.discount()).isNull();
         assertThat(r.invoiceCents()).isNull();
         assertThat(r.subscriptionStatus()).isNull();
@@ -131,6 +128,44 @@ class PlatformOrganizationsIT extends PlatformBase {
         }
         assertThatThrownBy(() -> list(NOW, null, "OTHER", null, null, null)).isInstanceOf(ApiValidationException.class);
         assertThatThrownBy(() -> list(NOW, null, null, null, null, 10)).isInstanceOf(ApiValidationException.class);
+    }
+
+    @Test
+    @DisplayName("RF-PNL-02 (issue 1266): conta pessoas: quem administra duas unidades conta 1; convite pendente, encerrado e o Coordenador não contam; uma organização não soma na outra; ordena pela quantidade")
+    void administratorsArePeople() {
+        UUID a = org("Alfa", "2026-01-01T12:00:00Z");
+        UUID sede = unit(a, "Sede", "X", true, null, null, null);
+        UUID sul = unit(a, "Sul", "X", true, null, null, null);
+        person(a, "Duas unidades", "ADMINISTRATOR", "ACTIVE", sede, sul);
+        person(a, "Pendente", "ADMINISTRATOR", "PENDING", sede);
+        person(a, "Saiu", "ADMINISTRATOR", "ENDED", sede);
+        UUID both = person(a, "Coordena", "COORDINATOR", "ACTIVE");
+        admin.update("insert into account_link (id, account_id, organization_id, role, status) values (gen_random_uuid(), ?, ?, 'ADMINISTRATOR', 'ACTIVE')", both, a);
+        UUID b = org("Beta", "2026-01-01T12:00:00Z");
+        person(b, "Um", "ADMINISTRATOR", "ACTIVE");
+        person(b, "Outro", "ADMINISTRATOR", "ACTIVE");
+        org("Gama", "2026-01-01T12:00:00Z");
+
+        assertThat(row("Alfa").administrators()).isEqualTo(1);
+        assertThat(row("Beta").administrators()).isEqualTo(2);
+        assertThat(row("Gama").administrators()).isZero();
+        assertThat(names(list(NOW, null, null, "administrators,desc", null, null))).containsExactly("Beta", "Alfa", "Gama");
+        assertThat(names(list(NOW, null, null, "administrators,asc", null, null))).containsExactly("Gama", "Alfa", "Beta");
+        assertThatThrownBy(() -> list(NOW, null, null, "seatsNow,asc", null, null)).isInstanceOf(ApiValidationException.class);
+    }
+
+    @Test
+    @DisplayName("RF-PNL-02 (issue 1266): a contagem e os alertas sem a troca de vaga só são executados pelo papel da aplicação; nenhuma das duas funções é pública")
+    void newFunctionsAreNotPublic() {
+        admin.execute("create role v154_reader nosuperuser nobypassrls"); // só o que é público
+        try {
+            for (String function : new String[] {"public.platform_administrator_counts()", "public.platform_alerts(timestamptz)"}) {
+                assertThat(admin.queryForObject("select has_function_privilege('ctcore_app', ?, 'execute')", Boolean.class, function)).as(function).isTrue();
+                assertThat(admin.queryForObject("select has_function_privilege('v154_reader', ?, 'execute')", Boolean.class, function)).as(function).isFalse();
+            }
+        } finally {
+            admin.execute("drop role v154_reader");
+        }
     }
 
     private static java.util.List<String> names(PlatformOrganizations.OrganizationList l) {

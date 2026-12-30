@@ -37,7 +37,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * RF-COB-02: painel da cobrança, cancelar (RN-COB-10) e renegociar (RN-COB-09). Só COLLECTIONS FULL na unidade da cobrança; as linhas envolvidas são travadas
- * ({@code for update}) e cada pedido é tudo ou nada. Cobrança paga, estornada, renegociada ou em conferência nunca muda (RN-COB-08).
+ * ({@code for update}) e cada pedido é tudo ou nada. Cobrança paga, estornada, renegociada ou em conferência nunca muda (RN-COB-08). O Administrador só cancela
+ * e estorna com a chave liberada no vínculo (RN-ACE-32): primeiro o alcance (404), depois a chave (403), antes de qualquer gravação.
  */
 @Service
 public class ChargeActions {
@@ -116,11 +117,12 @@ public class ChargeActions {
             UUID unit = jdbc.sql("select unit_id from charge where organization_id = :org and id = :id").param("org", org).param("id", id).query(UUID.class).optional()
                     .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             requireFull(who, unit);
-            return read(org, id);
+            return read(who, id);
         });
     }
 
-    private Detail read(UUID org, UUID id) {
+    private Detail read(AccountPrincipal who, UUID id) {
+        UUID org = who.organizationId();
         Charges.Row row = charges.one(org, id);
         Extra x = jdbc.sql("select c.tolerance_days, pl.name, c.plan_id, c.plan_cents, c.benefit_type, c.benefit_cents, g.id, g.name, c.origin_charge_id, c.reason, c.reason_code, "
                 + "c.canceled_at, c.canceled_by_account_id, a.name, c.status, c.renegotiation_id, (c.created_at at time zone u.timezone)::date, " + Charges.payerEmail("c", "s", "pa") + ", c.renegotiated_by_account_id, ra.name, c.renegotiated_at "
@@ -157,12 +159,18 @@ public class ChargeActions {
                 .param("org", org).param("id", id).query((rs, n) -> new ReminderView(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, OffsetDateTime.class),
                         rs.getObject(6, UUID.class) == null ? null : new Named(rs.getObject(6, UUID.class), rs.getString(7)))).list();
         boolean open = "OPEN".equals(x.status());
+        UUID unit = row.unit().id();
         return new Detail(row, x.createdOn(), x.tolerance(), new Composition(x.planId() == null ? null : new Named(x.planId(), x.planName()), x.planCents(), x.benefitType(), x.benefitCents(),
                 row.amountCents()), payer, origin, replaced, x.reasonCode(), x.reason(), x.canceledAt(),
                 x.canceledBy() == null ? null : new Named(x.canceledBy(), x.canceledByName()),
                 x.renegotiatedBy() == null ? null : new Named(x.renegotiatedBy(), x.renegotiatedByName()), x.renegotiatedAt(), payments, refunds, reminders,
                 // RN-PAG-14 (issue 1005): o pagamento online só se estorna no provedor.
-                new Actions(open, open, open, "PAID".equals(x.status()) && !paidOnline(org, id)));
+                new Actions(open && allowed(who, Permission.CHARGE_CANCEL, unit), open && allowed(who, Permission.RENEGOTIATION, unit), open,
+                        "PAID".equals(x.status()) && allowed(who, Permission.REFUND, unit) && !paidOnline(org, id)));
+    }
+
+    private boolean allowed(AccountPrincipal who, Permission permission, UUID unit) {
+        return permissions.grant(who, permission, unit) != Access.NONE;
     }
 
     private boolean paidOnline(UUID org, UUID charge) {
@@ -180,7 +188,7 @@ public class ChargeActions {
         Clean why = Reasons.validate(Context.CANCEL_CHARGE, reason, reasonText);
         return transactions.execute(() -> {
             cancelLocked(who, id, why, ip);
-            return read(who.organizationId(), id);
+            return read(who, id);
         });
     }
 
@@ -194,6 +202,7 @@ public class ChargeActions {
             List<Locked> found = lock(org, ids);
             if (found.size() != ids.size()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             for (Locked c : found) requireFull(who, c.unit());
+            for (Locked c : found) permissions.require(who, Permission.CHARGE_CANCEL, c.unit());
             for (Locked c : found) {
                 if ("OPEN".equals(c.status()) || "CANCELED".equals(c.status())) continue;
                 String name = jdbc.sql("select name from student where organization_id = :org and id = :id").param("org", org).param("id", c.student()).query(String.class).single();
@@ -209,6 +218,7 @@ public class ChargeActions {
     public boolean cancelLocked(AccountPrincipal who, UUID id, Clean reason, String ip) {
         Locked c = lock(who.organizationId(), List.of(id)).stream().findFirst().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
         requireFull(who, c.unit());
+        permissions.require(who, Permission.CHARGE_CANCEL, c.unit());
         return cancel(c, actor(who), reason, ip);
     }
 
@@ -264,6 +274,7 @@ public class ChargeActions {
             List<Locked> found = lock(org, in.chargeIds());
             if (found.size() != in.chargeIds().size()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             for (Locked c : found) requireFull(who, c.unit());
+            for (Locked c : found) permissions.require(who, Permission.RENEGOTIATION, c.unit());
             Locked head = found.stream().min(Comparator.comparing(Locked::dueOn).thenComparing(Locked::id)).orElseThrow();
             if (found.stream().anyMatch(c -> !c.unit().equals(head.unit()) || !c.student().equals(head.student()))) {
                 throw new ApiValidationException("chargeIds", "do mesmo aluno e da mesma unidade");

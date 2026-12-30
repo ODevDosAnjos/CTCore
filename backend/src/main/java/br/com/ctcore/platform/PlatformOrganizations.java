@@ -28,14 +28,14 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class PlatformOrganizations {
-    static final Set<String> SORTS = Set.of("name", "joinedAt", "lastAccessAt", "invoiceCents", "seatsNow");
+    static final Set<String> SORTS = Set.of("name", "joinedAt", "lastAccessAt", "invoiceCents", "administrators");
     static final Set<String> FILTERS = Set.of("OVERDUE", "COURTESY", "NO_ACCESS", "INCOMPLETE", "AT_RISK");
 
     public record Discount(String kind, long value) {}
     public record PaymentAccount(String state, OffsetDateTime since) {}
     /** reasons: NO_ACCESS, OVERDUE, MERCADO_PAGO, STUDENTS_DROP. */
     public record Risk(boolean atRisk, List<String> reasons) {}
-    public record Row(java.util.UUID id, String name, String coordinatorName, String city, int units, int seatsNow, Integer seatsPeak, Discount discount,
+    public record Row(java.util.UUID id, String name, String coordinatorName, String city, int units, int administrators, Discount discount,
             Long invoiceCents, String subscriptionStatus, java.time.LocalDate courtesyUntil, PaymentAccount paymentAccount, OffsetDateTime lastAccessAt,
             OffsetDateTime joinedAt, Risk risk) {}
     public record Counts(long all, long overdue, long courtesy, long noAccess, long incomplete, long atRisk) {}
@@ -44,13 +44,13 @@ public class PlatformOrganizations {
     /** kind: CNPJ (inteiro) ou CPF (mascarado no servidor, só os dois dígitos finais). */
     public record Document(String kind, String masked) {}
     public record DetailUnit(String name, String city, boolean active, PaymentAccount paymentAccount, List<String> administrators) {}
-    /** seats: vagas que a pessoa ocupa (um Administrador ocupa uma por unidade; o Coordenador, nenhuma). */
-    public record Person(java.util.UUID accountId, String name, String role, String status, OffsetDateTime lastAccessAt, List<String> units, int seats) {}
+    public record Person(java.util.UUID accountId, String name, String role, String status, OffsetDateTime lastAccessAt, List<String> units) {}
     public record SubscriptionInfo(String status, java.time.LocalDate cycleStart, java.time.LocalDate cycleEnd, java.time.LocalDate courtesyUntil,
-            OffsetDateTime cancelRequestedAt, OffsetDateTime suspendedAt, int seatsNow, Integer seatsPeak, Long invoiceCents) {}
+            OffsetDateTime cancelRequestedAt, OffsetDateTime suspendedAt, Long invoiceCents) {}
     public record ActiveDiscount(java.util.UUID id, String kind, long value, int cyclesUsed, Integer cyclesTotal, String source) {}
     public record CouponUsed(String code, String kind, long value, Integer cyclesTotal) {}
-    public record Invoice(java.time.LocalDate cycleStart, java.time.LocalDate cycleEnd, java.time.LocalDate dueDate, long baseCents, int seats, long discountCents,
+    /** baseCents: o valor antes do desconto (total mais desconto), como o Coordenador vê. */
+    public record Invoice(java.time.LocalDate cycleStart, java.time.LocalDate cycleEnd, java.time.LocalDate dueDate, long baseCents, long discountCents,
             long totalCents, String status, OffsetDateTime paidAt, String paymentMethod) {}
     /** RF-CAD-05 na ficha: sem unidade nem atalho (D5). */
     public record Progress(GettingStarted.Id id, boolean done) {}
@@ -117,19 +117,19 @@ public class PlatformOrganizations {
                 new PaymentAccount(text(u, "payment_state"), time(u, "payment_since")), strings(u.path("administrators")))));
         var people = new ArrayList<Person>();
         j.path("people").forEach(p -> people.add(new Person(java.util.UUID.fromString(text(p, "account_id")), text(p, "name"), text(p, "role"), text(p, "status"), time(p, "last_access_at"),
-                strings(p.path("units")), p.path("seats").asInt())));
+                strings(p.path("units")))));
         var sub = j.path("subscription");
         SubscriptionInfo subscription = sub.isNull() ? null : new SubscriptionInfo(text(sub, "status"), date(sub, "cycle_start"), date(sub, "cycle_end"),
-                date(sub, "courtesy_until"), time(sub, "cancel_requested_at"), time(sub, "suspended_at"), row.seatsNow(), row.seatsPeak(), row.invoiceCents());
+                date(sub, "courtesy_until"), time(sub, "cancel_requested_at"), time(sub, "suspended_at"), row.invoiceCents());
         var d = j.path("discount_active");
         ActiveDiscount discount = d.isNull() ? null : new ActiveDiscount(java.util.UUID.fromString(text(d, "id")), text(d, "kind"), d.path("value").asLong(), d.path("cycles_used").asInt(),
                 number(d, "cycles_total"), text(d, "source"));
         var c = j.path("coupon");
         CouponUsed coupon = c.isNull() ? null : new CouponUsed(text(c, "code"), text(c, "kind"), c.path("value").asLong(), number(c, "cycles_total"));
         var invoices = new ArrayList<Invoice>();
-        j.path("invoices").forEach(v -> invoices.add(new Invoice(date(v, "cycle_start"), date(v, "cycle_end"), date(v, "due_date"), v.path("base_cents").asLong(),
-                v.path("seats").asInt(), v.path("discount_cents").asLong(), v.path("total_cents").asLong(), text(v, "status"), time(v, "paid_at"),
-                text(v, "payment_method"))));
+        j.path("invoices").forEach(v -> invoices.add(new Invoice(date(v, "cycle_start"), date(v, "cycle_end"), date(v, "due_date"),
+                v.path("total_cents").asLong() + v.path("discount_cents").asLong(), v.path("discount_cents").asLong(), v.path("total_cents").asLong(), text(v, "status"),
+                time(v, "paid_at"), text(v, "payment_method"))));
         return new Detail(row, document(text(j, "document")), units, people, subscription, discount, coupon, invoices, strings(j.path("features")), strings(j.path("feature_catalog")),
                 gettingStarted.ofOrganization(id).stream().map(s -> new Progress(s.id(), s.done())).toList());
     }
@@ -165,9 +165,10 @@ public class PlatformOrganizations {
         return out;
     }
 
-    /** As linhas de todas as organizações, pela função da V97 (a mesma regra da lista e da ficha). */
+    /** As linhas de todas as organizações, pela função da V97 (a mesma regra da lista e da ficha), com a quantidade de Administradores (V154). */
     private List<Entry> entries() {
-        return jdbc.sql("select * from platform_organization_rows(:now)").param("now", clock.instant().atOffset(ZoneOffset.UTC))
+        return jdbc.sql("select r.*, coalesce(c.administrators, 0) as administrators from platform_organization_rows(:now) r "
+                        + "left join platform_administrator_counts() c on c.organization_id = r.id").param("now", clock.instant().atOffset(ZoneOffset.UTC))
                 .query((rs, i) -> {
                     var reasons = new ArrayList<String>();
                     if (rs.getBoolean("risk_access")) reasons.add("NO_ACCESS");
@@ -176,7 +177,7 @@ public class PlatformOrganizations {
                     if (rs.getBoolean("risk_students")) reasons.add("STUDENTS_DROP");
                     String kind = rs.getString("discount_kind");
                     return new Entry(new Row(rs.getObject("id", java.util.UUID.class), rs.getString("name"), rs.getString("coordinator_name"), rs.getString("city"),
-                            rs.getInt("units"), rs.getInt("seats_now"), rs.getObject("seats_peak", Integer.class),
+                            rs.getInt("units"), rs.getInt("administrators"),
                             kind == null ? null : new Discount(kind, rs.getLong("discount_value")), rs.getObject("invoice_cents", Long.class),
                             rs.getString("status"), rs.getObject("courtesy_until", java.time.LocalDate.class),
                             new PaymentAccount(rs.getString("mp_state"), rs.getObject("mp_since", OffsetDateTime.class)),
@@ -209,5 +210,5 @@ public class PlatformOrganizations {
             "joinedAt", r -> r.joinedAt().toInstant(),
             "lastAccessAt", r -> r.lastAccessAt() == null ? null : r.lastAccessAt().toInstant(),
             "invoiceCents", Row::invoiceCents,
-            "seatsNow", Row::seatsNow);
+            "administrators", Row::administrators);
 }

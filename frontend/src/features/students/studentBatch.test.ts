@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commonClasses, commonModalities, commonUnits, hasActive } from "./studentBatch";
+import { chargeUnits, commonClasses, commonModalities, commonUnits, hasActive } from "./studentBatch";
 import type { StudentRow } from "./types";
 
 const row = (blocked: boolean) =>
@@ -18,5 +18,11 @@ describe("studentBatch", () => {
       expect(common([row(false), row(false)])).toHaveLength(1);
       expect(common([row(false), row(true)])).toEqual([]);
     }
+  });
+
+  it("para cobrar, a unidade comum conta também a modalidade bloqueada (issue 1279)", () => {
+    expect(chargeUnits([row(false), row(true)])).toEqual([{ id: "u1", name: "Centro" }]);
+    expect(chargeUnits([row(false), { modalities: [] } as unknown as StudentRow])).toEqual([]);
+    expect(chargeUnits([])).toEqual([]);
   });
 });

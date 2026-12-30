@@ -30,6 +30,7 @@ function site() {
       ...caminhosDoApp.flatMap((c) => [para(`/${c}`), para(`/${c}/:path+`)]),
       para("/recibo/:codigo+"), // /recibo sozinho é a página "Conferir recibo" do site
       para("/aula/:unidade+"),
+      para("/pagar/:codigo+"),
     ],
     headers: process.env.CTCORE_SITE_INDEXAVEL === "true" ? [] : noindex,
   };
@@ -64,7 +65,8 @@ function aplicativo() {
       { source: "/api/:path*", destination: `${destinoDaApi(process.env)}/api/:path*` },
       { source: "/(.*)", destination: "/index.html" },
     ],
-    headers: noindex,
+    // Issue 1290: o código do link de pagamento está no endereço e não pode sair como referência para outro site.
+    headers: [...noindex, { source: "/pagar/(.*)", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] }],
   };
 }
 

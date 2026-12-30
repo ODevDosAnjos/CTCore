@@ -11,7 +11,7 @@ async function login(page: Page, email: string) {
 const open = (page: Page, path: string) => page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
 
 for (const width of [360, 1440]) {
-  test(`@critical Coordenador liga a gestão de um professor vendo o custo, dentro da moldura (${width} px)`, async ({ page }) => {
+  test(`@critical Coordenador liga a gestão de um professor sem custo, dentro da moldura (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page, "ana@exemplo.com");
     await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
@@ -24,9 +24,9 @@ for (const width of [360, 1440]) {
     await expect(chave).toHaveAttribute("aria-checked", "false");
     await chave.click();
     const dialog = page.getByRole("dialog", { name: "Também faz gestão em Unidade Centro" });
-    await expect(dialog.getByText(/\+R\$\s50,00\/mês por unidade, a partir da próxima fatura\./)).toBeVisible();
+    await expect(dialog.getByText(/poderá fazer nesta unidade tudo o que um Administrador faz\./)).toBeVisible();
     await expect(dialog.getByText("O professor terá de ativar a verificação em duas etapas.")).toBeVisible();
-    await expect(dialog.getByText("Desligar no meio do ciclo não devolve valor.")).toBeVisible();
+    await expect(dialog.getByText(/R\$|devol/)).toHaveCount(0);
     await dialog.getByRole("button", { name: "Ligar" }).click();
     await expect(page.getByTestId("toast-live").getByText("Gestão atualizada.")).toBeVisible();
     await expect(chave).toHaveAttribute("aria-checked", "true");

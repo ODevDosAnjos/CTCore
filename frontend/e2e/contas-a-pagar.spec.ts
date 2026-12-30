@@ -173,3 +173,26 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   });
 }
+
+// Issue 1287 (RN-ACE-32): sem o faturamento não há Resumo do mês, nem pelo botão nem pelo endereço. A 360 px e nos dois temas.
+for (const scheme of ["light", "dark"] as const) {
+  test(`Contas a pagar sem o faturamento liberado: sem Resumo do Mês, a 360 px (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("restrito@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("heading", { name: /^(Olá|Bem-vindo)/ })).toBeVisible();
+    await open(page, "/contas-a-pagar");
+    await expect(page.getByRole("heading", { name: "Contas a Pagar", level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Resumo do Mês" })).toHaveCount(0);
+    await page.setViewportSize({ width: 360, height: 740 });
+    expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+    expect(await violations(page)).toEqual([]);
+    await open(page, "/contas-a-pagar/resumo");
+    await expect(page.getByText("Esta área não está disponível para o seu perfil")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Resumo do Mês" })).toHaveCount(0);
+    expect(await violations(page)).toEqual([]);
+  });
+}

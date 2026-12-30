@@ -28,7 +28,7 @@ class StaffUsersListIT extends StaffBase {
         assertThat(names(rows)).containsExactly("Ana Admin", "Bruno Admin");
         var first = rows.get(0);
         assertThat(first.fieldNames()).toIterable().containsExactlyInAnyOrder("linkId", "name", "email", "role", "units", "lastAccessAt",
-                "status", "canManage", "seats");
+                "status", "canManage", "permissions");
         assertThat(first.path("units").findValuesAsText("name")).containsExactly("Unit", "Zeta");
         assertThat(first.path("lastAccessAt").isNull()).isFalse();
         assertThat(first.path("status").asText()).isEqualTo("ACTIVE");
@@ -45,29 +45,6 @@ class StaffUsersListIT extends StaffBase {
         var admin = member(t, Role.ADMINISTRATOR, "Ana Admin", "ACTIVE", t.unitId());
         member(t, Role.TEACHER, "Solo", "ACTIVE", t.unitId());
         assertThat(call(list(""), admin).getStatus()).isEqualTo(403);
-    }
-
-    @Test
-    @DisplayName("CA3 (#611): seats = unidades do vínculo ACTIVE; 0 em PENDING e no Coordenador nomeado; convite e alteração de unidades trazem o mesmo cálculo")
-    void seats() throws Exception {
-        var t = tenant();
-        var second = addUnit(t, "Zeta", true);
-        var coordinator = coordinator(t);
-        member(t, Role.ADMINISTRATOR, "Ana Admin", "ACTIVE", t.unitId(), second);
-        member(t, Role.ADMINISTRATOR, "Bruno Admin", "PENDING", t.unitId(), second);
-        member(t, Role.ADMINISTRATOR, "Carla Admin", "ACTIVE", second);
-        assertThat(call(appoint(t.unitId()), coordinator).getStatus()).isEqualTo(200);
-
-        var rows = body(call(list(""), coordinator));
-        assertThat(names(rows)).containsExactly("Ana Admin", "Bruno Admin", "Carla Admin", "Coord");
-        assertThat(rows.findValues("seats").stream().map(n -> n.asInt()).toList()).containsExactly(2, 0, 1, 0);
-
-        var invited = body(call(invite(inviteBody("novo-" + t.orgId() + "@synthetic.example", "Novo", t.unitId(), second)), coordinator));
-        assertThat(invited.path("status").asText()).isEqualTo("PENDING");
-        assertThat(invited.path("seats").asInt()).isZero();
-        var ana = rows.get(0).path("linkId").asText();
-        var changed = body(call(units(java.util.UUID.fromString(ana), t.unitId()), coordinator));
-        assertThat(changed.path("seats").asInt()).isEqualTo(1);
     }
 
     @Test

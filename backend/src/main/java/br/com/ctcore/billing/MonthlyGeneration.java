@@ -254,6 +254,7 @@ public class MonthlyGeneration {
                     .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2)}).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             UUID unit = (UUID) row[0];
             if (permissions.grant(who, Permission.COLLECTIONS, unit) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+            permissions.require(who, Permission.CHARGE_CANCEL, unit); // RN-ACE-32: antes de criar a cobrança que seria cancelada.
             if (!"ACTIVE".equals(row[1])) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
             LocalDate ref = today(unit).withDayOfMonth(1).plusMonths(1);
             if (asked != null && !asked.equals(ref)) throw new ApiStatusException(ErrorCode.CONFLICT);

@@ -7,30 +7,31 @@ import { listSearch, useListTo } from "@/components/query/useListTo";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { FormFooter } from "@/components/ui/form-footer";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
-import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { UnitChecks } from "./UnitChecks";
-import { changeUnits, useUsers, type StaffUser } from "./useUsers";
+import { changePermissions, changeUnits, PERMISSION_KEYS, useUsers, type StaffUser } from "./useUsers";
 import { ActionError } from "@/components/errors/ActionError";
 
-// R5 / D5: o cliente envia as unidades desejadas ao seu alcance; as demais do vínculo o servidor preserva.
-function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: number; onClose: () => void; onSaved: () => void }) {
+// R5 / D5: o cliente envia as unidades desejadas ao seu alcance; as demais do vínculo o servidor preserva. RN-ACE-32: as liberações vão juntas.
+function Form({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void; onSaved: (done: "done" | "donePermissions" | "doneBoth" | null) => void }) {
   const { t } = useTranslation();
   const { units: choices } = useUnitScope();
-  const [unitIds, setUnitIds] = useState(() => user.units.map((u) => u.id).filter((id) => choices.some((c) => c.id === id)));
+  const [initialIds] = useState(() => user.units.map((u) => u.id).filter((id) => choices.some((c) => c.id === id)));
+  const [unitIds, setUnitIds] = useState(initialIds);
+  const [released, setReleased] = useState(user.permissions);
   const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState<string>();
   const [last, setLast] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  // D6 (issue 894): só vínculo ativo ocupa vaga; convite pendente não mostra aumento.
-  const before = user.units.map((u) => u.id);
-  const added = user.status === "ACTIVE" ? unitIds.filter((id) => !before.includes(id)).length : 0;
-  const removed = before.some((id) => choices.some((c) => c.id === id) && !unitIds.includes(id));
+  // Só vai ao servidor o que mudou. `user` é a última leitura: o que já foi salvo numa tentativa anterior não conta mais.
+  const keysChanged = PERMISSION_KEYS.some((k) => released[k] !== user.permissions[k]);
+  const unitsChanged = unitIds.length !== initialIds.length || unitIds.some((id) => !initialIds.includes(id));
 
   async function submit() {
     setLast([]);
@@ -39,7 +40,9 @@ function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: numbe
     setFailure(null);
     setBusy(true);
     try {
-      await changeUnits(user.linkId, unitIds);
+      // As liberações vão primeiro: se as unidades forem recusadas, elas já estão salvas e repetir é seguro.
+      if (keysChanged) await changePermissions(user.linkId, released);
+      if (unitsChanged) await changeUnits(user.linkId, unitIds);
     } catch (e) {
       if (e instanceof ApiError && e.code === "LAST_UNIT_ADMINISTRATOR") {
         setLast((e.fields[0]?.message ?? "").split(",").map((id) => choices.find((c) => c.id === id)?.name ?? id));
@@ -48,7 +51,7 @@ function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: numbe
       return;
     }
     setBusy(false);
-    onSaved();
+    onSaved(unitsChanged ? (keysChanged ? "doneBoth" : "done") : keysChanged ? "donePermissions" : null);
   }
 
   return (
@@ -64,12 +67,6 @@ function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: numbe
       <FormCard title={t("administrators.edit.unitsCard")}>
         {failure != null && <ActionError error={failure} />}
         <UnitChecks units={choices} value={unitIds} onChange={setUnitIds} error={error} />
-        {user.status === "ACTIVE" && (added > 0 || removed) && (
-          <div className="flex flex-col gap-1">
-            {added > 0 && <p className="text-[13px] font-medium">{t("administrators.cost.riseUnits", { total: formatCurrency(price * added) })}</p>}
-            {removed && <p className="text-[13px] text-muted-foreground">{t("administrators.cost.noRefund")}</p>}
-          </div>
-        )}
         {last.length > 0 && (
           <Banner tone="warn">
             <p className="font-medium">{t("administrators.lastAdmin.explain")}</p>
@@ -80,6 +77,21 @@ function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: numbe
             </ul>
           </Banner>
         )}
+      </FormCard>
+      <FormCard title={t("administrators.permissions.title")}>
+        <p className="text-sm text-muted-foreground">{t("administrators.permissions.help")}</p>
+        {PERMISSION_KEYS.map((k) => (
+          <div key={k} className="flex flex-col gap-1">
+            <p className="font-medium">{t(`administrators.permissions.${k}.name`)}</p>
+            <Switch
+              checked={released[k]}
+              onCheckedChange={(on) => setReleased((r) => ({ ...r, [k]: on }))}
+              label={t(`administrators.permissions.${k}.name`)}
+              description={t(`administrators.permissions.${k}.help`)}
+              disabled={busy}
+            />
+          </div>
+        ))}
       </FormCard>
       <FormFooter>
         <Button type="button" variant="secondary" className="min-h-11" onClick={onClose} disabled={busy}>
@@ -93,7 +105,7 @@ function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: numbe
   );
 }
 
-// RF-ACE-06 e RNF-59: edição das unidades do Administrador como tela (modelo Formulário); cancelar e salvar voltam à ficha.
+// RF-ACE-06 e RNF-59: edição das unidades e das liberações do Administrador como tela (modelo Formulário); cancelar e salvar voltam à ficha.
 export function AdministratorEditPage() {
   const { t } = useTranslation();
   const { id = "" } = useParams();
@@ -118,10 +130,9 @@ export function AdministratorEditPage() {
         <Form
           key={user.linkId}
           user={user}
-          price={api.price}
           onClose={() => void navigate(panel)}
-          onSaved={() => {
-            toast.success(t("administrators.edit.done"));
+          onSaved={(done) => {
+            if (done) toast.success(t(`administrators.edit.${done}`));
             void navigate(panel);
           }}
         />

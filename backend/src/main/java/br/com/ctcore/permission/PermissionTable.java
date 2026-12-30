@@ -3,6 +3,7 @@ package br.com.ctcore.permission;
 import static br.com.ctcore.permission.Access.*;
 import static br.com.ctcore.permission.Permission.*;
 
+import br.com.ctcore.identity.AdminKeys;
 import br.com.ctcore.identity.Role;
 import java.util.EnumMap;
 import java.util.Map;
@@ -22,6 +23,10 @@ public final class PermissionTable {
     private static final Map<Permission, Integer> TEACHER_FLAG = Map.of(
             AGENDA_EDIT, 1, STUDENT_CONTACTS, 2, TRIAL_CLASSES, 3, STUDENT_RECORD, 4);
 
+    /** RN-ACE-32: rows the Administrator only has with the key the Owner released on the link. */
+    private static final Map<Permission, AdminKeys.Key> ADMIN_KEY = Map.of(
+            REFUND, AdminKeys.Key.REFUND, CHARGE_CANCEL, AdminKeys.Key.CANCEL_CHARGE, REVENUE, AdminKeys.Key.REVENUE);
+
     static {
         for (Role r : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR, Role.TEACHER}) {
             TABLE.put(r, new EnumMap<>(Permission.class));
@@ -35,7 +40,10 @@ public final class PermissionTable {
         row(BENEFITS, ALL_FULL, UNIT_FULL, Grant.NONE);
         row(PLANS, ALL_FULL, UNIT_FULL, Grant.NONE);
         row(COLLECTIONS, ALL_FULL, UNIT_FULL, Grant.NONE);
-        row(CHARGE_ADJUSTMENTS, ALL_FULL, UNIT_FULL, Grant.NONE);
+        row(REFUND, ALL_FULL, UNIT_FULL, Grant.NONE);
+        row(CHARGE_CANCEL, ALL_FULL, UNIT_FULL, Grant.NONE);
+        row(RENEGOTIATION, ALL_FULL, UNIT_FULL, Grant.NONE);
+        row(REVENUE, ALL_FULL, UNIT_FULL, Grant.NONE);
         row(CLASSES_MANAGE, ALL_FULL, UNIT_FULL, Grant.NONE);
         row(AGENDA_VIEW, ALL_FULL, UNIT_FULL, CLASS_FULL);
         row(AGENDA_EDIT, ALL_FULL, UNIT_FULL, CLASS_FULL);
@@ -69,6 +77,11 @@ public final class PermissionTable {
     public static Grant grant(Role role, Permission permission) {
         Map<Permission, Grant> row = role == null ? null : TABLE.get(role);
         return row == null ? Grant.NONE : row.get(permission);
+    }
+
+    /** The key the Administrator cell depends on; null when it does not depend on any. */
+    public static AdminKeys.Key adminKey(Permission permission) {
+        return ADMIN_KEY.get(permission);
     }
 
     /** Índice em teacher_permissions quando a célula do Professor tem asterisco; -1 se não depende da unidade. */

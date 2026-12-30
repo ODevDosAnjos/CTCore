@@ -30,15 +30,13 @@ describe("assinatura x OpenAPI (issue 127, RN-ASS-06, 09, 10)", () => {
     await login("ana@exemplo.com");
     const subscription = await (await send("GET", "/subscription")).json();
     expect(Object.keys(subscription).sort()).toEqual(Object.keys(openapi.components.schemas.Subscription.properties).sort());
-    expect(subscription).toMatchObject({ status: "ACTIVE", notice: null, seatsNow: 2, seatsPeak: 3, exportDays: 30 });
-    expect(subscription.seatList).toHaveLength(subscription.seatsNow);
-    expect(Object.keys(subscription.seatList[0]).sort()).toEqual([...openapi.components.schemas.SubscriptionSeat.required].sort());
+    expect(subscription).toMatchObject({ status: "ACTIVE", notice: null, exportDays: 30 });
     expect(Object.keys(subscription.billing).sort()).toEqual([...openapi.components.schemas.SubscriptionBilling.required].sort());
     expect(Object.keys(subscription.nextInvoice).sort()).toEqual([...openapi.components.schemas.SubscriptionForecast.required].sort());
     const invoices = await (await send("GET", "/subscription/invoices")).json();
     expect(invoices).toHaveLength(2);
     expect(Object.keys(invoices[0]).sort()).toEqual(Object.keys(openapi.components.schemas.SubscriptionInvoice.properties).filter((k) => k !== "boleto").sort());
-    expect(invoices[0].totalCents).toBe(invoices[0].baseCents + invoices[0].seatsCents - invoices[0].discountCents);
+    for (const invoice of invoices) expect(invoice.totalCents).toBe(invoice.baseCents - invoice.discountCents);
   });
 
   it("o Administrador lê só a situação e o aviso e não vê faturas, paga nem cancela", async () => {
@@ -108,13 +106,13 @@ describe("somente leitura no mock (RF-ASS-05)", () => {
     await login("ana@exemplo.com");
     setMockSubscriptionStatus("READ_ONLY");
     const code = async (path: string) => ((await (await send("POST", path, {})).json()) as { code?: string }).code;
-    for (const path of ["/charges/nada/payments", "/payment-proofs/nada/confirm", "/payment-proofs/nada/refuse"]) {
+    for (const path of ["/charges/nada/payments", "/charges/payments", "/payment-proofs/nada/confirm", "/payment-proofs/nada/refuse"]) {
       expect(await code(path), path).not.toBe("SUBSCRIPTION_READ_ONLY");
     }
-    for (const path of ["/charges/nada/cancel", "/charges/cancel", "/charges/nada/refund", "/charges/renegotiate", "/charges/reminders"]) {
+    for (const path of ["/charges/one-off", "/charges/nada/cancel", "/charges/cancel", "/charges/nada/refund", "/charges/renegotiate", "/charges/reminders"]) {
       expect(await code(path), path).toBe("SUBSCRIPTION_READ_ONLY");
     }
-    for (const path of ["/charges/{id}/payments", "/payment-proofs/{id}/confirm", "/payment-proofs/{id}/refuse"]) {
+    for (const path of ["/charges/{id}/payments", "/charges/payments", "/payment-proofs/{id}/confirm", "/payment-proofs/{id}/refuse"]) {
       expect(openapi.paths[path].post.description, path).toContain("Somente leitura (RN-ASS-28)");
     }
   });

@@ -22,6 +22,27 @@ export interface PaymentInput {
 
 export const registerPayment = (chargeId: string, input: PaymentInput) => api<PaymentReceipt>(`/charges/${chargeId}/payments`, { method: "POST", body: input });
 
+// Espelham PaymentBatchInput e PaymentBatchResult do OpenAPI (issue 1279): o valor conferido vai com cada cobrança.
+export interface PaymentBatchInput {
+  requestId: string;
+  method: PaymentMethod;
+  paidAt?: string;
+  observation?: string;
+  sendReceipt: boolean;
+  items: { chargeId: string; amountCents: number }[];
+}
+export interface PaymentBatchResult {
+  paid: number;
+  totalCents: number;
+  receipts: { queued: number; withoutAddress: number };
+}
+export const registerPayments = (input: PaymentBatchInput) => api<PaymentBatchResult>("/charges/payments", { method: "POST", body: input });
+
+/** O dia de hoje ou o de `d` no calendário do navegador (AAAA-MM-DD). */
+export const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** `paidAt` do dia escolhido: omitido quando é hoje (o servidor usa o agora); outro dia vai ao meio-dia local. */
+export const paidAtFor = (day: string, today: string) => (day === today ? {} : { paidAt: new Date(`${day}T12:00:00`).toISOString() });
+
 /** Número do recibo como a tela mostra: 4 dígitos e, depois de estorno parcial, o sufixo (0153-A, RF-PAG-08). */
 export const receiptNumber = (number: number, suffix = "") => `${String(number).padStart(4, "0")}${suffix ? `-${suffix}` : ""}`;
 

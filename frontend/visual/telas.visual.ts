@@ -324,7 +324,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
         const tijuca = { id: "00000000-0000-0000-0000-0000000004a1", name: "Tijuca" };
         const barra = { id: "00000000-0000-0000-0000-0000000004a2", name: "Barra" };
-        const pessoa = (n: number, name: string, email: string, units: object[], lastAccessAt: string | null, status: string) => ({ linkId: `00000000-0000-0000-0000-0000000004b${n}`, name, email, role: "ADMINISTRATOR", units, lastAccessAt, status, canManage: true, seats: status === "ACTIVE" ? units.length : 0 });
+        const pessoa = (n: number, name: string, email: string, units: object[], lastAccessAt: string | null, status: string) => {
+          // issue 1287: a primeira com as três liberações, o segundo só com o cancelamento e o convite pendente sem nenhuma
+          const permissions = { refund: n === 1, cancelCharge: n !== 3, revenue: n === 1 };
+          return { linkId: `00000000-0000-0000-0000-0000000004b${n}`, name, email, role: "ADMINISTRATOR", units, lastAccessAt, status, canManage: true, permissions };
+        };
         override({ method: "get", path: "/units/reachable", status: 200, body: { allUnits: true, units: [tijuca, barra].map((u) => ({ ...u, shortName: u.name.toLowerCase() })) } });
         override({
           method: "get",
@@ -751,7 +755,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(
         ({ status, completo }) => {
           const body = completo
-            ? { status, notice: status, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } }
+            ? { status, notice: status, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } }
             : { status, notice: status };
           (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: "/subscription", status: 200, body });
         },
@@ -862,6 +866,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   let anterior: ReturnType<Page["getByRole"]> | undefined; // último botão clicado (o "⋯" que abre o menu)
   for (const p of passos) {
     if ("preencher" in p) await page.getByLabel(rotulo(p.preencher[0])).fill(p.preencher[1]);
+    else if ("rolarAte" in p) await page.getByLabel(rotulo(p.rolarAte)).evaluate((campo) => campo.scrollIntoView({ block: "nearest", inline: "end" }));
     else if ("responder" in p) await page.evaluate((o) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(o), p.responder);
     else if ("escolher" in p) {
       const campo = page.getByLabel(rotulo(p.escolher[0]));
@@ -908,6 +913,7 @@ for (const caso of casos) {
         await page.setViewportSize({ width: l.width, height: l.height });
         await page.emulateMedia({ colorScheme: t.colorScheme, reducedMotion: "reduce" });
         await page.clock.setFixedTime(AGORA);
+        if (caso.precoDoSite) await page.route("**/api/v1/public/prices", (r) => r.fulfill(caso.precoDoSite === "falha" ? { status: 503 } : { json: { baseCents: 15000 } }));
         await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.unidadesCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.unidadeUnica, caso.modoSuporte);
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });

@@ -8,7 +8,7 @@ export interface PlatformOrganizationDetail {
   organization: PlatformOrganizationRow;
   document: { kind: "CNPJ" | "CPF"; masked: string } | null;
   units: { name: string; city: string | null; active: boolean; paymentAccount: { state: PaymentAccountState; since: string | null }; administrators: string[] }[];
-  people: { accountId: string; name: string | null; role: "COORDINATOR" | "ADMINISTRATOR"; status: "ACTIVE" | "PENDING"; lastAccessAt: string | null; units: string[]; seats: number }[];
+  people: { accountId: string; name: string | null; role: "COORDINATOR" | "ADMINISTRATOR"; status: "ACTIVE" | "PENDING"; lastAccessAt: string | null; units: string[] }[];
   subscription: {
     status: string;
     cycleStart: string;
@@ -16,8 +16,6 @@ export interface PlatformOrganizationDetail {
     courtesyUntil: string | null;
     cancelRequestedAt: string | null;
     suspendedAt: string | null;
-    seatsNow: number;
-    seatsPeak: number | null;
     invoiceCents: number | null;
   } | null;
   activeDiscount: { id: string; kind: "PERCENT" | "FIXED"; value: number; cyclesUsed: number; cyclesTotal: number | null; source: "PANEL" | "COUPON" } | null;
@@ -27,7 +25,6 @@ export interface PlatformOrganizationDetail {
     cycleEnd: string;
     dueDate: string;
     baseCents: number;
-    seats: number;
     discountCents: number;
     totalCents: number;
     status: "OPEN" | "PAID" | "REFUNDED";

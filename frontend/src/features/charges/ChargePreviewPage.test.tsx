@@ -47,11 +47,11 @@ const data = (over: Partial<GenerationPreview> = {}): GenerationPreview => ({
 let calls: URLSearchParams[];
 let writes: { method: string; url: string; body: unknown }[];
 
-function setup(opts: { role?: string; preview?: () => Response | Promise<Response>; level?: "FULL" | "READ"; units?: { id: string; name: string; shortName: string }[]; allUnits?: boolean; path?: string } = {}) {
+function setup(opts: { role?: string; preview?: () => Response | Promise<Response>; level?: "FULL" | "READ"; permissions?: Record<string, string>; units?: { id: string; name: string; shortName: string }[]; allUnits?: boolean; path?: string } = {}) {
   calls = [];
   writes = [];
   const role = opts.role ?? "COORDINATOR";
-  const perms = { ...mockPermissions(role), COLLECTIONS: opts.level ?? "FULL" };
+  const perms = { ...mockPermissions(role), COLLECTIONS: opts.level ?? "FULL", ...opts.permissions };
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: perms })),
@@ -178,6 +178,15 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     setup({ preview: () => HttpResponse.json(data({ days: [], count: 0, totalCents: 0 })) });
     expect(await screen.findByRole("link", { name: "Bia Bolsista" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Não Serão Cobrados/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("RN-ACE-32: sem a liberação de cancelar, o menu da linha só aplica benefício", async () => {
+    const user = userEvent.setup();
+    setup({ permissions: { CHARGE_CANCEL: "NONE" } });
+    await loaded();
+    await openDay(user);
+    await user.click(screen.getByRole("button", { name: "Ações de Aluno 1" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Aplicar Benefício"]);
   });
 
   it("CA9, CA10: 403 vira sem permissão; quem só lê e linha não ajustável não têm o ⋯", async () => {

@@ -30,14 +30,13 @@ const user = (over: Partial<StaffUser> = {}): StaffUser => ({
   lastAccessAt: null,
   status: "ACTIVE",
   canManage: true,
-  seats: 1,
+  permissions: { refund: true, cancelCharge: true, revenue: true },
   ...over,
 });
 
 let rows: StaffUser[];
 let calls: { method: string; path: string; body?: unknown }[];
 let lastAdmin: boolean;
-let price = 5000;
 
 let path = "/administradores";
 function setup(role = "COORDINATOR", read: () => Response | Promise<Response> = () => HttpResponse.json(rows)) {
@@ -51,7 +50,6 @@ function setup(role = "COORDINATOR", read: () => Response | Promise<Response> = 
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: [CENTRO, NORTE].map((u) => ({ ...u, shortName: u.id })) })),
     http.get("/api/v1/users", read),
-    http.get("/api/v1/organization/admin-seat-price", () => HttpResponse.json({ adminSeatCents: price })),
     http.post("/api/v1/users/coordinator-appointment", async ({ request }) => {
       await note(request, "appointment");
       lastAdmin = false;
@@ -100,21 +98,31 @@ const ready = async () => {
 const card = (name: string) => screen.getAllByRole("row").find((r) => r.querySelector("td p")?.textContent === name)!;
 
 beforeEach(() => {
-  price = 5000;
   path = "/administradores";
   lastAdmin = false;
-  rows = [user(), user({ linkId: "k2", name: "Carla", email: "carla@alfa.test", status: "PENDING", seats: 0 }), user({ linkId: "k3", name: "Diego", seats: 0, canManage: false, lastAccessAt: "2026-10-16T08:00:00Z" })];
+  rows = [user(), user({ linkId: "k2", name: "Carla", email: "carla@alfa.test", status: "PENDING" }), user({ linkId: "k3", name: "Diego", canManage: false, lastAccessAt: "2026-10-16T08:00:00Z" })];
 });
 
 describe("AdministratorsPage", () => {
   it("CA1: a lista não mostra custo: sem coluna, sem total e sem R$ nas linhas", async () => {
-    rows = [user({ linkId: "a", name: "Ana", units: [CENTRO, NORTE], seats: 2 }), user({ linkId: "b", name: "Bia", status: "PENDING", seats: 0 }), user({ linkId: "c", name: "Cris", seats: 0 })];
+    rows = [user({ linkId: "a", name: "Ana", units: [CENTRO, NORTE] }), user({ linkId: "b", name: "Bia", status: "PENDING" }), user({ linkId: "c", name: "Cris" })];
     setup();
     await ready();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Último Acesso", "Situação", "Ações"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Liberado", "Último Acesso", "Situação", "Ações"]);
     expect(screen.queryByText(/Vagas ativas/)).toBeNull();
     expect(screen.queryByText(/R\$/)).toBeNull();
     expect(screen.queryByText("Tabela de Permissões")).toBeNull();
+  });
+
+  it("RN-ACE-32: a coluna diz o que cada um tem liberado", async () => {
+    rows = [
+      user({ linkId: "a", name: "Ana", permissions: { refund: true, cancelCharge: false, revenue: true } }),
+      user({ linkId: "b", name: "Bia", permissions: { refund: false, cancelCharge: false, revenue: false } }),
+    ];
+    setup();
+    await ready();
+    expect(within(card("Ana")).getByText("Estorno e Faturamento")).toBeInTheDocument();
+    expect(within(card("Bia")).getByText("Nada liberado")).toBeInTheDocument();
   });
 
   it("CA3: clicar na linha abre a ficha e a trilha volta à lista com a consulta", async () => {
@@ -134,7 +142,7 @@ describe("AdministratorsPage", () => {
     path = "/administradores?q=ana&unidade=u2&situacao=ACTIVE";
     rows = [
       user({ linkId: "a", name: "Ana", email: "ana@alfa.test", units: [CENTRO, NORTE] }),
-      user({ linkId: "b", name: "Ana Pendente", email: "anap@alfa.test", units: [NORTE], status: "PENDING", seats: 0 }),
+      user({ linkId: "b", name: "Ana Pendente", email: "anap@alfa.test", units: [NORTE], status: "PENDING" }),
       user({ linkId: "c", name: "Bruno", email: "bruno@alfa.test", units: [CENTRO] }),
     ];
     setup();
@@ -285,30 +293,28 @@ describe("AdministratorsPage", () => {
     expect(screen.getByRole("button", { name: "Convidar" })).toBeInTheDocument();
   });
 
-  it("CA6: a janela Convidar mostra o valor por unidade e o aumento das unidades marcadas; o valor vem do servidor", async () => {
+  it("CA6: a janela Convidar não fala em custo, porque o convite não muda o preço (RN-ASS-20)", async () => {
     const u = userEvent.setup();
-    price = 7000;
     setup();
     await ready();
     await u.click(screen.getByRole("button", { name: "Convidar" }));
     const dialog = await screen.findByRole("dialog", { name: "Convidar Administrador" });
-    expect(within(dialog).getByText("+R$ 70,00/mês por unidade")).toBeInTheDocument();
-    expect(within(dialog).queryByText(/Sua próxima fatura sobe/)).toBeNull();
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Centro" }));
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
-    expect(within(dialog).getByText("Sua próxima fatura sobe R$ 140,00/mês")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/R\$|\bfaturas?\b|cobrad/)).toBeNull();
     expect(within(dialog).queryByRole("radio")).toBeNull();
     expect(within(dialog).getByText(/O convite vale 7 dias/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Administrador.")).toBeInTheDocument();
   });
 
-  it("CA8: Desativar de vínculo ativo diz que encerra o vínculo, não a conta, e que não há devolução; pendente cancela o convite", async () => {
+  it("CA8: Desativar de vínculo ativo diz que encerra o vínculo, não a conta, sem falar em valor; pendente cancela o convite", async () => {
     const u = userEvent.setup();
     setup();
     await ready();
     await rowAction(u, card("Bruno"), /^Ações de/, /Desativar/);
     let dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/Encerra o vínculo da pessoa com esta organização; a conta dela/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/não gera devolução no ciclo/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/devolução|R\$/)).toBeNull();
     await u.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await rowAction(u, card("Carla"), /^Ações de/, /Desativar/);
     dialog = await screen.findByRole("dialog");

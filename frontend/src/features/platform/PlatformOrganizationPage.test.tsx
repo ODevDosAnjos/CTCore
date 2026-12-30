@@ -75,8 +75,8 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     expect(block("Primeiros Passos").getByText("5 de 10")).toBeInTheDocument();
     expect(block("Primeiros Passos").queryByRole("link")).not.toBeInTheDocument();
     expect(block("Unidades").getAllByRole("row")).toHaveLength(4);
-    const people = block("Equipe e Vagas");
-    expect(people.getByText("Vagas de Administrador: 4 hoje · pico 6")).toBeInTheDocument();
+    const people = block("Equipe");
+    expect(people.getByText("Administradores: 2")).toBeInTheDocument();
     expect(people.getByText("Convite pendente")).toBeInTheDocument();
     expect(people.getByText("Sem registro")).toBeInTheDocument();
     expect(block("Assinatura").getByText("Ativa")).toBeInTheDocument();

@@ -32,21 +32,21 @@ describe("SubscriptionPage", () => {
 
   it.each(["ADMINISTRATOR", "TEACHER"])("CA2: %s vê sem permissão e o menu não traz Assinatura", async (role) => {
     // O Administrador recebe a visão reduzida (só situação e aviso): a tela mostra "sem permissão".
-    setup(role, "/configuracoes/assinatura", { view: { ...view, seatList: null, billing: null, card: null } as never });
+    setup(role, "/configuracoes/assinatura", { view: { ...view, billing: null, card: null } as never });
     if (role === "TEACHER") return void (await waitFor(() => expect(currentLocation()).not.toContain("/configuracoes/assinatura")));
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Assinatura" })).toBeNull();
   });
 
-  it("CA3, CA4, CA5: vagas por unidade sem o Coordenador, pico, desconto e previsão", async () => {
+  it("CA3, CA4, CA5: desconto e previsão com assinatura, desconto e total, sem vaga (RN-ASS-20)", async () => {
     setup();
     await ready();
-    const seats = await screen.findByRole("heading", { name: "Vagas de Administrador" });
-    const card = seats.closest("section")!;
-    expect(within(card).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Unidade Centro: Bruno Lima", "Unidade Norte: Carla Souza"]);
-    expect(card).toHaveTextContent("Pico do ciclo: 3");
+    const forecast = (await screen.findByRole("heading", { name: "Próxima Fatura" })).closest("section")!;
     expect(screen.getByText("20% por mais 2 ciclos")).toBeInTheDocument();
-    expect(screen.getByText("3 vagas × R$ 29,00")).toBeInTheDocument();
+    expect(within(forecast).getAllByRole("term").map((x) => x.textContent)).toEqual(["Assinatura", "Desconto", "Total previsto"]);
+    expect(forecast).toHaveTextContent(/R\$\s150,00/);
+    expect(forecast).toHaveTextContent(/R\$\s120,00/);
+    expect(screen.queryByText(/vaga|pico/i)).toBeNull();
   });
 
   it("CA5: desconto sem prazo e sem desconto", async () => {

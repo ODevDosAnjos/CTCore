@@ -19,7 +19,7 @@ import { hrefOf } from "@/routes";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { DeactivateUserDialog } from "./DeactivateUserDialog";
 import { InviteUserDialog } from "./InviteUserDialog";
-import { resendInvite, useUsers, type StaffUser } from "./useUsers";
+import { PERMISSION_KEYS, resendInvite, useUsers, type StaffUser } from "./useUsers";
 import { ActionError } from "@/components/errors/ActionError";
 
 const list = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" });
@@ -75,6 +75,11 @@ function Content() {
   const statusBadge = (u: StaffUser) =>
     u.status === "PENDING" ? <Badge tone="info">{t("administrators.statuses.PENDING")}</Badge> : <StatusBadge status={u.status} label={t(`administrators.statuses.${u.status}`)} />;
   const unitNames = (u: StaffUser) => list.format(u.units.map((x) => x.name));
+  // RN-ACE-32: o que está liberado, em texto.
+  const releasedNames = (u: StaffUser) => {
+    const on = PERMISSION_KEYS.filter((k) => u.permissions[k]).map((k) => t(`administrators.permissions.${k}.short`));
+    return on.length > 0 ? list.format(on) : t("administrators.permissions.none");
+  };
   // RNF-51: Reenviar convite (só no convite), Editar (abre a edição em tela) e Desativar (vermelho, por último) ficam no menu "⋯".
   const actions = (u: StaffUser) =>
     u.canManage && (
@@ -90,6 +95,7 @@ function Content() {
   const columns: Column<StaffUser>[] = [
     { key: "name", label: t("administrators.person"), render: (u) => <Person size="sm" name={u.name} secondary={u.email} /> },
     { key: "units", label: t("administrators.units"), render: (u) => unitNames(u) },
+    { key: "released", label: t("administrators.permissions.column"), render: (u) => releasedNames(u) },
     { key: "last", label: t("administrators.lastAccess"), render: (u) => <RelativeDate value={u.lastAccessAt} /> },
     { key: "status", label: t("administrators.status"), render: statusBadge },
     { key: "actions", label: t("administrators.actions"), hideLabel: true, render: actions },
@@ -123,6 +129,9 @@ function Content() {
                   <span>
                     {unitNames(u)} · <RelativeDate value={u.lastAccessAt} />
                   </span>
+                  <span>
+                    {t("administrators.permissions.column")}: {releasedNames(u)}
+                  </span>
                 </>
               }
               badge={statusBadge(u)}
@@ -137,7 +146,7 @@ function Content() {
           texts={{ noResultTitle: t("administrators.noMatchTitle"), noResultText: t("administrators.noMatchText") }}
         />
       )}
-      <InviteUserDialog open={inviting} price={api.price} onClose={() => setInviting(false)} onDone={done("administrators.invite.done")} />
+      <InviteUserDialog open={inviting} onClose={() => setInviting(false)} onDone={done("administrators.invite.done")} />
       <DeactivateUserDialog user={deactivating} onClose={() => setDeactivating(null)} onDone={done("administrators.deactivate.done")} />
     </div>
   );

@@ -174,6 +174,53 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
     expect(currentLocation().pathname).toBe("/alunos/cadastro-rapido");
   });
 
+  const adultsOnly = () => server.use(http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k1", name: "Adulto", ageRange: { name: "Adulto", minAge: 18, maxAge: null } }], page: 1, size: 100, total: 1 })));
+  const ACCEPT = "Confirmo a entrada fora da faixa etária";
+
+  it("#1281: criança em turma de adulto avisa na célula da turma, a opção segue escolhível e só salva com a marca", async () => {
+    const user = userEvent.setup();
+    setup();
+    adultsOnly();
+    await user.click(await cell("Nome", 1));
+    await user.paste("Bia Lima\t05/03/2016\t\t\tPaula Lima\t92991234567\tJiu-Jitsu\tAdulto\tLivre");
+    expect(await screen.findByText(/^Fora da faixa etária da turma: \d+ anos, faixa 18 ou mais$/)).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Adulto" })).toBeEnabled();
+    const save = screen.getByRole("button", { name: "Salvar 1 aluno" });
+    expect(save).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: ACCEPT }));
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await waitFor(() => expect(sent.filter((s) => !s.dryRun)).toHaveLength(1));
+    expect(sent.find((s) => !s.dryRun)!.rows[0]).toMatchObject({ classId: "k1", ageConfirmation: { classId: "k1", minAge: 18, maxAge: null } });
+  });
+
+  it("#1281: recusa por faixa etária na gravação não vira erro da célula; a conferência traz o aviso do servidor", async () => {
+    const user = userEvent.setup();
+    setup();
+    let refused = false;
+    server.use(
+      http.post("/api/v1/students/quick-registration", async ({ request }) => {
+        const body = (await request.json()) as { dryRun: boolean };
+        if (!body.dryRun) {
+          refused = true;
+          return HttpResponse.json({ code: "AGE_RANGE_NOT_CONFIRMED", message: "x", fields: [{ field: "rows[0].classId", message: "Fora da faixa etária da turma: 17 anos, faixa 18 ou mais" }] }, { status: 409 });
+        }
+        const warning = { classId: "k1", studentAge: 17, minAge: 18, maxAge: null };
+        return HttpResponse.json({ rows: [{ index: 0, errors: [], ...(refused ? { ageWarning: warning } : {}) }] });
+      }),
+    );
+    await user.click(await cell("Nome", 1));
+    await user.paste("Ana Souza\t05/03/1990\t\t\t\t\tJiu-Jitsu\tAdulto\tLivre");
+    const save = screen.getByRole("button", { name: "Salvar 1 aluno" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    expect(await screen.findByText("Fora da faixa etária da turma: 17 anos, faixa 18 ou mais")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Turma da linha 1" })).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("checkbox", { name: ACCEPT })).not.toBeChecked();
+    expect(save).toBeDisabled();
+    expect(currentLocation().pathname).toBe("/alunos/cadastro-rapido");
+  });
+
   it("CA15: sem unidade escolhida mostra a orientação; a grade não aparece", async () => {
     setup("COORDINATOR", []);
     expect(await screen.findByText("Escolha uma unidade no topo para usar o cadastro rápido")).toBeInTheDocument();
