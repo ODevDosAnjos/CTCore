@@ -203,8 +203,8 @@ public class Plans {
     }
 
     /** RN-PLA-05: reajuste das cobranças já geradas, na transação do valor novo. */
-    Repricing.Result applyRepricing(UUID org, UUID unitId, UUID planId, long newCents, boolean adjustUnpaid, boolean chargePaidDifference, AuditActor by, String ip) {
-        return repricing.apply(org, unitId, planId, newCents, adjustUnpaid, chargePaidDifference, by, ip);
+    Repricing.Result applyRepricing(UUID org, UUID unitId, UUID planId, long newCents, boolean adjustUnpaid, AuditActor by, String ip) {
+        return repricing.apply(org, unitId, planId, newCents, adjustUnpaid, by, ip);
     }
 
     private PlanCounts counts(Scope scope) {

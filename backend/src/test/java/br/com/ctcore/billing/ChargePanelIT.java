@@ -122,6 +122,26 @@ class ChargePanelIT extends ChargeActionsBase {
     }
 
     @Test
+    @DisplayName("RN-PLA-05: a diferença de reajuste já gravada abre no painel com a cobrança de origem e aceita pagamento")
+    void oldReadjustmentDifference() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID s = student(t);
+        UUID original = open(t, s, 10000);
+        adminJdbc().update("update charge set status = 'PAID' where id = ?", original);
+        UUID diff = open(t, s, 500);
+        adminJdbc().update("update charge set type = 'READJUSTMENT_DIFF', origin = 'READJUSTMENT', origin_charge_id = ? where id = ?", original, diff);
+
+        JsonNode d = ok(send(HttpMethod.GET, "/charges/" + diff, null, admin), 200);
+        assertThat(d.get("charge").get("type").asText()).isEqualTo("READJUSTMENT_DIFF");
+        assertThat(d.get("origin").get("id").asText()).isEqualTo(original.toString());
+        assertThat(d.get("actions").get("registerPayment").asBoolean()).isTrue();
+
+        ok(send(HttpMethod.POST, "/charges/" + diff + "/payments", "{\"method\":\"CASH\"}", admin), 201);
+        assertThat(status(diff)).isEqualTo("PAID");
+    }
+
+    @Test
     @DisplayName("913 CA3, CA4: a avulsa em aberto traz o aviso de cobrança nova sem remetente, e actions não tem sendReminder")
     void notice() throws Exception {
         Tenant t = tenant();

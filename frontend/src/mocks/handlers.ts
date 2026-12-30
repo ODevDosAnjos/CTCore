@@ -237,7 +237,7 @@ const seedScenarios = () => {
   mockPlans = [...mockPlans, ...canvasPlans];
   const by = { carla: "Carla Mendes", marcos: "Marcos Leão" };
   planExtras = {
-    [canvasPlans[0].id]: { students: 58, unpaid: 6, paidFuture: 2, lastChange: { at: "2026-09-12T14:30:00Z", by: by.marcos }, history: [{ startsOn: "2026-03-01", valueCents: 18000, changedBy: by.carla }, { startsOn: "2025-01-01", valueCents: 16000, changedBy: by.marcos }] },
+    [canvasPlans[0].id]: { students: 58, unpaid: 6, lastChange: { at: "2026-09-12T14:30:00Z", by: by.marcos }, history: [{ startsOn: "2026-03-01", valueCents: 18000, changedBy: by.carla }, { startsOn: "2025-01-01", valueCents: 16000, changedBy: by.marcos }] },
     [canvasPlans[1].id]: { students: 21, lastChange: { at: "2026-09-12T14:30:00Z", by: by.marcos } },
     [canvasPlans[2].id]: { students: 22 },
     [canvasPlans[3].id]: { students: 30 },
@@ -725,7 +725,6 @@ let mockPlans = initialPlans();
 type PlanExtra = {
   students?: number;
   unpaid?: number;
-  paidFuture?: number;
   history?: { startsOn: string; valueCents: number; changedBy: string | null }[];
   lastChange?: { at: string; by: string | null } | null;
   deactivation?: { at: string; by: string | null } | null;
@@ -1039,7 +1038,7 @@ const graduationAccess = () => {
   return role === "COORDINATOR" || role === "ADMINISTRATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
 };
 // RF-PLA-03: escrita de planos; Coordenador e Administrador (só a unidade dele); demais 403. Unidade e modalidade não mudam ao editar.
-type PlanBody = { unitId?: string; modalityId?: string; ageRangeId?: string | null; valueCents?: unknown; weeklyFrequency?: unknown; validOtherUnits?: boolean; unpaidCharges?: string; paidFutureDifference?: boolean };
+type PlanBody = { unitId?: string; modalityId?: string; ageRangeId?: string | null; valueCents?: unknown; weeklyFrequency?: unknown; validOtherUnits?: boolean; unpaidCharges?: string };
 const planBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const planAccess = () => {
   if (!loggedIn) return unauthenticated();
@@ -5453,7 +5452,7 @@ export const routes: Route[] = [
       const raw = new URL(request.url).searchParams.get("valueCents");
       if (!raw || !validCents(Number(raw))) return planBad("valueCents", "inteiro de 1 a 99999999 centavos");
       const x = planExtras[found.id] ?? {};
-      return HttpResponse.json({ studentsAffected: x.students ?? 0, effectiveFrom: "NEXT_CHARGE", unpaidCharges: x.unpaid ?? 0, paidFutureCharges: x.paidFuture ?? 0 });
+      return HttpResponse.json({ studentsAffected: x.students ?? 0, effectiveFrom: "NEXT_CHARGE", unpaidCharges: x.unpaid ?? 0 });
     },
   },
   {

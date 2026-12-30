@@ -78,7 +78,6 @@ export interface PlanInput {
   weeklyFrequency: PlanFrequency;
   validOtherUnits: boolean;
   unpaidCharges?: "KEEP" | "ADJUST";
-  paidFutureDifference?: boolean;
 }
 export interface PlanOptions {
   crossUnitTraining: "plan" | "allowed" | "denied";
@@ -90,7 +89,6 @@ export interface PlanValueImpact {
   studentsAffected: number;
   effectiveFrom: "NEXT_CHARGE";
   unpaidCharges: number;
-  paidFutureCharges: number;
 }
 
 export const createPlan = (input: PlanInput) => api<PlanRow>("/plans", { method: "POST", body: input });
