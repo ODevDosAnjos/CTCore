@@ -45,6 +45,9 @@ describe("mapa de rotas (CA4)", () => {
     expect(findRoute("/configuracoes/unidades/nova")?.trail).toBe("units.new.title");
     expect(findRoute("/cobrancas/previa")?.id).toBe("chargePreview");
     expect(findRoute("/cobrancas/c1")?.id).toBe("chargePanel");
+    expect(findRoute("/contas-a-pagar/resumo")?.id).toBe("payablesSummary");
+    expect(findRoute("/contas-a-pagar/c4")?.id).toBe("payablePanel");
+    expect(activeItemOf(findRoute("/contas-a-pagar/c4"))).toBe("payables");
     expect(findRoute("/planos/lista")?.id).toBe("plansList");
     expect(findRoute("/planos/p5")?.id).toBe("planPanel");
     expect(activeItemOf(findRoute("/cobrancas/previa"))).toBe("upcomingCharges");
@@ -60,8 +63,8 @@ describe("mapa de rotas (CA4)", () => {
     expect(hrefOf("students")).toBe("/alunos");
   });
 
-  it("issue 801 CA12: só aula, cobrança e plano (consulta de um bloco, em gaveta) têm rota-mãe; os endereços novos não se confundem com :id", () => {
-    expect(routes.filter((r) => r.parent).map((r) => r.id).sort()).toEqual(["agendaEvent", "auditRecord", "chargePanel", "lesson", "planPanel", "recess"]);
+  it("issue 801 CA12: só aula, cobrança, conta a pagar e plano (consulta de um bloco, em gaveta) têm rota-mãe; os endereços novos não se confundem com :id", () => {
+    expect(routes.filter((r) => r.parent).map((r) => r.id).sort()).toEqual(["agendaEvent", "auditRecord", "chargePanel", "lesson", "payablePanel", "planPanel", "recess"]);
     for (const [path, id] of [
       ["/professores/novo", "teacherNew"],
       ["/professores/t1", "teacherPanel"],

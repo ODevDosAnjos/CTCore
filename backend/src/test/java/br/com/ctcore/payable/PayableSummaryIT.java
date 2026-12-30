@@ -119,6 +119,31 @@ class PayableSummaryIT extends PayableBase {
     }
 
     @Test
+    @DisplayName("RN-CPG-07: desfeito em dezembro um pagamento de novembro, novembro perde o valor e a categoria e a conta volta a pagar; pago de novo, conta só em dezembro")
+    void undonePayment() throws Exception {
+        var t = tenantSince2026();
+        UUID wrong = paidOn(t, 7000, "2026-11-25", "2026-11-30", "WATER");
+        paidOn(t, 1000, "2026-11-05", "2026-11-05", "RENT");
+        var who = staff(t, Role.COORDINATOR);
+        var before = get(who, "?month=2026-11").get("current");
+        assertThat(before.get("paidCents").asLong()).isEqualTo(8000);
+        assertThat(before.get("toPayCents").asLong()).isZero();
+
+        ok(send(HttpMethod.POST, "/" + wrong + "/undo-payment", java.util.Map.of("reason", "PAID_WRONG_ACCOUNT"), who), 200);
+        var november = get(who, "?month=2026-11").get("current");
+        assertThat(november.get("paidCents").asLong()).isEqualTo(1000);
+        assertThat(november.get("paidCount").asInt()).isEqualTo(1);
+        assertThat(november.get("paidByCategory")).hasSize(1);
+        assertThat(november.get("paidByCategory").get(0).get("category").asText()).isEqualTo("RENT");
+        assertThat(november.get("resultCents").asLong()).isEqualTo(-1000);
+        assertThat(november.get("toPayCents").asLong()).isEqualTo(7000);
+
+        ok(pay(wrong, "2026-12-08", "PIX", null, who), 200);
+        assertThat(get(who, "?month=2026-11").get("current").get("paidCents").asLong()).isEqualTo(1000);
+        assertThat(get(who, "?month=2026-12").get("current").get("paidCents").asLong()).isEqualTo(7000);
+    }
+
+    @Test
     @DisplayName("CA4: sem unitId soma as unidades do alcance; com unitId, só a unidade")
     void units() throws Exception {
         var a = tenantSince2026();

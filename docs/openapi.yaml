@@ -6718,15 +6718,15 @@ paths:
         '422': { description: 'Mês inválido (UNPROCESSABLE, com `fields` em `month`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /payables/{id}:
     get:
-      summary: Uma conta a pagar, com pagamento, cancelamento e comprovante (RF-CPG-01). Coordenador e Administrador.
-      description: "`receiptUrl` é URL assinada e temporária (nula sem comprovante ou se o arquivo sumiu). Conta de outra organização ou de unidade fora do alcance do Administrador: 404. Professor e perfis de portal: 403."
+      summary: Uma conta a pagar, com pagamento, cancelamento, comprovante e pagamentos desfeitos (RF-CPG-01, RN-CPG-07). Coordenador e Administrador.
+      description: "`receiptUrl`, da conta e de cada item de `undonePayments`, é URL assinada e temporária (nula sem comprovante ou se o arquivo sumiu). Conta de outra organização ou de unidade fora do alcance do Administrador: 404. Professor e perfis de portal: 403."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200':
           description: A conta.
-          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/PayableDetail' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -6804,6 +6804,31 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'Data, meio ou arquivo inválido (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /payables/{id}/undo-payment:
+    post:
+      summary: Desfaz um pagamento registrado errado (RN-CPG-07). Coordenador e Administrador.
+      description: |
+        Só conta `PAID`. `paidAt` é o do pagamento que a pessoa viu, como a API o devolveu: outro valor, ausente, conta em aberto ou cancelada (inclusive o segundo clique e o
+        pagamento refeito por outra pessoa): 409 `PAYABLE_PAYMENT_CHANGED`, sem mudar nada. A conta volta a ficar em aberto (a pagar ou vencida); valor, data, meio,
+        comprovante, autor e hora do pagamento vão, na mesma transação, para `undonePayments` do detalhe. Recorrência, valor e vencimento não mudam. `reason` obrigatório,
+        um código de PAID_WRONG_ACCOUNT, PAID_WRONG_VALUE, PAID_WRONG_DATE_OR_METHOD ou OTHER (com `reasonText` de 3 a 200 só no OTHER; senão 422). Quem desfez vem da
+        sessão. Grava `payable.payment_undone`, sem a chave do arquivo.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PayableUndoPaymentInput' } } }
+      responses:
+        '200':
+          description: Conta de novo em aberto.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Motivo ausente, fora da lista ou Outro sem texto (UNPROCESSABLE, campos `reason` e `reasonText`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /payables/{id}/cancel:
     post:
       summary: Cancela uma conta em aberto com motivo (RN-CPG-05, RNF-47). Coordenador e Administrador.
@@ -7865,6 +7890,7 @@ components:
             - SUPPORT_ACTION_FORBIDDEN
             - PAYABLE_NOT_OPEN
             - PAYABLE_AMOUNT_NOT_CONFIRMED
+            - PAYABLE_PAYMENT_CHANGED
             - RECURRENCE_NOT_ACTIVE
             - INVALID_POSTAL_CODE
             - POSTAL_CODE_NOT_FOUND
@@ -12425,6 +12451,35 @@ components:
       properties:
         reason: { type: string, enum: [ENTERED_BY_MISTAKE, DUPLICATE, NOT_OWED, SERVICE_CANCELED, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+    PayableUndoPaymentInput:
+      type: object
+      required: [paidAt, reason]
+      properties:
+        paidAt: { type: string, format: date-time, nullable: true, description: "O `paidAt` da conta que a pessoa viu, sem arredondar; nulo só em conta paga sem hora registrada." }
+        reason: { type: string, enum: [PAID_WRONG_ACCOUNT, PAID_WRONG_VALUE, PAID_WRONG_DATE_OR_METHOD, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+    PayableUndonePayment:
+      type: object
+      required: [id, amountCents, paidOn, method, receiptUrl, paidBy, paidAt, reason, reasonText, undoneBy, undoneAt]
+      properties:
+        id: { type: string, format: uuid }
+        amountCents: { type: integer, format: int64, description: "O valor da conta quando foi paga." }
+        paidOn: { type: string, format: date }
+        method: { $ref: '#/components/schemas/PayableMethod' }
+        receiptUrl: { type: string, nullable: true, description: "URL assinada e temporária do comprovante daquele pagamento." }
+        paidBy: { type: string, nullable: true, description: Nome de quem pagou. }
+        paidAt: { type: string, format: date-time, nullable: true }
+        reason: { type: string, enum: [PAID_WRONG_ACCOUNT, PAID_WRONG_VALUE, PAID_WRONG_DATE_OR_METHOD, OTHER] }
+        reasonText: { type: string, nullable: true }
+        undoneBy: { type: string, nullable: true, description: Nome de quem desfez. }
+        undoneAt: { type: string, format: date-time }
+    PayableDetail:
+      allOf:
+        - $ref: '#/components/schemas/Payable'
+        - type: object
+          required: [undonePayments]
+          properties:
+            undonePayments: { type: array, description: "Do mais novo para o mais antigo.", items: { $ref: '#/components/schemas/PayableUndonePayment' } }
     Payable:
       type: object
       required: [id, unitId, unitName, description, category, categoryText, teacherId, teacherName, amountCents, referenceAmountCents, dueOn, status, kind, observation, recurrenceId, recurrenceActive, sourcePayableId, paidOn, method, receiptUrl, paidBy, paidAt, cancelReason, cancelReasonText, canceledBy, canceledAt, createdBy, createdAt]

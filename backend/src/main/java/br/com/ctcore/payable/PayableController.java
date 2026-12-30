@@ -6,6 +6,7 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.payable.PayableRules.Input;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -39,6 +40,8 @@ class PayableController {
 
     record CancelBody(String reason, String reasonText) {}
 
+    record UndoPaymentBody(Instant paidAt, String reason, String reasonText) {}
+
     private final Payables payables;
     private final PayableWrite write;
 
@@ -64,7 +67,7 @@ class PayableController {
     }
 
     @GetMapping("/{id}")
-    Payables.Payable get(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+    Payables.PayableDetail get(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
         return payables.get(who, id);
     }
 
@@ -88,6 +91,13 @@ class PayableController {
     Payables.Payable pay(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestParam(required = false) String paidOn,
             @RequestParam(required = false) String method, @RequestPart(value = "file", required = false) MultipartFile file, HttpServletRequest request) throws IOException {
         return write.pay(who, id, MultiFilter.date("paidOn", paidOn), method, file == null ? null : file.getBytes(), request.getRemoteAddr());
+    }
+
+    @PostMapping("/{id}/undo-payment")
+    Payables.Payable undoPayment(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody(required = false) UndoPaymentBody body,
+            HttpServletRequest request) {
+        var in = body == null ? new UndoPaymentBody(null, null, null) : body;
+        return write.undoPayment(who, id, in.paidAt(), in.reason(), in.reasonText(), request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/cancel")

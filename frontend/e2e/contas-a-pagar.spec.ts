@@ -52,6 +52,69 @@ test("@critical Contas a pagar: lançar uma conta fixa, pagar por Pix e ver em P
   await expect(page.getByRole("row").filter({ hasText: "Aluguel de dezembro" })).toContainText("Paga");
 });
 
+// RN-CPG-07 (issue 1278): a Ana desfaz um pagamento registrado errado, a conta volta a "A pagar" e o pagamento fica riscado no histórico, dentro da moldura.
+test("@critical Contas a pagar: desfazer um pagamento e ver o histórico", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-21T12:00:00") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await open(page, "/contas-a-pagar");
+  await page.getByRole("button", { name: "Nova conta" }).click();
+  const novo = page.getByRole("dialog", { name: "Nova Conta a Pagar" });
+  await novo.getByLabel(/Descrição/).fill("Internet de dezembro");
+  await novo.getByLabel(/^Categoria/).selectOption("INTERNET_PHONE");
+  await novo.getByLabel(/^Tipo/).selectOption("ONE_TIME");
+  await novo.getByLabel(/^Valor/).fill("12000");
+  await novo.getByLabel(/Vencimento/).fill("2026-12-30");
+  await novo.getByRole("button", { name: "Lançar conta" }).click();
+  await expect(novo).toBeHidden();
+  const linha = page.getByRole("row").filter({ hasText: "Internet de dezembro" });
+  await linha.getByRole("button", { name: "Ações de Internet de dezembro" }).click();
+  await page.getByRole("menuitem", { name: "Pagar" }).click();
+  const pagar = page.getByRole("dialog", { name: "Pagar Conta" });
+  await pagar.getByLabel(/Meio de Pagamento/).selectOption("PIX");
+  await pagar.getByRole("button", { name: "Pagar conta" }).click();
+  await expect(pagar).toBeHidden();
+  await expect(linha).toHaveCount(0);
+
+  await open(page, "/contas-a-pagar?view=PAID");
+  await linha.getByRole("button", { name: "Ações de Internet de dezembro" }).click();
+  await page.getByRole("menuitem", { name: "Desfazer Pagamento" }).click();
+  const desfazer = page.getByRole("dialog", { name: "Desfazer Pagamento" });
+  await desfazer.getByRole("combobox", { name: /Motivo/ }).selectOption("PAID_WRONG_ACCOUNT");
+  await desfazer.getByRole("button", { name: "Desfazer pagamento" }).click();
+  await expect(desfazer).toBeHidden();
+  await expect(linha).toHaveCount(0); // saiu de "Pagas no mês"
+
+  await open(page, "/contas-a-pagar");
+  await expect(linha).toContainText("A pagar");
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible(); // dentro da moldura
+  await linha.getByRole("button", { name: "Ações de Internet de dezembro" }).click();
+  await page.getByRole("menuitem", { name: "Ver Histórico" }).click();
+  const historico = page.getByRole("dialog", { name: "Internet de dezembro" });
+  await expect(historico).toContainText("Desfeito por Ana");
+  await expect(historico).toContainText("Motivo: Paguei a Conta Errada");
+  await expect(historico.getByText("Pago em 21/12/2026 · Pix · R$ 120,00").locator("..")).toHaveCSS("text-decoration-line", "line-through");
+  await historico.getByRole("button", { name: "Fechar" }).click();
+  await expect(historico).toBeHidden();
+  await expect(page).toHaveURL(/\/contas-a-pagar$/);
+});
+
+// RN-CPG-07: a gaveta do histórico a 360 px, sem rolagem lateral e sem violações no axe, nos dois temas.
+for (const scheme of ["light", "dark"] as const) {
+  test(`@critical Histórico da conta a pagar a 360 px: sem rolagem lateral e sem violações no axe (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await login(page);
+    await open(page, "/contas-a-pagar/00000000-0000-0000-0000-0000000c0004");
+    const historico = page.getByRole("dialog", { name: "Tatames novos" });
+    await expect(historico.getByText("Desfeito", { exact: true })).toBeVisible();
+    await historico.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    expect(await violations(page)).toEqual([]);
+    expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+    expect(await historico.locator("div.overflow-y-auto").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+}
+
 // RNF-59, RNF-12 (issue 793, CA14 e CA15): a 360 px sem rolagem lateral e sem violações no axe, nos dois temas.
 for (const scheme of ["light", "dark"] as const) {
   test(`@critical Contas a pagar a 360 px: sem rolagem lateral e sem violações no axe (${scheme})`, async ({ page }) => {
