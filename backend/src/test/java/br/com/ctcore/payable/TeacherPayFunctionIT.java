@@ -23,7 +23,7 @@ class TeacherPayFunctionIT extends PayableBase {
     }
 
     private Map<String, Object> fixed(Tenant t, long amount) {
-        return new LinkedHashMap<>(Map.of("kind", "FIXED", "amountCents", amount, "dueDay", 15, "unitId", t.unitId()));
+        return new LinkedHashMap<String, Object>(Map.of("kind", "FIXED", "amountCents", amount, "dueDay", 15, "unitId", t.unitId()));
     }
 
     private MockHttpServletResponse teachers(HttpMethod method, String path, Object body, AccountPrincipal who) throws Exception {
