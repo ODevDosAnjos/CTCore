@@ -1,5 +1,7 @@
 package br.com.ctcore.teacher;
 
+import br.com.ctcore.features.AcademyFunction;
+import br.com.ctcore.features.AcademyFunctions;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -86,8 +88,11 @@ public class Teachers {
     private final Permissions permissions;
     private final FileStorage storage;
     private final br.com.ctcore.payable.TeacherPay pay;
+    private final AcademyFunctions functions;
 
-    public Teachers(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, FileStorage storage, br.com.ctcore.payable.TeacherPay pay) {
+    public Teachers(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, FileStorage storage, br.com.ctcore.payable.TeacherPay pay,
+            AcademyFunctions functions) {
+        this.functions = functions;
         this.pay = pay;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -232,12 +237,14 @@ public class Teachers {
         Map<UUID, List<ModalityRef>> modalities = new HashMap<>();
         refs(who.organizationId(), List.of(id), units, modalities);
         PersonalData.Address a = b.address();
+        // RN-ORG-18: with contas a pagar off the pay stays stored and is not shown.
+        boolean showsPay = who.role() == Role.COORDINATOR && functions.isOn(who.organizationId(), AcademyFunction.PAYABLES);
         return new Detail(b.id(), b.name(), photoUrl(b.photo()), b.bio(), b.email(), b.phone(), b.consent(), b.declared(), b.status(),
                 modalities.getOrDefault(id, List.of()), units.getOrDefault(id, List.of()), classes(id), upcoming(id), substitutions(id),
                 lastAccess(who.organizationId(), b.accountId()), b.access(), b.cpf(), a == null ? null : a.postalCode(), a == null ? null : a.street(),
                 a == null ? null : a.number(), a == null ? null : a.complement(), a == null ? null : a.district(), a == null ? null : a.city(),
                 a == null ? null : a.state(), inReach(who, id), management(who, b.accountId()),
-                who.role() == Role.COORDINATOR ? pay.read(who.organizationId(), id) : null,
+                showsPay ? pay.read(who.organizationId(), id) : null,
                 br.com.ctcore.organization.LastChange.find(jdbc, who.organizationId(), "teacher", id, LAST_CHANGE_ACTIONS));
     }
 
