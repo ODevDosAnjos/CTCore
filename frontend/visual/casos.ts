@@ -281,6 +281,10 @@ export const casos: Caso[] = [
   // Escolha de organização (#489): o login de "varios@" entra sem vínculo ativo e cai na página de escolha.
   { nome: "escolha-organizacao", rota: "/entrar", passos: [{ preencher: ["E-mail", "varios@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }] },
   { nome: "login-travado", rota: "/entrar", passos: [{ preencher: ["E-mail", "limite@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }] },
+  // issue 1286 (RN-ACE-30): entrar com um código por e-mail
+  { nome: "login-codigo-pedir", rota: "/entrar/codigo" },
+  { nome: "login-codigo-digitar", rota: "/entrar/codigo", passos: [{ preencher: ["E-mail", "aluno@exemplo.com"] }, { clicar: "Enviar Código" }, { preencher: ["Código do E-mail", "482"] }] },
+  { nome: "login-codigo-travado", rota: "/entrar/codigo", passos: [{ preencher: ["E-mail", "limite@exemplo.com"] }, { clicar: "Enviar Código" }] },
   { nome: "login-duas-etapas", rota: "/entrar", passos: [{ preencher: ["E-mail", "duas@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }, { preencher: ["Código", "482"] }] },
   // issue 1285 (RN-ACE-31): a caixa "Confiar neste Computador" marcada antes de o código completar
   { nome: "login-duas-etapas-confiar", rota: "/entrar", passos: [{ preencher: ["E-mail", "duas@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }, { clicar: "Confiar neste Computador", papel: "checkbox" }, { preencher: ["Código", "482"] }] },

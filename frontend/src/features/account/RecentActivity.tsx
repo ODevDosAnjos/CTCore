@@ -14,6 +14,7 @@ const TONE: Record<AccountActivityResult, Tone> = {
   SESSION_REPLACED: "info",
   WRONG_PASSWORD: "warn",
   WRONG_CODE: "warn",
+  WRONG_EMAIL_CODE: "warn",
   LOCKED: "danger",
 };
 
