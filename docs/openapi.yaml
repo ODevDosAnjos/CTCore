@@ -1520,6 +1520,61 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /organization/functions:
+    get:
+      summary: As funções que a academia liga e desliga (RF-ORG-11, RN-ORG-18). Dono e Auxiliar.
+      description: |
+        Da organização do vínculo ativo, na ordem da tela. Só entram as funções que existem no sistema; a que a plataforma não liberou à academia (RN-PNL-07) fica
+        de fora. O Auxiliar só consulta; Professor e portal recebem 403. Só lê.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Funções e última alteração.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcademyFunctionList' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /organization/functions/{key}/pending:
+    get:
+      summary: O que fica pendente se a função for desligada (RN-ORG-18). Só o Dono.
+      description: Lido antes de confirmar. Grupo sem nada não vem. Só lê.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/AcademyFunctionKey' } }
+      responses:
+        '200':
+          description: Pendências da função.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcademyFunctionPending' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /organization/functions/{key}:
+    put:
+      summary: Liga ou desliga uma função (RN-ORG-18). Só o Dono.
+      description: |
+        Idempotente, sem `If-Match`. Desligar nunca apaga o que foi registrado: as rotas da função passam a responder 403 `FUNCTION_DISABLED`, as tarefas pulam a
+        academia e a tela esconde; ligar de novo mostra tudo como estava. Ao ligar Contas a pagar, a conta fixa e a variável do mês corrente nascem na hora; os meses
+        desligados não são criados. Mudança de valor grava `organization.function.update` na auditoria; gravar o valor atual não grava nada. Sem `enabled` booleano
+        responde 400 VALIDATION_ERROR no campo `enabled`. No modo suporte valem a liberação do Dono e o motivo (RN-PNL-03).
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/AcademyFunctionKey' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Funções depois da mudança.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcademyFunctionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /organization/coordination-transfer:
     post:
       summary: Transfere a coordenação a um Administrador ativo (RF-ORG-06). Só o Coordenador.
@@ -6512,6 +6567,7 @@ paths:
         Das mais recentes (cadastro) para as mais antigas. O Coordenador vê todas as unidades (com `unitName`); o Administrador só as do seu alcance. Exige cobranças completo na unidade (permissão `COLLECTIONS`): Professor, Aluno e Responsável: 403. A situação `OVERDUE` (vencida) é derivada na
         leitura: conta a pagar com vencimento anterior à data da unidade; nunca é gravada. `counts` traz as quatro abas (a pagar, vencidas, pagas no mês da unidade, todas)
         com os demais filtros e sem o de `status`; `totalCents` soma o valor do filtro completo (conta variável sem valor não entra). Só lê; não audita.
+        Com a função Contas a pagar desligada na academia (RN-ORG-18), esta e todas as outras rotas de `/payables` respondem 403 `FUNCTION_DISABLED`.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: category, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50).", schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/PayableCategory' } } }
@@ -7310,12 +7366,60 @@ components:
       enum: [HOME, STUDENT_VIEW, STUDENT_RECORD, STUDENT_CONTACTS, STUDENT_MANAGE, BENEFITS, PLANS, COLLECTIONS, REFUND, CHARGE_CANCEL, RENEGOTIATION, REVENUE, CLASSES_MANAGE, AGENDA_VIEW, AGENDA_EDIT, NO_CLASS_DAYS, GRADUATION, ANNOUNCEMENTS, TRIAL_CLASSES, TEACHERS, STAFF_USERS, UNIT_SETTINGS, ORGANIZATION_SETTINGS, FUNCTIONS, SUBSCRIPTION, AUDIT, REPORTS, EXPORT_LISTS, EXPORT_FULL, IMPORT, SUPPORT_ACCESS, REQUIRE_ADMIN_TWO_FACTOR]
     PermissionsView:
       type: object
-      required: [permissions]
+      required: [permissions, functions]
       properties:
         permissions:
           type: object
           description: Uma chave `Permission` por linha da tabela, com o nível `Access` do vínculo ativo.
           additionalProperties: { $ref: '#/components/schemas/Access' }
+        functions:
+          type: object
+          description: "Uma chave `AcademyFunctionKey` por função, ligada ou não (RN-ORG-18). Para Dono, Auxiliar e Professor; vazio no portal e sem vínculo ativo."
+          additionalProperties: { type: boolean }
+    AcademyFunctionKey:
+      type: string
+      description: Função que a academia liga e desliga (RN-ORG-18). Cada função nova acrescenta a sua.
+      enum: [payables]
+    AcademyFunctionList:
+      type: object
+      required: [functions, lastChange]
+      properties:
+        functions:
+          type: array
+          items:
+            type: object
+            required: [key, enabled]
+            properties:
+              key: { $ref: '#/components/schemas/AcademyFunctionKey' }
+              enabled: { type: boolean }
+        lastChange: { $ref: '#/components/schemas/LastChange' }
+    AcademyFunctionPending:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [kind, count, items]
+            properties:
+              kind:
+                type: string
+                description: "OPEN_PAYABLES: contas a pagar em aberto; RECURRING_PAYABLES: contas mensais que param de ser criadas; TEACHER_PAY: professores com remuneração."
+                enum: [OPEN_PAYABLES, RECURRING_PAYABLES, TEACHER_PAY]
+              count: { type: integer }
+              amountCents: { type: integer, format: int64, nullable: true }
+              items:
+                type: array
+                description: Até 5, os de data mais antiga; vazio quando só a quantidade importa.
+                items:
+                  type: object
+                  required: [id, label]
+                  properties:
+                    id: { type: string, format: uuid }
+                    label: { type: string }
+                    date: { type: string, format: date, nullable: true }
+                    amountCents: { type: integer, format: int64, nullable: true }
     SelectLinkRequest:
       type: object
       required: [linkId]
@@ -7845,6 +7949,7 @@ components:
             - PAYMENT_UNAVAILABLE
             - PAYMENT_METHOD_DISABLED
             - PIX_KEY_UNAVAILABLE
+            - FUNCTION_DISABLED
             - SUBSCRIPTION_READ_ONLY
             - SUBSCRIPTION_SUSPENDED
             - SUPPORT_ACCESS_REQUIRED
@@ -9899,7 +10004,7 @@ components:
         remuneration:
           allOf: [{ $ref: '#/components/schemas/TeacherRemuneration' }]
           nullable: true
-          description: RN-PRO-10. Nulo para quem não é Coordenador.
+          description: RN-PRO-10. Nulo para quem não é Coordenador ou com a função Contas a pagar desligada (RN-ORG-18).
         lastChange: { $ref: '#/components/schemas/LastChange' }
     TeacherRemuneration:
       type: object
@@ -9909,6 +10014,7 @@ components:
         amountCents: { type: integer, format: int64, nullable: true, minimum: 1, maximum: 100000000, description: Só no valor fixo. }
         dueDay: { type: integer, nullable: true, minimum: 1, maximum: 31, description: "Dia do vencimento; em mês curto, o último dia." }
         unitId: { type: string, format: uuid, nullable: true, description: Unidade do professor que paga. }
+      description: "Com a função Contas a pagar desligada (RN-ORG-18) o detalhe devolve `remuneration` nula, enviá-la responde 403 `FUNCTION_DISABLED` e, sem ela, o que está gravado fica."
     TeacherDeactivationPreview:
       type: object
       required: [headClasses, assistantClasses, canDeactivate, blockedBy, endsManagement, managementName, coordinator]
