@@ -1,0 +1,228 @@
+package br.com.ctcore.billing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import br.com.ctcore.api.error.ApiValidationException;
+import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.db.AccountFixtures;
+import br.com.ctcore.db.OverdueBlockFixtures;
+import br.com.ctcore.deactivation.OverdueBlockFunction;
+import br.com.ctcore.deactivation.OverdueBlockJob;
+import br.com.ctcore.deactivation.SituationNotice;
+import br.com.ctcore.deactivation.UnpaidAlerts;
+import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.Role;
+import br.com.ctcore.identity.ScopedAudit;
+import br.com.ctcore.isolation.OrganizationContext;
+import br.com.ctcore.permission.Permissions;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+
+/**
+ * RN-INA-01, 03, 12 (#1275): the block for overdue is a function of the academy; nobody is blocked by surprise. Fixed clock: today is 2026-10-05, 9h in São
+ * Paulo at {@code NOON}.
+ */
+class OverdueBlockSwitchIT extends ReminderBase {
+    @Autowired AuditService audit;
+    @Autowired Permissions permissions;
+    @Autowired SituationNotice notice;
+    @Autowired UnpaidAlerts alerts;
+
+    private OverdueBlockFunction function() {
+        return new OverdueBlockFunction(jdbc, transactions, permissions, audit, Clock.fixed(Instant.parse(NOON), ZoneOffset.UTC));
+    }
+
+    private static String at(String day) {
+        return day + "T12:00:00Z";
+    }
+
+    private int block(String day) {
+        return new OverdueBlockJob(transactions, jdbc, organizations, audit, notice, alerts, Clock.fixed(Instant.parse(at(day)), ZoneOffset.UTC)).runOnce();
+    }
+
+    private void switchOn(Tenant t) {
+        OverdueBlockFixtures.on(t.orgId());
+        transactions.provision(t.orgId(), () -> {
+            function().switchedOn(t.orgId());
+            return null;
+        });
+    }
+
+    private Tenant connected() {
+        Tenant t = tenant();
+        AccountFixtures.connect(t.unitId(), "conta-sintetica");
+        return t;
+    }
+
+    private UUID monthly(Tenant t, UUID student, String due) {
+        UUID c = charge(t, student, due, "OPEN");
+        BillingFixtures.monthly(adminJdbc(), c);
+        return c;
+    }
+
+    private String floor(Tenant t) {
+        return adminJdbc().queryForObject("select block_starts_on::text from organization_settings where organization_id = ?", String.class, t.orgId());
+    }
+
+    private List<String> announced(UUID charge) {
+        return adminJdbc().queryForList("select block_on::text from charge_reminder where charge_id = ? and kind = 'BLOCK_WARNING' order by block_on", String.class,
+                charge);
+    }
+
+    private AccountPrincipal staff(Tenant t, Role role) {
+        AccountPrincipal p = who(t, role);
+        adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", p.accountId(), p.accountId() + "@management.example");
+        return p;
+    }
+
+    private void changeDays(Tenant t, AccountPrincipal who, int days) {
+        try (var ignored = OrganizationContext.open(ScopedAudit.system(t.orgId()))) {
+            function().changeDays(who, days, "127.0.0.1");
+        }
+    }
+
+    @Test
+    @DisplayName("Turning on: the first day to block is today + 6, the warning goes the next day and the block comes on the date it announced, not before")
+    void switchingOnWarnsBeforeBlocking() {
+        Tenant t = connected();
+        UUID c = monthly(t, adult(t, "switch-on@example.com"), "2026-08-10");
+        switchOn(t);
+
+        assertThat(floor(t)).isEqualTo("2026-10-11");
+        assertThat(block("2026-10-05")).isZero();
+        job(NOON).runOnce();
+        assertThat(announced(c)).isEmpty();
+        job(at("2026-10-06")).runOnce();
+        assertThat(announced(c)).containsExactly("2026-10-11");
+        assertThat(block("2026-10-10")).isZero();
+        assertThat(block("2026-10-11")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("A held charge never blocks without a warning; the missed warning goes late and moves the date 5 days ahead")
+    void noWarningNoBlockAndLateWarningMovesTheDate() {
+        Tenant t = connected();
+        UUID c = monthly(t, adult(t, "late-warning@example.com"), "2026-08-10");
+        switchOn(t);
+
+        assertThat(block("2026-10-11")).isZero();
+        job(at("2026-10-08")).runOnce();
+        assertThat(announced(c)).containsExactly("2026-10-13");
+        assertThat(adminJdbc().queryForObject("select block_not_before::text from charge where id = ?", String.class, c)).isEqualTo("2026-10-13");
+        assertThat(block("2026-10-12")).isZero();
+        assertThat(block("2026-10-13")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("A charge whose date is after the first day to block keeps its own date")
+    void laterChargeKeepsItsDate() {
+        Tenant t = connected();
+        monthly(t, adult(t, "later@example.com"), "2026-09-20");
+        switchOn(t);
+
+        assertThat(block("2026-10-19")).isZero();
+        assertThat(block("2026-10-20")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Changing the deadline with the block on gives the same protection and a warning for the new date; audited once; 14, 91 and the assistant refused")
+    void changingTheDeadline() {
+        Tenant t = connected();
+        OverdueBlockFixtures.on(t.orgId());
+        UUID c = monthly(t, adult(t, "deadline@example.com"), "2026-09-10");
+        job(NOON).runOnce();
+        assertThat(announced(c)).containsExactly("2026-10-10");
+        AccountPrincipal owner = staff(t, Role.COORDINATOR);
+
+        changeDays(t, owner, 15);
+        changeDays(t, owner, 15);
+
+        assertThat(floor(t)).isEqualTo("2026-10-11");
+        assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'organization.overdue_block_days.update'",
+                Integer.class, t.orgId())).isEqualTo(1);
+        assertThat(block("2026-10-10")).isZero();
+        job(at("2026-10-06")).runOnce();
+        assertThat(announced(c)).containsExactly("2026-10-10", "2026-10-11");
+        assertThat(block("2026-10-11")).isEqualTo(1);
+
+        assertThatThrownBy(() -> changeDays(t, owner, 14)).isInstanceOf(ApiValidationException.class);
+        assertThatThrownBy(() -> changeDays(t, owner, 91)).isInstanceOf(ApiValidationException.class);
+        AccountPrincipal assistant = staff(t, Role.ADMINISTRATOR);
+        assertThatThrownBy(() -> changeDays(t, assistant, 20)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("The preview counts only the overdue students the first day to block holds, of the academy of the session")
+    void preview() {
+        Tenant t = connected(), other = connected();
+        monthly(t, adult(t, "preview@example.com"), "2026-08-10");
+        monthly(other, adult(other, "preview-other@example.com"), "2026-08-10");
+        AccountPrincipal owner = staff(t, Role.COORDINATOR);
+
+        OverdueBlockFunction.Preview seen;
+        try (var ignored = OrganizationContext.open(ScopedAudit.system(t.orgId()))) {
+            seen = function().preview(owner, 30);
+        }
+
+        assertThat(seen.warnOn()).hasToString("2026-10-06");
+        assertThat(seen.blockOn()).hasToString("2026-10-11");
+        assertThat(seen.count()).isEqualTo(1);
+        assertThat(seen.withoutContact()).isZero();
+    }
+
+    @Test
+    @DisplayName("Restart (online payment off with a disconnected account, access restored): a new first day only with the block on")
+    void restart() {
+        Tenant on = connected(), off = connected();
+        OverdueBlockFixtures.on(on.orgId());
+        for (Tenant t : new Tenant[] {on, off}) {
+            transactions.provision(t.orgId(), () -> {
+                function().restart(t.orgId());
+                return null;
+            });
+        }
+
+        assertThat(floor(on)).isEqualTo("2026-10-11");
+        assertThat(floor(off)).isNull();
+    }
+
+    @Test
+    @DisplayName("Off: no warning and no block; 2 unpaid monthly charges raise one bell notification per entry into the alert")
+    void offAlertsInstead() {
+        Tenant t = connected();
+        UUID account = UUID.randomUUID();
+        adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", account, account + "@management.example");
+        br.com.ctcore.notification.PortalNoticeFixtures.link(adminJdbc(), t.orgId(), account, "COORDINATOR");
+        UUID student = adult(t, "alert@example.com");
+        UUID first = monthly(t, student, "2026-07-10"), second = monthly(t, student, "2026-08-10");
+        adminJdbc().update("update charge set full_months = 1 where id in (?, ?)", first, second);
+
+        job(NOON).runOnce();
+        assertThat(announced(first)).isEmpty();
+        assertThat(block("2026-10-05")).isZero();
+        block("2026-10-06");
+
+        assertThat(alertsOf(t)).isEqualTo(1);
+        assertThat(inAlert(student)).isEqualTo(1);
+
+        adminJdbc().update("update charge set status = 'CANCELED' where id = ?", second);
+        block("2026-10-07");
+        assertThat(inAlert(student)).isZero();
+    }
+
+    private int alertsOf(Tenant t) {
+        return adminJdbc().queryForObject("select count(*) from notification where organization_id = ? and type = 'TWO_UNPAID_MONTHS'", Integer.class, t.orgId());
+    }
+
+    private int inAlert(UUID student) {
+        return adminJdbc().queryForObject("select count(*) from enrollment_modality where student_id = ? and unpaid_alert_at is not null", Integer.class, student);
+    }
+}
