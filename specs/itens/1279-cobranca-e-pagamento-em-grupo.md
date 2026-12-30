@@ -37,7 +37,7 @@ Fora do escopo: pagamento em grupo na tela de Atrasos (D9); mudança nas ações
 ## 5. Tarefas
 
 - [x] T1 Base: V156, `BatchRequests`, `BatchIds` com limite, `BatchRequestsIT` (compila; não rodou local, fica para o CI).
-- [ ] T2 Criação em grupo no servidor, OpenAPI e testes.
+- [x] T2 Criação em grupo no servidor (`createBatch`, rota, OpenAPI), `OneOffBatchIT` e `OneOffBatchIsolationIT` (compila; não rodou local, fica para o CI).
 - [ ] T3 Pagamento em grupo no servidor, fila de e-mail, Somente leitura, OpenAPI e testes.
 - [ ] T4 MSW e funções do front.
 - [ ] T5 Tela de criação e barra de Alunos.

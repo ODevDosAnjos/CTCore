@@ -2488,6 +2488,34 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /charges/one-off:
+    post:
+      summary: Cria a mesma cobrança avulsa para vários alunos marcados ou uma turma (RN-COB-11, RNF-63). `COLLECTIONS` completo na unidade informada.
+      description: |
+        Uma cobrança `ONE_OFF` por aluno, com a mesma descrição, valor e vencimento, com a mesma regra, o mesmo pagador e a mesma auditoria da individual; tudo ou
+        nada (RNF-13). Sem `classId`, de 1 a 100 alunos; com ele, de 1 a 200 alunos da turma (matrícula Ativa, como principal ou outro horário), sem repetir (400 em
+        `studentIds`). Idempotente (RNF-12): `requestId` obrigatório; o mesmo pedido devolve 200 com o mesmo resultado, sem criar nem auditar de novo, mesmo com a
+        lista em outra ordem; o mesmo `requestId` com outro corpo, ou de outra pessoa, é 409 sem campos. Unidade ou turma fora do alcance, turma de outra unidade,
+        aluno inexistente ou de outra organização: 404, sem dizer qual. Os demais problemas vêm todos de uma vez em `studentIds[n]` (posição na lista enviada):
+        sem matrícula na unidade (sem o nome) e menor sem responsável financeiro são 422; cadastro anonimizado (sem o nome) e quem saiu da turma são 409, e o
+        status é 409 se houver algum desses. Recusada com a assinatura em Somente leitura.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OneOffBatchInput' } } }
+      responses:
+        '200':
+          description: Repetição do mesmo `requestId`; o resultado já gravado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OneOffBatchResult' } } }
+        '201':
+          description: As cobranças criadas.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OneOffBatchResult' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Algum aluno sem matrícula na unidade ou menor sem responsável financeiro (UNPROCESSABLE, `studentIds[n]`). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /charges/cancel:
     post:
       summary: Cancela várias cobranças em aberto com o mesmo motivo (RN-COB-10). Coordenador e Administrador da unidade.
@@ -10525,6 +10553,23 @@ components:
         classId: { type: string, format: uuid }
         reason: { type: string }
         reasonText: { type: string, maxLength: 200 }
+    OneOffBatchInput:
+      type: object
+      required: [requestId, unitId, studentIds, description, amountCents, dueOn]
+      properties:
+        requestId: { type: string, format: uuid, description: Chave de repetição; gerada ao abrir a janela e reaproveitada nas tentativas. }
+        unitId: { type: string, format: uuid }
+        classId: { type: string, format: uuid, description: 'Turma de onde saiu a lista; ausente nos alunos marcados.' }
+        studentIds: { type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: { type: string, format: uuid }, description: 'Até 100 sem `classId`; até 200 com ele.' }
+        description: { type: string, minLength: 1, maxLength: 80 }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 10000000 }
+        dueOn: { type: string, format: date, description: 'De hoje em diante, no fuso da unidade.' }
+    OneOffBatchResult:
+      type: object
+      required: [created, totalCents]
+      properties:
+        created: { type: integer }
+        totalCents: { type: integer, format: int64 }
     ChargeBatchCancelInput:
       type: object
       required: [chargeIds, reason]
