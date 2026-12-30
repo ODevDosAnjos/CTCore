@@ -26,6 +26,7 @@ class SubscriptionGuardIT extends SubscriptionBase {
             "POST /api/v1/charges/{id}/payments",
             "POST /api/v1/payment-proofs/{id}/confirm",
             "POST /api/v1/payment-proofs/{id}/refuse",
+            "POST /api/v1/public/charges/{code}/payments",
             "DELETE /api/v1/auth/profile/photo",
             "DELETE /api/v1/auth/sessions",
             "DELETE /api/v1/auth/sessions/{id}",

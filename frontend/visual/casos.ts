@@ -98,6 +98,13 @@ export const casos: Caso[] = [
   { nome: "aula-experimental", rota: "/aula/unidade-centro", fullPage: true },
   { nome: "aula-experimental-enviado", rota: "/aula/unidade-centro", passos: [{ preencher: ["Seu nome *", "Visitante Sintético"] }, { preencher: ["Celular *", "21900000155"] }, { clicar: "Li e aceito a política de privacidade", papel: "checkbox" }, { clicar: "Pedir Aula Experimental" }] },
   { nome: "aula-experimental-fechada", rota: "/aula/unidade-fechada" },
+  // issue 1290 (RN-COB-21): o link de pagamento do e-mail, sem login; cada código do MSW é uma situação.
+  { nome: "pagar-link-aberto", rota: "/pagar/link-aberto", fullPage: true, aguardar: "h1:text('Cobrança de Lia')" },
+  { nome: "pagar-link-pago", rota: "/pagar/link-pago", fullPage: true, aguardar: "[data-tone=ok]" },
+  { nome: "pagar-link-antigo", rota: "/pagar/link-antigo", aguardar: "h2:text('Este Link Não Vale Mais')" },
+  { nome: "pagar-link-indisponivel", rota: "/pagar/link-indisponivel", aguardar: "h2:text('Pagamento Indisponível no Momento')" },
+  { nome: "pagar-link-nao-encontrado", rota: "/pagar/nao-existe", aguardar: "h2:text('Link Não Encontrado')" },
+  { nome: "pagar-link-confirmando", rota: "/pagar/link-aberto?resultado=sucesso", aguardar: "h1:text('Confirmando o pagamento')" },
   { nome: "cadastro", rota: "/cadastro" }, // issue 146 (RF-CAD-01): etapa "Seus dados", pública
   { nome: "cadastro-cupom", rota: "/cadastro", passos: [{ preencher: ["Cupom (opcional)", "bemvindo10"] }, { clicar: "Enviar Cadastro" }] }, // cupom válido e erros de campo no mesmo print
   // issue 147 (RF-CAD-02): etapa "E-mail" (reenvio liberado, para o print não depender do relógio) e o link inválido

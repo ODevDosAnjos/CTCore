@@ -220,7 +220,8 @@ public class PortalPayments {
         };
     }
 
-    private PortalFinance.Boleto pendingBoleto(UUID org, List<UUID> charges) {
+    /** Dentro da transação da organização; também da página pública do link de pagamento (issue 1290). */
+    PortalFinance.Boleto pendingBoleto(UUID org, List<UUID> charges) {
         return jdbc.sql("select b.due_on, b.url, b.outdated from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id " + PortalFinance.BOLETO_JOIN
                 + "where c.organization_id = :org and c.id in (:ids) and b.due_on is not null order by b.outdated, b.due_on limit 1")
                 .param("org", org).param("ids", charges).param("now", OffsetDateTime.now(clock))
@@ -228,7 +229,7 @@ public class PortalPayments {
     }
 
     /** RN-PAG-17: falso com o provedor desligado, a unidade não conectada ou nenhum meio ligado. */
-    private boolean online(UUID org, UUID unit) {
+    boolean online(UUID org, UUID unit) {
         return gateway.isEnabled() && jdbc.sql("select p.state = 'CONNECTED' and (s.online_pix_enabled or s.online_credit_card_enabled "
                 + "or s.online_debit_card_enabled or s.online_bank_slip_enabled) from unit_settings s join unit_payment_account p on p.unit_id = s.unit_id "
                 + "where s.unit_id = :u and s.organization_id = :org")
