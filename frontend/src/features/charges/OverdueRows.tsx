@@ -36,10 +36,13 @@ export function Student({ row }: { row: OverdueCharge }) {
 export function LateCell({ row }: { row: OverdueCharge }) {
   const { t } = useTranslation();
   const blockOn = useBlockOn();
+  const late = <span className="whitespace-nowrap">{t("charges.overdue.daysLate", { count: row.daysLate })}</span>;
+  // Sem o selo, a célula fica como era: nada muda para quem bloqueia.
+  if (blockOn || !row.blocked) return late;
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <span className="whitespace-nowrap">{t("charges.overdue.daysLate", { count: row.daysLate })}</span>
-      {!blockOn && row.blocked && <Badge tone="danger">{t("charges.overdue.blocked")}</Badge>}
+      {late}
+      <Badge tone="danger">{t("charges.overdue.blocked")}</Badge>
     </span>
   );
 }
