@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /** RN-COB-05 (#1269): o banco recusa dois períodos vivos da mesma modalidade que se cruzam e exige o período em toda mensalidade. */
 class ChargePeriodConstraintIT extends OrganizationBase {
-    private UUID row(Tenant t) {
+    private UUID modalityRow(Tenant t) {
         return BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", "1990-01-01"), 10, 20000);
     }
 
@@ -31,7 +31,7 @@ class ChargePeriodConstraintIT extends OrganizationBase {
     @DisplayName("RN-COB-05: períodos que se cruzam são recusados; vizinhos e os de outra modalidade passam")
     void crossing() {
         var t = tenant();
-        UUID row = row(t), other = row(t);
+        UUID row = modalityRow(t), other = modalityRow(t);
         monthly(t, row, "2027-03-10", "2027-04-10", "OPEN");
         for (String[] bad : new String[][] {{"2027-03-10", "2027-04-10"}, {"2027-04-09", "2027-05-09"}, {"2027-02-11", "2027-03-11"}, {"2027-03-20", "2027-03-27"}}) {
             assertThatThrownBy(() -> monthly(t, row, bad[0], bad[1], "OPEN")).as(bad[0]).hasMessageContaining("charge_period_once");
@@ -45,7 +45,7 @@ class ChargePeriodConstraintIT extends OrganizationBase {
     @DisplayName("RN-COB-05: cancelada e devolvida liberam o período; renegociada não; a contestada volta a aberta")
     void statuses() {
         var t = tenant();
-        UUID row = row(t);
+        UUID row = modalityRow(t);
         monthly(t, row, "2027-03-10", "2027-04-10", "CANCELED");
         monthly(t, row, "2027-03-10", "2027-04-10", "REFUNDED");
         UUID live = monthly(t, row, "2027-03-10", "2027-04-10", "PAID");
@@ -59,7 +59,7 @@ class ChargePeriodConstraintIT extends OrganizationBase {
     @DisplayName("RN-COB-02: mensalidade sem período, com o vencimento fora dele ou que não cobre nada é recusada; a avulsa não tem período")
     void periodRequired() {
         var t = tenant();
-        UUID row = row(t);
+        UUID row = modalityRow(t);
         UUID charge = monthly(t, row, "2027-03-10", "2027-04-10", "OPEN");
         for (String change : new String[] {"period_start = null", "period_end = null", "full_months = null", "due_on = date '2027-04-10'", "due_on = date '2027-03-09'",
                 "full_months = 0"}) {
