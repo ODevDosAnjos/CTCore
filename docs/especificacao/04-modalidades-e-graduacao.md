@@ -19,12 +19,13 @@ Modalidades vêm de um catálogo da plataforma. A organização ativa as que ofe
 
 ### Modalidades
 
-- **RN-MOD-01.** Catálogo inicial: Jiu-Jitsu, Judô, Muay Thai, Boxe, Karatê, Wrestling, MMA, Taekwondo, Capoeira, Kickboxing, Luta Livre, Kung Fu, Krav Magá e Defesa pessoal.
+- **RN-MOD-01.** Catálogo inicial: Boxe, Capoeira, Defesa pessoal, Jiu-Jitsu, Judô, Karatê, Kickboxing, Krav Magá, Kung Fu, Luta Livre, MMA, Muay Thai, Taekwondo e Wrestling.
 - **RN-MOD-02.** Só o Coordenador ativa e desativa modalidades, numa lista só: ativar já oferece a modalidade na academia. O Administrador só consulta o catálogo. Modalidade que já estava ativa e a academia não oferecia continua fora até o Coordenador ativá-la. (Alterado em 30/12/2026.)
 - **RN-MOD-03.** Modalidade não ativa não aparece em turmas, planos, aula experimental, diretório nem portal. O plano de modalidade desativada some da lista de Planos e volta como estava se ela for reativada (issue 1198). O aluno vê só as modalidades em que está matriculado.
 - **RN-MOD-04.** "Não achei minha modalidade" envia um pedido ao painel da plataforma. A equipe inclui a modalidade no catálogo para todos, pelo painel (RF-PNL-05).
 - **RN-MOD-05.** Variações ficam no campo "variação" da turma (Gi, No-Gi, Iniciante, Intermediário, Avançado, Competição, Feminino) e na faixa etária, e entram no nome gerado (RN-TUR-01). Não existe cadastro extra. (Alterado em 20/11/2026.)
 - **RN-MOD-06.** Desativar uma modalidade exige que não haja turma ativa nem aluno com ela ativa; havendo, a desativação é recusada e a tela mostra o que impede (cada turma ativa com o número de alunos), sem "desativar assim mesmo".
+- **RN-MOD-08.** Não existe modalidade principal. Nenhuma tela, texto do sistema ou do site trata uma modalidade como principal, padrão ou destaque sobre as outras. A lista do catálogo é em ordem alfabética, sem diferença de acento nem de maiúsculas. (Decisão do dono de 30/12/2026.)
 
 ### Faixas etárias
 

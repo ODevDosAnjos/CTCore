@@ -15,7 +15,7 @@ Versão 1.2 · 09/10/2026 · Dono do produto: Nathan.
 
 ## 2. O produto
 
-Plataforma de gestão para academias e equipes de artes marciais, vendida por assinatura. Começa pelo Jiu-Jitsu, mas o núcleo é genérico: modalidades vêm de um catálogo e as particularidades (graduação, por exemplo) são opcionais por modalidade.
+Plataforma de gestão para academias e equipes de artes marciais, vendida por assinatura. Atende todas as artes marciais da mesma forma: as modalidades vêm de um catálogo e as particularidades (graduação, por exemplo) são opcionais por modalidade.
 
 A plataforma não toca no dinheiro dos alunos: a academia recebe 100% na própria conta do Mercado Pago (uma por academia, RN-PAG-01). A única receita da plataforma é a assinatura mensal das organizações.
 
