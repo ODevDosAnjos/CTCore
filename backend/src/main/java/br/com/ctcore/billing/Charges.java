@@ -89,6 +89,10 @@ public class Charges {
     /** RN-INA-02, D5 e RN-INA-06 (o prazo recomeça em {@code block_from} na reativação manual): data de bloqueio = vencimento + prazo da organização (alias {@code os}) + dias que a cobrança passou em conferência. Aliases {@code c} e {@code os}. */
     public static final String BLOCK_DATE = "(greatest(c.due_on, c.block_from) + os.deactivation_days + c.block_pause_days)";
 
+    /** RN-PLA-10: quanto do valor da cobrança de alias {@code c} é dos dias cobrados à parte: o valor menos o mês inteiro, quando há um. */
+    public static final String PRORATED_CENTS = "(case when c.prorated_days > 0 then c.amount_cents - case when c.full_months > 0 then c.plan_cents - c.benefit_cents "
+            + "else 0 end else 0 end)";
+
     /** A data de hoje no fuso da unidade de alias {@code unit}; o parâmetro {@code :now} é o instante atual. */
     public static String today(String unit) {
         return "(cast(:now as timestamptz) at time zone " + unit + ".timezone)::date";
