@@ -137,7 +137,7 @@ function Content() {
           texts={{ noResultTitle: t("administrators.noMatchTitle"), noResultText: t("administrators.noMatchText") }}
         />
       )}
-      <InviteUserDialog open={inviting} price={api.price} onClose={() => setInviting(false)} onDone={done("administrators.invite.done")} />
+      <InviteUserDialog open={inviting} onClose={() => setInviting(false)} onDone={done("administrators.invite.done")} />
       <DeactivateUserDialog user={deactivating} onClose={() => setDeactivating(null)} onDone={done("administrators.deactivate.done")} />
     </div>
   );

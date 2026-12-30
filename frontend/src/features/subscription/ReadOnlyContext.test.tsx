@@ -11,7 +11,7 @@ import type { SubscriptionStatus, SubscriptionView } from "./useSubscription";
 // RF-ASS-05 / RN-ASS-09: o botão que escreve avisa antes do clique; a barreira segue sendo o servidor.
 const reason = "Assinatura em somente leitura: pague a fatura para voltar a cadastrar e alterar.";
 const as = (status: SubscriptionStatus): SubscriptionView => ({ ...view, status, notice: status });
-const admin = (status: SubscriptionStatus): SubscriptionView => ({ ...as(status), billing: null, seatList: null });
+const admin = (status: SubscriptionStatus): SubscriptionView => ({ ...as(status), billing: null });
 const newCharge = () => screen.findByRole("button", { name: "Nova cobrança" });
 
 describe("Somente leitura (RF-ASS-05)", () => {

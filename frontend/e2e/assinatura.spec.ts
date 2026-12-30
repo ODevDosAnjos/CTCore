@@ -20,7 +20,8 @@ test("@critical assinatura: abre na moldura, paga a fatura aberta e agenda o can
   await expect(page.getByRole("heading", { name: "Assinatura", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Resumo", selected: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Vagas de Administrador" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Próxima Fatura" })).toBeVisible();
+  await expect(page.getByText(/vaga/i)).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Faturas" }).click();
   await page.getByRole("button", { name: /Pagar a fatura/ }).first().click();
@@ -50,7 +51,7 @@ test("@critical assinatura em atraso: a faixa aparece no Início e leva às fatu
   await page.goto("/entrar");
   await page.waitForFunction("window.__mswOverride");
   await page.evaluate(() => {
-    const body = { status: "OVERDUE", notice: "OVERDUE", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } };
+    const body = { status: "OVERDUE", notice: "OVERDUE", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } };
     (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride({ method: "get", path: "/subscription", status: 200, body });
   });
   // sem recarregar a página: o override vive na memória dela
@@ -72,7 +73,7 @@ test("@critical somente leitura: Cobranças abre na moldura com o botão de escr
   await page.goto("/entrar");
   await page.waitForFunction("window.__mswOverride");
   await page.evaluate(() => {
-    const body = { status: "READ_ONLY", notice: "READ_ONLY", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } };
+    const body = { status: "READ_ONLY", notice: "READ_ONLY", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } };
     (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride({ method: "get", path: "/subscription", status: 200, body });
   });
   await page.getByLabel("E-mail").fill("ana@exemplo.com");

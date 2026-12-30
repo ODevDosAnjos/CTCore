@@ -47,7 +47,6 @@ const UNITS = [
   { id: "u2", name: "Barra", active: true },
   { id: "u3", name: "Antiga", active: false },
 ];
-const noCost = "Nenhuma unidade marcada: sem custo adicional.";
 
 let role: string;
 let reauths: unknown[];
@@ -65,7 +64,6 @@ function setup({ users = USERS as unknown[], twoFactor = true, reauth, transfer,
     http.get("/api/v1/organization", () => HttpResponse.json(view)),
     http.get("/api/v1/users", usersHandler ?? (() => HttpResponse.json(users))),
     http.get("/api/v1/units", () => HttpResponse.json(UNITS)),
-    http.get("/api/v1/organization/admin-seat-price", () => HttpResponse.json({ adminSeatCents: 5000 })),
     http.post("/api/v1/auth/reauth", async ({ request }) => {
       reauths.push(await request.json());
       return reauth ? reauth() : HttpResponse.json({ reauthToken: "tok", expiresAt: "2030-01-01T00:00:00Z" });
@@ -124,24 +122,16 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     expect(items[2]).toContain("Você perde o acesso à gestão desta organização");
   });
 
-  it("CA12 / CA13: lista só as unidades ativas, todas desmarcadas; o total acompanha as marcações e o resumo diz onde o acesso continua", async () => {
+  it("CA12 / CA13: lista só as unidades ativas, todas desmarcadas, sem custo (RN-ASS-20); o resumo diz onde o acesso continua", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await open(user);
     const boxes = within(dialog).getAllByRole("checkbox");
     expect(boxes.map((b) => b.closest("label")?.textContent)).toEqual(["Tijuca", "Barra"]);
     expect(boxes.every((b) => !(b as HTMLInputElement).checked)).toBe(true);
-    expect(within(dialog).getByText(/\+R\$\s50,00\/mês por unidade/)).toBeInTheDocument();
-    expect(within(dialog).getByText(noCost)).toBeInTheDocument();
     await user.click(boxes[0]);
-    expect(within(dialog).getByText(/Custo adicional: R\$\s50,00\/mês/)).toBeInTheDocument();
     expect(within(dialog).getAllByRole("listitem")[2].textContent).toContain("só em: Tijuca");
-    await user.click(boxes[1]);
-    expect(within(dialog).getByText(/Custo adicional: R\$\s100,00\/mês/)).toBeInTheDocument();
-    await user.click(boxes[1]);
-    expect(within(dialog).getByText(/Custo adicional: R\$\s50,00\/mês/)).toBeInTheDocument();
-    await user.click(boxes[0]);
-    expect(within(dialog).getByText(noCost)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/R\$|custo/i)).toBeNull();
   });
 
   it("CA14: a unidade que o escolhido administra sozinho aparece com aviso até ser marcada", async () => {

@@ -9,8 +9,8 @@ export interface PlatformOrganizationRow {
   coordinatorName: string | null;
   city: string | null;
   units: number;
-  seatsNow: number;
-  seatsPeak: number | null;
+  /** Pessoas com vínculo de Administrador ativo, sem o Coordenador. */
+  administrators: number;
   discount: { kind: "PERCENT" | "FIXED"; value: number } | null;
   invoiceCents: number | null;
   subscriptionStatus: string | null;

@@ -33,7 +33,7 @@ export function PlatformHomePage({ now = () => new Date() }: { now?: () => Date 
       { key: "count", label: t("platform.home.funnel.columns.count"), numeric: true, render: (s) => number(s.count) },
       { key: "percent", label: t("platform.home.funnel.columns.percent"), numeric: true, render: (s) => percent(s.percent) },
     ];
-    const alertText = (a: PlatformAlert) => t(`platform.home.alerts.texts.${a.kind}`, { name: a.organizationName, month: a.month ? monthLabel(a.month) : "", count: a.quantity ?? 0 });
+    const alertText = (a: PlatformAlert) => t(`platform.home.alerts.texts.${a.kind}`, { name: a.organizationName, month: a.month ? monthLabel(a.month) : "" });
     body = (
       <>
         <Section title={t("platform.home.revenue.title")} heading="h2">

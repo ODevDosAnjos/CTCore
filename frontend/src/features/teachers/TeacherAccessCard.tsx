@@ -4,8 +4,6 @@ import { RecordSection } from "@/components/record/RecordSection";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useApiQuery } from "@/lib/useApiQuery";
-import { formatCurrency } from "@/lib/format";
 import type { ManagementTarget } from "./ManagementSwitchDialog";
 import type { TeacherDetail } from "./useTeachers";
 
@@ -18,16 +16,9 @@ function Line({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// RN-ASS-21: o valor da vaga vem do servidor (só o Coordenador o lê; para os outros o texto fica sem o valor).
-function SeatPrice() {
-  const { t } = useTranslation();
-  const price = useApiQuery<{ adminSeatCents: number }>("/organization/admin-seat-price").data?.adminSeatCents;
-  return price === undefined ? null : <> {t("teachers.panel.access.management.cost", { value: formatCurrency(price) })}</>;
-}
-
 /**
  * Cartão "Acessos" da ficha do professor (issue 954): duas linhas, "Portal do professor" (o convite e a situação, com a ação certa dentro do cartão)
- * e "Gestão da unidade" (a chave por unidade, que ocupa uma vaga de Administrador). Ação sem permissão ou fora do estado não aparece (RNF-57).
+ * e "Gestão da unidade" (a chave por unidade, que torna o professor Administrador dela). Ação sem permissão ou fora do estado não aparece (RNF-57).
  */
 export function TeacherAccessCard({
   teacher,
@@ -78,10 +69,7 @@ export function TeacherAccessCard({
         </Line>
         {management.units.length > 0 && (
           <Line title={t("teachers.panel.access.management.title")}>
-            <p className="text-sm text-muted-foreground">
-              {t("teachers.panel.access.management.seat")}
-              {management.canChange && <SeatPrice />}
-            </p>
+            <p className="text-sm text-muted-foreground">{t("teachers.panel.access.management.hint")}</p>
             {!hasAccess && management.canChange && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.needsAccess")}</p>}
             {hasAccess && !management.canChange && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.readOnly")}</p>}
             <ul className="flex flex-col gap-3">
