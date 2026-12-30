@@ -49,13 +49,7 @@ const columns = (t: TFunction, search: string): Column<PlatformOrganizationRow>[
   { key: "coordinator", label: t("platform.organizations.columns.coordinator"), render: (r) => r.coordinatorName ?? empty(t) },
   { key: "city", label: t("platform.organizations.columns.city"), render: (r) => r.city ?? empty(t) },
   { key: "units", label: t("platform.organizations.columns.units"), numeric: true, render: (r) => r.units },
-  {
-    key: "seatsNow",
-    label: t("platform.organizations.columns.seats"),
-    sortable: true,
-    numeric: true,
-    render: (r) => (r.seatsPeak === null ? t("platform.organizations.seatsNoPeak", { now: r.seatsNow }) : t("platform.organizations.seats", { now: r.seatsNow, peak: r.seatsPeak })),
-  },
+  { key: "administrators", label: t("platform.organizations.columns.administrators"), sortable: true, numeric: true, render: (r) => r.administrators },
   {
     key: "discount",
     label: t("platform.organizations.columns.discount"),
@@ -91,7 +85,7 @@ const card = (t: TFunction, search: string) => (r: PlatformOrganizationRow) => (
     meta={
       <>
         <span>{[r.coordinatorName, r.city].filter(Boolean).join(" · ") || empty(t)}</span>
-        <span>{r.seatsPeak === null ? t("platform.organizations.seatsNoPeak", { now: r.seatsNow }) : t("platform.organizations.seats", { now: r.seatsNow, peak: r.seatsPeak })}</span>
+        <span>{t("platform.organizations.administratorsCount", { count: r.administrators })}</span>
         {r.risk.atRisk && <span>{r.risk.reasons.map((x) => t(`platform.organizations.risk.reasons.${x}`)).join(" · ")}</span>}
       </>
     }

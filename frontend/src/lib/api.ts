@@ -51,6 +51,12 @@ export function setReadOnlyHandler(fn: (() => void) | undefined) {
   onReadOnly = fn;
 }
 
+/** RN-ACE-32: a moldura relê as permissões quando o servidor recusa uma escrita com 403 (o que estava liberado pode ter mudado). */
+let onWriteForbidden: (() => void) | undefined;
+export function setWriteForbiddenHandler(fn: (() => void) | undefined) {
+  onWriteForbidden = fn;
+}
+
 /** RN-PNL-03 (modo suporte): `reason` pede o motivo da escrita (null: a pessoa desistiu); `denied` avisa que não há liberação valendo. */
 export type SupportHandler = { reason: () => Promise<string | null>; denied: () => void };
 let support: SupportHandler | undefined;
@@ -123,6 +129,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     throw new ApiError(0, "NETWORK");
   }
   const error = res.ok ? undefined : await failure(res);
+  if (error?.status === 403 && (init.method ?? "GET") !== "GET") onWriteForbidden?.();
   if (error?.code !== "SERVER_DOWN") setConnection("ok");
   if (error) throw error;
   return res;

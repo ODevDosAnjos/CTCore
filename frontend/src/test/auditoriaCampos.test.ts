@@ -17,7 +17,7 @@ const sources = files(java)
 // Chaves de parâmetros de consulta, de e-mail e de mapas internos desses mesmos arquivos: não são campos gravados.
 const NOT_FIELDS = [
   "APPROVED", "BLOCKING_SOON", "CHARGED_BACK", "DISPUTED", "EXPIRED", "OVER_30", "REFUNDED", "REFUSED", "UP_TO_30",
-  "acc", "emailArgs", "mod", "now", "offset", "org", "q", "reach", "unit",
+  "acc", "emailArgs", "mod", "now", "offset", "org", "q", "reach", "sid", "since", "unit",
   // Dados da notificação de turma sem professor (TeacherDeactivation).
   "classId", "className", "teacherName",
 ];
@@ -86,13 +86,19 @@ const NOT_AUDITED = [
   "ENROLLMENT_MODALITY", "CHARGE", "GRADUATION", "TRAINING_CLASS", "PLAN",
   // Situações do pedido de aula experimental que nada grava ainda, e a tentativa de envio dele.
   "NO_SHOW", "ENROLLED", "NO_RESPONSE", "TRIAL",
+  // Limite de tentativas por IP da página de pagamento pelo link (`SignupRateLimit.Kind`, issue 1290).
+  "PAY_LINK", "PAY_LINK_START",
   // Cobrança automática não é da 1.0 (RNF-57): nada a grava.
   "AUTO_DEBIT",
+  // Tipos e categorias do aviso automático do portal (#1288, `portal_notice`): a gravação do aviso não vai para a auditoria, só o fato que o gerou.
+  "REMINDER_BEFORE", "REMINDER_DUE", "REMINDER_OVERDUE", "PAYMENT_CONFIRMED", "PROOF_REFUSED", "PLAN_PRICE_CHANGED", "LESSON_CANCELED", "CLASS_CHANGED",
+  "CLASS_CLOSED", "REQUEST_APPROVED", "REQUEST_REFUSED", "REQUEST_EXPIRED", "REQUEST_CLOSED", "MODALITY_BLOCKED", "MODALITY_ENDED", "FINANCIAL", "REQUEST",
+  "SITUATION",
 ];
 
 describe("auditoria: todo campo gravado tem rótulo ou é oculto (CA6)", () => {
   // Fora dos literais: as colunas sem apelido de `PayableWrite.SNAPSHOT` e os componentes dos registros gravados como objeto.
-  const BY_HAND = ["description", "category", "kind", "observation", "status", "color", "secondaryColor", "maxDegree", "kids", "minAge", "maxAge"];
+  const BY_HAND = ["description", "category", "kind", "observation", "status", "color", "secondaryColor", "maxDegree", "kids", "minAge", "maxAge", "studentAge"];
   const fields = [...new Set([...sources.flatMap(([, s]) => keys(s)), ...BY_HAND])];
 
   it("campo do servidor sem rótulo reprova", () => {

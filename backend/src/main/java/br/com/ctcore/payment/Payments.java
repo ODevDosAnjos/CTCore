@@ -1,11 +1,14 @@
 package br.com.ctcore.payment;
 
+import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
+import br.com.ctcore.api.error.BatchIds;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.batch.BatchRequests;
 import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.deactivation.Reactivation;
@@ -13,11 +16,16 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
+import br.com.ctcore.student.PortalFinance;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +50,21 @@ public class Payments {
 
     record Done(Registered registered, String email, UUID unitId, String studentName, List<Reactivation.Line> reactivated) {}
 
+    /** RF-COB-04, RNF-63: uma cobrança do lote, com o valor que a pessoa confirmou. */
+    public record BatchItem(UUID chargeId, Long amountCents) {}
+
+    public record BatchInput(UUID requestId, String method, OffsetDateTime paidAt, String observation, Boolean sendReceipt, List<BatchItem> items) {}
+
+    /** Recibos que entraram na fila de e-mail e os de pagador sem endereço (ou com o endereço "Com problema"). */
+    public record BatchReceipts(int queued, int withoutAddress) {}
+
+    public record BatchPaid(int paid, long totalCents, BatchReceipts receipts) {}
+
+    /** {@code created} falso quando é a repetição de um pedido já atendido (resposta 200). */
+    public record BatchResult(BatchPaid body, boolean created) {}
+
+    private record Payable(UUID id, UUID unit, long amountCents, String status, String studentName) {}
+
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
@@ -50,9 +73,13 @@ public class Payments {
     private final ReceiptMailer mailer;
     private final Notifications notifications;
     private final Reactivation reactivation;
+    private final PortalNotices portalNotices;
+    private final BatchRequests batches;
 
     public Payments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit, Clock clock, ReceiptMailer mailer,
-            Notifications notifications, Reactivation reactivation) {
+            Notifications notifications, Reactivation reactivation, PortalNotices portalNotices, BatchRequests batches) {
+        this.portalNotices = portalNotices;
+        this.batches = batches;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -65,15 +92,91 @@ public class Payments {
 
     public Registered register(AccountPrincipal who, UUID chargeId, Input in, String ip) {
         if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        if (in.method() == null || !METHODS.contains(in.method())) throw new ApiValidationException("method", "valor inválido");
         OffsetDateTime now = OffsetDateTime.now(clock);
-        if (in.paidAt() != null && in.paidAt().isAfter(now)) throw new ApiValidationException("paidAt", "não pode ser futuro");
-        String observation = in.observation() == null || in.observation().isBlank() ? null : in.observation().strip();
-        if (observation != null && observation.length() > MAX_OBSERVATION) throw new ApiValidationException("observation", "até 200 caracteres");
+        String observation = validated(in.method(), in.paidAt(), in.observation(), now);
         OffsetDateTime paidAt = in.paidAt() == null ? now : in.paidAt();
         boolean send = Boolean.TRUE.equals(in.sendReceipt());
         Done done = transactions.execute(() -> settle(who, chargeId, "OPEN", in.method(), "MANAGEMENT", paidAt, observation, in.amountCents(), send, ip));
         return finish(who, done, send);
+    }
+
+    /**
+     * RF-COB-04, RNF-13, RNF-63: o mesmo pagamento de {@link #settle}, cobrança a cobrança, numa transação só: ou todas são pagas, ou nenhuma. Ordem das travas:
+     * o pedido, os alunos por id, as cobranças por id e o contador de recibo de cada unidade, na ordem das unidades. Os e-mails vão para a fila.
+     */
+    public BatchResult registerBatch(AccountPrincipal who, BatchInput in, String ip) {
+        if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
+        if (in == null || in.requestId() == null) throw new ApiValidationException("requestId", "obrigatório");
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        String observation = validated(in.method(), in.paidAt(), in.observation(), now);
+        List<UUID> ids = BatchIds.require("items", in.items() == null ? null : in.items().stream().map(i -> i == null ? null : i.chargeId()).toList());
+        List<BatchItem> items = in.items();
+        if (items.stream().anyMatch(i -> i.amountCents() == null)) throw new ApiValidationException("items", "informe o valor de cada cobrança");
+        boolean send = Boolean.TRUE.equals(in.sendReceipt());
+        OffsetDateTime paidAt = in.paidAt() == null ? now : in.paidAt();
+        // O que o cliente mandou, e não o "agora": o mesmo pedido reenviado tem o mesmo hash. A observação entra só no hash, nunca em texto.
+        String hash = batches.hash(BatchRequests.Action.PAYMENTS, who.accountId(), in.method(), in.paidAt() == null ? null : in.paidAt().toInstant().toString(), observation,
+                send, items.stream().map(i -> i.chargeId() + ":" + i.amountCents()).sorted().toList());
+        UUID org = who.organizationId(), request = in.requestId();
+        List<Done> done = new ArrayList<>();
+        BatchResult result = transactions.execute(() -> {
+            var repeated = batches.begin(org, request, BatchRequests.Action.PAYMENTS, hash, who.accountId(), BatchPaid.class);
+            if (repeated.isPresent()) return new BatchResult(repeated.get(), false);
+            ChargeLocks.lock(jdbc, org, ids);
+            int queued = 0, withoutAddress = 0;
+            long total = 0;
+            for (Payable charge : payable(who, ids, items)) {
+                Done paid = settle(who, charge.id(), "OPEN", in.method(), "MANAGEMENT", paidAt, observation, charge.amountCents(), send, ip);
+                done.add(paid);
+                total += charge.amountCents();
+                if (!send) continue;
+                if (mailer.queue(org, paid.email(), paid.registered().receipt().code())) queued++;
+                else withoutAddress++;
+            }
+            BatchPaid body = new BatchPaid(done.size(), total, new BatchReceipts(queued, withoutAddress));
+            batches.finish(org, request, body);
+            return new BatchResult(body, true);
+        });
+        done.forEach(d -> publish(who, d));
+        reactivation.notifyQueued(org, done.stream().flatMap(d -> d.reactivated().stream()).toList());
+        return result;
+    }
+
+    /**
+     * As cobranças do lote, já travadas, na ordem em que são baixadas (unidade, depois id, a do banco). Cobrança que não existe nesta organização ou de unidade fora
+     * do alcance é 404 do lote, antes de qualquer outra recusa, para nenhum nome sair; as que não podem ser pagas vêm todas juntas em {@code items[n]}.
+     */
+    private List<Payable> payable(AccountPrincipal who, List<UUID> ids, List<BatchItem> items) {
+        List<Payable> charges = jdbc.sql("select c.id, c.unit_id, c.amount_cents, c.status, s.name from charge c join student s on s.organization_id = c.organization_id "
+                + "and s.id = c.student_id where c.organization_id = :org and c.id in (:ids) order by c.unit_id, c.id")
+                .param("org", who.organizationId()).param("ids", ids)
+                .query((rs, n) -> new Payable(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getLong(3), rs.getString(4), rs.getString(5))).list();
+        if (charges.size() != ids.size()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+        for (Payable c : charges) {
+            if (permissions.grant(who, Permission.COLLECTIONS, c.unit()) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+        }
+        List<ApiError.Field> failures = new ArrayList<>();
+        boolean notOpen = false;
+        for (Payable c : charges.stream().sorted(Comparator.comparingInt((Payable c) -> ids.indexOf(c.id()))).toList()) {
+            int n = ids.indexOf(c.id());
+            String at = "items[" + n + "]";
+            if (!"OPEN".equals(c.status())) {
+                failures.add(new ApiError.Field(at, c.studentName() + ": a cobrança não está mais em aberto"));
+                notOpen = true;
+            } else if (c.amountCents() != items.get(n).amountCents()) {
+                failures.add(new ApiError.Field(at, c.studentName() + ": o valor mudou"));
+            }
+        }
+        if (!failures.isEmpty()) throw new ApiStatusException(notOpen ? ErrorCode.CHARGE_NOT_PAYABLE : ErrorCode.CONFLICT, failures);
+        return charges;
+    }
+
+    private static String validated(String method, OffsetDateTime paidAt, String observation, OffsetDateTime now) {
+        if (method == null || !METHODS.contains(method)) throw new ApiValidationException("method", "valor inválido");
+        if (paidAt != null && paidAt.isAfter(now)) throw new ApiValidationException("paidAt", "não pode ser futuro");
+        String clean = observation == null || observation.isBlank() ? null : observation.strip();
+        if (clean != null && clean.length() > MAX_OBSERVATION) throw new ApiValidationException("observation", "até 200 caracteres");
+        return clean;
     }
 
     /**
@@ -94,15 +197,16 @@ public class Payments {
         long amount = (Long) charge[2];
         if (expectedCents != null && expectedCents != amount) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
         return recordConfirmed(who.organizationId(), chargeId, unit, (UUID) charge[1], amount, method, origin, paidAt, observation, who.accountId(), null,
-                new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), send, ip);
+                null, new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), send, ip);
     }
 
     /**
      * Gravação do pagamento sem pessoa: pagamento, recibo de número sequencial da unidade, cobrança PAID e auditoria. A cobrança já está travada e conferida
-     * por quem chama (balcão, comprovante ou confirmação online). {@code by} e {@code externalId} são nulos quando não há pessoa nem id do provedor.
+     * por quem chama (balcão, comprovante ou confirmação online). {@code by} e {@code externalId} são nulos quando não há pessoa nem id do provedor;
+     * {@code startedBy} é a conta que iniciou o pagamento no portal (nula no balcão e no comprovante) e recebe o aviso no lugar de quem paga.
      */
     Done recordConfirmed(UUID org, UUID chargeId, UUID unit, UUID student, long amount, String method, String origin, OffsetDateTime paidAt, String observation,
-            UUID by, String externalId, AuditActor actor, boolean send, String ip) {
+            UUID by, String externalId, UUID startedBy, AuditActor actor, boolean send, String ip) {
         UUID paymentId = UUID.randomUUID();
         jdbc.sql("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at, registered_by_account_id, observation, external_id) "
                 + "values (:id, :org, :charge, :student, :unit, :amount, :method, :origin, :paidAt, :by, :obs, :ext)")
@@ -122,6 +226,7 @@ public class Payments {
         audit.record(new AuditEntry(actor, "payment.registered", "payment",
                 paymentId.toString(), unit, Map.of(), Map.of("chargeId", chargeId.toString(), "amountCents", amount, "method", method, "receiptNumber", number, "receiptRequested", send),
                 null, ip));
+        publishConfirmed(org, chargeId, student, startedBy, amount, method, paidAt, number);
         // O endereço vem do cadastro (nunca do cliente); o envio só sai depois do commit (D7).
         String to = !send ? null : jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " from charge c join student s on s.id = c.student_id "
                 + "left join guardian g on g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id where c.id = :id")
@@ -132,17 +237,32 @@ public class Payments {
                 reactivation.apply(org, student, chargeId, actor));
     }
 
+    /** RF-POR-06 (#1288): "Pagamento confirmado" sempre entra no portal, com ou sem o envio do recibo; a quem iniciou, senão a quem paga. */
+    private void publishConfirmed(UUID org, UUID chargeId, UUID student, UUID startedBy, long amount, String method, OffsetDateTime paidAt, int number) {
+        var row = jdbc.sql("select " + PortalFinance.REFERENCE + " as reference, u.timezone from charge c join unit u on u.organization_id = c.organization_id "
+                + "and u.id = c.unit_id" + PortalFinance.JOIN + "where c.id = :id").param("id", chargeId).query().singleRow();
+        var text = portalNotices.text(PortalNoticeType.PAYMENT_CONFIRMED, ReceiptPdf.money(amount), ReceiptPdf.method(method),
+                ReceiptPdf.when(paidAt, (String) row.get("timezone")), row.get("reference"), String.valueOf(number));
+        if (!portalNotices.toAccount(org, startedBy, List.of(student), PortalNoticeType.PAYMENT_CONFIRMED, text, portalNotices.ofCharge(org, chargeId))) {
+            portalNotices.toPayer(org, PortalNoticeType.PAYMENT_CONFIRMED, text, chargeId);
+        }
+    }
+
     /** Depois do commit: avisos da reativação (RN-INA-05, 10). */
     void notifyReactivated(UUID org, Done done) {
         reactivation.notify(org, done.reactivated());
     }
 
+    private void publish(AccountPrincipal who, Done done) {
+        // RN-NOT-04: depois do commit; a notificação nunca desfaz o pagamento (falha engolida em publish).
+        notifications.publish(who.organizationId(), done.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", done.registered().chargeId(),
+                Map.of("studentName", done.studentName(), "amountCents", done.registered().amountCents()));
+    }
+
     /** Depois do commit: notificação (nunca desfaz o pagamento) e, se pedido, o e-mail do recibo. */
     Registered finish(AccountPrincipal who, Done done, boolean send) {
         Registered r = done.registered();
-        // RN-NOT-04: depois do commit; a notificação nunca desfaz o pagamento (falha engolida em publish).
-        notifications.publish(who.organizationId(), done.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", r.chargeId(),
-                Map.of("studentName", done.studentName(), "amountCents", r.amountCents()));
+        publish(who, done);
         notifyReactivated(who.organizationId(), done);
         if (!send) return r;
         String status = mailer.send(who.organizationId(), done.email(), r.receipt().code());

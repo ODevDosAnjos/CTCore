@@ -59,6 +59,13 @@ ctcore:
       front-secret: ${FRONT_PROXY_SECRET:}
     # D7 (#26): chave AES-256 (base64 de 32 bytes) que criptografa o segredo das duas etapas; sem ela fora do perfil local a aplicação não sobe.
     two-factor-key: ${TWO_FACTOR_ENCRYPTION_KEY:}
+    # Issue 1290 (RN-COB-21): segredo (base64 de 32 bytes ou mais) que gera o código do link de pagamento sem login. Sem ele a produção não sobe; a
+    # homologação sobe e os e-mails seguem com o link do portal, que pede login.
+    payment-link-key: ${PAYMENT_LINK_KEY:}
+    # Limites por IP e por hora da página pública de pagamento: códigos errados e pagamentos iniciados.
+    pay-link:
+      error-max-per-hour: 30
+      start-max-per-hour: 20
     # D4 (#18): 5 senhas erradas seguidas travam o e-mail por 15 minutos; 20 falhas por IP na mesma janela.
     login:
       max-failures: 5

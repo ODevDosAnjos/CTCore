@@ -1,8 +1,9 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AuthShell } from "@/components/layout/AuthShell";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ApiError, api } from "@/lib/api";
 import { CodeField } from "./CodeField";
 import type { SessionView } from "./SessionProvider";
@@ -15,6 +16,8 @@ export interface TwoFactorRequired {
   ticket: string;
   /** Códigos de reserva que restam (D3); sem o número, a caixa informativa fala só de gerar códigos novos. */
   backupCodesRemaining?: number;
+  /** RN-ACE-31: a conta pode marcar o computador como confiável (a equipe da plataforma não pode). */
+  canTrustComputer?: boolean;
 }
 
 /** Estado do roteador com que a nova senha e o convite chegam a /entrar: recarregar a página mantém o passo do código. */
@@ -27,12 +30,14 @@ export interface SecondStepState {
 export function TwoFactorStep({
   ticket,
   backupCodesRemaining,
+  canTrustComputer = false,
   after,
   onDone,
   onExpired,
 }: {
   ticket: string;
   backupCodesRemaining?: number;
+  canTrustComputer?: boolean;
   /** De onde a pessoa veio, quando não foi do login: a frase diz o que já valeu e o foco vai ao título da tela nova. */
   after?: SecondStepState["after"];
   onDone: (session: SessionView) => void;
@@ -41,6 +46,9 @@ export function TwoFactorStep({
   const { t } = useTranslation();
   const [code, setCode] = useState("");
   const [backup, setBackup] = useState(false);
+  // Começa desmarcada a cada login; trocar entre o código do app e o de reserva mantém a escolha.
+  const [trust, setTrust] = useState(false);
+  const trustHelp = useId();
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
@@ -58,7 +66,8 @@ export function TwoFactorStep({
     setFailed(null);
     setSending(true);
     try {
-      onDone(await api<SessionView>("/auth/login/two-factor", { method: "POST", body: { ticket, code: value } }));
+      const body = { ticket, code: value, ...(canTrustComputer && trust ? { trustComputer: true } : {}) };
+      onDone(await api<SessionView>("/auth/login/two-factor", { method: "POST", body }));
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
       const apiCode = err instanceof ApiError ? err.code : "";
@@ -87,6 +96,15 @@ export function TwoFactorStep({
     >
         <form noValidate onSubmit={(e) => void submit(code, e)} className="space-y-4" aria-busy={sending}>
           {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
+          {/* Acima do campo: o sexto dígito envia sozinho, e a escolha tem de vir antes. */}
+          {canTrustComputer && (
+            <div>
+              <Checkbox label={t("twoFactor.login.trust")} checked={trust} onChange={(e) => setTrust(e.target.checked)} aria-describedby={trustHelp} />
+              <p id={trustHelp} className="text-sm text-muted-foreground">
+                {t("twoFactor.login.trustHelp")}
+              </p>
+            </div>
+          )}
           <CodeField
             key={backup ? "backup" : "totp"}
             inputRef={ref}

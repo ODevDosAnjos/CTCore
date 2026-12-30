@@ -30,9 +30,11 @@ class ProofBlockDateIT extends ChargeActionsBase {
         return c;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.MessageSource portalMessages;
+
     private int run() {
         Clock clock = Clock.fixed(today().atTime(15, 0).atZone(ZoneId.of("America/Sao_Paulo")).toInstant(), ZoneId.of("UTC"));
-        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, clock, "https://app.test/"), clock).runOnce();
+        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, new br.com.ctcore.notification.PortalNotices(jdbc, portalMessages, clock), clock, PayLinkFixtures.links(jdbc)), clock).runOnce();
     }
 
     private int history(UUID charge) {

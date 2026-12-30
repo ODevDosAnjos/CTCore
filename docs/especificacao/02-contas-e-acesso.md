@@ -94,7 +94,10 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Benefícios | ● | U | — |
 | Planos e resumo de benefícios (unidade fora do alcance: vazio, não erro) | ● | U | — |
 | Cobranças e pagamentos | ● | U | — |
-| Estorno, renegociação, cancelar cobrança | ● | U | — |
+| Estorno | ● | U (se liberado) | — |
+| Cancelar cobrança | ● | U (se liberado) | — |
+| Renegociação | ● | U | — |
+| Faturamento (Resumo do mês, relatórios financeiros e recebido no mês) | ● | U (se liberado) | — |
 | Turmas: ver lista e painel, criar, editar e desativar | ● | U | — |
 | Agenda: ver | ● | U | T |
 | Agenda: editar e cancelar aula | ● | U | T* |
@@ -115,6 +118,8 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Importar | ● | U | — |
 | Liberar acesso de suporte | ● | — | — |
 | Exigir duas etapas dos Administradores | ● | — | — |
+
+`(se liberado)`: o Administrador só faz se o Coordenador liberar no vínculo dele (RN-ACE-32). Sem a liberação o botão não aparece e o servidor recusa. (Issue 1287.)
 
 **Linhas que entram com a issue de cada mudança** (decisão do dono de 29/12/2026; a tabela acima é conferida com o código por teste, então só muda junto com ele): **Estorno e cancelar cobrança**, com o Administrador só se liberado, e **Renegociação** em linha própria; **Faturamento** (Resumo do mês, relatórios financeiros e recebido no mês), com o Administrador só se liberado (RN-ACE-32); **Check-in**, com o Professor nas turmas dele (`24`); **Funções**, que só o Coordenador muda e o Administrador consulta (RN-ORG-18).
 

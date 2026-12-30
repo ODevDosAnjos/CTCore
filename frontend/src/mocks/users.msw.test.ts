@@ -29,6 +29,28 @@ describe("equipe da gestão x OpenAPI (CA22)", () => {
     expect((await send("GET", "?status=ENDED").then((r) => r.json())).length).toBe(0);
     expect((await send("GET", "?status=XYZ")).status).toBe(400);
   });
+  it("RN-ACE-32: o Coordenador define as três; faltando uma é 400; vínculo que não existe é 404; o convite começa sem nenhuma", async () => {
+    await login("ana@exemplo.com");
+    const released = { refund: true, cancelCharge: false, revenue: true };
+    const ok = await send("PUT", `/${CARLA}/permissions`, released);
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).permissions).toEqual(released);
+    expect((await send("GET", "").then((r) => r.json())).map((r: { permissions: unknown }) => r.permissions)).toEqual([{ refund: true, cancelCharge: true, revenue: true }, released]);
+    expect((await send("PUT", `/${BRUNO}/permissions`, { refund: true })).status).toBe(400);
+    expect((await send("PUT", "/00000000-0000-0000-0000-000000000099/permissions", released)).status).toBe(404);
+    const invited = await send("POST", "", { email: "sem@alfa.test", name: "Sem", unitIds: [CENTRO] });
+    expect((await invited.json()).permissions).toEqual({ refund: false, cancelCharge: false, revenue: false });
+    expect(Object.keys(openapi.components.schemas.StaffPermissions.properties)).toEqual(Object.keys(released));
+    expect(declared("/users/{linkId}/permissions", "put")).toEqual(expect.arrayContaining(["200", "400", "403", "404"]));
+  });
+
+  it("RN-ACE-32: o Auxiliar sem liberação não as tem nas permissões, e o que é livre continua", async () => {
+    await login("restrito@exemplo.com");
+    const { permissions } = await (await fetch("/api/v1/permissions")).json();
+    expect(permissions).toMatchObject({ REFUND: "NONE", CHARGE_CANCEL: "NONE", REVENUE: "NONE", COLLECTIONS: "FULL", RENEGOTIATION: "FULL" });
+    expect((await send("PUT", `/${BRUNO}/permissions`, { refund: true, cancelCharge: true, revenue: true })).status).toBe(403);
+  });
+
   it("R1/CA1 (#611): o Administrador recebe 403 em todas as rotas e nada muda", async () => {
     await login("varios@exemplo.com", ADMIN_LINK);
     expect((await send("GET", "")).status).toBe(403);
@@ -38,18 +60,6 @@ describe("equipe da gestão x OpenAPI (CA22)", () => {
     expect((await send("DELETE", `/${BRUNO}`)).status).toBe(403);
     expect((await send("POST", "/coordinator-appointment", { unitIds: [CENTRO] })).status).toBe(403);
   });
-
-  it("R2/CA3 (#611): seats é uma vaga por unidade do vínculo ativo; 0 no pendente e no Coordenador nomeado", async () => {
-    await login("ana@exemplo.com");
-    const seats = async () => Object.fromEntries((await (await send("GET", "")).json()).map((r: { name: string; seats: number }) => [r.name, r.seats]));
-    expect(await seats()).toEqual({ Bruno: 1, Carla: 0 });
-    const own = await (await send("POST", "/coordinator-appointment", { unitIds: [CENTRO] })).json();
-    expect(own.seats).toBe(0);
-    expect(await seats()).toEqual({ Bruno: 1, Carla: 0, [own.name]: 0 });
-    const invited = await (await send("POST", "", { email: "dois@alfa.test", name: "Dois", unitIds: [CENTRO] })).json();
-    expect(invited.seats).toBe(0);
-  });
-
 
   it("convidar: 201 PENDING com perfil implícito; e-mail ligado 409, corpo inválido 400", async () => {
     await login("ana@exemplo.com");
@@ -88,12 +98,12 @@ describe("equipe da gestão x OpenAPI (CA22)", () => {
     expect(declared("/users/{linkId}", "delete")).toEqual(expect.arrayContaining(["204", "403", "404", "409"]));
   });
 
-  it("trocar unidades: o Coordenador define a lista; vazio é 400; a linha volta com seats", async () => {
+  it("trocar unidades: o Coordenador define a lista; vazio é 400; a linha volta atualizada", async () => {
     await login("ana@exemplo.com");
     expect((await send("PUT", `/${CARLA}/units`, { unitIds: [] })).status).toBe(400);
     const ok = await send("PUT", `/${CARLA}/units`, { unitIds: [CENTRO] });
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toMatchObject({ seats: 0, units: expect.any(Array) });
+    expect(await ok.json()).toMatchObject({ units: expect.any(Array) });
     expect(declared("/users/{linkId}/units", "put")).toEqual(expect.arrayContaining(["200", "400", "403", "404", "409"]));
   });
 });

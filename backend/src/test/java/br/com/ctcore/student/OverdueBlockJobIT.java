@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
@@ -35,6 +36,7 @@ class OverdueBlockJobIT extends BlockBase {
         UUID rowA = setup(saoPaulo, a, 0).row(), rowB = setup(manaus, b, 0).row();
         charge(saoPaulo, a, rowA, DUE_TO_BLOCK);
         charge(manaus, b, rowB, DUE_TO_BLOCK);
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), a);
 
         assertThat(block("2026-12-16T08:59:00Z")).isZero(); // 05:59 em São Paulo
         assertThat(block("2026-12-16T09:30:00Z")).isEqualTo(1); // 06:30 em São Paulo, 05:30 em Manaus
@@ -47,6 +49,9 @@ class OverdueBlockJobIT extends BlockBase {
                 .isEqualTo("SYSTEM");
         assertThat(mails("MODALITY_BLOCKED", "sp@aluno.example")).isEqualTo(1);
         assertThat(mails("MODALITY_BLOCKED", "am@aluno.example")).isEqualTo(1);
+        // #1288: um aviso por bloqueio, mesmo com a tarefa repetida.
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_BLOCKED")).singleElement()
+                .satisfies(n -> assertThat(n.get("account_id")).isEqualTo(account));
     }
 
     @Test

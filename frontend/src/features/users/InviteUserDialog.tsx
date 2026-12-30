@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/features/units/Text";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
-import { SeatCost } from "./SeatCost";
 import { UnitChecks } from "./UnitChecks";
 import { inviteUser } from "./useUsers";
 import { ActionError } from "@/components/errors/ActionError";
@@ -17,8 +16,8 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const KNOWN = ["ALREADY_LINKED", "STAFF_LIMIT_REACHED", "FORBIDDEN"];
 type Errors = { email?: string; name?: string; units?: string; form?: string };
 
-// RF-ACE-06: o Coordenador convida Administrador; a janela mostra o custo da vaga (RN-ASS-21) antes do envio.
-export function InviteUserDialog({ open, price, onClose, onDone }: { open: boolean; price: number; onClose: () => void; onDone: () => void }) {
+// RF-ACE-06: o Coordenador convida Administrador. O convite não muda o preço da assinatura (RN-ASS-20).
+export function InviteUserDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const { units } = useUnitScope();
   const [email, setEmail] = useState("");
@@ -104,8 +103,8 @@ export function InviteUserDialog({ open, price, onClose, onDone }: { open: boole
           <Text label={t("administrators.invite.email")} required type="email" value={email} onChange={setEmail} error={errors.email} autoComplete="off" />
         </div>
         <UnitChecks units={units} value={unitIds} onChange={setUnitIds} error={errors.units} />
-        <SeatCost price={price} added={unitIds.length} />
         <p className="text-[13px] leading-normal text-muted-foreground">{t("administrators.invite.notice")}</p>
+        <p className="text-[13px] leading-normal text-muted-foreground">{t("administrators.invite.noticePermissions")}</p>
         {failure != null && <ActionError error={failure} />}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>

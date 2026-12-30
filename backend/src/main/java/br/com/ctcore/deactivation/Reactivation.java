@@ -68,6 +68,7 @@ public class Reactivation {
         for (Held h : held) {
             audit.record(new AuditEntry(actor, "student.modality_reactivated", "student", studentId.toString(), h.unit(), Map.of("status", h.status()),
                     Map.of("status", "ACTIVE", "modalityRowId", h.row().toString()), null, null));
+            notice.record(org, studentId, h.row(), SituationNotice.Change.REACTIVATED);
         }
         return held.stream().map(h -> new Line(h.row(), h.unit(), studentId, name)).toList();
     }
@@ -84,6 +85,16 @@ public class Reactivation {
     /** Depois do commit: e-mail ao pagador por modalidade e uma notificação no sino por aluno e unidade (D7). */
     public void notify(UUID org, List<Line> lines) {
         lines.forEach(l -> notice.send(org, l.student(), l.row(), SituationNotice.Change.REACTIVATED));
+        ring(org, lines);
+    }
+
+    /** Issue 1279: o mesmo depois de um lote de pagamentos, com os e-mails na fila. */
+    public void notifyQueued(UUID org, List<Line> lines) {
+        lines.forEach(l -> notice.queue(org, l.student(), l.row(), SituationNotice.Change.REACTIVATED));
+        ring(org, lines);
+    }
+
+    private void ring(UUID org, List<Line> lines) {
         lines.stream().map(l -> new Line(null, l.unit(), l.student(), l.studentName())).distinct()
                 .forEach(l -> notifications.publish(org, l.unit(), NotificationType.MODALITY_REACTIVATED, "student", l.student(),
                         Map.of("studentName", l.studentName())));

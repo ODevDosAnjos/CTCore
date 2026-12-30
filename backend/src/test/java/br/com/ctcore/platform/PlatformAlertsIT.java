@@ -54,14 +54,12 @@ class PlatformAlertsIT extends PlatformBase {
     }
 
     @Test
-    @DisplayName("RN-PNL-05: CA8: 6 ou mais mudanças de vaga de Administrador em 48 horas viram alerta com a quantidade; 2 não")
-    void seatSwap() {
-        UUID many = org("Muitas trocas", "2026-01-01T12:00:00Z"), few = org("Poucas trocas", "2026-01-01T12:00:00Z"), old = org("Trocas antigas", "2026-01-01T12:00:00Z");
+    @DisplayName("RN-PNL-05 (issue 1266): muitas mudanças no registro de vagas antigo não viram alerta")
+    void noSeatSwapAlert() {
+        UUID many = org("Muitas trocas", "2026-01-01T12:00:00Z");
         for (int i = 0; i < 6; i++) admin.update("insert into admin_seat_log (organization_id, seats, occurred_at) values (?, ?, '2026-12-15T12:00:00Z'::timestamptz)", many, i);
-        for (int i = 0; i < 2; i++) admin.update("insert into admin_seat_log (organization_id, seats, occurred_at) values (?, ?, '2026-12-15T12:00:00Z'::timestamptz)", few, i);
-        for (int i = 0; i < 6; i++) admin.update("insert into admin_seat_log (organization_id, seats, occurred_at) values (?, ?, '2026-12-10T12:00:00Z'::timestamptz)", old, i);
 
-        assertThat(read().alerts()).extracting(a -> a.kind() + ":" + a.organizationName() + ":" + a.quantity()).containsExactly("SEAT_SWAP:Muitas trocas:6");
+        assertThat(read().alerts()).isEmpty();
     }
 
     @Test

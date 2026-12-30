@@ -15,15 +15,13 @@ import org.springframework.stereotype.Service;
 
 /**
  * RF-PNL-01, RN-PNL-01, RN-PNL-05: os números do Início do painel, de todas as organizações, só agregados e nomes de organização. Lê pelas funções
- * {@code platform_*} (V96), a única passagem entre organizações; o fuso do mês, do dia e das 48 horas é o de Brasília. Só leitura.
+ * {@code platform_*} (V96), a única passagem entre organizações; o fuso do mês e do dia é o de Brasília. Só leitura.
  */
 @Service
 public class PlatformOverview {
     static final ZoneId ZONE = ZoneId.of("America/Sao_Paulo");
     static final int FUNNEL_DAYS = 30;
     static final int ACCESS_DAYS = 7;
-    static final int SEAT_SWAP_HOURS = 48;
-    static final int SEAT_SWAP_MIN = 6;
     static final int NEW_ORGANIZATION_DAYS = 30;
 
     public record Revenue(long forecastCents, long previousForecastCents, Double variationPercent, int payingOrganizations, int signups, int cancellations) {}
@@ -31,8 +29,8 @@ public class PlatformOverview {
     public record Funnel(int periodDays, List<Step> steps) {}
     public record Usage(int activeOrganizations7d, int activeStudents, int paidChargesMonth) {}
     public record Health(double errorsPerHour, int emailQueue, int webhookFailuresToday, int openDivergences) {}
-    /** kind: REFUND_REPEAT (month of the earlier refund), SEAT_SWAP (quantity), DIVERGENCE or WEBHOOK_FAILURE. */
-    public record Alert(String kind, String organizationName, String month, Integer quantity, OffsetDateTime occurredAt) {}
+    /** kind: REFUND_REPEAT (month of the earlier refund), DIVERGENCE or WEBHOOK_FAILURE. */
+    public record Alert(String kind, String organizationName, String month, OffsetDateTime occurredAt) {}
     public record View(Revenue revenue, Funnel funnel, Usage usage, Health health, List<Alert> alerts) {}
 
     private final JdbcClient jdbc;
@@ -74,10 +72,9 @@ public class PlatformOverview {
                 .query((rs, i) -> new Usage(rs.getInt(1), rs.getInt(2), rs.getInt(3))).single();
         Health health = jdbc.sql("select * from platform_health(:from, :to)").param("from", dayFrom).param("to", dayFrom.plusDays(1))
                 .query((rs, i) -> new Health(metrics.errorsPerHour(), rs.getInt(1), rs.getInt(2), rs.getInt(3))).single();
-        List<Alert> alerts = jdbc.sql("select * from platform_alerts(:new, :seat, :min)").param("new", now.minusDays(NEW_ORGANIZATION_DAYS).toOffsetDateTime())
-                .param("seat", now.minusHours(SEAT_SWAP_HOURS).toOffsetDateTime()).param("min", SEAT_SWAP_MIN)
+        List<Alert> alerts = jdbc.sql("select * from platform_alerts(:new)").param("new", now.minusDays(NEW_ORGANIZATION_DAYS).toOffsetDateTime())
                 .query((rs, i) -> new Alert(rs.getString(1), rs.getString(2), rs.getObject(3, LocalDate.class) == null ? null : rs.getObject(3, LocalDate.class).toString().substring(0, 7),
-                        rs.getObject(4, Integer.class), rs.getObject(5, OffsetDateTime.class))).list();
+                        rs.getObject(4, OffsetDateTime.class))).list();
         return new View(revenue, funnel, usage, health, alerts);
     }
 

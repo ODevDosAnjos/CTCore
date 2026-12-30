@@ -35,7 +35,7 @@ describe("Início da plataforma x OpenAPI (RF-PNL-01)", () => {
     expect(keys(view.health)).toEqual([...schema.properties.health.required].sort());
     for (const s of view.funnel.steps) expect(keys(s)).toEqual([...schema.properties.funnel.properties.steps.items.required].sort());
     for (const a of view.alerts) expect(keys(a)).toEqual([...schema.properties.alerts.items.required].sort());
-    expect(new Set(view.alerts.map((a: { kind: string }) => a.kind))).toEqual(new Set(["REFUND_REPEAT", "SEAT_SWAP", "DIVERGENCE", "WEBHOOK_FAILURE"]));
+    expect(new Set(view.alerts.map((a: { kind: string }) => a.kind))).toEqual(new Set(["REFUND_REPEAT", "DIVERGENCE", "WEBHOOK_FAILURE"]));
   });
 
   it("quem tem vínculo recebe 403", async () => {
@@ -74,6 +74,8 @@ describe("Lista de organizações da plataforma x OpenAPI (RF-PNL-02)", () => {
     const desc = await (await send("GET", "/platform/organizations?sort=invoiceCents,desc")).json();
     expect(desc.items[0].name).toBe("Team Rocha");
     expect(desc.items.at(-1).invoiceCents).toBeNull();
+    const byAdministrators = await (await send("GET", "/platform/organizations?sort=administrators,desc")).json();
+    expect(byAdministrators.items.map((i: { administrators: number }) => i.administrators)).toEqual([2, 2, 1, 1, 1, 1, 1, 0]);
   });
 
   it("recusa ordem e filtro fora da lista com 400 e quem tem vínculo com 403", async () => {

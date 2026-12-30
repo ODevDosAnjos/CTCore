@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
-import { mockPermissions } from "@/mocks/permissions";
+import { mockPermissions, NO_KEYS } from "@/mocks/permissions";
 import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -99,6 +99,15 @@ describe("PayablesPage (RF-CPG-02)", () => {
   afterEach(() => {
     setDeviceNarrow(false);
     vi.useRealTimers();
+  });
+
+  it("RN-ACE-32: o Administrador sem o faturamento não vê o botão Resumo do Mês; com ele, vê", async () => {
+    const first = setup({ role: "ADMINISTRATOR", permissions: mockPermissions("ADMINISTRATOR", NO_KEYS) });
+    await screen.findByText("Aluguel do tatame");
+    expect(screen.queryByRole("link", { name: "Resumo do Mês" })).toBeNull();
+    first.unmount();
+    setup({ role: "ADMINISTRATOR" });
+    expect(await screen.findByRole("link", { name: "Resumo do Mês" })).toBeInTheDocument();
   });
 
   it("CA2: a aba A pagar abre ativa, as quatro abas trazem a contagem do servidor e Vencidas leva status=OVERDUE", async () => {

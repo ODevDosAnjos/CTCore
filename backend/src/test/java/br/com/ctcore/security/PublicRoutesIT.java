@@ -39,7 +39,7 @@ class PublicRoutesIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#1196 CA17: recibo público e opções do cadastro respondem a quem é da plataforma, a quem ainda deve ativar as duas etapas e ao Coordenador de organização suspensa")
+    @DisplayName("#1196 CA17: recibo público, opções do cadastro e preço do site respondem a quem é da plataforma, a quem ainda deve ativar as duas etapas e ao Coordenador de organização suspensa")
     void anySession() throws Exception {
         String code = receipt(tenant());
         Tenant owing = tenant(), suspended = tenant();
@@ -57,6 +57,7 @@ class PublicRoutesIT extends OrganizationBase {
         for (var session : sessions.entrySet()) {
             assertThat(status("/api/v1/public/receipts/" + code, session.getValue())).as(session.getKey()).isEqualTo(200);
             assertThat(status("/api/v1/public/signup/options", session.getValue())).as(session.getKey()).isEqualTo(200);
+            assertThat(status("/api/v1/public/prices", session.getValue())).as(session.getKey()).isEqualTo(200);
             // A mesma sessão continua barrada fora das rotas públicas.
             assertThat(status("/api/v1/organization", session.getValue())).as(session.getKey()).isEqualTo(403);
         }

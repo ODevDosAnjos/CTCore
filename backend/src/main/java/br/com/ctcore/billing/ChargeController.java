@@ -107,6 +107,14 @@ class ChargeController {
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.row());
     }
 
+    /** RN-COB-11, RNF-63: avulsa para vários alunos ou uma turma; 201 ao criar, 200 na repetição do mesmo requestId. */
+    @PostMapping("/api/v1/charges/one-off")
+    ResponseEntity<OneOffCharges.BatchCreated> createOneOffBatch(@AuthenticationPrincipal AccountPrincipal who, @RequestBody OneOffCharges.BatchInput input,
+            HttpServletRequest request) {
+        var result = oneOff.createBatch(who, input, request.getRemoteAddr());
+        return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.body());
+    }
+
     @PostMapping("/api/v1/students/{id}/modalities/{modalityRowId}/next-charge/cancel")
     MonthlyGeneration.Canceled cancelNext(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID modalityRowId,
             @RequestBody MonthlyGeneration.CancelNext input, HttpServletRequest request) {

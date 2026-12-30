@@ -43,6 +43,14 @@ describe("grade do cadastro rápido (RF-MAT-06)", () => {
     expect(withValue({ ...row, classId: "c", planId: "p" }, "modalityId", "m")).toMatchObject({ classId: "", planId: "" });
   });
 
+  it("#1281: a confirmação da faixa etária vai no corpo e cai ao mudar nascimento, modalidade ou turma", () => {
+    const ageConfirmation = { classId: "c", studentAge: 36, minAge: 4, maxAge: 12 };
+    const row = { ...emptyRow(1), name: "Ana", birthDate: "01/02/1990", modalityId: "m", classId: "c", planId: "p", ageConfirmation };
+    expect(toPayload(row, { modalityId: "m", classId: "c", planId: "p" }, today).ageConfirmation).toEqual(ageConfirmation);
+    for (const [column, value] of [["birthDate", "01/02/1991"], ["modalityId", "x"], ["classId", "x"]] as const) expect(withValue(row, column, value).ageConfirmation).toBeUndefined();
+    expect(withValue(row, "phone", "92991234567").ageConfirmation).toEqual(ageConfirmation);
+  });
+
   it("repetido no lote: nome sem acento e nascimento iguais a uma linha anterior", () => {
     const a = { ...emptyRow(1), name: "João", birthDate: "01/02/1990" };
     const rows = [a, { ...a, key: 2, name: "joao", birthDate: "1990-02-01" }];

@@ -20,7 +20,7 @@ export const user = (over: Partial<StaffUser> = {}): StaffUser => ({
   lastAccessAt: null,
   status: "ACTIVE",
   canManage: true,
-  seats: 1,
+  permissions: { refund: true, cancelCharge: true, revenue: true },
   ...over,
 });
 const session = (role: string): SessionView => ({
@@ -46,7 +46,6 @@ export function setupAdmin(opts: { path: string; role?: string; rows?: StaffUser
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [CENTRO, NORTE].map((u) => ({ ...u, shortName: u.id })) })),
     http.get("/api/v1/users", opts.read ?? (() => HttpResponse.json(rows))),
-    http.get("/api/v1/organization/admin-seat-price", () => HttpResponse.json({ adminSeatCents: 5000 })),
     http.post("/api/v1/users/:id/resend", () => {
       calls.push({ method: "POST", path: "resend" });
       return new HttpResponse(null, { status: 204 });
@@ -54,6 +53,10 @@ export function setupAdmin(opts: { path: string; role?: string; rows?: StaffUser
     http.put("/api/v1/users/:id/units", async ({ request }) => {
       calls.push({ method: "PUT", path: "units", body: await request.json() });
       if (opts.lastAdmin) return HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", fields: [{ field: "unitIds", message: CENTRO.id }] }, { status: 409 });
+      return HttpResponse.json(user());
+    }),
+    http.put("/api/v1/users/:id/permissions", async ({ request }) => {
+      calls.push({ method: "PUT", path: "permissions", body: await request.json() });
       return HttpResponse.json(user());
     }),
     http.delete("/api/v1/users/:id", () => {

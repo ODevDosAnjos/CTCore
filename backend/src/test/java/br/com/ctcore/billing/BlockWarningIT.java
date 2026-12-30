@@ -1,5 +1,6 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.integration.Outbox;
@@ -45,7 +46,7 @@ class BlockWarningIT extends ReminderBase {
         assertThat(adminJdbc().queryForObject("select count(*) from sms_log where student_id = ?", Integer.class, s)).isZero();
         // RN-COB-21 (issue 98, CA8): o aviso de bloqueio por e-mail traz o botão "Pagar agora" com o link da cobrança.
         assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.EMAIL).singleElement().satisfies(m -> assertThat(m.content())
-                .contains("Pagar agora", "https://app.test/portal/financeiro?cobranca=" + c, "5 dias").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
+                .contains("Pagar agora", PayLinkFixtures.link(c), "5 dias").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("rem-bloqueio") || e.getFormattedMessage().contains("11912345678")
                 || e.getFormattedMessage().contains("bloqueado"));
     }
@@ -123,5 +124,23 @@ class BlockWarningIT extends ReminderBase {
         assertThat(job().runOnce()).isEqualTo(1);
         assertThat(history(loose)).isEmpty();
         assertThat(history(kept)).extracting(h -> h.get("kind") + ":" + h.get("channel")).containsExactly("BLOCK_WARNING:EMAIL");
+    }
+
+    @Test
+    @DisplayName("#1288: o aviso de bloqueio entra no portal de quem paga com a data a partir da qual o bloqueio pode acontecer")
+    void portalNotice() {
+        var t = tenant();
+        UUID s = adult(t, "rem-portal@example.com");
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), s);
+        UUID c = monthly(t, s);
+        job().runOnce();
+        job().runOnce();
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "BLOCK_WARNING")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(account);
+            assertThat(n.get("ref_id")).isEqualTo(c);
+            assertThat(n.get("title")).isEqualTo("Aviso de bloqueio");
+            assertThat((String) n.get("body")).endsWith("venceu em 10/09/2026 e segue em aberto. O bloqueio pode acontecer a partir de 10/10/2026.")
+                    .doesNotContain("Maria");
+        });
     }
 }

@@ -315,7 +315,7 @@ describe("chave de gestão do professor x OpenAPI (RN-ACE-27, CA1, CA3, CA8, CA9
   const put = (id: string, unit: string, enabled: unknown) =>
     fetch(`/api/v1/teachers/${id}/units/${unit}/management`, { method: "PUT", headers: json, body: JSON.stringify({ enabled }) });
   const detail = async (id: string) => (await fetch(`/api/v1/teachers/${id}`)).json();
-  const staff = async () => (await fetch("/api/v1/users")).json() as Promise<{ email: string; status: string; seats: number }[]>;
+  const staff = async () => (await fetch("/api/v1/users")).json() as Promise<{ email: string; status: string }[]>;
 
   it("o contrato declara a rota e o painel traz management, uma chave por unidade, com canChange só para o Coordenador", async () => {
     expect(Object.keys(openapi.paths["/teachers/{id}/units/{unitId}/management"].put.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409"]));
@@ -330,26 +330,26 @@ describe("chave de gestão do professor x OpenAPI (RN-ACE-27, CA1, CA3, CA8, CA9
     ]);
   });
 
-  it("conta ativa: liga e vira Administrador ativo com vaga; repetir é idempotente; desligar tira a unidade e encerra o vínculo", async () => {
+  it("conta ativa: liga e vira Administrador ativo; repetir é idempotente; desligar tira a unidade e encerra o vínculo", async () => {
     await login("ana@exemplo.com");
     const on = await put(ANA, CENTRO, true);
     expect(on.status).toBe(200);
     expect((await on.json()).management.units[0]).toMatchObject({ unitId: CENTRO, enabled: true, invitePending: false });
-    expect((await staff()).find((s) => s.email === "ana.souza@alfa.test")).toMatchObject({ status: "ACTIVE", seats: 1 });
+    expect((await staff()).find((s) => s.email === "ana.souza@alfa.test")).toMatchObject({ status: "ACTIVE" });
     expect((await put(ANA, CENTRO, true)).status).toBe(200);
     expect((await staff()).filter((s) => s.email === "ana.souza@alfa.test")).toHaveLength(1);
     expect((await (await put(ANA, CENTRO, false)).json()).management.units[0].enabled).toBe(false);
     expect((await staff()).some((s) => s.email === "ana.souza@alfa.test")).toBe(false);
   });
 
-  it("conta ainda não aceita: o vínculo nasce pendente, sem vaga", async () => {
+  it("conta ainda não aceita: o vínculo nasce pendente", async () => {
     await login("ana@exemplo.com");
     await fetch(`/api/v1/teachers/${JOAO}/access`, { method: "POST", headers: json, body: "{}" });
     const res = await put(JOAO, CENTRO, true);
     const on = await res.json();
     expect(res.status, JSON.stringify(on)).toBe(200);
     expect(on.management.units.find((u: { unitId: string }) => u.unitId === CENTRO)).toMatchObject({ enabled: true, invitePending: true });
-    expect((await staff()).find((s) => s.email === "joao.pereira@alfa.test")).toMatchObject({ status: "PENDING", seats: 0 });
+    expect((await staff()).find((s) => s.email === "joao.pereira@alfa.test")).toMatchObject({ status: "PENDING" });
   });
 
   it("recusas: sem acesso 409, inativo 409, unidade alheia 400, corpo sem enabled 400, inexistente 404, último Administrador 409", async () => {

@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
-import { mockPermissions } from "@/mocks/permissions";
+import { mockPermissions, NO_KEYS } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -348,6 +348,78 @@ describe("ChargesPage (RF-COB-01)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByText("1 selecionado")).toBeNull());
     expect(body).toEqual({ chargeIds: ["c1"], reason: "OTHER", reasonText: "Duplicada" });
+  });
+
+  it("issue 1279: Registrar Pagamento só com todas as marcadas em aberto; depois de um 409 a seleção é limpa e a lista relida", async () => {
+    const user = userEvent.setup();
+    let body: Record<string, unknown> = {};
+    let refuse = true;
+    server.use(
+      http.post("/api/v1/charges/payments", async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        if (refuse) return HttpResponse.json({ code: "CHARGE_NOT_PAYABLE", message: "m", traceId: "t", fields: [{ field: "items[0]", message: "Ana Souza: a cobrança não está mais em aberto" }] }, { status: 409 });
+        return HttpResponse.json({ paid: 2, totalCents: 24000, receipts: { queued: 2, withoutAddress: 0 } }, { status: 201 });
+      }),
+    );
+    setup();
+    await screen.findAllByText("Ana Souza");
+    await user.click(within(tableRow("Ana Souza")).getByRole("checkbox"));
+    await user.click(within(tableRow("João Pereira")).getByRole("checkbox"));
+    expect(screen.getByRole("button", { name: "Registrar Pagamento" })).toBeDisabled();
+    expect(screen.getByText("1 das marcadas não pode ser paga")).toBeInTheDocument();
+    await user.click(within(tableRow("João Pereira")).getByRole("checkbox"));
+    await user.click(within(tableRow("Maria Lima")).getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Registrar Pagamento" }));
+    const first = await screen.findByRole("dialog", { name: "Registrar Pagamentos" });
+    expect(within(first).getByText("2 cobranças · R$ 240,00")).toBeInTheDocument();
+    await user.click(within(first).getByRole("button", { name: "Registrar pagamentos" }));
+    expect(await within(first).findByText("Ana Souza: a cobrança não está mais em aberto")).toBeInTheDocument();
+    expect(body).toMatchObject({ items: [{ chargeId: "c1", amountCents: 12000 }, { chargeId: "c3", amountCents: 12000 }] });
+    const before = calls.length;
+    await user.click(within(first).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByText("2 selecionados")).toBeNull());
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+    refuse = false;
+    await screen.findAllByText("Ana Souza");
+    await user.click(within(tableRow("Ana Souza")).getByRole("checkbox"));
+    await user.click(within(tableRow("Maria Lima")).getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Registrar Pagamento" }));
+    const second = await screen.findByRole("dialog", { name: "Registrar Pagamentos" });
+    await user.click(within(second).getByRole("button", { name: "Registrar pagamentos" }));
+    expect(await screen.findByText("2 pagamentos registrados. 2 recibos serão enviados por e-mail.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("2 selecionados")).toBeNull());
+  });
+
+  it("issue 1279 (RN-ASS-28): em Somente leitura o pagamento das marcadas segue livre e o cancelamento não", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("/api/v1/subscription", () =>
+        HttpResponse.json({ status: "READ_ONLY", notice: "READ_ONLY", cycleStart: null, cycleEnd: null, seatsNow: null, seatsPeak: null, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: null, exportDays: null, billing: null }),
+      ),
+    );
+    setup();
+    await screen.findAllByText("Ana Souza");
+    await user.click(within(tableRow("Ana Souza")).getByRole("checkbox"));
+    // Travado, o botão leva o motivo junto no nome acessível.
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Cancelar/ })).toHaveAttribute("aria-disabled", "true"));
+    expect(screen.getByRole("button", { name: "Registrar Pagamento" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("RN-ACE-32: sem cancelar não há caixas nem Cancelar no menu da linha; sem faturamento não há Total nem Pago", async () => {
+    const user = userEvent.setup();
+    const hidden = { count: 3, amountCents: null, paidCents: null, openCents: 24000, overdueCents: 12000 };
+    setup("ADMINISTRATOR", () => HttpResponse.json({ items: [charge(), paid, fee], page: 1, size: 25, total: 3, counts, totals: hidden }), "/cobrancas", mockPermissions("ADMINISTRATOR", NO_KEYS));
+    await screen.findAllByText("Ana Souza");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const summary = screen.getByLabelText("Totais da lista");
+    expect(within(summary).getByRole("button", { name: /Em aberto/ })).toHaveTextContent(/240,00.*120,00 em atraso/);
+    expect(within(summary).getAllByRole("button")).toHaveLength(1);
+    expect(within(summary).queryByText(/Total|Pago/)).toBeNull();
+    expect(screen.getByRole("button", { name: /^Nova cobrança$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Ações da cobrança de Ana Souza: Jiu-Jitsu · 03\/2026$/i }));
+    expect(screen.getByRole("menuitem", { name: "Registrar Pagamento" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Renegociar" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /cancelar/i })).toBeNull();
   });
 
   it("issue 799 CA3: quem só consulta cobranças não tem caixas", async () => {

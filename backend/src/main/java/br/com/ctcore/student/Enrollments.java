@@ -35,8 +35,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -49,7 +52,8 @@ import org.springframework.stereotype.Service;
 public class Enrollments {
     static final int MAX_ACTIVE = 10;
 
-    public record ModalityInput(UUID unitId, UUID modalityId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId) {}
+    public record ModalityInput(UUID unitId, UUID modalityId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId,
+            List<AgeConfirmation> ageConfirmations) {}
 
     public record AddInput(List<ModalityInput> modalities) {}
 
@@ -170,6 +174,10 @@ public class Enrollments {
         List<Resolved> resolved = new ArrayList<>();
         LocalDate birth = birthDate(org, studentId);
         for (ModalityInput m : inputs) resolved.add(validate(org, m, birth));
+        // RN-MAT-23: depois das outras regras de todas as modalidades, e antes de gravar.
+        List<ApiError.Field> pending = new ArrayList<>();
+        List<List<Map<String, Object>>> ages = resolved.stream().map(r -> confirmed(r.outOfAge, r.input.ageConfirmations(), pending)).toList();
+        requireConfirmed(pending);
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         boolean reopened = false;
@@ -194,7 +202,8 @@ public class Enrollments {
                     registered, null, after, null, ip));
         }
         List<UUID> rowIds = new ArrayList<>();
-        for (Resolved r : resolved) {
+        for (int i = 0; i < resolved.size(); i++) {
+            Resolved r = resolved.get(i);
             ModalityInput m = r.input;
             UUID rowId = UUID.randomUUID();
             rowIds.add(rowId);
@@ -212,13 +221,31 @@ public class Enrollments {
             after.put("modalityId", m.modalityId().toString());
             after.put("primaryClassId", m.primaryClassId().toString());
             after.put("planId", m.planId().toString());
+            if (!ages.get(i).isEmpty()) after.put("ageRangeConfirmed", ages.get(i));
             audit.record(new AuditEntry(actor(who), "student.modality_added", "student", studentId.toString(), m.unitId(), null, after, null, ip));
         }
         retention.restore(org, actor(who), studentId);
         return new Added(enrollmentId, existing.isEmpty(), reopened, rowIds);
     }
 
-    private record Resolved(ModalityInput input, Set<UUID> others) {}
+    private record Resolved(ModalityInput input, Set<UUID> others, List<OutOfAge> outOfAge) {}
+
+    /** Turma fora da faixa etária e o campo do pedido que a aponta. */
+    private record OutOfAge(String field, AgeConfirmation seen) {}
+
+    /** RN-MAT-23: aceita só o aviso confirmado; devolve o que vai para a auditoria e junta os que faltam em {@code pending}. */
+    private static List<Map<String, Object>> confirmed(List<OutOfAge> found, List<AgeConfirmation> sent, List<ApiError.Field> pending) {
+        List<Map<String, Object>> used = new ArrayList<>();
+        for (OutOfAge o : found) {
+            if (sent != null && sent.contains(o.seen())) used.add(o.seen().audit());
+            else pending.add(new ApiError.Field(o.field(), o.seen().message()));
+        }
+        return used;
+    }
+
+    private static void requireConfirmed(List<ApiError.Field> pending) {
+        if (!pending.isEmpty()) throw new ApiStatusException(ErrorCode.AGE_RANGE_NOT_CONFIRMED, pending);
+    }
 
     /** R3 e R4 para uma modalidade. */
     private Resolved validate(UUID org, ModalityInput m, LocalDate birth) {
@@ -229,22 +256,25 @@ public class Enrollments {
                 + "and um.modality_id = om.modality_id where om.organization_id = :org and om.modality_id = :mod and om.active and um.unit_id = :unit and um.offered")
                 .param("org", org).param("mod", m.modalityId()).param("unit", m.unitId()).query(Long.class).single() > 0;
         if (!offered) throw rule("modalityId", "modalidade inativa ou não oferecida pela unidade");
-        Set<UUID> others = validateClasses(org, m, birth);
+        List<OutOfAge> outOfAge = new ArrayList<>();
+        Set<UUID> others = validateClasses(org, m, birth, outOfAge);
         validatePlan(org, m.unitId(), m.modalityId(), m.planId());
-        return new Resolved(m, others);
+        return new Resolved(m, others, outOfAge);
     }
 
     /**
-     * R3 e RN-MAT-23 (#659): turma principal e outros horários ativos da unidade e da modalidade, diferentes entre si e com a idade do aluno dentro
-     * da faixa etária de cada um; devolve os outros horários sem repetição. Ponto único da conclusão, da adição, da troca de turma e da transferência.
+     * R3: turma principal e outros horários ativos da unidade e da modalidade, diferentes entre si; devolve os outros horários sem repetição e junta em
+     * {@code outOfAge} as turmas fora da faixa etária (RN-MAT-23). Ponto único da conclusão, da adição, da troca de turma e da transferência.
      */
-    private Set<UUID> validateClasses(UUID org, ModalityInput m, LocalDate birth) {
-        requireClass(org, m.primaryClassId(), m, "primaryClassId", birth);
+    private Set<UUID> validateClasses(UUID org, ModalityInput m, LocalDate birth, List<OutOfAge> outOfAge) {
+        requireClass(org, m.primaryClassId(), m, "primaryClassId");
+        ageWarning(org, m.unitId(), m.primaryClassId(), birth).ifPresent(a -> outOfAge.add(new OutOfAge("primaryClassId", a)));
         Set<UUID> others = new LinkedHashSet<>(m.otherClassIds() == null ? List.of() : m.otherClassIds());
         for (UUID other : others) {
             if (other == null) throw new ApiValidationException("otherClassIds", "inválido");
             if (other.equals(m.primaryClassId())) throw rule("otherClassIds", "igual à turma principal");
-            requireClass(org, other, m, "otherClassIds", birth);
+            requireClass(org, other, m, "otherClassIds");
+            ageWarning(org, m.unitId(), other, birth).ifPresent(a -> outOfAge.add(new OutOfAge("otherClassIds", a)));
         }
         return others;
     }
@@ -254,32 +284,26 @@ public class Enrollments {
                 .query(LocalDate.class).optional().orElseThrow(Enrollments::missing);
     }
 
-    /** RN-MAT-23 para a prévia, que não grava: só a faixa etária das turmas pedidas (as demais regras ficam com a conclusão). */
-    void checkAges(UUID org, UUID studentId, List<ModalityInput> inputs) {
-        checkAges(org, birthDate(org, studentId), inputs);
+    /** RN-MAT-23 para a prévia, que não grava: as turmas pedidas fora da faixa etária, confirmadas ou não. */
+    List<AgeConfirmation> ageWarnings(UUID org, LocalDate birth, List<ModalityInput> inputs) {
+        return inputs.stream().flatMap(m -> Stream.concat(Stream.of(m.primaryClassId()),
+                        m.otherClassIds() == null ? Stream.<UUID>empty() : m.otherClassIds().stream())
+                .filter(Objects::nonNull).flatMap(id -> ageWarning(org, m.unitId(), id, birth).stream())).distinct().toList();
     }
 
-    /** O mesmo para quem ainda não é aluno: só a data de nascimento. */
-    void checkAges(UUID org, LocalDate birth, List<ModalityInput> inputs) {
-        for (ModalityInput m : inputs) {
-            requireAge(org, m.primaryClassId(), "primaryClassId", birth);
-            for (UUID other : m.otherClassIds() == null ? List.<UUID>of() : m.otherClassIds()) {
-                if (other != null) requireAge(org, other, "otherClassIds", birth);
-            }
-        }
-    }
-
-    /** RN-MAT-23: a idade do dia, no fuso da unidade da turma, dentro da faixa etária dela (sem teto quando a máxima é nula). Turma inexistente passa. */
-    private void requireAge(UUID org, UUID classId, String field, LocalDate birth) {
-        var c = jdbc.sql("select u.timezone, a.id, a.name, a.min_age, a.max_age from training_class c join unit u on u.organization_id = c.organization_id "
-                + "and u.id = c.unit_id left join age_range a on a.organization_id = c.organization_id and a.id = c.age_range_id "
-                + "where c.organization_id = :org and c.id = :id").param("org", org).param("id", classId)
-                .query((rs, n) -> new Object[] {ZoneId.of(rs.getString(1)), rs.getObject(2) == null ? null
-                        : new AgeRangeRef(rs.getObject(2, UUID.class), rs.getString(3), rs.getInt(4), (Integer) rs.getObject(5))})
-                .optional();
-        if (c.isEmpty()) return;
-        int age = Period.between(birth, LocalDate.ofInstant(clock.instant(), (ZoneId) c.get()[0])).getYears();
-        if (ClassWarnings.outOfRange(age, (AgeRangeRef) c.get()[1])) throw rule(field, "idade do aluno fora da faixa etária da turma");
+    /**
+     * RN-MAT-23: a idade do dia, no fuso da unidade da turma, quando fora da faixa etária dela (sem teto quando a máxima é nula). Turma sem faixa, que
+     * não existe ou que não é da unidade não avisa.
+     */
+    Optional<AgeConfirmation> ageWarning(UUID org, UUID unitId, UUID classId, LocalDate birth) {
+        return jdbc.sql("select u.timezone, a.id, a.name, a.min_age, a.max_age from training_class c join unit u on u.organization_id = c.organization_id "
+                + "and u.id = c.unit_id join age_range a on a.organization_id = c.organization_id and a.id = c.age_range_id "
+                + "where c.organization_id = :org and c.id = :id and c.unit_id = :unit").param("org", org).param("id", classId).param("unit", unitId)
+                .query((rs, n) -> {
+                    int age = Period.between(birth, LocalDate.ofInstant(clock.instant(), ZoneId.of(rs.getString(1)))).getYears();
+                    AgeRangeRef range = new AgeRangeRef(rs.getObject(2, UUID.class), rs.getString(3), rs.getInt(4), (Integer) rs.getObject(5));
+                    return ClassWarnings.outOfRange(age, range) ? new AgeConfirmation(classId, age, range.minAge(), range.maxAge()) : null;
+                }).list().stream().filter(Objects::nonNull).findFirst();
     }
 
     private void validatePlan(UUID org, UUID unitId, UUID modalityId, UUID planId) {
@@ -291,25 +315,29 @@ public class Enrollments {
         }
     }
 
-    private void requireClass(UUID org, UUID classId, ModalityInput m, String field, LocalDate birth) {
+    private void requireClass(UUID org, UUID classId, ModalityInput m, String field) {
         var c = jdbc.sql("select unit_id, modality_id, status from training_class where organization_id = :org and id = :id").param("org", org)
                 .param("id", classId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)})
                 .optional().orElseThrow(Enrollments::missing);
         if (!m.unitId().equals(c[0]) || !m.modalityId().equals(c[1]) || !"ACTIVE".equals(c[2])) {
             throw rule(field, "turma inativa ou de outra unidade ou modalidade");
         }
-        requireAge(org, classId, field, birth);
     }
 
-    public record ClassInput(UUID primaryClassId, List<UUID> otherClassIds, String reason, String reasonText, UUID portalRequestId) {}
+    public record ClassInput(UUID primaryClassId, List<UUID> otherClassIds, String reason, String reasonText, UUID portalRequestId,
+            List<AgeConfirmation> ageConfirmations) {}
 
-    public record ClassBatchInput(List<UUID> studentIds, UUID classId, String reason, String reasonText) {}
+    /** RN-MAT-23 no lote: a turma é uma só, então cada confirmação aponta o aluno. */
+    public record StudentAgeConfirmation(UUID studentId, Integer studentAge, Integer minAge, Integer maxAge) {}
+
+    public record ClassBatchInput(List<UUID> studentIds, UUID classId, String reason, String reasonText, List<StudentAgeConfirmation> ageConfirmations) {}
 
     public record ClassBatchResult(int changed, int unchanged) {}
 
     public record PlanInput(UUID planId, String reason, String reasonText, UUID portalRequestId) {}
 
-    public record TransferInput(UUID unitId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, String reason, String reasonText) {}
+    public record TransferInput(UUID unitId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, String reason, String reasonText,
+            List<AgeConfirmation> ageConfirmations) {}
 
 
     private record Row(UUID unitId, UUID modalityId, UUID primaryClassId, UUID planId, UUID nextPlanId) {}
@@ -376,6 +404,7 @@ public class Enrollments {
     /**
      * RN-MAT-15 e RN-MAT-23 em lote (issue 799): muda só a turma principal de todos para uma turma da mesma unidade e modalidade; os outros horários ficam
      * (sem repetir a nova principal). Tudo ou nada: a primeira falha aponta {@code studentIds[n]} com o nome e o motivo. Quem já está na turma é ignorado.
+     * A faixa etária sem confirmação vem depois das outras recusas, com todos os alunos pendentes de uma vez.
      */
     public ClassBatchResult changeClassBatch(AccountPrincipal who, ClassBatchInput in, String ip) {
         students.requireAccess(who);
@@ -394,6 +423,7 @@ public class Enrollments {
             jdbc.sql("select id from student where organization_id = :org and id in (:ids) order by id for update").param("org", org).param("ids", ids)
                     .query(UUID.class).list();
             int changed = 0;
+            List<ApiError.Field> pending = new ArrayList<>();
             for (int n = 0; n < ids.size(); n++) {
                 UUID student = ids.get(n);
                 Students.Detail detail = students.detail(who, student);
@@ -405,22 +435,34 @@ public class Enrollments {
                         .query((rs, k) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).optional()
                         .orElseThrow(() -> new ApiValidationException(at, name + ": sem a modalidade ativa na unidade da turma"));
                 if (in.classId().equals(row[1])) continue;
-                try {
-                    requireAge(org, in.classId(), "classId", birthDate(org, student));
-                } catch (ApiStatusException ex) {
-                    throw new ApiValidationException(at, name + ": " + ex.fields.getFirst().message());
-                }
                 List<String> before = otherIds(org, row[0]);
-                List<String> after = before.stream().filter(o -> !o.equals(in.classId().toString())).toList();
+                Map<String, Object> age = null;
+                if (!before.contains(in.classId().toString())) { // quem já treina na turma, como outro horário, não confirma de novo
+                    AgeConfirmation seen = ageWarning(org, unit, in.classId(), birthDate(org, student)).orElse(null);
+                    if (seen != null) {
+                        var expected = new StudentAgeConfirmation(student, seen.studentAge(), seen.minAge(), seen.maxAge());
+                        if (in.ageConfirmations() == null || !in.ageConfirmations().contains(expected)) {
+                            pending.add(new ApiError.Field(at, name + ": " + seen.message()));
+                            continue;
+                        }
+                        age = seen.audit();
+                    }
+                }
+                List<String> others = before.stream().filter(o -> !o.equals(in.classId().toString())).toList();
                 jdbc.sql("update enrollment_modality set primary_class_id = :c where organization_id = :org and id = :id").param("c", in.classId())
                         .param("org", org).param("id", row[0]).update();
                 jdbc.sql("delete from enrollment_modality_class where organization_id = :org and modality_row_id = :row and class_id = :c").param("org", org)
                         .param("row", row[0]).param("c", in.classId()).update();
+                Map<String, Object> after = new LinkedHashMap<>();
+                after.put("modalityRowId", row[0].toString());
+                after.put("primaryClassId", in.classId().toString());
+                after.put("otherClassIds", others);
+                if (age != null) after.put("ageRangeConfirmed", List.of(age));
                 audit.record(AuditEntry.coded(actor(who), "student.class_changed", "student", student.toString(), unit,
-                        Map.of("modalityRowId", row[0].toString(), "primaryClassId", row[1].toString(), "otherClassIds", before),
-                        Map.of("modalityRowId", row[0].toString(), "primaryClassId", in.classId().toString(), "otherClassIds", after), reason, ip));
+                        Map.of("modalityRowId", row[0].toString(), "primaryClassId", row[1].toString(), "otherClassIds", before), after, reason, ip));
                 changed++;
             }
+            requireConfirmed(pending); // a transação desfaz o que já foi gravado
             return new ClassBatchResult(changed, ids.size() - changed);
         });
     }
@@ -434,15 +476,23 @@ public class Enrollments {
             Row row = lockRow(who, studentId, rowId);
             if (in.portalRequestId() != null) approved[0] = requests.approveApplied(who, in.portalRequestId(), studentId, "CLASS_CHANGE", rowId, null, ip);
             UUID org = who.organizationId();
-            Set<UUID> others = validateClasses(org, new ModalityInput(row.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), null),
-                    birthDate(org, studentId));
+            List<OutOfAge> outOfAge = new ArrayList<>();
+            Set<UUID> others = validateClasses(org, new ModalityInput(row.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), null, null),
+                    birthDate(org, studentId), outOfAge);
+            List<String> previous = otherIds(org, rowId);
+            // RN-MAT-23: confirma quem entra na turma; a que o aluno já tem, principal ou outro horário, não pede de novo.
+            outOfAge.removeIf(o -> o.seen().classId().equals(row.primaryClassId()) || previous.contains(o.seen().classId().toString()));
+            List<ApiError.Field> pending = new ArrayList<>();
+            List<Map<String, Object>> ages = confirmed(outOfAge, in.ageConfirmations(), pending);
+            requireConfirmed(pending);
             Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
             before.put("modalityRowId", rowId.toString());
             before.put("primaryClassId", row.primaryClassId().toString());
-            before.put("otherClassIds", otherIds(org, rowId));
+            before.put("otherClassIds", previous);
             after.put("modalityRowId", rowId.toString());
             after.put("primaryClassId", in.primaryClassId().toString());
             after.put("otherClassIds", others.stream().map(UUID::toString).sorted().toList());
+            if (!ages.isEmpty()) after.put("ageRangeConfirmed", ages);
             jdbc.sql("update enrollment_modality set primary_class_id = :c where organization_id = :org and id = :id").param("c", in.primaryClassId())
                     .param("org", org).param("id", rowId).update();
             replaceOthers(org, rowId, others);
@@ -495,8 +545,11 @@ public class Enrollments {
                     .orElseThrow(Enrollments::missing); // unidade de outra organização não existe para quem chama
             requireManage(who, in.unitId()); // D12: alcance também no destino
             if (in.unitId().equals(row.unitId())) throw rule("unitId", "a modalidade já está nesta unidade");
-            Resolved r = validate(org, new ModalityInput(in.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), in.planId()),
+            Resolved r = validate(org, new ModalityInput(in.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), in.planId(), null),
                     birthDate(org, studentId));
+            List<ApiError.Field> pending = new ArrayList<>();
+            List<Map<String, Object>> ages = confirmed(r.outOfAge, in.ageConfirmations(), pending);
+            requireConfirmed(pending);
             Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
             before.put("modalityRowId", rowId.toString());
             before.put("unitId", row.unitId().toString());
@@ -506,6 +559,7 @@ public class Enrollments {
             after.put("unitId", in.unitId().toString());
             after.put("primaryClassId", in.primaryClassId().toString());
             after.put("planId", in.planId().toString());
+            if (!ages.isEmpty()) after.put("ageRangeConfirmed", ages);
             // Nova unidade, novo plano: o plano agendado da unidade antiga não vale mais.
             jdbc.sql("update enrollment_modality set unit_id = :u, primary_class_id = :c, plan_id = :p, next_plan_id = null "
                     + "where organization_id = :org and id = :id").param("u", in.unitId()).param("c", in.primaryClassId()).param("p", in.planId())
@@ -548,6 +602,8 @@ public class Enrollments {
                     cancels.put(d.chargeId(), "CANCEL".equals(d.action()) ? Reasons.validate(Context.CANCEL_CHARGE, d.reason(), d.reasonText()) : null);
                 }
             }
+            // RN-ACE-32: cancelar cobrança ao encerrar pede a chave; o cancelamento do sistema (endLocked) não.
+            if (cancels.values().stream().anyMatch(java.util.Objects::nonNull)) permissions.require(who, Permission.CHARGE_CANCEL, row.unitId());
             closed[0] = endLocked(org, actor(who), studentId, rowId, row.unitId(), reason, savedNote, cancels, OffsetDateTime.now(clock), ip);
             return read(who, studentId);
         });
@@ -590,6 +646,9 @@ public class Enrollments {
         audit.record(AuditEntry.coded(actor, "student.modality_ended", "student", studentId.toString(), unitId, before, after, reason, ip));
         PortalRequests.Saved closed = closing == null ? null : requests.finish(org, closing, "CLOSED", actor, "portal_request.closed", ip);
         requests.closeOpen(org, rowId, actor, ip);
+        // RN-INA-10, RF-POR-06 (#1288): com pedido do portal o desfecho dele é o aviso; sem ele, o da situação.
+        if (closed != null) requests.noticeOf(org, closed);
+        else notice.record(org, studentId, rowId, SituationNotice.Change.ENDED);
         return closed;
     }
 

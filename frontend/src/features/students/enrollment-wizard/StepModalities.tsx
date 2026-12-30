@@ -11,6 +11,8 @@ import { DegreeCounter } from "@/components/ui/degree-counter";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { Text } from "@/features/units/Text";
 import { ApiError } from "@/lib/api";
+import { AgeRangeConfirm } from "../AgeRangeConfirm";
+import { ageWarnings, pendingAge } from "../ageRange";
 import { classLabel, fitsAge } from "../modalityDialogSummary";
 import { OtherClasses, PickSelect, useClassChoices, usePlanChoices, type Choice } from "../ModalityPickers";
 import { useResource } from "../useStudentRecord";
@@ -183,18 +185,13 @@ function ModalityCard({
   const classList = classes.data?.items ?? [];
   const ready = Boolean(draft.modalityId) && classes.status === "ready" && classList.length > 0;
   const hasPlans = Boolean(draft.modalityId) && plans.status === "ready" && (plans.data?.items.length ?? 0) > 0;
-  // R6/R7: cada turma com nome, horários e ocupação; fora da faixa etária do aluno fica desabilitada, com o motivo.
-  const classOptions: Choice[] = classList.map((c) => ({
-    id: c.id,
-    name: classLabel(t, c),
-    ...(fitsAge(age, c.ageRange) ? {} : { disabled: true, hint: t(`${k}outOfRange`, { range: c.ageRange?.name ?? "" }) }),
+  // R6/R7: cada turma com nome, horários e ocupação; fora da faixa etária do aluno leva o motivo e pede a confirmação (RN-MAT-23).
+  const classOptions = classList.map((c) => ({
+    ...c,
+    ...(fitsAge(age, c.ageRange) ? {} : { hint: t(`${k}outOfRange`, { range: c.ageRange?.name ?? "" }) }),
   }));
-  const fitting = classList.filter((c) => fitsAge(age, c.ageRange));
-  const outside = [draft.primaryClassId, ...draft.otherClassIds].filter((id) => {
-    const c = classList.find((x) => x.id === id);
-    return c && !fitsAge(age, c.ageRange);
-  });
-  const blocked = ready && outside.length > 0;
+  const warnings = ready ? ageWarnings(age, classList, [draft.primaryClassId, ...draft.otherClassIds]) : [];
+  const blocked = pendingAge(warnings, draft.ageConfirmations);
   useEffect(() => onAgeBlock(blocked), [blocked]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = ready && Boolean(draft.primaryClassId);
   // RF-MAT-01: com uma unidade só o campo não aparece e ela já vale.
@@ -212,12 +209,12 @@ function ModalityCard({
         </Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {!only && <PickSelect label={t(`${k}unit`)} value={draft.unitId} onChange={(v) => set({ unitId: v, modalityId: "", primaryClassId: "", otherClassIds: [], planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })} options={units} />}
+        {!only && <PickSelect label={t(`${k}unit`)} value={draft.unitId} onChange={(v) => set({ unitId: v, modalityId: "", primaryClassId: "", otherClassIds: [], ageConfirmations: [], planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })} options={units} />}
         {draft.unitId && options.length > 0 && (
           <PickSelect
             label={t(`${k}modality`)}
             value={draft.modalityId}
-            onChange={(v) => set({ modalityId: v, primaryClassId: "", otherClassIds: [], planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })}
+            onChange={(v) => set({ modalityId: v, primaryClassId: "", otherClassIds: [], ageConfirmations: [], planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })}
             options={options}
             error={errors.modalityId}
           />
@@ -226,13 +223,23 @@ function ModalityCard({
           <PickSelect
             label={t(`${k}class`)}
             value={draft.primaryClassId}
-            onChange={(v) => set({ primaryClassId: v, otherClassIds: draft.otherClassIds.filter((x) => x !== v), planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })}
-            options={classOptions}
-            error={errors.primaryClassId ?? (blocked ? t(`${k}outOfRangeChosen`) : undefined)}
+            onChange={(v) => {
+              const others = draft.otherClassIds.filter((x) => x !== v);
+              const ageConfirmations = draft.ageConfirmations?.filter((c) => c.classId === v || others.includes(c.classId));
+              set({ primaryClassId: v, otherClassIds: others, ageConfirmations, planId: "", benefit: emptyBenefit(), origin: emptyOrigin() });
+            }}
+            options={classOptions.map((c) => ({ id: c.id, name: classLabel(t, c), hint: c.hint }))}
+            error={errors.primaryClassId}
           />
         )}
       </div>
-      {chosen && <OtherClasses popover options={fitting} primary={draft.primaryClassId} value={draft.otherClassIds} onChange={(v) => set({ otherClassIds: v })} error={errors.otherClassIds} />}
+      {chosen && <OtherClasses popover options={classOptions} primary={draft.primaryClassId} value={draft.otherClassIds} onChange={(v) => set({ otherClassIds: v })} error={errors.otherClassIds} />}
+      <AgeRangeConfirm
+        warnings={warnings}
+        name={(id) => (warnings.length > 1 || id !== draft.primaryClassId ? classList.find((c) => c.id === id)?.name : undefined)}
+        value={draft.ageConfirmations}
+        onChange={(ageConfirmations) => set({ ageConfirmations })}
+      />
       {denied && <ForbiddenState />}
       {failed && <ErrorState onRetry={() => [offered, classes, plans].forEach((r) => r.reload())} />}
       {loading && <LoadingState />}
@@ -256,11 +263,12 @@ function ModalityCard({
   );
 }
 
-// Modalidade já adicionada: o que foi escolhido e a mensalidade. Turma fora da faixa etária (rascunho antigo) avisa e bloqueia até alterar.
+// Modalidade já adicionada: o que foi escolhido e a mensalidade. Turma fora da faixa etária (rascunho reaberto) pede a confirmação aqui mesmo.
 function AddedCard({
   draft,
   unitName,
   age,
+  onChange,
   onEdit,
   onRemove,
   onAgeBlock,
@@ -268,6 +276,7 @@ function AddedCard({
   draft: ModalityDraft;
   unitName?: string;
   age?: number;
+  onChange: (m: ModalityDraft) => void;
   onEdit: () => void;
   onRemove: () => void;
   onAgeBlock: (blocked: boolean) => void;
@@ -280,7 +289,8 @@ function AddedCard({
   const name = offered.data?.items.find((m) => m.id === draft.modalityId)?.name;
   const chosen = (classes.data?.items ?? []).filter((c) => c.id === draft.primaryClassId || draft.otherClassIds.includes(c.id));
   const plan = plans.data?.items.find((p) => p.id === draft.planId);
-  const blocked = chosen.some((c) => !fitsAge(age, c.ageRange));
+  const warnings = ageWarnings(age, chosen, [draft.primaryClassId, ...draft.otherClassIds]);
+  const blocked = pendingAge(warnings, draft.ageConfirmations);
   const resources = [offered, classes, plans];
   const failed = resources.some((r) => r.status === "error" || r.status === "notFound");
   const denied = resources.some((r) => r.status === "forbidden");
@@ -291,7 +301,12 @@ function AddedCard({
       <h2 className="font-medium">{name ? <ModalityDot name={name} /> : t(`${k}modality`)}</h2>
       <p className="break-words text-sm text-muted-foreground">{[unitName, ...chosen.map((c) => c.name), plan?.name].filter(Boolean).join(" · ")}</p>
       {plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
-      {blocked && <Banner tone="danger">{t(`${k}outOfRangeChosen`)}</Banner>}
+      <AgeRangeConfirm
+        warnings={warnings}
+        name={(id) => (warnings.length > 1 || id !== draft.primaryClassId ? chosen.find((c) => c.id === id)?.name : undefined)}
+        value={draft.ageConfirmations}
+        onChange={(ageConfirmations) => onChange({ ...draft, ageConfirmations })}
+      />
       {denied && <ForbiddenState />}
       {failed && <ErrorState onRetry={() => resources.forEach((r) => r.reload())} />}
       {resources.some((r) => r.status === "loading") && <LoadingState />}
@@ -325,10 +340,10 @@ export function StepModalities({
   takenModalityIds: Set<string>;
   modalities: ModalityDraft[];
   errors: Record<string, string>;
-  /** Idade do aluno hoje, para a faixa etária das turmas (RN-MAT-23); sem ela nada é desabilitado e o servidor continua sendo a barreira. */
+  /** Idade do aluno hoje, para a faixa etária das turmas (RN-MAT-23); sem ela não há aviso aqui e o Resumo usa o do servidor. */
   age?: number;
   onChange: (m: ModalityDraft[]) => void;
-  /** Avisa quando uma turma escolhida está fora da faixa etária (por modalidade): o assistente desabilita "Continuar". */
+  /** Avisa quando falta confirmar uma turma fora da faixa etária (por modalidade): o assistente desabilita "Continuar". */
   onAgeBlock?: (key: string, blocked: boolean) => void;
   /** Há uma modalidade em edição: o assistente desabilita "Continuar". */
   onEditing?: (editing: boolean) => void;
@@ -401,6 +416,7 @@ export function StepModalities({
               draft={m}
               unitName={units.data!.units.length > 1 ? units.data!.units.find((u) => u.id === m.unitId)?.name : undefined}
               age={age}
+              onChange={(next) => onChange(modalities.map((x) => (x.key === m.key ? next : x)))}
               onEdit={() => edit(m.key, true)}
               onRemove={() => remove(m.key)}
               onAgeBlock={(blocked) => onAgeBlock(m.key, blocked)}

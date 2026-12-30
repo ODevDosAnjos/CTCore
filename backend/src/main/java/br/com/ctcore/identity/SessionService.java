@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -35,7 +36,7 @@ public class SessionService {
      * route, so no page can leave a mark out. A new timed read goes in here ({@code consultaAutomatica.test.ts} in the front reminds of it).
      */
     private static final Pattern POLLED = Pattern.compile(
-            "/api/v1/(notifications/unread-count|portal/shell|subscription/payments/[^/]+|portal/payments/(?!options$)[^/]+)");
+            "/api/v1/(notifications/unread-count|portal/shell|subscription/payments/[^/]+|portal/payments/(?!options$)[^/]+|public/charges/[^/]+)");
 
     public record Created(UUID accountId, String token, UUID activeLinkId) {}
     public record AccountView(UUID id, String email, String name, OffsetDateTime passwordChangedAt, String phone, String photoUrl,
@@ -49,7 +50,7 @@ public class SessionService {
     public record SessionView(AccountView account, List<LinkView> links, UUID activeLinkId, TwoFactorView twoFactor, PlatformView platform,
             SupportView support) {}
 
-    record Link(UUID id, UUID organizationId, Role role) {}
+    record Link(UUID id, UUID organizationId, Role role, AdminKeys keys) {}
 
     private record Row(UUID id, UUID accountId, UUID activeLinkId, OffsetDateTime lastUsedAt, OffsetDateTime expiresAt, String status,
             String endedReason, UUID supportOrganizationId) {}
@@ -68,11 +69,13 @@ public class SessionService {
     private final LoginAttempts attempts;
     private final PlatformStaff staff;
     private final OrganizationTransactions organizations;
+    private final TrustedComputers trusted;
 
     public SessionService(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, Clock clock, NewAccessNotifier newAccess,
             IpLocator locator, AccountAudit audit,
             TwoFactorService twoFactor, FileStorage storage, LoginAttempts attempts, PlatformStaff staff,
-            @Lazy OrganizationTransactions organizations) {
+            @Lazy OrganizationTransactions organizations, TrustedComputers trusted) {
+        this.trusted = trusted;
         this.organizations = organizations;
         this.staff = staff;
         this.attempts = attempts;
@@ -91,9 +94,11 @@ public class SessionService {
     }
 
     private List<Link> activeLinks(UUID accountId) {
-        return jdbc.sql("select id, organization_id, role from account_link where account_id = :a and status = 'ACTIVE' order by id")
+        return jdbc.sql("select id, organization_id, role, can_refund, can_cancel_charge, can_see_revenue from account_link "
+                + "where account_id = :a and status = 'ACTIVE' order by id")
                 .param("a", accountId)
-                .query((rs, n) -> new Link(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), Role.valueOf(rs.getString(3))))
+                .query((rs, n) -> new Link(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), Role.valueOf(rs.getString(3)),
+                        new AdminKeys(rs.getBoolean(4), rs.getBoolean(5), rs.getBoolean(6))))
                 .list();
     }
 
@@ -107,24 +112,29 @@ public class SessionService {
         return create(accountId, null, ip, device);
     }
 
-    /**
-     * {@code provenHash}: the hash the password matched (null when there is nothing to check). The account row stays locked until the session is
-     * saved, so whoever replaces the password (RN-ACE-18) either is seen here or finds the session and ends it.
-     */
+    /** {@code provenHash}: the hash the password matched (null when there is nothing to check). */
     Created create(UUID accountId, String provenHash, String ip, String device) {
         if (twoFactor.enabled(accountId)) {
             throw new IllegalStateException("Two-step is on: a session only opens after the code");
         }
-        return createAfterCode(accountId, provenHash, ip, device);
+        return createAfterCode(accountId, provenHash, ip, device, () -> true);
     }
 
-    /** Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. Outside {@link #create}, only after the right code. */
-    Created createAfterCode(UUID accountId, String provenHash, String ip, String device) {
+    /**
+     * Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. Outside {@link #create}, only after
+     * the right code or on a trusted computer (RN-ACE-31). The account row stays locked until the session is saved, so whoever replaces the
+     * password (RN-ACE-18) or ends a trust either is seen here or finds the session and ends it. {@code proof} runs in this same transaction,
+     * after the lock; false opens nothing and returns null.
+     */
+    Created createAfterCode(UUID accountId, String provenHash, String ip, String device, BooleanSupplier proof) {
         int[] replaced = {0};
         Created created = accountTx.forAccount(accountId, () -> {
-            if (provenHash != null && jdbc.sql("select id from account where id = :a and password_hash = :h for no key update").param("a", accountId)
-                    .param("h", provenHash).query(UUID.class).optional().isEmpty()) {
+            if (jdbc.sql("select id from account where id = :a and status = 'ACTIVE' and (cast(:h as text) is null or password_hash = :h) for no key update")
+                    .param("a", accountId).param("h", provenHash, java.sql.Types.VARCHAR).query(UUID.class).optional().isEmpty()) {
                 throw new IdentityException(IdentityException.Code.INVALID_CREDENTIALS, null);
+            }
+            if (!proof.getAsBoolean()) {
+                return null;
             }
             List<Link> links = activeLinks(accountId);
             String token = Codes.random();
@@ -145,6 +155,9 @@ public class SessionService {
             }
             return new Created(accountId, token, active);
         });
+        if (created == null) {
+            return null;
+        }
         auditReplaced(accountId, replaced[0], ip);
         newAccess.loggedIn(accountId, ip, device);
         return created;
@@ -224,7 +237,8 @@ public class SessionService {
             Link active = links.stream().filter(l -> l.id().equals(s.activeLinkId())).findFirst().orElse(null);
             Set<UUID> units = active == null ? Set.of() : unitsOf(active.id());
             return new AccountPrincipal(s.accountId(), s.id(), active == null ? null : active.id(),
-                    active == null ? null : active.organizationId(), active == null ? null : active.role(), units);
+                    active == null ? null : active.organizationId(), active == null ? null : active.role(), units, false,
+                    active == null ? AdminKeys.NONE : active.keys());
         });
         return Optional.of(principal.organizationId() == null && s.supportOrganizationId() != null && staff.role(s.accountId()).isPresent()
                 ? supportPrincipal(s.accountId(), s.id(), s.supportOrganizationId()) : principal);
@@ -344,12 +358,17 @@ public class SessionService {
         jdbc.sql("delete from account_session where id = :id").param("id", sessionId).update();
     }
 
-    /** Ends the sessions of the account, all of them or all but {@code except}; the caller audits it. */
+    /**
+     * Ends the sessions of the account, all of them or all but {@code except}; the caller audits it. Every trusted computer of the account
+     * ends with them, this one too (RN-ACE-31), in the transaction of the caller when it has one.
+     */
     public void endAll(UUID accountId, UUID except) {
-        jdbc.sql("delete from account_session where account_id = :a and (cast(:x as uuid) is null or id <> cast(:x as uuid))")
-                .param("a", accountId).param("x", except).update();
+        accountTx.forAccount(accountId, () -> {
+            trusted.revokeAll(accountId); // first: it locks the account
+            return jdbc.sql("delete from account_session where account_id = :a and (cast(:x as uuid) is null or id <> cast(:x as uuid))")
+                    .param("a", accountId).param("x", except).update();
+        });
     }
-
 
     /** RF-ACE-04: what a person may see of a session; never the token, its hash or the IP (D9). */
     public record SessionItem(UUID id, String device, String city, OffsetDateTime createdAt, OffsetDateTime lastUsedAt, boolean current) {}
@@ -373,11 +392,16 @@ public class SessionService {
         if (id.equals(currentId)) {
             throw new IdentityException(Code.SESSION_CURRENT, null);
         }
-        int ended = jdbc.sql("delete from account_session where id = :id and account_id = :a and expires_at > :now and ended_at is null")
-                .param("id", id).param("a", accountId).param("now", now()).update();
-        if (ended == 0) {
-            throw new IdentityException(Code.SESSION_NOT_FOUND, null);
-        }
+        accountTx.forAccount(accountId, () -> {
+            // RN-ACE-31: whoever ends a session wants that device out, and a session does not say which trust is its own. A 404 undoes it.
+            trusted.revokeAll(accountId);
+            int ended = jdbc.sql("delete from account_session where id = :id and account_id = :a and expires_at > :now and ended_at is null")
+                    .param("id", id).param("a", accountId).param("now", now()).update();
+            if (ended == 0) {
+                throw new IdentityException(Code.SESSION_NOT_FOUND, null);
+            }
+            return null;
+        });
         audit.record(accountId, new AuditActor(AuditActor.Type.ACCOUNT, accountId, null), ip, "account.session_ended");
     }
 

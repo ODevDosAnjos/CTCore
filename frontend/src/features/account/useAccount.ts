@@ -44,6 +44,17 @@ export interface AccountActivityItem {
   ip: string | null;
 }
 
+// Espelha TrustedComputer do OpenAPI (RN-ACE-31): sem código nem hash.
+export interface TrustedComputerItem {
+  id: string;
+  device: string;
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt: string | null;
+  current: boolean;
+}
+
+export const useTrustedComputers = () => useAccountList<TrustedComputerItem>("/auth/trusted-computers");
 export const useAccountSessions = () => useAccountList<AccountSessionItem>("/auth/sessions");
 export const useAccountActivity = () => useAccountList<AccountActivityItem>("/auth/activity");
 

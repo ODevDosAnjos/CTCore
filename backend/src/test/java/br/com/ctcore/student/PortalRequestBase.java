@@ -1,6 +1,7 @@
 package br.com.ctcore.student;
 
 import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.AdminKeys;
 import br.com.ctcore.identity.Role;
 import java.util.Set;
 import java.util.UUID;
@@ -50,7 +51,7 @@ abstract class PortalRequestBase extends PortalTermBase {
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Gestão Sintética', 'ACTIVE')", account, "gestao-" + account + "@gestao.example");
         adminJdbc().update("insert into account_link (id, account_id, organization_id, role, status) values (?, ?, ?, ?, 'ACTIVE')", link, account, t.orgId(), role.name());
         for (UUID unit : units) adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", link, t.orgId(), unit);
-        return new AccountPrincipal(account, UUID.randomUUID(), link, t.orgId(), role, Set.of(units));
+        return new AccountPrincipal(account, UUID.randomUUID(), link, t.orgId(), role, Set.of(units)).withKeys(AdminKeys.ALL); // RN-ACE-32
     }
 
     MockHttpServletResponse request(AccountPrincipal who, UUID student, String body) throws Exception {

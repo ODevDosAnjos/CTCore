@@ -6,6 +6,7 @@ import { abrir, chamar, daAgenda, dia, PERFIS, type Perfil } from "./sessao";
 
 /** GETs que nenhum perfil do seed consegue ler com 200; a recusa deles também é conferida. */
 const SEM_200: Record<string, string> = {
+  "/public/charges/{code}": "precisa do código do link de pagamento, que só sai no e-mail de cobrança",
   "/auth/invitations/{code}": "precisa do código de um convite, que só aparece uma vez",
   "/subscription/payments/{attemptId}": "precisa de uma tentativa de pagamento da assinatura",
   "/portal/payments/{id}": "precisa de um pagamento em andamento",
