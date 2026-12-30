@@ -95,6 +95,36 @@ test("Recebimentos: período no endereço e período fora do limite é recusado"
   await expect(page.getByRole("alert").filter({ hasText: "Escolha um período entre" })).toContainText("até 366 dias");
 });
 
+// RF-COB-08 (issue 1265): o estorno não muda o que entrou no dia; aparece como "Devolvido" e o recebido do período desconta, na moldura e a 360 px.
+test("Recebimentos: estorno parcial aparece como Devolvido e sai do recebido", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-10-20T12:00:00") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  const charge = await enroll(page);
+  const statuses = await page.evaluate(async (id) => {
+    const post = (path: string, body: unknown) => fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.status);
+    return [
+      await post(`/charges/${id}/payments`, { method: "CASH" }),
+      await post(`/charges/${id}/refund`, { key: crypto.randomUUID(), kind: "PARTIAL", amountCents: 5000, reason: "STUDENT_REQUEST" }),
+    ];
+  }, charge);
+  expect(statuses).toEqual([201, 200]);
+  await open(page, "/cobrancas/recebimentos");
+  await expect(page.getByRole("heading", { name: "Recebimentos", level: 1 })).toBeVisible();
+  await pickUnit(page);
+  const total = page.getByText("Recebido no período").locator("..");
+  await expect(total).toContainText(/R\$\s150,00/);
+  await expect(total).toContainText("Devolvido");
+  await expect(page.getByRole("row").filter({ hasText: "Devolvido" }).first()).toContainText(/-R\$\s50,00/);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(total).toContainText(/-R\$\s50,00/);
+  expect(await noSideScroll(page)).toBe(true);
+  expect(await violations(page)).toEqual([]);
+});
+
 // RF-COB-03 (issue 915): no menu; o endereço antigo leva ao novo; a linha do dia lista os alunos, com os valores à direita, e o nome abre a ficha.
 test("Próximas mensalidades: menu, endereço antigo, linha do dia até a ficha", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

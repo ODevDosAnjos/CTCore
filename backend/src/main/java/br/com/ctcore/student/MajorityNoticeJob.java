@@ -8,6 +8,8 @@ import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.subscription.OrganizationsInService;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -46,9 +48,11 @@ public class MajorityNoticeJob {
     private final ScopedAudit audit;
     private final Clock clock;
     private final Notifications notifications;
+    private final PortalNotices portalNotices;
 
     public MajorityNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, ScopedAudit audit, Clock clock,
-            Notifications notifications) {
+            Notifications notifications, PortalNotices portalNotices) {
+        this.portalNotices = portalNotices;
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.organizations = organizations;
@@ -103,6 +107,8 @@ public class MajorityNoticeJob {
                     + "order by sg.financial desc, g.id").param("org", org).param("id", id).query(String.class).list()) {
                 notices.add(new Notice(to, (String) s[1]));
             }
+            portalNotices.toGuardians(org, id, PortalNoticeType.STUDENT_MAJORITY, portalNotices.text(PortalNoticeType.STUDENT_MAJORITY),
+                    PortalNotices.About.at((UUID) s[2], null));
             audit.record(org, new AuditEntry(SYSTEM, "student.majority_notice", "student", id.toString(), null, null,
                     Map.of("majorityNotice", true), null, null));
         }

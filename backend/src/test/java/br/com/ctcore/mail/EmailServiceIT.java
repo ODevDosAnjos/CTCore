@@ -251,7 +251,7 @@ class EmailServiceIT extends PostgresIT {
     @DisplayName("Issue 1290 (RN-COB-21): os modelos que levam o link de pagamento apagam o texto também na falha final")
     void payLinkTemplatesAreCleared() {
         sender.mode = "notsent";
-        List<UUID> ids = java.util.stream.Stream.of(EmailTemplate.CHARGE_CREATED, EmailTemplate.READJUSTMENT_DIFF, EmailTemplate.REMINDER_BEFORE, EmailTemplate.REMINDER_DUE,
+        List<UUID> ids = java.util.stream.Stream.of(EmailTemplate.CHARGE_CREATED, EmailTemplate.REMINDER_BEFORE, EmailTemplate.REMINDER_DUE,
                 EmailTemplate.REMINDER_OVERDUE, EmailTemplate.BLOCK_WARNING, EmailTemplate.PAYMENT_REFUSED)
                 .map(t -> service.send("cobranca@x.com", t, "https://x/pagar/CODIGO", "b", "c", "d", "e")).toList();
         for (Duration wait : BACKOFF) {

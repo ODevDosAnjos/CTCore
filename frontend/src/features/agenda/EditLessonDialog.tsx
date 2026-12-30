@@ -62,6 +62,8 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
     shift > 0 ? t("agenda.edit.shift", { count: shift }) : t("agenda.edit.shiftNone"),
     t("agenda.edit.reach", { count: lesson.followingCount, until: lesson.followingUntil ? br(lesson.followingUntil).slice(0, 5) : "" }),
     ...(teacherId && teacherId !== current?.id ? [t("agenda.edit.substitution")] : []),
+    // RN-AGE-04: com horário por dia na turma, o horário novo não vai para os dias de outro horário.
+    ...(from !== lesson.startsAt || to !== lesson.endsAt ? [t("agenda.edit.sameHoursOnly")] : []),
   ];
 
   function validate(): Record<string, string> {

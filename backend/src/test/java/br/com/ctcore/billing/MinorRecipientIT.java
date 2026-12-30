@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 /** RN-COB-18, RN-RSP-02 (issue 1057): cobrança de menor nunca sai para o e-mail ou telefone dele, mesmo sem pagador gravado nela. Hoje: 2026-10-05. */
 class MinorRecipientIT extends ReminderBase {
     private static final Clock CLOCK = Clock.fixed(Instant.parse(NOON), ZoneOffset.UTC);
-    private static final String GUARDIAN_PHONE = "11987654321";
 
     @Autowired Outbox outbox;
 
@@ -45,15 +44,15 @@ class MinorRecipientIT extends ReminderBase {
         UUID block = charge(t, student, "2026-09-10", "OPEN");
         BillingFixtures.monthly(adminJdbc(), block);
         UUID manual = charge(t, student, "2026-10-20", "OPEN");
-        new ChargeNoticeJob(transactions, jdbc, organizations, email, CLOCK, PayLinkFixtures.links(jdbc)).runOnce();
+        new ChargeNoticeJob(transactions, jdbc, organizations, email, notices(CLOCK), CLOCK, PayLinkFixtures.links(jdbc)).runOnce();
         job().runOnce();
-        var sender = new ReminderSender(jdbc, email, CLOCK, PayLinkFixtures.links(jdbc));
+        var sender = new ReminderSender(jdbc, email, notices(CLOCK), CLOCK, PayLinkFixtures.links(jdbc));
         transactions.provision(t.orgId(), () -> sender.send(t.orgId(), manual, "MANUAL", null, EmailTemplate.REMINDER_BEFORE, null, null));
         return List.of(notice, due, block, manual);
     }
 
     @Test
-    @DisplayName("CA1: menor sem pagador gravado: e-mails e SMS vão só ao responsável financeiro")
+    @DisplayName("CA1: menor sem pagador gravado: os e-mails vão só ao responsável financeiro")
     void toGuardian() {
         var t = tenant();
         UUID s = minor(t, "menor-ca1@example.com");
@@ -61,20 +60,18 @@ class MinorRecipientIT extends ReminderBase {
         everyPath(t, s);
         assertThat(mails("menor-ca1%")).isEmpty();
         assertThat(mails(to)).extracting(m -> m.get("template")).containsExactlyInAnyOrder("CHARGE_CREATED", "REMINDER_DUE", "BLOCK_WARNING", "REMINDER_BEFORE");
-        assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.SMS).extracting(Outbox.Message::recipient).containsExactly(GUARDIAN_PHONE);
     }
 
     @Test
-    @DisplayName("CA2: menor sem responsável nenhum: nada sai e o histórico diz NO_ADDRESS e NO_PHONE")
+    @DisplayName("CA2: menor sem responsável nenhum: nada sai e o histórico diz NO_ADDRESS")
     void nobody() {
         var t = tenant();
         List<UUID> charges = everyPath(t, minor(t, "menor-ca2@example.com"));
         assertThat(mails("menor-ca2%")).isEmpty();
-        assertThat(outbox.list()).noneMatch(m -> m.recipient().equals("11911111111") || m.recipient().equals("menor-ca2@example.com"));
+        assertThat(outbox.list()).noneMatch(m -> m.recipient().equals("menor-ca2@example.com"));
         for (UUID c : charges) {
             assertThat(history(c)).anySatisfy(h -> assertThat(h).containsEntry("channel", "EMAIL").containsEntry("status", "SKIPPED").containsEntry("reason", "NO_ADDRESS"));
         }
-        assertThat(history(charges.get(2))).anySatisfy(h -> assertThat(h).containsEntry("channel", "SMS").containsEntry("status", "SKIPPED").containsEntry("reason", "NO_PHONE"));
     }
 
     @Test

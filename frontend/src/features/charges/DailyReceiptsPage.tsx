@@ -9,7 +9,7 @@ import { useBelowSm } from "@/components/query/useBelowSm";
 import { useQueryParams } from "@/components/query/useQueryParams";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, signedMoney } from "@/lib/format";
 import { keyOf, longDate, methodRows, onlyMethod, registrarRows, type MethodRow, type RegistrarRow } from "./receiptRows";
 import type { DailyReceipts } from "./types";
 import { useDailyReceipts } from "./useDailyReceipts";
@@ -18,11 +18,14 @@ const cell = "px-3 py-3 text-left align-middle";
 const num = `${cell} text-right tabular-nums`;
 
 const TOTAL_KEY = "total";
+const EXTRA_KEY = "refunded";
 
 type Col = { label: string; numeric?: boolean };
 
 // Tabela no desktop; no celular, um cartão por linha com as mesmas informações (D10).
-function Block<R>({ title, cols, rows, total, narrow, cells, name }: { title: string; cols: Col[]; rows: R[]; total?: ReactNode[]; narrow: boolean; cells: (r: R) => ReactNode[]; name: (r: R) => string }) {
+function Block<R>({ title, cols, rows, extra, total, narrow, cells, name }: { title: string; cols: Col[]; rows: R[]; extra?: ReactNode[]; total?: ReactNode[]; narrow: boolean; cells: (r: R) => ReactNode[]; name: (r: R) => string }) {
+  // A linha do devolvido vem depois das linhas e antes do total.
+  const lines = [...rows.map((r) => ({ key: name(r), values: cells(r) })), ...(extra ? [{ key: EXTRA_KEY, values: extra }] : [])];
   const card = (values: ReactNode[], key: string, strong?: boolean) => (
     <li key={key} className={strong ? "rounded-md bg-surface-soft p-3 text-sm font-semibold" : "rounded-md border p-3 text-sm"}>
       <p className="font-medium">{values[0]}</p>
@@ -41,7 +44,7 @@ function Block<R>({ title, cols, rows, total, narrow, cells, name }: { title: st
       <h2 className="font-heading text-2xl font-semibold uppercase">{title}</h2>
       {narrow ? (
         <ul className="flex flex-col gap-2">
-          {rows.map((r) => card(cells(r), name(r)))}
+          {lines.map((l) => card(l.values, l.key))}
           {total && card(total, TOTAL_KEY, true)}
         </ul>
       ) : (
@@ -56,9 +59,9 @@ function Block<R>({ title, cols, rows, total, narrow, cells, name }: { title: st
             </tr>
           </thead>
           <tbody className="divide-y">
-            {rows.map((r) => (
-              <tr key={name(r)}>
-                {cells(r).map((v, i) => (
+            {lines.map((l) => (
+              <tr key={l.key}>
+                {l.values.map((v, i) => (
                   <td key={cols[i].label} className={cols[i].numeric ? num : cell}>
                     {v}
                   </td>
@@ -87,16 +90,19 @@ function Summary({ data }: { data: DailyReceipts }) {
   const { t } = useTranslation();
   const narrow = useBelowSm();
   const { rows, total } = methodRows(data.byMethod);
+  // Sem devolução as duas tabelas ficam como sempre; com ela, ganham a linha "Devolvido" e o total líquido.
+  const refunded = data.refundedCents > 0 ? [t("charges.daily.refunded"), "—", signedMoney(-data.refundedCents)] : undefined;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Block<MethodRow>
         title={t("charges.daily.byMethod")}
         cols={[{ label: t("charges.daily.columns.method") }, { label: t("charges.daily.columns.count"), numeric: true }, { label: t("charges.daily.columns.amount"), numeric: true }]}
-        rows={rows}
+        rows={rows.filter((r) => r.count > 0)}
+        extra={refunded}
         narrow={narrow}
         name={(r) => r.key}
         cells={(r) => [t(`charges.daily.method.${r.key}`), r.count, formatCurrency(r.totalCents)]}
-        total={[t("charges.daily.totalRow"), total.count, formatCurrency(total.totalCents)]}
+        total={[t("charges.daily.totalRow"), total.count, signedMoney(data.netCents)]}
       />
       <Block<RegistrarRow>
         title={t("charges.daily.byRegistrar")}
@@ -105,6 +111,8 @@ function Summary({ data }: { data: DailyReceipts }) {
         narrow={narrow}
         name={(r) => r.id ?? "portal"}
         cells={(r) => [r.name ?? t("format.system"), r.count, r.count === 0 ? "—" : formatCurrency(r.totalCents)]}
+        extra={refunded}
+        total={refunded && [t("charges.daily.totalRow"), data.count, signedMoney(data.netCents)]}
       />
     </div>
   );
@@ -132,11 +140,22 @@ function Cards({ data, meio, onPick }: { data: DailyReceipts; meio: string; onPi
         {
           id: "total",
           label: t("charges.daily.cards.total"),
-          value: formatCurrency(data.totalCents),
+          value: signedMoney(data.netCents),
           hint: count(data.count),
-          composition: rows.map((r, i) => ({ label: t(`charges.daily.method.${r.key}`), valueText: formatCurrency(r.totalCents), cents: r.totalCents, tone: TONES[i % TONES.length] })),
+          composition: [
+            ...rows.filter((r) => r.count > 0).map((r, i) => ({ label: t(`charges.daily.method.${r.key}`), valueText: formatCurrency(r.totalCents), cents: r.totalCents, tone: TONES[i % TONES.length] })),
+            // Sem largura na barra: a devolução é saída, não parte do que entrou.
+            ...(data.refundedCents > 0 ? [{ label: t("charges.daily.refunded"), valueText: signedMoney(-data.refundedCents), cents: 0, tone: "danger" as const }] : []),
+          ],
         },
-        ...rows.map((r) => ({ id: r.key, label: t(`charges.daily.method.${r.key}`), value: formatCurrency(r.totalCents), hint: count(r.count), active: meio === r.key, onClick: () => onPick(r.key) })),
+        ...rows.map((r) => ({
+          id: r.key,
+          label: t(`charges.daily.method.${r.key}`),
+          value: formatCurrency(r.totalCents),
+          hint: r.refundedCents > 0 ? `${count(r.count)} · ${t("charges.daily.refundedHint", { value: formatCurrency(r.refundedCents) })}` : count(r.count),
+          active: meio === r.key,
+          onClick: () => onPick(r.key),
+        })),
       ]}
     />
   );
@@ -173,7 +192,7 @@ function Content() {
   else if (status === "loading" || status === "idle") body = <LoadingState variant="card" />;
   else if (status === "forbidden") body = <ForbiddenState variant="card" />;
   else if (status === "error" || status === "notFound" || !data || !shown) body = <ErrorState variant="card" onRetry={reload} secondary={<SupportLink />} />;
-  else if (data.count === 0) body = <EmptyState variant="card" title={t("charges.daily.empty")} text={t("charges.daily.emptyText")} />;
+  else if (data.count === 0 && data.refundedCents === 0) body = <EmptyState variant="card" title={t("charges.daily.empty")} text={t("charges.daily.emptyText")} />;
   else
     body = (
       <>

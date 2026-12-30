@@ -86,8 +86,6 @@ ctcore:
       mode: simulated
     email:
       mode: simulated
-    sms:
-      mode: simulated
     push:
       mode: simulated
     challenge:

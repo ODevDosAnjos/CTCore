@@ -98,7 +98,7 @@ Pacote `mail`. Todo e-mail passa por `EmailService.send(para, EmailTemplate, arg
 - **Propriedades**: `ctcore.email.max-attempts` (5) e `ctcore.email.backoff` (`1m,5m,30m,2h`, espera após a 1ª, 2ª, 3ª e 4ª falha).
 - **Novo modelo**: um valor em `EmailTemplate` (prefixo da chave e se leva código) e `<prefixo>.subject` / `<prefixo>.body` em `messages.properties`; `{0}`, `{1}`... são os argumentos de `send`.
 - **Registro e categorias (#78)**: `EmailTemplate` declara a categoria: `ALWAYS` (sempre enviado) ou `ANNOUNCEMENT` (o aluno ou responsável desliga por organização em `PUT /api/v1/auth/email-preferences`). `EmailService.send(organizacao, para, modelo, args...)` grava `organization_id` e registra `SKIPPED` sem enviar (motivo em `last_error`: `OPT_OUT` ou `EMAIL_PROBLEM`, endereço "Com problema"). `EmailBounces.register(idDaMensagem)` marca a mensagem `BOUNCED` (nunca reenviada) e o endereço "Com problema"; o provedor real o chama na conexão real. `ChargeNoticeJob` (a cada 15 min) avisa uma vez cada cobrança em aberto a até 10 dias do vencimento (`charge.notified_at`); `PlanWrite.update` avisa o reajuste de valor. `SKIPPED` e `BOUNCED` antigos são apagados como `SENT`.
-- **Lembretes de cobrança (#79)**: `ReminderJob` (a cada 15 min, com `SchedulerLock`) envia ao pagador os lembretes ligados da RN-COB-17, cada um no seu dia (colunas `reminder_*_enabled` e `reminder_*_days` de `unit_settings`; padrão 3 dias antes, no dia, 3 e 10 dias depois, todos ligados), a partir de `reminders_hour` na hora da unidade e só com `reminders_enabled`; o aviso de bloqueio (5 dias antes) é fixo, também por SMS quando nenhum e-mail de lembrete da cobrança foi aberto (`email_message.opened_at`, preenchido por `EmailOpens.register`, que o provedor real chama na conexão real; até lá o SMS sai sempre que há telefone, só na Caixa de saída) e no máximo 3 SMS por aluno e mês (`sms_log`). Cada lembrete fica em `charge_reminder` (histórico, sem endereço nem texto); `POST /api/v1/charges/reminders` é o envio manual e `GET /api/v1/charges/overdue` a lista de atrasados.
+- **Lembretes de cobrança (#79)**: `ReminderJob` (a cada 15 min, com `SchedulerLock`) envia ao pagador os lembretes ligados da RN-COB-17, cada um no seu dia (colunas `reminder_*_enabled` e `reminder_*_days` de `unit_settings`; padrão 3 dias antes, no dia, 3 e 10 dias depois, todos ligados), a partir de `reminders_hour` na hora da unidade e só com `reminders_enabled`; o aviso de bloqueio (5 dias antes) é fixo e sai só por e-mail. Cada lembrete fica em `charge_reminder` (histórico, sem endereço nem texto); `POST /api/v1/charges/reminders` é o envio manual e `GET /api/v1/charges/overdue` a lista de atrasados.
 - **Novo acesso** (`identity/NewAccessNotifier`): login em aparelho (hash do `User-Agent`) ainda não visto na conta, e a conta já tinha outro, envia `NEW_ACCESS`. O primeiro aparelho não avisa. A cidade vem de `IpLocator`; até a conexão real o único é `NoIpLocator` ("local não identificado").
 - **Testes**: `EmailServiceIT`, `NewAccessIT` (Docker) e `DeviceLabelTest`.
 
@@ -181,7 +181,7 @@ Cada conexão externa é uma interface em `br.com.ctcore.integration`; nenhuma r
 | Porta | Simulada | Desligada (`isEnabled()` falso) |
 | --- | --- | --- |
 | `PaymentGateway` | link de pagamento e pagamentos em memória; link idempotente pela referência | operações lançam `IllegalStateException`: consulte `isEnabled()` antes |
-| `EmailSender`, `SmsSender`, `PushSender` | grava na Caixa de saída, devolve `SENT`; no perfil `local`, o e-mail vai também para a caixa falsa (`LocalMailboxEmailSender`) e, com ela parada, espera na fila | devolve `NOT_SENT`, nada é gravado |
+| `EmailSender`, `PushSender` | grava na Caixa de saída, devolve `SENT`; no perfil `local`, o e-mail vai também para a caixa falsa (`LocalMailboxEmailSender`) e, com ela parada, espera na fila | devolve `NOT_SENT`, nada é gravado |
 | `ChallengeVerifier` | sempre aprova | aprova |
 | `MapLocator` | coordenadas fixas para alguns CEPs, vazio para os demais | vazio |
 | `PostalCodeLookup` | endereço fixo para alguns CEPs, vazio para os demais; a real consulta o serviço de CEP e, em falha ou após 3 s, devolve vazio | vazio |
@@ -189,11 +189,11 @@ Cada conexão externa é uma interface em `br.com.ctcore.integration`; nenhuma r
 
 **Configuração.** Uma chave por conexão, `ctcore.integrations.<conexão>.mode` (ou a variável de ambiente `CTCORE_INTEGRATIONS_<CONEXÃO>_MODE`), com `simulated` (padrão) ou `off`; o CEP aceita também `real` e tem a variável `POSTAL_CODE_MODE`:
 
-`ctcore.integrations.payment.mode`, `.email.mode`, `.sms.mode`, `.push.mode`, `.challenge.mode`, `.map.mode`, `.metrics.mode`, `.postal-code.mode`.
+`ctcore.integrations.payment.mode`, `.email.mode`, `.push.mode`, `.challenge.mode`, `.map.mode`, `.metrics.mode`, `.postal-code.mode`.
 
 `real` só é aceito em `postal-code`; nas demais, ele e qualquer outro valor derrubam a subida com mensagem que cita a chave e os valores aceitos; não há troca silenciosa para a simulada. Quem usa uma conexão consulta `isEnabled()` e segue o "Sem esta conexão" da própria funcionalidade.
 
-**Caixa de saída** (`Outbox`). Guarda e-mail, SMS e push simulados (tipo, destinatário, assunto ou texto, data/hora do `Clock`; o SMS traz o código de confirmação). Em memória: some no reinício, não é compartilhada entre instâncias, guarda no máximo 1000 mensagens (as mais antigas saem) e só é preenchida no modo simulado. O log registra só tipo e id, nunca o texto.
+**Caixa de saída** (`Outbox`). Guarda e-mail e push simulados (tipo, destinatário, assunto ou texto, data/hora do `Clock`). Em memória: some no reinício, não é compartilhada entre instâncias, guarda no máximo 1000 mensagens (as mais antigas saem) e só é preenchida no modo simulado. O log registra só tipo e id, nunca o texto.
 
 **Simulador de pagamento.** `createCheckout(conta, referência, centavos, meios, validade)` cria o link da página de pagamento e é idempotente pela referência: a mesma devolve o mesmo link; com outro valor ou outra conta, lança `IllegalArgumentException`. O pagamento nasce quando alguém paga o link na página simulada, já `APPROVED`, `REFUSED` ou `PENDING`; link cancelado ou vencido, ou meio que ele não oferece, lança `IllegalStateException`.
 

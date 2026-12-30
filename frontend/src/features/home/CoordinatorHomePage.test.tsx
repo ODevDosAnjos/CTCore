@@ -24,6 +24,7 @@ const allView: CoordinatorHomeData = {
   activeStudents: 190,
   receivedCents: 2757000,
   receivedPreviousCents: 2500000,
+  refundedCents: 0,
   monthDueCents: 3000000,
   studentsIn: 9,
   studentsOut: 1,
@@ -134,12 +135,27 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
   it.each([
     [{ receivedPreviousCents: 0 }, "Recebido no Mês", "Nada recebido em outubro até o dia 11"],
     [{ receivedPreviousCents: 3000000 }, "Recebido no Mês", "8% a menos que outubro até o dia 11"],
+    [{ refundedCents: 15000 }, "Recebido no Mês", "10% a mais que outubro até o dia 11 · Devolvido: R$ 150,00"],
+    [{ receivedPreviousCents: 0, refundedCents: 5000 }, "Recebido no Mês", "Nada recebido em outubro até o dia 11 · Devolvido: R$ 50,00"],
+    // Mês anterior negativo (só devolução) não é base de comparação nem é "nada recebido".
+    [{ receivedPreviousCents: -5000, refundedCents: 5000 }, "Recebido no Mês", "Devolvido: R$ 50,00"],
     [{ monthDueCents: 0 }, "Em Atraso", "23 cobranças"],
     [{ overdueCount: 0, overdueCents: 0 }, "Em Atraso", "nenhuma cobrança"],
   ])("CA2: %o mostra em %s: %s", async (change, label, note) => {
     setup("COORDINATOR", () => HttpResponse.json({ ...allView, ...change }));
     await ready();
     expect(stat(label).querySelector("p[data-tone]")!.textContent).toBe(note);
+  });
+
+  it("1265: recebido negativo aparece com o sinal no cartão e na tabela, sem nota quando não há o que comparar nem devolvido", async () => {
+    const units = [{ ...allView.units[0], receivedCents: -5000, receivedPreviousCents: -100 }, allView.units[1]];
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, receivedCents: -5000, receivedPreviousCents: -100, units }));
+    await ready();
+    expect(stat("Recebido no Mês")).toHaveTextContent(/-R\$\s50,00/);
+    expect(stat("Recebido no Mês").querySelector("p[data-tone]")).toBeNull();
+    const table = within(screen.getByRole("region", { name: /^Por unidade$/i }));
+    expect(table.getByRole("cell", { name: /^-R\$\s50,00$/ })).toBeInTheDocument();
+    expect(table.getByRole("cell", { name: /^-R\$\s1,00$/ })).toBeInTheDocument();
   });
 
   it("CA7: só os grupos com contagem, cada um com o total e o número das unidades; sem nenhum, não há cartão", async () => {

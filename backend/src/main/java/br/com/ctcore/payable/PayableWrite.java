@@ -18,17 +18,20 @@ import br.com.ctcore.reason.Reasons.Clean;
 import br.com.ctcore.reason.Reasons.Context;
 import br.com.ctcore.storage.FileKind;
 import br.com.ctcore.storage.FileStorage;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
- * RF-CPG-01 (RN-CPG-01 a 06): escritas da conta a pagar (lançar, editar, confirmar o valor, pagar, cancelar e parar a recorrência). A unidade da escrita vem do corpo
- * (lançar) ou da conta, e é conferida no servidor; quem fez é sempre a pessoa da sessão. Cada gravação audita, sem a chave do comprovante. Só conta em aberto muda.
+ * RF-CPG-01 (RN-CPG-01 a 07): escritas da conta a pagar (lançar, editar, confirmar o valor, pagar, desfazer o pagamento, cancelar e parar a recorrência). A unidade da
+ * escrita vem do corpo (lançar) ou da conta, e é conferida no servidor; quem fez é sempre a pessoa da sessão. Cada gravação audita, sem a chave do comprovante. Só conta
+ * em aberto muda; a paga só volta atrás por {@link #undoPayment}.
  */
 @Service
 public class PayableWrite {
@@ -37,7 +40,7 @@ public class PayableWrite {
             + "reference_amount_cents as \"referenceAmountCents\", due_on as \"dueOn\", kind, observation, status, paid_on as \"paidOn\", payment_method as \"method\", "
             + "receipt_file_key is not null as \"hasReceipt\", cancel_reason as \"cancelReason\", recurrence_active as \"recurrenceActive\" from payable where id = :id";
 
-    private record Row(UUID unitId, String status, String kind, Long amountCents, boolean recurrenceActive) {}
+    private record Row(UUID unitId, String status, String kind, Long amountCents, boolean recurrenceActive, Instant paidAt) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -69,9 +72,9 @@ public class PayableWrite {
 
     /** Dentro da transação: trava a conta; 404 se não existe na organização ou fora do alcance de quem pede. */
     private Row lock(AccountPrincipal who, UUID id) {
-        Row row = jdbc.sql("select unit_id, status, kind, amount_cents, recurrence_active from payable where id = :id and organization_id = :org for update")
+        Row row = jdbc.sql("select unit_id, status, kind, amount_cents, recurrence_active, paid_at from payable where id = :id and organization_id = :org for update")
                 .param("id", id).param("org", who.organizationId())
-                .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, Long.class), rs.getBoolean(5)))
+                .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, Long.class), rs.getBoolean(5), Payables.instant(rs, 6)))
                 .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
         if (permissions.grant(who, Permission.COLLECTIONS, row.unitId()) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         return row;
@@ -172,15 +175,42 @@ public class PayableWrite {
         });
     }
 
-    /** RN-CPG-05 e RNF-47: motivo da lista mais "Outro" com texto. */
-    public Payable cancel(AccountPrincipal who, UUID id, String reason, String reasonText, String ip) {
-        payables.requireManager(who);
-        Clean why;
+    /** RNF-47: motivo da lista mais "Outro" com texto; inválido é 422 nestas rotas. */
+    private static Clean reason(Context context, String code, String text) {
         try {
-            why = Reasons.validate(Context.CANCEL_PAYABLE, reason, reasonText);
+            return Reasons.validate(context, code, text);
         } catch (ApiValidationException e) {
             throw new ApiStatusException(ErrorCode.UNPROCESSABLE, e.fields);
         }
+    }
+
+    /**
+     * RN-CPG-07: copia o pagamento para o histórico e reabre a conta, na mesma transação. {@code paidAt} é o do pagamento que a pessoa viu: outro (ou nenhum) dá 409,
+     * para não desfazer o que foi pago de novo. Não mexe em recorrência, valor, vencimento nem arquivo.
+     */
+    public Payable undoPayment(AccountPrincipal who, UUID id, Instant paidAt, String reason, String reasonText, String ip) {
+        payables.requireManager(who);
+        Clean why = reason(Context.UNDO_PAYABLE_PAYMENT, reason, reasonText);
+        return transactions.execute(() -> {
+            Row row = lock(who, id);
+            if (!"PAID".equals(row.status()) || !Objects.equals(row.paidAt(), paidAt)) throw new ApiStatusException(ErrorCode.PAYABLE_PAYMENT_CHANGED);
+            Map<String, Object> before = snapshot(jdbc, id);
+            jdbc.sql("insert into payable_undone_payment (organization_id, payable_id, amount_cents, paid_on, payment_method, receipt_file_key, paid_by_account_id, paid_at, "
+                    + "reason, reason_text, undone_by_account_id, undone_at) select organization_id, id, amount_cents, paid_on, payment_method, receipt_file_key, paid_by_account_id, "
+                    + "paid_at, :code, :text, :by, :at from payable where id = :id and organization_id = :org")
+                    .param("code", why.code()).param("text", why.text()).param("by", who.accountId()).param("at", payables.now()).param("id", id)
+                    .param("org", who.organizationId()).update();
+            jdbc.sql("update payable set status = 'PAYABLE', paid_on = null, payment_method = null, receipt_file_key = null, paid_by_account_id = null, paid_at = null, "
+                    + "updated_at = now() where id = :id").param("id", id).update();
+            audit.record(AuditEntry.coded(actor(who), "payable.payment_undone", "payable", id.toString(), row.unitId(), before, snapshot(jdbc, id), why, ip));
+            return payables.one(who, id);
+        });
+    }
+
+    /** RN-CPG-05 e RNF-47: motivo da lista mais "Outro" com texto. */
+    public Payable cancel(AccountPrincipal who, UUID id, String reason, String reasonText, String ip) {
+        payables.requireManager(who);
+        Clean why = reason(Context.CANCEL_PAYABLE, reason, reasonText);
         return transactions.execute(() -> {
             Row row = open(who, id);
             Map<String, Object> before = snapshot(jdbc, id);

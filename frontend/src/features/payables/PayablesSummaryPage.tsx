@@ -8,9 +8,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Stat } from "@/components/ui/stat";
 import type { Tone } from "@/components/ui/status-tone";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, signedMoney } from "@/lib/format";
 import { hrefOf } from "@/routes";
-import { isQuiet, monthLabel, monthOptions, signedMoney, validMonth } from "./summaryFormat";
+import { isQuiet, monthLabel, monthOptions, validMonth } from "./summaryFormat";
 import type { MonthTotals, PayableSummary } from "./types";
 import { useSummary } from "./useSummary";
 
@@ -36,7 +36,20 @@ function Body({ data }: { data: PayableSummary }) {
           const cents = value(current);
           // Resultado negativo pede atenção: o tom é da nota do componente; o sinal e o texto dizem o mesmo.
           const tone: Tone = key === "result" && cents < 0 ? DANGER : NEUTRAL;
-          return <Stat key={key} label={t(`payables.summary.${key}`)} value={signedMoney(cents)} tone={tone} note={previous ? t("payables.summary.previous", { value: signedMoney(value(previous)) }) : t("payables.summary.noPrevious")} />;
+          const compare = previous ? t("payables.summary.previous", { value: signedMoney(value(previous)) }) : t("payables.summary.noPrevious");
+          // O Recebido já vem sem o devolvido: a nota diz quanto saiu, quando saiu algo.
+          // Cada parte não quebra por dentro (o valor não se solta do "R$"): a nota quebra no "·".
+          const note =
+            key === "received" && current.refundedCents > 0 ? (
+              <>
+                <span className="whitespace-nowrap">{t("payables.summary.refundedHint", { value: formatCurrency(current.refundedCents) })}</span>
+                {" · "}
+                <span className="whitespace-nowrap">{compare}</span>
+              </>
+            ) : (
+              compare
+            );
+          return <Stat key={key} label={t(`payables.summary.${key}`)} value={signedMoney(cents)} tone={tone} note={note} />;
         })}
       </div>
       <section aria-labelledby="summary-by-category" className="flex flex-col gap-3 rounded-card border bg-card p-4">

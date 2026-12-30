@@ -17,7 +17,7 @@ const sources = files(java)
 // Chaves de parâmetros de consulta, de e-mail e de mapas internos desses mesmos arquivos: não são campos gravados.
 const NOT_FIELDS = [
   "APPROVED", "BLOCKING_SOON", "CHARGED_BACK", "DISPUTED", "EXPIRED", "OVER_30", "REFUNDED", "REFUSED", "UP_TO_30",
-  "acc", "emailArgs", "mod", "now", "offset", "org", "q", "reach", "unit",
+  "acc", "emailArgs", "mod", "now", "offset", "org", "q", "reach", "sid", "since", "unit",
   // Dados da notificação de turma sem professor (TeacherDeactivation).
   "classId", "className", "teacherName",
 ];
@@ -90,6 +90,10 @@ const NOT_AUDITED = [
   "PAY_LINK", "PAY_LINK_START",
   // Cobrança automática não é da 1.0 (RNF-57): nada a grava.
   "AUTO_DEBIT",
+  // Tipos e categorias do aviso automático do portal (#1288, `portal_notice`): a gravação do aviso não vai para a auditoria, só o fato que o gerou.
+  "REMINDER_BEFORE", "REMINDER_DUE", "REMINDER_OVERDUE", "PAYMENT_CONFIRMED", "PROOF_REFUSED", "PLAN_PRICE_CHANGED", "LESSON_CANCELED", "CLASS_CHANGED",
+  "CLASS_CLOSED", "REQUEST_APPROVED", "REQUEST_REFUSED", "REQUEST_EXPIRED", "REQUEST_CLOSED", "MODALITY_BLOCKED", "MODALITY_ENDED", "FINANCIAL", "REQUEST",
+  "SITUATION",
 ];
 
 describe("auditoria: todo campo gravado tem rótulo ou é oculto (CA6)", () => {

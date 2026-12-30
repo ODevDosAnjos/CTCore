@@ -14,6 +14,8 @@ import br.com.ctcore.isolation.OrganizationPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.student.PortalFinance;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -49,6 +51,8 @@ public class PaymentConfirmations {
 
     private record Attempt(UUID id, UUID unitId, String status, long amountCents, OffsetDateTime expiresAt, OffsetDateTime createdAt) {}
 
+    private record Starter(UUID account, String email) {}
+
     private static final Logger LOG = LoggerFactory.getLogger(PaymentConfirmations.class);
 
     private final JdbcClient jdbc;
@@ -61,11 +65,13 @@ public class PaymentConfirmations {
     private final ReceiptMailer mailer;
     private final Refunds refunds;
     private final ProviderPayments provider;
+    private final PortalNotices portalNotices;
     private final PayLinks payLinks;
 
     public PaymentConfirmations(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PaymentGateway gateway, Payments payments, AuditService audit,
-            Notifications notifications, Clock clock, ReceiptMailer mailer, Refunds refunds, ProviderPayments provider,
+            Notifications notifications, Clock clock, ReceiptMailer mailer, Refunds refunds, ProviderPayments provider, PortalNotices portalNotices,
             PayLinks payLinks) {
+        this.portalNotices = portalNotices;
         this.payLinks = payLinks;
         this.provider = provider;
         this.refunds = refunds;
@@ -268,8 +274,7 @@ public class PaymentConfirmations {
         OffsetDateTime paidAt = paidAt(a, p);
         String method = recordedMethod(p.method().name());
         // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta, ou de login apagado (RN-LGP-05), usa o pagador da cobrança, como no balcão.
-        String payer = jdbc.sql("select acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id and acc.status <> 'DEACTIVATED' where pa.id = :a")
-                .param("a", a.id()).query(String.class).optional().orElse(null);
+        Starter starter = starter(a.id());
         for (var link : jdbc.sql("select charge_id, amount_cents from payment_attempt_charge where attempt_id = :a order by charge_id")
                 .param("a", a.id()).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2))).list()) {
             UUID chargeId = link.getKey();
@@ -283,13 +288,13 @@ public class PaymentConfirmations {
                 openCase(org, a, p, chargeId, link.getValue(), "UNMATCHED", after);
             } else if ("OPEN".equals(status)) {
                 var done = payments.recordConfirmed(org, chargeId, a.unitId(), (UUID) charge[0], link.getValue(), method, "PORTAL", paidAt, null, null,
-                        p.id() + ":" + chargeId, SYSTEM, true, null);
+                        p.id() + ":" + chargeId, starter.account(), SYSTEM, true, null);
                 closeCases(a, chargeId, "SETTLED");
                 after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", chargeId,
                         Map.of("studentName", done.studentName(), "amountCents", done.registered().amountCents())));
                 after.add(() -> payments.notifyReactivated(org, done));
                 // RF-PAG-06 (issue 102, D2): um e-mail por recibo, depois do commit; falha vira FAILED no ReceiptMailer e nunca desfaz o pagamento.
-                String to = payer != null ? payer : done.email();
+                String to = starter.email() != null ? starter.email() : done.email();
                 after.add(() -> mailer.send(org, to, done.registered().receipt().code()));
             } else if ("PAID".equals(status)) {
                 openCase(org, a, p, chargeId, link.getValue(), "DUPLICATE", after);
@@ -408,6 +413,7 @@ public class PaymentConfirmations {
                 + "from payment_attempt_charge pc join charge c on c.id = pc.charge_id" + PortalFinance.JOIN + "where pc.attempt_id = :a")
                 .param("a", a.id()).query(String.class).single();
         String method = recordedMethod(refusedMethod);
+        publishRefused(org, a, method, references);
         String link = payLinkWithoutAccount(org, a.id());
         after.add(() -> mailer.refused(org, to, link, a.amountCents(), method, references));
     }
@@ -419,6 +425,24 @@ public class PaymentConfirmations {
         if (account) return null;
         UUID charge = jdbc.sql("select charge_id from payment_attempt_charge where attempt_id = :a order by charge_id limit 1").param("a", attempt).query(UUID.class).single();
         return payLinks.issue(org, charge, OffsetDateTime.now(clock));
+    }
+
+    /** RF-POR-06 (#1288): um aviso por tentativa, com uma linha por aluno dela; a quem iniciou, senão a quem paga a primeira cobrança. */
+    private void publishRefused(UUID org, Attempt a, String method, String references) {
+        List<UUID> students = jdbc.sql("select distinct c.student_id from payment_attempt_charge pc join charge c on c.id = pc.charge_id where pc.attempt_id = :a")
+                .param("a", a.id()).query(UUID.class).list();
+        UUID first = jdbc.sql("select charge_id from payment_attempt_charge where attempt_id = :a order by charge_id limit 1").param("a", a.id()).query(UUID.class).single();
+        var text = portalNotices.text(PortalNoticeType.PAYMENT_REFUSED, ReceiptPdf.money(a.amountCents()), ReceiptPdf.method(method), references);
+        var about = new PortalNotices.About(a.unitId(), null, "payment_attempt", a.id(), null);
+        if (!portalNotices.toAccount(org, starter(a.id()).account(), students, PortalNoticeType.PAYMENT_REFUSED, text, about)) {
+            portalNotices.toAccount(org, portalNotices.payerOf(org, first), students, PortalNoticeType.PAYMENT_REFUSED, text, about);
+        }
+    }
+
+    /** A conta que iniciou a tentativa; os dois nulos sem ela ou com o login apagado (RN-LGP-05). */
+    private Starter starter(UUID attempt) {
+        return jdbc.sql("select acc.id, acc.email from payment_attempt pa join account acc on acc.id = pa.created_by_account_id and acc.status <> 'DEACTIVATED' where pa.id = :a")
+                .param("a", attempt).query((rs, n) -> new Starter(rs.getObject(1, UUID.class), rs.getString(2))).optional().orElse(new Starter(null, null));
     }
 
     private String studentOf(UUID attempt) {

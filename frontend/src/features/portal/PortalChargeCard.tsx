@@ -42,9 +42,11 @@ export function PortalChargeCard({ items, onChanged, heading: level = "h2", labe
       {main.paymentUnderReview && <PaymentReviewNotice />}
       {main.boleto && <BoletoNotice boleto={main.boleto} />}
       {main.canPay && (
-        <Button className="mt-3 min-h-11 w-full" aria-label={t("portalHome.charges.payItem", { what })} onClick={() => setPaying(main.id)}>
-          {t("portalHome.charges.pay")}
-        </Button>
+        <div className="mt-3 flex">
+          <Button className="min-h-11 w-full" aria-label={t("portalHome.charges.payItem", { what })} onClick={() => setPaying(main.id)}>
+            {t("portalHome.charges.pay")}
+          </Button>
+        </div>
       )}
       {paying && <PaymentDialog chargeIds={[paying]} onClose={() => setPaying(undefined)} onChanged={onChanged} />}
     </Card>

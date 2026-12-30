@@ -18,7 +18,7 @@ class PlatformSubscriptionActionsIT extends SubscriptionBase {
     static final AuditActor OWNER = new AuditActor(AuditActor.Type.PLATFORM_OWNER, null, "OWNER");
 
     PlatformSubscriptionActions actions() {
-        return new PlatformSubscriptionActions(jdbc, tx, subs, discounts, new SubscriptionNotices(notifications), audit, clock);
+        return new PlatformSubscriptionActions(jdbc, tx, subs, discounts, notices, audit, clock);
     }
 
     private Tenant active() {

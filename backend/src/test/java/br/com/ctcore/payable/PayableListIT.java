@@ -96,6 +96,18 @@ class PayableListIT extends PayableBase {
     }
 
     @Test
+    @DisplayName("RN-CPG-07: a conta desfeita sai de Pagas no mês, da contagem e do filtro por data de pagamento, e volta a ser Vencida")
+    void undonePaymentLeavesThePaidFilters() throws Exception {
+        var f = data();
+        ok(send(HttpMethod.POST, "/" + f.paidNow() + "/undo-payment", java.util.Map.of("reason", "PAID_WRONG_VALUE"), staff(f.t(), Role.COORDINATOR)), 200);
+        assertThat(ids(list(f, "?status=PAID", 200))).containsExactly(f.paidBefore());
+        assertThat(ids(list(f, "?paidFrom=2026-12-01&paidTo=2026-12-31", 200))).isEmpty();
+        assertThat(ids(list(f, "?status=OVERDUE", 200))).containsExactly(f.paidNow(), f.overdue());
+        assertThat(list(f, "", 200).get("counts").get("paidThisMonth").asInt()).isZero();
+        assertThat(list(f, "", 200).get("items").get(0).has("undonePayments")).isFalse();
+    }
+
+    @Test
     @DisplayName("Parâmetro inválido dá 400 com o campo")
     void invalid() throws Exception {
         var f = data();

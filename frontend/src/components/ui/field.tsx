@@ -66,9 +66,16 @@ export function Field({
 const CONTROL =
   "[color-scheme:light] dark:[color-scheme:dark] w-full rounded-md border border-input bg-card px-3 text-sm text-foreground placeholder:text-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-danger-foreground disabled:opacity-50";
 
-/** `suffix` põe a unidade ("%", "dias") ou um indicador dentro do campo, à direita. */
-export function Input({ className, suffix, ...rest }: React.ComponentProps<"input"> & { suffix?: React.ReactNode }) {
-  const control = <input {...rest} className={cn(CONTROL, "h-10", suffix ? "pr-14" : undefined, className)} />;
+/** `suffix` põe a unidade ("%", "dias") ou um indicador dentro do campo, à direita; `action` põe ali um controle clicável (Mostrar/Ocultar); `muted` apaga o fundo do campo só de leitura. */
+export function Input({ className, suffix, action, muted, ...rest }: React.ComponentProps<"input"> & { suffix?: React.ReactNode; action?: React.ReactNode; muted?: boolean }) {
+  const control = <input {...rest} className={cn(CONTROL, "h-10", suffix ? "pr-14" : undefined, action ? "pr-20" : undefined, muted && "bg-muted", className)} />;
+  if (action)
+    return (
+      <span className="relative flex">
+        {control}
+        <span className="absolute inset-y-0 right-0 flex">{action}</span>
+      </span>
+    );
   if (!suffix) return control;
   return (
     <span className="relative block">
@@ -82,8 +89,8 @@ export function Select({ className, ...rest }: React.ComponentProps<"select">) {
   return <select {...rest} className={cn(CONTROL, "h-10", className)} />;
 }
 
-/** Com `maxLength`, mostra o contador usados/máximo. */
-export function Textarea({ className, maxLength, onChange, ...rest }: React.ComponentProps<"textarea">) {
+/** Com `maxLength`, mostra o contador usados/máximo. `embedded`: sem borda nem canto, para ficar dentro de um quadro que já os tem (editor de texto). */
+export function Textarea({ className, maxLength, onChange, embedded, ...rest }: React.ComponentProps<"textarea"> & { embedded?: boolean }) {
   const { t } = useTranslation();
   const [typed, setTyped] = React.useState(String(rest.value ?? rest.defaultValue ?? "").length);
   const used = rest.value === undefined ? typed : String(rest.value).length;
@@ -92,7 +99,7 @@ export function Textarea({ className, maxLength, onChange, ...rest }: React.Comp
       <textarea
         {...rest}
         maxLength={maxLength}
-        className={cn(CONTROL, "min-h-24 py-2", className)}
+        className={cn(CONTROL, "min-h-24 py-2", embedded && "rounded-none border-0 py-3", className)}
         onChange={(e) => {
           setTyped(e.target.value.length);
           onChange?.(e);

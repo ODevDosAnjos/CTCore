@@ -19,7 +19,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(await violations(page)).toEqual([]);
 
     await page.getByLabel(/^Seu nome/).fill("Visitante Sintético");
-    await page.getByLabel(/^WhatsApp/).fill("21900000155");
+    await page.getByLabel(/^Celular/).fill("21900000155");
     await page.getByRole("checkbox", { name: "Li e aceito a política de privacidade" }).check();
     await page.getByRole("button", { name: "Pedir Aula Experimental" }).click();
     await expect(page.getByRole("heading", { name: "Pedido Enviado" })).toBeVisible();

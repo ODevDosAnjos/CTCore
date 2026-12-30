@@ -17,6 +17,8 @@ import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.reason.Reasons.Clean;
 import br.com.ctcore.reason.Reasons.Context;
@@ -116,9 +118,11 @@ public class PortalRequests {
     private final EmailService email;
     private final MessageSource messages;
     private final Clock clock;
+    private final PortalNotices portalNotices;
 
     public PortalRequests(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PortalTerms terms, Students students, AuditService audit,
-            Notifications notifications, EmailService email, MessageSource messages, Clock clock) {
+            Notifications notifications, EmailService email, MessageSource messages, Clock clock, PortalNotices portalNotices) {
+        this.portalNotices = portalNotices;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.terms = terms;
@@ -423,7 +427,9 @@ public class PortalRequests {
                     .param("acc", who.accountId()).param("org", who.organizationId()).param("id", id).update();
             Request after = one(who.organizationId(), id);
             record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "portal_request.refused", after, why, ip);
-            return new Saved(after, requesterEmail(who.organizationId(), id));
+            Saved saved = new Saved(after, requesterEmail(who.organizationId(), id));
+            noticeOf(who.organizationId(), saved);
+            return saved;
     }
 
     /**
@@ -447,7 +453,9 @@ public class PortalRequests {
                 .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("acc", who.accountId()).param("org", org).param("id", id).update();
         Request after = one(org, id);
         record(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "portal_request.approved", after, ip);
-        return new Saved(after, requesterEmail(org, id));
+        Saved saved = new Saved(after, requesterEmail(org, id));
+        noticeOf(org, saved);
+        return saved;
     }
 
     // ---- compartilhado com a tarefa agendada ----
@@ -459,12 +467,33 @@ public class PortalRequests {
         try {
             String prefix = "mail.portal-request." + r.status();
             String body = messages.getMessage(prefix + ".body", new Object[] {messages.getMessage("portal-request.kind." + r.kind(), null, PT_BR)}, PT_BR);
-            String said = r.responseCode() == null ? r.response() : new Clean(r.responseCode(), r.response()).display();
-            if (said != null) body += "\n\n" + messages.getMessage("mail.portal-request.response", new Object[] {said}, PT_BR);
+            body += said(r);
             email.sendText(org, saved.requesterEmail(), EmailTemplate.PORTAL_REQUEST, messages.getMessage(prefix + ".subject", null, PT_BR), body);
         } catch (RuntimeException e) {
             LOG.warn("portal request e-mail not sent status={} cause={}", r.status(), e.getClass().getSimpleName());
         }
+    }
+
+    /** A mensagem da academia ao pedido, como parágrafo do e-mail e do aviso; vazio sem resposta. */
+    private String said(Request r) {
+        String said = r.responseCode() == null ? r.response() : new Clean(r.responseCode(), r.response()).display();
+        return said == null ? "" : "\n\n" + messages.getMessage("mail.portal-request.response", new Object[] {said}, PT_BR);
+    }
+
+    /**
+     * RF-POR-06 (#1288): o desfecho do pedido no portal, a quem o fez, na transação da decisão. O fechamento em silêncio ({@link #closeOpen} e a
+     * anonimização) não passa por aqui.
+     */
+    void noticeOf(UUID org, Saved saved) {
+        Request r = saved.request();
+        var type = PortalNoticeType.valueOf("REQUEST_" + r.status());
+        var text = portalNotices.text(type, "CLOSED".equals(r.status()) ? r.modality() : messages.getMessage("portal-request.kind." + r.kind(), null, PT_BR));
+        record Origin(UUID account, UUID modality) {}
+        Origin origin = jdbc.sql("select p.requested_by_account_id, coalesce(em.modality_id, p.target_modality_id) from portal_request p left join enrollment_modality em "
+                + "on em.organization_id = p.organization_id and em.id = p.enrollment_modality_id where p.organization_id = :org and p.id = :id").param("org", org)
+                .param("id", r.id()).query((rs, n) -> new Origin(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).single();
+        portalNotices.toAccount(org, origin.account(), List.of(r.studentId()), type, new PortalNotices.Text(text.title(), text.body() + said(r)),
+                PortalNotices.About.at(r.unitId(), origin.modality()));
     }
 
     /** Dentro da transação da organização: auditoria sem o texto livre (ação, aluno, tipo e situação). */

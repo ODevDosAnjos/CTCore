@@ -107,6 +107,21 @@ describe("EditLessonDialog", () => {
     await vi.waitFor(() => expect(sent).toEqual([{ scope: "FOLLOWING", date: "2026-03-11", startsAt: "19:00", endsAt: "20:00", teacherId: "t2" }]));
   });
 
+  it("RN-AGE-04 (issue 1282): a linha do mesmo horário só aparece em Esta e as seguintes com o horário mudado", async () => {
+    const user = userEvent.setup();
+    const { dialog } = open(lessonFixture({ followingCount: 5, followingUntil: "2026-04-07" }));
+    await ready();
+    const line = () => within(dialog).queryByText("O horário novo vale nos dias da turma que têm este mesmo horário.");
+    await user.click(within(dialog).getByRole("radio", { name: /Esta e as seguintes/i }));
+    expect(line()).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Data"), { target: { value: "2026-03-11" } });
+    expect(line()).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Término"), { target: { value: "20:30" } });
+    expect(line()).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("radio", { name: /Só esta aula/i }));
+    expect(line()).toBeNull();
+  });
+
   it("CA5: com followingEdited 0 o alerta não aparece e Só esta aula volta a Salvar aula", async () => {
     const user = userEvent.setup();
     const { dialog } = open(lessonFixture({ followingCount: 5, followingUntil: "2026-04-07" }));

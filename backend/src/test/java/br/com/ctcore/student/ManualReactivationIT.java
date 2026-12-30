@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -27,6 +28,7 @@ class ManualReactivationIT extends BlockBase {
     void deadlineStartsOver() throws Exception {
         Tenant t = connected();
         UUID s = adult(t, "debito@aluno.example");
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), s);
         UUID row = setup(t, s, 0).row();
         UUID charge = charge(t, s, row, DUE_TO_BLOCK);
         adminJdbc().update("update charge set block_pause_days = 3 where id = ?", charge);
@@ -38,6 +40,8 @@ class ManualReactivationIT extends BlockBase {
         assertThat(situation(row)).isEqualTo("ACTIVE");
         assertThat(auditsOf("student.modality_reactivated", s.toString())).isEqualTo(1);
         assertThat(mails("MODALITY_REACTIVATED", "debito@aluno.example")).isEqualTo(1);
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_REACTIVATED")).singleElement()
+                .satisfies(n -> assertThat(n.get("account_id")).isEqualTo(account));
         assertThat(fetch(coordinator, "/students/" + s + "/enrollment").at("/modalities/0/blocksOn").asText()).isEqualTo("2027-01-15");
         assertThat(block("2027-01-14T15:00:00Z")).isZero();
         assertThat(block("2027-01-15T15:00:00Z")).isEqualTo(1);
