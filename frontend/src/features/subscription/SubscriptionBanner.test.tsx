@@ -9,7 +9,7 @@ import { setup, view } from "./testSetup";
 import type { SubscriptionStatus, SubscriptionView } from "./useSubscription";
 
 const admin = (status: SubscriptionStatus): SubscriptionView => ({
-  status, notice: status, cycleStart: null, cycleEnd: null, seatsNow: null, seatsPeak: null, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: null, exportDays: null, billing: null,
+  status, notice: status, cycleStart: null, cycleEnd: null, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, exportDays: null, billing: null,
 });
 const as = (status: SubscriptionStatus): SubscriptionView => ({ ...view, status, notice: status });
 const banner = () => screen.findByRole("region", { name: "Aviso da assinatura" });
@@ -30,6 +30,11 @@ describe("SubscriptionBanner (RF-ASS-04)", () => {
     await userEvent.setup().click(screen.getByRole("link", { name: "Pagar fatura" }));
     await waitFor(() => expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/assinatura?aba=faturas"));
     expect(await screen.findByRole("heading", { name: "Assinatura", level: 1 })).toBeInTheDocument();
+  });
+
+  it("RN-ASS-28: a faixa de Somente leitura diz o que continua liberado", async () => {
+    setup("COORDINATOR", home, { view: as("READ_ONLY") });
+    expect(await banner()).toHaveTextContent("Você consulta, exporta e registra pagamentos; o resto volta quando a fatura for paga.");
   });
 
   it("CA4: o Administrador vê só o aviso, sem botão nem valor", async () => {

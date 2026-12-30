@@ -18,7 +18,7 @@
     fetch(area.getAttribute("data-precos"), { credentials: "omit" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
-        if (!d || !centavos(d.baseCents, 1) || !centavos(d.seatCents, 0)) return falhar();
+        if (!d || !centavos(d.baseCents, 1)) return falhar();
         pronto = true;
         area.querySelectorAll("[data-valor]").forEach(function (el) { el.textContent = real.format(d[el.getAttribute("data-valor")] / 100); });
         estado("pronto");

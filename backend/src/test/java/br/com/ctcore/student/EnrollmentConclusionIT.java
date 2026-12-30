@@ -475,21 +475,27 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-MAT-02 CA6 e RN-MAT-23 (#659): a conclusão aceita turma acima da capacidade, mas recusa a turma fora da faixa etária")
+    @DisplayName("RF-MAT-02 CA6 e RN-MAT-23: a turma não tem limite de alunos (issue 1282); fora da faixa etária, só entra com a confirmação (issue 1281)")
     void warningsDoNotBlock() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
         UUID range = UUID.randomUUID();
         adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Faixa Adulta T2', 'faixa adulta t2', 18, null)", range, t.orgId());
-        adminJdbc().update("update training_class set age_range_id = ?, capacity = 1 where id = ?", range, o.klass());
+        adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, o.klass());
         try {
             var first = adult(t);
             ok(post(first, "conclude", body(modality(o, 10)), coordinator(t)), 201);
             ok(post(adult(t), "conclude", body(modality(o, 10)), coordinator(t)), 201); // adulto na turma adulta, já cheia
             assertThat(count("select count(*) from enrollment_modality where primary_class_id = ?", o.klass())).isEqualTo(2);
             UUID child = student(t, null, LocalDate.of(2021, 1, 1)); // menor de 18 até 2039
-            ok(post(child, "conclude", body(modality(o, 10)), coordinator(t)), 422);
+            br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), child, true); // quem paga a primeira cobrança do menor
+            ok(post(child, "conclude", body(modality(o, 10)), coordinator(t)), 409);
             assertThat(count("select count(*) from enrollment_modality where primary_class_id = ?", o.klass())).isEqualTo(2);
+            // A confirmação é o aviso que a prévia mostrou, sem o teste calcular a idade de hoje.
+            var confirmed = modality(o, 10);
+            confirmed.putArray("ageConfirmations").add(ok(post(child, "preview", body(modality(o, 10)), coordinator(t)), 200).at("/ageWarnings/0"));
+            ok(post(child, "conclude", body(confirmed), coordinator(t)), 201);
+            assertThat(count("select count(*) from enrollment_modality where primary_class_id = ?", o.klass())).isEqualTo(3);
         } finally {
             adminJdbc().update("update training_class set age_range_id = null where id = ?", o.klass());
             adminJdbc().update("delete from age_range where id = ?", range);

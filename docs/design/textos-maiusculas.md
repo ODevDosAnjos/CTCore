@@ -379,7 +379,6 @@ Total: 1198 textos.
 | `classes.columns.ageRange` | Faixa etária | Faixa Etária |
 | `classes.columns.schedule` | Dias e horários | Dias e Horários |
 | `classes.columns.students` | Alunos ativos | Alunos Ativos |
-| `classes.over` | Acima da capacidade ({{count}}/{{capacity}}) | Acima da Capacidade ({{count}}/{{capacity}}) |
 | `classes.panel.editNarrow` | Editar turma | Editar Turma |
 | `classes.panel.viewAllStudents` | Ver todos os alunos | Ver Todos os Alunos |
 | `classes.panel.notify` | Avisar turma | Avisar Turma |
@@ -387,7 +386,6 @@ Total: 1198 textos.
 | `classes.panel.deactivateNarrow` | Desativar turma | Desativar Turma |
 | `classes.panel.nextClass` | Próxima aula | Próxima Aula |
 | `classes.panel.noNext` | Sem próxima aula | Sem Próxima Aula |
-| `classes.panel.noCapacity` | Sem limite | Sem Limite |
 | `classes.panel.noGroup` | Sem grupo | Sem Grupo |
 | `classes.panel.activeStudents` | Alunos ativos | Alunos Ativos |
 | `classes.panel.primary` | Turma principal | Turma Principal |

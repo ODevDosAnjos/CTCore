@@ -66,10 +66,10 @@ class TrainingClassIT extends OrganizationBase {
         return adminJdbc().queryForObject("select id from age_range where organization_id = ? and name = ?", UUID.class, t.orgId(), name);
     }
 
-    private UUID klass(Tenant t, UUID unit, String name, UUID modality, UUID ageRange, Integer capacity, UUID head, String status) {
+    private UUID klass(Tenant t, UUID unit, String name, UUID modality, UUID ageRange, UUID head, String status) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, capacity, head_teacher_id, status) "
-                + "values (?, ?, ?, ?, ?, ?, ?, coalesce(?, 30), ?, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality, ageRange, capacity, head, status);
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, head_teacher_id, status) "
+                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality, ageRange, head, status);
         return id;
     }
 
@@ -90,8 +90,8 @@ class TrainingClassIT extends OrganizationBase {
         UUID ana = teacher(t, "Ana", t.unitId());
         UUID beto = teacher(t, "Beto", t.unitId());
         UUID adult = ageRange(t, "Adulto");
-        UUID zulu = klass(t, t.unitId(), "Zulu", modality("Judô"), null, null, ana, "ACTIVE");
-        UUID alfa = klass(t, second, "Alfa", modality("Jiu-Jitsu"), adult, 30, ana, "ACTIVE");
+        UUID zulu = klass(t, t.unitId(), "Zulu", modality("Judô"), null, ana, "ACTIVE");
+        UUID alfa = klass(t, second, "Alfa", modality("Jiu-Jitsu"), adult, ana, "ACTIVE");
         slot(t, alfa, 3, "19:00", "20:00");
         slot(t, alfa, 1, "18:00", "19:30");
         assistant(t, alfa, beto);
@@ -114,11 +114,11 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(first.get("head").get("name").asText()).isEqualTo("Ana");
         assertThat(first.get("assistants").findValuesAsText("name")).containsExactly("Beto");
         assertThat(first.get("activeStudents").asInt()).isZero();
-        assertThat(first.get("capacity").asInt()).isEqualTo(30);
+        assertThat(first.has("capacity")).as("issue 1282: a turma não tem limite de alunos").isFalse();
+        assertThat(first.has("overCapacity")).isFalse();
         assertThat(first.get("status").asText()).isEqualTo("ACTIVE");
         var last = data.get("items").get(1);
         assertThat(last.get("ageRange").isNull()).isTrue();
-        assertThat(last.get("capacity").asInt()).as("#656: capacidade obrigatória, 30 por padrão").isEqualTo(30);
         assertThat(last.get("variation").isNull()).isTrue();
         assertThat(last.get("schedule")).isEmpty();
         assertThat(body(get("?sort=name,desc", c)).get("items").get(0).get("id").asText()).isEqualTo(zulu.toString());
@@ -136,9 +136,9 @@ class TrainingClassIT extends OrganizationBase {
         UUID ana = teacher(t, "Ana", t.unitId());
         UUID kids = ageRange(t, "Infantil");
         UUID jj = modality("Jiu-Jitsu"), judo = modality("Judô");
-        UUID a = klass(t, t.unitId(), "Alfa", jj, null, null, ana, "ACTIVE");
-        UUID b = klass(t, second, "Beta", judo, kids, null, ana, "ACTIVE");
-        UUID z = klass(t, t.unitId(), "Zeta", judo, null, null, ana, "ACTIVE");
+        UUID a = klass(t, t.unitId(), "Alfa", jj, null, ana, "ACTIVE");
+        UUID b = klass(t, second, "Beta", judo, kids, ana, "ACTIVE");
+        UUID z = klass(t, t.unitId(), "Zeta", judo, null, ana, "ACTIVE");
         slot(t, a, 1, "18:00", "19:00");
         slot(t, a, 3, "18:00", "19:00");
         slot(t, b, 3, "10:00", "11:00");
@@ -169,8 +169,8 @@ class TrainingClassIT extends OrganizationBase {
         UUID beto = teacher(t, "Beto", t.unitId());
         UUID kids = ageRange(t, "Infantil");
         UUID jj = modality("Jiu-Jitsu");
-        UUID adv = klass(t, t.unitId(), "Avançado 100%", jj, null, null, ana, "ACTIVE");
-        UUID kid = klass(t, second, "Pequenos", modality("Judô"), kids, 20, beto, "INACTIVE");
+        UUID adv = klass(t, t.unitId(), "Avançado 100%", jj, null, ana, "ACTIVE");
+        UUID kid = klass(t, second, "Pequenos", modality("Judô"), kids, beto, "INACTIVE");
         slot(t, adv, 2, "19:00", "20:00");
         slot(t, kid, 5, "10:00", "11:00");
         assistant(t, adv, beto);
@@ -198,25 +198,10 @@ class TrainingClassIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-TUR-02: CA3: overCapacity só com mais alunos que a capacidade; a tabela recusa capacidade 0 e 31 (#656)")
-    void capacity() {
-        assertThat(TrainingClasses.overCapacity(31, 30)).isTrue();
-        assertThat(TrainingClasses.overCapacity(30, 30)).isFalse();
-        assertThat(TrainingClasses.overCapacity(31, null)).isFalse();
-        var t = tenant();
-        UUID head = teacher(t, "Ana", t.unitId());
-        UUID jj = modality("Jiu-Jitsu");
-        assertThatThrownBy(() -> klass(t, t.unitId(), "Zero", jj, null, 0, head, "ACTIVE")).hasMessageContaining("check");
-        assertThatThrownBy(() -> klass(t, t.unitId(), "Muitos", jj, null, 31, head, "ACTIVE")).hasMessageContaining("check");
-        klass(t, t.unitId(), "Cheia", jj, null, 30, head, "ACTIVE");
-        klass(t, t.unitId(), "Uma", jj, null, 1, head, "ACTIVE");
-    }
-
-    @Test
     @DisplayName("RN-TUR-06: CA4: nenhuma tabela, coluna, campo da resposta ou texto da tela menciona presença ou frequência")
     void noAttendance() throws Exception {
         var t = tenant();
-        klass(t, t.unitId(), "Turma", modality("Judô"), null, null, teacher(t, "Ana", t.unitId()), "ACTIVE");
+        klass(t, t.unitId(), "Turma", modality("Judô"), null, teacher(t, "Ana", t.unitId()), "ACTIVE");
         var names = adminJdbc().queryForList("select table_name || '.' || coalesce(column_name, '') from information_schema.columns "
                 + "where table_schema = 'public' and table_name like 'training_class%'", String.class);
         assertThat(names).isNotEmpty().noneMatch(n -> n.matches("(?i).*(presen|attend|frequen|check_?in).*"));
@@ -233,19 +218,19 @@ class TrainingClassIT extends OrganizationBase {
         UUID second = unit(t, "Zona Sul");
         UUID head = teacher(t, "Ana", t.unitId());
         UUID jj = modality("Jiu-Jitsu");
-        UUID first = klass(t, t.unitId(), "Avançado", jj, null, null, head, "ACTIVE");
-        assertThatThrownBy(() -> klass(t, t.unitId(), "AVANCADO", jj, null, null, head, "ACTIVE")).hasMessageContaining("training_class_unit_name");
-        klass(t, second, "Avançado", jj, null, null, head, "ACTIVE");
-        klass(t, t.unitId(), "Avançado 2", jj, null, null, head, "ACTIVE");
+        UUID first = klass(t, t.unitId(), "Avançado", jj, null, head, "ACTIVE");
+        assertThatThrownBy(() -> klass(t, t.unitId(), "AVANCADO", jj, null, head, "ACTIVE")).hasMessageContaining("training_class_unit_name");
+        klass(t, second, "Avançado", jj, null, head, "ACTIVE");
+        klass(t, t.unitId(), "Avançado 2", jj, null, head, "ACTIVE");
         adminJdbc().update("update training_class set status = 'INACTIVE' where id = ?", first);
-        klass(t, t.unitId(), "Avançado", jj, null, null, head, "ACTIVE");
-        klass(t, t.unitId(), "Avançado", jj, null, null, head, "INACTIVE");
+        klass(t, t.unitId(), "Avançado", jj, null, head, "ACTIVE");
+        klass(t, t.unitId(), "Avançado", jj, null, head, "INACTIVE");
         slot(t, first, 1, "19:00", "20:00");
         assertThatThrownBy(() -> slot(t, first, 1, "20:00", "21:00")).hasMessageContaining("training_class_schedule_pkey");
         assertThatThrownBy(() -> slot(t, first, 2, "19:00", "19:00")).hasMessageContaining("check");
         assertThatThrownBy(() -> slot(t, first, 3, "20:00", "19:00")).hasMessageContaining("check");
         assertThatThrownBy(() -> slot(t, first, 8, "19:00", "20:00")).hasMessageContaining("check");
-        assertThatThrownBy(() -> klass(t, t.unitId(), "Sem titular", jj, null, null, null, "ACTIVE")).hasMessageContaining("head_teacher_id");
+        assertThatThrownBy(() -> klass(t, t.unitId(), "Sem titular", jj, null, null, "ACTIVE")).hasMessageContaining("head_teacher_id");
     }
 
     @Test
@@ -254,8 +239,8 @@ class TrainingClassIT extends OrganizationBase {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
         UUID head = teacher(t, "Ana", t.unitId());
-        klass(t, t.unitId(), "Minha", modality("Judô"), null, null, head, "ACTIVE");
-        klass(t, second, "Alheia", modality("Judô"), null, null, head, "ACTIVE");
+        klass(t, t.unitId(), "Minha", modality("Judô"), null, head, "ACTIVE");
+        klass(t, second, "Alheia", modality("Judô"), null, head, "ACTIVE");
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(names(body(get("", admin)).get("items"))).containsExactly("Minha");
         assertThat(body(get("?unitId=" + second, admin)).get("items")).isEmpty();
@@ -265,7 +250,7 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(body(get("?unitId=" + second + "&q=nada&status=INACTIVE", who(t, Role.COORDINATOR))).get("counts").get("active").asInt()).isEqualTo(1);
         assertThat(body(get("?unitId=" + t.unitId(), admin)).get("total").asInt()).isEqualTo(1);
         assertThat(body(get("", who(t, Role.COORDINATOR))).get("total").asInt()).isEqualTo(2);
-        klass(t, t.unitId(), "Antiga", modality("Judô"), null, null, head, "INACTIVE");
+        klass(t, t.unitId(), "Antiga", modality("Judô"), null, head, "INACTIVE");
         assertThat(body(get("", who(t, Role.COORDINATOR))).get("counts").get("inactive").asInt()).isEqualTo(1);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get("", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
@@ -280,9 +265,9 @@ class TrainingClassIT extends OrganizationBase {
     void isolation() throws Exception {
         var a = tenant();
         var b = tenant();
-        UUID ca = klass(a, a.unitId(), "Avançado", modality("Judô"), null, null, teacher(a, "Ana", a.unitId()), "ACTIVE");
+        UUID ca = klass(a, a.unitId(), "Avançado", modality("Judô"), null, teacher(a, "Ana", a.unitId()), "ACTIVE");
         UUID headB = teacher(b, "Ana", b.unitId());
-        UUID cb = klass(b, b.unitId(), "Avançado", modality("Judô"), null, null, headB, "ACTIVE");
+        UUID cb = klass(b, b.unitId(), "Avançado", modality("Judô"), null, headB, "ACTIVE");
         slot(a, ca, 1, "19:00", "20:00");
         slot(b, cb, 1, "19:00", "20:00");
         assistant(a, ca, teacher(a, "Caio", a.unitId()));
@@ -327,7 +312,7 @@ class TrainingClassIT extends OrganizationBase {
         UUID head = teacher(t, "Ana", t.unitId());
         UUID aux = teacher(t, "Beto", t.unitId());
         UUID judo = modality("Judô");
-        UUID klass = klass(t, t.unitId(), "Judô Adulto", judo, null, null, head, "ACTIVE");
+        UUID klass = klass(t, t.unitId(), "Judô Adulto", judo, null, head, "ACTIVE");
         assistant(t, klass, aux);
         var c = who(t, Role.COORDINATOR);
         var teachers = body(call(MockMvcRequestBuilders.get("/api/v1/teachers"), c).getResponse()).get("items");

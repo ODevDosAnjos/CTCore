@@ -12,6 +12,7 @@ import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import br.com.ctcore.storage.FileStorage;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -45,6 +46,13 @@ public class Payables {
             Long referenceAmountCents, LocalDate dueOn, String status, String kind, String observation, UUID recurrenceId, boolean recurrenceActive, UUID sourcePayableId,
             LocalDate paidOn, String method, String receiptUrl, String paidBy, Instant paidAt, String cancelReason, String cancelReasonText, String canceledBy,
             Instant canceledAt, String createdBy, Instant createdAt) {}
+
+    /** RN-CPG-07: um pagamento desfeito, como era quando foi registrado. */
+    public record UndonePayment(UUID id, long amountCents, LocalDate paidOn, String method, String receiptUrl, String paidBy, Instant paidAt, String reason, String reasonText,
+            String undoneBy, Instant undoneAt) {}
+
+    /** O detalhe: a conta e os pagamentos desfeitos dela, do mais novo para o mais antigo. */
+    public record PayableDetail(@JsonUnwrapped Payable payable, List<UndonePayment> undonePayments) {}
 
     public record Counts(long payable, long overdue, long paidThisMonth, long all) {}
 
@@ -87,21 +95,25 @@ public class Payables {
         return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
-    private Payable map(ResultSet rs) throws SQLException {
-        String key = rs.getString(20);
-        String receipt = null;
+    /** URL assinada do comprovante; nula sem comprovante ou se o arquivo sumiu. */
+    private String receiptUrl(String key) {
         try {
-            receipt = key == null ? null : storage.readUrl(key);
+            return key == null ? null : storage.readUrl(key);
         } catch (FileStorage.NotFound e) {
             LOG.warn("Payable receipt file is missing from storage");
+            return null;
         }
+    }
+
+    private Payable map(ResultSet rs) throws SQLException {
+        String receipt = receiptUrl(rs.getString(20));
         return new Payable(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getObject(7, UUID.class),
                 rs.getString(8), rs.getObject(9, Long.class), rs.getObject(10, Long.class), rs.getObject(11, LocalDate.class), rs.getString(12), rs.getString(13), rs.getString(14),
                 rs.getObject(15, UUID.class), rs.getBoolean(16), rs.getObject(17, UUID.class), rs.getObject(18, LocalDate.class), rs.getString(19), receipt, rs.getString(21),
                 instant(rs, 22), rs.getString(23), rs.getString(24), rs.getString(25), instant(rs, 26), rs.getString(27), instant(rs, 28));
     }
 
-    private static Instant instant(ResultSet rs, int column) throws SQLException {
+    static Instant instant(ResultSet rs, int column) throws SQLException {
         OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
         return value == null ? null : value.toInstant();
     }
@@ -174,8 +186,19 @@ public class Payables {
         return found;
     }
 
-    public Payable get(AccountPrincipal who, UUID id) {
+    public PayableDetail get(AccountPrincipal who, UUID id) {
         requireManager(who);
-        return transactions.execute(() -> one(who, id));
+        return transactions.execute(() -> new PayableDetail(one(who, id), undone(who.organizationId(), id)));
+    }
+
+    /** O alcance já foi conferido na conta ({@link #one}). */
+    private List<UndonePayment> undone(UUID org, UUID payableId) {
+        return jdbc.sql("select x.id, x.amount_cents, x.paid_on, x.payment_method, x.receipt_file_key, pa.name, x.paid_at, x.reason, x.reason_text, ub.name, x.undone_at "
+                + "from payable_undone_payment x left join account pa on pa.id = x.paid_by_account_id left join account ub on ub.id = x.undone_by_account_id "
+                + "where x.organization_id = :org and x.payable_id = :id order by x.undone_at desc, x.id")
+                .param("org", org).param("id", payableId)
+                .query((rs, n) -> new UndonePayment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getObject(3, LocalDate.class), rs.getString(4), receiptUrl(rs.getString(5)),
+                        rs.getString(6), instant(rs, 7), rs.getString(8), rs.getString(9), rs.getString(10), instant(rs, 11)))
+                .list();
     }
 }

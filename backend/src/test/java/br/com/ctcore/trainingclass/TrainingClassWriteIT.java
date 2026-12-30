@@ -91,12 +91,11 @@ class TrainingClassWriteIT extends OrganizationBase {
         return m;
     }
 
-    /** Corpo válido: Judô oferecido na unidade, titular ativo da unidade, um horário (quarta 19h), capacidade 20. O rótulo só nomeia o titular. */
+    /** Corpo válido: Judô oferecido na unidade, titular ativo da unidade, um horário (quarta 19h). O rótulo só nomeia o titular. */
     private Map<String, Object> valid(Tenant t, String name) {
         UUID m = modality(t, t.unitId(), "Judô", true, true);
         Map<String, Object> b = new LinkedHashMap<>();
         b.put("unitId", t.unitId());
-        b.put("capacity", 20);
         b.put("modalityId", m);
         b.put("schedule", List.of(slot(3, "19:00", "20:00")));
         b.put("headTeacherId", teacherOf(t, "Titular " + name, t.unitId()));
@@ -192,7 +191,7 @@ class TrainingClassWriteIT extends OrganizationBase {
             }
             adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id, level_id, degree) values (?, ?, ?, null, 0)", t.orgId(), head, boxe);
             b.put("modalityId", boxe);
-            b.put("capacity", 7);
+            b.put("variation", "GI");
             var r = put(id, b, coordinator);
             assertThat(r.getStatus()).as(c + r.getContentAsString()).isEqualTo(c.expected());
             boolean refused = c.expected() == 409;
@@ -200,8 +199,8 @@ class TrainingClassWriteIT extends OrganizationBase {
                 assertThat(body(r).get("code").asText()).isEqualTo("CONFLICT");
                 assertField(r, 409, "modalityId");
             }
-            assertThat(adminJdbc().queryForObject("select modality_id || '|' || capacity from training_class where id = ?", String.class, id))
-                    .isEqualTo(refused ? judo + "|20" : boxe + "|7");
+            assertThat(adminJdbc().queryForObject("select modality_id || '|' || coalesce(variation, '-') from training_class where id = ?", String.class, id))
+                    .isEqualTo(refused ? judo + "|-" : boxe + "|GI");
         }
     }
 
@@ -215,7 +214,7 @@ class TrainingClassWriteIT extends OrganizationBase {
         b.put("schedule", List.of(slot(5, "18:00", "19:00"), slot(2, "18:00", "19:00")));
         b.put("assistantIds", List.of(beto, caio));
         b.put("ageRangeId", age(t));
-        b.put("capacity", 25);
+        b.put("capacity", 25); // issue 1282: tela antiga ainda envia; é ignorado
         b.put("groupLink", "https://chat.example.com/segredo"); // #898 CA5: campo que não existe mais, ignorado
         b.put("name", "adulto 10%"); // #656 CA3: ignorado
         var r = post(b, who(t, Role.COORDINATOR));
@@ -225,48 +224,95 @@ class TrainingClassWriteIT extends OrganizationBase {
         assertThat(d.get("status").asText()).isEqualTo("ACTIVE");
         assertThat(d.get("schedule").findValues("weekday").stream().map(JsonNode::asInt)).containsExactly(2, 5);
         assertThat(d.get("assistants")).hasSize(2);
-        assertThat(d.get("capacity").asInt()).isEqualTo(25);
+        assertThat(d.has("capacity")).isFalse();
+        assertThat(d.has("overCapacity")).isFalse();
         assertThat(d.has("scheduleChanged")).isFalse();
         var list = body(call(MockMvcRequestBuilders.get("/api/v1/classes"), who(t, Role.COORDINATOR)).getResponse());
         assertThat(list.get("items").findValuesAsText("name")).contains("Judô · Adulto · Ter e Sex 18h");
         String audit = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'class.created'", String.class, t.orgId());
-        assertThat(audit).contains("Judô · Adulto · Ter e Sex 18h").doesNotContain("10%").doesNotContain("segredo").doesNotContain("chat.example.com");
+        assertThat(audit).contains("Judô · Adulto · Ter e Sex 18h").doesNotContain("capacity").doesNotContain("10%").doesNotContain("segredo").doesNotContain("chat.example.com");
         assertThat(adminJdbc().queryForObject("select count(*) from information_schema.columns where table_name like 'training_class%' and "
                 + "(column_name ilike '%presen%' or column_name ilike '%frequen%' or column_name ilike '%attend%')", Integer.class)).isZero();
         assertThat(r.getContentAsString()).doesNotContainIgnoringCase("presen").doesNotContainIgnoringCase("frequen");
     }
 
     @Test
-    @DisplayName("#910 CA1, CA2, CA3: um horário para os dias escolhidos; início ou término diferente dá 400 em schedule, sem gravar, na criação e na edição")
-    void singleTime() throws Exception {
+    @DisplayName("RN-TUR-01 (issue 1282): cada dia com o próprio horário, na criação e na edição, com os dias de mesmo início juntos no nome; dia inválido dá 400 sem gravar")
+    void hoursPerDay() throws Exception {
         var t = tenant();
         var who = who(t, Role.COORDINATOR);
-        UUID jj = modality(t, t.unitId(), "Jiu-Jitsu", true, true);
         var b = valid(t, "x");
-        b.put("modalityId", jj);
-        b.put("headTeacherId", teacherOf(t, "Mestre", t.unitId(), "Jiu-Jitsu"));
-        b.put("ageRangeId", adminJdbc().queryForObject("select id from age_range where organization_id = ? and name = 'Infantil'", UUID.class, t.orgId()));
-        for (var other : List.of(slot(3, "19:00", "20:00"), slot(3, "18:00", "19:30"))) {
-            b.put("schedule", List.of(slot(1, "18:00", "19:00"), other));
+        for (var bad : List.of(List.of(slot(1, "18:00", "19:00"), slot(5, "20:00", "20:00")), List.of(slot(1, "18:00", "19:00"), slot(1, "20:00", "21:00")),
+                List.<Map<String, Object>>of())) {
+            b.put("schedule", bad);
             assertField(post(b, who), 400, "schedule");
         }
         assertThat(classCount(t)).isZero();
 
-        b.put("schedule", List.of(slot(1, "18:00", "19:00"), slot(3, "18:00", "19:00"), slot(5, "18:00", "19:00")));
+        b.put("schedule", List.of(slot(5, "20:00", "21:00"), slot(1, "19:00", "20:00"), slot(3, "19:00", "20:00")));
         var r = post(b, who);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
-        assertThat(body(r).get("name").asText()).isEqualTo("Jiu-Jitsu · Infantil · Seg, Qua e Sex 18h");
+        assertThat(body(r).get("name").asText()).isEqualTo("Judô · Seg e Qua 19h, Sex 20h");
         UUID id = UUID.fromString(body(r).get("id").asText());
-        String uniform = "select count(*) from training_class_schedule where class_id = ? and starts_at = '18:00' and ends_at = '19:00'";
-        assertThat(adminJdbc().queryForObject(uniform, Integer.class, id)).isEqualTo(3);
+        assertThat(body(r).get("schedule").findValuesAsText("startsAt")).containsExactly("19:00", "19:00", "20:00");
 
-        for (var other : List.of(slot(3, "19:00", "20:00"), slot(3, "18:00", "19:30"))) {
-            b.put("schedule", List.of(slot(1, "18:00", "19:00"), other));
-            assertField(put(id, b, who), 400, "schedule");
+        b.put("schedule", List.of(slot(1, "07:00", "08:00"), slot(3, "19:00", "20:30")));
+        r = put(id, b, who);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        assertThat(body(r).get("name").asText()).isEqualTo("Judô · Seg 7h, Qua 19h");
+        b.put("schedule", List.of(slot(1, "07:00", "08:00"), slot(3, "19:00", "18:00")));
+        assertField(put(id, b, who), 400, "schedule");
+        assertThat(adminJdbc().queryForList("select weekday || ' ' || starts_at || ' ' || ends_at from training_class_schedule where class_id = ? order by weekday", String.class, id))
+                .containsExactly("1 07:00:00 08:00:00", "3 19:00:00 20:30:00");
+    }
+
+    @Test
+    @DisplayName("RN-TUR-01 (issue 1282): o nome que repete por causa de um dia dá 409; outro horário num dos dias passa")
+    void uniqueNamePerDay() throws Exception {
+        var t = tenant();
+        var who = who(t, Role.COORDINATOR);
+        var first = valid(t, "Primeira");
+        first.put("schedule", List.of(slot(1, "19:00", "20:00"), slot(5, "20:00", "21:00")));
+        assertThat(post(first, who).getStatus()).isEqualTo(201);
+        var second = valid(t, "Segunda");
+        second.put("schedule", List.of(slot(1, "19:00", "20:00"), slot(5, "20:00", "22:00"))); // mesmo início, término diferente
+        assertThat(post(second, who).getStatus()).isEqualTo(409);
+        second.put("schedule", List.of(slot(1, "19:00", "20:00"), slot(5, "21:00", "22:00")));
+        var r = post(second, who);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        second.put("schedule", first.get("schedule"));
+        assertThat(put(UUID.fromString(body(r).get("id").asText()), second, who).getStatus()).isEqualTo(409);
+        assertThat(classCount(t)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("issue 1282: criar e editar com horário por dia respeita a organização, o alcance e o perfil; as aulas da outra organização não mudam")
+    void hoursPerDayIsolation() throws Exception {
+        var a = tenant();
+        var b = tenant();
+        UUID theirs = created(b, "Alheia");
+        String lessons = "select string_agg(id || ' ' || lesson_date || ' ' || starts_at, ',' order by lesson_date) from lesson where class_id = ?";
+        String before = adminJdbc().queryForObject(lessons, String.class, theirs);
+        assertThat(before).isNotBlank();
+        var week = List.of(slot(3, "07:00", "08:00"), slot(5, "20:00", "21:00"));
+        var mine = valid(a, "Invasora");
+        mine.put("schedule", week);
+        assertThat(put(theirs, mine, who(a, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        mine.put("unitId", b.unitId());
+        assertField(post(mine, who(a, Role.COORDINATOR)), 400, "unitId");
+
+        var edit = valid(b, "Alheia");
+        edit.put("schedule", week);
+        var outOfReach = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), b.orgId(), Role.ADMINISTRATOR, java.util.Set.of(UUID.randomUUID()));
+        assertThat(put(theirs, edit, outOfReach).getStatus()).isEqualTo(404);
+        assertThat(post(edit, outOfReach).getStatus()).isEqualTo(403);
+        for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
+            assertThat(put(theirs, edit, who(b, role)).getStatus()).as(role.name()).isEqualTo(403);
+            assertThat(post(edit, who(b, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
-        assertThat(adminJdbc().queryForObject("select name from training_class where id = ?", String.class, id))
-                .isEqualTo("Jiu-Jitsu · Infantil · Seg, Qua e Sex 18h");
-        assertThat(adminJdbc().queryForObject(uniform, Integer.class, id)).isEqualTo(3);
+        assertThat(adminJdbc().queryForObject(lessons, String.class, theirs)).isEqualTo(before);
+        assertThat(adminJdbc().queryForObject("select name from training_class where id = ?", String.class, theirs)).isEqualTo("Judô · Qua 19h");
+        assertThat(classCount(a)).isZero();
     }
 
     @Test
@@ -296,14 +342,6 @@ class TrainingClassWriteIT extends OrganizationBase {
             b.put("schedule", List.of(slot(1, range[0], range[1])));
             assertField(post(b, who), 400, "schedule");
         }
-        for (Integer cap : new Integer[] {null, 0, -1, 31, 201}) { // #656 CA6
-            b = valid(t, "ok5");
-            b.put("capacity", cap);
-            assertField(post(b, who), 400, "capacity");
-        }
-        b = valid(t, "ok5b");
-        b.remove("capacity");
-        assertField(post(b, who), 400, "capacity");
         b = valid(t, "ok7");
         b.remove("headTeacherId");
         assertField(post(b, who), 400, "headTeacherId");
@@ -311,28 +349,23 @@ class TrainingClassWriteIT extends OrganizationBase {
         b.remove("unitId");
         assertField(post(b, who), 400, "unitId");
         assertThat(classCount(t)).isZero();
-        b = valid(t, "Capacidade 1");
-        b.put("capacity", 1);
+        // issue 1282: a turma não tem limite de alunos; o que uma tela antiga ainda envia em `capacity` é ignorado, sem erro.
+        b = valid(t, "Tela antiga");
+        b.put("capacity", 201);
         var r = post(b, who);
-        assertThat(r.getStatus()).isEqualTo(201);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        assertThat(body(r).has("capacity")).isFalse();
         assertThat(body(r).has("groupLink")).isFalse();
-        b = valid(t, "Capacidade 30");
-        b.put("capacity", 30);
-        b.put("schedule", List.of(slot(4, "19:00", "20:00")));
-        r = post(b, who);
-        assertThat(r.getStatus()).isEqualTo(201);
-        UUID id = UUID.fromString(body(r).get("id").asText());
         assertThat(body(r).get("variation").isNull()).as("sem variação").isTrue();
-        for (Integer cap : new Integer[] {null, 0, 31}) {
-            b.put("capacity", cap);
-            assertField(put(id, b, who), 400, "capacity");
-        }
-        b.put("capacity", 1);
+        UUID id = UUID.fromString(body(r).get("id").asText());
+        b.put("capacity", 0);
         b.put("variation", "KIDS");
         assertField(put(id, b, who), 400, "variation");
         b.put("variation", null);
         assertThat(put(id, b, who).getStatus()).isEqualTo(200);
-        assertThat(adminJdbc().queryForObject("select capacity from training_class where id = ?", Integer.class, id)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select capacity from training_class where id = ?", Integer.class, id)).as("a coluna fica, com o padrão do banco").isEqualTo(30);
+        assertThat(adminJdbc().queryForList("select coalesce(before_data::text, '') || coalesce(after_data::text, '') from audit_log where organization_id = ? and action like 'class.%'",
+                String.class, t.orgId())).isNotEmpty().noneMatch(x -> x.contains("capacity"));
     }
 
     @Test
@@ -477,7 +510,7 @@ class TrainingClassWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA6: PUT substitui horários e auxiliares; unidade e situação ficam; capacidade abaixo dos alunos salva; desativada 409")
+    @DisplayName("CA6: PUT substitui horários e auxiliares; unidade e situação ficam; desativada 409")
     void update() throws Exception {
         var t = tenant();
         var who = who(t, Role.COORDINATOR);
@@ -494,7 +527,6 @@ class TrainingClassWriteIT extends OrganizationBase {
         e.put("headTeacherId", newHead);
         e.put("assistantIds", List.of(aux2));
         e.put("schedule", List.of(slot(6, "09:00", "10:30")));
-        e.put("capacity", 5);
         var r = put(id, e, who);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         var d = body(r);
@@ -505,8 +537,7 @@ class TrainingClassWriteIT extends OrganizationBase {
         assertThat(d.get("assistants").findValuesAsText("id")).containsExactly(aux2.toString());
         assertThat(d.get("schedule")).hasSize(1);
         assertThat(d.has("groupLink")).isFalse();
-        assertThat(d.get("capacity").asInt()).isEqualTo(5);
-        assertThat(d.get("overCapacity").asBoolean()).isTrue();
+        assertThat(d.get("activeStudents").asInt()).isEqualTo(9);
         assertThat(adminJdbc().queryForObject("select count(*) from training_class_schedule where class_id = ?", Integer.class, id)).isEqualTo(1);
 
         adminJdbc().update("update training_class set status = 'INACTIVE' where id = ?", id);

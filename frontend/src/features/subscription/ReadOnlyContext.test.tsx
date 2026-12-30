@@ -1,7 +1,8 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { api, ApiError } from "@/lib/api";
+import { setMockSubscriptionStatus, setScenarios } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -11,7 +12,7 @@ import type { SubscriptionStatus, SubscriptionView } from "./useSubscription";
 // RF-ASS-05 / RN-ASS-09: o botão que escreve avisa antes do clique; a barreira segue sendo o servidor.
 const reason = "Assinatura em somente leitura: pague a fatura para voltar a cadastrar e alterar.";
 const as = (status: SubscriptionStatus): SubscriptionView => ({ ...view, status, notice: status });
-const admin = (status: SubscriptionStatus): SubscriptionView => ({ ...as(status), billing: null, seatList: null });
+const admin = (status: SubscriptionStatus): SubscriptionView => ({ ...as(status), billing: null });
 const newCharge = () => screen.findByRole("button", { name: "Nova cobrança" });
 
 describe("Somente leitura (RF-ASS-05)", () => {
@@ -25,6 +26,27 @@ describe("Somente leitura (RF-ASS-05)", () => {
     await userEvent.click(button);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     for (const link of screen.getAllByRole("link")) expect(link).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("RN-ASS-28: em Cobranças, Nova cobrança segue travada e o pagamento pelo menu da linha conclui", async () => {
+    const user = userEvent.setup();
+    setScenarios(true);
+    await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ana@exemplo.com", password: "segredo123" }) });
+    // O servidor simulado recusa toda escrita que não seja uma das três, como o de verdade.
+    setMockSubscriptionStatus("READ_ONLY");
+    try {
+      setup("COORDINATOR", "/cobrancas", { view: as("READ_ONLY") });
+      const button = await newCharge();
+      await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+      await user.click((await screen.findAllByRole("button", { name: /^Ações da cobrança de / }))[0]!);
+      await user.click(screen.getByRole("menuitem", { name: "Registrar Pagamento" }));
+      const dialog = await screen.findByRole("dialog", { name: "Registrar Pagamento" });
+      await user.click(within(dialog).getByRole("button", { name: "Registrar pagamento" }));
+      expect(await within(dialog).findByText(/^Recibo Número \d+$/)).toBeInTheDocument();
+      expect(button).toHaveAttribute("aria-disabled", "true");
+    } finally {
+      setMockSubscriptionStatus("ACTIVE");
+    }
   });
 
   it.each(["ACTIVE", "OVERDUE"] as const)("CA4: %s não desabilita nada", async (status) => {

@@ -14,6 +14,7 @@ import { StatusBadge, useReference } from "@/features/charges/ChargeCards";
 import { ChargePanel } from "@/features/charges/ChargePanel";
 import type { ChargeList, ChargeRow, StudentSummary } from "@/features/charges/types";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
+import { ReadOnlyFree } from "@/features/subscription/ReadOnlyContext";
 import { DEFAULT_TZ, formatCurrency, formatDate } from "@/lib/format";
 import { ActiveBenefits } from "./ActiveBenefits";
 import type { useStudentBenefits } from "./useStudentRecord";
@@ -63,10 +64,13 @@ export function StudentFinancialTab({ charges, benefits, onChanged, onCharge, pa
   const action = (c: ChargeRow) => {
     const key = isPaid(c) ? "receipt" : isPayable(c) ? "pay" : "open";
     const label = t(`${k}actions.${key}`);
+    // RN-ASS-28: registrar pagamento segue livre em Somente leitura; Recibo e Abrir só consultam.
     return (
-      <Button writes type="button" size="sm" variant="secondary" aria-label={t(`${k}actionOf`, { action: label, reference: reference(c) })} onClick={() => (key === "pay" ? setPaying(c) : setOpen(c.id))}>
-        {label}
-      </Button>
+      <ReadOnlyFree>
+        <Button writes={key === "pay"} type="button" size="sm" variant="secondary" aria-label={t(`${k}actionOf`, { action: label, reference: reference(c) })} onClick={() => (key === "pay" ? setPaying(c) : setOpen(c.id))}>
+          {label}
+        </Button>
+      </ReadOnlyFree>
     );
   };
   const columns: Column<ChargeRow>[] = [

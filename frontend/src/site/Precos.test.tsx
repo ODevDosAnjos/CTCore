@@ -5,7 +5,7 @@ import { Precos } from "./Precos";
 // RN-SIT-03, RF-PNL-06 (issue 1146): o HTML não traz valor; o script da própria página busca o preço em vigor.
 const ctx = { dev: false, appUrl: "https://app.example", siteUrl: "https://site.example" };
 const ok = (corpo: unknown) => Promise.resolve({ ok: true, json: () => Promise.resolve(corpo) });
-const preco = () => ok({ baseCents: 20000, seatCents: 6000 });
+const preco = () => ok({ baseCents: 20000 });
 const nunca = () => new Promise<never>(() => {});
 const comNumero = /R\$\s*\d/;
 const semPreco = "Preço indisponível no momento";
@@ -53,33 +53,25 @@ describe("Preços do site (RN-SIT-03, RF-PNL-06)", () => {
     responder();
     await passar();
     expect(visivel()).toMatch(/R\$\s200,00 por mês/);
-    expect(visivel()).toMatch(/R\$\s60,00 por vaga, por mês/);
     expect(visivel()).not.toMatch(/Carregando|indisponível|Tentar de novo/);
     await passar(10_000); // o prazo vencido não desfaz o preço já mostrado
     expect(visivel()).toMatch(/R\$\s200,00/);
   });
 
-  it("vaga sem custo aparece como zero", async () => {
-    montar(() => ok({ baseCents: 15000, seatCents: 0 }));
-    await passar();
-    expect(visivel()).toMatch(/R\$\s0,00 por vaga/);
-  });
-
   it.each([
     ["rede fora", () => Promise.reject(new Error("fora"))],
-    ["erro do servidor", () => Promise.resolve({ ok: false, json: () => Promise.resolve({ baseCents: 15000, seatCents: 5000 }) })],
+    ["erro do servidor", () => Promise.resolve({ ok: false, json: () => Promise.resolve({ baseCents: 15000 }) })],
     ["corpo que não é JSON", () => Promise.resolve({ ok: true, json: () => Promise.reject(new SyntaxError("html")) })],
     ["corpo nulo", () => ok(null)],
-    ["sem a vaga", () => ok({ baseCents: 15000 })],
-    ["base zero", () => ok({ baseCents: 0, seatCents: 5000 })],
-    ["vaga negativa", () => ok({ baseCents: 15000, seatCents: -1 })],
-    ["valor em texto", () => ok({ baseCents: "15000", seatCents: 5000 })],
-    ["centavo quebrado", () => ok({ baseCents: 15000.5, seatCents: 5000 })],
+    ["sem o valor", () => ok({})],
+    ["base zero", () => ok({ baseCents: 0 })],
+    ["valor em texto", () => ok({ baseCents: "15000" })],
+    ["centavo quebrado", () => ok({ baseCents: 15000.5 })],
   ])("falha (%s): nenhum número, aviso com Tentar de novo e e-mail", async (_, resposta) => {
     montar(resposta);
     await passar();
     expect(document.body.textContent).not.toMatch(comNumero);
-    expect(visivel().split(semPreco)).toHaveLength(3); // um em cada cartão
+    expect(visivel().split(semPreco)).toHaveLength(2);
     expect(visivel()).toContain("Não foi possível carregar os preços agora.");
     expect(visivel()).toContain("suporte@ctcore.com.br");
     expect(tentar().closest("[hidden]")).toBeNull();

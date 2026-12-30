@@ -30,17 +30,21 @@ const item = (over: Partial<AnnouncementItem>): AnnouncementItem => ({
   summary: "",
   modality: null,
   unit: null,
+  origin: "ANNOUNCEMENT",
+  category: null,
   ...over,
 });
 const data = (over: Partial<PortalAnnouncementsData> = {}): PortalAnnouncementsData => ({
   reduced: false,
-  students: [{ id: "s1", name: "Ana Souza", self: true }],
+  students: [{ id: "s1", name: "Ana Souza", self: true, unreadCount: 2 }],
   studentId: "s1",
   filter: "ALL",
   modalityId: null,
   modalities: [{ id: "m1", name: "Jiu-Jitsu", count: 2 }],
   unreadCount: 2,
   allCount: 3,
+  academyCount: 3,
+  financialCount: 0,
   items: [
     item({ id: "n1", title: "Mudança de <b>horário</b>", pinned: true, unread: true, destination: { kind: "UNIT", names: ["Unidade Centro"] } }),
     item({ id: "n2", title: "Exame de faixa", unread: true, destination: { kind: "CLASSES", names: ["Turma A", "Turma B"] }, author: "Prof. Beto" }),
@@ -51,7 +55,16 @@ const data = (over: Partial<PortalAnnouncementsData> = {}): PortalAnnouncementsD
   total: 3,
   ...over,
 });
-const detail = (over: Partial<AnnouncementDetail> = {}): AnnouncementDetail => ({ ...item({ id: "n1", title: "Mudança de <b>horário</b>" }), body: "Linha um\nLinha <i>dois</i>", authorRole: null, timeZone: "America/Sao_Paulo", ...over });
+const detail = (over: Partial<AnnouncementDetail> = {}): AnnouncementDetail => ({ ...item({ id: "n1", title: "Mudança de <b>horário</b>" }), body: "Linha um\nLinha <i>dois</i>", authorRole: null, timeZone: "America/Sao_Paulo", situation: null, action: null, ...over });
+const automatic: Partial<AnnouncementItem> = {
+  id: "n1",
+  title: "Cobrança perto do vencimento",
+  type: "REMINDER_BEFORE",
+  origin: "AUTOMATIC",
+  category: "FINANCIAL",
+  author: null,
+  destination: { kind: "STUDENTS", names: [] },
+};
 const serve = (view: PortalAnnouncementsData | ((info: { request: Request }) => Response | Promise<Response>)) =>
   server.use(http.get("/api/v1/portal/announcements", typeof view === "function" ? view : () => HttpResponse.json(view)));
 
@@ -107,7 +120,7 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     serve(data());
     setup();
     await screen.findByRole("list", { name: /^Lista de Avisos$/i });
-    expect(screen.getByText("Da Academia")).toBeInTheDocument();
+    expect(screen.getByText("Da Academia", { selector: "header p" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^Avisos$/i })).toBeInTheDocument();
     expect(screen.getByText("Marcar Lidos")).toBeInTheDocument();
     expect(screen.queryByText('Abrir um aviso marca como lido. "Marcar todos como lidos" limpa a lista.')).not.toBeInTheDocument();
@@ -236,8 +249,8 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
       return HttpResponse.json(
         data({
           students: [
-            { id: "s1", name: "Ana Souza", self: true },
-            { id: "s2", name: "Beto Souza", self: false },
+            { id: "s1", name: "Ana Souza", self: true, unreadCount: 2 },
+            { id: "s2", name: "Beto Souza", self: false, unreadCount: 1 },
           ],
           modalities: [
             { id: "m1", name: "Jiu-Jitsu", count: 2 },
@@ -250,7 +263,7 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     setup("/portal/avisos?pagina=2");
     await screen.findByRole("list", { name: /^Lista de Avisos$/i });
     expect(asked.at(-1)).toBe("?page=2");
-    for (const n of ["Todos 3", "Não Lidos 2", "Jiu-Jitsu 2", "Judô 1"]) expect(screen.getByRole("button", { name: n })).toBeInTheDocument();
+    for (const n of ["Todos 3", "Não Lidos 2", "Da Academia 3", "Financeiro 0", "Jiu-Jitsu 2", "Judô 1"]) expect(screen.getByRole("button", { name: n })).toBeInTheDocument();
     expect(screen.queryByText(/^Por modalidade$/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Não lidos 2$/i }));
     await waitFor(() => expect(asked.at(-1)).toBe("?filter=UNREAD"));
@@ -346,6 +359,85 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
+  it("#1288: pílulas Da Academia e Financeiro leem o filtro do servidor; Financeiro sem nada tem o próprio estado vazio", async () => {
+    const asked: string[] = [];
+    serve(({ request }) => {
+      const query = new URL(request.url).search;
+      asked.push(query);
+      return HttpResponse.json(query.includes("FINANCIAL") ? data({ items: [], total: 0, filter: "FINANCIAL" }) : data());
+    });
+    const user = userEvent.setup();
+    setup();
+    await user.click(await screen.findByRole("button", { name: "Da Academia 3" }));
+    await waitFor(() => expect(asked.at(-1)).toBe("?filter=ACADEMY"));
+    expect(where()).toBe("/portal/avisos?filtro=da-academia");
+    expect(screen.getByRole("button", { name: "Da Academia 3" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: "Financeiro 0" }));
+    await waitFor(() => expect(asked.at(-1)).toBe("?filter=FINANCIAL"));
+    expect(where()).toBe("/portal/avisos?filtro=financeiro");
+    expect(await screen.findByText("Nenhum Aviso do Financeiro")).toBeInTheDocument();
+    expect(screen.getByText("Cobranças e pagamentos aparecem aqui.")).toBeInTheDocument();
+  });
+
+  it("#1288: o seletor diz quantos não lidos cada aluno tem", async () => {
+    serve(
+      data({
+        students: [
+          { id: "s1", name: "Ana Souza", self: true, unreadCount: 2 },
+          { id: "s2", name: "Beto Souza", self: false, unreadCount: 1 },
+          { id: "s3", name: "Caio Souza", self: false, unreadCount: 0 },
+        ],
+      }),
+    );
+    setup();
+    const select = await screen.findByLabelText("Aluno");
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Você · 2 não lidos", "Beto Souza · 1 não lido", "Caio Souza"]);
+  });
+
+  it("#1288: o aviso automático não tem autor na lista; no celular, sem modalidade, mostra a categoria", async () => {
+    serve(data({ items: [item({ ...automatic, unit: "Tijuca", summary: "Vence em breve", sentAt: "2026-10-06T12:00:00Z" })] }));
+    setup();
+    const list = await screen.findByRole("list", { name: /^Lista de Avisos$/i });
+    expect(within(list).getByText("Tijuca · Vence em breve")).toBeInTheDocument();
+    expect(within(list).getByText("Financeiro · 06/10")).toBeInTheDocument();
+    expect(list).not.toHaveTextContent("Sistema");
+  });
+
+  it.each([
+    ["PAY", "c1", null, "Pagar", "/portal/financeiro?cobranca=c1"],
+    ["PAY", null, null, "Pagar", "/portal/financeiro?aluno=s1"],
+    ["CHARGE", "c1", null, "Ver Cobrança", "/portal/financeiro?cobranca=c1"],
+    ["RECEIPT", "c1", null, "Ver Recibo", "/portal/financeiro?cobranca=c1"],
+    ["FINANCE", null, null, "Ver Financeiro", "/portal/financeiro?aluno=s1"],
+    ["LESSON", null, "2026-10-27", "Ver Aula", "/portal/agenda?aluno=s1&semana=2026-10-27"],
+    ["AGENDA", null, null, "Ver Agenda", "/portal/agenda?aluno=s1"],
+    ["REQUESTS", null, null, "Ver Pedido", "/portal/pedidos"],
+    ["GRADUATION", null, null, "Ver Graduação", "/conta?aba=meus-dados&aluno=s1"],
+    ["CONTACT", null, null, "Falar Com a Academia", "/conta?aba=meus-dados&aluno=s1"],
+  ] as const)("#1288: o botão %s (cobrança %s) leva ao endereço dele, sem autor nem Ver na Agenda", async (kind, chargeId, date, label, address) => {
+    serve(data());
+    server.use(http.post("/api/v1/portal/announcements/n1/open", () => HttpResponse.json(detail({ ...automatic, action: { kind, chargeId, date, studentId: "s1" } }))));
+    setup("/portal/avisos?aviso=n1");
+    expect(await screen.findByRole("link", { name: label })).toHaveAttribute("href", address);
+    expect(screen.queryByRole("link", { name: "Ver na Agenda" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Sistema")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["OPEN", null],
+    ["IN_REVIEW", "Em Conferência"],
+    ["PAID", "Paga"],
+    ["CLOSED", "Não Vale Mais"],
+  ] as const)("#1288: a situação %s da cobrança aparece no aviso aberto; sem ação não há botão", async (situation, label) => {
+    serve(data());
+    server.use(http.post("/api/v1/portal/announcements/n1/open", () => HttpResponse.json(detail({ ...automatic, situation }))));
+    setup("/portal/avisos?aviso=n1");
+    expect(await screen.findByText("Lembrete de Vencimento")).toBeInTheDocument();
+    for (const text of ["Em Conferência", "Paga", "Não Vale Mais"]) expect(screen.queryAllByText(text)).toHaveLength(text === label ? 1 : 0);
+    expect(screen.queryByRole("link", { name: /^(Pagar|Ver )/ })).not.toBeInTheDocument();
+  });
+
   for (const dark of [false, true]) {
     it(`CA15: sem violações de acessibilidade no tema ${dark ? "escuro" : "claro"}, com a lista e com o aviso aberto`, async () => {
       setDevicePrefersDark(dark);
@@ -357,6 +449,15 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
       const user = userEvent.setup();
       await user.click(screen.getAllByRole("button", { name: /Mudança de/ })[0]);
       await screen.findByText(/Linha um/);
+      await waitFor(async () => expect(await axeViolations(document.body)).toEqual([]));
+      server.use(
+        http.post("/api/v1/portal/announcements/n2/open", () =>
+          HttpResponse.json(detail({ ...automatic, id: "n2", situation: "IN_REVIEW", action: { kind: "CHARGE", chargeId: "c1", date: null, studentId: "s1" } })),
+        ),
+      );
+      await user.click(screen.getByRole("button", { name: /Voltar aos avisos/i }));
+      await user.click(await screen.findByRole("button", { name: /Exame de faixa/ }));
+      await screen.findByRole("link", { name: "Ver Cobrança" });
       await waitFor(async () => expect(await axeViolations(document.body)).toEqual([]));
     });
   }

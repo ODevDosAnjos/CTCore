@@ -157,8 +157,8 @@ export function InvitePage() {
             {cardDetail && <p className="text-muted-foreground">{cardDetail}</p>}
           </div>
         </div>
-        {!existing && info.name && <Field label={t("invite.name")}>{(c) => <Input {...c} readOnly className="bg-muted" value={info.name ?? ""} />}</Field>}
-        <Field label={t("invite.email")}>{(c) => <Input {...c} type="email" readOnly className="bg-muted" autoComplete="username" value={info.email} />}</Field>
+        {!existing && info.name && <Field label={t("invite.name")}>{(c) => <Input {...c} readOnly muted value={info.name ?? ""} />}</Field>}
+        <Field label={t("invite.email")}>{(c) => <Input {...c} type="email" readOnly muted autoComplete="username" value={info.email} />}</Field>
         {failed != null && <ActionError error={failed} action={{ label: t("states.retry"), onClick: () => void submit() }} />}
         {notice && <Banner tone="danger">{notice}</Banner>}
         {existing ? (

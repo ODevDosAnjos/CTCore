@@ -167,16 +167,18 @@ export function RecessDialog({
                   ...(classes.classes.length > 0 ? [{ value: "SOME", label: t("noClassDays.dialog.classesSome") }] : []),
                 ]}
               />
-              {onlySome &&
-                classes.classes.map((c) => (
-                  <Checkbox
-                    key={c.id}
-                    label={c.name}
-                    className="ml-2"
-                    checked={classIds.includes(c.id)}
-                    onChange={(e) => setClassIds(e.target.checked ? [...classIds, c.id] : classIds.filter((x) => x !== c.id))}
-                  />
-                ))}
+              {onlySome && classes.classes.length > 0 && (
+                <div className="ml-2 flex flex-col gap-2">
+                  {classes.classes.map((c) => (
+                    <Checkbox
+                      key={c.id}
+                      label={c.name}
+                      checked={classIds.includes(c.id)}
+                      onChange={(e) => setClassIds(e.target.checked ? [...classIds, c.id] : classIds.filter((x) => x !== c.id))}
+                    />
+                  ))}
+                </div>
+              )}
             </>
           ) : (
             <>

@@ -5,38 +5,32 @@ import { useApiQuery } from "@/lib/useApiQuery";
 
 // Espelha Subscription e SubscriptionInvoice do OpenAPI (docs/openapi.yaml). Os campos do Coordenador vêm nulos para o Administrador (RN-ASS-09).
 export type SubscriptionStatus = "AWAITING_PAYMENT" | "ACTIVE" | "COURTESY" | "OVERDUE" | "READ_ONLY" | "SUSPENDED" | "CANCEL_SCHEDULED" | "CANCELED" | "CLOSED";
-export type Seat = { unitId: string; unitName: string; adminName: string };
 export type Billing = { holderName: string | null; holderDocument: string | null; billingEmail: string | null };
-export type Forecast = { baseCents: number; seats: number; seatUnitCents: number; seatsCents: number; discountCents: number; totalCents: number; dueDate: string };
+export type Forecast = { baseCents: number; discountCents: number; totalCents: number; dueDate: string };
 export type Discount = { kind: "PERCENT" | "FIXED"; value: number; cyclesLeft: number | null };
 export interface SubscriptionView {
   status: SubscriptionStatus;
   notice: string | null;
   cycleStart: string | null;
   cycleEnd: string | null;
-  seatsNow: number | null;
-  seatsPeak: number | null;
   discount: Discount | null;
   nextInvoice: Forecast | null;
   courtesyUntil: string | null;
   exportUntil: string | null;
-  seatList: Seat[] | null;
   exportDays: number | null;
   billing: Billing | null;
 }
 /** A visão completa do Coordenador; o Administrador (só situação e aviso) não passa por aqui (D8, D9). */
-export type FullSubscription = SubscriptionView & { seatList: Seat[]; billing: Billing };
-export const isFull = (v: SubscriptionView): v is FullSubscription => v.billing !== null && v.billing !== undefined && !!v.seatList;
+export type FullSubscription = SubscriptionView & { billing: Billing };
+export const isFull = (v: SubscriptionView): v is FullSubscription => v.billing !== null && v.billing !== undefined;
 
 export interface Invoice {
   id: string;
   cycleStart: string;
   cycleEnd: string;
   dueDate: string;
+  /** O valor antes do desconto. */
   baseCents: number;
-  seats: number;
-  seatUnitCents: number;
-  seatsCents: number;
   discountCents: number;
   totalCents: number;
   status: "OPEN" | "PAID" | "REFUNDED";

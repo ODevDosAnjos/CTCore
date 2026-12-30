@@ -53,38 +53,39 @@ public class Subscriptions {
 
     public record DiscountView(String kind, long value, Integer cyclesLeft) {}
 
-    public record NextInvoice(long baseCents, int seats, long seatUnitCents, long seatsCents, long discountCents, long totalCents, LocalDate dueDate) {}
+    public record NextInvoice(long baseCents, long discountCents, long totalCents, LocalDate dueDate) {}
 
     /** Coordenador: tudo. Administrador: só {@code status} e {@code notice} (RN-ASS-09). */
-    public record View(String status, String notice, LocalDate cycleStart, LocalDate cycleEnd, Integer seatsNow, Integer seatsPeak, DiscountView discount,
-            NextInvoice nextInvoice, LocalDate courtesyUntil, LocalDate exportUntil, List<SeatPeaks.Seat> seatList, Integer exportDays, Billing billing) {}
+    public record View(String status, String notice, LocalDate cycleStart, LocalDate cycleEnd, DiscountView discount, NextInvoice nextInvoice,
+            LocalDate courtesyUntil, LocalDate exportUntil, Integer exportDays, Billing billing) {}
 
     /** Dados de cobrança (RF-ASS-01): titular, documento só com dígitos e e-mail das faturas. */
     public record Billing(String holderName, String holderDocument, String billingEmail) {}
 
-    public record InvoiceView(UUID id, LocalDate cycleStart, LocalDate cycleEnd, LocalDate dueDate, long baseCents, int seats, long seatUnitCents, long seatsCents,
-            long discountCents, long totalCents, String status, OffsetDateTime paidAt, String paymentMethod, PortalFinance.Boleto boleto) {}
+    /** {@code baseCents} é o valor antes do desconto: total mais desconto, o que numa fatura antiga soma a base e as vagas cobradas então. */
+    public record InvoiceView(UUID id, LocalDate cycleStart, LocalDate cycleEnd, LocalDate dueDate, long baseCents, long discountCents, long totalCents, String status,
+            OffsetDateTime paidAt, String paymentMethod, PortalFinance.Boleto boleto) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
     private final Invoicing invoicing;
     private final Discounts discounts;
-    private final SeatPeaks seats;
     private final AuditService audit;
     private final ApplicationEventPublisher events;
+    private final SubscriptionNotices notices;
     private final Clock clock;
 
     public Subscriptions(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Invoicing invoicing, Discounts discounts,
-            SeatPeaks seats, AuditService audit, ApplicationEventPublisher events, Clock clock) {
+            AuditService audit, ApplicationEventPublisher events, SubscriptionNotices notices, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
         this.invoicing = invoicing;
         this.discounts = discounts;
-        this.seats = seats;
         this.audit = audit;
         this.events = events;
+        this.notices = notices;
         this.clock = clock;
     }
 
@@ -107,7 +108,7 @@ public class Subscriptions {
     }
 
     /**
-     * RN-ASS-12 e 25: a organização nova ganha a assinatura, aguardando pagamento, com a primeira fatura só da base (sem vagas) e o desconto do cupom, se houver.
+     * RN-ASS-12 e 25: a organização nova ganha a assinatura, aguardando pagamento, com a primeira fatura do valor da assinatura e o desconto do cupom, se houver.
      * Fatura de R$ 0 nasce paga e ativa a assinatura (D9). Devolve o id da primeira fatura. Idempotência: abrir duas vezes viola a chave primária.
      */
     public UUID open(UUID org, Discounts.Spec coupon) {
@@ -125,7 +126,7 @@ public class Subscriptions {
             audit.record(new AuditEntry(SYSTEM, "subscription.opened", "subscription", org.toString(), null, null,
                     Map.of("status", "AWAITING_PAYMENT", "cycleStart", today.toString(), "cycleEnd", end.toString()), null, null));
             if (coupon != null) discounts.insert(org, coupon, SYSTEM, "subscription.discount_granted");
-            Invoicing.Created first = invoicing.create(org, today, end, priceDay == null ? today : priceDay, 0);
+            Invoicing.Created first = invoicing.create(org, today, end, priceDay == null ? today : priceDay);
             if (first.paid()) invoicePaid(org, first.id(), "FREE", SYSTEM, null);
             return first.id();
         });
@@ -166,23 +167,23 @@ public class Subscriptions {
         // RN-ASS-26: voltou do período sem acesso, já com o ciclo vencido e sem dívida. É o único ponto que decide se esse período é cobrado. Fica depois de gravar
         // a situação: a fatura de R$ 0 volta aqui e tem de encontrar a coluna já atualizada.
         if (row.status().blocksAll() && !next.blocksAll() && row.oldestOpenDue() == null && !today.isBefore(row.cycleEnd())) {
-            openCycle(org, row, today, today.getDayOfMonth(), today);
+            openCycle(org, today, today.getDayOfMonth(), today);
         }
         return new Transition(row.status(), next);
     }
 
     /**
-     * D2 da 127: abre o ciclo que começa em {@code start}, com o pico de vagas desde o início do ciclo anterior ({@code row}), e a fatura dele. Dentro da organização,
-     * com a assinatura travada.
+     * D2 da 127: abre o ciclo que começa em {@code start} e a fatura dele. Dentro da organização, com a assinatura travada.
      */
-    void openCycle(UUID org, Row row, LocalDate start, int anchorDay, LocalDate today) {
+    void openCycle(UUID org, LocalDate start, int anchorDay, LocalDate today) {
         LocalDate end = nextEnd(start, anchorDay);
-        Invoicing.Created created = invoicing.create(org, start, end, today, seats.peak(org, row.cycleStart(), start));
+        Invoicing.Created created = invoicing.create(org, start, end, today);
         jdbc.sql("update subscription set cycle_start = :s, cycle_end = :e, cycle_anchor_day = :a where organization_id = :o").param("s", start).param("e", end)
                 .param("a", anchorDay).param("o", org).update();
         audit.record(new AuditEntry(SYSTEM, "subscription.invoice_generated", "subscription_invoice", created.id().toString(), null, null,
                 Map.of("cycleStart", start.toString(), "cycleEnd", end.toString(), "totalCents", created.totalCents()), null, null));
         if (created.paid()) invoicePaid(org, created.id(), "FREE", SYSTEM, null);
+        else notices.invoiceGenerated(org, created.totalCents(), created.due()); // RN-ASS-07: fatura de R$ 0 não avisa
     }
 
     /**
@@ -216,21 +217,19 @@ public class Subscriptions {
                 case OVERDUE, READ_ONLY, SUSPENDED, CANCELED, CLOSED -> true;
                 default -> false;
             };
-            if (access != Access.FULL) return new View(status, notice ? status : null, null, null, null, null, null, null, null, null, null, null, null);
+            if (access != Access.FULL) return new View(status, notice ? status : null, null, null, null, null, null, null, null, null);
             // Com o ciclo já vencido, a próxima fatura nasce de hoje em diante (RN-ASS-26): a previsão nunca fica no passado.
             LocalDate today = today(clock);
             LocalDate from = row.cycleEnd().isBefore(today) ? today : row.cycleEnd();
-            int peak = Math.max(seats.peak(org, row.cycleStart(), from), seats.current(org));
-            Invoicing.Composition next = invoicing.compose(org, peak, from);
+            Invoicing.Composition next = invoicing.compose(org, from);
             DiscountView discount = next.discountId() == null ? null : jdbc.sql("select kind, value, case when cycles_total is null then null else cycles_total - cycles_used end "
                     + "from subscription_discount where id = :d and organization_id = :o").param("d", next.discountId()).param("o", org)
                     .query((rs, n) -> new DiscountView(rs.getString(1), rs.getLong(2), (Integer) rs.getObject(3))).single();
             LocalDate exportUntil = row.status() == SubscriptionSituation.CANCEL_SCHEDULED || row.status() == SubscriptionSituation.CANCELED
                     ? SubscriptionSituation.canceledOn(row.facts()).plusDays(SubscriptionSituation.EXPORT_DAYS) : null;
-            return new View(status, notice ? status : null, row.cycleStart(), row.cycleEnd(), seats.current(org), peak, discount,
-                    new NextInvoice(next.baseCents(), next.seats(), next.seatUnitCents(), next.seatsCents(), next.discountCents(), next.totalCents(),
-                            from.plusDays(Invoicing.DUE_DAYS)), row.courtesyUntil(), exportUntil, seats.list(org), SubscriptionSituation.EXPORT_DAYS,
-                    billing(org));
+            return new View(status, notice ? status : null, row.cycleStart(), row.cycleEnd(), discount,
+                    new NextInvoice(next.baseCents(), next.discountCents(), next.totalCents(), from.plusDays(Invoicing.DUE_DAYS)), row.courtesyUntil(), exportUntil,
+                    SubscriptionSituation.EXPORT_DAYS, billing(org));
         });
     }
 
@@ -243,7 +242,7 @@ public class Subscriptions {
     public List<InvoiceView> invoices(AccountPrincipal who) {
         if (permissions.grant(who, Permission.SUBSCRIPTION, null) != Access.FULL) throw new AccessDeniedException("Permission denied");
         UUID org = who.organizationId();
-        return Scope.run(transactions, org, () -> jdbc.sql("select i.id, i.cycle_start, i.cycle_end, i.due_date, i.base_cents, i.seats, i.seat_unit_cents, i.seats_cents, "
+        return Scope.run(transactions, org, () -> jdbc.sql("select i.id, i.cycle_start, i.cycle_end, i.due_date, i.total_cents + i.discount_cents, "
                 + "i.discount_cents, i.total_cents, i.status, i.paid_at, i.payment_method, b.boleto_due_on, b.boleto_url from subscription_invoice i "
                 // RN-PAG-07: a fatura com boleto gerado segue em aberto, com o vencimento e o endereço dele.
                 + "left join lateral (select pp.boleto_due_on, pp.boleto_url from invoice_attempt a join provider_payment pp on pp.reference = a.id "
@@ -251,7 +250,7 @@ public class Subscriptions {
                 + "and pp.status = 'PENDING' and pp.boleto_due_on >= :today order by pp.boleto_due_on desc, pp.provider_payment_id limit 1) b on true "
                 + "where i.organization_id = :o order by i.cycle_start desc").param("o", org).param("today", today(clock))
                 .query((rs, n) -> new InvoiceView(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getObject(3, LocalDate.class), rs.getObject(4, LocalDate.class),
-                        rs.getLong(5), rs.getInt(6), rs.getLong(7), rs.getLong(8), rs.getLong(9), rs.getLong(10), rs.getString(11), rs.getObject(12, OffsetDateTime.class),
-                        rs.getString(13), rs.getString(15) == null ? null : new PortalFinance.Boleto(rs.getObject(14, LocalDate.class), rs.getString(15)))).list());
+                        rs.getLong(5), rs.getLong(6), rs.getLong(7), rs.getString(8), rs.getObject(9, OffsetDateTime.class), rs.getString(10),
+                        rs.getString(12) == null ? null : new PortalFinance.Boleto(rs.getObject(11, LocalDate.class), rs.getString(12)))).list());
     }
 }

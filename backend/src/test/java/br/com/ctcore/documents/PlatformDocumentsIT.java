@@ -26,22 +26,23 @@ class PlatformDocumentsIT extends DocumentsBase {
             int status = who == null ? 401 : 403;
             assertThat(send(HttpMethod.GET, PLATFORM, null, who).getStatus()).isEqualTo(status);
             assertThat(send(HttpMethod.GET, PLATFORM + "/TERMS", null, who).getStatus()).isEqualTo(status);
-            assertThat(publish(who, "TERMS", null, TEXT, 1).getStatus()).isEqualTo(status);
+            assertThat(publish(who, "TERMS", null, TEXT, 2).getStatus()).isEqualTo(status);
         }
         assertThat(count("select count(*) from platform_document where published_by_account_id is not null")).isZero();
     }
 
     @Test
-    @DisplayName("RF-PNL-07 CA2: banco novo tem os onze modelos na versão 1 (o contrato na 2, da issue 133), com data só nos três primeiros")
+    @DisplayName("RF-PNL-07 CA2: banco novo tem os onze modelos na versão 1 (o contrato na 2, da issue 133, e os termos na 2, da issue 1266), com data só nos três primeiros")
     void list() throws Exception {
         JsonNode items = ok(send(HttpMethod.GET, PLATFORM, null, member("OWNER")), 200).get("items");
         assertThat(items).hasSize(11);
         for (JsonNode item : items) {
-            boolean dpa = item.get("kind").asText().equals("DPA");
-            assertThat(item.get("version").asInt()).isEqualTo(dpa ? 2 : 1);
+            String kind = item.get("kind").asText();
+            boolean dpa = kind.equals("DPA"), terms = kind.equals("TERMS");
+            assertThat(item.get("version").asInt()).isEqualTo(dpa || terms ? 2 : 1);
             boolean seeded = List.of("TERMS", "DPA", "PRIVACY").contains(item.get("kind").asText());
             assertThat(item.get("publishedAt").isNull()).isEqualTo(!seeded);
-            if (seeded) assertThat(item.get("publishedAt").asText()).startsWith(dpa ? "2026-12-28" : "2026-09-01");
+            if (seeded) assertThat(item.get("publishedAt").asText()).startsWith(dpa ? "2026-12-28" : terms ? "2026-12-29" : "2026-09-01");
         }
     }
 
@@ -49,11 +50,11 @@ class PlatformDocumentsIT extends DocumentsBase {
     @DisplayName("RF-PNL-07 CA3: publicar sobe a versão, guarda a anterior e audita sem organização")
     void publishes() throws Exception {
         var owner = member("OWNER");
-        JsonNode r = ok(publish(owner, "TERMS", null, TEXT, 1), 201);
-        assertThat(r.get("version").asInt()).isEqualTo(2);
+        JsonNode r = ok(publish(owner, "TERMS", null, TEXT, 2), 201);
+        assertThat(r.get("version").asInt()).isEqualTo(3);
         assertThat(r.get("body").asText()).isEqualTo(TEXT);
-        assertThat(count("select count(*) from platform_document where kind = 'TERMS'")).isEqualTo(2);
-        assertThat(count("select count(*) from audit_log where action = 'platform-document.published' and organization_id is null and entity_id = 'TERMS:2'")).isEqualTo(1);
+        assertThat(count("select count(*) from platform_document where kind = 'TERMS'")).isEqualTo(3);
+        assertThat(count("select count(*) from audit_log where action = 'platform-document.published' and organization_id is null and entity_id = 'TERMS:3'")).isEqualTo(1);
     }
 
     @Test

@@ -12,12 +12,11 @@ import { useSession, type SessionView } from "@/features/auth/SessionProvider";
 import type { UnitSummary } from "@/features/units/useUnits";
 import type { StaffUser } from "@/features/users/useUsers";
 import { ApiError, api } from "@/lib/api";
-import { formatCurrency } from "@/lib/format";
 import { ActionError } from "@/components/errors/ActionError";
 
 type Phase = "form" | "sending" | "failed" | "forbidden";
 type Errors = { email?: string; confirmation?: string; password?: string; code?: string; form?: string };
-type Admins = { status: "loading" } | { status: "error" } | { status: "forbidden" } | { status: "ready"; list: StaffUser[]; units: UnitSummary[]; seatCents: number };
+type Admins = { status: "loading" } | { status: "error" } | { status: "forbidden" } | { status: "ready"; list: StaffUser[]; units: UnitSummary[] };
 
 const FORM_ID = "transfer-coordination-form";
 
@@ -41,10 +40,8 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    Promise.all([api<StaffUser[]>("/users?status=ACTIVE"), api<UnitSummary[]>("/units"), api<{ adminSeatCents: number }>("/organization/admin-seat-price")]).then(
-      ([list, all, price]) =>
-        alive &&
-        setAdmins({ status: "ready", list: list.filter((u) => u.role === "ADMINISTRATOR" && u.status === "ACTIVE"), units: all.filter((u) => u.active), seatCents: price.adminSeatCents }),
+    Promise.all([api<StaffUser[]>("/users?status=ACTIVE"), api<UnitSummary[]>("/units")]).then(
+      ([list, all]) => alive && setAdmins({ status: "ready", list: list.filter((u) => u.role === "ADMINISTRATOR" && u.status === "ACTIVE"), units: all.filter((u) => u.active) }),
       (e) => alive && setAdmins({ status: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" }),
     );
     return () => {
@@ -54,7 +51,6 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
 
   const list = admins.status === "ready" ? admins.list : [];
   const units = admins.status === "ready" ? admins.units : [];
-  const seatCents = admins.status === "ready" ? admins.seatCents : 0;
   const chosen = list.find((u) => u.linkId === linkId);
   // R10: unidade que o escolhido administra sozinho; sem marcar, ela ficaria sem Administrador.
   const alone = new Set(
@@ -173,16 +169,16 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
         </Field>
         <fieldset className="flex flex-col gap-1" disabled={sending}>
           <legend className="text-sm font-medium">{t("organization.transfer.keepLegend")}</legend>
-          <p className="text-xs text-muted-foreground">{t("organization.transfer.keepHint", { price: formatCurrency(seatCents) })}</p>
           {units.map((u) => (
             <div key={u.id}>
               <Checkbox label={u.name} checked={keep.includes(u.id)} onChange={() => toggle(u.id)} />
-              {alone.has(u.id) && !keep.includes(u.id) && <Banner tone="warn" className="ml-6">{t("organization.transfer.aloneWarning", { name: first })}</Banner>}
+              {alone.has(u.id) && !keep.includes(u.id) && (
+                <div className="ml-6">
+                  <Banner tone="warn">{t("organization.transfer.aloneWarning", { name: first })}</Banner>
+                </div>
+              )}
             </div>
           ))}
-          <p className="text-sm font-medium" aria-live="polite">
-            {keep.length === 0 ? t("organization.transfer.noCost") : t("organization.transfer.total", { total: formatCurrency(seatCents * keep.length) })}
-          </p>
         </fieldset>
         <SummaryBox
           label={t("organization.transfer.summaryLabel")}

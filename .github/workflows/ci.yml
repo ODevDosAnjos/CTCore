@@ -34,11 +34,16 @@ jobs:
       - id: areas
         run: bash infra/scripts/changed-areas.sh "${{ github.event.pull_request.base.sha || github.sha }}" "${{ github.event.pull_request.head.sha || github.sha }}" "${{ github.base_ref || 'main' }}" >> "$GITHUB_OUTPUT"
 
+  # Os *IT (mais de 90% do tempo) divididos em 3 partes por infra/scripts/partes-it.sh; os *Test rodam na parte 1 (#1260).
   backend:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-java@v6.1.0
@@ -49,28 +54,64 @@ jobs:
       - name: Baixar o Maven (repete se o repositório cair)
         working-directory: backend
         run: for i in 1 2 3; do ./mvnw -v && exit 0; sleep $((i * 20)); done; exit 1
-      # build + *Test + *IT (Testcontainers) + contrato OpenAPI + cobertura JaCoCo (80% / 100%)
+      # build + *Test (só na parte 1, com o contrato OpenAPI) + *IT da parte (Testcontainers). A cobertura é exigida em `backend-coverage`, com as partes somadas.
       # Limite do passo abaixo do limite do job, para os envios abaixo rodarem se o Maven travar (#763).
       # shell: bash liga o pipefail (o tee não esconde a falha). A cada 30 s, memória, disco e contêineres vão para o mesmo log.
-      # #1101: em 24/12 o verify levou de 663 a 1311 s (os *IT são mais de 90%; a máquina varia quase 2 vezes) e foi cortado aos 1332 s (22 min) sem teste vermelho; 35 min dá folga, e o job leva 5 min a mais para checkout, cache e envios.
-      - name: ./mvnw -B verify
-        timeout-minutes: 35
+      # Inteiro, o verify passou de 35 min e foi cortado sem teste vermelho; a máquina varia quase 2 vezes (#1101, #1260).
+      - name: ./mvnw -B verify (parte ${{ matrix.parte }} de 3)
+        timeout-minutes: 25
         shell: bash
         working-directory: backend
+        env:
+          PARTE: ${{ matrix.parte }}
         run: |
-          (while sleep 30; do date -u +%T; free -m; df -h /; docker stats --no-stream --format '{{.Image}} {{.MemUsage}}'; done) 2>&1 | tee resources.log &
+          (while sleep 30; do date -u +%T; free -m; df -h /; docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}'; done) 2>&1 | tee resources.log &
           trap 'kill $! 2>/dev/null || true' EXIT
-          ./mvnw -B verify 2>&1 | tee verify.log
+          bash ../infra/scripts/partes-it.sh lista "$PARTE" 3 .. > "$RUNNER_TEMP/partes-it.txt"
+          rapidos=()
+          [ "$PARTE" = 1 ] || rapidos=(-Dtest=NaoExiste -Dsurefire.failIfNoSpecifiedTests=false)
+          ./mvnw -B verify "-Dfailsafe.includesFile=$RUNNER_TEMP/partes-it.txt" -Djacoco.haltOnFailure=false "${rapidos[@]}" 2>&1 | tee verify.log
+      - name: Todas as classes *IT da parte rodaram
+        run: bash infra/scripts/partes-it.sh conferir ${{ matrix.parte }} 3
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: backend-jacoco-${{ matrix.parte }}
+          path: backend/target/jacoco.exec
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
-          name: backend-test-evidence
+          name: backend-test-evidence-${{ matrix.parte }}
           path: |
             backend/verify.log
             backend/resources.log
             backend/target/surefire-reports
             backend/target/failsafe-reports
           if-no-files-found: ignore
+
+  # Soma a cobertura das 3 partes e aplica as regras do pom.xml (80% / 100%).
+  backend-coverage:
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: backend-jacoco-*
+          path: backend/target/jacoco-partes
+      # Sem os dados, o JaCoCo pula a exigência e passa: por isso a contagem antes.
+      - name: Cobertura das 3 partes (JaCoCo)
+        working-directory: backend
+        run: |
+          [ "$(find target/jacoco-partes -name jacoco.exec -size +0 | wc -l)" = 3 ] || { echo "::error::faltam dados de cobertura de alguma parte"; exit 1; }
+          for i in 1 2 3; do ./mvnw -v && break; sleep $((i * 20)); done
+          ./mvnw -B compile jacoco:merge@merge jacoco:report@report jacoco:check@check
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -247,6 +288,8 @@ jobs:
         run: bash infra/scripts/numeracao.test.sh
       - name: Numeração de migrações e seeds sem repetição
         run: bash infra/scripts/numeracao.sh
+      - name: Prova da divisão dos testes de integração
+        run: bash infra/scripts/partes-it.test.sh
       - name: Prova da fila dos testes pesados
         run: node --test infra/scripts/fila.test.mjs
       - name: Prova da seleção por pasta
@@ -290,7 +333,7 @@ jobs:
 
   ci-gate:
     if: always()
-    needs: [changes, backend, frontend, e2e, visual, smoke, image-backend, image-frontend, security]
+    needs: [changes, backend, backend-coverage, frontend, e2e, visual, smoke, image-backend, image-frontend, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

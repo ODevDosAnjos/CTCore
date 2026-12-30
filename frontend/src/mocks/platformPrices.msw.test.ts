@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { platformPrices, publicPrices, resetPlatformPrices } from "./platformPrices";
 
 // RF-PNL-06 (CA1, CA3, CA4, CA6): as regras do simulado são as do servidor.
-const body = { baseCents: 20000, seatCents: 0, effectiveFrom: "2026-07-15" };
+const body = { baseCents: 20000, effectiveFrom: "2026-07-15" };
 const field = (r: { body?: unknown }) => (r.body as { fields: { field: string }[] }).fields[0]!.field;
 const read = () => platformPrices("OWNER", "GET", null, {}).body as { current: { baseCents: number; effectiveFrom: string | null }; scheduled: { id: string } | null };
 
@@ -21,9 +21,9 @@ describe("platformPrices", () => {
     expect(read().scheduled).toBeNull();
   });
 
-  it("CA3: recusa no campo sem gravar; 30 dias e vaga zero valem", () => {
+  it("CA3: recusa no campo sem gravar; 30 dias valem", () => {
     expect(field(platformPrices("OWNER", "POST", null, { ...body, baseCents: 0 }))).toBe("baseCents");
-    expect(field(platformPrices("OWNER", "POST", null, { ...body, seatCents: 1_000_001 }))).toBe("seatCents");
+    expect(field(platformPrices("OWNER", "POST", null, { ...body, baseCents: 1_000_001 }))).toBe("baseCents");
     expect(field(platformPrices("OWNER", "POST", null, { ...body, effectiveFrom: "2026-07-14" }))).toBe("effectiveFrom");
     expect(read().scheduled).toBeNull();
     expect(platformPrices("OWNER", "POST", null, body).status).toBe(201);
@@ -41,12 +41,12 @@ describe("platformPrices", () => {
     expect(read()).toMatchObject({ current: { baseCents: 20000, effectiveFrom: "2026-07-15" }, scheduled: null });
   });
 
-  it("#1146: o site lê só os dois valores em vigor, com os campos do contrato", () => {
+  it("#1146: o site lê só o valor em vigor, com o campo do contrato", () => {
     const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
     expect(Object.keys(publicPrices())).toEqual(openapi.components.schemas.PublicPrices.required);
     platformPrices("OWNER", "POST", null, body);
-    expect(publicPrices()).toEqual({ baseCents: 15000, seatCents: 5000 });
+    expect(publicPrices()).toEqual({ baseCents: 15000 });
     vi.setSystemTime(new Date("2026-07-15T15:00:00Z"));
-    expect(publicPrices()).toEqual({ baseCents: 20000, seatCents: 0 });
+    expect(publicPrices()).toEqual({ baseCents: 20000 });
   });
 });

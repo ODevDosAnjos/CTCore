@@ -14,7 +14,6 @@ import { FormFooter } from "@/components/ui/form-footer";
 import { FormCard } from "@/components/forms/FormPage";
 import { WindowSteps } from "@/components/ui/window-steps";
 import { ApiError, api } from "@/lib/api";
-import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { SwitchRow } from "./SwitchRow";
 import { usePostalCode } from "@/components/forms/usePostalCode";
@@ -88,11 +87,6 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
   const [step, setStep] = useState(0);
   const [f, setF] = useState<Form>(empty);
   const [chosen, setChosen] = useState<string[]>([]);
-  // RF-ORG-03 / D7: o valor da vaga é só informação do convite; se não carregar, o resumo aparece sem ele.
-  const [seatPrice, setSeatPrice] = useState<number>();
-  useEffect(() => {
-    api<{ adminSeatCents: number }>("/organization/admin-seat-price").then((r) => setSeatPrice(r.adminSeatCents), () => undefined);
-  }, []);
   const [catalog, setCatalog] = useState<Catalog>({
     status: "loading",
     items: [],
@@ -233,7 +227,7 @@ function Wizard({ onDone, onForbidden }: { onDone: (d: Done) => void; onForbidde
           ? t("units.new.inviteSummary", {
               name: f.adminName.trim(),
               email: f.adminEmail.trim(),
-            }) + (seatPrice === undefined ? "" : " " + t("units.new.inviteCost", { price: formatCurrency(seatPrice) }))
+            })
           : t("units.new.noInvite")}
       </p>
     </div>,

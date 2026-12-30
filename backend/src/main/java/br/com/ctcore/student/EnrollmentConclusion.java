@@ -60,7 +60,7 @@ public class EnrollmentConclusion {
     public record OriginInput(UUID levelId, Integer degree, LocalDate achievedOn, String proofKey) {}
 
     public record ModalityRequest(UUID unitId, UUID modalityId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId,
-            BenefitInput benefit, OriginInput origin) {}
+            BenefitInput benefit, OriginInput origin, List<AgeConfirmation> ageConfirmations) {}
 
     public record UnitRequest(UUID unitId, Boolean feeExempt, String feeExemptReason, String feeExemptReasonText) {}
 
@@ -79,7 +79,8 @@ public class EnrollmentConclusion {
     /** RN-MAT-19: cobranças em aberto do aluno nas unidades do pedido, para o Administrador decidir (a decisão por cobrança é da #73). */
     public record OpenDebt(int count, long totalCents) {}
 
-    public record Preview(List<ModalitySummary> modalities, List<UnitSummary> units, OpenDebt openDebt) {}
+    /** {@code ageWarnings}: RN-MAT-23, as turmas do pedido fora da faixa etária, confirmadas ou não. */
+    public record Preview(List<ModalitySummary> modalities, List<UnitSummary> units, OpenDebt openDebt, List<AgeConfirmation> ageWarnings) {}
 
     /** {@code inviteStatus}: SENT, FAILED, MINOR (sem convite próprio), EXISTING_ACCOUNT (conta ativa), NO_EMAIL ou EMAIL_IN_USE (de outra pessoa da academia, RN-ACE-28). */
     public record Concluded(UUID studentId, Enrollments.Enrollment enrollment, Preview summary, boolean termPending, String inviteStatus,
@@ -176,7 +177,8 @@ public class EnrollmentConclusion {
         if (req == null || req.modalities() == null) return null;
         List<Enrollments.ModalityInput> list = new ArrayList<>();
         for (ModalityRequest m : req.modalities()) {
-            list.add(m == null ? null : new Enrollments.ModalityInput(m.unitId(), m.modalityId(), m.primaryClassId(), m.otherClassIds(), m.planId()));
+            list.add(m == null ? null
+                    : new Enrollments.ModalityInput(m.unitId(), m.modalityId(), m.primaryClassId(), m.otherClassIds(), m.planId(), m.ageConfirmations()));
         }
         return list;
     }
@@ -192,9 +194,8 @@ public class EnrollmentConclusion {
         Enrollments.checkInputs(inputs);
         return transactions.execute(() -> {
             enrollments.requireUnits(who, inputs);
-            students.inOrganization(who.organizationId(), studentId);
-            enrollments.checkAges(who.organizationId(), studentId, inputs); // RN-MAT-23 (#659): a prévia também recusa a turma fora da faixa
-            return compute(who, req, facts(who.organizationId(), studentId));
+            LocalDate birth = students.inOrganization(who.organizationId(), studentId).birthDate();
+            return compute(who, req, facts(who.organizationId(), studentId), birth);
         });
     }
 
@@ -205,37 +206,27 @@ public class EnrollmentConclusion {
         Request req = new Request(in.modalities(), in.units());
         List<Enrollments.ModalityInput> inputs = inputs(req);
         Enrollments.checkInputs(inputs);
-        return transactions.execute(() -> {
-            Preview preview = compute(who, req, new Facts(null, false, 0, Set.of())); // antes da faixa: unidade de outra organização é 404
-            enrollments.checkAges(who.organizationId(), in.birthDate(), inputs);
-            return preview;
-        });
+        return transactions.execute(() -> compute(who, req, new Facts(null, false, 0, Set.of()), in.birthDate()));
     }
 
-    /** RF-MAT-02, R1 e R2: faixa etária e capacidade da turma, sem gravar nada. A faixa fora impede a matrícula (RN-MAT-23, #659); a capacidade só avisa. */
+    /** RF-MAT-02, R1 e R2: faixa etária da turma, sem gravar nada. Fora da faixa, a gravação pede a confirmação da gestão (RN-MAT-23). */
     public ClassWarnings warnings(AccountPrincipal who, UUID studentId, UUID classId) {
         students.requireAccess(who);
         if (classId == null) throw new ApiValidationException("classId", "obrigatório");
         return transactions.execute(() -> {
             UUID org = who.organizationId();
-            var c = jdbc.sql("select c.unit_id, u.timezone, c.capacity, a.id, a.name, a.min_age, a.max_age from training_class c "
+            var c = jdbc.sql("select c.unit_id, u.timezone, a.id, a.name, a.min_age, a.max_age from training_class c "
                     + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                     + "left join age_range a on a.organization_id = c.organization_id and a.id = c.age_range_id where c.organization_id = :org and c.id = :id")
                     .param("org", org).param("id", classId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), ZoneId.of(rs.getString(2)),
-                            rs.getObject(3), rs.getObject(4) == null ? null : new TrainingClasses.AgeRangeRef(rs.getObject(4, UUID.class), rs.getString(5),
-                                    rs.getInt(6), (Integer) rs.getObject(7))})
+                            rs.getObject(3) == null ? null : new TrainingClasses.AgeRangeRef(rs.getObject(3, UUID.class), rs.getString(4),
+                                    rs.getInt(5), (Integer) rs.getObject(6))})
                     .optional().orElseThrow(EnrollmentConclusion::missing);
             requireManage(who, (UUID) c[0]); // antes do aluno (RN-ALU-06)
             LocalDate birth = students.inOrganization(org, studentId).birthDate();
             int age = Period.between(birth, LocalDate.ofInstant(clock.instant(), (ZoneId) c[1])).getYears();
-            var range = (TrainingClasses.AgeRangeRef) c[3];
-            Integer capacity = (Integer) c[2];
-            int active = classes.activeStudentsOf(classId);
-            boolean in = jdbc.sql("select count(*) from enrollment_modality m where m.organization_id = :org and m.student_id = :s and m.status = 'ACTIVE' "
-                    + "and (m.primary_class_id = :c or exists (select 1 from enrollment_modality_class o where o.organization_id = m.organization_id "
-                    + "and o.modality_row_id = m.id and o.class_id = :c))").param("org", org).param("s", studentId).param("c", classId)
-                    .query(Integer.class).single() > 0;
-            return new ClassWarnings(age, range, ClassWarnings.outOfRange(age, range), capacity, active, ClassWarnings.over(active, in, capacity));
+            var range = (TrainingClasses.AgeRangeRef) c[2];
+            return new ClassWarnings(age, range, ClassWarnings.outOfRange(age, range));
         });
     }
 
@@ -320,7 +311,7 @@ public class EnrollmentConclusion {
         students.requireNotAnonymized(org, studentId);
         Facts facts = facts(org, studentId);
         Enrollments.Added added = enrollments.addLocked(who, studentId, inputs, ip);
-        Preview summary = compute(who, req, facts);
+        Preview summary = compute(who, req, facts, student.birthDate());
         Map<UUID, UnitRow> unitRows = new HashMap<>();
         for (int i = 0; i < req.modalities().size(); i++) {
             ModalityRequest m = req.modalities().get(i);
@@ -376,7 +367,7 @@ public class EnrollmentConclusion {
     }
 
     /** R1, R2, R3: valores por modalidade e, por unidade, vencimento, taxa e segunda cobrança. Só lê. */
-    private Preview compute(AccountPrincipal who, Request req, Facts facts) {
+    private Preview compute(AccountPrincipal who, Request req, Facts facts, LocalDate birth) {
         UUID org = who.organizationId();
         Map<UUID, UnitRow> units = new LinkedHashMap<>();
         for (ModalityRequest m : req.modalities()) {
@@ -441,7 +432,7 @@ public class EnrollmentConclusion {
         var debt = facts.studentId() == null ? new OpenDebt(0, 0) : jdbc.sql("select count(*), coalesce(sum(amount_cents), 0) from charge where organization_id = :org and student_id = :s and status = 'OPEN' "
                 + "and unit_id in (:units)").param("org", org).param("s", facts.studentId()).param("units", units.keySet())
                 .query((rs, n) -> new OpenDebt(rs.getInt(1), rs.getLong(2))).single();
-        return new Preview(modalities, summaries, debt);
+        return new Preview(modalities, summaries, debt, enrollments.ageWarnings(org, birth, inputs(req)));
     }
 
     /** A mensalidade que a geração do dia {@code on} cria (a mesma regra de {@code ChargePricing}): o benefício já vencido nesse dia não vale. */

@@ -46,7 +46,6 @@ function Body({ user, onClose, onDone }: { user: StaffUser; onClose: () => void;
     <Modal open onOpenChange={(o) => !o && !busy && onClose()} title={t("administrators.deactivate.title", { name: user.name })}>
       <div className="flex flex-col gap-3">
         <p>{t(user.status === "PENDING" ? "administrators.deactivate.summaryPending" : "administrators.deactivate.summary")}</p>
-        {user.status === "ACTIVE" && <p className="text-[13px] text-muted-foreground">{t("administrators.cost.noRefund")}</p>}
         {affected.length > 0 && (
           <Banner tone="warn">
             <p className="font-medium">{t("administrators.lastAdmin.explain")}</p>

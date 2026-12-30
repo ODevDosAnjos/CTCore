@@ -11,6 +11,8 @@ import { Switch } from "@/components/ui/switch";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatPhoneDisplay } from "@/lib/format";
 import { useClassChoices } from "../ModalityPickers";
+import { AgeRangeConfirm } from "../AgeRangeConfirm";
+import { isConfirmed, pendingAge, type AgeConfirmation } from "../ageRange";
 
 import { useResource } from "../useStudentRecord";
 import { previewEnrollment } from "./api";
@@ -202,12 +204,17 @@ function ModalityCard({
   planName,
   planCents,
   unitName,
+  warnings,
+  onAgeConfirm,
   onEdit,
 }: {
   draft: ModalityDraft;
   planName: string;
   planCents: number;
   unitName: string;
+  /** Turmas desta modalidade fora da faixa etária, vindas da prévia. */
+  warnings: AgeConfirmation[];
+  onAgeConfirm: (confirmations: AgeConfirmation[]) => void;
   onEdit: () => void;
 }) {
   const { t } = useTranslation();
@@ -217,6 +224,9 @@ function ModalityCard({
     draft.origin.on ? `/modalities/${draft.modalityId}/graduation` : null,
   );
   const klass = classes.data?.items.find((c) => c.id === draft.primaryClassId);
+  // Só o que falta confirmar aparece; o que for marcado aqui continua na tela, para poder desmarcar.
+  const [marked, setMarked] = useState<AgeConfirmation[]>([]);
+  const asked = warnings.filter((w) => !isConfirmed(w, draft.ageConfirmations) || isConfirmed(w, marked));
   const b = draft.benefit;
   const benefit = b.on
     ? t(`${k}benefitValue`, {
@@ -246,6 +256,15 @@ function ModalityCard({
           ],
         ]}
       />
+      <AgeRangeConfirm
+        warnings={asked}
+        name={(id) => (warnings.length > 1 || id !== draft.primaryClassId ? classes.data?.items.find((c) => c.id === id)?.name : undefined)}
+        value={draft.ageConfirmations}
+        onChange={(next) => {
+          setMarked((m) => [...m, ...next.filter((c) => !isConfirmed(c, draft.ageConfirmations))]);
+          onAgeConfirm(next);
+        }}
+      />
     </Card>
   );
 }
@@ -266,6 +285,8 @@ export function StepSummary({
   onPayNow,
   onUnitChange,
   onInvalid,
+  onAgeConfirm,
+  onAgePending,
   onEditStudent,
   onEditModalities,
 }: {
@@ -283,6 +304,9 @@ export function StepSummary({
   onPayNow: (v: boolean) => void;
   onUnitChange: (unitId: string, d: UnitDraft) => void;
   onInvalid: (e: ApiError) => void;
+  onAgeConfirm: (key: string, confirmations: AgeConfirmation[]) => void;
+  /** Avisa quando há turma fora da faixa etária sem confirmação: o assistente desabilita "Concluir Matrícula" (RN-MAT-23). */
+  onAgePending: (pending: boolean) => void;
   /** Volta à etapa Aluno; sem ela (aluno que veio da ficha) os blocos do aluno não oferecem "Alterar". */
   onEditStudent?: () => void;
   onEditModalities: () => void;
@@ -296,6 +320,9 @@ export function StepSummary({
     if (invalid) onInvalid(new ApiError(422, invalid.message, Object.entries(invalid.fields).map(([field, message]) => ({ field, message }))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalid]);
+  const ageWarnings = last?.ageWarnings ?? [];
+  const agePending = pendingAge(ageWarnings, modalities.flatMap((m) => m.ageConfirmations ?? []));
+  useEffect(() => onAgePending(agePending), [agePending]); // eslint-disable-line react-hooks/exhaustive-deps
   if (state.status === "forbidden") return <ForbiddenState />;
   if (state.status === "error") return <ErrorState onRetry={retry} />;
   const preview = last;
@@ -361,6 +388,8 @@ export function StepSummary({
             planName={preview.modalities[i]?.planName ?? ""}
             planCents={preview.modalities[i]?.planCents ?? 0}
             unitName={unitName(m.unitId)}
+            warnings={ageWarnings.filter((w) => w.classId === m.primaryClassId || m.otherClassIds.includes(w.classId))}
+            onAgeConfirm={(next) => onAgeConfirm(m.key, next)}
             onEdit={onEditModalities}
           />
         ))}

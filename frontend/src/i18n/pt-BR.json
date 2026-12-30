@@ -115,6 +115,7 @@
       "received": "Recebido Hoje",
       "receivedCount_one": "{{count}} pagamento",
       "receivedCount_other": "{{count}} pagamentos",
+      "refundedHint": "Devolvido: {{value}}",
       "dueToday": "Vencem Hoje",
       "dueTodayCount_one": "{{count}} mensalidade",
       "dueTodayCount_other": "{{count}} mensalidades",
@@ -134,6 +135,7 @@
       "receivedNone": "Nada recebido em {{month}} até o dia {{day}}",
       "receivedMore": "{{percent}}% a mais que {{month}} até o dia {{day}}",
       "receivedLess": "{{percent}}% a menos que {{month}} até o dia {{day}}",
+      "refundedHint": "Devolvido: {{value}}",
       "previous": "Mês Anterior",
       "overdue": "Em Atraso",
       "overdueCount_one": "{{count}} cobrança",
@@ -267,7 +269,7 @@
       "discountCycles_other": "Desconto do cupom ({{value}}, {{count}} ciclos)",
       "discountForever": "Desconto do cupom ({{value}}, sem prazo)",
       "total": "Total da primeira fatura",
-      "note": "A primeira fatura vale só pela base do plano. As vagas de administradores entram nas faturas seguintes.",
+      "note": "A primeira fatura já é o valor da assinatura. Toda a equipe está incluída.",
       "accept": "Aceites obrigatórios",
       "documents": {
         "TERMS": "Li e aceito os Termos de uso",
@@ -741,9 +743,6 @@
       "open": "Transferir Coordenação",
       "intro": "Só existe um Coordenador por organização. Depois da transferência, você perde o acesso à gestão, a menos que marque abaixo as unidades em que continua como Administrador.",
       "keepLegend": "Unidades em que você continua como Administrador",
-      "keepHint": "+{{price}}/mês por unidade",
-      "noCost": "Nenhuma unidade marcada: sem custo adicional.",
-      "total": "Custo adicional: {{total}}/mês",
       "aloneWarning": "{{name}} é a única pessoa que administra esta unidade. Marque a unidade para não ficar sem Administrador.",
       "keepInvalid": "Escolha só unidades ativas da organização, sem repetir.",
       "lastAdmin": "Estas unidades ficariam sem Administrador: {{units}}. Marque-as e tente de novo.",
@@ -849,12 +848,6 @@
     "lastAccess": "Último Acesso",
     "never": "Nunca Entrou",
     "status": "Situação",
-    "cost": {
-      "perUnit": "+{{price}}/mês por unidade",
-      "rise": "Sua próxima fatura sobe {{total}}/mês",
-      "riseUnits": "+{{total}}/mês pelas unidades incluídas",
-      "noRefund": "Tirar unidade ou desativar não gera devolução no ciclo atual; a fatura só reflete a mudança no ciclo seguinte."
-    },
     "statuses": {
       "PENDING": "Convite Enviado",
       "ACTIVE": "Ativo",
@@ -868,7 +861,7 @@
     "invite": {
       "button": "Convidar",
       "title": "Convidar Administrador",
-      "notice": "O convite vale 7 dias. Se não for aceito, você recebe uma notificação para reenviar. A vaga só passa a ser cobrada quando o convite for aceito.",
+      "notice": "O convite vale 7 dias. Se não for aceito, você recebe uma notificação para reenviar.",
       "name": "Nome",
       "email": "E-mail",
       "nameRequired": "Informe o nome.",
@@ -1187,6 +1180,23 @@
       "status": "Situação",
       "financial": "Financeiro"
     },
+    "ageRange": {
+      "warning_zero": "Fora da faixa etária da turma: 0 anos, faixa {{range}}",
+      "warning_one": "Fora da faixa etária da turma: {{count}} ano, faixa {{range}}",
+      "warning_other": "Fora da faixa etária da turma: {{count}} anos, faixa {{range}}",
+      "named_zero": "{{name}}: fora da faixa etária da turma: 0 anos, faixa {{range}}",
+      "named_one": "{{name}}: fora da faixa etária da turma: {{count}} ano, faixa {{range}}",
+      "named_other": "{{name}}: fora da faixa etária da turma: {{count}} anos, faixa {{range}}",
+      "person_zero": "{{name}}: 0 anos",
+      "person_one": "{{name}}: {{count}} ano",
+      "person_other": "{{name}}: {{count}} anos",
+      "batch": "Fora da faixa etária da turma, faixa {{range}}:",
+      "batchList": "Alunos fora da faixa etária",
+      "between": "{{min}} a {{max}}",
+      "from": "{{min}} ou mais",
+      "accept": "Confirmo a entrada fora da faixa etária",
+      "acceptBatch": "Confirmo a entrada destes alunos fora da faixa etária"
+    },
     "age_one": "{{count}} ano",
     "age_other": "{{count}} anos",
     "filters": {
@@ -1234,7 +1244,7 @@
       "sections": {
         "photo": "Foto",
         "personal": "Dados pessoais",
-        "address": "Endereço do aluno"
+        "address": "Endereço do aluno (Opcional)"
       },
       "healthNote": "Não guardamos dados de saúde. Atestados ficam fora do sistema.",
       "stateChoose": "Escolha a UF",
@@ -1444,9 +1454,9 @@
         "reasonOptional": "Motivo (Opcional)",
         "reasonLabel": "Motivo",
         "summaryLabel": "Resumo",
+        "enrolled_zero": "0 alunos",
         "enrolled_one": "{{count}} aluno",
         "enrolled_other": "{{count}} alunos",
-        "occupancy": "{{count}} de {{max}}",
         "months": {
           "1": "jan",
           "2": "fev",
@@ -1929,8 +1939,8 @@
         "accessEnds": "O acesso dele como professor é desligado agora. O histórico de aulas e graduações continua. Se ele também é aluno ou responsável, esse acesso continua.",
         "confirmYes": "Sim, inativar",
         "confirmLabel": "Inativar professor",
-        "managementEnds": "Ele também deixa de administrar: {{units}}. Não há devolução do valor do ciclo em andamento.",
-        "managementEndsOf": "O acesso de gestão de {{name}}, que tem o mesmo e-mail deste professor, também acaba em: {{units}}. Confira se é a mesma pessoa antes de inativar. Não há devolução do valor do ciclo em andamento.",
+        "managementEnds": "Ele também deixa de administrar: {{units}}.",
+        "managementEndsOf": "O acesso de gestão de {{name}}, que tem o mesmo e-mail deste professor, também acaba em: {{units}}. Confira se é a mesma pessoa antes de inativar.",
         "staysCoordinator": "Ele continua Coordenador da academia.",
         "blocked": {
           "INACTIVE": "Este professor já está inativo.",
@@ -1972,16 +1982,13 @@
         "readOnly": "Só o Coordenador liga ou desliga.",
         "enable": {
           "title": "Também faz gestão em {{unit}}",
-          "summary": "{{name}} passa a ser Administrador desta unidade, com a mesma conta.",
-          "cost": "+{{value}}/mês por unidade, a partir da próxima fatura.",
+          "summary": "{{name}} poderá fazer nesta unidade tudo o que um Administrador faz.",
           "twoStep": "O professor terá de ativar a verificação em duas etapas.",
-          "noRefund": "Desligar no meio do ciclo não devolve valor.",
           "confirmYes": "Sim, ligar"
         },
         "disable": {
           "title": "Tirar a gestão de {{unit}}",
           "summary": "{{name}} deixa de ser Administrador desta unidade. O acesso como professor continua.",
-          "noRefund": "Não há devolução do valor do ciclo em andamento.",
           "confirmYes": "Sim, desligar"
         },
         "done": "Gestão atualizada.",
@@ -2047,8 +2054,7 @@
         },
         "management": {
           "title": "Gestão da Unidade",
-          "seat": "Cada unidade ligada ocupa uma vaga de Administrador.",
-          "cost": "Custo: {{value}} por mês por unidade."
+          "hint": "Nas unidades ligadas, o professor também é Administrador."
         }
       },
       "modalityColumn": "Modalidade",
@@ -2188,6 +2194,7 @@
       "shiftNone": "Data e horário das seguintes ficam como estão.",
       "reach_one": "Atinge só aulas ainda não iniciadas da turma: {{count}} aula até {{until}}.",
       "reach_other": "Atinge só aulas ainda não iniciadas da turma: {{count}} aulas até {{until}}.",
+      "sameHoursOnly": "O horário novo vale nos dias da turma que têm este mesmo horário.",
       "substitution": "O titular da turma não muda; a aula vira “Substituição”.",
       "notify": "Avisar a Turma",
       "notifyHelp": "Abre o comunicado pronto depois de salvar",
@@ -2493,10 +2500,6 @@
         "unpaid": "Cobranças Já Geradas e Não Pagas ({{count}})",
         "unpaidKeep": "Manter no Valor Antigo (Padrão)",
         "unpaidAdjust": "Ajustar para o Valor Novo",
-        "paid": "Cobranças de Meses Futuros Já Pagas ({{count}})",
-        "paidNone": "Não Cobrar a Diferença (Padrão)",
-        "paidCharge": "Cobrar “Diferença de Reajuste” Numa Cobrança Separada",
-        "paidAside": "O Aluno É Avisado",
         "note": "Cobrança paga nunca muda. A escolha vai para a auditoria."
       },
       "required": "Campo Obrigatório",
@@ -2749,12 +2752,10 @@
     "slotText": "{{days}} · {{from}}–{{to}}",
     "none": "—",
     "assistants": "aux. {{names}}",
-    "students": "{{count}} / {{capacity}}",
-    "studentsNoCap": "{{count}} · sem limite",
-    "cardStudents": "{{count}}/{{capacity}}",
-    "cardNoCap": "{{count}}/—",
+    "cardStudents_zero": "0 alunos",
+    "cardStudents_one": "{{count}} aluno",
+    "cardStudents_other": "{{count}} alunos",
     "cardLine": "{{days}} · {{teacher}}",
-    "over": "Acima da Capacidade ({{count}}/{{capacity}})",
     "withoutActiveHead": "Sem Professor Ativo",
     "statuses": {
       "ACTIVE": "Ativa",
@@ -2780,9 +2781,6 @@
       "chooseHead": "Escolher Titular",
       "headLine": "{{name}} (titular)",
       "assistantLine": "{{name}} (auxiliar)",
-      "capacity": "Capacidade",
-      "capacityLine": "{{count}} · só avisa",
-      "noCapacity": "Sem Limite",
       "activeStudents": "Alunos Ativos",
       "studentsSummary": "{{primary}} na turma principal · {{other}} como outro horário",
       "noStudents": "Nenhum aluno ativo nesta turma.",
@@ -2832,8 +2830,8 @@
       "newTitle": "Nova Turma",
       "sections": {
         "data": "Dados da turma",
-        "schedule": "Dias e Horário",
-        "team": "Professores e vagas"
+        "schedule": "Dias e Horários",
+        "team": "Professores"
       },
       "editTitle": "Editar Turma",
       "created": "Turma criada.",
@@ -2851,15 +2849,15 @@
       "choose": "Escolha",
       "days": "Dias da Semana",
       "start": "Início",
+      "startOf": "Início de {{day}}",
       "end": "Término",
-      "scheduleChanged": "Você mudou os horários. As aulas futuras serão refeitas, menos as alteradas à mão.",
+      "endOf": "Término de {{day}}",
+      "scheduleChanged": "Você mudou os horários. As aulas futuras dos dias alterados serão refeitas, menos as alteradas à mão.",
       "notify": "Avisar a Turma",
       "headSwap": "Para salvar, troque o titular",
       "assistantsSearch": "Buscar Professor",
       "assistantsChosen": "Auxiliares Escolhidos",
       "removeAssistant": "Remover {{name}}",
-      "capacity": "Capacidade",
-      "capacityHelp": "De 1 a 30. Só avisa; não impede matrícula",
       "head": "Professor Titular",
       "assistants": "Professores Auxiliares",
       "headGone": "{{name}} está inativo. Escolha outro titular.",
@@ -2870,7 +2868,6 @@
       "headRequired": "Escolha o professor titular.",
       "scheduleRequired": "Marque ao menos um dia com horário.",
       "scheduleOrder": "O término deve ser depois do início.",
-      "capacityInvalid": "Informe um número de 1 a 30.",
       "conflict": "Já existe uma turma ativa com este nome na unidade. Mude a faixa etária, a variação ou o horário. Nada foi salvo.",
       "error": "Não foi possível salvar. Nada foi salvo. Tente de novo.",
       "save": "Salvar",
@@ -3164,7 +3161,6 @@
       "inviteEmail": "E-mail do Administrador",
       "inviteIncomplete": "Informe o nome e o e-mail juntos, ou deixe os dois vazios.",
       "inviteSummary": "Vamos enviar um convite de Administrador desta unidade para {{name}} ({{email}}).",
-      "inviteCost": "+{{price}}/mês na sua próxima fatura, a partir do aceite do convite.",
       "noInvite": "Nenhum convite será enviado agora.",
       "continue": "Continuar",
       "finish": "Criar",
@@ -3390,7 +3386,7 @@
     },
     "channelEmail": "E-mail",
     "blockNoticeTitle": "5 Dias Antes do Bloqueio",
-    "blockNoticeText": "Fixo. Vai também por SMS se o aluno não abriu os e-mails.",
+    "blockNoticeText": "Fixo. Vai por e-mail.",
     "alwaysOn": "Sempre Ligado",
     "minors": "Menores de Idade",
     "minorsValue": "Vão para o responsável financeiro",
@@ -4100,7 +4096,7 @@
         "coordinator": "Coordenador",
         "city": "Cidade",
         "units": "Unidades",
-        "seats": "Vagas de Administrador",
+        "administrators": "Administradores",
         "discount": "Desconto",
         "invoice": "Fatura",
         "status": "Assinatura",
@@ -4108,8 +4104,8 @@
         "lastAccess": "Último Acesso",
         "joined": "Entrada"
       },
-      "seats": "{{now}} hoje · pico {{peak}}",
-      "seatsNoPeak": "{{now}} hoje",
+      "administratorsCount_one": "{{count}} Administrador",
+      "administratorsCount_other": "{{count}} Administradores",
       "discountPercent": "{{value}}%",
       "quick": {
         "label": "Situação",
@@ -4179,17 +4175,15 @@
         "inactive": "Inativa"
       },
       "people": {
-        "title": "Equipe e Vagas",
+        "title": "Equipe",
         "empty": "Nenhum Coordenador nem Administrador.",
-        "seats": "Vagas de Administrador: {{now}} hoje · pico {{peak}}",
-        "seatsNoPeak": "Vagas de Administrador: {{now}} hoje",
+        "administrators": "Administradores: {{count}}",
         "columns": {
           "name": "Nome",
           "role": "Perfil",
           "status": "Situação",
           "lastAccess": "Último Acesso",
-          "units": "Unidades",
-          "seats": "Vagas"
+          "units": "Unidades"
         },
         "roles": {
           "COORDINATOR": "Coordenador",
@@ -4209,7 +4203,6 @@
         "cycleValue": "{{start}} a {{end}}",
         "courtesyUntil": "Cortesia até",
         "cancelRequestedAt": "Cancelamento pedido em",
-        "seats": "Vagas",
         "invoice": "Fatura do ciclo"
       },
       "discount": {
@@ -4236,8 +4229,7 @@
         "columns": {
           "cycle": "Ciclo",
           "due": "Vencimento",
-          "base": "Base",
-          "seats": "Vagas",
+          "base": "Valor",
           "discount": "Desconto",
           "total": "Total",
           "status": "Situação",
@@ -4413,14 +4405,11 @@
         "noneText": "Nada fora do normal no momento.",
         "kinds": {
           "REFUND_REPEAT": "Reembolso",
-          "SEAT_SWAP": "Padrão estranho",
           "DIVERGENCE": "Divergência",
           "WEBHOOK_FAILURE": "Webhook"
         },
         "texts": {
           "REFUND_REPEAT": "Cadastro “{{name}}” repete CNPJ, CPF, telefone ou pagador de quem recebeu reembolso em {{month}}",
-          "SEAT_SWAP_one": "{{name}}: {{count}} troca de vaga de Administrador em 2 dias",
-          "SEAT_SWAP_other": "{{name}}: {{count}} trocas de vaga de Administrador em 2 dias",
           "DIVERGENCE": "{{name}}: divergência da conciliação em aberto",
           "WEBHOOK_FAILURE": "{{name}}: falha de webhook em aberto"
         }
@@ -4433,8 +4422,7 @@
       "scheduled": "Programado",
       "none": "Nenhum preço programado.",
       "launch": "Preço de lançamento",
-      "base": "Base",
-      "seat": "Vaga de Administrador",
+      "base": "Valor por mês",
       "effectiveFrom": "Início",
       "effectiveFromHint": "A partir de 30 dias de hoje.",
       "announced": "Aviso enviado em {{date}}.",
@@ -4452,8 +4440,7 @@
         "done": "Preço programado cancelado."
       },
       "errors": {
-        "baseCents": "Informe o valor da base, de R$ 0,01 a R$ 10.000,00.",
-        "seatCents": "Informe o valor da vaga, até R$ 10.000,00.",
+        "baseCents": "Informe o valor, de R$ 0,01 a R$ 10.000,00.",
         "effectiveFrom": "Escolha uma data a 30 dias ou mais de hoje.",
         "notFound": "Este preço programado não existe mais.",
         "forbidden": "Você não tem permissão para esta ação.",
@@ -4594,7 +4581,7 @@
       },
       "readOnly": {
         "title": "Assinatura em Somente Leitura",
-        "text": "Você consulta e exporta, mas não cadastra nem altera, até a fatura ser paga."
+        "text": "Você consulta, exporta e registra pagamentos; o resto volta quando a fatura for paga."
       },
       "suspended": {
         "title": "Assinatura Suspensa",
@@ -4716,7 +4703,10 @@
     "UNRECORDED_GRADUATION": "Graduação Anterior Não Registrada",
     "WRONG_LEVEL_OR_DEGREE": "Nível ou Grau Errado",
     "WRONG_DATE": "Data Errada",
-    "DUPLICATE_RECORD": "Registro em Duplicidade"
+    "DUPLICATE_RECORD": "Registro em Duplicidade",
+    "PAID_WRONG_ACCOUNT": "Paguei a Conta Errada",
+    "PAID_WRONG_VALUE": "Valor Errado",
+    "PAID_WRONG_DATE_OR_METHOD": "Data ou Meio Errado"
   },
   "counter": {
     "nearLimit": "Faltam poucos caracteres para o limite.",
@@ -4815,10 +4805,7 @@
       "limit": "O aluno pode ter no máximo {{max}} modalidades ativas.",
       "noModality": "Esta unidade não tem modalidade para este aluno.",
       "noClass": "Não há turma ativa para esta modalidade na unidade. Crie uma turma e volte.",
-      "warnLoading": "Conferindo a capacidade da turma…",
       "outOfRange": "fora da faixa etária ({{range}})",
-      "outOfRangeChosen": "A idade do aluno está fora da faixa etária desta turma. Escolha outra turma.",
-      "warnCapacity": "Com esta matrícula, a turma fica com {{count}} de {{capacity}}.",
       "noPlan": "Não há plano ativo para esta modalidade na unidade. Crie um plano e volte.",
       "benefit": {
         "title": "Benefício (Opcional)",
@@ -4937,6 +4924,7 @@
       "month": "Mês",
       "previous": "Mês anterior: {{value}}",
       "noPrevious": "Mês anterior: —",
+      "refundedHint": "Devolvido: {{value}}",
       "received": "Recebido",
       "paid": "Pago",
       "result": "Resultado",
@@ -5035,6 +5023,8 @@
     },
     "actions": {
       "pay": "Pagar",
+      "undo": "Desfazer Pagamento",
+      "history": "Ver Histórico",
       "confirm": "Confirmar Valor",
       "edit": "Editar",
       "stop": "Parar Recorrência",
@@ -5117,6 +5107,39 @@
         "422": "Confira os dados informados. Nada foi salvo.",
         "generic": "Não foi possível confirmar o valor. Nada foi salvo. Tente de novo."
       }
+    },
+    "undo": {
+      "title": "Desfazer Pagamento",
+      "submit": "Desfazer",
+      "submitLabel": "Desfazer pagamento",
+      "done": "Pagamento desfeito.",
+      "reason": "Motivo",
+      "paid": "Pago em {{date}} · {{method}}",
+      "note": "A conta volta a ficar em aberto. O pagamento e o comprovante ficam no histórico.",
+      "failure": {
+        "403": "Você não tem permissão para desfazer pagamentos nesta unidade.",
+        "404": "Esta conta não existe mais.",
+        "409": "Este pagamento já foi desfeito ou mudou. Nada foi salvo. A lista foi atualizada.",
+        "422": "Confira os dados informados. Nada foi salvo."
+      }
+    },
+    "history": {
+      "eyebrow": "Conta a Pagar",
+      "title": "Histórico da Conta",
+      "subtitle": "{{category}} · {{value}} · Vence em {{due}}",
+      "heading": "Histórico",
+      "created": "Lançada por {{name}} em {{date}}",
+      "payment": "Pagamento",
+      "paid": "Pago em {{date}} · {{method}} · {{value}}",
+      "registered": "Registrado por {{name}} em {{date}}",
+      "registeredNoDate": "Registrado por {{name}}",
+      "receipt": "Ver Comprovante",
+      "undone": "Desfeito",
+      "undoneBy": "Desfeito por {{name}} em {{date}} · Motivo: {{reason}}",
+      "canceled": "Cancelada por {{name}} em {{date}} · Motivo: {{reason}}",
+      "noPayments": "Nenhum pagamento registrado.",
+      "notFound": "Conta Não Encontrada",
+      "notFoundText": "Ela não existe ou está fora das suas unidades."
     },
     "cancel": {
       "title": "Cancelar Conta",
@@ -5421,6 +5444,7 @@
     "daily": {
       "cards": {
         "total": "Recebido no período",
+        "count_zero": "0 pagamentos",
         "count_one": "{{count}} pagamento",
         "count_other": "{{count}} pagamentos"
       },
@@ -5437,6 +5461,8 @@
       "byMethod": "Por Meio",
       "byRegistrar": "Por Quem Criou",
       "totalRow": "Total",
+      "refunded": "Devolvido",
+      "refundedHint": "Devolvido: {{value}}",
       "method": {
         "PIX_MP": "Pix pelo Portal",
         "CARD": "Cartão pelo Portal",
@@ -5886,13 +5912,13 @@
     "title": "Aula Experimental Grátis",
     "free": "A aula é gratuita, sem compromisso.",
     "step1": "Você envia o pedido.",
-    "step2": "A unidade chama no WhatsApp.",
+    "step2": "A unidade entra em contato com você.",
     "step3": "É só chegar.",
     "forWhom": "Para quem é a aula",
     "forMe": "Para mim",
     "forChild": "Para meu filho ou filha",
     "contactName": "Seu nome",
-    "phone": "WhatsApp",
+    "phone": "Celular",
     "childName": "Nome da criança",
     "childAge": "Idade",
     "modality": "Modalidade",
@@ -5913,20 +5939,44 @@
     "privacyRequired": "Aceite a política de privacidade para enviar.",
     "modalityInvalid": "Esta modalidade não é oferecida pela unidade.",
     "messageInvalid": "Use até 500 caracteres.",
-    "failed": "Não foi possível enviar. O que você preencheu está mantido; tente de novo ou fale pelo WhatsApp.",
+    "failed": "Não foi possível enviar. O que você preencheu está mantido; tente de novo.",
+    "failedWithPhone": "Não foi possível enviar. O que você preencheu está mantido; tente de novo ou fale com a unidade: {{phone}}.",
     "tooMany": "Muitos envios seguidos. Tente de novo em uma hora.",
     "challenge": "Não foi possível confirmar que é você. Tente enviar de novo.",
-    "whatsapp": "Prefiro falar no WhatsApp",
-    "whatsappText": "Olá! Quero fazer uma aula experimental na {{unit}}.",
     "sentTitle": "Pedido Enviado",
-    "sentText": "A unidade vai chamar você no WhatsApp {{phone}}.",
-    "sentChild": "A unidade vai chamar você no WhatsApp {{phone}} sobre a aula de {{child}}.",
+    "sentText": "A unidade vai entrar em contato pelo celular {{phone}}.",
+    "sentChild": "A unidade vai entrar em contato pelo celular {{phone}} sobre a aula de {{child}}.",
     "again": "Enviar outro pedido",
     "closedTitle": "Esta unidade não está recebendo pedidos por aqui",
     "closedText": "Fale com a unidade: {{phone}}.",
     "closedTextNoPhone": "Procure a unidade para saber como fazer uma aula.",
     "notFoundText": "Confira o endereço da unidade e tente de novo.",
     "madeWith": "feito com ctcore"
+  },
+  "payByLink": {
+    "documentTitle": "Pagar Cobrança",
+    "title": "Cobrança de {{name}}",
+    "reference": "Referência",
+    "dueOn": "Vencimento",
+    "amount": "Valor",
+    "paidAt": "Pago em",
+    "pay": "Pagar {{value}}",
+    "paid": "Pagamento confirmado.",
+    "receipt": "Baixar Recibo {{number}}",
+    "inReview": "O comprovante do Pix está em conferência na academia.",
+    "boleto": "Já há um boleto desta cobrança, com vencimento em {{date}}. Se você já pagou, não pague de novo.",
+    "offline": "Pagamento online indisponível. Fale com a academia.",
+    "portal": "Entrar no Portal",
+    "tooManyTitle": "Muitas Tentativas",
+    "tooMany": "Muitas tentativas. Tente de novo mais tarde.",
+    "startError": "Não foi possível abrir o pagamento. Nada foi cobrado. Tente de novo.",
+    "backToCharge": "Voltar à Cobrança",
+    "notFoundTitle": "Link Não Encontrado",
+    "notFoundText": "Confira se o endereço está completo ou abra de novo o link do e-mail. Se continuar, fale com a academia.",
+    "closedTitle": "Este Link Não Vale Mais",
+    "closedText": "Fale com a academia.",
+    "unavailableTitle": "Pagamento Indisponível no Momento",
+    "unavailableText": "Fale com a academia."
   },
   "publicReceipt": {
     "title": "Recibo Número {{number}}",
@@ -6093,6 +6143,8 @@
   },
   "address": {
     "add": "Adicionar Endereço",
+    "clear": "Limpar Endereço",
+    "help": "Se informar o endereço, preencha CEP, rua, número, bairro, cidade e UF, ou deixe tudo em branco.",
     "searching": "Buscando o CEP…",
     "notFound": "Não achamos o CEP; preencha o endereço."
   },
@@ -6128,12 +6180,6 @@
     "summary": {
       "situation": "Situação",
       "cycle": "Ciclo de {{start}} a {{end}}",
-      "seatsTitle": "Vagas de Administrador",
-      "seatsNow": "Vagas hoje",
-      "seatsPeak": "Pico do ciclo: {{count}}",
-      "seatsNone": "Nenhum Administrador ocupa vaga hoje.",
-      "seatRow": "{{unit}}: {{name}}",
-      "seatsNote": "O Coordenador não ocupa vaga.",
       "discountTitle": "Desconto",
       "discountNone": "Nenhum",
       "discountPercent": "{{value}}%",
@@ -6142,9 +6188,7 @@
       "discountCycles_other": "por mais {{count}} ciclos",
       "forecastTitle": "Próxima Fatura",
       "forecastDue": "Vence em {{date}}",
-      "base": "Base",
-      "seats_one": "{{count}} vaga × {{price}}",
-      "seats_other": "{{count}} vagas × {{price}}",
+      "base": "Assinatura",
       "discount": "Desconto",
       "total": "Total previsto",
       "courtesy": "Cortesia até {{date}}"
@@ -6178,8 +6222,7 @@
       "holder": "Titular",
       "document": "CNPJ ou CPF",
       "period": "Período",
-      "base": "Base",
-      "seats": "Vagas de Administrador ({{count}} × {{price}})",
+      "base": "Assinatura",
       "discount": "Desconto",
       "total": "Total pago",
       "method": "Forma de Pagamento",
@@ -6200,7 +6243,7 @@
       "holderName": "Titular (Razão Social ou Nome)",
       "holderDocument": "CNPJ ou CPF do Titular",
       "billingEmail": "E-mail das Faturas",
-      "billingEmailHint": "As faturas ficam aqui; os avisos de vencimento chegam aos Coordenadores.",
+      "billingEmailHint": "Recebe os avisos de fatura gerada, vencimento e atraso. Os de vencimento e atraso também vão ao Coordenador.",
       "holderInvalid": "Confira o número: o CPF ou CNPJ digitado não é válido.",
       "emailInvalid": "Informe um e-mail válido.",
       "nameTooLong": "O titular pode ter até 160 caracteres.",
@@ -6674,7 +6717,7 @@
       },
       "TRIAL_REQUEST": {
         "title": "Pedido de Aula Experimental",
-        "text": "{{name}} pediu uma aula experimental. WhatsApp: {{phone}}."
+        "text": "{{name}} pediu uma aula experimental. Celular: {{phone}}."
       },
       "CLASS_WITHOUT_TEACHER": {
         "title": "Turma sem Professor Ativo",
@@ -7243,10 +7286,37 @@
     "title": "Avisos",
     "student": "Aluno",
     "you": "Você",
+    "studentUnread_one": "{{name}} · {{count}} não lido",
+    "studentUnread_other": "{{name}} · {{count}} não lidos",
     "filterLabel": "Avisos Mostrados",
     "filter": {
       "ALL": "Todos",
-      "UNREAD": "Não Lidos"
+      "UNREAD": "Não Lidos",
+      "ACADEMY": "Da Academia",
+      "FINANCIAL": "Financeiro"
+    },
+    "category": {
+      "FINANCIAL": "Financeiro",
+      "CLASS": "Aulas",
+      "REQUEST": "Pedidos",
+      "GRADUATION": "Graduação",
+      "SITUATION": "Matrícula"
+    },
+    "situation": {
+      "IN_REVIEW": "Em Conferência",
+      "PAID": "Paga",
+      "CLOSED": "Não Vale Mais"
+    },
+    "action": {
+      "PAY": "Pagar",
+      "CHARGE": "Ver Cobrança",
+      "RECEIPT": "Ver Recibo",
+      "FINANCE": "Ver Financeiro",
+      "LESSON": "Ver Aula",
+      "AGENDA": "Ver Agenda",
+      "REQUESTS": "Ver Pedido",
+      "GRADUATION": "Ver Graduação",
+      "CONTACT": "Falar Com a Academia"
     },
     "markAll": "Marcar Todos Como Lidos",
     "markAllShort": "Marcar Lidos",
@@ -7265,7 +7335,28 @@
       "TEACHER_CHANGE": "Troca de Professor",
       "SCHEDULE_CHANGE": "Mudança de Horário",
       "NO_CLASS_DAY": "Recesso",
-      "GENERAL": "Aviso"
+      "GENERAL": "Aviso",
+      "CHARGE_CREATED": "Nova Cobrança",
+      "REMINDER_BEFORE": "Lembrete de Vencimento",
+      "REMINDER_DUE": "Vence Hoje",
+      "REMINDER_OVERDUE": "Cobrança em Atraso",
+      "BLOCK_WARNING": "Aviso de Bloqueio",
+      "PAYMENT_CONFIRMED": "Pagamento Confirmado",
+      "PAYMENT_REFUSED": "Pagamento Não Aprovado",
+      "PROOF_REFUSED": "Comprovante Recusado",
+      "PLAN_PRICE_CHANGED": "Valor do Plano",
+      "LESSON_CANCELED": "Aula Cancelada",
+      "CLASS_CHANGED": "Mudança na Turma",
+      "CLASS_CLOSED": "Turma Encerrada",
+      "REQUEST_APPROVED": "Pedido Aprovado",
+      "REQUEST_REFUSED": "Pedido Recusado",
+      "REQUEST_EXPIRED": "Pedido Vencido",
+      "REQUEST_CLOSED": "Modalidade Encerrada",
+      "GRADUATION": "Graduação",
+      "MODALITY_BLOCKED": "Modalidade Bloqueada",
+      "MODALITY_REACTIVATED": "Modalidade Reativada",
+      "MODALITY_ENDED": "Modalidade Encerrada",
+      "STUDENT_MAJORITY": "Maioridade"
     },
     "role": {
       "COORDINATOR": "Coordenador",
@@ -7282,6 +7373,8 @@
     "emptyText": "Quando a academia enviar um aviso para você, ele aparece aqui.",
     "emptyUnreadTitle": "Nenhum Aviso Não Lido",
     "emptyUnreadText": "Você está em dia com os avisos.",
+    "emptyFinancialTitle": "Nenhum Aviso do Financeiro",
+    "emptyFinancialText": "Cobranças e pagamentos aparecem aqui.",
     "notFoundTitle": "Aviso Indisponível",
     "notFoundText": "Este aviso não está mais disponível para você."
   },
@@ -7436,7 +7529,7 @@
       "saved": "Dados de contato salvos.",
       "save": "Salvar",
       "cancel": "Cancelar",
-      "address": "Endereço",
+      "address": "Endereço (Opcional)",
       "note": "Nome, CPF e nascimento só a academia altera. Para trocar o e-mail, use Minha conta.",
       "mobileCancel": "Cancelar"
     },
@@ -7795,11 +7888,25 @@
         "2": "Confira se ela já foi paga ou cancelada."
       }
     },
+    "PAYABLE_PAYMENT_CHANGED": {
+      "message": "Este pagamento já foi desfeito ou mudou. Nada foi salvo.",
+      "steps": {
+        "1": "Atualize a lista de contas a pagar.",
+        "2": "Confira o histórico da conta antes de desfazer de novo."
+      }
+    },
     "PAYABLE_AMOUNT_NOT_CONFIRMED": {
       "message": "O valor da conta ainda não foi confirmado. Nada foi salvo.",
       "steps": {
         "1": "Abra a conta e confirme o valor.",
         "2": "Registre o pagamento de novo."
+      }
+    },
+    "AGE_RANGE_NOT_CONFIRMED": {
+      "message": "O aluno está fora da faixa etária da turma. Nada foi salvo.",
+      "steps": {
+        "1": "Confira no aviso a idade do aluno e a faixa da turma.",
+        "2": "Marque a confirmação e envie de novo, ou escolha outra turma."
       }
     },
     "RECURRENCE_NOT_ACTIVE": {
@@ -8235,6 +8342,8 @@
       "deletion_request_completed": "Pedido de Exclusão Concluído",
       "enrollment_fee_exempted": "Taxa de Matrícula Isenta",
       "guardian_updated": "Responsável Alterado",
+      "image-use_granted": "Uso de Imagem Autorizado",
+      "image-use_revoked": "Uso de Imagem Revogado",
       "import_file_retention_purged": "Arquivos de Importação Antigos Apagados",
       "import_file_uploaded": "Arquivo de Importação Enviado",
       "import_batch_undone": "Importação Desfeita",
@@ -8285,6 +8394,7 @@
       "payable_created": "Conta a Pagar Criada",
       "payable_generated": "Conta a Pagar Gerada",
       "payable_paid": "Conta a Pagar Paga",
+      "payable_payment_undone": "Pagamento de Conta a Pagar Desfeito",
       "payable_recurrence_stopped": "Repetição de Conta a Pagar Encerrada",
       "payable_updated": "Conta a Pagar Alterada",
       "payment_charged_back": "Pagamento Contestado",
@@ -8317,14 +8427,15 @@
       "plan_repriced": "Preço do Plano Alterado",
       "plan_updated": "Plano Alterado",
       "platform-document_accepted": "Documento da Plataforma Aceito",
+      "platform-document_published": "Documento da Plataforma Publicado",
       "platform_notice_created": "Aviso da Plataforma Criado",
       "platform_notice_ended": "Aviso da Plataforma Encerrado",
       "platform_notice_updated": "Aviso da Plataforma Alterado",
       "platform_staff_deactivated": "Pessoa da Plataforma Desativada",
       "platform_staff_invited": "Pessoa da Plataforma Convidada",
       "platform_staff_owner_bootstrapped": "Dono da Plataforma Criado",
-      "portal_announcement_opened": "Comunicado Aberto no Portal",
-      "portal_announcement_read_all": "Comunicados do Portal Marcados como Lidos",
+      "portal_announcement_opened": "Aviso Aberto no Portal",
+      "portal_announcement_read_all": "Avisos do Portal Marcados como Lidos",
       "portal_request_approved": "Pedido do Portal Aprovado",
       "portal_request_closed": "Pedido do Portal Fechado",
       "portal_request_created": "Pedido do Portal Enviado",
@@ -8501,6 +8612,9 @@
       "classIds": "Turmas",
       "primaryClassId": "Turma Principal",
       "otherClassIds": "Outras Turmas",
+      "ageRangeConfirmed": "Fora da Faixa Etária, Confirmado",
+      "classId": "Turma",
+      "studentAge": "Idade do Aluno",
       "assistantClassIds": "Turmas como Assistente",
       "replacedClassIds": "Turmas com Professor Trocado",
       "classesWithoutHead": "Turmas sem Professor",
@@ -8713,7 +8827,6 @@
       "CARD_MACHINE": "Maquininha",
       "MP_BALANCE": "Saldo do Mercado Pago",
       "EMAIL": "E-mail",
-      "SMS": "SMS",
       "PUSH": "Notificação",
       "COORDINATOR": "Coordenador",
       "ADMINISTRATOR": "Administrador",

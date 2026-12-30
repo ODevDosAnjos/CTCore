@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
-import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { expect, test } from "./support/msw";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
@@ -11,6 +11,14 @@ const violations = async (page: Page) => {
 const noOverflow = (page: Page) => page.evaluate("document.documentElement.scrollWidth <= window.innerWidth");
 const CHILD_TWO = "00000000-0000-0000-0000-000000000703";
 const EXAM = "00000000-0000-0000-0000-0000000007e2";
+const SECOND_CHARGE = "00000000-0000-0000-0000-0000000007c1";
+const UNIT = { name: "Unidade Centro", address: "Rua Fictícia, 100, Centro, Rio de Janeiro", phone: "(21) 90000-0000", email: "contato@unidade.example" };
+const shell = (unreadAnnouncements: number) => ({
+  method: "get" as const,
+  path: "/portal/shell",
+  status: 200,
+  body: { organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements, unit: UNIT, units: [{ id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro", coverUrl: null }] },
+});
 
 async function login(page: Page, email: string) {
   await page.goto("/entrar");
@@ -94,6 +102,33 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 1024, height: 768 
         await expect(list.getByText("Não Lido")).toHaveCount(0);
         await expect(page.getByRole("link", { name: /não lidos?$/ })).toHaveCount(0);
         expect(await violations(page)).toEqual([]);
+      });
+
+      // #1288: os exemplos automáticos nascem lidos no simulado; o número do sino é trocado para provar que abrir o aviso o relê.
+      test(`@critical responsável filtra Financeiro, abre o aviso automático, o sino cai e "Pagar" leva à cobrança (${scheme})`, async ({ page, msw }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await msw.override(shell(5));
+        await login(page, "familia@exemplo.com");
+        await page.getByRole("link", { name: /^Avisos 5 não lidos$/ }).click();
+        await page.getByRole("combobox", { name: "Aluno" }).selectOption(CHILD_TWO);
+        await page.getByRole("button", { name: /^Financeiro 1$/ }).click();
+        await expect(page).toHaveURL(/filtro=financeiro/);
+        const list = page.getByRole("list", { name: "Lista de Avisos" });
+        await expect(list.getByRole("listitem")).toHaveCount(1);
+        expect(await noOverflow(page)).toBe(true);
+        expect(await violations(page)).toEqual([]);
+
+        await msw.override(shell(4));
+        await list.getByRole("button", { name: /Cobrança perto do vencimento/ }).click();
+        await expect(page.getByRole("heading", { name: "Cobrança perto do vencimento", level: 1 })).toBeVisible();
+        await expect(page.getByRole("link", { name: /^Avisos 4 não lidos$/ })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Ver na Agenda" })).toHaveCount(0);
+        expect(await noOverflow(page)).toBe(true);
+        expect(await violations(page)).toEqual([]);
+
+        await page.getByRole("link", { name: "Pagar", exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`/portal/financeiro\\?.*cobranca=${SECOND_CHARGE}`));
+        await expect(page.getByRole("dialog").getByText(/R\$\s50,00/).first()).toBeVisible();
       });
     }
 

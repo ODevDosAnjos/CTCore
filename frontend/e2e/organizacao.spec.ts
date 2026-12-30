@@ -151,8 +151,8 @@ test("@critical termos: trocar a unidade do cabeçalho e publicar o corpo", asyn
 });
 
 // RF-ORG-06 / RN-ORG-06: a janela abre dentro da moldura; o escolhido que administra uma unidade sozinho exige marcá-la (aviso e 409),
-// cada unidade marcada soma a vaga e, com a unidade marcada, a transferência conclui e a tela segue na sessão.
-test("@critical transferir coordenação: unidade marcada com custo, aviso do Administrador único e sucesso na moldura", async ({ page }) => {
+// marcar unidade não muda o preço e, com a unidade marcada, a transferência conclui e a tela segue na sessão.
+test("@critical transferir coordenação: unidade marcada, aviso do Administrador único e sucesso na moldura", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/organizacao");
@@ -160,14 +160,13 @@ test("@critical transferir coordenação: unidade marcada com custo, aviso do Ad
   const dialog = page.getByRole("dialog", { name: "Transferir coordenação" });
   await dialog.getByLabel("Novo Coordenador").selectOption({ label: "Bruno · Administrador · Unidade Centro" });
   await expect(dialog.getByText(/é a única pessoa que administra esta unidade/)).toBeVisible();
-  await expect(dialog.getByText("Nenhuma unidade marcada: sem custo adicional.")).toBeVisible();
+  await expect(dialog.getByText(/R\$|custo/i)).toHaveCount(0);
   await dialog.getByLabel("Digite TRANSFERIR").fill("TRANSFERIR");
   await dialog.getByLabel("Sua Senha").fill("segredo123");
   await dialog.getByRole("button", { name: "Transferir Coordenação" }).click();
   await expect(dialog.getByText(/Estas unidades ficariam sem Administrador: Unidade Centro/)).toBeVisible();
 
   await dialog.getByRole("checkbox", { name: "Unidade Centro" }).check();
-  await expect(dialog.getByText(/Custo adicional: R\$\s50,00\/mês/)).toBeVisible();
   await dialog.getByRole("button", { name: "Transferir Coordenação" }).click();
   await expect(page.getByText("Coordenação transferida.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();

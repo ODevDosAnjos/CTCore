@@ -96,3 +96,47 @@ describe("Field obrigatório (CA5)", () => {
     expect(screen.getByText(/Nome/).textContent?.match(/\*/g)).toHaveLength(1);
   });
 });
+
+describe("817: variantes de Input e Textarea", () => {
+  it("action põe o controle clicável dentro do campo, à direita, e abre espaço para ele", async () => {
+    const onClick = vi.fn();
+    render(
+      <Input
+        aria-label="Senha"
+        action={
+          <button type="button" onClick={onClick}>
+            Mostrar
+          </button>
+        }
+      />,
+    );
+    const input = screen.getByLabelText("Senha");
+    expect(input).toHaveClass("pr-20");
+    expect(input.parentElement).toHaveClass("relative", "flex");
+    const button = screen.getByRole("button", { name: "Mostrar" });
+    expect(input.parentElement).toContainElement(button);
+    expect(button.parentElement).toHaveClass("absolute", "inset-y-0", "right-0");
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("muted troca o fundo do campo; sem ele, o fundo do cartão", () => {
+    render(
+      <>
+        <Input aria-label="Apagado" muted readOnly />
+        <Input aria-label="Comum" />
+      </>,
+    );
+    expect(screen.getByLabelText("Apagado")).toHaveClass("bg-muted");
+    expect(screen.getByLabelText("Apagado")).not.toHaveClass("bg-card");
+    expect(screen.getByLabelText("Comum")).toHaveClass("bg-card");
+    expect(screen.getByLabelText("Comum")).not.toHaveClass("bg-muted", "pr-20");
+  });
+
+  it("Textarea embedded sai sem borda nem canto e a altura de quem usa vale", () => {
+    render(<Textarea aria-label="Texto" embedded className="min-h-0" />);
+    const area = screen.getByLabelText("Texto");
+    expect(area).toHaveClass("rounded-none", "border-0", "px-3", "py-3", "min-h-0");
+    expect(area).not.toHaveClass("rounded-md", "border", "py-2", "min-h-24");
+  });
+});

@@ -34,8 +34,35 @@ Fora do perfil `local`, a API confere a configuração antes de migrar. Com prob
 | `STORAGE_ENDPOINT` | vazia ou desta máquina |
 | `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | vazias ou as de desenvolvimento |
 | `TWO_FACTOR_ENCRYPTION_KEY` | vazia (esta derruba também o staging) |
+| `PAYMENT_LINK_KEY` | vazia, a do perfil `local`, ou fora do formato (base64 de 32 bytes ou mais; fora do formato derruba também o staging). Ver [abaixo](#link-de-pagamento-sem-login-payment_link_key) |
 
 Na produção (#192): banco **novo**, nunca cópia do staging, que levaria a declaração de homologação junto. O papel da API é criado com `infra/scripts/prepare-runtime-db.sql` antes da primeira subida. Nunca `CTCORE_SEED` nem o perfil `local`. Defina também `PLATFORM_SUGGESTIONS_EMAIL` e `PLATFORM_SUPPORT_EMAIL`, que não são conferidas e têm padrão fictício.
+
+## Link de pagamento sem login (`PAYMENT_LINK_KEY`)
+
+O botão "Pagar agora" dos e-mails de cobrança abre `/pagar/{código}`, sem login (issue 1290). O código é calculado com um segredo do servidor, e o banco guarda só o hash dele.
+
+**Antes de publicar na `main`, e no staging logo depois do merge na `dev`:**
+
+1. No serviço da **API** (no staging, o Render), crie `PAYMENT_LINK_KEY`. No aplicativo e no site (Vercel) não entra nada.
+2. Gere o valor com `openssl rand -base64 32`. Um valor diferente em cada ambiente, guardado só no painel. Nunca o do perfil `local`, que está no repositório.
+3. Confira `TRUSTED_PROXY_HOPS` ([Endereço de quem acessa](#endereço-de-quem-acessa)). A página limita por IP: 30 códigos errados e 20 pagamentos iniciados por hora. Com o número menor que o real, os visitantes dividem um endereço só, e 30 erros de qualquer um deixam a página respondendo "muitas tentativas" a todos por até uma hora.
+4. Publique a API de novo.
+
+| `PAYMENT_LINK_KEY` | Produção | Staging (`CTCORE_SEED=homologacao`) |
+| --- | --- | --- |
+| Ausente ou vazia | a API **não sobe** | sobe, registra o erro no log, e os e-mails seguem com o link do portal, que pede login |
+| Fora do formato (não é base64, ou tem menos de 32 bytes) | a API **não sobe** | a API **não sobe** |
+| A do perfil `local` | a API **não sobe** | sobe, registra o erro no log e usa o valor, que é público: troque |
+
+**Como saber que funcionou:**
+
+- O log da subida não traz `PAYMENT_LINK_KEY` na linha "Variáveis ausentes ou com valor que só serve ao desenvolvimento".
+- `<endereço do aplicativo>/pagar/teste` mostra "Link Não Encontrado", sem pedir login. Isto confere só o aplicativo e a API, não a variável.
+- Depois do primeiro aviso ou lembrete de cobrança (o aviso roda a cada 15 minutos, para cobrança em aberto que vence em até 10 dias), `select count(*) from charge_pay_link;`, rodado no banco com o usuário das migrações, passa de zero (com o usuário da aplicação, a RLS mostra sempre zero). Sem a variável, fica em zero.
+- Em produção, o "Pagar agora" de um e-mail abre a cobrança. No staging nenhum e-mail sai, então não há link para clicar.
+
+**Trocar o segredo:** mude o valor na API e publique de novo. Os links já enviados continuam abrindo até o próximo e-mail da mesma cobrança, que grava o código novo e derruba o anterior. Tirar ou trocar a variável **não** desliga link já enviado. Se o segredo vazou, ou é preciso desligar todos já, rode também, com o usuário das migrações, `truncate table charge_pay_link;`. Não use `delete`: a tabela tem RLS forçada, e o dono do banco sem `BYPASSRLS` não apagaria nenhuma linha, sem erro.
 
 ## Endereço de quem acessa
 

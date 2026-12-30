@@ -5,7 +5,6 @@ import { writePlatform } from "./platformWrite";
 // Espelha PlatformPrices e PlatformPriceInput do OpenAPI (RF-PNL-06).
 export interface PriceValues {
   baseCents: number;
-  seatCents: number;
 }
 export interface ScheduledPrice extends PriceValues {
   id: string;

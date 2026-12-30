@@ -69,8 +69,8 @@ describe("site: regras (RNF-03, RN-SIT)", () => {
     expect(ler("precos", "index.html")).toContain('data-precos="https://app.ctcore.com.br/api/v1/public/prices"');
     // #1146 (RN-SIT-03): nenhuma página, nem as metas, traz valor escrito
     for (const s of [...slugs.map(caminho), "404.html"]) expect(ler(s), s).not.toMatch(/R\$\s*\d/);
-    expect(precos).toContain("Base da organização");
-    expect(precos).toContain("Vaga de Administrador");
+    expect(precos).toContain("Assinatura");
+    expect(precos).not.toContain("Vaga de Administrador");
     expect(precos).toContain("Tudo incluído");
     expect(precos).not.toMatch(/cupo/i); // #1199: o cadastro aceita cupom (RN-CAD-08)
     for (const s of slugs.filter((x) => x !== "termos")) expect(texto(ler(caminho(s))), s).not.toMatch(/reembols|7 dias/i);
@@ -119,6 +119,7 @@ describe("site: regras (RNF-03, RN-SIT)", () => {
     vi.unstubAllEnvs();
     expect(config.headers).toEqual([
       { source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      { source: "/pagar/(.*)", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] }, // issue 1290
     ]);
   });
 

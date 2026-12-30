@@ -115,7 +115,7 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
     }
 
     @Test
-    @DisplayName("CA4, CA5 (RN-ASS-20, 22): no fim do ciclo nasce a fatura com o pico do ciclo que passou; a saída do Administrador só reduz a fatura do ciclo depois; a tarefa não duplica")
+    @DisplayName("CA4, CA5 (RN-ASS-20): no fim do ciclo nasce a fatura com o valor da assinatura, sem olhar o registro de vagas antigo; a tarefa não duplica")
     void generation() {
         var t = opened();
         var who = coordinator(t);
@@ -127,12 +127,12 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         runOn("2026-07-15");
         runOn("2026-07-15");
         assertThat(count("select count(*) from subscription_invoice where organization_id = ?", t.orgId())).isEqualTo(2);
-        assertThat(adminJdbc().queryForObject("select total_cents from subscription_invoice where id = ?", Long.class, invoice(t, 1))).isEqualTo(25000L);
-        assertThat(adminJdbc().queryForObject("select seats from subscription_invoice where id = ?", Integer.class, invoice(t, 1))).isEqualTo(2);
+        assertThat(adminJdbc().queryForObject("select total_cents from subscription_invoice where id = ?", Long.class, invoice(t, 1))).isEqualTo(15000L);
+        assertThat(adminJdbc().queryForObject("select seats from subscription_invoice where id = ?", Integer.class, invoice(t, 1))).isZero();
         assertThat(adminJdbc().queryForObject("select cycle_end from subscription where organization_id = ?", LocalDate.class, t.orgId())).isEqualTo(LocalDate.parse("2026-08-15"));
         paid(t, who, 1);
         runOn("2026-08-15");
-        assertThat(adminJdbc().queryForObject("select total_cents from subscription_invoice where id = ?", Long.class, invoice(t, 2))).isEqualTo(20000L);
+        assertThat(adminJdbc().queryForObject("select total_cents from subscription_invoice where id = ?", Long.class, invoice(t, 2))).isEqualTo(15000L);
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'subscription.invoice_generated' and actor_type = 'SYSTEM'", t.orgId())).isEqualTo(2);
     }
 
@@ -264,7 +264,7 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         clock.day("2026-06-26");
         var failing = spy(subs);
         doThrow(new IllegalStateException("x")).when(failing).load(bad.orgId(), true);
-        new SubscriptionDailyJob(tx, jdbc, failing, pay, new SubscriptionNotices(notifications), clock).run();
+        new SubscriptionDailyJob(tx, jdbc, failing, pay, notices, clock).run();
         assertThat(status(good)).isEqualTo("OVERDUE");
         assertThat(status(bad)).isEqualTo("AWAITING_PAYMENT");
     }
@@ -274,7 +274,7 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
     void statusLabels() {
         var t = opened();
         coordinator(t);
-        for (var s : SubscriptionSituation.values()) new SubscriptionNotices(notifications).statusChange(t.orgId(), s, LocalDate.parse("2026-06-16"));
+        for (var s : SubscriptionSituation.values()) notices.statusChange(t.orgId(), s, LocalDate.parse("2026-06-16"));
         assertThat(notices(t, "SUBSCRIPTION_STATUS_CHANGE")).isEqualTo(SubscriptionSituation.values().length);
     }
 
@@ -365,19 +365,14 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
     }
 
     @Test
-    @DisplayName("Issue 1190 CA11 (RN-ASS-22, 24, 26): a fatura do recomeço cobra o maior número de vagas desde o início do último ciclo e gasta um só ciclo do desconto")
-    void restartUsesPeakAndOneDiscountCycle() {
+    @DisplayName("Issue 1190 CA11 (RN-ASS-20, 24, 26): a fatura do recomeço cobra o valor da assinatura e gasta um só ciclo do desconto")
+    void restartSpendsOneDiscountCycle() {
         var who = new AccountPrincipal[1];
         var t = owingSinceJuly(who, "2026-08-25");
-        seatsAt(t, 3, "2026-07-01T12:00:00Z"); // ciclo anterior: não conta
-        seatsAt(t, 1, "2026-07-10T12:00:00Z");
-        seatsAt(t, 2, "2026-08-18T12:00:00Z"); // depois do fim do ciclo, antes de suspender
-        seatsAt(t, 0, "2026-08-20T12:00:00Z");
         UUID discount = discounts.grant(t.orgId(), new Discounts.Spec(Discounts.Kind.PERCENT, 10, 3, "PANEL", null), PANEL);
         clock.day("2026-10-10");
         paid(t, who[0], 1);
-        assertThat(of(invoice(t, 2), "seats")).isEqualTo("2");
-        assertThat(of(invoice(t, 2), "total_cents")).isEqualTo("22500");
+        assertThat(of(invoice(t, 2), "total_cents")).isEqualTo("13500");
         assertThat(adminJdbc().queryForObject("select cycles_used from subscription_discount where id = ?", Integer.class, discount)).isEqualTo(1);
     }
 

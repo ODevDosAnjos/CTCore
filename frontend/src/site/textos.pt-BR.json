@@ -44,7 +44,7 @@
       { "titulo": "Números que importam", "texto": "Recebido, atraso, evasão e conversão de aula experimental, por unidade ou somados." }
     ],
     "precoTitulo": "Um preço simples, sem surpresa",
-    "precoTexto": "Uma base por organização, com todas as unidades, e uma vaga por Administrador. Alunos, responsáveis e professores não pagam.",
+    "precoTexto": "Um valor único por organização, com todas as unidades e toda a equipe incluídas. Alunos, responsáveis e professores não pagam.",
     "precoLink": "Ver preços"
   },
   "funcionalidades": {
@@ -62,19 +62,16 @@
   },
   "precos": {
     "titulo": "Preços · ctcore",
-    "descricao": "Uma base mensal por organização, com todas as unidades e o Coordenador, mais um valor por vaga de Administrador. Alunos não pagam.",
+    "descricao": "Um valor mensal único por organização, com todas as unidades e toda a equipe incluídas. Alunos não pagam.",
     "h1": "Preços",
-    "texto": "Uma base por organização e uma vaga por Administrador. Unidades e alunos não mudam o valor.",
-    "baseNome": "Base da organização",
+    "texto": "Um valor único por organização. Unidades, equipe e alunos não mudam o valor.",
+    "baseNome": "Assinatura",
     "baseUnidade": "por mês",
-    "baseTexto": "Inclui a organização, todas as unidades e o Coordenador.",
-    "vagaNome": "Vaga de Administrador",
-    "vagaUnidade": "por vaga, por mês",
-    "vagaTexto": "Cada Administrador da equipe ocupa uma vaga.",
+    "baseTexto": "Inclui a organização, todas as unidades e toda a equipe.",
     "incluidoTitulo": "Tudo incluído",
     "incluido": [
       "Gestão e portal do aluno",
-      "Todas as unidades e o Coordenador na base",
+      "Todas as unidades e toda a equipe no mesmo valor",
       "Alunos, responsáveis e professores sem custo, em qualquer quantidade",
       "Cobrança online com Pix, cartão e boleto pela conta de cada unidade",
       "Aula experimental e autocadastro com link e QR code",
@@ -104,10 +101,10 @@
     "titulo": "Termos de uso · ctcore",
     "descricao": "Termos de uso da plataforma ctcore: o que é o serviço, assinatura, reembolso e cancelamento.",
     "h1": "Termos de uso",
-    "versao": "Versão 1 · em vigor desde 01/09/2026",
+    "versao": "Versão 2 · em vigor desde 29/12/2026",
     "secoes": [
       { "titulo": "1. O que é o ctcore", "texto": "Uma plataforma de gestão para academias de artes marciais, com portal para alunos e responsáveis." },
-      { "titulo": "2. Assinatura", "texto": "Cobrada todo mês: a base da organização mais uma vaga por Administrador, conforme a página de preços." },
+      { "titulo": "2. Assinatura", "texto": "Cobrada todo mês: um valor único por organização, com toda a equipe incluída, conforme a página de preços." },
       { "titulo": "3. Reembolso", "texto": "Reembolso integral se pedido em até 7 dias do primeiro pagamento, uma vez por CNPJ ou CPF." },
       { "titulo": "4. Cancelamento", "texto": "Vale até o fim do ciclo pago. Depois, a exportação fica disponível por 30 dias." }
     ]

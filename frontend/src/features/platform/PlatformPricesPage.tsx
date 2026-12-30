@@ -15,11 +15,10 @@ function Values({ price, since }: { price: PriceValues; since: string }) {
   const { t } = useTranslation();
   const rows = [
     ["base", formatCurrency(price.baseCents)],
-    ["seat", formatCurrency(price.seatCents)],
     ["effectiveFrom", since],
   ] as const;
   return (
-    <dl className="grid gap-3 sm:grid-cols-3">
+    <dl className="grid gap-3 sm:grid-cols-2">
       {rows.map(([key, value]) => (
         <div key={key}>
           <dt className="text-sm text-muted-foreground">{t(`platform.prices.${key}`)}</dt>

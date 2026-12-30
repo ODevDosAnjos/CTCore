@@ -1,5 +1,6 @@
 package br.com.ctcore.payment;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -447,5 +448,28 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         as(admin, () -> proofs.refuse(admin, second.id(), "UNREADABLE", null, IP));
         assertThat(count("select block_pause_days from charge where id = ?", f.charge())).isEqualTo(6);
         assertThat(count("select count(*) from audit_log where action = 'payment_proof.refused' and entity_id in (?, ?) and after_data::text like '%pausedDays%'", first.id().toString(), second.id().toString())).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("#1288: a recusa avisa no portal quem enviou o comprovante, com a referência e o motivo, mesmo quando o e-mail falha")
+    void refusalNotice() {
+        Tenant t = tenant();
+        Fx f = adult(t, "Aluno Treze", "treze@portal.example");
+        PortalNoticeFixtures.link(adminJdbc(), t.orgId(), f.account(), "STUDENT");
+        var sent = send(f, png(500));
+        var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
+        doThrow(new IllegalStateException("smtp")).when(email).sendText(any(), anyString(), eq(EmailTemplate.PROOF_REFUSED), anyString(), anyString());
+
+        as(admin, () -> proofs.refuse(admin, sent.id(), "OTHER", "Valor diferente do combinado", IP));
+
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "PROOF_REFUSED")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(f.account());
+            assertThat(n.get("student_id")).isEqualTo(f.student());
+            assertThat(n.get("ref_type")).isEqualTo("charge");
+            assertThat(n.get("ref_id")).isEqualTo(f.charge());
+            assertThat(n.get("title")).isEqualTo("Comprovante recusado");
+            assertThat(n.get("body")).isEqualTo("A academia não aceitou o comprovante enviado para a cobrança Kimono. Motivo: Valor diferente do combinado. "
+                    + "A cobrança voltou a ficar em aberto.");
+        });
     }
 }

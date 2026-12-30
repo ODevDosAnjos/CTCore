@@ -35,7 +35,7 @@ public class SessionService {
      * route, so no page can leave a mark out. A new timed read goes in here ({@code consultaAutomatica.test.ts} in the front reminds of it).
      */
     private static final Pattern POLLED = Pattern.compile(
-            "/api/v1/(notifications/unread-count|portal/shell|subscription/payments/[^/]+|portal/payments/(?!options$)[^/]+)");
+            "/api/v1/(notifications/unread-count|portal/shell|subscription/payments/[^/]+|portal/payments/(?!options$)[^/]+|public/charges/[^/]+)");
 
     public record Created(UUID accountId, String token, UUID activeLinkId) {}
     public record AccountView(UUID id, String email, String name, OffsetDateTime passwordChangedAt, String phone, String photoUrl,
