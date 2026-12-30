@@ -23,9 +23,9 @@ function Host({ age, initial }: { age?: number; initial?: Partial<ModalityDraft>
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const BJJ = "00000000-0000-0000-0000-000000000103";
 const slot = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
-const kids = { id: "k1", name: "Jiu-Jitsu Kids", schedule: slot(1), activeStudents: 3, capacity: 20, ageRange: { name: "Infantil", minAge: 4, maxAge: 12 } };
-const adults = { id: "a1", name: "Jiu-Jitsu Adulto", schedule: slot(2), activeStudents: 18, capacity: 25, ageRange: { name: "Adulto", minAge: 18, maxAge: null } };
-const free = { id: "f1", name: "Jiu-Jitsu Livre", schedule: slot(4), activeStudents: 5, capacity: null, ageRange: null };
+const kids = { id: "k1", name: "Jiu-Jitsu Kids", schedule: slot(1), activeStudents: 3, ageRange: { name: "Infantil", minAge: 4, maxAge: 12 } };
+const adults = { id: "a1", name: "Jiu-Jitsu Adulto", schedule: slot(2), activeStudents: 18, ageRange: { name: "Adulto", minAge: 18, maxAge: null } };
+const free = { id: "f1", name: "Jiu-Jitsu Livre", schedule: slot(4), activeStudents: 5, ageRange: null };
 function classes(items: unknown[]) {
   server.use(http.get("/api/v1/classes", () => HttpResponse.json({ items, total: items.length, page: 0, size: 100 })));
 }
@@ -74,10 +74,19 @@ describe("etapa 2: cartão da modalidade (CA10 a CA12)", () => {
     expect(screen.getByRole("button", { name: "Remover" })).toBeInTheDocument();
   });
 
-  it("CA10: turma acima da capacidade mostra o banner âmbar e não bloqueia", async () => {
-    server.use(http.get("/api/v1/students/:id/enrollment/class-warnings", () => HttpResponse.json({ studentAge: 30, ageRange: null, ageOutOfRange: false, capacity: 25, activeStudents: 25, overCapacity: true })));
+  it("issue 1282: turma com 31 alunos mostra o número na lista e não traz aviso de lotação", async () => {
+    let warnings = 0;
+    server.use(
+      http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "a1", name: "Jiu-Jitsu Adulto", activeStudents: 31 }], total: 1, page: 0, size: 100 })),
+      http.get("/api/v1/students/:id/enrollment/class-warnings", () => {
+        warnings++;
+        return HttpResponse.json({ studentAge: 30, ageRange: null, ageOutOfRange: false });
+      }),
+    );
     await open();
-    expect(await screen.findByText("Com esta matrícula, a turma fica com 26 de 25.")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Jiu-Jitsu Adulto · 31 alunos" })).toBeInTheDocument();
+    expect(screen.queryByText(/a turma fica com|capacidade/i)).toBeNull();
+    expect(warnings).toBe(0);
   });
 
   it("CA11 e CA12: benefício em porcentagem e em valor recalculam a mensalidade e pedem motivo, sem Decidido por", async () => {
@@ -201,7 +210,7 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     classes([adults, free]);
     const { pick } = await mount({ age: 30 });
     await pick("Modalidade", "Jiu-Jitsu");
-    expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Adulto · 18 de 25/ })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Adulto · 18 alunos/ })).toBeInTheDocument();
     expect(screen.queryByLabelText("Plano")).toBeNull();
     expect(screen.queryByLabelText("Benefício (Opcional)")).toBeNull();
     expect(screen.queryByText("Outros Horários")).toBeNull();
@@ -209,31 +218,52 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     expect(await screen.findByLabelText("Plano")).toBeInTheDocument();
   });
 
-  it("CA7: aluno de 30 anos vê a turma infantil desabilitada com o motivo; rascunho com ela mostra o erro e bloqueia", async () => {
+  it("#1281 CA7: aluno de 30 anos escolhe a turma infantil com o aviso, e só a confirmação libera Adicionar", async () => {
     classes([kids, adults]);
-    await mount({ age: 30, initial: { unitId: CENTRO, modalityId: BJJ, primaryClassId: "k1" } });
-    const option = await screen.findByRole("option", { name: /^Jiu-Jitsu Kids .*fora da faixa etária \(Infantil\)/ });
-    expect(option).toBeDisabled();
-    expect(screen.getByRole("option", { name: /^Jiu-Jitsu Adulto/ })).toBeEnabled();
-    expect(await screen.findByText("A idade do aluno está fora da faixa etária desta turma. Escolha outra turma.")).toBeInTheDocument();
+    const { user, pick } = await mount({ age: 30, initial: { unitId: CENTRO, modalityId: BJJ, primaryClassId: "k1" } });
+    expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Kids .*fora da faixa etária \(Infantil\)/ })).toBeEnabled();
+    expect(await screen.findByText("Fora da faixa etária da turma: 30 anos, faixa 4 a 12")).toBeInTheDocument();
+    await pick("Plano", /Jiu-Jitsu Livre/);
+    expect(screen.getByRole("button", { name: "Adicionar" })).toBeDisabled();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
+    await user.click(screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" }));
+    expect(screen.getByRole("button", { name: "Adicionar" })).toBeEnabled();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), false);
+    await user.click(screen.getByRole("button", { name: "Adicionar" }));
+    // o cartão adicionado mostra o mesmo aviso, já marcado; desmarcar volta a segurar o assistente
+    const accept = await screen.findByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" });
+    expect(accept).toBeChecked();
+    await user.click(accept);
     expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
   });
 
-  it("CA9: Outros horários só depois da turma, só com as que cabem na idade, e sem bloquear", async () => {
+  it("#1281: rascunho reaberto sem confirmação pede a marca no cartão, sem precisar de Alterar; turma sem máxima diz 'ou mais'", async () => {
+    classes([kids, adults]);
+    const { user } = await mount({ age: 10, initial: { unitId: CENTRO, modalityId: BJJ, primaryClassId: "a1", planId: "p1" } });
+    expect(await screen.findByText("Fora da faixa etária da turma: 10 anos, faixa 18 ou mais")).toBeInTheDocument();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
+    await user.click(screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" }));
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), false);
+  });
+
+  it("#1281 CA9: Outros horários mostra todas as turmas; a de fora da faixa avisa com o nome e pede a própria marca", async () => {
     classes([kids, adults, free]);
     const { user, pick } = await mount({ age: 30 });
     await pick("Modalidade", "Jiu-Jitsu");
     await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
     await user.click(await screen.findByRole("button", { name: "Escolha" }));
     const dialog = screen.getByRole("dialog", { name: "Outros Horários" });
-    expect(within(dialog).getByLabelText(/Jiu-Jitsu Livre/)).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText(/Jiu-Jitsu Kids/)).toBeNull();
-    await user.click(within(dialog).getByLabelText(/Jiu-Jitsu Livre/));
+    expect(within(dialog).getByLabelText("Jiu-Jitsu Livre")).toBeInTheDocument();
     expect(onAgeBlock).not.toHaveBeenCalledWith(expect.any(String), true);
+    await user.click(within(dialog).getByLabelText("Jiu-Jitsu Kids · fora da faixa etária (Infantil)"));
+    expect(await screen.findByText("Jiu-Jitsu Kids: fora da faixa etária da turma: 30 anos, faixa 4 a 12")).toBeInTheDocument();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
+    await user.click(screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" }));
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), false);
   });
 
-  it("CA9: sem outra turma que caiba na idade, Outros horários não aparece", async () => {
-    classes([kids, adults]);
+  it("CA9: sem outra turma, Outros horários não aparece", async () => {
+    classes([adults]);
     const { pick } = await mount({ age: 30 });
     await pick("Modalidade", "Jiu-Jitsu");
     await pick("Turma Principal", /^Jiu-Jitsu Adulto/);

@@ -1,6 +1,7 @@
 package br.com.ctcore.payable;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -28,11 +29,12 @@ class PayableIsolationIT extends PayableBase {
             case "confirm" -> send(HttpMethod.POST, "/" + id + "/confirm-amount", Map.of("amountCents", 100), who).getStatus();
             case "pay" -> pay(id, "2026-12-08", "PIX", null, who).getStatus();
             case "cancel" -> send(HttpMethod.POST, "/" + id + "/cancel", Map.of("reason", "DUPLICATE"), who).getStatus();
+            case "undo" -> send(HttpMethod.POST, "/" + id + "/undo-payment", Map.of("reason", "PAID_WRONG_VALUE"), who).getStatus();
             default -> send(HttpMethod.POST, "/" + id + "/stop-recurrence", null, who).getStatus();
         };
     }
 
-    private static final String[] ROUTES = {"list", "get", "create", "update", "confirm", "pay", "cancel", "stop"};
+    private static final String[] ROUTES = {"list", "get", "create", "update", "confirm", "pay", "undo", "cancel", "stop"};
 
     @Test
     @DisplayName("CA1: Professor, Aluno e Responsável recebem 403 em toda rota, sem valor no corpo")
@@ -55,7 +57,7 @@ class PayableIsolationIT extends PayableBase {
         var b = secondUnit(a);
         UUID inB = payable(b, "FIXED", 1000L, "2026-12-20", "PAYABLE");
         var admin = staff(a, Role.ADMINISTRATOR);
-        for (String route : new String[] {"get", "update", "confirm", "pay", "cancel", "stop"}) assertThat(call(route, inB, admin, a)).as(route).isEqualTo(404);
+        for (String route : new String[] {"get", "update", "confirm", "pay", "undo", "cancel", "stop"}) assertThat(call(route, inB, admin, a)).as(route).isEqualTo(404);
         assertThat(call("create", inB, admin, b)).isEqualTo(403);
         assertThat(send(HttpMethod.GET, "", null, admin).getContentAsString()).doesNotContain(inB.toString());
         assertThat(status(inB)).isEqualTo("PAYABLE");
@@ -70,7 +72,7 @@ class PayableIsolationIT extends PayableBase {
         UUID inY = payable(y, "FIXED", 1000L, "2026-12-20", "PAYABLE");
         for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR}) {
             var who = staff(x, role);
-            for (String route : new String[] {"get", "update", "confirm", "pay", "cancel", "stop"}) assertThat(call(route, inY, who, x)).as(role + " " + route).isEqualTo(404);
+            for (String route : new String[] {"get", "update", "confirm", "pay", "undo", "cancel", "stop"}) assertThat(call(route, inY, who, x)).as(role + " " + route).isEqualTo(404);
             assertThat(call("create", inY, who, y)).as(role + " create").isEqualTo(404);
             assertThat(send(HttpMethod.GET, "", null, who).getContentAsString()).doesNotContain(inY.toString());
         }
@@ -80,6 +82,26 @@ class PayableIsolationIT extends PayableBase {
             assertThat(transactions.execute(() -> jdbc.sql("update payable set description = 'invadida' where id = :id").param("id", inY).update())).isZero();
         }
         assertThat(adminJdbc().queryForObject("select description from payable where id = ?", String.class, inY)).isEqualTo("Conta sintética");
+    }
+
+    @Test
+    @DisplayName("RN-CPG-07: o histórico dos pagamentos desfeitos de uma organização não aparece para outra (RLS), e o papel da aplicação não muda nem apaga linha")
+    void undoneHistory() throws Exception {
+        var x = tenant();
+        var y = tenant();
+        UUID inY = payable(y, "ONE_TIME", 1000L, "2026-12-20", "PAID");
+        var coordinatorY = staff(y, Role.COORDINATOR);
+        assertThat(send(HttpMethod.POST, "/" + inY + "/undo-payment", Map.of("reason", "PAID_WRONG_VALUE"), coordinatorY).getStatus()).isEqualTo(200);
+        try (var ignored = OrganizationContext.open(staff(x, Role.COORDINATOR))) {
+            assertThat(transactions.execute(() -> jdbc.sql("select count(*) from payable_undone_payment").query(Long.class).single())).isZero();
+        }
+        try (var ignored = OrganizationContext.open(coordinatorY)) {
+            assertThat(transactions.execute(() -> jdbc.sql("select count(*) from payable_undone_payment").query(Long.class).single())).isOne();
+            for (String denied : new String[] {"update payable_undone_payment set amount_cents = 1", "delete from payable_undone_payment"}) {
+                assertThatThrownBy(() -> transactions.execute(() -> jdbc.sql(denied).update())).as(denied).rootCause().hasMessageContaining("permission denied");
+            }
+        }
+        assertThat(count("select count(*) from payable_undone_payment where organization_id = ?", y.orgId())).isOne();
     }
 
     @Test

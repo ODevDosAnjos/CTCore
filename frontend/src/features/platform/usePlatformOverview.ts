@@ -7,10 +7,9 @@ export interface PlatformStep {
   percent: number;
 }
 export interface PlatformAlert {
-  kind: "REFUND_REPEAT" | "SEAT_SWAP" | "DIVERGENCE" | "WEBHOOK_FAILURE";
+  kind: "REFUND_REPEAT" | "DIVERGENCE" | "WEBHOOK_FAILURE";
   organizationName: string;
   month: string | null;
-  quantity: number | null;
   occurredAt: string;
 }
 export interface PlatformOverviewData {

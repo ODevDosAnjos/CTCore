@@ -15,10 +15,11 @@ import org.junit.jupiter.api.Test;
 
 /** CA8 (issue 114): toda ação que o back-end grava tem área. */
 class AuditAreaTest {
-    private static final Pattern DOTTED = Pattern.compile("\"([a-z_]+)(?:\\.[a-z_]+)+\"");
-    /** Textos com ponto que não são ação (chaves de configuração, de e-mail e de campo, endereço e tabela); alias de SQL tem até 2 letras. */
+    private static final Pattern DOTTED = Pattern.compile("\"([a-z][a-z_-]*)(?:\\.[a-z_-]+)+\"");
+    /** Textos com ponto que não são ação (chaves de configuração, de e-mail e de campo, endereço, tabela, mensagens e nomes de arquivo); alias de SQL tem até 2 letras. */
     private static final Set<String> NOT_ACTIONS = Set.of("ctcore", "mail", "auth", "http", "guardians", "origin", "reminders", "remuneration",
-            "administrator", "settings", "app", "spring", "host", "public", "ctcore_meta");
+            "administrator", "settings", "app", "spring", "host", "public", "ctcore_meta", "sms", "lesson-canceled", "class-changed", "class-closed",
+            "meus-dados-ctcore", "dados-do-aluno-ctcore");
 
     @Test
     @DisplayName("CA8: prefixo de toda ação gravada pelo servidor está em uma área")
@@ -40,8 +41,10 @@ class AuditAreaTest {
     @DisplayName("D2: área por prefixo, com as ações de acesso do professor como exceção")
     void areas() {
         assertThat(AuditArea.of("student.created")).isEqualTo(AuditArea.STUDENTS);
+        assertThat(AuditArea.of("image-use.granted")).isEqualTo(AuditArea.STUDENTS);
         assertThat(AuditArea.of("payment_attempt.approved")).isEqualTo(AuditArea.FINANCIAL);
         assertThat(AuditArea.of("teacher.updated")).isEqualTo(AuditArea.SETTINGS);
+        assertThat(AuditArea.of("platform-document.accepted")).isEqualTo(AuditArea.SETTINGS);
         assertThat(AuditArea.of("teacher.access_granted")).isEqualTo(AuditArea.ACCESS);
     }
 }

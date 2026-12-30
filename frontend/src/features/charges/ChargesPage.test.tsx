@@ -254,6 +254,10 @@ describe("ChargesPage (RF-COB-01)", () => {
       await user.click(within(dialog).getByRole("button", { name: /^7 dias$/i }));
       await check("Situação", "Paga");
       await check("Situação", "Em Atraso");
+      // RN-PLA-05: nada cria mais a diferença de reajuste; o tipo sai do filtro (RNF-57).
+      const types = within(within(dialog).getByRole("group", { name: "Tipo" }));
+      expect(types.getAllByRole("checkbox")).toHaveLength(4);
+      expect(types.queryByRole("checkbox", { name: "Diferença de Reajuste" })).toBeNull();
       await check("Tipo", "Mensalidade");
       await waitFor(() => expect(within(within(dialog).getByRole("group", { name: /^Modalidade$/i })).queryAllByRole("checkbox").length).toBeGreaterThan(0));
       await check("Modalidade", "Jiu-Jitsu");

@@ -23,31 +23,44 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
-/** RF-COB-08, RN-COB-12: o que a unidade recebeu em um período (de {@code from} a {@code to}, fuso da unidade), por meio e por quem lançou; sem abertura nem fechamento de caixa. */
+/**
+ * RF-COB-08, RN-COB-12: o que a unidade recebeu em um período (de {@code from} a {@code to}, fuso da unidade), por meio e por quem lançou, com o devolvido em
+ * separado ({@link ReceivedMoney}); sem abertura nem fechamento de caixa.
+ */
 @Service
 public class DailyReceipts {
     public record Person(UUID id, String name) {}
 
-    public record ByMethod(String method, int count, long totalCents) {}
+    /** {@code totalCents} é o que entrou; {@code refundedCents}, o devolvido no período dos pagamentos deste meio (o meio só com devolução vem com {@code count} zero). */
+    public record ByMethod(String method, int count, long totalCents, long refundedCents) {}
+
+    /** A quebra por meio de quem lançou: só o que entrou. */
+    public record RegistrarMethod(String method, int count, long totalCents) {}
 
     /** {@code byMethod}: a quebra por meio de quem lançou, para a tela filtrar por um meio sem receber a lista (issue 112). */
-    public record ByRegistrar(Person registeredBy, int count, long totalCents, List<ByMethod> byMethod) {}
+    public record ByRegistrar(Person registeredBy, int count, long totalCents, List<RegistrarMethod> byMethod) {}
 
-    /** {@code today} e {@code since}: hoje e a data de criação da unidade, no fuso dela; limites do calendário (RF-COB-08). */
-    public record Day(LocalDate from, LocalDate to, LocalDate today, LocalDate since, long totalCents, int count, List<ByMethod> byMethod, List<ByRegistrar> byRegistrar) {}
+    /**
+     * {@code today} e {@code since}: hoje e a data de criação da unidade, no fuso dela; limites do calendário (RF-COB-08). {@code totalCents} é o que entrou,
+     * {@code refundedCents} o devolvido no período e {@code netCents} o recebido (a diferença; pode ser negativo).
+     */
+    public record Day(LocalDate from, LocalDate to, LocalDate today, LocalDate since, long totalCents, long refundedCents, long netCents, int count,
+            List<ByMethod> byMethod, List<ByRegistrar> byRegistrar) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
+    private final ReceivedMoney money;
     private final Clock clock;
 
     /** R8: intervalo máximo, em dias corridos, contando os dois extremos. */
     static final int MAX_DAYS = 366;
 
-    public DailyReceipts(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Clock clock) {
+    public DailyReceipts(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, ReceivedMoney money, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
+        this.money = money;
         this.clock = clock;
     }
 
@@ -59,7 +72,7 @@ public class DailyReceipts {
             LocalDate today = LocalDate.now(clock);
             LocalDate from = wantedFrom == null ? (wantedTo == null ? today : wantedTo) : wantedFrom;
             // Fora do alcance: sem revelar a data de criação da unidade.
-            return new Day(from, wantedTo == null ? from : wantedTo, today, today, 0, 0, List.of(), List.of());
+            return new Day(from, wantedTo == null ? from : wantedTo, today, today, 0, 0, 0, 0, List.of(), List.of());
         }
         return transactions.execute(() -> {
             Map<String, Object> unit = jdbc.sql("select timezone, (created_at at time zone timezone)::date as since from unit where id = :unit")
@@ -73,26 +86,34 @@ public class DailyReceipts {
             if (to.isAfter(today)) throw new ApiValidationException("to", "não pode ser futura");
             if (from.isBefore(since)) throw new ApiValidationException("from", "anterior à criação da unidade");
             if (ChronoUnit.DAYS.between(from, to) >= MAX_DAYS) throw new ApiValidationException("to", "intervalo de no máximo " + MAX_DAYS + " dias");
-            record Sum(Person by, String method, int count, long cents) {}
-            // Uma linha por lançador e meio, somada no banco; a ordem é a do pagamento mais recente de cada par.
-            List<Sum> sums = jdbc.sql("select a.id, coalesce(nullif(btrim(a.name), ''), a.email), p.method, count(*), sum(p.amount_cents) "
-                    + "from payment p left join account a on a.id = p.registered_by_account_id "
-                    + "where p.organization_id = :org and p.unit_id = :unit and p.status = 'CONFIRMED' and (p.paid_at at time zone :zone)::date between :from and :to "
-                    + "group by a.id, a.name, a.email, p.method order by max(p.paid_at) desc, p.method")
-                    .param("org", who.organizationId()).param("unit", unitId).param("zone", zone).param("from", from).param("to", to)
-                    .query((rs, n) -> new Sum(rs.getObject(1, UUID.class) == null ? null : new Person(rs.getObject(1, UUID.class), rs.getString(2)), rs.getString(3), rs.getInt(4), rs.getLong(5)))
-                    .list();
-            Map<String, List<Sum>> methods = sums.stream().collect(Collectors.groupingBy(Sum::method, LinkedHashMap::new, Collectors.toList()));
-            Map<Person, List<Sum>> registrars = new LinkedHashMap<>();
-            sums.forEach(s -> registrars.computeIfAbsent(s.by(), k -> new ArrayList<>()).add(s));
+            // Uma linha por lançador e meio, somada no banco (issue 112); a ordem é a do pagamento mais recente de cada par.
+            List<ReceivedMoney.Line> lines = money.lines(who.organizationId(), unitId, from, to);
+            Map<String, List<ReceivedMoney.Line>> methods = lines.stream().collect(Collectors.groupingBy(ReceivedMoney.Line::method, LinkedHashMap::new, Collectors.toList()));
             List<ByMethod> byMethod = methods.entrySet().stream()
-                    .map(e -> new ByMethod(e.getKey(), e.getValue().stream().mapToInt(Sum::count).sum(), e.getValue().stream().mapToLong(Sum::cents).sum())).toList();
+                    .map(e -> new ByMethod(e.getKey(), count(e.getValue()), gross(e.getValue()), refunded(e.getValue()))).toList();
+            // Só quem teve pagamento no período: a linha só de devolução não vira uma linha "Sistema" (D2).
+            Map<Person, List<ReceivedMoney.Line>> registrars = new LinkedHashMap<>();
+            lines.stream().filter(l -> l.sum().count() > 0)
+                    .forEach(l -> registrars.computeIfAbsent(l.by() == null ? null : new Person(l.by(), l.byName()), k -> new ArrayList<>()).add(l));
             List<ByRegistrar> byRegistrar = registrars.entrySet().stream()
-                    .map(e -> new ByRegistrar(e.getKey(), e.getValue().stream().mapToInt(Sum::count).sum(), e.getValue().stream().mapToLong(Sum::cents).sum(),
-                            e.getValue().stream().map(s -> new ByMethod(s.method(), s.count(), s.cents())).toList()))
+                    .map(e -> new ByRegistrar(e.getKey(), count(e.getValue()), gross(e.getValue()),
+                            e.getValue().stream().map(l -> new RegistrarMethod(l.method(), l.sum().count(), l.sum().grossCents())).toList()))
                     .toList();
-            return new Day(from, to, today, since, sums.stream().mapToLong(Sum::cents).sum(), sums.stream().mapToInt(Sum::count).sum(), byMethod, byRegistrar);
+            long total = gross(lines), back = refunded(lines);
+            return new Day(from, to, today, since, total, back, total - back, count(lines), byMethod, byRegistrar);
         });
+    }
+
+    private static int count(List<ReceivedMoney.Line> lines) {
+        return lines.stream().mapToInt(l -> l.sum().count()).sum();
+    }
+
+    private static long gross(List<ReceivedMoney.Line> lines) {
+        return lines.stream().mapToLong(l -> l.sum().grossCents()).sum();
+    }
+
+    private static long refunded(List<ReceivedMoney.Line> lines) {
+        return lines.stream().mapToLong(l -> l.sum().refundedCents()).sum();
     }
 
     private static LocalDate parse(String field, String text) {

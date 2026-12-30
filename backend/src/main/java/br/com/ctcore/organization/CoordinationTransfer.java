@@ -60,7 +60,7 @@ public class CoordinationTransfer {
 
     private record Target(UUID linkId, UUID accountId, String email) {}
 
-    /** RN-ORG-06: sem unidades marcadas o antigo Coordenador sai da gestão; cada unidade marcada é uma vaga de Administrador. */
+    /** RN-ORG-06: sem unidades marcadas o antigo Coordenador sai da gestão; com elas, vira Administrador nelas, sem mudar o preço. */
     public void transfer(AccountPrincipal who, String targetEmail, String confirmation, List<UUID> keepUnitIds, String reauthToken, String ip) {
         if (permissions.grant(who, Permission.ORGANIZATION_SETTINGS, null) != Access.FULL) throw new AccessDeniedException("Permission denied");
         requireConfirmation(confirmation);
@@ -100,8 +100,7 @@ public class CoordinationTransfer {
             becomes(org, found.accountId(), found.linkId(), "COORDINATOR");
             audit.record(new AuditEntry(actor, "organization.coordination_transferred", "organization", org.toString(), null,
                     Map.of("coordinatorAccount", coordinator.toString(), "administratorAccount", found.accountId().toString()),
-                    Map.of("coordinatorAccount", found.accountId().toString(), "administratorAccount", coordinator.toString(), "keptUnitIds", List.of(), "seats", 0,
-                            "proof", proof), null, ip));
+                    Map.of("coordinatorAccount", found.accountId().toString(), "administratorAccount", coordinator.toString(), "keptUnitIds", List.of(), "proof", proof), null, ip));
             return found;
         });
         email.sendUnfiltered(org, target.email(), EmailTemplate.COORDINATION_TRANSFERRED, name[0]);
@@ -165,7 +164,7 @@ public class CoordinationTransfer {
                 "organization.coordination_transferred", "organization", org.toString(), null,
                 Map.of("coordinatorAccount", who.accountId().toString(), "administratorAccount", target.accountId().toString()),
                 Map.of("coordinatorAccount", target.accountId().toString(), "administratorAccount", who.accountId().toString(),
-                        "keptUnitIds", keep.stream().map(UUID::toString).sorted().toList(), "seats", keep.size()), null, ip));
+                        "keptUnitIds", keep.stream().map(UUID::toString).sorted().toList()), null, ip));
         return name;
     }
 

@@ -16,8 +16,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Tarefa diária da assinatura (03:00 de Brasília e na subida do servidor, D5): confirma os pagamentos na página do provedor, gera a fatura do ciclo novo com o pico do ciclo que fechou
- * (RN-ASS-22, D2), recalcula a situação e manda os avisos (RN-ASS-07, 13, D5). Uma transação por organização; a com falha vai para o log e não
+ * Tarefa diária da assinatura (03:00 de Brasília e na subida do servidor, D5): confirma os pagamentos na página do provedor, gera a fatura do ciclo novo
+ * (D2), recalcula a situação e manda os avisos (RN-ASS-07, 13, D5). Uma transação por organização; a com falha vai para o log e não
  * impede as demais. Os avisos saem depois do commit.
  */
 @Component
@@ -92,12 +92,12 @@ public class SubscriptionDailyJob {
     }
 
     /**
-     * D2: no dia em que o ciclo novo começa nasce a fatura dele, com o pico do ciclo que fechou; com fatura em aberto, cancelamento ou suspensão pelo painel
+     * D2: no dia em que o ciclo novo começa nasce a fatura dele; com fatura em aberto, cancelamento ou suspensão pelo painel
      * (RN-ASS-26), não nasce outra.
      */
     private void generate(UUID org, Subscriptions.Row row, LocalDate today) {
         boolean canceling = row.cancelRequested() || row.canceledOn() != null;
         if (row.oldestOpenDue() != null || canceling || row.suspended() || today.isBefore(row.cycleEnd())) return;
-        subscriptions.openCycle(org, row, row.cycleEnd(), row.anchorDay(), today);
+        subscriptions.openCycle(org, row.cycleEnd(), row.anchorDay(), today);
     }
 }

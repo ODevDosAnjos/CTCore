@@ -144,7 +144,11 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
                   <td className="break-words px-3 py-2">{r.name}</td>
                   <td className="px-3 py-2">{r.role}</td>
                   <td className="px-3 py-2">
-                    {r.badge && <StatusBadge status="SCHEDULED" label={t("teachers.panel.substitution")} className="mr-2" />}
+                    {r.badge && (
+                      <span className="mr-2">
+                        <StatusBadge status="SCHEDULED" label={t("teachers.panel.substitution")} />
+                      </span>
+                    )}
                     {r.when}
                   </td>
                 </tr>

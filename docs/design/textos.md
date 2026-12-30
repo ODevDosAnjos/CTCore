@@ -4,9 +4,9 @@ Decisão do dono de 20/11/2026 (RNF-55). Vale para todo texto que aparece para a
 
 ## Regras
 
-**M1 · Maiúsculas.** Tudo o que não é frase leva inicial maiúscula em cada palavra: títulos (tela, janela, seção, cartão), itens de menu, abas, colunas, botões, links de ação, rótulos de campo, opções de lista, de rádio e de caixa de marcar, situações e selos. Ficam minúsculas, salvo quando abrem o texto: a, o, as, os, e, ou, de, da, do, das, dos, em, no, na, nos, nas, por, pelo, pela, para, com, sem, ao, à, aos, às, um, uma, que, se. Siglas e marcas ficam como são (CPF, PDF, QR, Pix, WhatsApp, Mercado Pago, ctcore). Depois de "·", "›", "/" e "—", a palavra seguinte volta a ser a primeira. Exemplos: "Feriados e Recessos", "Ver Atrasados", "Criado Por", "Nome Completo", "Não Avisar".
+**M1 · Maiúsculas.** Tudo o que não é frase leva inicial maiúscula em cada palavra: títulos (tela, janela, seção, cartão), itens de menu, abas, colunas, botões, links de ação, rótulos de campo, opções de lista, de rádio e de caixa de marcar, situações e selos. Ficam minúsculas, salvo quando abrem o texto: a, o, as, os, e, ou, de, da, do, das, dos, em, no, na, nos, nas, por, pelo, pela, para, com, sem, ao, à, aos, às, um, uma, que, se. Siglas e marcas ficam como são (CPF, PDF, QR, Pix, Mercado Pago, ctcore). Depois de "·", "›", "/" e "—", a palavra seguinte volta a ser a primeira. Exemplos: "Feriados e Recessos", "Ver Atrasados", "Criado Por", "Nome Completo", "Não Avisar".
 
-**M2 · Frases ficam normais.** Descrições, ajudas, avisos, mensagens de erro e de sucesso, textos de estado vazio, confirmações e mensagens enviadas a pessoas (e-mail, WhatsApp) começam com maiúscula e seguem em minúsculas, terminando com ponto.
+**M2 · Frases ficam normais.** Descrições, ajudas, avisos, mensagens de erro e de sucesso, textos de estado vazio, confirmações e mensagens enviadas a pessoas (e-mail, push) começam com maiúscula e seguem em minúsculas, terminando com ponto.
 
 **C1 · Botão curto quando o contexto já diz o que é.** Dentro de uma janela ou tela cujo título nomeia a coisa, o botão leva só o verbo: na janela "Novo Comunicado", "Enviar" e "Agendar"; na janela "Desativar Turma", "Desativar". O botão de criar no topo de uma lista leva "Novo"/"Nova" com o ícone "+" (na tela Planos, "+ Novo"). O nome da coisa fica quando há mais de um tipo de coisa na tela (na ficha do aluno, "Nova Matrícula") ou quando a contagem informa algo ("Salvar 4 Aulas").
 
@@ -94,7 +94,7 @@ Os títulos das janelas continuam com o nome da coisa ("Novo Comunicado", "Desat
 
 ## Lista C · Frases mais curtas (F1 e F2)
 
-Textos que outros itens já tiram ou reescrevem (subtítulos da #646, cobrança e matrícula das #651 e #659, transferência da #609, modalidades da #633) ficam de fora. Mensagens enviadas a pessoas (WhatsApp, recusas sugeridas, aniversário) mantêm o tom cordial.
+Textos que outros itens já tiram ou reescrevem (subtítulos da #646, cobrança e matrícula das #651 e #659, transferência da #609, modalidades da #633) ficam de fora. Mensagens enviadas a pessoas (recusas sugeridas, aniversário) mantêm o tom cordial.
 
 | Chave | Hoje | Proposta |
 | --- | --- | --- |
@@ -162,7 +162,6 @@ Textos que outros itens já tiram ou reescrevem (subtítulos da #646, cobrança 
 | `unitSettings.links.offNote` | Desligado, o link mostra "Esta unidade não está recebendo pedidos por aqui" com o contato da unidade. | Desligado, o link mostra o contato da unidade. |
 | `enrollmentWizard.student.form.possibleDuplicate` | Já existe um aluno chamado {{name}} com a mesma data de nascimento. É a mesma pessoa? | Já existe {{name}} com esta data de nascimento. É a mesma pessoa? |
 | `enrollmentWizard.modalities.noModality` | Esta unidade não oferece modalidade disponível para este aluno. Ligue uma modalidade na unidade e tente de novo. | Esta unidade não tem modalidade para este aluno. |
-| `enrollmentWizard.modalities.warnCapacity` | Turma acima da capacidade com esta matrícula: {{count}} de {{capacity}}. Você pode seguir; a capacidade só avisa. | Com esta matrícula, a turma fica com {{count}} de {{capacity}}. |
 | `enrollmentWizard.summary.termText` | {{who}} aceita o termo no primeiro acesso ao portal, antes de qualquer outra tela. Até lá, {{student}} aparece com o selo "Termo pendente". | {{who}} aceita o termo no primeiro acesso ao portal. |
 | `enrollmentWizard.done.invite.FAILED` | A matrícula foi gravada, mas o convite do portal não foi enviado. Reenvie pela ficha do aluno. | Matrícula salva, mas o convite não saiu. Reenvie pela ficha do aluno. |
 | `enrollmentWizard.done.forbidden` | Você não tem permissão para registrar pagamentos. O aluno paga pelo portal ou a coordenação registra depois. | Sem permissão para registrar pagamentos. O aluno paga pelo portal. |

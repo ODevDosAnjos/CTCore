@@ -20,11 +20,15 @@ export function categoryName(t: (k: string) => string, p: Pick<Payable, "categor
 /** Valor da conta: "R$ 1.500,00" ou, na variável sem valor, o texto "A confirmar" (a referência vem à parte). */
 export const amountText = (t: (k: string) => string, p: Pick<Payable, "amountCents">) => (p.amountCents === null ? t("payables.toConfirm") : formatMoney(p.amountCents));
 
+/** Tom do selo: a situação OPEN pinta "a pagar" no tom de informação; as demais seguem o mapa único. */
+export const TONE_STATUS = { PAYABLE: "OPEN", OVERDUE: "OVERDUE", PAID: "PAID", CANCELED: "CANCELED" } as const;
+
 /** Ações permitidas pela situação (D6); "Todas as unidades" e perfil sem escrita não chegam aqui. */
 export function payableActions(p: Pick<Payable, "status" | "amountCents" | "recurrenceActive">) {
   const open = p.status === "PAYABLE" || p.status === "OVERDUE";
   return {
     pay: open && p.amountCents !== null,
+    undo: p.status === "PAID",
     confirm: open && p.amountCents === null,
     edit: open,
     cancel: open,

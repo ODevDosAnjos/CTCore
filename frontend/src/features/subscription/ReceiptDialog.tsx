@@ -38,7 +38,6 @@ export function ReceiptDialog({ invoice, onClose }: { invoice: Invoice; onClose:
             <Line label={t("subscription.receipt.document")} value={v.billing.holderDocument ? formatCpfCnpj(v.billing.holderDocument) : t("subscription.receipt.notInformed")} />
             <Line label={t("subscription.receipt.period")} value={period(invoice)} />
             <Line label={t("subscription.receipt.base")} value={formatCurrency(invoice.baseCents)} />
-            <Line label={t("subscription.receipt.seats", { count: invoice.seats, price: formatCurrency(invoice.seatUnitCents) })} value={formatCurrency(invoice.seatsCents)} />
             <Line label={t("subscription.receipt.discount")} value={`− ${formatCurrency(invoice.discountCents)}`} />
             <Line label={t("subscription.receipt.total")} value={formatCurrency(invoice.totalCents)} strong />
             <Line label={t("subscription.receipt.method")} value={t(`subscription.receipt.methods.${method}`, { defaultValue: method })} />

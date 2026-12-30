@@ -157,6 +157,7 @@ describe("baixar meus dados x OpenAPI (issue 764)", () => {
     for (const k of schema.required) expect(file).toHaveProperty(k);
     for (const k of schema.properties.consents.required) expect(file.consents).toHaveProperty(k);
     for (const k of schema.properties.access.required) expect(file.access).toHaveProperty(k);
+    expect(schema.properties.access.required).toContain("trustedComputers");
     for (const k of schema.properties.links.items.required) expect(file.links[0]).toHaveProperty(k);
   });
 });

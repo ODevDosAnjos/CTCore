@@ -53,7 +53,7 @@ const draftOf = (page: Page, cpf: string) =>
   }, cpf);
 
 const schedule = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
-const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), capacity: 10, headTeacherId: ANA, assistantIds: [] });
+const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), headTeacherId: ANA, assistantIds: [] });
 
 // RN-MAT-01, 15, 20 (#63): matrícula feita pela API, troca de turma e transferência pela ficha do aluno.
 test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", async ({ page }) => {
@@ -125,9 +125,9 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
 
-  // RF-MAT-02 (#68): turma de faixa Infantil (aluno adulto fora dela) e capacidade 1.
+  // RF-MAT-02 (#68): turma de faixa Infantil (aluno adulto fora dela).
   const { items: faixas } = (await call(page, "GET", "/age-ranges")) as { items: { id: string; name: string }[] };
-  await call(page, "POST", "/classes", { ...classBody(CENTRO, 5), ageRangeId: faixas.find((f) => f.name === "Infantil")!.id, capacity: 1 });
+  await call(page, "POST", "/classes", { ...classBody(CENTRO, 5), ageRangeId: faixas.find((f) => f.name === "Infantil")!.id });
 
   // CA24: a 360 px nenhuma etapa estoura na horizontal.
   await page.setViewportSize({ width: 360, height: 740 });
@@ -152,12 +152,17 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
   await noOverflow();
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
-  // CA7 (item 659, RN-MAT-23): o adulto vê a turma infantil desabilitada, com o motivo, e não pode escolhê-la; sem estourar a 360 px.
-  const infantil = page.getByLabel("Turma Principal").locator("option", { hasText: "Infantil" });
-  await expect(infantil).toBeDisabled();
-  await expect(infantil).toContainText("fora da faixa etária");
+  // CA7 (item 659, RN-MAT-23, #1281): o adulto escolhe a turma infantil, vê o aviso e só adiciona com a confirmação; sem estourar a 360 px.
+  await expect(page.getByLabel("Turma Principal").locator("option", { hasText: "Infantil" })).toContainText("fora da faixa etária");
+  await pick(page.getByLabel("Turma Principal"), "Infantil");
+  await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
+  await expect(page.getByText(/^Fora da faixa etária da turma: \d+ anos, faixa 4 a 12$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Adicionar", exact: true })).toBeDisabled();
   await noOverflow();
+  await page.getByLabel("Confirmo a entrada fora da faixa etária").check();
+  await expect(page.getByRole("button", { name: "Adicionar", exact: true })).toBeEnabled();
   await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
+  await expect(page.getByLabel("Confirmo a entrada fora da faixa etária")).toHaveCount(0);
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
   // Issue 647: o benefício respeita os limites (percentual até 100, desconto até o valor do plano) e sai sem deixar rastro.
   await page.getByLabel("Benefício (Opcional)").selectOption({ label: "Bolsa em Porcentagem" });
@@ -184,6 +189,32 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Resumo" })).toBeVisible();
+});
+
+// RN-MAT-23 (#1281): o aviso de faixa etária e a confirmação, a 360 px e sem violações no axe nos dois temas.
+for (const scheme of ["light", "dark"] as const) test(`@critical Turma fora da faixa etária avisa e pede a confirmação (${scheme})`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: scheme }); // o tema inicial segue o do sistema
+  await page.clock.install({ time: AGORA });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await login(page);
+  await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
+  await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
+  const { items: faixas } = (await call(page, "GET", "/age-ranges")) as { items: { id: string; name: string }[] };
+  await call(page, "POST", "/classes", { ...classBody(CENTRO, 5), ageRangeId: faixas.find((f) => f.name === "Infantil")!.id });
+
+  await open(page, `/alunos/nova-matricula?aluno=${ALUNO_ADULTO}`);
+  await expect(page.getByRole("banner")).toBeVisible();
+  await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
+  await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
+  await pick(page.getByLabel("Turma Principal"), "Infantil");
+  await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
+  await expect(page.getByText(/^Fora da faixa etária da turma: \d+ anos, faixa 4 a 12$/)).toBeVisible();
+  await page.getByLabel("Confirmo a entrada fora da faixa etária").check();
+  await expect(page.getByRole("button", { name: "Adicionar", exact: true })).toBeEnabled();
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  await page.mouse.move(0, 0); // o axe mede os botões em repouso
+  await page.addScriptTag({ path: axePath });
+  expect(await page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations)).toEqual([]);
 });
 
 // RN-MAT-05, RN-MAT-06, RN-COB-16 (#71): a matrícula cria a mensalidade e a taxa; a etapa 5 registra o pagamento da primeira e mostra o recibo.
@@ -251,6 +282,7 @@ for (const scheme of ["light", "dark"] as const) test(`@critical Pessoa nova sai
   await page.getByLabel(/^Data de Nascimento/).fill("1995-04-20");
   await page.getByLabel(/^E-mail/).fill("aluna.nova@ficticia.example");
   await page.getByLabel(/^Celular/).fill("21987654321");
+  await page.getByRole("button", { name: "Adicionar Endereço" }).click();
   await page.getByLabel(/^CEP/).fill("01001000");
   await expect(page.getByLabel(/^Rua/)).not.toHaveValue("");
   await page.getByLabel(/^Número/).fill("10");
@@ -289,6 +321,61 @@ for (const scheme of ["light", "dark"] as const) test(`@critical Pessoa nova sai
   expect(await exists()).toBe(200);
   await page.getByRole("button", { name: "Abrir Ficha" }).click();
   await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
+});
+
+// Issue 1292 (RN-ALU-01): o endereço é opcional. A 360 px, nos dois temas, o bloco aberto e limpo não trava, a matrícula conclui e não há selo.
+for (const scheme of ["light", "dark"] as const) test(`@critical Matrícula sem endereço vai até o fim, sem cadastro incompleto (${scheme})`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.clock.install({ time: AGORA });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await login(page);
+  await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
+  await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
+  const noOverflow = async () => expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  const violations = async () => {
+    await page.addScriptTag({ path: axePath });
+    return page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations);
+  };
+
+  await open(page, "/alunos/nova-matricula");
+  await expect(page.getByRole("banner")).toBeVisible();
+  await page.getByLabel("CPF do Aluno").fill(CPF_NOVO);
+  await expect(page.getByRole("status").filter({ hasText: "CPF Novo" })).toBeAttached();
+  await page.getByLabel(/^Nome Completo/).fill("Aluna Sem Endereço Fictícia");
+  await page.getByLabel(/^Data de Nascimento/).fill("1995-04-20");
+  await page.getByLabel(/^E-mail/).fill("sem.endereco@ficticia.example");
+  await page.getByLabel(/^Celular/).fill("21987654321");
+  await expect(page.getByLabel(/^CEP/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Adicionar Endereço" }).click();
+  await page.getByLabel(/^CEP/).fill("01001000");
+  await expect(page.getByLabel(/^Rua/)).not.toHaveValue("");
+  await noOverflow();
+  expect(await violations()).toEqual([]);
+  await page.getByRole("button", { name: "Limpar Endereço" }).click();
+  await expect(page.getByLabel(/^CEP/)).toHaveValue("");
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+
+  await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
+  await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
+  await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
+  await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(page.getByText(/Etapa 3 de 4 · Resumo/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Termo de Matrícula" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Endereço" })).toHaveCount(0);
+  await noOverflow();
+  await page.mouse.move(0, 0);
+  expect(await violations()).toEqual([]);
+  await page.getByRole("button", { name: "Concluir Matrícula" }).click();
+
+  await expect(page.getByRole("heading", { name: /está matriculad/ })).toBeVisible();
+  await noOverflow();
+  await page.getByRole("button", { name: "Abrir Ficha" }).click();
+  await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
+  await expect(page.getByRole("heading", { name: "Aluna Sem Endereço Fictícia", level: 1 })).toBeVisible();
+  await expect(page.getByText("Cadastro Incompleto")).toHaveCount(0);
+  await noOverflow();
 });
 
 // CA16: o duplo clique em "Começar de Novo" apaga o rascunho uma vez e não cria nada.

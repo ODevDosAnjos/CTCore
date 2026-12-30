@@ -102,6 +102,21 @@ class ImportBatchIT extends ImportsBase {
     }
 
     @Test
+    @DisplayName("#1288: desfazer o lote leva junto o destinatário do aviso do portal do aluno apagado")
+    void undoWithPortalNotice() throws Exception {
+        var w = world();
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into portal_notice (id, organization_id, type, category, title, body, created_at) values (?, ?, 'CLASS_CLOSED', 'CLASS', 'T', 'B', now())",
+                id, w.t().orgId());
+        adminJdbc().update("insert into portal_notice_recipient (organization_id, notice_id, account_id, student_id) values (?, ?, ?, ?)", w.t().orgId(), id,
+                w.who().accountId(), w.student());
+
+        assertUndone(w.t(), w.who(), w.batch());
+
+        assertThat(count("select count(*) from portal_notice_recipient where notice_id = ?", id)).isZero();
+    }
+
+    @Test
     @DisplayName("CA6, CA7, CA10: lista, desfaz por completo sem tocar no resto, audita e repetir dá 409")
     void undoStudents() throws Exception {
         var w = world();

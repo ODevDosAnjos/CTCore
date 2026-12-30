@@ -201,18 +201,19 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         UUID unit2 = otherUnit(t);
         var far = offer(t, unit2, 0);
         UUID range = UUID.randomUUID();
-        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Adultos', 'adultos', 18, null)", range, t.orgId());
-        var kids = offer(t, t.unitId(), 2);
-        adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, kids.klass());
+        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Veteranos', 'veteranos', 40, null)", range, t.orgId());
+        var veterans = offer(t, t.unitId(), 2);
+        adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, veterans.klass());
         var r = ok(post(body(t.unitId(), true,
                 adultRow("So Modalidade").put("modalityId", o.modality().toString()),
                 withOffer(adultRow("Turma Outra Modalidade"), o).put("classId", other.klass().toString()),
                 withOffer(adultRow("Plano Outro"), o).put("planId", other.plan().toString()),
                 withOffer(adultRow("Turma Outra Unidade"), o).put("classId", far.klass().toString()),
-                withOffer(row("Menor Faixa", MINOR).put("guardianName", "Resp Fixo").put("guardianPhone", "11977776666"), kids),
+                withOffer(adultRow("Fora Da Faixa"), veterans),
                 withOffer(adultRow("Tudo Certo"), o)), c), 200);
-        for (int i = 0; i < 5; i++) assertThat(r.at("/rows/" + i + "/errors").size()).as("linha " + i + ": " + r).isPositive();
-        assertThat(r.at("/rows/4/errors").toString()).contains("classId");
+        for (int i = 0; i < 4; i++) assertThat(r.at("/rows/" + i + "/errors").size()).as("linha " + i + ": " + r).isPositive();
+        assertThat(r.at("/rows/4/errors").size()).isZero(); // RN-MAT-23: a faixa etária só avisa
+        assertThat(r.at("/rows/4/ageWarning/classId").asText()).isEqualTo(veterans.klass().toString());
         assertThat(r.at("/rows/5/errors").size()).isZero();
         assertThat(students(t)).isZero();
         var created = ok(post(body(t.unitId(), false, withOffer(adultRow("Tudo Certo"), o).put("email", "tudo@aluno.example")), c), 201);
@@ -220,6 +221,67 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         assertThat(count("select count(*) from enrollment_modality where student_id = ? and status = 'ACTIVE'", id)).isEqualTo(1);
         assertThat(count("select count(*) from charge where student_id = ?", id)).isPositive();
         assertThat(ok(call(MockMvcRequestBuilders.get("/api/v1/students/" + id + "/record"), c).getResponse(), 200).at("/seals").toString()).contains("TERM_PENDING");
+    }
+
+    /** Turma da oferta só para quem tem 40 anos ou mais; o menor e o adulto de {@code ADULT} (36 anos) ficam fora da faixa. */
+    private void veteransOnly(Tenant t, Offer o) {
+        UUID range = UUID.randomUUID();
+        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Só Veteranos', 'so veteranos', 40, null)", range, t.orgId());
+        adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, o.klass());
+    }
+
+    private ObjectNode minorRow(String name) {
+        return row(name, MINOR).put("guardianName", "Resp Fixo").put("guardianPhone", "11977776666");
+    }
+
+    @Test
+    @DisplayName("RN-MAT-23: a linha fora da faixa vem com o aviso, sem erro; sem a confirmação o lote dá 409 e nada é gravado; com ela grava e audita")
+    void ageRange() throws Exception {
+        var t = tenant();
+        var c = coordinator(t);
+        var o = offer(t, t.unitId(), 0);
+        veteransOnly(t, o);
+        var rows = new ObjectNode[] {withOffer(row("Na Faixa", "1970-01-01"), o), withOffer(adultRow("Fora Da Faixa"), o)};
+        var check = ok(post(body(t.unitId(), true, rows), c), 200);
+        assertThat(check.at("/rows/0").has("ageWarning")).isFalse();
+        assertThat(check.at("/rows/1/errors").size()).isZero();
+        assertThat(check.at("/rows/1/ageWarning/classId").asText()).isEqualTo(o.klass().toString());
+        assertThat(check.at("/rows/1/ageWarning/studentAge").asInt()).isEqualTo(36); // nascido em 10/05/1990, hoje 17/12/2026
+        assertThat(check.at("/rows/1/ageWarning/minAge").asInt()).isEqualTo(40);
+        assertThat(check.at("/rows/1/ageWarning/maxAge").isNull()).isTrue();
+
+        var refused = ok(post(body(t.unitId(), false, rows), c), 409);
+        assertThat(refused.get("code").asText()).isEqualTo("AGE_RANGE_NOT_CONFIRMED");
+        assertThat(refused.get("fields").findValuesAsText("field")).containsExactly("rows[1].classId");
+        assertThat(refused.at("/fields/0/message").asText()).isEqualTo("Fora da faixa etária da turma: 36 anos, faixa 40 ou mais");
+        assertThat(students(t)).isZero();
+
+        rows[1].set("ageConfirmation", check.at("/rows/1/ageWarning"));
+        ok(post(body(t.unitId(), false, rows), c), 201);
+        assertThat(students(t)).isEqualTo(2);
+        assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'student.modality_added' "
+                + "and after_data -> 'ageRangeConfirmed' is not null", t.orgId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RN-MAT-23: o aviso de faixa não esconde os outros erros da linha, e turma de outra organização não revela a faixa")
+    void ageRangeKeepsOtherErrors() throws Exception {
+        var t = tenant();
+        var other = tenant();
+        var c = coordinator(t);
+        var o = offer(t, t.unitId(), 0);
+        var second = offer(t, t.unitId(), 1);
+        veteransOnly(t, o);
+        var theirs = offer(other, other.unitId(), 0);
+        veteransOnly(other, theirs);
+        var r = ok(post(body(t.unitId(), true,
+                withOffer(minorRow("Plano Errado"), o).put("planId", second.plan().toString()),
+                withOffer(minorRow("Turma Alheia"), o).put("classId", theirs.klass().toString())), c), 200);
+        assertThat(r.at("/rows/0/errors").toString()).contains("planId");
+        assertThat(r.at("/rows/0/ageWarning/studentAge").asInt()).isEqualTo(10);
+        assertThat(r.at("/rows/1/errors").size()).isPositive();
+        assertThat(r.at("/rows/1").has("ageWarning")).isFalse();
+        assertThat(students(t)).isZero();
     }
 
     @Test
@@ -296,20 +358,27 @@ class StudentQuickRegistrationIT extends OrganizationBase {
 
 
     @Test
-    @DisplayName("Endereço nulo: a edição continua exigindo endereço e a exportação do titular leva o responsável provisório")
+    @DisplayName("Endereço nulo (issue 1292): a edição não exige endereço, completar os dados tira o selo e a exportação do titular leva o responsável provisório")
     void nullAddressConsumers() throws Exception {
         var t = tenant();
         var c = coordinator(t);
-        var created = ok(post(body(t.unitId(), false, row("Menor Exporta", MINOR).put("guardianName", "Responsavel Dois").put("guardianPhone", "11966665555")), c), 201);
-        UUID id = UUID.fromString(created.at("/students/0/id").asText());
+        var created = ok(post(body(t.unitId(), false, row("Menor Exporta", MINOR).put("guardianName", "Responsavel Dois").put("guardianPhone", "11966665555"),
+                adultRow("Adulto Completa").put("email", "completa@aluno.example")), c), 201);
+        UUID id = UUID.fromString(created.at("/students/0/id").asText()), adult = UUID.fromString(created.at("/students/1/id").asText());
         var edit = MockMvcRequestBuilders.put("/api/v1/students/" + id).contentType("application/json").content("{\"name\":\"Menor Exporta\",\"birthDate\":\"" + MINOR + "\"}");
         var refused = call(edit, c).getResponse();
         assertThat(refused.getStatus()).isEqualTo(400);
-        assertThat(refused.getContentAsString()).contains("postalCode");
+        assertThat(refused.getContentAsString()).contains("birthDate").doesNotContain("postalCode");
+        var complete = call(MockMvcRequestBuilders.put("/api/v1/students/" + adult).contentType("application/json").content("{\"name\":\"Adulto Completa\",\"birthDate\":\""
+                + ADULT + "\",\"cpf\":\"52998224725\",\"email\":\"completa@aluno.example\",\"phone\":\"11987654321\"}"), c).getResponse();
+        assertThat(complete.getStatus()).as(complete.getContentAsString()).isEqualTo(200);
+        var list = ok(call(MockMvcRequestBuilders.get("/api/v1/students").param("seal", "INCOMPLETE_REGISTRATION"), c).getResponse(), 200);
+        assertThat(list.toString()).contains("Menor Exporta").doesNotContain("Adulto Completa");
         var export = call(MockMvcRequestBuilders.get("/api/v1/students/" + id + "/data-export"), c).getResponse();
         assertThat(export.getStatus()).as(export.getContentAsString()).isEqualTo(200);
         assertThat(export.getContentAsString()).contains("Responsavel Dois");
     }
+
     @Test
     @DisplayName("CA18: 200 linhas com matrícula gravam dentro do limite de tempo (meta 10 s, teto 30 s)")
     void twoHundredWithEnrollment() throws Exception {

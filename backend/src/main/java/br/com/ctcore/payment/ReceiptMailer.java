@@ -59,11 +59,14 @@ class ReceiptMailer {
                     ReceiptPdf.method(rs.getString(4)), ReceiptPdf.when(rs.getObject(5, OffsetDateTime.class), rs.getString(6))}).single();
     }
 
-    /** RN-COM-11 (issue 885): "Pagamento não aprovado" com valor, meio e referências da tentativa e o link do Financeiro do portal; sem endereço, nada. */
-    void refused(UUID organizationId, String to, long amountCents, String method, String references) {
+    /**
+     * RN-COM-11 (issue 885): "Pagamento não aprovado" com valor, meio e referências da tentativa; sem endereço, nada. {@code payLink}: o link de pagamento sem
+     * login (issue 1290), quando a tentativa não veio de uma conta; nulo leva ao Financeiro do portal.
+     */
+    void refused(UUID organizationId, String to, String payLink, long amountCents, String method, String references) {
         if (to == null || !to.contains("@")) return;
         try {
-            email.send(organizationId, to.strip(), EmailTemplate.PAYMENT_REFUSED, baseUrl + "/portal/financeiro", ReceiptPdf.money(amountCents), ReceiptPdf.method(method),
+            email.send(organizationId, to.strip(), EmailTemplate.PAYMENT_REFUSED, payLink != null ? payLink : baseUrl + "/portal/financeiro", ReceiptPdf.money(amountCents), ReceiptPdf.method(method),
                     references);
         } catch (RuntimeException e) {
             LOG.warn("payment refused email failed: {}", e.getClass().getSimpleName());

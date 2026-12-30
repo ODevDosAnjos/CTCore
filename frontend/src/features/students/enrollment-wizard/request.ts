@@ -1,5 +1,5 @@
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
-import { onlyDigits } from "@/components/fields/masks";
+import { addressBody } from "@/components/forms/address";
 import type { ConclusionRequest, Drafts, ModalityDraft, NewStudentInput, StudentDraft } from "./types";
 
 export const isMinorOn = (birthDate: string, now: Date = new Date()) => {
@@ -12,13 +12,7 @@ export const isMinorOn = (birthDate: string, now: Date = new Date()) => {
 export const toStudentInput = (d: StudentDraft, confirmDuplicate: boolean, now: Date = new Date()): NewStudentInput => ({
   name: d.name.trim(),
   birthDate: d.birthDate,
-  postalCode: onlyDigits(d.postalCode),
-  street: d.street.trim(),
-  number: d.number.trim(),
-  complement: d.complement.trim() || null,
-  district: d.district.trim(),
-  city: d.city.trim(),
-  state: d.state,
+  ...addressBody(d),
   cpf: d.cpf || null,
   email: d.email.trim() || null,
   phone: d.phone || null,
@@ -61,6 +55,7 @@ export function buildRequest(modalities: ModalityDraft[], drafts: Drafts): Concl
         primaryClassId: m.primaryClassId,
         otherClassIds: m.otherClassIds,
         planId: m.planId,
+        ...(m.ageConfirmations?.length ? { ageConfirmations: m.ageConfirmations } : {}),
         ...(m.benefit.on && value !== null
           ? { benefit: { type: m.benefit.type, value, reason: m.benefit.reason.code, ...reasonBody(m.benefit.reason), validUntil: m.benefit.validUntil || null } }
           : {}),

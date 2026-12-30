@@ -46,7 +46,7 @@ public class StaffUsers {
     public record UnitRef(UUID id, String name) {}
 
     public record Row(UUID linkId, String name, String email, String role, List<UnitRef> units, OffsetDateTime lastAccessAt,
-            String status, boolean canManage, int seats) {}
+            String status, boolean canManage) {}
 
     private record Found(Row row, UUID accountId, Set<UUID> unitIds, Role role) {}
 
@@ -124,9 +124,7 @@ public class StaffUsers {
         for (Head h : heads) {
             List<UnitRef> refs = units.getOrDefault(h.id(), List.of());
             Set<UUID> ids = new LinkedHashSet<>(refs.stream().map(UnitRef::id).toList());
-            // RN-ASS-21: only an active link takes seats, one per unit; the Coordinator never does, not even when he names himself.
-            int seats = h.status().equals("ACTIVE") && !h.account().equals(who.accountId()) ? ids.size() : 0;
-            found.add(new Found(new Row(h.id(), h.name(), h.email(), role.name(), refs, h.lastAccess(), h.status(), true, seats), h.account(), ids, role));
+            found.add(new Found(new Row(h.id(), h.name(), h.email(), role.name(), refs, h.lastAccess(), h.status(), true), h.account(), ids, role));
         }
         return found;
     }

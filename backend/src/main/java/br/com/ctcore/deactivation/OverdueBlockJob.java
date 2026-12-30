@@ -92,6 +92,7 @@ public class OverdueBlockJob {
         for (Blocked b : blocked) {
             audit.record(new AuditEntry(SYSTEM, "student.modality_blocked", "student", student.toString(), b.unit(), Map.of("status", "ACTIVE"),
                     Map.of("status", "BLOCKED_OVERDUE", "modalityRowId", b.row().toString()), null, null));
+            notice.record(org, student, b.row(), SituationNotice.Change.BLOCKED);
         }
         return blocked;
     }

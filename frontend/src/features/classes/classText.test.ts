@@ -20,6 +20,12 @@ describe("classText (RF-TUR-01, CA4)", () => {
     expect(scheduleText(t, [slot(1, "19:00", "20:00"), slot(3, "20:00", "21:00"), slot(5, "19:00", "20:00")])).toBe("Seg e Sex · 19h–20h · Qua · 20h–21h");
   });
 
+  it("mesmo início com término diferente: um trecho por horário, um grupo só no nome", () => {
+    const schedule = [slot(1, "19:00", "20:00"), slot(5, "19:00", "20:30")];
+    expect(scheduleText(t, schedule)).toBe("Seg · 19h–20h · Sex · 19h–20h30");
+    expect(classNameText(t, { modality: "Judô", ageRange: null, variation: null, schedule })).toBe("Judô · Seg e Sex 19h");
+  });
+
   it("sem horário mostra o traço", () => {
     expect(scheduleText(t, [])).toBe("—");
   });

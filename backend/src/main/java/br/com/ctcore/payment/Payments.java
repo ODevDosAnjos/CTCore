@@ -16,6 +16,9 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
+import br.com.ctcore.student.PortalFinance;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -70,10 +73,11 @@ public class Payments {
     private final ReceiptMailer mailer;
     private final Notifications notifications;
     private final Reactivation reactivation;
+    private final PortalNotices portalNotices;
     private final BatchRequests batches;
 
     public Payments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit, Clock clock, ReceiptMailer mailer,
-            Notifications notifications, Reactivation reactivation, BatchRequests batches) {
+            Notifications notifications, Reactivation reactivation, PortalNotices portalNotices, BatchRequests batches) {
         this.batches = batches;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -83,6 +87,7 @@ public class Payments {
         this.mailer = mailer;
         this.notifications = notifications;
         this.reactivation = reactivation;
+        this.portalNotices = portalNotices;
     }
 
     public Registered register(AccountPrincipal who, UUID chargeId, Input in, String ip) {
@@ -192,15 +197,16 @@ public class Payments {
         long amount = (Long) charge[2];
         if (expectedCents != null && expectedCents != amount) throw new ApiStatusException(ErrorCode.UNPROCESSABLE);
         return recordConfirmed(who.organizationId(), chargeId, unit, (UUID) charge[1], amount, method, origin, paidAt, observation, who.accountId(), null,
-                new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), send, ip);
+                null, new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), send, ip);
     }
 
     /**
      * Gravação do pagamento sem pessoa: pagamento, recibo de número sequencial da unidade, cobrança PAID e auditoria. A cobrança já está travada e conferida
-     * por quem chama (balcão, comprovante ou confirmação online). {@code by} e {@code externalId} são nulos quando não há pessoa nem id do provedor.
+     * por quem chama (balcão, comprovante ou confirmação online). {@code by} e {@code externalId} são nulos quando não há pessoa nem id do provedor;
+     * {@code startedBy} é a conta que iniciou o pagamento no portal (nula no balcão e no comprovante) e recebe o aviso no lugar de quem paga.
      */
     Done recordConfirmed(UUID org, UUID chargeId, UUID unit, UUID student, long amount, String method, String origin, OffsetDateTime paidAt, String observation,
-            UUID by, String externalId, AuditActor actor, boolean send, String ip) {
+            UUID by, String externalId, UUID startedBy, AuditActor actor, boolean send, String ip) {
         UUID paymentId = UUID.randomUUID();
         jdbc.sql("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at, registered_by_account_id, observation, external_id) "
                 + "values (:id, :org, :charge, :student, :unit, :amount, :method, :origin, :paidAt, :by, :obs, :ext)")
@@ -220,6 +226,7 @@ public class Payments {
         audit.record(new AuditEntry(actor, "payment.registered", "payment",
                 paymentId.toString(), unit, Map.of(), Map.of("chargeId", chargeId.toString(), "amountCents", amount, "method", method, "receiptNumber", number, "receiptRequested", send),
                 null, ip));
+        publishConfirmed(org, chargeId, student, startedBy, amount, method, paidAt, number);
         // O endereço vem do cadastro (nunca do cliente); o envio só sai depois do commit (D7).
         String to = !send ? null : jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " from charge c join student s on s.id = c.student_id "
                 + "left join guardian g on g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id where c.id = :id")
@@ -228,6 +235,17 @@ public class Payments {
                 jdbc.sql("select name from student where id = :id").param("id", student).query(String.class).single(),
                 // RN-INA-05: ponto único dos três caminhos (balcão, comprovante e online); roda na transação do pagamento, com a cobrança já paga.
                 reactivation.apply(org, student, chargeId, actor));
+    }
+
+    /** RF-POR-06 (#1288): "Pagamento confirmado" sempre entra no portal, com ou sem o envio do recibo; a quem iniciou, senão a quem paga. */
+    private void publishConfirmed(UUID org, UUID chargeId, UUID student, UUID startedBy, long amount, String method, OffsetDateTime paidAt, int number) {
+        var row = jdbc.sql("select " + PortalFinance.REFERENCE + " as reference, u.timezone from charge c join unit u on u.organization_id = c.organization_id "
+                + "and u.id = c.unit_id" + PortalFinance.JOIN + "where c.id = :id").param("id", chargeId).query().singleRow();
+        var text = portalNotices.text(PortalNoticeType.PAYMENT_CONFIRMED, ReceiptPdf.money(amount), ReceiptPdf.method(method),
+                ReceiptPdf.when(paidAt, (String) row.get("timezone")), row.get("reference"), String.valueOf(number));
+        if (!portalNotices.toAccount(org, startedBy, List.of(student), PortalNoticeType.PAYMENT_CONFIRMED, text, portalNotices.ofCharge(org, chargeId))) {
+            portalNotices.toPayer(org, PortalNoticeType.PAYMENT_CONFIRMED, text, chargeId);
+        }
     }
 
     /** Depois do commit: avisos da reativação (RN-INA-05, 10). */

@@ -5,7 +5,8 @@ export type PaymentMethod = "PIX_MP" | "CREDIT_CARD" | "DEBIT_CARD" | "BOLETO" |
 export type ChargeQuick = "OVERDUE" | "DUE_TODAY" | "IN_REVIEW" | "PAID_MONTH";
 
 export const SITUATIONS: ChargeSituation[] = ["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW", "PAID", "PAID_LATE", "CANCELED", "RENEGOTIATED", "REFUNDED"];
-export const TYPES: ChargeType[] = ["MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT", "READJUSTMENT_DIFF"];
+// Só o filtro Tipo: a diferença de reajuste fica de fora porque nada mais a cria (RN-PLA-05, RNF-57); a antiga segue em "Todas".
+export const TYPES: ChargeType[] = ["MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT"];
 export const QUICK: ChargeQuick[] = ["OVERDUE", "DUE_TODAY", "IN_REVIEW", "PAID_MONTH"];
 
 export interface ChargeRow {
@@ -85,6 +86,7 @@ export interface RefundInput {
   reason?: string;
   reasonText?: string;
 }
+// `SMS`, `NO_PHONE` e `SMS_LIMIT` (aqui e em `lastReminder`) só existem em registro antigo; nada novo os grava (RNF-42).
 export interface ChargeReminder {
   kind: "SCHEDULED" | "BLOCK_WARNING" | "MANUAL" | "CHARGE_CREATED";
   channel: "EMAIL" | "SMS";
@@ -194,10 +196,13 @@ export interface DailyReceipts {
   /** Hoje e a criação da unidade, no fuso dela: limites do calendário (issue 652). */
   today: string;
   since: string;
+  /** O que entrou, o que foi devolvido no período e o recebido (a diferença, que pode ser negativa). */
   totalCents: number;
+  refundedCents: number;
+  netCents: number;
   count: number;
-  byMethod: { method: string; count: number; totalCents: number }[];
-  byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number; byMethod: DailyReceipts["byMethod"] }[];
+  byMethod: { method: string; count: number; totalCents: number; refundedCents: number }[];
+  byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number; byMethod: { method: string; count: number; totalCents: number }[] }[];
 }
 
 // Espelha OverdueCharge, OverdueList e ReminderResults do OpenAPI (RF-COB-06). Valores em centavos.

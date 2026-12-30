@@ -28,8 +28,36 @@ export interface Payable {
   recurrenceActive: boolean;
   paidOn: string | null;
   method: PayableMethod | null;
+  /** URL assinada e temporária do comprovante do pagamento que vale. */
+  receiptUrl: string | null;
+  paidBy: string | null;
+  /** Volta ao servidor como veio, para desfazer (RN-CPG-07). */
+  paidAt: string | null;
+  cancelReason: string | null;
+  cancelReasonText: string | null;
+  canceledBy: string | null;
+  canceledAt: string | null;
   createdBy: string | null;
+  createdAt: string;
 }
+
+/** Um pagamento desfeito, como era quando foi registrado (PayableUndonePayment). */
+export interface UndonePayment {
+  id: string;
+  amountCents: number;
+  paidOn: string;
+  method: PayableMethod;
+  receiptUrl: string | null;
+  paidBy: string | null;
+  paidAt: string | null;
+  reason: string;
+  reasonText: string | null;
+  undoneBy: string | null;
+  undoneAt: string;
+}
+
+/** GET /payables/{id}: a conta e os pagamentos desfeitos, do mais novo para o mais antigo. */
+export type PayableDetail = Payable & { undonePayments: UndonePayment[] };
 
 /** Abas da tela: a situação do servidor (D2); "Pagas" só traz as pagas no mês corrente da unidade. */
 export type PayableView = "PAYABLE" | "OVERDUE" | "PAID" | "ALL";
@@ -61,6 +89,7 @@ export interface SummaryCategory {
 export interface MonthTotals {
   month: string;
   receivedCents: number;
+  refundedCents: number;
   receivedCount: number;
   paidCents: number;
   paidCount: number;

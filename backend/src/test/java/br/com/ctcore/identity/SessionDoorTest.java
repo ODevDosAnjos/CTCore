@@ -37,7 +37,9 @@ class SessionDoorTest {
     @DisplayName("RN-ACE-17: CA14: só SessionService grava sessão, só AuthService a abre e só AuthController entrega o cookie")
     void oneDoor() throws IOException {
         assertThat(where("(?i)insert\\s+into\\s+account_session\\b")).as(HOW).containsExactly("SessionService.java");
-        assertThat(where("\\bcreateAfterCode\\b")).as(HOW).containsExactly("AuthService.java", "SessionService.java", "SessionService.java");
+        // AuthService twice: after the right code and, without it, only on a trusted computer (RN-ACE-31).
+        assertThat(where("\\bcreateAfterCode\\b")).as(HOW)
+                .containsExactly("AuthService.java", "AuthService.java", "SessionService.java", "SessionService.java");
         assertThat(where("\\bSessionCookie\\s*(\\.|::)\\s*create\\b")).as(HOW).containsExactly("AuthController.java");
         List<String> creators = new ArrayList<>();
         for (Path file : sources()) {
@@ -46,6 +48,16 @@ class SessionDoorTest {
                     .matcher(text).results().forEach(m -> creators.add(file.getFileName().toString())));
         }
         assertThat(creators).as(HOW).containsExactly("AuthService.java");
+    }
+
+    @Test
+    @DisplayName("RN-ACE-31: quem grava a senha de uma conta está nesta lista, que já encerra os computadores confiáveis")
+    void passwordWriters() throws IOException {
+        // AccountService.firstPassword e InviteService só atingem conta sem senha, que não tem computador confiável.
+        assertThat(where("(?i)update\\s+account\\s+set\\s+[^\"]*?password_hash\\s*="))
+                .as("Caminho novo que troca a senha encerra a confiança (TrustedComputers.revokeAll, direto ou por SessionService.endAll) e entra aqui.")
+                .containsExactlyInAnyOrder("AccountErasure.java", "AccountService.java", "AuthService.java", "AuthService.java", "InviteService.java",
+                        "PlatformAccountRecovery.java");
     }
 
     @Test

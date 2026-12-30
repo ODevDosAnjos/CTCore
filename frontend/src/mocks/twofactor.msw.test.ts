@@ -23,6 +23,33 @@ describe("duas etapas x OpenAPI (CA25)", () => {
     expect((await send("POST", "/auth/login/two-factor", { ticket: first.ticket, code: "123456" })).status).toBe(401);
   });
 
+  it("issue 1285: confiar no computador dispensa o código até deixar de confiar, no formato do contrato", async () => {
+    const list = "/auth/trusted-computers";
+    expect((await send("GET", list)).status).toBe(401);
+    expect(declared(list, "get")).toEqual(["200", "401"]);
+    const login = () => send("POST", "/auth/login", { email: "duas@exemplo.com", password: "x" });
+    const first = await (await login()).json();
+    expect(first.canTrustComputer).toBe(true);
+    expect(openapi.components.schemas.TwoFactorLoginRequest.properties).toHaveProperty("trustComputer");
+    await send("POST", "/auth/login/two-factor", { ticket: first.ticket, code: "123456", trustComputer: true });
+    await send("POST", "/auth/logout");
+
+    expect(await (await login()).json()).toHaveProperty("account");
+    const computers = await (await send("GET", list)).json();
+    expect(computers).toHaveLength(1);
+    for (const k of openapi.components.schemas.TrustedComputer.required) expect(computers[0]).toHaveProperty(k);
+    expect(Object.keys(computers[0]).sort()).toEqual(Object.keys(openapi.components.schemas.TrustedComputer.properties).sort());
+    expect(computers[0].current).toBe(true);
+    expect((await send("DELETE", `${list}/00000000-0000-0000-0000-0000000000ff`)).status).toBe(404);
+    expect((await send("DELETE", `${list}/${computers[0].id}`)).status).toBe(204);
+    expect(declared(`${list}/{id}`, "delete")).toEqual(["204", "401", "403", "404"]);
+    await send("POST", "/auth/logout");
+    expect(await (await login()).json()).toHaveProperty("ticket");
+
+    const staff = await (await send("POST", "/auth/login", { email: "plataforma@exemplo.com", password: "x" })).json();
+    expect(staff.canTrustComputer).toBe(false);
+  });
+
   it("setup, enable, códigos novos, desligar e reauth respondem o que o contrato declara", async () => {
     await send("POST", "/auth/login", { email: "coord@exemplo.com", password: "x" });
     const setup = await (await send("POST", "/auth/two-factor/setup")).json();

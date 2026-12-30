@@ -54,24 +54,25 @@ export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; un
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((m) => (
             <li key={m.id} className="flex items-start gap-3 rounded-md border border-divider px-3 py-2.5">
-              <Checkbox
-                id={`unit-modality-${m.id}`}
-                className="mt-[3px]"
-                aria-describedby={`unit-modality-${m.id}-help`}
-                checked={m.offered}
-                disabled={!canManage}
-                onChange={(e) => {
-                  setFailed(undefined);
-                  api
-                    .setOffered(m.id, e.target.checked)
-                    .then(() => toast.success(t("unitModalities.saved")))
-                    .catch((err) => {
-                      const classes = refusedClasses(err);
-                      if (classes.length > 0) setFailed({ name: m.name, classes });
-                      else toast.error(<ActionError plain error={err} />);
-                    });
-                }}
-              />
+              <span className="mt-[3px] flex">
+                <Checkbox
+                  id={`unit-modality-${m.id}`}
+                  aria-describedby={`unit-modality-${m.id}-help`}
+                  checked={m.offered}
+                  disabled={!canManage}
+                  onChange={(e) => {
+                    setFailed(undefined);
+                    api
+                      .setOffered(m.id, e.target.checked)
+                      .then(() => toast.success(t("unitModalities.saved")))
+                      .catch((err) => {
+                        const classes = refusedClasses(err);
+                        if (classes.length > 0) setFailed({ name: m.name, classes });
+                        else toast.error(<ActionError plain error={err} />);
+                      });
+                  }}
+                />
+              </span>
               <div className="min-w-0">
                 <label htmlFor={`unit-modality-${m.id}`} className="block break-words text-sm">
                   {m.name}
@@ -87,13 +88,14 @@ export function UnitModalitiesSection({ unitId, unitName }: { unitId: string; un
           ))}
         </ul>
         {failed && (
+          <div className="mt-3">
             <BlockedNotice
-              className="mt-3"
               title={t("unitModalities.inUseTitle", { name: failed.name, unit: unitName })}
               lines={failed.classes.map((c) => t("unitModalities.inUseClass", { name: c.name, students: t(c.students === 1 ? "unitModalities.studentOne" : "unitModalities.studentMany", { count: c.students }) }))}
             >
               <p className="text-muted-foreground">{t("unitModalities.inUseGuidance")}</p>
             </BlockedNotice>
+          </div>
         )}
         {!canManage && <p className="mt-2 text-sm text-muted-foreground">{t("unitModalities.readOnly")}</p>}
         <Link className="mt-3 inline-flex min-h-11 items-center text-sm underline" to={`${hrefOf("organizationSettings")}?aba=modalidades`}>

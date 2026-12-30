@@ -64,14 +64,12 @@ const personColumns = (t: TFunction): Column<Person>[] => [
   { key: "status", label: t("platform.organization.people.columns.status"), render: (p) => <Badge tone={p.status === "ACTIVE" ? "ok" : "neutral"}>{t(`platform.organization.people.statuses.${p.status}`)}</Badge> },
   { key: "lastAccess", label: t("platform.organization.people.columns.lastAccess"), render: (p) => lastAccess(p.lastAccessAt, t) },
   { key: "units", label: t("platform.organization.people.columns.units"), render: (p) => (p.units.length ? p.units.join(", ") : dash(t)) },
-  { key: "seats", label: t("platform.organization.people.columns.seats"), numeric: true, render: (p) => p.seats },
 ];
 
 const invoiceColumns = (t: TFunction): Column<Invoice>[] => [
   { key: "cycle", label: t("platform.organization.invoices.columns.cycle"), render: (i) => t("platform.organization.subscription.cycleValue", { start: formatDate(i.cycleStart), end: formatDate(i.cycleEnd) }) },
   { key: "due", label: t("platform.organization.invoices.columns.due"), render: (i) => formatDate(i.dueDate) },
   { key: "base", label: t("platform.organization.invoices.columns.base"), numeric: true, render: (i) => formatCurrency(i.baseCents) },
-  { key: "seats", label: t("platform.organization.invoices.columns.seats"), numeric: true, render: (i) => i.seats },
   { key: "discount", label: t("platform.organization.invoices.columns.discount"), numeric: true, render: (i) => formatCurrency(i.discountCents) },
   { key: "total", label: t("platform.organization.invoices.columns.total"), numeric: true, render: (i) => formatCurrency(i.totalCents) },
   { key: "status", label: t("platform.organization.invoices.columns.status"), render: (i) => <StatusBadge status={i.status} label={t(`platform.organization.invoices.statuses.${i.status}`)} /> },
@@ -112,7 +110,7 @@ function Detail({ id, d, role, reload }: { id: string; d: PlatformOrganizationDe
         <Table columns={unitColumns(t)} rows={d.units} rowKey={(u) => u.name} empty={t("platform.organization.units.empty")} />
       </Section>
       <Section title={t("platform.organization.people.title")} heading="h2">
-        <p className="mb-2 text-sm text-muted-foreground">{o.seatsPeak === null ? t("platform.organization.people.seatsNoPeak", { now: o.seatsNow }) : t("platform.organization.people.seats", { now: o.seatsNow, peak: o.seatsPeak })}</p>
+        <p className="mb-2 text-sm text-muted-foreground">{t("platform.organization.people.administrators", { count: o.administrators })}</p>
         <Table columns={personColumns(t)} rows={d.people} rowKey={(p) => `${p.role}-${p.name}-${p.status}`} empty={t("platform.organization.people.empty")} />
       </Section>
       <Section title={t("platform.organization.subscription.title")} heading="h2">
@@ -126,7 +124,6 @@ function Detail({ id, d, role, reload }: { id: string; d: PlatformOrganizationDe
             <Field label={t("platform.organization.subscription.cycle")}>{t("platform.organization.subscription.cycleValue", { start: formatDate(s.cycleStart), end: formatDate(s.cycleEnd) })}</Field>
             <Field label={t("platform.organization.subscription.courtesyUntil")}>{day(s.courtesyUntil, t)}</Field>
             <Field label={t("platform.organization.subscription.cancelRequestedAt")}>{when(s.cancelRequestedAt, t)}</Field>
-            <Field label={t("platform.organization.subscription.seats")}>{s.seatsPeak === null ? t("platform.organizations.seatsNoPeak", { now: s.seatsNow }) : t("platform.organizations.seats", { now: s.seatsNow, peak: s.seatsPeak })}</Field>
             <Field label={t("platform.organization.subscription.invoice")}>{s.invoiceCents === null ? dash(t) : formatCurrency(s.invoiceCents)}</Field>
           </Fields>
         )}

@@ -39,18 +39,6 @@ describe("equipe da gestão x OpenAPI (CA22)", () => {
     expect((await send("POST", "/coordinator-appointment", { unitIds: [CENTRO] })).status).toBe(403);
   });
 
-  it("R2/CA3 (#611): seats é uma vaga por unidade do vínculo ativo; 0 no pendente e no Coordenador nomeado", async () => {
-    await login("ana@exemplo.com");
-    const seats = async () => Object.fromEntries((await (await send("GET", "")).json()).map((r: { name: string; seats: number }) => [r.name, r.seats]));
-    expect(await seats()).toEqual({ Bruno: 1, Carla: 0 });
-    const own = await (await send("POST", "/coordinator-appointment", { unitIds: [CENTRO] })).json();
-    expect(own.seats).toBe(0);
-    expect(await seats()).toEqual({ Bruno: 1, Carla: 0, [own.name]: 0 });
-    const invited = await (await send("POST", "", { email: "dois@alfa.test", name: "Dois", unitIds: [CENTRO] })).json();
-    expect(invited.seats).toBe(0);
-  });
-
-
   it("convidar: 201 PENDING com perfil implícito; e-mail ligado 409, corpo inválido 400", async () => {
     await login("ana@exemplo.com");
     const ok = await send("POST", "", { role: "COORDINATOR", email: "novo@alfa.test", name: "Novo", unitIds: [CENTRO] });
@@ -88,12 +76,12 @@ describe("equipe da gestão x OpenAPI (CA22)", () => {
     expect(declared("/users/{linkId}", "delete")).toEqual(expect.arrayContaining(["204", "403", "404", "409"]));
   });
 
-  it("trocar unidades: o Coordenador define a lista; vazio é 400; a linha volta com seats", async () => {
+  it("trocar unidades: o Coordenador define a lista; vazio é 400; a linha volta atualizada", async () => {
     await login("ana@exemplo.com");
     expect((await send("PUT", `/${CARLA}/units`, { unitIds: [] })).status).toBe(400);
     const ok = await send("PUT", `/${CARLA}/units`, { unitIds: [CENTRO] });
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toMatchObject({ seats: 0, units: expect.any(Array) });
+    expect(await ok.json()).toMatchObject({ units: expect.any(Array) });
     expect(declared("/users/{linkId}/units", "put")).toEqual(expect.arrayContaining(["200", "400", "403", "404", "409"]));
   });
 });

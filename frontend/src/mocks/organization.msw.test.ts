@@ -231,16 +231,6 @@ describe("transferência da coordenação x OpenAPI (RF-ORG-06, CA16)", () => {
     expect((await fetch("/api/v1/auth/session")).status).toBe(401);
   });
 
-  it("valor da vaga: só o Coordenador (200 com 5000); Administrador 403; sem sessão 401", async () => {
-    const price = () => fetch("/api/v1/organization/admin-seat-price");
-    expect((await price()).status).toBe(401);
-    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await price()).status).toBe(403);
-    await login("ana@exemplo.com");
-    const res = await price();
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ adminSeatCents: 5000 });
-  });
 });
 
 describe("última alteração e versão x OpenAPI (RF-ORG-08, RNF-15)", () => {

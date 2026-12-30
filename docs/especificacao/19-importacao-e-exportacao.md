@@ -12,14 +12,14 @@ Trazer uma academia que já existe em planilha ou outro sistema em uma tarde, e 
 
 | Tipo | Campos do modelo |
 | --- | --- |
-| Alunos e responsáveis | Nome, CPF, e-mail, telefone, nascimento, endereço, sexo/gênero, responsável (nome, CPF, e-mail, telefone), modalidade, turma, nível e grau, plano |
+| Alunos e responsáveis | Nome, CPF, e-mail, telefone, nascimento, endereço, sexo/gênero, responsável (nome, CPF, e-mail, telefone), modalidade, turma, nível e grau, plano, **próximo vencimento** |
 | Dívidas antigas (arquivo à parte, opcional) | CPF do aluno, modalidade, referência, valor, vencimento original |
 | Professores | Nome, e-mail, telefone, modalidades, nível e grau |
-| Turmas | Modalidade, faixa etária, variação, dias e horários, professor, capacidade |
-| Planos | Modalidade, faixa etária, valor, frequência |
+| Turmas | Modalidade, faixa etária, variação, dias e horários (um por dia), professor |
+| Planos | Modalidade, faixa etária, período, valor, frequência |
 | Histórico de graduações | CPF do aluno, modalidade, nível, grau, data |
 
-Turma e plano são indicados pelo nome que o sistema gera (RN-TUR-01, RN-PLA-07); o dia de vencimento é o da unidade (RN-COB-01). (Issue 1198.)
+Turma e plano são indicados pelo nome que o sistema gera (RN-TUR-01, RN-PLA-07). (Issue 1198.) O endereço é opcional.
 
 ### Regras
 
@@ -28,7 +28,7 @@ Turma e plano são indicados pelo nome que o sistema gera (RN-TUR-01, RN-PLA-07)
 - **RN-IMP-03.** Linhas válidas entram mesmo com erro em outras. As linhas com erro saem num relatório para baixar, corrigir e reenviar.
 - **RN-IMP-04.** Aluno já existente na organização (mesmo CPF) ganha só a nova modalidade. Sem CPF, nome e nascimento iguais aparecem como possível duplicado para decidir.
 - **RN-IMP-05.** Aluno sem CPF ou e-mail de quem paga entra com o selo "Cadastro incompleto".
-- **RN-IMP-06.** Aluno importado começa a ser cobrado no próximo vencimento depois da importação, com valor cheio. A regra do primeiro mês de aluno novo e a taxa de matrícula não se aplicam.
+- **RN-IMP-06.** Aluno importado entra como "Já treina aqui" (RN-MAT-26): sem primeira cobrança e sem taxa de matrícula, com a primeira mensalidade cheia no **próximo vencimento** da planilha, que vira o dia dele. Linha com plano e sem próximo vencimento é erro, para ninguém ser cobrado no dia errado. **A prévia mostra quantas mensalidades vão nascer, em que dias e o total**, antes de confirmar. Aluno que já existe e ganha outra modalidade mantém o dia que já tem. (Decisão do dono de 29/12/2026.)
 - **RN-IMP-07.** Dívidas antigas entram como cobranças normais com o vencimento original; o prazo de inativação delas conta a partir da data da importação.
 - **RN-IMP-08.** Nenhum convite do portal sai sozinho. Depois da importação, o Administrador dispara os convites (todos ou selecionados).
 - **RN-IMP-09.** A lista de níveis da modalidade precisa estar confirmada antes de importar graduações. Graduações importadas não avisam o aluno e só mudam a faixa atual se forem mais recentes.

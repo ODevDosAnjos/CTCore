@@ -15,8 +15,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * RF-POR-01, RN-POR-08, RN-INA-08, RN-INA-09: moldura do portal. Marca da organização, se o portal é reduzido e o contador do sino (avisos enviados e ainda
- * não lidos). Considera só os alunos ligados à conta da sessão; {@link #reduced} é o ponto que as rotas de conteúdo reutilizam.
+ * RF-POR-01, RN-POR-08, RN-INA-08, RN-INA-09: moldura do portal. Marca da organização, se o portal é reduzido e o contador do sino (comunicados enviados e
+ * avisos automáticos ainda não lidos). Considera só os alunos ligados à conta da sessão; {@link #reduced} é o ponto que as rotas de conteúdo reutilizam.
  */
 @Service
 public class PortalShell {
@@ -66,8 +66,11 @@ public class PortalShell {
     private final OrganizationProfile organization;
     private final Notifications notifications;
     private final UnitScope unitScope;
+    private final PortalNoticeReader reader;
 
-    public PortalShell(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, OrganizationProfile organization, Notifications notifications, UnitScope unitScope) {
+    public PortalShell(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, OrganizationProfile organization, Notifications notifications, UnitScope unitScope,
+            PortalNoticeReader reader) {
+        this.reader = reader;
         this.unitScope = unitScope;
         this.notifications = notifications;
         this.jdbc = jdbc;
@@ -80,7 +83,8 @@ public class PortalShell {
         OrganizationProfile.Brand brand = organization.brand(who);
         return transactions.execute(() -> {
             boolean reduced = isReduced(who);
-            int unread = reduced ? 0 : jdbc.sql("select count(*) " + UNREAD_FROM).param("org", who.organizationId()).param("acc", who.accountId()).query(Integer.class).single();
+            int unread = reduced ? 0 : jdbc.sql("select count(*) " + UNREAD_FROM).param("org", who.organizationId()).param("acc", who.accountId()).query(Integer.class).single()
+                    + reader.unreadCount(who.organizationId(), who.accountId());
             Map<UUID, Row> rows = unitRows(who, reduced);
             Row shown = unitId != null && rows.containsKey(unitId) ? rows.get(unitId) : rows.values().stream().findFirst().orElse(null);
             List<UnitChoice> units = rows.entrySet().stream().map(e -> new UnitChoice(e.getKey(), e.getValue().unit().name(), unitScope.coverUrl(e.getValue().cover()))).toList();

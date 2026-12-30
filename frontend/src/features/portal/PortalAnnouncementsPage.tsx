@@ -11,10 +11,10 @@ import { PortalHeading } from "./PortalHeading";
 import { markAllPortalAnnouncementsRead, usePortalAnnouncements, type AnnouncementFilter, type PortalAnnouncementsData } from "./usePortalAnnouncements";
 import { ActionError } from "@/components/errors/ActionError";
 
-const SLUG = { ALL: "todos", UNREAD: "nao-lidos", MODALITY: "modalidade" } as const;
-const FILTERS: AnnouncementFilter[] = ["ALL", "UNREAD", "MODALITY"];
+const SLUG = { ALL: "todos", UNREAD: "nao-lidos", ACADEMY: "da-academia", FINANCIAL: "financeiro", MODALITY: "modalidade" } as const;
+const FILTERS = Object.keys(SLUG) as AnnouncementFilter[];
 
-// RF-POR-06: avisos do aluno em `?aluno=`, `?filtro=`, `?modalidade=`, `?pagina=` e `?aviso=` (aberto). Abrir grava a leitura; "Marcar todos" só limpa a lista e o sino.
+// RF-POR-06: comunicados e avisos automáticos do aluno em `?aluno=`, `?filtro=`, `?modalidade=`, `?pagina=` e `?aviso=` (aberto). Abrir grava a leitura; "Marcar todos" só limpa a lista e o sino.
 export function PortalAnnouncementsPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -62,6 +62,8 @@ export function PortalAnnouncementsPage() {
     ? [
         { key: "ALL", label: t("portalAnnouncements.filter.ALL"), count: shown.allCount, on: filter === "ALL", patch: { filtro: null, modalidade: null } },
         { key: "UNREAD", label: t("portalAnnouncements.filter.UNREAD"), count: shown.unreadCount, on: filter === "UNREAD", patch: { filtro: SLUG.UNREAD, modalidade: null } },
+        { key: "ACADEMY", label: t("portalAnnouncements.filter.ACADEMY"), count: shown.academyCount, on: filter === "ACADEMY", patch: { filtro: SLUG.ACADEMY, modalidade: null } },
+        { key: "FINANCIAL", label: t("portalAnnouncements.filter.FINANCIAL"), count: shown.financialCount, on: filter === "FINANCIAL", patch: { filtro: SLUG.FINANCIAL, modalidade: null } },
         ...shown.modalities.map((m) => ({ key: m.id, label: m.name, count: m.count, on: filter === "MODALITY" && modality === m.id, patch: { filtro: SLUG.MODALITY, modalidade: m.id } })),
       ]
     : [];
@@ -98,11 +100,14 @@ export function PortalAnnouncementsPage() {
                 value={student ?? shown.studentId}
                 onChange={(e) => change({ aluno: e.target.value, pagina: null, modalidade: null, filtro: filter === "MODALITY" ? null : slug })}
               >
-                {shown.students.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.self ? t("portalAnnouncements.you") : s.name}
-                  </option>
-                ))}
+                {shown.students.map((s) => {
+                  const name = s.self ? t("portalAnnouncements.you") : s.name;
+                  return (
+                    <option key={s.id} value={s.id}>
+                      {s.unreadCount > 0 ? t("portalAnnouncements.studentUnread", { name, count: s.unreadCount }) : name}
+                    </option>
+                  );
+                })}
               </Select>
             </label>
           )}
@@ -130,6 +135,8 @@ export function PortalAnnouncementsPage() {
         data.items.length === 0 ? (
           filter === "UNREAD" ? (
             <EmptyState title={t("portalAnnouncements.emptyUnreadTitle")} text={t("portalAnnouncements.emptyUnreadText")} />
+          ) : filter === "FINANCIAL" ? (
+            <EmptyState title={t("portalAnnouncements.emptyFinancialTitle")} text={t("portalAnnouncements.emptyFinancialText")} />
           ) : (
             <EmptyState title={t("portalAnnouncements.emptyTitle")} text={t("portalAnnouncements.emptyText")} />
           )

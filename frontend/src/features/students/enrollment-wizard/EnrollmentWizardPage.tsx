@@ -52,7 +52,9 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   const [modalities, setModalities] = useState<ModalityDraft[]>(fresh);
   const [loaded, setLoaded] = useState(false); // rascunho do aluno já lido (ou não existe): só então as gravações começam
   const [resuming, setResuming] = useState(false);
-  const [blocked, setBlocked] = useState<Record<string, boolean>>({}); // turma escolhida fora da faixa etária, por modalidade (RN-MAT-23)
+  const [blocked, setBlocked] = useState<Record<string, boolean>>({}); // turma fora da faixa etária sem confirmação, por modalidade (RN-MAT-23)
+  const [agePending, setAgePending] = useState(false); // o mesmo, no Resumo, pelos avisos da prévia
+  const [attempt, setAttempt] = useState(0); // remonta o Resumo, para pedir a prévia de novo
   const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false); // uma modalidade em edição na etapa 2
@@ -80,7 +82,8 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
 
   // Abre na etapa e com os dados do rascunho; `min` é 1 para quem já é aluno.
   function open(saved: EnrollmentDraft, min: number) {
-    setModalities(saved.data.modalities?.length ? saved.data.modalities : fresh());
+    // RN-MAT-23: a confirmação da faixa etária é de quem conclui; o rascunho reaberto pede de novo.
+    setModalities(saved.data.modalities?.length ? saved.data.modalities.map((m) => ({ ...m, ageConfirmations: [] })) : fresh());
     setDrafts(saved.data.units ?? {});
     setStep(Math.max(min, DRAFT_STEPS.indexOf(saved.step)));
   }
@@ -181,6 +184,12 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
 
   // Erro de regra do servidor: volta à etapa do campo, com a mensagem, sem perder o que foi digitado.
   function fail(e: ApiError) {
+    // RN-MAT-23: o servidor pede a confirmação que o Resumo não tinha; a prévia nova traz o aviso, sem voltar de etapa.
+    if (e.code === "AGE_RANGE_NOT_CONFIRMED") {
+      setErrors({});
+      setAttempt((n) => n + 1);
+      return setStep(2);
+    }
     const field = (n: string) => e.fields.find((x) => x.field === n)?.message ?? "";
     const other = () => ({ id: field("id"), name: field("name"), photoUrl: field("photoUrl") || null });
     if (!student && (e.code === "STUDENT_CPF_EXISTS" || e.code === "STUDENT_POSSIBLE_DUPLICATE")) {
@@ -289,6 +298,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
             </Banner>
           )}
           <StepSummary
+            key={attempt}
             studentId={student?.id}
             name={name}
             detail={person}
@@ -302,6 +312,8 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
             onPayNow={setPayNow}
             onUnitChange={(id, d) => setDrafts((p) => ({ ...p, [id]: d }))}
             onInvalid={fail}
+            onAgeConfirm={(key, ageConfirmations) => setModalities((p) => p.map((m) => (m.key === key ? { ...m, ageConfirmations } : m)))}
+            onAgePending={setAgePending}
             onEditStudent={presetId ? undefined : () => go(0)}
             onEditModalities={() => go(1)}
           />
@@ -322,7 +334,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
                 <ArrowRight aria-hidden="true" />
               </Button>
             ) : (
-              <Button writes type="button" className="min-h-11" disabled={busy || !valid[2]} onClick={() => void conclude()}>
+              <Button writes type="button" className="min-h-11" disabled={busy || !valid[2] || agePending} onClick={() => void conclude()}>
                 <Check aria-hidden="true" />
                 {t("enrollmentWizard.summary.conclude")}
               </Button>

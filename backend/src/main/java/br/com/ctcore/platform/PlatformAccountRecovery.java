@@ -14,6 +14,7 @@ import br.com.ctcore.identity.CriticalAction;
 import br.com.ctcore.identity.CriticalActionGuard;
 import br.com.ctcore.identity.PlatformStaff;
 import br.com.ctcore.identity.SessionService;
+import br.com.ctcore.identity.TrustedComputers;
 import br.com.ctcore.identity.TwoFactorService;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
@@ -66,10 +67,12 @@ public class PlatformAccountRecovery {
     private final EmailService email;
     private final Clock clock;
     private final String baseUrl;
+    private final TrustedComputers trusted;
 
     public PlatformAccountRecovery(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, @Lazy OrganizationTransactions transactions, PlatformStaff staff,
             TwoFactorService twoFactor, SessionService sessions, CriticalActionGuard guard, PasswordEncoder encoder, AuditService audit, AccountAudit accountAudit,
-            EmailService email, Clock clock, @Value("${ctcore.app.base-url}") String baseUrl) {
+            EmailService email, Clock clock, @Value("${ctcore.app.base-url}") String baseUrl, TrustedComputers trusted) {
+        this.trusted = trusted;
         this.jdbc = jdbc;
         this.accountTx = accountTx;
         this.transactions = transactions;
@@ -117,6 +120,7 @@ public class PlatformAccountRecovery {
         // Um hash que ninguém sabe, e não nulo: conta sem senha aceitaria a primeira pelo convite ou pelo cadastro.
         String unknown = encoder.encode(Codes.random());
         AuditActor actor = accountTx.forAccount(id, () -> transactions.provision(null, () -> {
+            trusted.lock(id); // RN-ACE-31: the account is always the first lock
             jdbc.sql("update password_reset set canceled_at = :now where account_id = :a and used_at is null and canceled_at is null")
                     .param("now", now()).param("a", id).update();
             // Trava a linha: o segundo pedido ao mesmo tempo espera aqui e encontra as duas etapas já desligadas.
