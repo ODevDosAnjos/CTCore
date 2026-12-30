@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { MODALITY_STYLES } from "./handlers";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -134,7 +135,15 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     expect(openapi.components.schemas.ClassInput.required).toEqual(["modalityId", "schedule", "headTeacherId"]);
     expect(openapi.components.schemas.ClassInput.properties).not.toHaveProperty("capacity");
     expect(openapi.components.schemas.ClassInput.properties).not.toHaveProperty("name");
-    expect(openapi.components.schemas.ClassVariation.enum).toEqual(["GI", "NO_GI", "BEGINNER", "INTERMEDIATE", "ADVANCED", "COMPETITION", "WOMEN"]);
+    expect(openapi.components.schemas.ClassInput.properties.level.enum.filter(Boolean)).toEqual(["BEGINNER", "INTERMEDIATE", "ADVANCED", "COMPETITION", "WOMEN"]);
+    expect(openapi.components.schemas.ClassChoice.required).toEqual(["code", "name"]);
+  });
+
+  it("RN-MOD-05: os estilos do simulado são os da migração", () => {
+    const sql = readFileSync(join(process.cwd(), "../backend/src/main/resources/db/migration/V163__class_style_and_level.sql"), "utf8");
+    const rows: Record<string, [string, string][]> = {};
+    for (const [, modality, code, name] of sql.matchAll(/^\s*\('([^']+)', '([A-Z0-9_]+)', '([^']+)', \d+\)/gm)) (rows[modality] ??= []).push([code, name]);
+    expect(MODALITY_STYLES).toEqual(rows);
   });
 
   it("opções: formato do contrato; Administrador só vê a unidade dele; Professor 403", async () => {
@@ -160,16 +169,18 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     const created = await send("POST", "/classes", ok({ modalityId, capacity: 10 })); // issue 1282: tela antiga ainda envia; é ignorada
     expect(created.status).toBe(201);
     const body = await created.json();
-    expect(body).toMatchObject({ name: "Judô · Sex 20h", variation: null, status: "ACTIVE" });
+    expect(body).toMatchObject({ name: "Judô · Sex 20h", style: null, level: null, status: "ACTIVE" });
     expect(body).not.toHaveProperty("capacity");
     expect(body).not.toHaveProperty("overCapacity");
     expect(names(await (await list()).json())).toContain("Judô · Sex 20h");
-    expect((await send("POST", "/classes", ok({ modalityId, variation: "GI" }))).status).toBe(201);
+    const leveled = await send("POST", "/classes", ok({ modalityId, level: "BEGINNER" }));
+    expect(leveled.status).toBe(201);
+    expect(await leveled.json()).toMatchObject({ name: "Judô · Iniciante · Sex 20h", level: { code: "BEGINNER", name: "Iniciante" } });
     const dup = await send("POST", "/classes", ok({ modalityId, name: "ignorado", schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "22:00" }] }));
     expect(dup.status).toBe(409);
     expect((await dup.json()).fields ?? []).toEqual([]);
-    for (const [over, field] of [[{ variation: "KIDS" }, "variation"], [{ schedule: [] }, "schedule"], [{ headTeacherId: undefined }, "headTeacherId"], [{ headTeacherId: "00000000-0000-0000-0000-000000000503" }, "headTeacherId"]] as const) {
-      const bad = await send("POST", "/classes", ok({ modalityId, variation: "WOMEN", ...over }));
+    for (const [over, field] of [[{ level: "KIDS" }, "level"], [{ style: "GI" }, "style"], [{ schedule: [] }, "schedule"], [{ headTeacherId: undefined }, "headTeacherId"], [{ headTeacherId: "00000000-0000-0000-0000-000000000503" }, "headTeacherId"]] as const) {
+      const bad = await send("POST", "/classes", ok({ modalityId, level: "WOMEN", ...over }));
       expect(bad.status).toBe(400);
       expect((await bad.json()).fields[0].field).toBe(field);
     }

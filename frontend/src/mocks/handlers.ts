@@ -623,6 +623,19 @@ const unitsAccess = () => {
 // Modalidades (RF-MOD-01), em memória: catálogo fixo de 14, ativas por organização e pedidos enviados.
 const MODALITY_NAMES = ["Boxe", "Capoeira", "Defesa pessoal", "Jiu-Jitsu", "Judô", "Karatê", "Kickboxing", "Krav Magá", "Kung Fu", "Luta Livre", "MMA", "Muay Thai", "Taekwondo", "Wrestling"];
 const modalityCatalog = MODALITY_NAMES.map((name, i) => ({ id: `00000000-0000-0000-0000-0000000001${String(i).padStart(2, "0")}`, name }));
+// RN-MOD-05: a lista da migração V163, [código, rótulo] por modalidade; `classes.msw.test.ts` cobra que sejam iguais.
+export const MODALITY_STYLES: Record<string, [string, string][]> = {
+  "Jiu-Jitsu": [["GI", "Gi"], ["NO_GI", "No-Gi"]],
+  Karatê: [["SHOTOKAN", "Shotokan"], ["GOJU_RYU", "Goju-ryu"], ["SHITO_RYU", "Shito-ryu"], ["WADO_RYU", "Wado-ryu"], ["KYOKUSHIN", "Kyokushin"]],
+  Taekwondo: [["WT", "WT"], ["ITF", "ITF"]],
+  Kickboxing: [["K1", "K-1"], ["LOW_KICK", "Low Kick"], ["FULL_CONTACT", "Full Contact"], ["LIGHT_CONTACT", "Light Contact"], ["KICK_LIGHT", "Kick Light"], ["POINT_FIGHTING", "Point Fighting"], ["MUSICAL_FORMS", "Formas Musicais"]],
+  Wrestling: [["FREESTYLE", "Estilo Livre"], ["GRECO_ROMAN", "Greco-Romana"]],
+  Capoeira: [["ANGOLA", "Angola"], ["REGIONAL", "Regional"], ["CONTEMPORARY", "Contemporânea"]],
+  Boxe: [["OLYMPIC", "Olímpico"], ["PROFESSIONAL", "Profissional"]],
+  "Kung Fu": [["SHAOLIN_NORTH", "Shaolin do Norte"], ["WING_CHUN", "Wing Chun"], ["PRAYING_MANTIS", "Louva-a-Deus"], ["HUNG_GAR", "Hung Gar"], ["TAI_CHI", "Tai Chi"], ["SANDA", "Sanda"]],
+};
+const stylesOf = (modality: string) => (MODALITY_STYLES[modality] ?? []).map(([code, name]) => ({ code, name }));
+const CLASS_LEVELS = [["BEGINNER", "Iniciante"], ["INTERMEDIATE", "Intermediário"], ["ADVANCED", "Avançado"], ["COMPETITION", "Competição"], ["WOMEN", "Feminino"]].map(([code, name]) => ({ code, name }));
 const activeModalities = new Set<string>();
 // RN-MOD-03 (#1198): as desativadas nesta sessão; o plano delas sai da lista e do resumo e volta se forem reativadas.
 const turnedOff = new Set<string>();
@@ -1395,7 +1408,7 @@ const TEACHER_HOME_ROSTER = [
 ];
 const TEACHER_JOAO = "00000000-0000-0000-0000-000000000502";
 const TEACHER_MARCOS = "00000000-0000-0000-0000-000000000503";
-export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; variation?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; status: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
+export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; style?: string | null; level?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; status: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
 // `blocking` (alunos com a turma como principal) é só do simulado: o servidor só o traz com a matrícula (Sprint 07).
 const initialClasses = (): MockClass[] => [
   { id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", unitId: ADMIN_UNIT, modalityId: modalityCatalog[3].id, ageRange: "Adulto", schedule: [[1, "19:00", "20:00"], [3, "19:00", "20:00"]], head: TEACHER_ANA, assistants: [TEACHER_JOAO], status: "ACTIVE", lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } },
@@ -1416,7 +1429,8 @@ const classRow = (c: MockClass) => {
     unit: { id: unit.id, name: unit.name },
     modality: { id: c.modalityId, name: modalityCatalog.find((m) => m.id === c.modalityId)!.name },
     ageRange: range ?? null,
-    variation: c.variation ?? null,
+    style: stylesOf(modalityCatalog.find((m) => m.id === c.modalityId)!.name).find((s) => s.code === c.style) ?? null,
+    level: CLASS_LEVELS.find((l) => l.code === c.level) ?? null,
     schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })),
     head: person(c.head),
     assistants: c.assistants.map(person),
@@ -1717,15 +1731,18 @@ const eventBad = (b: Partial<MockEvent>) => {
   return null;
 };
 const dayConflict = () => error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "startsOn", message: "já existe dia sem aula neste período" }]);
-// Rótulos fixos do simulado (os da tela vêm do pt-BR).
-const VARIATION_LABELS: Record<string, string> = { GI: "Gi", NO_GI: "No-Gi", BEGINNER: "Iniciante", INTERMEDIATE: "Intermediário", ADVANCED: "Avançado", COMPETITION: "Competição", WOMEN: "Feminino" };
+// Dias do nome gerado, fixos no simulado (os da tela vêm do pt-BR).
 const DAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 // RF-TUR-03: validação como no servidor; devolve o erro 400/409 ou a turma já no formato interno.
-type ClassInput = { unitId?: string; variation?: string | null; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; headTeacherId?: string; assistantIds?: string[]; notifyClass?: boolean };
+type ClassInput = { unitId?: string; style?: string | null; level?: string | null; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; headTeacherId?: string; assistantIds?: string[]; notifyClass?: boolean };
 const classBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): Omit<MockClass, "id" | "status"> | Response => {
-  if (b.variation != null && !(b.variation in VARIATION_LABELS)) return classBad("variation", "valor inválido");
+  const level = b.level == null ? null : CLASS_LEVELS.find((l) => l.code === b.level);
+  if (level === undefined) return classBad("level", "valor inválido");
   if (!b.modalityId || !teacherOptions().some((m) => m.id === b.modalityId)) return classBad("modalityId");
+  const modality = modalityCatalog.find((m) => m.id === b.modalityId)!.name;
+  const style = b.style == null ? null : stylesOf(modality).find((s) => s.code === b.style);
+  if (style === undefined) return classBad("style", "escolha um estilo da modalidade");
   const range = b.ageRangeId ? ageRanges.find((r) => r.id === b.ageRangeId) : null;
   if (b.ageRangeId && !range) return classBad("ageRangeId");
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -1738,13 +1755,11 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   if (new Set(assistants).size !== assistants.length || assistants.includes(b.headTeacherId) || !assistants.every(usable)) return classBad("assistantIds");
   const sorted = [...slots].sort((a, c) => a.weekday! - c.weekday!);
   // RN-TUR-01: nome gerado, como no servidor; repetido entre ativas da unidade dá 409 sem campo.
-  const modality = modalityCatalog.find((m) => m.id === b.modalityId)!.name;
-  const variation = b.variation ?? null;
-  const name = className({ modality, ageRange: range?.name ?? null, variation: variation && VARIATION_LABELS[variation], schedule: sorted.map((s) => ({ weekday: s.weekday!, startsAt: s.startsAt! })) }, (d) => DAY_LABELS[d - 1]);
+  const name = className({ modality, ageRange: range?.name ?? null, style: style?.name ?? null, level: level?.name ?? null, schedule: sorted.map((s) => ({ weekday: s.weekday!, startsAt: s.startsAt! })) }, (d) => DAY_LABELS[d - 1]);
   if (mockClasses.some((c) => c !== self && c.unitId === unitId && c.status === "ACTIVE" && teacherKey(c.name) === teacherKey(name))) {
     return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
   }
-  return { name, variation, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants };
+  return { name, style: style?.code ?? null, level: level?.code ?? null, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants };
 };
 // RF-PRO-03: opções do formulário (modalidades ativas; as dos professores fixos contam como ativas) e validação como no servidor.
 const SEEDED_MODALITIES = [3, 4, 0].map((i) => modalityCatalog[i].id);
@@ -5447,12 +5462,13 @@ export const routes: Route[] = [
           .map((u) => ({
             id: u.id,
             name: u.name,
-            modalities: teacherOptions().map(({ id, name }) => ({ id, name })),
+            modalities: teacherOptions().map(({ id, name }) => ({ id, name, styles: stylesOf(name) })),
             teachers: mockTeachers.filter((t) => t.status === "ACTIVE" && t.units.some((x) => x.id === u.id)).map(({ id, name, modalities }) => ({ id, name, modalityIds: modalities.map((m) => m.id) })),
             // RF-TUR-03 (D5): feriados nacionais de hoje até 56 dias depois.
             holidays: nextHolidays(todayLocal()).filter((h) => h.date < fmtLocal(new Date(Date.now() + 56 * 86_400_000))),
           })),
         ageRanges: ageRanges.map(({ id, name, minAge, maxAge }) => ({ id, name, minAge, maxAge })),
+        levels: CLASS_LEVELS,
       });
     },
   },
