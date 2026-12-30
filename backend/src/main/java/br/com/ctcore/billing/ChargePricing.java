@@ -21,4 +21,14 @@ public final class ChargePricing {
         long amount = Benefits.monthlyValueCents(benefit.type(), benefit.value(), planCents);
         return new Composition(planId, planCents, benefit.id(), benefit.type(), benefit.value(), planCents - amount, amount);
     }
+
+    /**
+     * RN-COB-02: o valor de uma mensalidade a partir da conta do mês ({@link #compose}): o mês inteiro, quando há um, mais os dias avulsos sobre o valor já com o
+     * benefício. O desconto gravado continua sendo plano menos o valor do mês.
+     */
+    public static Composition charge(Composition month, int fullMonths, int days) {
+        long net = month.amountCents();
+        long amount = (fullMonths > 0 ? net : 0) + ProRata.cents(net, Math.max(1, fullMonths), days);
+        return new Composition(month.planId(), month.planCents(), month.benefitId(), month.benefitType(), month.benefitValue(), month.benefitCents(), amount);
+    }
 }

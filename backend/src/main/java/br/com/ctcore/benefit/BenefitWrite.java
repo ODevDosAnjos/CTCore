@@ -17,7 +17,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -48,9 +47,10 @@ public class BenefitWrite {
 
     public record PlanRef(UUID id, String name, long valueCents) {}
 
-    public record Preview(PlanRef plan, Benefits.Row current, long newMonthlyValueCents, String effectiveFrom) {}
+    /** {@code nextDueOn}: o vencimento da próxima mensalidade da modalidade, a primeira com o benefício (RN-BEN-04). */
+    public record Preview(PlanRef plan, Benefits.Row current, long newMonthlyValueCents, LocalDate nextDueOn) {}
 
-    private record Target(UUID unitId, UUID planId, String planName, long planCents, ZoneId zone) {}
+    private record Target(UUID unitId, UUID planId, String planName, long planCents, ZoneId zone, LocalDate nextDueOn) {}
 
     private record Current(UUID unitId, String status, String type, long value, LocalDate validUntil, String reasonCode, long planCents, ZoneId zone) {}
 
@@ -68,11 +68,6 @@ public class BenefitWrite {
         this.benefits = benefits;
         this.audit = audit;
         this.clock = clock;
-    }
-
-    /** RN-BEN-04 (#651 D8): a próxima mensalidade a nascer é a do mês seguinte (a do mês corrente nasceu no dia 1º, RN-COB-02). */
-    static YearMonth effectiveFrom(LocalDate today) {
-        return YearMonth.from(today).plusMonths(1);
     }
 
     public static String type(String raw) {
@@ -114,12 +109,12 @@ public class BenefitWrite {
     private Target target(AccountPrincipal who, UUID studentId, UUID rowId, boolean lock) {
         if (studentId == null) throw new ApiValidationException("studentId", "obrigatório");
         if (rowId == null) throw new ApiValidationException("modalityRowId", "obrigatório");
-        Target t = jdbc.sql("select em.unit_id, p.id, p.name, p.value_cents, u.timezone from enrollment_modality em "
+        Target t = jdbc.sql("select em.unit_id, p.id, p.name, p.value_cents, u.timezone, em.next_due_on from enrollment_modality em "
                 + "join plan p on p.organization_id = em.organization_id and p.id = em.plan_id join unit u on u.organization_id = em.organization_id and u.id = em.unit_id "
                 + "where em.organization_id = :org and em.id = :row and em.student_id = :student and em.status = 'ACTIVE'" + (lock ? " for update of em" : ""))
                 .param("org", who.organizationId()).param("row", rowId).param("student", studentId)
                 .query((rs, n) -> new Target(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getLong(4),
-                        ZoneId.of(rs.getString(5))))
+                        ZoneId.of(rs.getString(5)), rs.getObject(6, LocalDate.class)))
                 .optional().orElseThrow(BenefitWrite::missing);
         requireReach(who, t.unitId());
         return t;
@@ -144,7 +139,7 @@ public class BenefitWrite {
             withinPlan(type, value, t.planCents());
             var current = benefits.findActive(who.organizationId(), in.modalityRowId());
             return new Preview(new PlanRef(t.planId(), t.planName(), t.planCents()), current.orElse(null),
-                    Benefits.monthlyValueCents(type, value, t.planCents()), effectiveFrom(today(t.zone())).toString());
+                    Benefits.monthlyValueCents(type, value, t.planCents()), t.nextDueOn());
         });
     }
 
