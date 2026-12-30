@@ -26,6 +26,7 @@ const ORIGEM: Record<string, (ler: (caminho: string) => Promise<any>) => Promise
   },
   editAnnouncement: async (ler) => ({ id: (await ler("/announcements")).items.find((a: any) => a.editable)?.id }),
   chargePanel: async (ler) => ({ id: (await ler("/charges")).items[0]?.id }),
+  payablePanel: async (ler) => ({ id: (await ler("/payables")).items[0]?.id }),
   chargeRenegotiate: async (ler) => ({ id: (await ler("/charges?quick=OVERDUE")).items[0]?.id }),
   planPanel: async (ler) => ({ id: (await ler("/plans")).items[0]?.id }),
   unitSettings: async (ler) => ({ id: (await ler("/units/mine"))[0]?.id }),

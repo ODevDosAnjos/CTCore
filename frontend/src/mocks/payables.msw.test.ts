@@ -29,7 +29,7 @@ const list = async (query = "") => (await send("GET", `/payables${query}`)).json
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 describe("contas a pagar x OpenAPI (RF-CPG-01, #792)", () => {
-  it("o contrato declara as oito operações e os códigos novos", () => {
+  it("o contrato declara as nove operações e os códigos novos", () => {
     for (const [path, method, codes] of [
       ["/payables", "get", ["200", "400", "401", "403"]],
       ["/payables", "post", ["201", "400", "403", "404", "422"]],
@@ -38,9 +38,10 @@ describe("contas a pagar x OpenAPI (RF-CPG-01, #792)", () => {
       ["/payables/{id}/confirm-amount", "post", ["200", "403", "404", "409", "422"]],
       ["/payables/{id}/pay", "post", ["200", "403", "404", "409", "422"]],
       ["/payables/{id}/cancel", "post", ["200", "403", "404", "409", "422"]],
+      ["/payables/{id}/undo-payment", "post", ["200", "400", "401", "403", "404", "409", "422"]],
       ["/payables/{id}/stop-recurrence", "post", ["200", "403", "404", "409"]],
     ] as const) expect(Object.keys(openapi.paths[path][method].responses)).toEqual(expect.arrayContaining([...codes]));
-    expect(openapi.components.schemas.Error.properties.code.enum).toEqual(expect.arrayContaining(["PAYABLE_NOT_OPEN", "PAYABLE_AMOUNT_NOT_CONFIRMED", "RECURRENCE_NOT_ACTIVE"]));
+    expect(openapi.components.schemas.Error.properties.code.enum).toEqual(expect.arrayContaining(["PAYABLE_NOT_OPEN", "PAYABLE_AMOUNT_NOT_CONFIRMED", "PAYABLE_PAYMENT_CHANGED", "RECURRENCE_NOT_ACTIVE"]));
   });
 
   it("sem sessão 401; Professor e portal 403; Administrador não lança em outra unidade", async () => {
@@ -105,6 +106,40 @@ describe("contas a pagar x OpenAPI (RF-CPG-01, #792)", () => {
     expect((await send("PUT", `/payables/${v.id}`, input({ kind: "VARIABLE" }))).status).toBe(409);
   });
 
+  it("desfaz o pagamento (RN-CPG-07): valida, recusa o que mudou, guarda no histórico e não aparece na lista", async () => {
+    const undo = (id: string, body: unknown) => send("POST", `/payables/${id}/undo-payment`, body);
+    expect((await undo(MISSING, {})).status).toBe(401);
+    await login("varios@exemplo.com", TEACHER_LINK);
+    expect((await undo(MISSING, {})).status).toBe(403);
+    await login("ana@exemplo.com");
+    const contractDetail = [...required("Payable"), ...openapi.components.schemas.PayableDetail.allOf[1].required].sort();
+    // Pelo nome: o teste da variável, acima, deixa outra conta paga no mesmo mock.
+    const paid = (await list("?status=PAID")).items.find((p: { description: string }) => p.description === "Tatames novos");
+    const detail = async () => (await send("GET", `/payables/${paid.id}`)).json();
+    const born = await detail();
+    expect(Object.keys(born).sort()).toEqual(contractDetail);
+    expect(born.undonePayments).toHaveLength(1);
+    expect(Object.keys(born.undonePayments[0]).sort()).toEqual(required("PayableUndonePayment"));
+
+    expect((await undo(paid.id, { paidAt: paid.paidAt })).status).toBe(422);
+    expect((await undo(paid.id, { paidAt: paid.paidAt, reason: "OTHER", reasonText: "a" })).status).toBe(422);
+    expect((await undo(MISSING, { reason: "PAID_WRONG_VALUE" })).status).toBe(404);
+    const stale = await undo(paid.id, { paidAt: "2000-01-01T00:00:00.000Z", reason: "PAID_WRONG_VALUE" });
+    expect(stale.status).toBe(409);
+    expect((await stale.json()).code).toBe("PAYABLE_PAYMENT_CHANGED");
+
+    const reopened = await (await undo(paid.id, { paidAt: paid.paidAt, reason: "OTHER", reasonText: "Paguei duas vezes" })).json();
+    expect(Object.keys(reopened).sort()).toEqual(required("Payable"));
+    expect(reopened).toMatchObject({ status: "OVERDUE", paidOn: null, method: null, receiptUrl: null, paidBy: null, paidAt: null });
+    expect((await undo(paid.id, { paidAt: paid.paidAt, reason: "PAID_WRONG_VALUE" })).status).toBe(409);
+    const after = await detail();
+    expect(after.undonePayments).toHaveLength(2);
+    expect(after.undonePayments[0]).toMatchObject({ paidAt: paid.paidAt, method: "PIX", reason: "OTHER", reasonText: "Paguei duas vezes", amountCents: 120000 });
+    expect(after.undonePayments[0].receiptUrl).toContain("comprovante");
+    expect((await list()).items.every((p: object) => !("undonePayments" in p))).toBe(true);
+    expect((await list("?status=PAID")).items.map((p: { id: string }) => p.id)).not.toContain(paid.id);
+  });
+
   it("cancela com motivo e para a recorrência", async () => {
     await login("ana@exemplo.com");
     const p = await (await send("POST", "/payables", input({ kind: "FIXED" }))).json();
@@ -151,6 +186,17 @@ describe("resumo do mês x OpenAPI (RF-CPG-03, #794)", () => {
     const old = await (await summary(`?month=${shift(-6)}`)).json();
     expect(old.previous).toBeNull();
     expect((await (await summary(`?unitId=${NORTE}`)).json()).current.receivedCents).toBe(0);
+  });
+
+  it("a conta desfeita sai do Pago do resumo e volta para o A pagar (RN-CPG-07)", async () => {
+    await login("ana@exemplo.com");
+    const paid = (await list("?status=PAID")).items[0];
+    const before = (await (await summary()).json()).current;
+    expect((await send("POST", `/payables/${paid.id}/undo-payment`, { paidAt: paid.paidAt, reason: "PAID_WRONG_ACCOUNT" })).status).toBe(200);
+    const after = (await (await summary()).json()).current;
+    expect(after.paidCents).toBe(before.paidCents - paid.amountCents);
+    expect(after.paidCount).toBe(before.paidCount - 1);
+    expect(after.toPayCents).toBe(before.toPayCents + paid.amountCents);
   });
 
   it("422 em month inválido, futuro ou anterior à criação; 403 e 404 por perfil e unidade", async () => {

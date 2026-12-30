@@ -58,6 +58,7 @@ import { ClassEditPage, ClassNewPage } from "@/features/classes/ClassFormPage";
 import { PlansPage } from "@/features/plans/PlansPage";
 import { PlanPanelPage } from "@/features/plans/PlanInspectDrawer";
 import { BenefitsPage } from "@/features/benefits/BenefitsPage";
+import { PayablePanel } from "@/features/payables/PayablePanel";
 import { PayablesPage } from "@/features/payables/PayablesPage";
 import { PayablesSummaryPage } from "@/features/payables/PayablesSummaryPage";
 import { GraduationBatchPage } from "@/features/graduations/GraduationBatchPage";
@@ -172,6 +173,7 @@ const screens: Record<string, ReactNode> = {
   planPanel: <PlanPanelPage />,
   benefits: <BenefitsPage />,
   payables: <PayablesPage />,
+  payablePanel: <PayablePanel />,
   payablesSummary: <PayablesSummaryPage />,
   graduation: <GraduationsPage />,
   graduationBatch: <GraduationBatchPage />,
