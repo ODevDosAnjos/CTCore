@@ -8701,10 +8701,12 @@ function studentDataExport(list: StudentDetail[], fileName: string) {
 
 // RF-ASS-05 (RN-ASS-08): com a assinatura em Somente leitura, escrita da gestão volta 403; portal, /subscription, /auth, /platform e o aviso do provedor seguem livres, como no servidor.
 const somenteLeituraLivre = /^\/(portal|subscription|support-tickets|auth|platform|webhooks|simulator)(\/|$)/;
+// RN-ASS-28: as únicas escritas da gestão que Somente leitura aceita.
+const somenteLeituraPagamento = new Set(["post /charges/{id}/payments", "post /payment-proofs/{id}/confirm", "post /payment-proofs/{id}/refuse"]);
 // Sem sessão, o painel responde 401 antes de olhar o perfil, como o servidor (issue 1192).
 const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
   !loggedIn && r.path.startsWith("/platform/") ? unauthenticated() :
-  r.method !== "get" && subscriptionStatus === "READ_ONLY" && !somenteLeituraLivre.test(r.path)
+  r.method !== "get" && subscriptionStatus === "READ_ONLY" && !somenteLeituraLivre.test(r.path) && !somenteLeituraPagamento.has(`${r.method} ${r.path}`)
     ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")
     : r.resolver(info);
 

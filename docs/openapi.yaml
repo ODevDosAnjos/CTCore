@@ -2587,6 +2587,7 @@ paths:
         `amountCents`, se vier, tem de ser igual ao da cobrança (senão 422): não há pagamento parcial. A cobrança passa a `PAID` e o recibo nasce na mesma
         transação, com número sequencial da unidade e código de conferência. Segunda chamada, ou cobrança cancelada, renegociada, estornada ou em conferência:
         409 `CHARGE_NOT_PAYABLE`. Cobrança de outra organização ou de unidade fora do alcance: 404. Grava `payment.registered` na auditoria, sem a observação.
+        Funciona com a assinatura em Somente leitura (RN-ASS-28).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6518,6 +6519,7 @@ paths:
         Cria o pagamento da cobrança (meio `PIX_KEY`, origem `PORTAL`, valor da cobrança, data do envio do comprovante, lançado por quem confirmou) com recibo numerado,
         marca a cobrança `PAID` e o comprovante `CONFIRMED`. `sendReceipt` (padrão falso) manda o recibo por e-mail depois de gravar. Comprovante já decidido: 409
         `PROOF_NOT_PENDING`, sem segundo pagamento. Fora do alcance ou de outra organização: 404. Grava `payment_proof.confirmed` e `payment.registered`.
+        Funciona com a assinatura em Somente leitura (RN-ASS-28).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6540,6 +6542,7 @@ paths:
         `reason` obrigatório, um código de UNREADABLE, WRONG_VALUE, WRONG_CHARGE, NOT_RECEIVED ou OTHER (com `reasonText` de 3 a 200 só no OTHER; senão 400 e o comprovante segue pendente). O comprovante fica `REFUSED`, a cobrança volta a `OPEN` e os dias em conferência
         (data local da unidade) somam em `block_pause_days`, adiando o bloqueio (RN-INA-02); o motivo vai por e-mail à conta que enviou. Comprovante já decidido: 409
         `PROOF_NOT_PENDING`. Fora do alcance ou de outra organização: 404. Grava `payment_proof.refused`.
+        Funciona com a assinatura em Somente leitura (RN-ASS-28).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
