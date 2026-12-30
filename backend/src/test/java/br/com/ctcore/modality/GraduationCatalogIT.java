@@ -22,14 +22,15 @@ class GraduationCatalogIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("CA1: padrão do Jiu-Jitsu com os níveis do IBJJF em ordem; outras modalidades sem padrão; papel operacional não altera o nível (o painel inclui e apaga, issue 139)")
-    void defaultIsNotUpdatableAndOnlyForJiuJitsu() throws Exception {
+    @DisplayName("CA1: padrão do Jiu-Jitsu com os 20 níveis do IBJJF em ordem; só cinco modalidades sem padrão (#1318); papel operacional não altera o nível (o painel inclui e apaga, issue 139)")
+    void defaultIsNotUpdatableAndFiveHaveNone() throws Exception {
         List<String> names = adminJdbc().queryForList("select d.name from modality_default_level d join modality m on m.id = d.modality_id "
                 + "where m.name = 'Jiu-Jitsu' order by d.position", String.class);
-        assertThat(names).hasSize(19).startsWith("Cinza e Branca").contains("Branca", "Azul", "Roxa", "Marrom", "Preta", "Coral").endsWith("Vermelha");
+        assertThat(names).hasSize(20).startsWith("Cinza e Branca").contains("Branca", "Azul", "Roxa", "Marrom").doesNotContain("Coral")
+                .endsWith("Preta", "Vermelha e preta", "Vermelha e branca", "Vermelha");
         assertThat(names.indexOf("Branca")).isLessThan(names.indexOf("Azul"));
-        assertThat(adminJdbc().queryForObject("select count(*) from modality_default_level d join modality m on m.id = d.modality_id where m.name <> 'Jiu-Jitsu'",
-                Integer.class)).isZero();
+        assertThat(adminJdbc().queryForList("select m.name from modality m where not exists (select 1 from modality_default_level d where d.modality_id = m.id)",
+                String.class)).containsExactlyInAnyOrder("Boxe", "Defesa pessoal", "Kung Fu", "MMA", "Wrestling");
         assertThat(adminJdbc().queryForObject("select count(*) from modality_default_level where kids and max_age is null", Integer.class)).isZero();
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             assertThat(sql.executeQuery("select 1 from modality_default_level").next()).isTrue();

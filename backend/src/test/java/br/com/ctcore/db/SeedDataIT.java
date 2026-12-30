@@ -265,12 +265,14 @@ public class SeedDataIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("RF-MOD-01, RF-MOD-02: seed ativa 3 modalidades nas 2 organizações e copia o padrão do Jiu-Jitsu, sem duplicar")
+    @DisplayName("RF-MOD-01, RF-MOD-02: seed ativa 3 modalidades nas 2 organizações e copia o padrão de cada uma, sem duplicar")
     void modalitiesSeed() throws IOException {
         apply(jdbc, SEED_DIR);
         apply(jdbc, SEED_DIR);
         assertThat(count("select count(*) from organization_modality where active")).isEqualTo(6);
-        assertThat(count("select count(*) from graduation_level")).isEqualTo(38);
+        assertThat(count("select count(*) from graduation_level")).isEqualTo(92);
+        assertThat(jdbc.queryForList("select m.name || ' ' || count(*) from graduation_level g join modality m on m.id = g.modality_id group by m.name order by m.name",
+                String.class)).containsExactly("Jiu-Jitsu 40", "Judô 30", "Muay Thai 22");
         assertThat(count("select count(*) from organization_modality where graduation_enabled")).isEqualTo(1);
         assertThat(count("select count(*) from unit_modality where offered")).isEqualTo(3 * count("select count(*) from unit"));
     }
