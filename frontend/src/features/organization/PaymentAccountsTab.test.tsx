@@ -25,68 +25,70 @@ const show = () => {
     </ToastProvider>,
   );
 };
-const connect = async (user: ReturnType<typeof userEvent.setup>, nickname: string) => {
-  await user.click(screen.getByRole("button", { name: "Conectar Conta" }));
-  const dialog = await screen.findByRole("dialog");
-  if (nickname) await user.type(within(dialog).getByLabelText("Apelido da Conta"), nickname);
-  await user.click(within(dialog).getByRole("button", { name: "Conectar" }));
+const ask = async (user: ReturnType<typeof userEvent.setup>, button: string, confirm: string) => {
+  await user.click(await screen.findByRole("button", { name: button }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: confirm }));
 };
-const card = (name: string) => screen.getByRole("heading", { name }).closest("li")!;
+const connect = (user: ReturnType<typeof userEvent.setup>) => ask(user, "Conectar Conta", "Sim, Conectar");
+const online = () => screen.getByRole("switch", { name: "Usar pagamento online" });
 
 describe("PaymentAccountsTab (RF-PAG-01)", () => {
-  it("CA6, CA7: vazio, apelido no campo, primeira conta padrão, repetido recusado e Usar Como Padrão move a marca", async () => {
+  it("CA6, CA7: vazio, conectar sem apelido e trocar de conta; aparece só a conta em uso", async () => {
     await login();
     const user = userEvent.setup();
     show();
     expect(await screen.findByRole("heading", { name: "Nenhuma Conta Conectada" })).toBeInTheDocument();
-    await connect(user, "");
-    expect(screen.getByText("Informe o apelido da conta.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
-
-    await connect(user, "Matriz");
-    expect(await screen.findByRole("heading", { name: "Matriz" })).toBeInTheDocument();
-    expect(within(card("Matriz")).getByText("Padrão")).toBeInTheDocument();
-    expect(card("Matriz")).toHaveTextContent("Usada por:");
-
-    await connect(user, "matriz");
-    expect(await screen.findByText("Já existe uma conta com este apelido.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
-
-    await connect(user, "Filial");
-    await screen.findByRole("heading", { name: "Filial" });
-    expect(card("Filial")).toHaveTextContent("Nenhuma unidade usa esta conta.");
-    await user.click(screen.getByRole("button", { name: "Usar Como Padrão: Filial" }));
-    await waitFor(() => expect(within(card("Filial")).getByText("Padrão")).toBeInTheDocument());
-    expect(within(card("Matriz")).queryByText("Padrão")).not.toBeInTheDocument();
-    expect(card("Filial")).toHaveTextContent("Usada por:");
+    await connect(user);
+    expect(await screen.findByRole("heading", { name: "Mercado Pago" })).toBeInTheDocument();
+    await ask(user, "Trocar de Conta", "Sim, Trocar");
+    expect(await screen.findByRole("heading", { name: "Mercado Pago 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Mercado Pago" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Usar Como Padrão" })).not.toBeInTheDocument();
   });
 
-  it("CA7, CA8: desconectar mostra unidades e pendentes antes da senha; a conta caída só oferece Reconectar", async () => {
+  it("CA7, CA8: desconectar mostra os pendentes antes da senha; a conta caída oferece Reconectar e Trocar", async () => {
+    await login();
+    const user = userEvent.setup();
+    show();
+    await connect(user);
+    await user.click(await screen.findByRole("button", { name: "Desconectar" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Não há pagamento pendente nesta conta.");
+    await user.click(within(dialog).getByRole("button", { name: "Sim, Desconectar" }));
+    await user.click(await screen.findByRole("button", { name: "Confirmar senha" }));
+    expect(await screen.findByRole("button", { name: "Reconectar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trocar de Conta" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desconectar" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reconectar" }));
+    expect(await screen.findByRole("button", { name: "Desconectar" })).toBeInTheDocument();
+  });
+
+  it("issue 1268: a chave Usar pagamento online confirma antes, vale sem conta e volta", async () => {
     await login();
     const user = userEvent.setup();
     show();
     await screen.findByRole("heading", { name: "Nenhuma Conta Conectada" });
-    await connect(user, "Matriz");
-    await user.click(await screen.findByRole("button", { name: "Desconectar: Matriz" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("Não há pagamento pendente nesta conta.");
-    expect(dialog).toHaveTextContent("Unidades afetadas");
-    await user.click(within(dialog).getByRole("button", { name: "Sim, Desconectar" }));
-    await user.click(await screen.findByRole("button", { name: "Confirmar senha" }));
-    expect(await screen.findByRole("button", { name: "Reconectar: Matriz" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Desconectar:|^Usar Como Padrão/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Reconectar: Matriz" }));
-    expect(await screen.findByRole("button", { name: "Desconectar: Matriz" })).toBeInTheDocument();
+    expect(online()).toBeChecked();
+    await user.click(online());
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Não" }));
+    expect(online()).toBeChecked();
+    await user.click(online());
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Sim, Desligar" }));
+    await waitFor(() => expect(online()).not.toBeChecked());
+    expect(screen.getByText("Sem pagamento online. O bloqueio por atraso continua valendo.")).toBeInTheDocument();
+    await user.click(online());
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Sim, Ligar" }));
+    await waitFor(() => expect(online()).toBeChecked());
   });
 
-  it("CA6: provedor desligado avisa e nada aparece na lista", async () => {
+  it("CA6: provedor desligado avisa e nenhuma conta aparece", async () => {
     await login();
     server.use(http.post("/api/v1/payment-accounts", () => HttpResponse.json({ code: "PAYMENT_UNAVAILABLE" }, { status: 503 })));
     const user = userEvent.setup();
     show();
-    await screen.findByRole("heading", { name: "Nenhuma Conta Conectada" });
-    await connect(user, "Matriz");
+    await connect(user);
     expect(await screen.findByText("A conexão com o provedor de pagamentos está indisponível no momento.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Nenhuma Conta Conectada" })).toBeInTheDocument();
   });
 
   it("CA17: sem permissão e erro", async () => {
@@ -110,8 +112,8 @@ describe("PaymentAccountsTab (RF-PAG-01)", () => {
     const view = show();
     await screen.findByRole("heading", { name: "Nenhuma Conta Conectada" });
     expect(await axeViolations(view.container)).toEqual([]);
-    await connect(user, "Matriz");
-    await screen.findByRole("heading", { name: "Matriz" });
+    await connect(user);
+    await screen.findByRole("heading", { name: "Mercado Pago" });
     expect(await axeViolations(view.container)).toEqual([]);
   });
 });

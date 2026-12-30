@@ -1723,38 +1723,29 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /payment-accounts:
     get:
-      summary: Contas de recebimento da organização (RF-PAG-01). Só o Coordenador.
+      summary: Conta de recebimento em uso pela academia (RF-PAG-01). Só o Coordenador.
       description: |
-        Em ordem de criação, cada uma com a situação, as unidades cuja conta efetiva é ela e os pagamentos pendentes (link ainda válido ou boleto gerado e não pago).
-        A referência da conta no provedor nunca sai do servidor. Administrador, Professor e portal: 403.
+        Lista vazia ou com a conta em uso: situação e pagamentos pendentes (link ainda válido ou boleto gerado e não pago). Uma conta trocada não aparece,
+        mas continua guardada para os pagamentos que nasceram nela. A referência da conta no provedor nunca sai do servidor. Administrador, Professor e portal: 403.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
-          description: As contas.
-          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PaymentAccountView' } } } }
+          description: A conta em uso.
+          content: { application/json: { schema: { type: array, maxItems: 1, items: { $ref: '#/components/schemas/PaymentAccountView' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
-      summary: Conecta uma conta de recebimento (RF-PAG-01, RN-PAG-01). Só o Coordenador.
+      summary: Conecta uma conta e a põe em uso (RF-PAG-01, RN-PAG-01). Só o Coordenador.
       description: |
-        Liga a conta pela porta de pagamentos (simulador). Sem conta padrão na organização, ela vira a padrão. Grava `payment_account.connected` na auditoria, sem a referência.
+        Sem corpo: o apelido é preenchido pelo servidor. Liga a conta pela porta de pagamentos (simulador) e, na mesma transação, ela passa a ser a conta em uso
+        ("Trocar de conta"). A anterior continua conectada para os pagamentos pendentes. Grava `payment_account.connected` e, havendo conta anterior,
+        `payment_account.default_changed` na auditoria, sem a referência.
       security: [{ sessionCookie: [], csrfHeader: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [nickname]
-              properties:
-                nickname: { type: string, maxLength: 60, description: 'Apelido, sem repetir na organização (sem distinguir maiúsculas).' }
       responses:
         '201': { description: A conta conectada., content: { application/json: { schema: { $ref: '#/components/schemas/PaymentAccountView' } } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: 'Apelido vazio, longo ou repetido (campo nickname).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '503': { description: 'Provedor de pagamentos desligado (PAYMENT_UNAVAILABLE).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /payment-accounts/{id}/connection:
     parameters:
@@ -1773,7 +1764,7 @@ paths:
       summary: Desconecta a conta (RF-PAG-01, RN-PAG-02). Só o Coordenador.
       description: |
         Exige `X-Reauth-Token` da ação `DISCONNECT_MERCADO_PAGO` (uso único; sem token válido, 403 `REAUTH_REQUIRED`). Conta que já caiu: 409, sem gastar o token.
-        A padrão não é trocada por outra. Cada unidade que usa a conta gera a notificação urgente `MP_DISCONNECTED` para os Coordenadores e os Administradores dela.
+        A conta em uso não é trocada por outra. Se a conta caída é a em uso, os Coordenadores e os Administradores recebem a notificação urgente `MP_DISCONNECTED`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: X-Reauth-Token, in: header, required: true, schema: { type: string } }
@@ -1783,45 +1774,32 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /payment-accounts/{id}/default:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-    put:
-      summary: Usa a conta como padrão da organização (RN-PAG-01). Só o Coordenador.
-      description: Vale para toda unidade que não escolheu outra. Conta caída responde 409. Grava `payment_account.default_changed` na auditoria.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
+  /payment-accounts/online-payment:
+    get:
+      summary: A academia usa o pagamento online? (RN-PAG-01a). Só o Coordenador.
+      security: [{ sessionCookie: [] }]
       responses:
-        '204': { description: É a padrão. }
+        '200':
+          description: A chave "Usar pagamento online".
+          content: { application/json: { schema: { $ref: '#/components/schemas/OnlinePayment' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-  /units/{id}/payment-account:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     put:
-      summary: Escolhe a conta que recebe pela unidade (RN-PAG-01a). Só o Coordenador.
+      summary: Liga ou desliga o pagamento online da academia (RN-PAG-01a). Só o Coordenador.
       description: |
-        `DEFAULT` (a padrão da organização), `ACCOUNT` (com `accountId`) ou `NONE` (não usar pagamento online). Vale para os próximos pagamentos.
-        Não muda a versão da unidade. Grava `unit.payment_account_changed` na auditoria quando a escolha muda.
+        Desligado, não nasce pagamento online novo, o bloqueio por atraso continua e não há aviso de conta caída. Não muda pagamento já feito nem em andamento:
+        a tentativa segue na conta em que nasceu. Ligado de novo, volta a mesma conta. Grava `organization.online_payment_changed` na auditoria quando muda.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [choice]
-              properties:
-                choice: { $ref: '#/components/schemas/PaymentChoice' }
-                accountId: { type: string, format: uuid, nullable: true }
+        content: { application/json: { schema: { $ref: '#/components/schemas/OnlinePayment' } } }
       responses:
-        '204': { description: Escolha gravada. }
+        '204': { description: Gravado. }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'Sem choice, ACCOUNT sem accountId, ou conta caída que a unidade não usa.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: Sem `enabled`., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /subscription:
     get:
       summary: Situação da assinatura da própria organização (RF-ASS-01, RN-ASS-09, 17). Coordenador completo; Administrador só situação e aviso.
@@ -10153,26 +10131,22 @@ components:
     PaymentChoice:
       type: string
       enum: [DEFAULT, ACCOUNT, NONE]
-      description: 'RN-PAG-01a: a conta padrão da organização, outra conta ou nenhuma.'
+      description: 'RN-PAG-01a: DEFAULT é a conta em uso da academia; NONE é pagamento online desligado; ACCOUNT só existe em registro antigo.'
     PaymentAccountView:
       type: object
-      required: [id, nickname, status, statusAt, connectedBy, isDefault, units, pendingPayments]
+      required: [id, nickname, status, statusAt, connectedBy, pendingPayments]
       properties:
         id: { type: string, format: uuid }
-        nickname: { type: string, maxLength: 60 }
+        nickname: { type: string, maxLength: 60, description: Preenchido pelo servidor ao conectar. }
         status: { type: string, enum: [CONNECTED, DISCONNECTED, TOKEN_EXPIRED] }
         statusAt: { type: string, format: date-time }
         connectedBy: { type: string, nullable: true, description: Nome de quem conectou (só conectada). }
-        isDefault: { type: boolean }
-        units:
-          type: array
-          items:
-            type: object
-            required: [id, name]
-            properties:
-              id: { type: string, format: uuid }
-              name: { type: string }
         pendingPayments: { type: integer, minimum: 0 }
+    OnlinePayment:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
     OnlineMethodSwitches:
       type: object
       description: 'RN-PAG-04a: meios online ligados na unidade (padrão: todos). No PUT as quatro são obrigatórias e booleanas, e ao menos uma fica ligada; senão 400 em `settings.onlineMethods` ou `settings.onlineMethods.<chave>`.'

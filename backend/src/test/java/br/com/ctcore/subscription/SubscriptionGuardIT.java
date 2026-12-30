@@ -118,6 +118,7 @@ class SubscriptionGuardIT extends SubscriptionBase {
         assertThat(status(t, Role.ADMINISTRATOR, "PATCH", "/api/v1/organization")).isEqualTo(403);
         assertThat(body(t, Role.ADMINISTRATOR, "PATCH", "/api/v1/organization")).contains("SUBSCRIPTION_READ_ONLY");
         assertThat(body(t, Role.COORDINATOR, "POST", "/api/v1/classes")).contains("SUBSCRIPTION_READ_ONLY");
+        assertThat(body(t, Role.COORDINATOR, "PUT", "/api/v1/payment-accounts/online-payment")).contains("SUBSCRIPTION_READ_ONLY");
         assertThat(body(t, Role.COORDINATOR, "GET", "/api/v1/organization")).doesNotContain("SUBSCRIPTION_");
         assertThat(status(t, Role.COORDINATOR, "GET", "/api/v1/organization")).isEqualTo(200);
         assertThat(body(t, Role.STUDENT, "POST", "/api/v1/portal/charges/00000000-0000-0000-0000-000000000000/payments")).doesNotContain("SUBSCRIPTION_");

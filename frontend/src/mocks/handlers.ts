@@ -390,7 +390,7 @@ export const resetMockSession = () => {
   mockProofs.clear();
   mockStartedUnits.length = 0;
   paymentAccounts = [];
-  chosenAccounts = {};
+  onlinePayment = true;
   for (const k of Object.keys(mockDrafts)) delete mockDrafts[k];
   mockCharges = [];
   mockBatches.clear();
@@ -1217,16 +1217,17 @@ let unitDetails: Record<string, UnitDetailMock> = {};
 // RF-PAG-01: contas de recebimento da organização; a situação da unidade sai da conta que ela usa (RN-PAG-01a), como na view do servidor.
 type MockPaymentAccount = { id: string; nickname: string; status: "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED"; statusAt: string; connectedBy: string | null; isDefault: boolean };
 let paymentAccounts: MockPaymentAccount[] = [];
-let chosenAccounts: Record<string, string> = {};
-const accountOfUnit = (unitId: string, choice: "DEFAULT" | "ACCOUNT" | "NONE") =>
-  choice === "NONE" ? undefined : paymentAccounts.find((a) => (choice === "ACCOUNT" ? a.id === chosenAccounts[unitId] : a.isDefault));
+// RN-PAG-01a: a chave "Usar pagamento online" é da academia; a conta em uso é a padrão.
+let onlinePayment = true;
+const accountInUse = () => paymentAccounts.find((a) => a.isDefault);
 const unitDetail = (id: string) => {
   const unit = units.find((u) => u.id === id)!;
   // situação vem da lista
   const detail = (unitDetails[id] = { ...(unitDetails[id] ?? makeUnitDetail(unit)), active: unit.active });
-  const { paymentChoice } = detail.settings;
-  const account = accountOfUnit(id, paymentChoice);
+  const paymentChoice = onlinePayment ? "DEFAULT" : "NONE";
+  const account = onlinePayment ? accountInUse() : undefined;
   Object.assign(detail.settings, {
+    paymentChoice,
     paymentAccount: paymentChoice === "NONE" ? "NOT_USED" : (account?.status ?? "NOT_CONNECTED"),
     paymentAccountAt: account?.statusAt ?? null,
     paymentAccountBy: account?.connectedBy ?? null,
@@ -1235,11 +1236,7 @@ const unitDetail = (id: string) => {
   });
   return detail;
 };
-const paymentAccountView = (a: MockPaymentAccount) => ({
-  ...a,
-  units: units.filter((u) => unitDetail(u.id).settings.paymentAccountId === a.id).map(({ id, name }) => ({ id, name })),
-  pendingPayments: 0,
-});
+const paymentAccountView = ({ id, nickname, status, statusAt, connectedBy }: MockPaymentAccount) => ({ id, nickname, status, statusAt, connectedBy, pendingPayments: 0 });
 // Só o Coordenador; conta que não existe é 404.
 const paymentAccountAccess = (id?: string) => staffUsersRole() ?? (id && !paymentAccounts.some((a) => a.id === id) ? error(404, "NOT_FOUND", "Não encontrado.") : null);
 const connectedNow = () => ({ status: "CONNECTED" as const, statusAt: new Date().toISOString(), connectedBy: session.account.name });
@@ -4554,22 +4551,22 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-PAG-01: contas de recebimento da organização (simulador); a referência da conta não existe aqui.
+    // RF-PAG-01: a conta de recebimento em uso (simulador); a referência da conta não existe aqui.
     method: "get",
     path: "/payment-accounts",
-    resolver: () => paymentAccountAccess() ?? HttpResponse.json(paymentAccounts.map(paymentAccountView)),
+    resolver: () => paymentAccountAccess() ?? HttpResponse.json(paymentAccounts.filter((a) => a.isDefault).map(paymentAccountView)),
   },
   {
+    // Conectar ou trocar: a conta nova passa a ser a em uso; o apelido é do servidor.
     method: "post",
     path: "/payment-accounts",
-    resolver: async ({ request }) => {
+    resolver: () => {
       const denied = paymentAccountAccess();
       if (denied) return denied;
-      const nickname = ((await request.json()) as { nickname?: string }).nickname?.trim() ?? "";
-      const rule = (message: string) => error(422, "UNPROCESSABLE", "Não foi possível processar.", [{ field: "nickname", message }]);
-      if (nickname === "" || nickname.length > 60) return rule("de 1 a 60 caracteres");
-      if (paymentAccounts.some((x) => x.nickname.toLowerCase() === nickname.toLowerCase())) return rule("já existe uma conta com este apelido");
-      const account = { id: crypto.randomUUID(), nickname, ...connectedNow(), isDefault: !paymentAccounts.some((x) => x.isDefault) };
+      let nickname = "Mercado Pago";
+      for (let n = 2; paymentAccounts.some((x) => x.nickname === nickname); n++) nickname = `Mercado Pago ${n}`;
+      for (const x of paymentAccounts) x.isDefault = false;
+      const account = { id: crypto.randomUUID(), nickname, ...connectedNow(), isDefault: true };
       paymentAccounts = [...paymentAccounts, account];
       return HttpResponse.json(paymentAccountView(account), { status: 201 });
     },
@@ -4600,35 +4597,19 @@ export const routes: Route[] = [
     },
   },
   {
-    method: "put",
-    path: "/payment-accounts/{id}/default",
-    resolver: ({ params }) => {
-      const denied = paymentAccountAccess(String(params.id));
-      if (denied) return denied;
-      if (paymentAccounts.find((x) => x.id === params.id)!.status !== "CONNECTED") return error(409, "CONFLICT", "Conflito.");
-      for (const x of paymentAccounts) x.isDefault = x.id === params.id;
-      return new HttpResponse(null, { status: 204 });
-    },
+    method: "get",
+    path: "/payment-accounts/online-payment",
+    resolver: () => paymentAccountAccess() ?? HttpResponse.json({ enabled: onlinePayment }),
   },
   {
     method: "put",
-    path: "/units/{id}/payment-account",
-    resolver: async ({ request, params }) => {
-      const id = String(params.id);
-      const denied = paymentAccountAccess() ?? unitSettingsAccess(id);
+    path: "/payment-accounts/online-payment",
+    resolver: async ({ request }) => {
+      const denied = paymentAccountAccess();
       if (denied) return denied;
-      const { choice, accountId } = (await request.json()) as { choice?: "DEFAULT" | "ACCOUNT" | "NONE"; accountId?: string };
-      const rule = (field: string, message: string) => error(422, "UNPROCESSABLE", "Não foi possível processar.", [{ field, message }]);
-      if (!choice) return rule("choice", "informe a escolha");
-      const settings = unitDetail(id).settings;
-      if (choice === "ACCOUNT") {
-        if (!accountId) return rule("accountId", "informe a conta");
-        const account = paymentAccounts.find((x) => x.id === accountId);
-        if (!account) return error(404, "NOT_FOUND", "Não encontrado.");
-        if (account.status !== "CONNECTED" && settings.paymentAccountId !== accountId) return rule("accountId", "escolha uma conta conectada");
-        chosenAccounts[id] = accountId;
-      }
-      settings.paymentChoice = choice;
+      const { enabled } = (await request.json()) as { enabled?: unknown };
+      if (typeof enabled !== "boolean") return error(422, "UNPROCESSABLE", "Não foi possível processar.", [{ field: "enabled", message: "informe se usa o pagamento online" }]);
+      onlinePayment = enabled;
       return new HttpResponse(null, { status: 204 });
     },
   },

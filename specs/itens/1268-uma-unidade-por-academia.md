@@ -45,7 +45,7 @@ Plano aprovado fora do repositório, com as decisões D1 a D11. Contagens refeit
 
 As operações e schemas do contrato foram contados pelo texto inteiro de cada um (critério mais largo que o do plano).
 
-Migração nova: `V159` (V157 e V158 já usadas). A tabela de permissões tem 33 linhas; depois deste item, 31.
+Migração nova: `V160` (V157 e V158 já usadas; V159 é da #1315, que entra antes e muda o padrão de `unit_settings.trial_link_enabled`, campo que este item não toca). A tabela de permissões tem 33 linhas; depois deste item, 31.
 
 ## 5. Tarefas
 
@@ -55,7 +55,7 @@ Migração nova: `V159` (V157 e V158 já usadas). A tabela de permissões tem 33
 - [x] Etapa 3: sai listar, criar e desativar unidade; entra `GET /units/current`.
 - [x] Etapa 4: convite, Auxiliares, professor na gestão e troca de Dono sem unidades.
 - [x] Etapa 5: saem transferência, treinar em outra unidade, recesso múltiplo e alvo de comunicado; portal.
-- [ ] Etapa 6: conta de recebimento única e chave "Usar pagamento online".
+- [x] Etapa 6: conta de recebimento única e chave "Usar pagamento online".
 - [ ] Etapa 7: área Academia, redirecionamentos, nome único e modalidades.
 - [ ] Etapa 8: saem filtros, colunas e consolidado; permissões; relatórios, Início e painel.
 - [ ] Etapa 9: troca de nomes.
@@ -123,6 +123,14 @@ Na etapa 5:
 - O comunicado de dia sem aula ligado a um dia pode ir para a academia inteira (o servidor confere o dia contra a unidade dela).
 - Os valores antigos de auditoria (`validOtherUnits`, `crossUnitTraining`) seguem com rótulo, para os registros já gravados; as colunas do banco ficam com o padrão até a limpeza.
 - Portal: nenhuma função dele dependia das que saíram; nomes e colunas de unidade saem nas etapas 8 e 9.
+
+Na etapa 6:
+
+- Sem coluna nova e sem migração nesta etapa: a "conta em uso" é `payment_account.is_default` e a chave é `unit_settings.payment_online_disabled`, que já existem. A conta que a unidade tinha escolhido (dado antigo) continua valendo até a primeira troca ou o primeiro desligar, quando vira a padrão e a escolha da unidade é limpa.
+- A lista devolve só a conta em uso. A conta trocada continua guardada e conectada, para os pagamentos e estornos que nasceram nela. Se ela cair, não há aviso nem como reconectá-la pela tela: os pendentes dela esperam (ponto para o dono decidir).
+- O apelido é escolhido pelo servidor ("Mercado Pago", "Mercado Pago 2"…); a tela não pede.
+- As rotas `PUT /payment-accounts/{id}/default` e `PUT /units/{id}/payment-account` saíram. A aba Pagamentos da unidade só mostra a situação, com o caminho para o Recebimento, até a etapa 7 juntar as telas.
+- Desligar ou ligar a chave audita `organization.online_payment_changed`; trocar de conta audita `payment_account.connected` e `payment_account.default_changed`.
 
 ## 7. Telas que este item pode mudar
 

@@ -2,7 +2,6 @@ import type { LastChangeValue } from "@/components/LastChange";
 import type { OpeningPeriod } from "@/features/organization/publicData";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
-import { notifyPaymentConnection } from "./paymentConnectionEvents";
 
 // Espelham UnitDetail e UnitUpdate do OpenAPI (RF-ORG-04, docs/openapi.yaml). Valores em centavos.
 export interface CurrentUnit {
@@ -118,11 +117,6 @@ export function useUnitDetail(id: string) {
     save: async (body: UnitUpdate, version = q.data?.version) => apply(api<UnitDetail>(`/units/${id}`, { method: "PUT", body, headers: { "If-Match": String(version) } })),
     fetchCurrent: () => api<UnitDetail>(`/units/${id}`),
     adopt: (detail: UnitDetail) => q.setData(() => detail),
-    assignAccount: async (choice: PaymentChoice, accountId?: string) => {
-      await api(`/units/${id}/payment-account`, { method: "PUT", body: { choice, accountId } });
-      await q.refresh();
-      notifyPaymentConnection();
-    },
     photos: {
       uploadCover: (photo: Blob) => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "PUT", body: photoForm(photo) })),
       removeCover: () => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "DELETE" })),

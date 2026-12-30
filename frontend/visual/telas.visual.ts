@@ -135,16 +135,13 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             coordinator: { name: "Marcos Leão", email: "marcos@academialeao.example", twoFactorEnabled: true },
           },
         });
-        // issue 1006: uma conta padrão conectada e uma caída, para a aba Recebimento
+        // issue 1006: a conta em uso, para a aba Recebimento
         const conta = { statusAt: "2026-10-05T19:22:00Z", pendingPayments: 0 };
         override({
           method: "get",
           path: "/payment-accounts",
           status: 200,
-          body: [
-            { ...conta, id: "00000000-0000-0000-0000-0000000000e1", nickname: "Matriz", status: "CONNECTED", connectedBy: "Marcos Leão", isDefault: true, units: [{ id: "u1", name: "Tijuca" }] },
-            { ...conta, id: "00000000-0000-0000-0000-0000000000e2", nickname: "Barra", status: "DISCONNECTED", connectedBy: null, isDefault: false, units: [{ id: "u2", name: "Barra" }] },
-          ],
+          body: [{ ...conta, id: "00000000-0000-0000-0000-0000000000e1", nickname: "Matriz", status: "CONNECTED", connectedBy: "Marcos Leão" }],
         });
         override({
           method: "get",
@@ -205,8 +202,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             },
           },
         });
-        // issue 1006: o campo "Conta que Recebe" lê as contas da organização
-        override({ method: "get", path: "/payment-accounts", status: 200, body: [{ id: "00000000-0000-0000-0000-0000000000e1", nickname: "Matriz", status: "CONNECTED", statusAt: "2026-10-05T19:22:00Z", connectedBy: "Carla Mendes", isDefault: true, units: [], pendingPayments: 0 }] });
         // Issue 97: a faixa vermelha da moldura lê a unidade da academia
         override({ method: "get", path: "/units/current", status: 200, body: { id: sul.id, name: "Tijuca", coverUrl: null, paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta] } });
         (globalThis as unknown as EventTarget).dispatchEvent(new Event("ctcore:payment-connection-changed")); // a moldura já abriu: a faixa lê as unidades de novo

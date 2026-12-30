@@ -50,9 +50,8 @@ abstract class PaymentAccountBase extends PaymentOnlineBase {
         return MockMvcRequestBuilders.get("/api/v1/payment-accounts");
     }
 
-    static MockHttpServletRequestBuilder connect(String nickname) {
-        return MockMvcRequestBuilders.post("/api/v1/payment-accounts").contentType("application/json")
-                .content("{\"nickname\":" + (nickname == null ? "null" : "\"" + nickname + "\"") + "}");
+    static MockHttpServletRequestBuilder connect() {
+        return MockMvcRequestBuilders.post("/api/v1/payment-accounts");
     }
 
     static MockHttpServletRequestBuilder reconnect(UUID account) {
@@ -64,30 +63,22 @@ abstract class PaymentAccountBase extends PaymentOnlineBase {
         return token == null ? request : request.header("X-Reauth-Token", token);
     }
 
-    static MockHttpServletRequestBuilder makeDefault(UUID account) {
-        return MockMvcRequestBuilders.put("/api/v1/payment-accounts/" + account + "/default");
+    static MockHttpServletRequestBuilder onlinePayment() {
+        return MockMvcRequestBuilders.get("/api/v1/payment-accounts/online-payment");
     }
 
-    static MockHttpServletRequestBuilder assign(UUID unit, String choice, UUID account) {
-        return MockMvcRequestBuilders.put("/api/v1/units/" + unit + "/payment-account").contentType("application/json")
-                .content("{\"choice\":\"" + choice + "\"" + (account == null ? "" : ",\"accountId\":\"" + account + "\"") + "}");
+    static MockHttpServletRequestBuilder setOnlinePayment(Boolean enabled) {
+        return MockMvcRequestBuilders.put("/api/v1/payment-accounts/online-payment").contentType("application/json").content("{\"enabled\":" + enabled + "}");
     }
 
     MockHttpServletResponse send(MockHttpServletRequestBuilder request, AccountPrincipal who) throws Exception {
         return call(request, who).getResponse();
     }
 
-    /** Conta conectada pela rota; devolve o id. */
-    UUID connectedAccount(Member coordinator, String nickname) throws Exception {
-        send(connect(nickname), coordinator.principal());
-        return adminJdbc().queryForObject("select id from payment_account where organization_id = ? and nickname = ?", UUID.class, coordinator.tenant.orgId(), nickname);
-    }
-
-    UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, name + "-" + id);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
+    /** Conta conectada pela rota, que passa a ser a em uso; devolve o id. */
+    UUID connectedAccount(Member coordinator) throws Exception {
+        send(connect(), coordinator.principal());
+        return adminJdbc().queryForObject("select id from payment_account where organization_id = ? and is_default", UUID.class, coordinator.tenant.orgId());
     }
 
     String stateOf(UUID unit) {

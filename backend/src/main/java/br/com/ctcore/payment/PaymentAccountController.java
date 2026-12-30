@@ -17,13 +17,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** RF-PAG-01: contas de recebimento da organização e a conta de cada unidade; a organização é a do vínculo ativo. */
+/** RF-PAG-01: a conta de recebimento da academia e a chave de pagamento online; a organização é a do vínculo ativo. */
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1/payment-accounts")
 class PaymentAccountController {
-    record NewAccount(String nickname) {}
-
-    record UnitChoice(PaymentAccounts.Choice choice, UUID accountId) {}
+    record OnlinePayment(Boolean enabled) {}
 
     private final PaymentAccounts accounts;
 
@@ -31,38 +29,37 @@ class PaymentAccountController {
         this.accounts = accounts;
     }
 
-    @GetMapping("/payment-accounts")
+    @GetMapping
     List<PaymentAccounts.Account> list(@AuthenticationPrincipal AccountPrincipal who) {
         return accounts.list(who);
     }
 
-    @PostMapping("/payment-accounts")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    PaymentAccounts.Account connect(@AuthenticationPrincipal AccountPrincipal who, @RequestBody NewAccount body, HttpServletRequest request) {
-        return accounts.connect(who, body.nickname(), request.getRemoteAddr());
+    PaymentAccounts.Account connect(@AuthenticationPrincipal AccountPrincipal who, HttpServletRequest request) {
+        return accounts.connect(who, request.getRemoteAddr());
     }
 
-    @PostMapping("/payment-accounts/{id}/connection")
+    @PostMapping("/{id}/connection")
     PaymentAccounts.Account reconnect(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
         return accounts.reconnect(who, id, request.getRemoteAddr());
     }
 
-    @DeleteMapping("/payment-accounts/{id}/connection")
+    @DeleteMapping("/{id}/connection")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void disconnect(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
             @RequestHeader(value = "X-Reauth-Token", required = false) String token, HttpServletRequest request) {
         accounts.disconnect(who, id, token, request.getRemoteAddr());
     }
 
-    @PutMapping("/payment-accounts/{id}/default")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void makeDefault(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, HttpServletRequest request) {
-        accounts.makeDefault(who, id, request.getRemoteAddr());
+    @GetMapping("/online-payment")
+    OnlinePayment onlinePayment(@AuthenticationPrincipal AccountPrincipal who) {
+        return new OnlinePayment(accounts.onlinePayment(who));
     }
 
-    @PutMapping("/units/{id}/payment-account")
+    @PutMapping("/online-payment")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void assign(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody UnitChoice body, HttpServletRequest request) {
-        accounts.assign(who, id, body.choice(), body.accountId(), request.getRemoteAddr());
+    void setOnlinePayment(@AuthenticationPrincipal AccountPrincipal who, @RequestBody OnlinePayment body, HttpServletRequest request) {
+        accounts.setOnlinePayment(who, body.enabled(), request.getRemoteAddr());
     }
 }

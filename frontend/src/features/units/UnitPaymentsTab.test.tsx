@@ -7,7 +7,7 @@ import { UnitPaymentsTab } from "./UnitPaymentsTab";
 import type { TabProps } from "./unitDraft";
 import { renderTab, unitFixture } from "./unitTabKit";
 
-const stub = { choice: "DEFAULT" as const, accountId: null, name: null, at: null, by: null, assign: async () => {} };
+const stub = { name: null, at: null, by: null };
 // Como Administrador (só leitura): a escolha da conta tem teste próprio em UnitPaymentAccountCard.
 const tab = (connected: boolean, status: UnitAccount["status"] = connected ? "CONNECTED" : "NOT_CONNECTED") => (p: TabProps) => <UnitPaymentsTab {...p} coordinator={false} account={{ ...stub, status }} />;
 

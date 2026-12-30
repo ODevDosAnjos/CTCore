@@ -205,12 +205,9 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
             coordinator={coordinator}
             account={{
               status: detail.settings.paymentAccount,
-              choice: detail.settings.paymentChoice,
-              accountId: detail.settings.paymentAccountId,
               name: detail.settings.paymentAccountName,
               at: detail.settings.paymentAccountAt,
               by: detail.settings.paymentAccountBy,
-              assign: api.assignAccount,
             }}
           />
         ),
