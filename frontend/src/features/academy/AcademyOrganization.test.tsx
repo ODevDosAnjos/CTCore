@@ -483,7 +483,7 @@ describe("Academia: abas (#747)", () => {
     setup("COORDINATOR", full, undefined, at);
     await ready();
     const list = screen.getByRole("tablist", { name: /^Seções da Academia$/i });
-    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos"]);
+    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos", "Funções"]);
     expect(tab("Dados")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByLabelText(/^Nome da academia/i)).toHaveValue("Academia Alfa");
   });
