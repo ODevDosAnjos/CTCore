@@ -131,18 +131,20 @@ public class PortalHome {
     // D3: turma principal, outros horários e avulsas visíveis (unidade toda ou turma do aluno); o relógio é o do fuso da unidade da aula.
     private List<Lesson> lessons(UUID org, UUID student, OffsetDateTime now) {
         return jdbc.sql("select l.id, l.lesson_date, to_char(l.starts_at, 'HH24:MI'), to_char(l.ends_at, 'HH24:MI'), l.title, l.cancelled, l.cancel_reason, "
-                + "(l.substitute or l.manually_edited), l.class_id is null, md.id, md.name, u.id, u.name, t.name, r.name, tc.variation "
+                + "(l.substitute or l.manually_edited), l.class_id is null, md.id, md.name, u.id, u.name, t.name, r.name, ms.name, tc.level "
                 + "from lesson l join unit u on u.organization_id = l.organization_id and u.id = l.unit_id "
                 + "left join training_class tc on tc.organization_id = l.organization_id and tc.id = l.class_id "
                 + "join modality md on md.id = coalesce(tc.modality_id, l.modality_id) "
                 + "left join teacher t on t.organization_id = l.organization_id and t.id = l.teacher_id left join age_range r on r.id = tc.age_range_id "
+                + "left join modality_style ms on ms.modality_id = tc.modality_id and ms.code = tc.style "
                 + "where l.organization_id = :org and (l.lesson_date + l.ends_at) > (cast(:now as timestamptz) at time zone u.timezone) and exists ("
                 + "select 1 from enrollment_modality em where " + ACTIVE_ROW + " and em.unit_id = l.unit_id and ("
                 + "(l.class_id is not null and " + ROW_CLASS.formatted("l.class_id") + ") or (l.class_id is null and (l.visibility_class_id is null or "
                 + ROW_CLASS.formatted("l.visibility_class_id") + ")))) order by l.lesson_date, l.starts_at, l.id limit " + LESSONS)
                 .param("org", org).param("sid", student).param("now", now)
                 .query((rs, n) -> new Lesson(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getString(3), rs.getString(4),
-                        rs.getBoolean(9) ? rs.getString(5) : TrainingClasses.className(rs.getString(11), rs.getString(15), rs.getString(16), List.of()),
+                        rs.getBoolean(9) ? rs.getString(5) : TrainingClasses.className(rs.getString(11), rs.getString(15), rs.getString(16),
+                                TrainingClasses.levelName(rs.getString(17)), List.of()),
                         rs.getBoolean(6) ? "CANCELLED" : "SCHEDULED", rs.getBoolean(6) ? rs.getString(7) : null, rs.getBoolean(8), rs.getBoolean(9),
                         ref(rs.getObject(10, UUID.class), rs.getString(11)), ref(rs.getObject(12, UUID.class), rs.getString(13)), rs.getString(14))).list();
     }

@@ -114,11 +114,13 @@ public class ClassNotices {
     }
 
     private Klass klass(UUID org, UUID classId) {
-        return jdbc.sql("select m.name, r.name, k.variation, t.name from training_class k join modality m on m.id = k.modality_id "
+        return jdbc.sql("select m.name, r.name, s.name, k.level, t.name from training_class k join modality m on m.id = k.modality_id "
+                + "left join modality_style s on s.modality_id = k.modality_id and s.code = k.style "
                 + "join teacher t on t.organization_id = k.organization_id and t.id = k.head_teacher_id "
                 + "left join age_range r on r.organization_id = k.organization_id and r.id = k.age_range_id where k.organization_id = :org and k.id = :id")
                 .param("org", org).param("id", classId)
-                .query((rs, n) -> new Klass(TrainingClasses.className(rs.getString(1), rs.getString(2), rs.getString(3), List.of()), rs.getString(4))).single();
+                .query((rs, n) -> new Klass(TrainingClasses.className(rs.getString(1), rs.getString(2), rs.getString(3),
+                        TrainingClasses.levelName(rs.getString(4)), List.of()), rs.getString(5))).single();
     }
 
     /** "Seg e Qua, das 19:00 às 20:00; Sex, das 20:00 às 21:00": dias de mesmo início e término juntos, na ordem da semana. */

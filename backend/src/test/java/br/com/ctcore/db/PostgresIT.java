@@ -60,7 +60,7 @@ public abstract class PostgresIT {
 
     /**
      * Limpeza total: as duas raízes e as tabelas sem chave estrangeira para elas. O catálogo das migrações
-     * ({@code modality}, {@code modality_default_level}, {@code subscription_price}) não é alcançado pelo cascade (issue 701).
+     * ({@code modality}, {@code modality_default_level}, {@code modality_style}, {@code subscription_price}) não é alcançado pelo cascade (issue 701).
      */
     public static void truncateAll() {
         truncateCascade(adminJdbc(), "organization", "account", "admin_seat_log", "coupon", "daily_task_run", "funnel_event",
