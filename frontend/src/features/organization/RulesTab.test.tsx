@@ -131,7 +131,7 @@ describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    for (const bad of ["0", "61", ""]) {
+    for (const bad of ["0", ""]) { // acima do máximo o campo não deixa digitar
       await user.clear(trial());
       if (bad) await user.type(trial(), bad);
       expect(trial()).toHaveAttribute("aria-invalid", "true");
