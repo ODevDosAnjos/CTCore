@@ -85,7 +85,7 @@ const organization: OrganizationView = {
   youtube: null,
   version: 1,
   lastChange: { at: "2026-04-10T12:00:00Z", by: "Dono" },
-  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, notifyGraduation: true },
+  rules: { formerStudentRetentionMonths: 12, trialRetentionMonths: 6, notifyGraduation: true },
   coordinator: null,
 };
 let stored: Record<string, UnitDetail>;

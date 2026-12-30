@@ -444,12 +444,11 @@ const initialOrganization = {
   youtube: null as string | null,
   version: 0,
   lastChange: null as MockLastChange,
-  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, notifyGraduation: true },
+  rules: { formerStudentRetentionMonths: 12, trialRetentionMonths: 6, notifyGraduation: true },
   coordinator: { name: "Ana", email: "ana@exemplo.com", twoFactorEnabled: true } as { name: string | null; email: string; twoFactorEnabled: boolean } | null,
 };
 // RF-ORG-01: faixas das regras da organização (as mesmas do servidor).
 const ruleRanges: [string, number, number][] = [
-  ["deactivationDays", 15, 90],
   ["trialRetentionMonths", 1, 60],
 ];
 // RNF-15: If-Match com a versão lida; ausente ou não numérico é 428, versão diferente da atual é 409.

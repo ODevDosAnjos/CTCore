@@ -28,7 +28,6 @@ const session = (role: string): SessionView => ({
   twoFactor: { enabled: false, required: false },
 });
 const rules: OrganizationView["rules"] = {
-  deactivationDays: 30,
   formerStudentRetentionMonths: 12,
   trialRetentionMonths: 6,
   notifyGraduation: true,
@@ -91,9 +90,8 @@ const ready = async () => {
   await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
   await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
-const days = () => screen.getByLabelText("Quantidade de Dias");
+const trial = () => screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula");
 const option = (name: string) => screen.getByRole("radio", { name });
-const other = (user: ReturnType<typeof userEvent.setup>) => user.click(option("Outro"));
 const save = () => screen.getByRole("button", { name: /^Salvar Regras da Academia$/i });
 const conflictOnce = () =>
   server.use(
@@ -116,13 +114,13 @@ const conflictOnce = () =>
 
 describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
   it("CA1/CA2: abre com ?aba=regras, a quinta aba, e cada regra fica sob o seu grupo", async () => {
-    setup("COORDINATOR", { ...org, rules: { ...rules, deactivationDays: 45 } });
+    setup("COORDINATOR", { ...org, rules: { ...rules, formerStudentRetentionMonths: 6 } });
     await ready();
     expect(screen.getAllByRole("tab")[4]).toHaveAccessibleName("Regras");
     expect(screen.getByRole("tab", { name: /^Regras$/i })).toHaveAttribute("aria-selected", "true");
     const group = (name: string) => within(screen.getByRole("heading", { name, level: 2 }).closest("section")!);
-    expect(group("Cobrança").getByRole("radio", { name: "45 dias" })).toBeChecked();
-    expect(group("Alunos").getByRole("radio", { name: "12 meses" })).toBeChecked();
+    expect(screen.queryByRole("heading", { name: "Cobrança", level: 2 })).not.toBeInTheDocument();
+    expect(group("Alunos").getByRole("radio", { name: "6 meses" })).toBeChecked();
     expect(group("Alunos").queryByText("Treinar em Outra Unidade")).not.toBeInTheDocument();
     expect(group("Aulas Experimentais").getByLabelText("Guardar Aulas Experimentais sem Matrícula")).toHaveValue("6");
     expect(screen.queryByLabelText(/^Nome da organização/i)).not.toBeInTheDocument();
@@ -133,12 +131,11 @@ describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await other(user);
-    for (const bad of ["14", "91", ""]) {
-      await user.clear(days());
-      if (bad) await user.type(days(), bad);
-      expect(days()).toHaveAttribute("aria-invalid", "true");
-      expect(screen.getByText("Use um número inteiro de 15 a 90.")).toBeInTheDocument();
+    for (const bad of ["0", "61", ""]) {
+      await user.clear(trial());
+      if (bad) await user.type(trial(), bad);
+      expect(trial()).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByText("Use um número inteiro de 1 a 60.")).toBeInTheDocument();
       expect(save()).toBeDisabled();
     }
     expect(writes).toEqual([]);
@@ -149,13 +146,10 @@ describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
     setup("COORDINATOR");
     await ready();
     expect(save()).toBeDisabled();
-    await other(user);
-    await user.clear(days());
-    await user.type(days(), "20");
+    await user.clear(trial());
+    await user.type(trial(), "20");
     await user.click(screen.getByRole("button", { name: /^Descartar$/i }));
-    expect(screen.queryByLabelText("Quantidade de Dias")).not.toBeInTheDocument();
-    expect(option("30 dias")).toBeChecked();
-    await user.click(option("45 dias"));
+    expect(trial()).toHaveValue("6");
     await user.click(option("6 meses"));
     await user.clear(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"));
     await user.type(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"), "3");
@@ -171,7 +165,6 @@ describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
           facebook: null,
           youtube: null,
           rules: {
-            deactivationDays: 45,
             formerStudentRetentionMonths: 6,
             trialRetentionMonths: 3,
             notifyGraduation: true,
@@ -179,7 +172,6 @@ describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
         },
       },
     ]);
-    expect(option("45 dias")).toBeChecked();
     expect(option("6 meses")).toBeChecked();
     expect(save()).toBeDisabled();
   });
@@ -215,39 +207,39 @@ describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
     const user = userEvent.setup();
     setup("COORDINATOR", {
       ...org,
-      rules: { ...rules, deactivationDays: 60 },
+      rules: { ...rules, formerStudentRetentionMonths: 3 },
     });
     conflictOnce();
     await ready();
-    await user.click(option("45 dias"));
+    await user.click(option("6 meses"));
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
-    const item = (await within(dialog).findByText("Prazo para Bloquear por Atraso")).closest("li")!;
-    expect(item).toHaveTextContent("Seu Valor: 45");
-    expect(item).toHaveTextContent("Valor Atual: 60");
+    const item = (await within(dialog).findByText("Acesso de Ex-aluno ao Histórico")).closest("li")!;
+    expect(item).toHaveTextContent("Seu Valor: 6");
+    expect(item).toHaveTextContent("Valor Atual: 3");
     expect(within(dialog).queryByText("Nome da Academia")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Sobrescrever$/i }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(writes).toHaveLength(1);
     expect(writes[0]?.version).toBe("3");
     expect(writes[0]?.body.rules).toMatchObject({
-      deactivationDays: 45,
+      formerStudentRetentionMonths: 6,
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("CA7: Recarregar descarta a edição e mostra os valores atuais", async () => {
     const user = userEvent.setup();
-    setup("COORDINATOR", { ...org, rules: { ...rules, deactivationDays: 60 } });
+    setup("COORDINATOR", { ...org, rules: { ...rules, formerStudentRetentionMonths: 3 } });
     conflictOnce();
     await ready();
-    await user.click(option("45 dias"));
+    await user.click(option("6 meses"));
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     await user.click(await within(dialog).findByRole("button", { name: /^Recarregar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(option("60 dias")).toBeChecked();
-    await waitFor(() => expect(option("15 dias")).toHaveFocus());
+    expect(option("3 meses")).toBeChecked();
+    await waitFor(() => expect(option("3 meses")).toHaveFocus());
   });
 
   it("CA8: o Administrador vê tudo desabilitado, com o aviso de leitura e sem Salvar nem Descartar", async () => {
@@ -271,7 +263,7 @@ describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
     fail = false;
     await user.click(retry);
     await ready();
-    expect(option("30 dias")).toBeChecked();
+    expect(option("12 meses")).toBeChecked();
     second.unmount();
     setup("ADMINISTRATOR", org, () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     // Sem unidade no alcance deste teste, a parte da unidade também avisa a falta de acesso.
@@ -288,9 +280,8 @@ describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
     const first = setup("COORDINATOR");
     await ready();
     expect(await axeViolations(first.container)).toEqual([]);
-    await other(user);
-    await user.clear(days());
-    expect(screen.getByText("Use um número inteiro de 15 a 90.")).toBeInTheDocument();
+    await user.clear(trial());
+    expect(screen.getByText("Use um número inteiro de 1 a 60.")).toBeInTheDocument();
     expect(await axeViolations(first.container)).toEqual([]);
     first.unmount();
     const second = setup("ADMINISTRATOR");
