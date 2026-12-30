@@ -142,7 +142,7 @@ public class AuthService {
             throw new IdentityException(Code.INVALID_CREDENTIALS, null);
         }
         attempts.record(email, ip, Result.SUCCESS);
-        return new LoginOutcome(sessions.create(accountId, provenHash, ip, device), null, 0, false);
+        return new LoginOutcome(sessions.create(accountId, provenHash, ip, device, () -> true), null, 0, false);
     }
 
     /** Accepts the invite (RN-ACE-07) and enters through the same door as the login. */

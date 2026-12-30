@@ -41,6 +41,8 @@ class SessionDoorTest {
         assertThat(where("\\bcreateAfterCode\\b")).as(HOW)
                 .containsExactly("AuthService.java", "AuthService.java", "SessionService.java", "SessionService.java");
         assertThat(where("\\bSessionCookie\\s*(\\.|::)\\s*create\\b")).as(HOW).containsExactly("AuthController.java");
+        // The renewal of GET /auth/session gives an open session its cookie again; it opens nothing.
+        assertThat(where("\\bSessionCookie\\s*(\\.|::)\\s*renew\\b")).as(HOW).containsExactly("AuthController.java");
         List<String> creators = new ArrayList<>();
         for (Path file : sources()) {
             String text = Files.readString(file);

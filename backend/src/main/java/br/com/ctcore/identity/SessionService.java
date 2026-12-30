@@ -25,8 +25,11 @@ import org.springframework.web.util.UrlPathHelper;
 /** RN-ACE-19 and RN-ACE-20: server-side sessions. Only the SHA-256 of the cookie value is stored. */
 @Service
 public class SessionService {
-    static final Duration PORTAL_IDLE = Duration.ofDays(30);
-    static final Duration MANAGEMENT_IDLE = Duration.ofHours(12);
+    /** RN-ACE-19: Student, Guardian and Professor; also how long their cookie lives after the browser is closed. */
+    static final Duration LONG_IDLE = Duration.ofDays(30);
+    static final Duration SHORT_IDLE = Duration.ofHours(12);
+    /** The cookie goes again once it has less than this left, so about once a day of use. */
+    private static final Duration COOKIE_RENEW_BELOW = LONG_IDLE.minusDays(1);
     static final Duration WRITE_EVERY = Duration.ofMinutes(1);
     /** RF-ACE-07: how often the use of an open session moves the last access of its link. */
     static final Duration LINK_ACCESS_EVERY = Duration.ofMinutes(15);
@@ -38,7 +41,8 @@ public class SessionService {
     private static final Pattern POLLED = Pattern.compile(
             "/api/v1/(notifications/unread-count|portal/shell|subscription/payments/[^/]+|portal/payments/(?!options$)[^/]+)");
 
-    public record Created(UUID accountId, String token, UUID activeLinkId) {}
+    /** {@code persistent}: the cookie stays after the browser is closed (RN-ACE-19). */
+    public record Created(UUID accountId, String token, UUID activeLinkId, boolean persistent) {}
     public record AccountView(UUID id, String email, String name, OffsetDateTime passwordChangedAt, String phone, String photoUrl,
             java.time.LocalDate newsSeenUntil) {}
     public record LinkView(UUID id, UUID organizationId, String organizationName, String role, Set<UUID> unitIds,
@@ -100,27 +104,34 @@ public class SessionService {
                 .list();
     }
 
-    /** D3: 30 days idle only when every active link is portal (Student/Guardian); any management link means 12 hours. */
-    static Duration idle(List<Link> links) {
-        return !links.isEmpty() && links.stream().noneMatch(l -> l.role().management()) ? PORTAL_IDLE : MANAGEMENT_IDLE;
+    /**
+     * RN-ACE-19: 30 days only for an account with links, none of them of Coordinator or Administrator, outside the platform staff. The
+     * deadline follows the links of the account, not the area that is open. Only inside the account scope.
+     */
+    private boolean longLived(UUID accountId, List<Link> links) {
+        return !links.isEmpty() && links.stream().noneMatch(l -> l.role().singleSession()) && staff.role(accountId).isEmpty();
+    }
+
+    private static Duration idle(boolean longLived) {
+        return longLived ? LONG_IDLE : SHORT_IDLE;
     }
 
     /** For who already proved all the account asks. Fails closed with two-step on (RN-ACE-17); only AuthService.open calls it. */
     Created create(UUID accountId, String ip, String device) {
-        return create(accountId, null, ip, device);
+        return create(accountId, null, ip, device, () -> true);
     }
 
-    /** {@code provenHash}: the hash the password matched (null when there is nothing to check). */
-    Created create(UUID accountId, String provenHash, String ip, String device) {
+    /** {@code provenHash}: the hash the password matched (null when there is nothing to check). {@code proof}: runs in the transaction of the session. */
+    Created create(UUID accountId, String provenHash, String ip, String device, BooleanSupplier proof) {
         if (twoFactor.enabled(accountId)) {
             throw new IllegalStateException("Two-step is on: a session only opens after the code");
         }
-        return createAfterCode(accountId, provenHash, ip, device, () -> true);
+        return createAfterCode(accountId, provenHash, ip, device, proof);
     }
 
     /**
      * Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. Outside {@link #create}, only after
-     * the right code or on a trusted computer (RN-ACE-31). The account row stays locked until the session is saved, so whoever replaces the
+     * the right two-step code or on a trusted computer (RN-ACE-31). The account row stays locked until the session is saved, so whoever replaces the
      * password (RN-ACE-18) or ends a trust either is seen here or finds the session and ends it. {@code proof} runs in this same transaction,
      * after the lock; false opens nothing and returns null.
      */
@@ -139,19 +150,21 @@ public class SessionService {
             UUID active = links.size() == 1 ? links.get(0).id() : null;
             Role activeRole = links.size() == 1 ? links.get(0).role() : null;
             OffsetDateTime now = now();
-            UUID sessionId = jdbc.sql("insert into account_session (account_id, token_hash, active_link_id, device, ip, created_at, last_used_at, expires_at, area) "
-                    + "values (:a, :h, :l, :d, :ip, :now, :now, :exp, :area) returning id")
+            boolean persistent = longLived(accountId, links);
+            UUID sessionId = jdbc.sql("insert into account_session (account_id, token_hash, active_link_id, device, ip, created_at, last_used_at, expires_at, area, cookie_until) "
+                    + "values (:a, :h, :l, :d, :ip, :now, :now, :exp, :area, :cookie) returning id")
                     .param("a", accountId).param("h", Codes.hash(token)).param("l", active).param("d", device)
-                    .param("ip", ip).param("now", now).param("exp", now.plus(idle(links))).param("area", links.isEmpty() && staff.role(accountId).isPresent() ? "PLATFORM" : areaOf(activeRole))
+                    .param("ip", ip).param("now", now).param("exp", now.plus(idle(persistent))).param("area", links.isEmpty() && staff.role(accountId).isPresent() ? "PLATFORM" : areaOf(activeRole))
+                    .param("cookie", persistent ? now.plus(LONG_IDLE) : null, java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
                     .query(UUID.class).single();
-            replaced[0] = activeRole != null && activeRole.management() ? replaceManagement(accountId, sessionId, now) : 0;
+            replaced[0] = activeRole != null && activeRole.singleSession() ? replaceManagement(accountId, sessionId, now) : 0;
             // RN-ACE-25 (D1): every session opened is a "signed in" line of the account's recent activity.
             attempts.record(emailOf(accountId), ip, device, LoginAttempts.Result.SIGNED_IN);
             jdbc.sql("update account set last_access_at = :now where id = :a").param("now", now).param("a", accountId).update();
             if (active != null) {
                 touchLink(accountId, active, now, Duration.ZERO);
             }
-            return new Created(accountId, token, active);
+            return new Created(accountId, token, active, persistent);
         });
         if (created == null) {
             return null;
@@ -162,7 +175,7 @@ public class SessionService {
     }
 
     private static String areaOf(Role role) {
-        return role == null ? null : role.management() ? "MANAGEMENT" : "PORTAL";
+        return role == null ? null : role.singleSession() ? "MANAGEMENT" : "PORTAL";
     }
 
     private String emailOf(UUID accountId) {
@@ -224,9 +237,15 @@ public class SessionService {
         }
         AccountPrincipal principal = accountTx.forAccount(s.accountId(), () -> {
             List<Link> links = activeLinks(s.accountId());
+            boolean longLived = longLived(s.accountId(), links);
+            // RN-ACE-19: the links of this moment rule. A deadline written as 30 days does not outlive a promotion, whatever made it.
+            if (!longLived && !s.lastUsedAt().isAfter(now.minus(SHORT_IDLE))) {
+                jdbc.sql("delete from account_session where id = :id").param("id", s.id()).update();
+                return null;
+            }
             if (!s.lastUsedAt().plus(WRITE_EVERY).isAfter(now) && !polled(request)) {
                 jdbc.sql("update account_session set last_used_at = :now, expires_at = :exp where id = :id")
-                        .param("now", now).param("exp", now.plus(idle(links))).param("id", s.id()).update();
+                        .param("now", now).param("exp", now.plus(idle(longLived))).param("id", s.id()).update();
                 // Inside the renewal on purpose: a request that does not renew the session is not an access either.
                 if (s.activeLinkId() != null) {
                     touchLink(s.accountId(), s.activeLinkId(), now, LINK_ACCESS_EVERY);
@@ -237,8 +256,29 @@ public class SessionService {
             return new AccountPrincipal(s.accountId(), s.id(), active == null ? null : active.id(),
                     active == null ? null : active.organizationId(), active == null ? null : active.role(), units);
         });
+        if (principal == null) {
+            return Optional.empty();
+        }
         return Optional.of(principal.organizationId() == null && s.supportOrganizationId() != null && staff.role(s.accountId()).isPresent()
                 ? supportPrincipal(s.accountId(), s.id(), s.supportOrganizationId()) : principal);
+    }
+
+    /**
+     * RN-ACE-19: whether the cookie of this session has to go again, and with which life: true for 30 days, false for one that ends with the
+     * browser, empty when the one the browser holds is still right. Writes what it answers, so two calls do not both send it.
+     */
+    public Optional<Boolean> cookieRenewal(UUID accountId, UUID sessionId) {
+        return accountTx.forAccount(accountId, () -> {
+            boolean persistent = longLived(accountId, activeLinks(accountId));
+            OffsetDateTime now = now();
+            int changed = persistent
+                    ? jdbc.sql("update account_session set cookie_until = :until where id = :id and account_id = :a and (cookie_until is null or cookie_until < :below)")
+                            .param("until", now.plus(LONG_IDLE)).param("below", now.plus(COOKIE_RENEW_BELOW))
+                            .param("id", sessionId).param("a", accountId).update()
+                    : jdbc.sql("update account_session set cookie_until = null where id = :id and account_id = :a and cookie_until is not null")
+                            .param("id", sessionId).param("a", accountId).update();
+            return changed == 1 ? Optional.of(persistent) : Optional.<Boolean>empty();
+        });
     }
 
     /** RN-PNL-02 (D1): the reach of the Coordinator, every unit, only of the organization the team entered. No link is created. */
@@ -344,7 +384,7 @@ public class SessionService {
                     .orElseThrow(() -> new IdentityException(Code.LINK_NOT_FOUND, null));
             jdbc.sql("update account_session set active_link_id = :l, area = :area where id = :s and account_id = :a")
                     .param("l", linkId).param("area", areaOf(role)).param("s", sessionId).param("a", accountId).update();
-            int ended = role.management() ? replaceManagement(accountId, sessionId, now()) : 0;
+            int ended = role.singleSession() ? replaceManagement(accountId, sessionId, now()) : 0;
             touchLink(accountId, linkId, now(), Duration.ZERO);
             return ended;
         });
@@ -372,9 +412,11 @@ public class SessionService {
 
     /** Live sessions of the account only (account_session has no RLS: the filter by account is the barrier). */
     public List<SessionItem> list(UUID accountId, UUID currentId) {
+        boolean longLived = accountTx.forAccount(accountId, () -> longLived(accountId, activeLinks(accountId)));
+        OffsetDateTime now = now();
         return jdbc.sql("select id, device, ip, created_at, last_used_at from account_session "
-                + "where account_id = :a and expires_at > :now and ended_at is null order by last_used_at desc, id")
-                .param("a", accountId).param("now", now())
+                + "where account_id = :a and expires_at > :now and ended_at is null and (:long or last_used_at > :used) order by last_used_at desc, id")
+                .param("a", accountId).param("now", now).param("long", longLived).param("used", now.minus(SHORT_IDLE))
                 .query((rs, n) -> {
                     String ip = rs.getString(3);
                     UUID id = rs.getObject(1, UUID.class);
@@ -392,8 +434,11 @@ public class SessionService {
         accountTx.forAccount(accountId, () -> {
             // RN-ACE-31: whoever ends a session wants that device out, and a session does not say which trust is its own. A 404 undoes it.
             trusted.revokeAll(accountId);
-            int ended = jdbc.sql("delete from account_session where id = :id and account_id = :a and expires_at > :now and ended_at is null")
-                    .param("id", id).param("a", accountId).param("now", now()).update();
+            boolean longLived = longLived(accountId, activeLinks(accountId));
+            OffsetDateTime now = now();
+            int ended = jdbc.sql("delete from account_session where id = :id and account_id = :a and expires_at > :now and ended_at is null "
+                    + "and (:long or last_used_at > :used)")
+                    .param("id", id).param("a", accountId).param("now", now).param("long", longLived).param("used", now.minus(SHORT_IDLE)).update();
             if (ended == 0) {
                 throw new IdentityException(Code.SESSION_NOT_FOUND, null);
             }
@@ -408,10 +453,14 @@ public class SessionService {
         audit.record(accountId, new AuditActor(AuditActor.Type.ACCOUNT, accountId, null), ip, "account.sessions_ended");
     }
 
-    /** RN-ACE-20: after a management link ends, the account without any other one loses every session. */
-    public boolean endAllIfNoManagement(UUID accountId) {
+    /**
+     * RN-ACE-20: after a management link ends, the account without any other one loses every session. {@code ended} is the role of that
+     * link: the Professor is not a management for the session (RN-ACE-23), so it does not hold the sessions of a Coordinator or
+     * Administrator that left.
+     */
+    public boolean endAllIfNoManagement(UUID accountId, Role ended) {
         return accountTx.forAccount(accountId, () -> {
-            if (activeLinks(accountId).stream().anyMatch(l -> l.role().management())) {
+            if (activeLinks(accountId).stream().anyMatch(l -> ended.singleSession() ? l.role().singleSession() : l.role().management())) {
                 return false;
             }
             endAll(accountId, null);
