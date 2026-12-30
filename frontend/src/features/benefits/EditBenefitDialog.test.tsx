@@ -108,7 +108,7 @@ describe("janela Editar benefício (RF-BEN-03, RN-BEN-03)", () => {
     const end = await screen.findByRole("dialog", { name: "Encerrar Benefício" });
     expect(screen.queryByRole("dialog", { name: "Editar Benefício" })).toBeNull();
     expect(within(end).getByRole("combobox", { name: /Motivo/ })).toBeInTheDocument();
-    expect(within(end).getByText(/A próxima cobrança gerada \(nov\/2026\) volta a R\$ 150,00/)).toBeInTheDocument();
+    expect(within(end).getByText(/A próxima cobrança gerada, a de 10\/11, volta a R\$ 150,00/)).toBeInTheDocument();
     await user.click(within(end).getByRole("button", { name: "Voltar" }));
     expect(await screen.findByRole("dialog", { name: "Editar Benefício" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Encerrar Benefício" })).toBeNull();
