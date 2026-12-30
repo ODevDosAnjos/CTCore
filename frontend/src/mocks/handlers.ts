@@ -176,10 +176,42 @@ let loggedIn = false;
 let backupRemaining = 8;
 let replacePending = false;
 let ticketAccount: string | null = null;
-/** Conta com as duas etapas ligadas: login, nova senha e aceite de convite respondem o mesmo bilhete, sem sessão (RN-ACE-17). */
+// RN-ACE-31: computadores confiáveis por conta, em memória. `here` é o deste navegador (o que teria o cookie).
+type MockComputer = { id: string; device: string; createdAt: string; expiresAt: string; lastUsedAt: string | null; here: boolean };
+let trustedComputers: Record<string, MockComputer[]> = {};
+let trustedSequence = 0;
+const trustedOf = (email: string) => (trustedComputers[email] ?? []).filter((c) => Date.parse(c.expiresAt) > Date.now());
+/** Tudo o que encerra a confiança no servidor: senha, duas etapas e sessões encerradas. */
+const forgetComputers = (email: string) => void delete trustedComputers[email];
+const canTrust = (email: string) => !(accounts[email] as { platform?: unknown } | undefined)?.platform;
+const trustThisComputer = (email: string) => {
+  trustedSequence += 1;
+  const now = Date.now();
+  const computer: MockComputer = {
+    id: `00000000-0000-0000-0000-0000000c${String(trustedSequence).padStart(4, "0")}`,
+    device: "Chrome em Windows",
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + 7 * 24 * 60 * 60_000).toISOString(),
+    lastUsedAt: null,
+    here: true,
+  };
+  trustedComputers[email] = [computer, ...trustedOf(email).filter((c) => !c.here)];
+};
+/** Conta com as duas etapas ligadas: só o computador confiável entra sem o código; senão, o bilhete, sem sessão (RN-ACE-17). */
 const secondStep = (email: string) => {
+  const here = trustedOf(email).find((c) => c.here);
+  if (here) {
+    here.lastUsedAt = new Date().toISOString();
+    loggedIn = true;
+    current = accounts[email] ?? session;
+    rememberLogin(email);
+    return HttpResponse.json(sessionView(current));
+  }
+  return askCode(email);
+};
+const askCode = (email: string) => {
   ticketAccount = email;
-  return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8 });
+  return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8, canTrustComputer: canTrust(email) });
 };
 
 // Cenários (#449): massa de dados fictícios para `npm run dev` e o teste visual. Desligado por padrão; os dados entram em `cenarios/`.
@@ -301,6 +333,8 @@ export const resetMockSession = () => {
   loggedIn = false;
   current = session;
   ticketAccount = null;
+  trustedComputers = {};
+  trustedSequence = 0;
   backupRemaining = 8;
   replacePending = false;
   organization = { ...initialOrganization };
@@ -3542,12 +3576,13 @@ export const routes: Route[] = [
     method: "post",
     path: "/auth/login/two-factor",
     resolver: async ({ request }) => {
-      const { ticket, code } = (await request.json()) as { ticket?: string; code?: string };
+      const { ticket, code, trustComputer } = (await request.json()) as { ticket?: string; code?: string; trustComputer?: boolean };
       if (!ticketAccount || ticket !== "bilhete") return error(401, "TWO_FACTOR_TICKET_INVALID", "Verificação vencida.");
       if (code === "limite") return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
       if (!code || !VALID_CODES.includes(code)) return error(401, "INVALID_TWO_FACTOR_CODE", "Código inválido.");
       loggedIn = true;
       current = accounts[ticketAccount] ?? session;
+      if (trustComputer && canTrust(ticketAccount)) trustThisComputer(ticketAccount);
       ticketAccount = null;
       backupRemaining = 8;
       replacePending = false;
@@ -3596,6 +3631,7 @@ export const routes: Route[] = [
       if (!code || !VALID_CODES.includes(code)) return error(401, "INVALID_TWO_FACTOR_CODE", "Código inválido.");
       if (sessionView(current).twoFactor.required) return error(403, "FORBIDDEN", "Sem permissão.");
       current = { ...current, twoFactor: { ...current.twoFactor, enabled: false, enabledAt: null } };
+      forgetComputers(current.account.email);
       return new HttpResponse(null, { status: 204 });
     },
   },
@@ -3634,6 +3670,7 @@ export const routes: Route[] = [
       const { code } = (await request.json()) as { code?: string };
       if (code !== "123456") return error(401, "INVALID_TWO_FACTOR_CODE", "Código inválido.");
       replacePending = false;
+      forgetComputers(current.account.email);
       return new HttpResponse(null, { status: 204 });
     },
   },
@@ -3662,6 +3699,7 @@ export const routes: Route[] = [
           access: {
             attempts: [{ at: "2026-11-20T12:00:00Z", result: "SUCCESS", ip: "203.0.113" }],
             sessions: [{ device: "Chrome em Windows", createdAt: "2026-11-20T12:00:00Z", lastUsedAt: "2026-11-20T13:00:00Z", endedAt: null, ip: "203.0.113" }],
+            trustedComputers: trustedOf(current.account.email).map(({ device, createdAt, expiresAt, lastUsedAt }) => ({ device, createdAt, expiresAt, lastUsedAt })),
           },
         },
         { headers: { "Content-Disposition": 'attachment; filename="meus-dados-ctcore.json"' } },
@@ -3692,6 +3730,7 @@ export const routes: Route[] = [
       if (newPassword === "Password1") return error(400, "PASSWORD_LEAKED", "Senha conhecida demais.");
       if (!newPassword || !isStrongPassword(newPassword)) return error(400, "PASSWORD_WEAK", "Senha fraca.");
       sessions = sessions.filter((s) => s.current);
+      forgetComputers(current.account.email);
       return new HttpResponse(null, { status: 204 });
     },
   },
@@ -3759,6 +3798,7 @@ export const routes: Route[] = [
     resolver: () => {
       if (!loggedIn) return unauthenticated();
       sessions = sessions.filter((s) => s.current);
+      forgetComputers(current.account.email);
       return new HttpResponse(null, { status: 204 });
     },
   },
@@ -3771,6 +3811,27 @@ export const routes: Route[] = [
       if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
       if (found.current) return error(409, "SESSION_CURRENT", "Esta é a sessão em uso.");
       sessions = sessions.filter((s) => s.id !== params.id);
+      forgetComputers(current.account.email);
+      return new HttpResponse(null, { status: 204 });
+    },
+  },
+  // Computadores confiáveis (RN-ACE-31): listar e deixar de confiar.
+  {
+    method: "get",
+    path: "/auth/trusted-computers",
+    resolver: () =>
+      loggedIn
+        ? HttpResponse.json(trustedOf(current.account.email).map(({ here, ...computer }) => ({ ...computer, current: here })))
+        : unauthenticated(),
+  },
+  {
+    method: "delete",
+    path: "/auth/trusted-computers/{id}",
+    resolver: ({ params }) => {
+      if (!loggedIn) return unauthenticated();
+      const list = trustedOf(current.account.email);
+      if (!list.some((c) => c.id === params.id)) return error(404, "NOT_FOUND", "Não encontrado.");
+      trustedComputers[current.account.email] = list.filter((c) => c.id !== params.id);
       return new HttpResponse(null, { status: 204 });
     },
   },
@@ -3825,7 +3886,8 @@ export const routes: Route[] = [
       if (code === "fraca" || !password || !isStrongPassword(password)) return error(400, "PASSWORD_WEAK", "Senha fraca.");
       if (code === "duas-etapas") {
         loggedIn = false; // a senha nova encerra todas as sessões; a próxima só depois do código
-        return secondStep("duas@exemplo.com");
+        forgetComputers("duas@exemplo.com");
+        return askCode("duas@exemplo.com");
       }
       loggedIn = true;
       current = session;

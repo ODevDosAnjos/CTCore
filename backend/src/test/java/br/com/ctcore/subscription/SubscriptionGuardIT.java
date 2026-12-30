@@ -30,6 +30,7 @@ class SubscriptionGuardIT extends SubscriptionBase {
             "DELETE /api/v1/auth/profile/photo",
             "DELETE /api/v1/auth/sessions",
             "DELETE /api/v1/auth/sessions/{id}",
+            "DELETE /api/v1/auth/trusted-computers/{id}",
             "DELETE /api/v1/auth/two-factor",
             "POST /api/v1/auth/email-change",
             "POST /api/v1/auth/email-change/{code}/confirm",

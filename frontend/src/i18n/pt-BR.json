@@ -405,7 +405,9 @@
       "sending": "Confirmando…",
       "invalid": "Código incorreto, já usado ou vencido. Confira e tente de novo.",
       "expired": "A verificação venceu. Entre de novo com o seu e-mail e a sua senha.",
-      "note": "O código vale 5 minutos. Depois de 5 erros, você volta ao login.",
+      "note": "O código não vem por e-mail e muda a cada 30 segundos no app. Você tem 5 minutos e 5 tentativas para terminar o login.",
+      "trust": "Confiar neste Computador por 7 Dias",
+      "trustHelp": "Não marque em computador de uso comum.",
       "lost": "Sem o celular e sem os códigos de reserva? Escreva para",
       "lostAfter": ", de preferência pelo e-mail desta conta. O suporte confirma a sua identidade antes de desligar as duas etapas.",
       "required": "Informe o código."
@@ -6438,6 +6440,17 @@
       "enabledToast": "Duas etapas ligadas.",
       "disabledToast": "Duas etapas desligadas."
     },
+    "trustedComputers": {
+      "title": "Computadores Confiáveis",
+      "current": "Este Computador",
+      "until": "Confiável até {{date}}",
+      "lastUse": "Último Uso",
+      "neverUsed": "Ainda não usado",
+      "forget": "Deixar de Confiar",
+      "forgetOne": "Deixar de confiar em {{device}}",
+      "forgotten": "Este computador vai pedir o código no próximo login.",
+      "empty": "Nenhum computador confiável. Para confiar, marque a caixa na tela do código ao entrar."
+    },
     "sessions": {
       "title": "Sessões Ativas",
       "current": "Este Aparelho",
@@ -6448,6 +6461,7 @@
       "endAll": "Encerrar Todas as Outras",
       "endAllTitle": "Encerrar as outras sessões?",
       "endAllSummary": "Todos os outros aparelhos vão precisar entrar de novo. Esta sessão continua.",
+      "endAllSummaryTrusted": "Todos os outros aparelhos vão precisar entrar de novo. Esta sessão continua, e os computadores confiáveis voltam a pedir o código.",
       "endFailed": "Não conseguimos encerrar a sessão. Tente de novo.",
       "ended": "Sessão encerrada.",
       "endedAll": "As outras sessões foram encerradas.",
@@ -8287,6 +8301,8 @@
     "actions": {
       "account_backup_code_used": "Código de Reserva Usado",
       "account_backup_codes_regenerated": "Códigos de Reserva Gerados de Novo",
+      "account_computer_trusted": "Computador Marcado Como Confiável",
+      "account_computer_untrusted": "Computador Deixou de Ser Confiável",
       "account_data_downloaded": "Dados da Conta Baixados",
       "account_deactivated": "Conta Desativada",
       "account_deletion_requested": "Exclusão de Conta Pedida",
@@ -8305,6 +8321,7 @@
       "account_session_ended": "Sessão Encerrada",
       "account_session_replaced": "Sessão Substituída",
       "account_sessions_ended": "Sessões Encerradas",
+      "account_trusted_computer_used": "Entrada sem Código em Computador Confiável",
       "account_two_factor_disabled": "Duas Etapas Desligadas",
       "account_two_factor_enabled": "Duas Etapas Ligadas",
       "account_two_factor_replaced": "Aparelho das Duas Etapas Trocado",

@@ -315,6 +315,8 @@ export const casos: Caso[] = [
   { nome: "escolha-organizacao", rota: "/entrar", passos: [{ preencher: ["E-mail", "varios@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }] },
   { nome: "login-travado", rota: "/entrar", passos: [{ preencher: ["E-mail", "limite@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }] },
   { nome: "login-duas-etapas", rota: "/entrar", passos: [{ preencher: ["E-mail", "duas@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }, { preencher: ["Código", "482"] }] },
+  // issue 1285 (RN-ACE-31): a caixa "Confiar neste Computador" marcada antes de o código completar
+  { nome: "login-duas-etapas-confiar", rota: "/entrar", passos: [{ preencher: ["E-mail", "duas@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }, { clicar: "Confiar neste Computador", papel: "checkbox" }, { preencher: ["Código", "482"] }] },
   {
     nome: "login-codigo-reserva",
     rota: "/entrar",
@@ -355,6 +357,30 @@ export const casos: Caso[] = [
   { nome: "conta-seguranca-ligada", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com" },
   { nome: "conta-trocar-aparelho", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com", passos: [{ clicar: "Trocar de aparelho" }], aguardar: "#two-factor-replace" },
   { nome: "conta-atividade", rota: "/conta?aba=seguranca", perfil: ana, fullPage: true }, // issue 631: Atividade recente inteira, abaixo das sessões
+  // issue 1285 (RN-ACE-31): o cartão Computadores Confiáveis com dois, um deles o deste navegador; a resposta entra antes de a aba Segurança abrir
+  {
+    nome: "conta-computadores-confiaveis",
+    rota: "/conta",
+    perfil: "duas@exemplo.com",
+    fullPage: true,
+    passos: [
+      {
+        responder: {
+          method: "get",
+          path: "/auth/trusted-computers",
+          status: 200,
+          body: [
+            { id: "00000000-0000-0000-0000-0000000000c1", device: "Chrome em Windows", createdAt: "2026-10-28T12:00:00Z", expiresAt: "2026-11-04T12:00:00Z", lastUsedAt: "2026-10-29T12:00:00Z", current: true },
+            { id: "00000000-0000-0000-0000-0000000000c2", device: "Safari em iOS", createdAt: "2026-10-25T12:00:00Z", expiresAt: "2026-11-01T12:00:00Z", lastUsedAt: null, current: false },
+          ],
+        },
+      },
+      // larga: a aba; abaixo de 768 px: a linha "Sessões" da lista de atalhos, que abre a mesma aba
+      { clicar: "Segurança", papel: "tab", seExistir: true },
+      { clicar: "Sessões", papel: "link", seExistir: true },
+    ],
+    aguardar: "text=Este Computador",
+  },
   { nome: "conta-aluno-perfil", rota: "/conta?aba=perfil", perfil: aluno },
   { nome: "conta-aluno-notificacoes", rota: "/conta?aba=notificacoes", perfil: aluno, aguardar: '[role="switch"]' },
   { nome: "conta-aluno-privacidade", rota: "/conta?aba=privacidade", perfil: aluno },

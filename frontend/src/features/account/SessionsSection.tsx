@@ -10,6 +10,7 @@ import { ErrorState, LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { useSession } from "@/features/auth/SessionProvider";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { AccountSessionItem } from "./useAccount";
@@ -49,6 +50,9 @@ export function SessionsSection({
   const narrow = useBelowSm();
   const [confirmAll, setConfirmAll] = useState(false);
   const toast = useToast();
+  const { state } = useSession();
+  // RN-ACE-31: encerrar as outras também tira os computadores confiáveis, o que só interessa a quem pode ter algum.
+  const trusts = state.status === "ready" && state.session.twoFactor.enabled && !state.session.platform;
   const others = items.filter((s) => !s.current);
 
   async function end(id: string) {
@@ -164,7 +168,7 @@ export function SessionsSection({
         open={confirmAll}
         onOpenChange={setConfirmAll}
         title={t("account.sessions.endAllTitle")}
-        summary={t("account.sessions.endAllSummary")}
+        summary={t(trusts ? "account.sessions.endAllSummaryTrusted" : "account.sessions.endAllSummary")}
         confirmLabel={t("account.sessions.endAllYes")}
         onConfirm={endAll}
       />
