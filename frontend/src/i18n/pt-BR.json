@@ -8129,6 +8129,7 @@
       "benefit_updated": "Benefício Alterado",
       "charge_canceled": "Cobrança Cancelada",
       "charge_created": "Cobrança Criada",
+      "charge_dates_skipped": "Vencimentos Pulados",
       "charge_generation_adjusted": "Cobrança Ajustada na Geração",
       "charge_generation_run": "Cobranças Geradas",
       "charge_reminder_sent": "Lembrete de Cobrança Enviado",
