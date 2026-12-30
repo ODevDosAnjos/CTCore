@@ -79,16 +79,16 @@ class NoClassDayWriteIT extends NoClassDayBase {
     void academyUnitOnly() throws Exception {
         var s = setup();
         var t = s.t();
-        var u2 = secondUnit(t);
         var other = tenant();
-        UUID c2 = klass(u2, "Turma Z", s.judo(), s.teacher(), "ACTIVE");
+        UUID beto = teacher(other, "Beto", null);
+        UUID c2 = klass(other, "Turma Z", modality(other, "Judô"), beto, "ACTIVE");
         UUID l1 = future(t, s.a(), s.teacher(), 4);
-        UUID l2 = future(u2, c2, s.teacher(), 4);
+        UUID l2 = future(other, c2, beto, 4);
         var coord = who(t, Role.COORDINATOR);
         String d = TODAY.plusDays(4).toString();
 
         Map<String, Object> b = body(d, d, "Recesso");
-        b.put("unitIds", java.util.List.of(other.unitId().toString(), u2.unitId().toString()));
+        b.put("unitIds", java.util.List.of(other.unitId().toString()));
         var created = body(post(b, coord), 201);
         assertThat(created).hasSize(1);
         assertThat(created.get(0).get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
@@ -108,9 +108,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
     void classes() throws Exception {
         var s = setup();
         var t = s.t();
-        var u2 = secondUnit(t);
         var other = tenant();
-        UUID foreign = klass(u2, "Turma Z", s.judo(), s.teacher(), "ACTIVE");
         UUID off = klass(t, "Turma Off", s.judo(), s.teacher(), "INACTIVE");
         UUID otherClass = klass(other, "Turma O", modality(other, "Judô"), teacher(other, "Beto", null), "ACTIVE");
         UUID la = future(t, s.a(), s.teacher(), 6);
@@ -118,13 +116,11 @@ class NoClassDayWriteIT extends NoClassDayBase {
         var coord = who(t, Role.COORDINATOR);
         String d = TODAY.plusDays(6).toString();
 
-        for (UUID bad : new UUID[] {foreign, off}) {
-            Map<String, Object> b = body(d, d, "VACATION");
-            b.put("classIds", java.util.List.of(bad.toString()));
-            var r = post(b, coord);
-            assertThat(r.getStatus()).isEqualTo(422);
-            assertThat(field(r)).isEqualTo("classIds");
-        }
+        Map<String, Object> inactive = body(d, d, "VACATION");
+        inactive.put("classIds", java.util.List.of(off.toString()));
+        var refused = post(inactive, coord);
+        assertThat(refused.getStatus()).isEqualTo(422);
+        assertThat(field(refused)).isEqualTo("classIds");
         Map<String, Object> o = body(d, d, "VACATION");
         o.put("classIds", java.util.List.of(otherClass.toString()));
         assertThat(post(o, coord).getStatus()).isEqualTo(404);
@@ -178,7 +174,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
     void access() throws Exception {
         var s = setup();
         var t = s.t();
-        var u2 = secondUnit(t);
+        var other = tenant();
         String d = TODAY.plusDays(3).toString();
         for (Role r : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(post(body(d, d, "VACATION"), who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
@@ -187,10 +183,11 @@ class NoClassDayWriteIT extends NoClassDayBase {
         assertThat(post(body(d, d, "VACATION"), admin(t)).getStatus()).isEqualTo(403); // sem unidade no vínculo nunca vale "todas"
         assertThat(days(t)).isZero();
         Map<String, Object> elsewhere = body(d, d, "VACATION");
-        elsewhere.put("unitIds", java.util.List.of(u2.unitId().toString()));
+        elsewhere.put("unitIds", java.util.List.of(other.unitId().toString()));
         var mine = body(post(elsewhere, admin(t, t.unitId())), 201);
         assertThat(mine.get(0).get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(days(t)).isEqualTo(1);
+        assertThat(days(other)).isZero();
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             app.setAutoCommit(false);

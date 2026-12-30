@@ -59,7 +59,7 @@ Migração nova: `V160` (V157 e V158 já usadas; V159 é da #1315, que entra ant
 - [x] Etapa 7: área Academia, redirecionamentos, nome único e modalidades.
 - [x] Etapa 8: saem filtros, colunas e consolidado; permissões; relatórios, Início e painel. **Não compilado, lint e tipos pendentes.**
 - [x] Etapa 9: troca de nomes. **Não compilado, lint e tipos pendentes.**
-- [ ] Etapa 10: testes com segunda unidade convertidos, seed, `referencia.sql` e a trava no banco.
+- [x] Etapa 10: testes com segunda unidade convertidos, seed, `referencia.sql` e a trava no banco. **Não compilado, lint e tipos pendentes.**
 - [ ] Etapa 11: imagens, e2e, fumaça e fechamento do histórico.
 
 ## 6. Decisões
@@ -167,6 +167,15 @@ Na etapa 9:
 - D9: o cabeçalho do termo passa a "Academia: …"; termos já aceitos guardam o texto da época. O endereço público gerado de um nome sem letras passa a `academia`.
 - A especificação continua dizendo Coordenador, Administrador, organização e unidade nas regras (glossário de `00`); mudam só a tabela de permissões e o guia de textos.
 
+Na etapa 10 (**não compilado, lint e tipos pendentes**):
+
+- V160: índice único `unit_one_per_organization`; `unit.name` passa a ser o nome da organização (`short_name`, o endereço público, não muda); com mais de uma unidade numa organização a migração para, informa só a quantidade e não muda nada.
+- A V160 publica versões novas dos Termos e do acordo de dados (só os nomes), sem pedir novo aceite (D9). O cadastro usa sempre a versão em vigor, que passa a ser a 3 nos dois: os testes que enviavam a 2 foram ajustados.
+- Seed com uma unidade por organização e uma conta de recebimento; algumas combinações de plano mudaram para não repetir. A homologação é recriada porque o seed mudou.
+- Teste que usava segunda unidade para provar isolamento passa a usar outra academia ou vínculo sem unidade. Vínculo sem unidade continua sem alcançar nada.
+- `PortalPayments`: saiu a recusa de "cobranças de academias diferentes", que não tem mais como acontecer (e quebraria a cobertura de 100% de pagamentos); o 409 saiu do contrato.
+- Ficou código que não é mais alcançável (turma de outra unidade em turmas e recesso, `OUT_OF_REACH` na desativação de professor, restrição de identidade por `Teachers.inReach`, retirada parcial em `TeacherAccess`) e o MSW ainda tem dados de várias unidades (`src/mocks/cenarios`, "Unidade Norte"): conferir na etapa 11.
+
 ## 7. Telas que este item pode mudar
 
 A issue muda a moldura (topo do menu lateral e do celular), então a lista é ampla:
@@ -184,4 +193,6 @@ Casos visuais que saem: `configuracoes-unidades`, `configuracoes-unidade-nova`, 
 
 Os testes ficam para o CI do PR. Local: `lint`, `typecheck` e `test-compile` até a etapa 7.
 
-Da etapa 8 em diante (etapa 9 também) a máquina ficou só para trabalho leve: **não compilado, lint e tipos pendentes** até ser liberado. Só leitura, busca e `numeracao.sh`.
+Da etapa 8 em diante (etapas 9 e 10 também) a máquina ficou só para trabalho leve: **não compilado, lint e tipos pendentes** até ser liberado. Só leitura, busca e `numeracao.sh`.
+
+Na etapa 10, antes dessa restrição, o seed, a V160 (sucesso e falha) e o `referencia.sql` (duas vezes) rodaram num banco descartável. Depois mudaram duas frases do seed (`37` e `38`) e os testes, sem nova execução.

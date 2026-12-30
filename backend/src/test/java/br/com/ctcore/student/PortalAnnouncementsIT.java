@@ -87,7 +87,7 @@ class PortalAnnouncementsIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("CA1: só os enviados que alcançam o aluno (organização, unidade, modalidade, turma, turmas), com destino, autor e data; agendado, turma alheia e outra unidade ficam de fora")
+    @DisplayName("CA1: só os enviados que alcançam o aluno (organização, unidade, modalidade, turma, turmas), com destino, autor e data; agendado, turma alheia e outra academia ficam de fora")
     void reach() throws Exception {
         Tenant t = tenant();
         UUID acc = account("aluno@portal.example");
@@ -95,8 +95,6 @@ class PortalAnnouncementsIT extends PortalTermBase {
         var e = enroll(t, s, "ACTIVE", 0);
         UUID modality = modalityOf(e.row());
         UUID foreign = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), modality, e.teacher());
-        UUID otherUnit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", otherUnit, t.orgId(), "o" + otherUnit.toString().substring(0, 12));
 
         UUID org = notice(t, "ORGANIZATION", null, null, null, "2026-01-05T12:00:00Z");
         UUID unit = notice(t, "UNIT", t.unitId(), null, null, "2026-01-04T12:00:00Z");
@@ -106,7 +104,9 @@ class PortalAnnouncementsIT extends PortalTermBase {
         adminJdbc().update("insert into announcement_class (organization_id, announcement_id, class_id) values (?, ?, ?), (?, ?, ?)", t.orgId(), many, e.klass(), t.orgId(), many, foreign);
         notice(t, "ORGANIZATION", null, null, null, null);
         notice(t, "CLASS", t.unitId(), foreign, null, "2026-01-06T12:00:00Z");
-        notice(t, "UNIT", otherUnit, null, null, "2026-01-06T12:00:00Z");
+        Tenant other = tenant();
+        notice(other, "UNIT", other.unitId(), null, null, "2026-01-06T12:00:00Z");
+        notice(other, "ORGANIZATION", null, null, null, "2026-01-06T12:00:00Z");
 
         JsonNode view = list(t, acc, Role.STUDENT, "");
         assertThat(ids(view)).containsExactly(org.toString(), unit.toString(), mod.toString(), klass.toString(), many.toString());

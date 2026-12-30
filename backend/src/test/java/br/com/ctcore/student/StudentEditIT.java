@@ -78,13 +78,6 @@ class StudentEditIT extends OrganizationBase {
         return p;
     }
 
-    private UUID otherUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(),
-                "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private JsonNode edit(Tenant t, String id, ObjectNode update, int status) throws Exception {
         return ok(send(HttpMethod.PUT, "/" + id, update, coordinator(t)), status);
     }
@@ -184,7 +177,7 @@ class StudentEditIT extends OrganizationBase {
             assertThat(send(HttpMethod.PUT, "/" + id, erase, who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
         assertThat(send(HttpMethod.PUT, "/" + id, erase, null).getStatus()).isEqualTo(401);
-        assertThat(send(HttpMethod.PUT, "/" + id, erase, admin(t, otherUnit(t))).getStatus()).isEqualTo(404);
+        assertThat(send(HttpMethod.PUT, "/" + id, erase, admin(t)).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.PUT, "/" + id, erase, coordinator(other)).getStatus()).isEqualTo(404);
         assertThat(address(id)).isEqualTo(saved);
         assertThat(audits(t, "student.updated")).isEmpty();
@@ -256,7 +249,6 @@ class StudentEditIT extends OrganizationBase {
     void permissionsAndIsolation() throws Exception {
         Tenant t = tenant(), other = tenant();
         String id = student(t, body("Aluno Alcance", CPF));
-        UUID elsewhere = otherUnit(t);
         for (Role role : new Role[]{Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             AccountPrincipal who = who(t, role);
             assertThat(send(HttpMethod.PUT, "/" + id, body("X Y", CPF), who).getStatus()).as(role.name()).isEqualTo(403);
@@ -264,7 +256,7 @@ class StudentEditIT extends OrganizationBase {
             assertThat(send(HttpMethod.DELETE, "/" + id + "/photo", null, who).getStatus()).as(role.name()).isEqualTo(403);
         }
         assertThat(send(HttpMethod.PUT, "/" + id, body("X Y", CPF), null).getStatus()).isEqualTo(401);
-        AccountPrincipal outsider = admin(t, elsewhere);
+        AccountPrincipal outsider = admin(t); // vínculo sem academia
         assertThat(send(HttpMethod.PUT, "/" + id, body("X Y", CPF), outsider).getStatus()).isEqualTo(404);
         assertThat(call(photo(id, image("png", 512, 512)), outsider).getResponse().getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.DELETE, "/" + id + "/photo", null, outsider).getStatus()).isEqualTo(404);

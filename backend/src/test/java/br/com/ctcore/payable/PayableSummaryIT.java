@@ -169,20 +169,21 @@ class PayableSummaryIT extends PayableBase {
     }
 
     @Test
-    @DisplayName("CA4: soma as unidades do alcance; a unidade de fora não entra, mesmo na URL")
+    @DisplayName("CA4: soma o que está no alcance; o que é de fora não entra, mesmo na URL; sem a academia no vínculo, 403")
     void units() throws Exception {
         var a = tenantSince2026();
-        var b = secondUnit(a);
-        adminJdbc().update("update unit set created_at = timestamptz '2026-01-01 12:00:00+00' where id = ?", b.unitId());
+        var b = tenantSince2026();
         paidOn(a, 1000, "2026-12-05", "2026-12-04", "RENT");
         paidOn(b, 2000, "2026-12-05", "2026-12-04", "RENT");
         received(a, 300, "2026-12-03T15:00:00Z");
         received(b, 400, "2026-12-03T15:00:00Z");
         var coordinator = staff(a, Role.COORDINATOR);
         var all = get(coordinator, "").get("current");
-        assertThat(all.get("paidCents").asLong()).isEqualTo(3000);
-        assertThat(all.get("receivedCents").asLong()).isEqualTo(700);
-        // CA3: o Administrador da A soma só a A.
+        assertThat(all.get("paidCents").asLong()).isEqualTo(1000);
+        assertThat(all.get("receivedCents").asLong()).isEqualTo(300);
+        // CA3: o Administrador da A soma só a A; sem a unidade dela (ou só com a de outra academia) não soma nada.
+        assertThat(send(HttpMethod.GET, "/summary", null, withoutUnit(a)).getStatus()).isEqualTo(403);
+        assertThat(send(HttpMethod.GET, "/summary", null, staff(a, Role.ADMINISTRATOR, b.unitId())).getStatus()).isEqualTo(403);
         var admin = staff(a, Role.ADMINISTRATOR);
         assertThat(get(admin, "").get("current").get("paidCents").asLong()).isEqualTo(1000);
         var crafted = get(admin, "?unitId=" + b.unitId()).get("current");

@@ -36,12 +36,6 @@ class GraduationListIT extends OrganizationBase {
         return id;
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private UUID modality(int kind) {
         return adminJdbc().queryForList("select id from modality order by name", UUID.class).get(kind);
     }
@@ -96,11 +90,10 @@ class GraduationListIT extends OrganizationBase {
     @DisplayName("CA1, CA5, CA8: origem não é linha; anterior pela data num histórico só; unidade e turma da matrícula atual; só os campos da linha")
     void rows() throws Exception {
         var t = tenant();
-        UUID other = unit(t, "Zona Sul");
         UUID white = level(t, 0, 0, "Branca"), blue = level(t, 0, 1, "Azul");
         UUID ana = student(t, "Ana");
         enroll(t, ana, t.unitId(), "ENDED", 0);
-        var current = enroll(t, ana, other, "ACTIVE", 0);
+        var current = enroll(t, ana, t.unitId(), "ACTIVE", 0);
         graduation(t, ana, 0, white, 1, "2024-01-10", true);
         graduation(t, ana, 0, blue, 0, "2025-06-01", false);
         graduation(t, ana, 0, white, 3, "2024-09-01", false); // lançada depois, data anterior
@@ -114,7 +107,7 @@ class GraduationListIT extends OrganizationBase {
         assertThat(newer.get("previous").get("degree").asInt()).isEqualTo(3);
         assertThat(newer.get("current").get("name").asText()).isEqualTo("Azul");
         assertThat(newer.get("achievedOn").asText()).isEqualTo("2025-06-01");
-        assertThat(newer.get("unit").get("name").asText()).isEqualTo("Zona Sul");
+        assertThat(newer.get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(newer.get("trainingClass").get("id").asText()).isEqualTo(current.klass().toString());
         assertThat(newer.get("registeredBy").asText()).isEqualTo("Mestre Sintético");
         List<String> fields = new ArrayList<>();
@@ -180,27 +173,27 @@ class GraduationListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA6, CA7: Administrador só a unidade dele, também nas opções; Professor, Aluno e Responsável 403; anônimo 401; outra organização nada")
+    @DisplayName("CA6, CA7: Administrador só a academia dele, também nas opções; sem academia no vínculo, nada; Professor, Aluno e Responsável 403; anônimo 401; outra organização nada")
     void reachAndProfiles() throws Exception {
         var t = tenant();
         var stranger = tenant();
-        UUID second = unit(t, "Zona Sul");
-        UUID white = level(t, 0, 0, "Branca");
-        UUID mine = student(t, "Minha"), theirs = student(t, "Alheia");
+        var neighbor = tenant();
+        UUID white = level(t, 0, 0, "Branca"), theirWhite = level(neighbor, 0, 0, "Branca");
+        UUID mine = student(t, "Minha"), theirs = student(neighbor, "Alheia");
         var mineClass = enroll(t, mine, t.unitId(), "ACTIVE", 0).klass();
-        var otherClass = enroll(t, theirs, second, "ACTIVE", 0).klass();
+        var otherClass = enroll(neighbor, theirs, neighbor.unitId(), "ACTIVE", 0).klass();
         graduation(t, mine, 0, white, 1, "2025-01-10", false);
-        graduation(t, theirs, 0, white, 1, "2025-01-10", false);
+        graduation(neighbor, theirs, 0, theirWhite, 1, "2025-01-10", false);
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(names(get("", admin))).containsExactly("Minha");
         assertThat(summary(get("", admin))).containsExactly(1, 0, 0);
-        assertThat(names(get("?unitId=" + second, admin))).containsExactly("Minha"); // a outra unidade na URL não entra
+        assertThat(names(get("?unitId=" + neighbor.unitId(), admin))).containsExactly("Minha"); // a unidade de outra academia na URL não entra
         assertThat(get("?classId=" + otherClass, admin).get("items")).isEmpty();
         assertThat(get("/options", admin).get("classes").findValuesAsText("id")).containsExactly(mineClass.toString());
-        assertThat(get("/options?unitId=" + second, admin).get("classes").findValuesAsText("id")).containsExactly(mineClass.toString());
+        assertThat(get("/options?unitId=" + neighbor.unitId(), admin).get("classes").findValuesAsText("id")).containsExactly(mineClass.toString());
         var coord = who(t, Role.COORDINATOR);
-        assertThat(names(get("", coord))).containsExactly("Alheia", "Minha");
-        assertThat(get("/options", coord).get("classes")).hasSize(2);
+        assertThat(names(get("", coord))).containsExactly("Minha");
+        assertThat(get("/options", coord).get("classes").findValuesAsText("id")).containsExactly(mineClass.toString());
         var nobody = new br.com.ctcore.identity.AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, Set.of()).withKeys(admin.keys());
         assertThat(get("", nobody).get("items")).isEmpty();
         assertThat(get("/options", nobody).get("classes")).isEmpty();

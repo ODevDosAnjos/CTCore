@@ -162,38 +162,28 @@ class GenerationPreviewIT extends OrganizationBase {
         assertThat(preview.skipped()).noneMatch(s -> s.studentId().equals(student(ended)));
     }
 
-    private UUID secondUnit(Tenant t, int dueDay) {
-        UUID unit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zona Norte', 'Norte')", unit, t.orgId());
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), unit);
-        row(new Tenant(t.orgId(), unit), dueDay, 5000);
-        return unit;
-    }
-
     @Test
-    @DisplayName("#915 CA4: o Coordenador soma as unidades, dias em ordem; dias iguais viram um; o Administrador só as dele")
-    void allUnits() throws Exception {
+    @DisplayName("#915 CA4: as mensalidades da academia viram um dia só, somadas; o Administrador sem a academia no vínculo não vê nada")
+    void reach() {
         var t = tenant();
         row(t, 10, 20000);
-        UUID north = secondUnit(t, 5);
+        row(t, 10, 5000);
         var coordinator = account(t, Role.COORDINATOR);
         var admin = account(t, Role.ADMINISTRATOR);
 
         var all = preview(coordinator);
-        assertThat(all.days()).extracting(MonthlyGeneration.Day::dueOn).containsExactly(LocalDate.parse("2027-04-05"), LocalDate.parse("2027-04-10"));
+        assertThat(all.days()).extracting(MonthlyGeneration.Day::dueOn).containsExactly(LocalDate.parse("2027-04-10"));
+        assertThat(all.days().get(0).count()).isEqualTo(2);
         assertThat(all.count()).isEqualTo(2);
         assertThat(all.totalCents()).isEqualTo(25000);
-        assertThat(all.days().get(0).lines()).extracting(MonthlyGeneration.Line::unit).containsExactly("Zona Norte");
-        var mine = preview(admin);
-        assertThat(mine.totalCents()).isEqualTo(20000);
-        assertThat(mine.days().stream().flatMap(d -> d.lines().stream()).map(MonthlyGeneration.Line::unit)).doesNotContain("Zona Norte");
-        assertThat(call(MockMvcRequestBuilders.get("/api/v1/billing/generation-preview"), coordinator).getResponse().getStatus()).isEqualTo(200);
-        assertThat(call(MockMvcRequestBuilders.get("/api/v1/billing/generation-preview"), null).getResponse().getStatus()).isEqualTo(401);
+        assertThat(preview(admin).totalCents()).isEqualTo(25000);
 
-        adminJdbc().update("update unit_settings set due_day = 10 where unit_id = ?", north);
-        var same = preview(coordinator);
-        assertThat(same.days()).hasSize(1);
-        assertThat(same.days().get(0).count()).isEqualTo(2);
+        var nobody = preview(new AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of()));
+        assertThat(nobody.days()).isEmpty();
+        assertThat(nobody.count()).isZero();
+        assertThat(nobody.totalCents()).isZero();
+        assertThat(nobody.previousMonthTotalCents()).isZero();
+        assertThat(nobody.skipped()).isEmpty();
     }
 
     @Test

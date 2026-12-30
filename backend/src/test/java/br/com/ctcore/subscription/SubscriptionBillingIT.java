@@ -172,7 +172,7 @@ class SubscriptionBillingIT extends SubscriptionBase {
         assertThat(count("select count(*) from invoice_attempt where invoice_id = ?", made.id())).isEqualTo(1);
     }
 
-    /** O banco como os fluxos o deixam (convite aceito, unidade a mais, professor com gestão, desativação e transferência): a assinatura não lê nenhum deles. */
+    /** O banco como os fluxos o deixam (convite aceito, professor com gestão, desativação e transferência): a assinatura não lê nenhum deles. */
     @Test
     @DisplayName("Issue 1266 (RN-ASS-20, RN-ACE-27, RN-ORG-06): convidar, desativar, ligar a gestão a um professor e transferir a coordenação não mudam a previsão nem a fatura seguinte")
     void administratorsDoNotChangeTheInvoice() {
@@ -182,22 +182,17 @@ class SubscriptionBillingIT extends SubscriptionBase {
         assertThat(subs.view(who).nextInvoice().totalCents()).isEqualTo(15000L);
 
         var invited = member(t, br.com.ctcore.identity.Role.ADMINISTRATOR);
-        UUID unit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zona Sul', ?)", unit, t.orgId(), "z" + unit.toString().substring(0, 12));
-        adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", invited.activeLinkId(), t.orgId(), unit);
         var teacher = member(t, br.com.ctcore.identity.Role.TEACHER);
         UUID managing = UUID.randomUUID();
         adminJdbc().update("insert into account_link (id, account_id, organization_id, role, status) values (?, ?, ?, 'ADMINISTRATOR', 'ACTIVE')", managing, teacher.accountId(), t.orgId());
-        adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", managing, t.orgId(), unit);
+        adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", managing, t.orgId(), t.unitId());
         assertThat(subs.view(who).nextInvoice().totalCents()).isEqualTo(15000L);
         adminJdbc().update("update account_link set status = 'ENDED' where id = ?", invited.activeLinkId());
         assertThat(subs.view(who).nextInvoice().totalCents()).isEqualTo(15000L);
 
-        // transferência mantendo o antigo Coordenador como Administrador em duas unidades
+        // transferência mantendo o antigo Coordenador como Administrador na unidade da academia
         adminJdbc().update("update account_link set role = 'ADMINISTRATOR' where id = ?", who.activeLinkId());
-        for (UUID kept : new UUID[] {t.unitId(), unit}) {
-            adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", who.activeLinkId(), t.orgId(), kept);
-        }
+        adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", who.activeLinkId(), t.orgId(), t.unitId());
         adminJdbc().update("update account_link set role = 'COORDINATOR' where id = ?", managing);
 
         clock.day("2026-07-15");

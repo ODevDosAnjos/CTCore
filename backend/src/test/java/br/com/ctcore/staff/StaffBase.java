@@ -51,13 +51,6 @@ abstract class StaffBase extends PostgresIT {
         return new Tenant(input.id(), input.unitId());
     }
 
-    protected UUID addUnit(Tenant t, String name, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, ?)", id, t.orgId(), name, "u-" + id, active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     protected Member member(Tenant t, Role role, String name, String status, UUID... units) {
         UUID account = UUID.randomUUID();
         UUID link = UUID.randomUUID();

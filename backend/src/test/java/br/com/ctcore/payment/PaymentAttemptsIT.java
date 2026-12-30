@@ -163,18 +163,14 @@ class PaymentAttemptsIT extends PaymentOnlineBase {
     }
 
     @Test
-    @DisplayName("CA4: inexistente, de outra organização, de outra unidade, valor zero, sem conta conectada ou conexão desligada")
+    @DisplayName("CA4: inexistente, de outra organização, sozinha ou misturada com uma própria, valor zero, sem conta conectada ou conexão desligada")
     void otherRefusals() {
         var t = connected();
         UUID open = charge(t, "Maria Souza", 10000, "OPEN");
         refused(t, ErrorCode.NOT_FOUND, UUID.randomUUID());
         refused(t, ErrorCode.NOT_FOUND, charge(connected(), "Outra Org", 10000, "OPEN"));
         refused(t, ErrorCode.UNPROCESSABLE, charge(t, "Gratuito", 0, "OPEN"));
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Unidade B', ?)", second, t.orgId(), "b-" + second);
-        UUID elsewhere = br.com.ctcore.billing.BillingFixtures.oneOff(adminJdbc(), t.orgId(), second,
-                br.com.ctcore.billing.BillingFixtures.student(adminJdbc(), t.orgId(), second, "Outra Unidade"), 10000, "OPEN");
-        refused(t, ErrorCode.CONFLICT, open, elsewhere);
+        refused(t, ErrorCode.NOT_FOUND, open, charge(connected(), "Outra Org Misturada", 10000, "OPEN"));
         refused(t, ErrorCode.NOT_FOUND, open, UUID.randomUUID());
         assertThatThrownBy(() -> attempts.start(t.orgId(), UUID.randomUUID(), List.of(open), UUID.randomUUID(), SYSTEM, null))
                 .isInstanceOfSatisfying(ApiStatusException.class, e -> assertThat(e.code).isEqualTo(ErrorCode.NOT_FOUND));

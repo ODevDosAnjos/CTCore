@@ -82,18 +82,19 @@ class CurrentUnitRouteIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("Unidade desativada nunca é devolvida: passa para a ativa do vínculo, e só com a desativada é 404")
+    @DisplayName("Unidade desativada nunca é devolvida: com a unidade da academia desativada, a equipe recebe 404")
     void inactiveUnit() throws Exception {
         var a = tenant();
-        UUID off = addUnit(a, "Inativa", "inativa-" + a.orgId(), null);
-        adminJdbc().update("update unit set active = false where id = ?", off);
-
-        for (AccountPrincipal who : new AccountPrincipal[] {as(a, Role.COORDINATOR), as(a, Role.TEACHER, off, a.unitId())}) {
+        AccountPrincipal[] staff = {as(a, Role.COORDINATOR), as(a, Role.TEACHER, a.unitId()), as(a, Role.ADMINISTRATOR, a.unitId())};
+        for (AccountPrincipal who : staff) {
             assertThat(read(who).path("id").asText()).isEqualTo(a.unitId().toString());
         }
-        var response = call(current(), as(a, Role.ADMINISTRATOR, off)).getResponse();
-        assertThat(response.getStatus()).isEqualTo(404);
-        assertThat(response.getContentAsString()).doesNotContain(off.toString());
+        adminJdbc().update("update unit set active = false where id = ?", a.unitId());
+        for (AccountPrincipal who : staff) {
+            var response = call(current(), who).getResponse();
+            assertThat(response.getStatus()).as(String.valueOf(who.role())).isEqualTo(404);
+            assertThat(response.getContentAsString()).doesNotContain(a.unitId().toString());
+        }
     }
 
     @Test

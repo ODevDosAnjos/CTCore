@@ -66,20 +66,18 @@ class NoClassDayUndoIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA12: desfazer apaga o dia, devolve só as aulas dele e guarda notify; outras unidades intactas; dia iniciado 409")
+    @DisplayName("CA12: desfazer apaga o dia, devolve só as aulas dele e guarda notify; outros dias intactos; dia iniciado 409")
     void undo() throws Exception {
         var s = setup();
         var t = s.t();
-        var u2 = secondUnit(t);
-        UUID c2 = klass(u2, "Turma Z", modality(u2, "Muay Thai"), s.teacher(), "ACTIVE");
         var coord = who(t, Role.COORDINATOR);
         UUID mine = future(t, s.a(), s.teacher(), 6);
         UUID manual = lesson(t, s.a(), s.teacher(), TODAY.plusDays(6), "21:00", "22:00", true, false);
-        UUID theirs = future(u2, c2, s.teacher(), 6);
+        UUID theirs = future(t, s.b(), s.teacher(), 7);
         String d = TODAY.plusDays(6).toString();
-        UUID id2 = UUID.randomUUID(); // dia da outra unidade, gravado direto (dado de antes da issue 1268)
+        UUID id2 = UUID.randomUUID(); // outro dia sem aula, gravado direto
         adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (?, ?, ?, ?, ?, 'Outra')", id2, t.orgId(),
-                u2.unitId(), TODAY.plusDays(6), TODAY.plusDays(6));
+                t.unitId(), TODAY.plusDays(7), TODAY.plusDays(7));
         adminJdbc().update("update lesson set cancelled = true, cancel_reason_code = 'OTHER', cancel_reason = 'Outra', no_class_day_id = ? where id = ?", id2, theirs);
         JsonNode created = body(post(body(d, d, "Recesso"), coord), 201);
         UUID id1 = UUID.fromString(created.get(0).get("id").asText());
@@ -99,7 +97,7 @@ class NoClassDayUndoIT extends NoClassDayBase {
         adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (?, ?, ?, ?, ?, 'Hoje')", started, t.orgId(),
                 t.unitId(), TODAY, TODAY);
         assertThat(delete(started, "", coord).getStatus()).isEqualTo(409);
-        assertThat(delete(id2, "", admin(t, t.unitId())).getStatus()).isEqualTo(404); // unidade fora do alcance
+        assertThat(delete(id2, "", admin(t)).getStatus()).isEqualTo(404); // sem unidade no vínculo, fora do alcance
         assertThat(delete(id2, "", who(t, Role.COORDINATOR)).getStatus()).isEqualTo(204);
         assertThat(status(theirs)).isEqualTo("SCHEDULED");
     }

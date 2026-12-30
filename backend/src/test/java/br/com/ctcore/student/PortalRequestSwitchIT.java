@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RN-MAT-16a: chaves dos pedidos pelo portal por unidade; o encerramento não tem chave e os pedidos já abertos seguem o caminho normal. */
+/** RN-MAT-16a: chaves dos pedidos pelo portal da academia; o encerramento não tem chave e os pedidos já abertos seguem o caminho normal. */
 class PortalRequestSwitchIT extends PortalRequestBase {
     private static final String[] COLUMNS = {"portal_class_change_enabled", "portal_new_modality_enabled", "portal_plan_change_enabled"};
 
@@ -43,17 +43,15 @@ class PortalRequestSwitchIT extends PortalRequestBase {
     }
 
     @Test
-    @DisplayName("CA2 / CA3 / CA6: chave desligada recusa o tipo (409, nada gravado nem auditado) só naquela unidade; options traz contato e chaves; encerramento passa")
+    @DisplayName("CA2 / CA3 / CA6: chave desligada recusa o tipo (409, nada gravado nem auditado) e religada aceita; options traz contato e chaves; encerramento passa")
     void switchesPerUnit() throws Exception {
         Tenant t = tenant();
-        UUID unitB = secondUnit(t);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), unitB);
         adminJdbc().update("update unit set phone = '2133334444', email = 'contato@unidade.example' where id = ?", t.unitId());
         UUID acc = account("aluno@portal.example");
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         Setup here = setup(t, s, 0);
-        Setup there = setup(t, s, unitB, 1);
-        UUID modality = offered(t, 2, t.unitId(), unitB);
+        Setup there = setup(t, s, 1);
+        UUID modality = offered(t, 2, t.unitId());
         accepted(t, s, acc);
         var who = portal(t, acc, Role.STUDENT);
         off(t, t.unitId(), COLUMNS);
@@ -70,17 +68,19 @@ class PortalRequestSwitchIT extends PortalRequestBase {
         assertThat(a.get("email").asText()).isEqualTo("contato@unidade.example");
         assertThat(a.get("unit").asText()).isNotBlank();
         assertThat(a.get("classChange").asBoolean() || a.get("newModality").asBoolean() || a.get("planChange").asBoolean()).isFalse();
-        JsonNode b = unit(options, unitB);
-        assertThat(b.get("classChange").asBoolean() && b.get("newModality").asBoolean() && b.get("planChange").asBoolean()).isTrue();
-        assertThat(options.get("units")).hasSize(2);
+        assertThat(options.get("units")).hasSize(1);
         assertThat(options.get("modalities")).hasSize(2);
 
-        assertThat(request(who, s, classChange(there)).getStatus()).isEqualTo(201);
-        assertThat(request(who, s, planChange(there)).getStatus()).isEqualTo(201);
-        assertThat(request(who, s, newModality(unitB, modality)).getStatus()).isEqualTo(201);
         assertThat(request(who, s, closure(here, "FINANCIAL")).getStatus()).isEqualTo(201);
         assertThat(requests("unit_id = ?", t.unitId())).isEqualTo(1);
         assertThat(requests("kind = 'CLOSURE' and unit_id = ?", t.unitId())).isEqualTo(1);
+
+        for (String column : COLUMNS) adminJdbc().update("update unit_settings set " + column + " = true where unit_id = ?", t.unitId());
+        JsonNode on = unit(body(get(who, "/students/" + s + "/request-options")), t.unitId());
+        assertThat(on.get("classChange").asBoolean() && on.get("newModality").asBoolean() && on.get("planChange").asBoolean()).isTrue();
+        assertThat(request(who, s, classChange(there)).getStatus()).isEqualTo(201);
+        assertThat(request(who, s, planChange(there)).getStatus()).isEqualTo(201);
+        assertThat(request(who, s, newModality(t.unitId(), modality)).getStatus()).isEqualTo(201);
     }
 
     @Test

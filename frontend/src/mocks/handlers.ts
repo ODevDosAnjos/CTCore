@@ -618,13 +618,6 @@ const initialUnits = () => [
   { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte", city: null as string | null, active: false },
 ];
 let units = initialUnits();
-/** Só para teste: uma segunda unidade, que a tela não cria mais (issue 1268), para provar o alcance. */
-export const addMockUnit = (name: string): string => {
-  const unit = { id: crypto.randomUUID(), name, city: null as string | null, active: true };
-  units = [...units, unit];
-  unitDetails[unit.id] = makeUnitDetail(unit);
-  return unit.id;
-};
 // Data de criação da unidade no fuso dela (RF-COB-08, issue 652).
 const UNIT_CREATED_ON = "2025-01-01";
 const unitsAccess = () => {

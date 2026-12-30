@@ -66,12 +66,6 @@ class TrainingClassWriteIT extends OrganizationBase {
         return id;
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private UUID teacher(Tenant t, String name, UUID unit, String status) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key, status) values (?, ?, ?, ?, ?)", id, t.orgId(), name, Modalities.normalize(name), status);
@@ -434,7 +428,7 @@ class TrainingClassWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-TUR-01, #656 CA5: nome gerado único na unidade entre ativas (409 sem campo); variação, outra unidade, desativada e editar a si mesma passam")
+    @DisplayName("RN-TUR-01, #656 CA5: nome gerado único na unidade entre ativas (409 sem campo); variação, outra academia, desativada e editar a si mesma passam")
     void uniqueName() throws Exception {
         var t = tenant();
         var who = who(t, Role.COORDINATOR);
@@ -447,12 +441,8 @@ class TrainingClassWriteIT extends OrganizationBase {
         assertThat(classCount(t)).isEqualTo(1);
         same.put("variation", "GI");
         assertThat(post(same, who).getStatus()).as("com variação").isEqualTo(201);
-        UUID other = unit(t, "Zona Sul");
-        var b = valid(t, "Outro");
-        modality(t, other, "Judô", true, true);
-        b.put("unitId", other);
-        b.put("headTeacherId", teacherOf(t, "Outro", other));
-        assertThat(post(b, who).getStatus()).as("outra unidade").isEqualTo(201);
+        var o = tenant();
+        assertThat(post(valid(o, "Outro"), who(o, Role.COORDINATOR)).getStatus()).as("outra academia").isEqualTo(201);
         assertThat(put(first, valid(t, "Ela mesma"), who).getStatus()).isEqualTo(200);
         var third = valid(t, "Terceira");
         third.put("schedule", List.of(slot(4, "19:00", "20:00")));
@@ -469,8 +459,7 @@ class TrainingClassWriteIT extends OrganizationBase {
         var t = tenant();
         var o = tenant();
         var who = who(t, Role.COORDINATOR);
-        UUID elsewhere = unit(t, "Zona Sul");
-        for (UUID bad : new UUID[] {teacher(t, "Inativo", t.unitId(), "INACTIVE"), teacher(t, "Outra unidade", elsewhere, "ACTIVE"),
+        for (UUID bad : new UUID[] {teacher(t, "Inativo", t.unitId(), "INACTIVE"),
                 teacher(t, "Sem unidade", null, "ACTIVE"), teacher(o, "Alheio", o.unitId(), "ACTIVE"), UUID.randomUUID()}) {
             var b = valid(t, "T1");
             b.put("headTeacherId", bad);
@@ -574,10 +563,10 @@ class TrainingClassWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA8: Professor, Aluno e Responsável 403; anônimo 401; Administrador só na unidade dele")
+    @DisplayName("CA8: Professor, Aluno e Responsável 403; anônimo 401; Administrador só na unidade dele, e nada sem unidade no vínculo")
     void permissions() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
+        var o = tenant();
         UUID id = created(t, "Existente");
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             var w = who(t, role);
@@ -589,18 +578,21 @@ class TrainingClassWriteIT extends OrganizationBase {
         assertThat(put(id, valid(t, "Existente"), null).getStatus()).isEqualTo(401);
         assertThat(options(null).getStatus()).isEqualTo(401);
         var admin = who(t, Role.ADMINISTRATOR);
-        modality(t, second, "Judô", true, true);
+        var nowhere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         var far = valid(t, "Fora");
-        far.put("unitId", second);
-        far.put("headTeacherId", teacherOf(t, "Longe", second));
-        assertThat(post(far, admin).getStatus()).isEqualTo(403);
+        far.put("schedule", List.of(slot(5, "19:00", "20:00")));
+        assertThat(post(far, nowhere).getStatus()).isEqualTo(403);
+        var foreignUnit = valid(t, "Alheia");
+        foreignUnit.put("unitId", o.unitId());
+        assertThat(post(foreignUnit, admin).getStatus()).isEqualTo(403);
         var inside = valid(t, "Dentro");
         inside.put("schedule", List.of(slot(2, "19:00", "20:00")));
         assertThat(post(inside, admin).getStatus()).isEqualTo(201);
-        assertThat(post(far, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(201);
-        UUID inSecond = adminJdbc().queryForObject("select id from training_class where unit_id = ?", UUID.class, second);
-        assertThat(put(inSecond, far, admin).getStatus()).isEqualTo(404);
-        assertThat(put(inSecond, far, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
+        var farCreated = post(far, who(t, Role.COORDINATOR));
+        assertThat(farCreated.getStatus()).isEqualTo(201);
+        UUID farId = UUID.fromString(body(farCreated).get("id").asText());
+        assertThat(put(farId, far, nowhere).getStatus()).isEqualTo(404);
+        assertThat(put(farId, far, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
         assertThat(put(id, valid(t, "Existente"), admin).getStatus()).isEqualTo(200);
     }
 
@@ -633,27 +625,30 @@ class TrainingClassWriteIT extends OrganizationBase {
     @DisplayName("CA12: opções só das unidades do alcance, com modalidades oferecidas e professores ativos")
     void optionsScope() throws Exception {
         var t = tenant();
-        UUID u2 = unit(t, "Zona Sul");
-        UUID u3 = unit(t, "Zona Norte");
-        UUID off = unit(t, "Desativada");
-        adminJdbc().update("update unit set active = false where id = ?", off);
+        var o = tenant();
         modality(t, t.unitId(), "Judô", true, true);
         modality(t, t.unitId(), "Boxe", true, false);
         modality(t, t.unitId(), "Karatê", false, true);
-        modality(t, u2, "Judô", true, true);
+        modality(o, o.unitId(), "Judô", true, true);
         teacherOf(t, "Ativo", t.unitId());
         teacher(t, "Inativo", t.unitId(), "INACTIVE");
-        teacher(t, "Da outra", u3, "ACTIVE");
-        var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of(t.unitId(), u2));
+        teacher(t, "Sem unidade", null, "ACTIVE");
+        teacher(o, "Da outra", o.unitId(), "ACTIVE");
+        var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of(t.unitId()));
         var d = body(options(admin));
-        assertThat(d.get("units")).hasSize(2);
-        var mine = d.get("units").get(0).get("id").asText().equals(t.unitId().toString()) ? d.get("units").get(0) : d.get("units").get(1);
+        assertThat(d.get("units")).hasSize(1);
+        var mine = d.get("units").get(0);
+        assertThat(mine.get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(mine.get("modalities").findValuesAsText("name")).containsExactly("Judô");
         assertThat(mine.get("teachers").findValuesAsText("name")).containsExactly("Ativo");
         assertThat(d.get("ageRanges")).isNotEmpty();
         var all = body(options(who(t, Role.COORDINATOR)));
         List<String> ids = new ArrayList<>();
         all.get("units").forEach(u -> ids.add(u.get("id").asText()));
-        assertThat(ids).containsExactlyInAnyOrder(t.unitId().toString(), u2.toString(), u3.toString());
+        assertThat(ids).containsExactly(t.unitId().toString());
+        var nowhere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
+        assertThat(body(options(nowhere)).get("units")).isEmpty();
+        adminJdbc().update("update unit set active = false where id = ?", t.unitId()); // unidade desativada não entra nas opções
+        assertThat(body(options(who(t, Role.COORDINATOR))).get("units")).isEmpty();
     }
 }

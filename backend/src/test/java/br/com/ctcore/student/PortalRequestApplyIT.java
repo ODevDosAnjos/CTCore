@@ -128,20 +128,19 @@ class PortalRequestApplyIT extends PortalRequestBase {
     }
 
     @Test
-    @DisplayName("CA14: outra organização (404), Administrador de outra unidade (403 ou 404) e Professor (403) não aprovam o pedido por nenhum caminho; nada é gravado")
+    @DisplayName("CA14: outra organização (404), Administrador sem academia no vínculo (403 ou 404) e Professor (403) não aprovam o pedido por nenhum caminho; nada é gravado")
     void isolation() throws Exception {
         World w = world();
-        UUID unitB = secondUnit(w.t());
-        var otherUnit = manager(w.t(), Role.ADMINISTRATOR, unitB);
+        var noUnit = manager(w.t(), Role.ADMINISTRATOR);
         var outsider = manager(tenant(), Role.COORDINATOR);
         var teacher = who(w.t(), Role.TEACHER);
-        for (AccountPrincipal who : new AccountPrincipal[] {otherUnit, outsider}) {
+        for (AccountPrincipal who : new AccountPrincipal[] {noUnit, outsider}) {
             assertThat(put(who, w.student(), w.m().row(), "class", classBody(w.m(), w.classId())).getStatus()).isIn(403, 404);
             assertThat(put(who, w.student(), w.m().row(), "plan", planBody(w.m(), w.planId())).getStatus()).isIn(403, 404);
         }
         assertThat(put(teacher, w.student(), w.m().row(), "class", classBody(w.m(), w.classId())).getStatus()).isEqualTo(403);
         assertThat(put(teacher, w.student(), w.m().row(), "plan", planBody(w.m(), w.planId())).getStatus()).isEqualTo(403);
-        assertThat(conclude(otherUnit, w.student(), "{\"modalities\":[],\"units\":[],\"portalRequestId\":\"" + w.classId() + "\"}").getStatus()).isGreaterThanOrEqualTo(400);
+        assertThat(conclude(noUnit, w.student(), "{\"modalities\":[],\"units\":[],\"portalRequestId\":\"" + w.classId() + "\"}").getStatus()).isGreaterThanOrEqualTo(400);
         assertThat(conclude(teacher, w.student(), "{\"modalities\":[],\"units\":[],\"portalRequestId\":\"" + w.classId() + "\"}").getStatus()).isEqualTo(403);
         assertThat(requests("status = 'OPEN'")).isEqualTo(2);
         assertThat(adminJdbc().queryForObject("select primary_class_id from enrollment_modality where id = ?", UUID.class, w.m().row())).isEqualTo(w.m().klass());
@@ -153,10 +152,7 @@ class PortalRequestApplyIT extends PortalRequestBase {
 
     /** Modalidade `kind` oferecida na unidade, com turma e plano ativos; unidade com vencimento no dia 5. */
     private UUID[] offer(Tenant t, int kind) {
-        return offer(t, t.unitId(), kind);
-    }
-
-    private UUID[] offer(Tenant t, UUID unit, int kind) {
+        UUID unit = t.unitId();
         var db = adminJdbc();
         UUID modality = EnrollmentFixtures.modality(db, t.orgId(), kind);
         UUID klass = EnrollmentFixtures.klass(db, t.orgId(), unit, modality, EnrollmentFixtures.teacher(db, t.orgId(), null));
@@ -169,10 +165,7 @@ class PortalRequestApplyIT extends PortalRequestBase {
     }
 
     private String enrollment(Tenant t, UUID[] o, String requestId) {
-        return enrollment(t.unitId(), o, requestId);
-    }
-
-    private String enrollment(UUID unit, UUID[] o, String requestId) {
+        UUID unit = t.unitId();
         return "{\"modalities\":[{\"unitId\":\"" + unit + "\",\"modalityId\":\"" + o[0] + "\",\"primaryClassId\":\"" + o[1] + "\",\"otherClassIds\":[],\"planId\":\"" + o[2] + "\"}],"
                 + "\"units\":[{\"unitId\":\"" + unit + "\",\"feeExempt\":false}]" + (requestId == null ? "" : ",\"portalRequestId\":\"" + requestId + "\"") + "}";
     }
@@ -208,24 +201,23 @@ class PortalRequestApplyIT extends PortalRequestBase {
     }
 
     @Test
-    @DisplayName("#1179 CA3: o Administrador da unidade de destino aprova o pedido de aluno que treina só em outra unidade; o da unidade de origem, não")
-    void targetUnitApproves() throws Exception {
+    @DisplayName("#1179 CA3: o Administrador da academia aprova o pedido de nova modalidade; o sem academia no vínculo, não")
+    void academyAdministratorApproves() throws Exception {
         Tenant t = tenant();
         UUID acc = account("aluno-" + UUID.randomUUID() + "@portal.example");
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         setup(t, s, 0);
         accepted(t, s, acc);
-        UUID unitB = secondUnit(t);
-        UUID[] wanted = offer(t, unitB, 1);
-        String id = body(request(portal(t, acc, Role.STUDENT), s, "{\"kind\":\"NEW_MODALITY\",\"targetUnitId\":\"" + unitB + "\",\"targetModalityId\":\"" + wanted[0] + "\"}")).get("id").asText();
-        String conclusion = enrollment(unitB, wanted, id);
+        UUID[] wanted = offer(t, 1);
+        String id = body(request(portal(t, acc, Role.STUDENT), s, "{\"kind\":\"NEW_MODALITY\",\"targetUnitId\":\"" + t.unitId() + "\",\"targetModalityId\":\"" + wanted[0] + "\"}")).get("id").asText();
+        String conclusion = enrollment(t, wanted, id);
 
-        assertThat(conclude(manager(t, Role.ADMINISTRATOR, t.unitId()), s, conclusion).getStatus()).isEqualTo(403);
+        assertThat(conclude(manager(t, Role.ADMINISTRATOR), s, conclusion).getStatus()).isEqualTo(403);
         assertThat(status(id)).isEqualTo("OPEN");
 
-        var ok = conclude(manager(t, Role.ADMINISTRATOR, unitB), s, conclusion);
+        var ok = conclude(manager(t, Role.ADMINISTRATOR, t.unitId()), s, conclusion);
         assertThat(ok.getStatus()).as(ok.getContentAsString()).isEqualTo(201);
         assertThat(status(id)).isEqualTo("APPROVED");
-        assertThat(adminJdbc().queryForObject("select count(*) from enrollment_modality where student_id = ? and unit_id = ?", Integer.class, s, unitB)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select count(*) from enrollment_modality where student_id = ? and modality_id = ?", Integer.class, s, wanted[0])).isEqualTo(1);
     }
 }

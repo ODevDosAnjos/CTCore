@@ -39,12 +39,6 @@ abstract class PortalRequestBase extends PortalTermBase {
         return new Setup(student, e.row(), modality, klass, e.plan(), otherClass, otherPlan);
     }
 
-    UUID secondUnit(Tenant t) {
-        UUID unit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Unidade B', ?)", unit, t.orgId(), "b-" + unit);
-        return unit;
-    }
-
     /** Pessoa da gestão com conta e vínculo reais (destinatária de notificação). */
     AccountPrincipal manager(Tenant t, Role role, UUID... units) {
         UUID account = UUID.randomUUID(), link = UUID.randomUUID();

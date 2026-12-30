@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { addMockUnit } from "./handlers";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -400,7 +399,7 @@ describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
 
   it("issue 1268: o PUT não muda as unidades do professor, mande o que mandar; para o Administrador ele segue à vista", async () => {
     await login("ana@exemplo.com");
-    const unit = { id: addMockUnit("Unidade Fictícia") };
+    const unit = { id: "99999999-0000-0000-0000-000000000021" }; // unidade de outra academia
     const units = async () => (await (await call("GET", `/teachers/${JOAO}`)).json()).units.map((u: { id: string }) => u.id).sort();
     for (const unitIds of [[unit.id], []]) expect((await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds })).status).toBe(200);
     expect(await units()).toEqual([CENTRO, NORTE]);

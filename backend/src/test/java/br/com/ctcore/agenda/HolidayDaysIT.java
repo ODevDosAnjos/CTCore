@@ -237,8 +237,7 @@ class HolidayDaysIT extends NoClassDayBase {
         }
         assertThat(teachAnyway(holidayLesson, null).getStatus()).isEqualTo(401);
         assertThat(teachAnyway(holidayLesson, who(tenant(), Role.COORDINATOR)).getStatus()).isEqualTo(404);
-        Tenant second = secondUnit(s.t());
-        assertThat(teachAnyway(holidayLesson, admin(s.t(), second.unitId())).getStatus()).isEqualTo(404);
+        assertThat(teachAnyway(holidayLesson, admin(s.t())).getStatus()).isEqualTo(404); // sem unidade no vínculo, fora do alcance
         at(12, 25, 21); // a aula de 19h às 20h já terminou
         assertThat(teachAnyway(holidayLesson, coord).getStatus()).isEqualTo(409);
         assertThat(status(holidayLesson)).isEqualTo("CANCELLED");

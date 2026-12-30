@@ -50,10 +50,9 @@ class BenefitListIT extends OrganizationBase {
         return id;
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
+    /** Administrador sem a academia no vínculo: não alcança nada. */
+    private AccountPrincipal withoutUnit(Tenant t) {
+        return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
     }
 
     /** Aluno matriculado numa modalidade (índice na ordem do nome) com plano de {@code planCents}; devolve a linha da modalidade da matrícula. */
@@ -143,11 +142,10 @@ class BenefitListIT extends OrganizationBase {
     @DisplayName("CA2: filtros type, modalityId, q (sem acento), combinados; valores inválidos dão 400")
     void filters() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
         UUID jiu = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(0);
         benefit(t, enrolled(t, t.unitId(), "João", 0, 10000), "PERCENT", 10);
         benefit(t, enrolled(t, t.unitId(), "Maria", 1, 10000), "AMOUNT", 1000);
-        benefit(t, enrolled(t, second, "Pedro", 0, 10000), "AMOUNT", 2000);
+        benefit(t, enrolled(t, t.unitId(), "Pedro", 0, 10000), "AMOUNT", 2000);
         var coord = who(t, Role.COORDINATOR);
         assertThat(names(list("?type=AMOUNT", coord))).containsExactly("Pedro", "Maria");
         assertThat(names(list("?modalityId=" + jiu, coord))).containsExactly("Pedro", "João");
@@ -168,12 +166,11 @@ class BenefitListIT extends OrganizationBase {
     @DisplayName("RNF-51: filtro múltiplo por modalidade, período pelo início, ordem pela criação e fora do alcance")
     void multiFilters() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
         UUID jiu = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(0);
         UUID other = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(1);
         benefit(t, enrolled(t, t.unitId(), "João", 0, 10000), "PERCENT", 10);
         benefit(t, enrolled(t, t.unitId(), "Maria", 1, 10000), "AMOUNT", 1000);
-        benefit(t, enrolled(t, second, "Pedro", 0, 10000), "AMOUNT", 2000);
+        benefit(t, enrolled(t, t.unitId(), "Pedro", 0, 10000), "AMOUNT", 2000);
         var coord = who(t, Role.COORDINATOR);
         // D3: sem ordem, o último concedido vem primeiro
         assertThat(names(list("", coord))).containsExactly("Pedro", "Maria", "João");
@@ -185,27 +182,29 @@ class BenefitListIT extends OrganizationBase {
         for (String bad : new String[] {"?from=2026-10-10&to=2026-10-01", "?from=2025-01-01&to=2026-12-31", "?from=x"}) assertThat(status(bad, coord)).as(bad).isEqualTo(400);
         String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
         assertThat(status("?modalityId=" + many, coord)).isEqualTo(400);
-        var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(names(list("", admin))).containsExactly("Maria", "João");
+        assertThat(names(list("", who(t, Role.ADMINISTRATOR)))).containsExactly("Pedro", "Maria", "João");
+        assertThat(list("", withoutUnit(t)).get("items")).isEmpty();
         assertThat(list("", who(tenant(), Role.COORDINATOR)).get("items")).isEmpty();
     }
 
     @Test
-    @DisplayName("CA7: Administrador só vê a unidade dele, mesmo com outra na URL; Professor, Aluno e Responsável 403; anônimo 401")
+    @DisplayName("CA7: Administrador só vê o que está no alcance, mesmo com outra unidade na URL; Professor, Aluno e Responsável 403; anônimo 401")
     void permissions() throws Exception {
         var t = tenant();
-        UUID other = unit(t, "Zona Sul");
+        var other = tenant();
         benefit(t, enrolled(t, t.unitId(), "Minha", 0, 10000), "PERCENT", 10);
-        benefit(t, enrolled(t, other, "Alheia", 0, 10000), "PERCENT", 10);
+        benefit(other, enrolled(other, other.unitId(), "Alheia", 0, 10000), "PERCENT", 10);
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(names(list("", admin))).containsExactly("Minha");
-        assertThat(names(list("?unitId=" + other, admin))).containsExactly("Minha");
-        assertThat(names(list("", who(t, Role.COORDINATOR)))).containsExactly("Alheia", "Minha");
+        assertThat(names(list("?unitId=" + other.unitId(), admin))).containsExactly("Minha");
+        assertThat(names(list("", who(t, Role.COORDINATOR)))).containsExactly("Minha");
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(status("", who(t, role))).as(role.name()).isEqualTo(403);
         }
         assertThat(status("", null)).isEqualTo(401);
-        assertThat(list("", new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of())).get("items")).isEmpty();
+        assertThat(list("", withoutUnit(t)).get("items")).isEmpty();
+        // Vínculo que só lista a unidade de outra academia: o filtro do código tira tudo.
+        assertThat(list("", new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(other.unitId()))).get("items")).isEmpty();
     }
 
     @Test
@@ -238,12 +237,11 @@ class BenefitListIT extends OrganizationBase {
     void closedCountsAndPlanFields() throws Exception {
         var t = tenant();
         var other = tenant();
-        UUID second = unit(t, "Zona Sul");
         benefit(t, enrolled(t, t.unitId(), "Ana", 0, 10000), "PERCENT", 60);
         benefit(t, enrolled(t, t.unitId(), "Bia", 0, 10000), "PERCENT", 10);
         benefit(t, enrolled(t, t.unitId(), "Cao", 0, 10000), "PERCENT", 10, TODAY + " - 1", "ACTIVE");
         benefit(t, enrolled(t, t.unitId(), "Dan", 0, 10000), "PERCENT", 10, null, "ENDED");
-        benefit(t, enrolled(t, second, "Eva", 0, 10000), "AMOUNT", 3000);
+        benefit(t, enrolled(t, t.unitId(), "Eva", 0, 10000), "AMOUNT", 3000);
         benefit(other, enrolled(other, other.unitId(), "Alheio", 0, 10000), "PERCENT", 10, null, "ENDED");
         var coord = who(t, Role.COORDINATOR);
         assertThat(names(list("?status=CLOSED", coord))).containsExactly("Dan", "Cao");
@@ -253,7 +251,9 @@ class BenefitListIT extends OrganizationBase {
         var searched = list("?q=ana", coord).get("counts");
         assertThat(List.of(searched.get("active").asInt(), searched.get("closed").asInt())).containsExactly(1, 0);
         var admin = list("", who(t, Role.ADMINISTRATOR)).get("counts");
-        assertThat(admin.get("active").asInt() + admin.get("closed").asInt()).isEqualTo(4);
+        assertThat(admin.get("active").asInt() + admin.get("closed").asInt()).isEqualTo(5);
+        var none = list("", withoutUnit(t)).get("counts");
+        assertThat(none.get("active").asInt() + none.get("closed").asInt()).isZero();
         var row = list("", coord).get("items").get(0);
         assertThat(row.get("planValueCents").asLong()).isEqualTo(10000);
         assertThat(row.get("nextChargeMonth").asText()).matches("\\d{4}-\\d{2}");
@@ -265,17 +265,17 @@ class BenefitListIT extends OrganizationBase {
     void byStudent() throws Exception {
         var t = tenant();
         var other = tenant();
-        UUID second = unit(t, "Zona Sul");
         UUID ana = benefit(t, enrolled(t, t.unitId(), "Ana", 0, 10000), "PERCENT", 10);
         benefit(t, enrolled(t, t.unitId(), "Bia", 0, 10000), "PERCENT", 10);
-        UUID eva = benefit(t, enrolled(t, second, "Eva", 0, 10000), "AMOUNT", 3000);
+        UUID eva = benefit(t, enrolled(t, t.unitId(), "Eva", 0, 10000), "AMOUNT", 3000);
         UUID foreign = benefit(other, enrolled(other, other.unitId(), "Alheio", 0, 10000), "PERCENT", 10);
         var coord = who(t, Role.COORDINATOR);
         assertThat(names(list("?studentId=" + studentOf(ana) + "&status=ACTIVE", coord))).containsExactly("Ana");
         assertThat(list("?studentId=" + studentOf(ana), coord).get("counts").get("active").asInt()).isEqualTo(1);
         assertThat(list("?studentId=" + studentOf(foreign), coord).get("items")).isEmpty();
         var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(list("?studentId=" + studentOf(eva), admin).get("items")).isEmpty();
+        assertThat(list("?studentId=" + studentOf(foreign), admin).get("items")).isEmpty();
+        assertThat(list("?studentId=" + studentOf(eva), withoutUnit(t)).get("items")).isEmpty();
         assertThat(names(list("?studentId=" + studentOf(ana), admin))).containsExactly("Ana");
         assertThat(status("?studentId=" + studentOf(ana), who(t, Role.TEACHER))).isEqualTo(403);
         assertThat(status("?studentId=x", coord)).isEqualTo(400);

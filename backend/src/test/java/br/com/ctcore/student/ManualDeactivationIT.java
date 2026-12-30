@@ -77,7 +77,7 @@ class ManualDeactivationIT extends BlockBase {
         assertThat(inactivate(coordinator, s, body(REASON, row, blocked))).isEqualTo(409);
         assertThat(inactivate(coordinator, s, body(REASON, UUID.randomUUID()))).isEqualTo(404);
         assertThat(inactivate(who(t, Role.TEACHER), s, body(REASON, row))).isEqualTo(403);
-        assertThat(inactivate(manager(t, Role.ADMINISTRATOR, secondUnit(t)), s, body(REASON, row))).isEqualTo(404);
+        assertThat(inactivate(manager(t, Role.ADMINISTRATOR), s, body(REASON, row))).isEqualTo(404);
         assertThat(inactivate(coordinator(other), s, body(REASON, row))).isEqualTo(404);
 
         assertThat(situation(row)).isEqualTo("ACTIVE");
@@ -86,12 +86,11 @@ class ManualDeactivationIT extends BlockBase {
     }
 
     @Test
-    @DisplayName("CA7: o lote bloqueia os que têm ativa, conta o sem mudança e respeita as unidades; fora do alcance recusa tudo")
+    @DisplayName("CA7: o lote bloqueia os que têm ativa e conta o sem mudança; vínculo sem academia e aluno de outra organização recusam tudo")
     void batchAllOrNothing() throws Exception {
         Tenant t = connected(), other = connected();
-        UUID unitB = secondUnit(t);
         UUID a = adult(t, "a@aluno.example"), b = adult(t, "b@aluno.example"), none = adult(t, "c@aluno.example");
-        UUID rowA = setup(t, a, 0).row(), elsewhere = setup(t, a, unitB, 1).row(), rowB = setup(t, b, 0).row(), rowNone = setup(t, none, 0).row();
+        UUID rowA = setup(t, a, 0).row(), rowB = setup(t, b, 0).row(), rowNone = setup(t, none, 0).row();
         status(rowNone, "BLOCKED_OVERDUE");
         UUID foreign = adult(other, "d@aluno.example");
         setup(other, foreign, 0);
@@ -101,6 +100,7 @@ class ManualDeactivationIT extends BlockBase {
         assertThat(batch(admin, a, a)).isEqualTo(400);
         assertThat(batch(admin)).isEqualTo(400);
         assertThat(batch(who(t, Role.TEACHER), a)).isEqualTo(403);
+        assertThat(batch(manager(t, Role.ADMINISTRATOR), a, b)).isEqualTo(404);
         assertThat(batch(coordinator(other), a)).isEqualTo(404);
         assertThat(situation(rowA)).isEqualTo("ACTIVE");
         assertThat(situation(rowB)).isEqualTo("ACTIVE");
@@ -121,7 +121,6 @@ class ManualDeactivationIT extends BlockBase {
         assertThat(body(response).get("unchanged").asInt()).isEqualTo(1);
         assertThat(situation(rowA)).isEqualTo("BLOCKED_MANAGEMENT");
         assertThat(situation(rowB)).isEqualTo("BLOCKED_MANAGEMENT");
-        assertThat(situation(elsewhere)).isEqualTo("ACTIVE");
         assertThat(situation(rowNone)).isEqualTo("BLOCKED_OVERDUE");
         assertThat(mails("MODALITY_BLOCKED", "a@aluno.example")).isEqualTo(1);
     }

@@ -205,8 +205,9 @@ class UnitSettingsIT extends UnitBase {
     @DisplayName("RN-MAT-16a CA1 / CA7: unidade nova nasce com os três pedidos ligados; desligar a nova modalidade relê e audita só essa chave")
     void portalRequestSwitches() throws Exception {
         var a = tenant();
-        UUID other = addUnit(a, "Unidade Nova", "nova", "Rio");
-        assertThat(get(a, other, coordinator(a)).path("settings").path("portalRequests"))
+        var b = tenant(); // a outra academia, com a unidade recém-criada
+        UUID other = b.unitId();
+        assertThat(get(b, other, coordinator(b)).path("settings").path("portalRequests"))
                 .isEqualTo(json.readTree("{\"classChange\":true,\"newModality\":true,\"planChange\":true}"));
         assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o e-mail muda
         int audits = audit(a, "unit.update").size();
@@ -361,12 +362,13 @@ class UnitSettingsIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("RN-AEX-02 / RF-ORG-08: o limite é de cada unidade, sobe a versão, audita antes e depois e atualiza a última alteração; unidade nova nasce com 2")
+    @DisplayName("RN-AEX-02 / RF-ORG-08: o limite é de cada academia, sobe a versão, audita antes e depois e atualiza a última alteração; unidade nova nasce com 2")
     void trialLimitPerUnit() throws Exception {
         var a = tenant();
-        UUID second = addUnit(a, "Segunda", "segunda-" + a.orgId(), null);
+        var b = tenant();
+        UUID second = b.unitId();
         assertThat(get(a, a.unitId(), coordinator(a)).path("settings").path("trialLimit").asInt()).isEqualTo(2);
-        assertThat(get(a, second, coordinator(a)).path("settings").path("trialLimit").asInt()).isEqualTo(2);
+        assertThat(get(b, second, coordinator(b)).path("settings").path("trialLimit").asInt()).isEqualTo(2);
         assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o e-mail muda
         int version = get(a, a.unitId(), coordinator(a)).path("version").asInt();
         var response = call(put(a.unitId(), limited(3)), coordinator(a)).getResponse();
@@ -376,7 +378,7 @@ class UnitSettingsIT extends UnitBase {
         assertThat(changed.path("version").asInt()).isEqualTo(version + 1);
         assertThat(changed.path("lastChange").isNull()).isFalse();
         assertThat(get(a, a.unitId(), coordinator(a))).isEqualTo(changed);
-        assertThat(get(a, second, coordinator(a)).path("settings").path("trialLimit").asInt()).isEqualTo(2);
+        assertThat(get(b, second, coordinator(b)).path("settings").path("trialLimit").asInt()).isEqualTo(2);
         var row = audit(a, "unit.update").stream().filter(r -> r.get("a").toString().contains("trialLimit")).findFirst().orElseThrow();
         assertThat(row.get("entity_id").toString()).isEqualTo(a.unitId().toString());
         assertThat(row.get("b")).hasToString("{\"trialLimit\": 2}");
@@ -417,7 +419,7 @@ class UnitSettingsIT extends UnitBase {
                 admin.update("insert into trial_backfill.unit_settings (organization_id, unit_id) values (?, ?)", id, unit);
             }
         }
-        migrateTrialSchema("latest");
+        migrateTrialSchema("58"); // a versão sob teste: a V160 (uma unidade por academia) recusaria as duas unidades
         assertThat(admin.queryForList("select trial_limit from trial_backfill.unit_settings order by 1 desc", Integer.class)).containsExactly(3, 3, 1);
         assertThat(admin.queryForObject("select count(*) from information_schema.columns where table_schema = 'trial_backfill' "
                 + "and table_name = 'organization_settings' and column_name = 'trial_limit'", Integer.class)).isZero();

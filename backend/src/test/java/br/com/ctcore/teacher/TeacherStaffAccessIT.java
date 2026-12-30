@@ -21,10 +21,9 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
     @DisplayName("CA1: Professor e Administrador acabam juntos; a sessão aberta como Administrador não alcança mais nada")
     void endsManagementToo() throws Exception {
         var t = tenant();
-        UUID b = unit(t, "Zona Sul");
-        administrator(t, t.unitId(), b);
-        var ana = person(t, "Ana", t.unitId(), b);
-        UUID teaching = link(t, ana.account(), Role.TEACHER, "ACTIVE", t.unitId(), b), managing = link(t, ana.account(), Role.ADMINISTRATOR, "ACTIVE", t.unitId(), b);
+        administrator(t, t.unitId());
+        var ana = person(t, "Ana", t.unitId());
+        UUID teaching = link(t, ana.account(), Role.TEACHER, "ACTIVE", t.unitId()), managing = link(t, ana.account(), Role.ADMINISTRATOR, "ACTIVE", t.unitId());
         String session = session(ana.account(), managing);
         assertThat(as(session, "/students").getStatus()).isEqualTo(200);
         var c = coordinator(t);
@@ -40,7 +39,7 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
         assertThat(as(session, "/students").getStatus()).isEqualTo(401);
         assertThat(as(session, "/charges").getStatus()).isEqualTo(401);
         String log = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'teacher.deactivated'", String.class, t.orgId());
-        assertThat(log).contains("managementEnded", b.toString()).doesNotContain(ana.email());
+        assertThat(log).contains("managementEnded", t.unitId().toString()).doesNotContain(ana.email());
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'link.ended'", Integer.class, t.orgId())).isEqualTo(2);
     }
 
@@ -166,13 +165,12 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
     void permissionsAndIsolation() throws Exception {
         var t = tenant();
         var other = tenant();
-        UUID b = unit(t, "Zona Sul");
         var ana = person(t, "Ana", t.unitId());
         UUID managing = link(t, ana.account(), Role.ADMINISTRATOR, "ACTIVE", t.unitId());
         String session = session(ana.account(), managing);
         record Case(br.com.ctcore.identity.AccountPrincipal who, int status) {}
         for (Case k : List.of(new Case(null, 401), new Case(who(t, Role.TEACHER), 403), new Case(who(t, Role.STUDENT), 403), new Case(who(t, Role.GUARDIAN), 403),
-                new Case(administrator(t, b), 404), new Case(coordinator(other), 404), new Case(administrator(other, other.unitId()), 404))) {
+                new Case(administrator(t), 404), new Case(coordinator(other), 404), new Case(administrator(other, other.unitId()), 404))) {
             assertThat(send(HttpMethod.GET, "/teachers/" + ana.teacher() + "/deactivation", null, k.who()).getStatus()).isEqualTo(k.status());
             assertThat(deactivate(ana.teacher(), k.who()).getStatus()).isEqualTo(k.status());
         }

@@ -44,12 +44,6 @@ class StudentListIT extends OrganizationBase {
         return LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private UUID student(Tenant t, UUID unit, String name, LocalDate birth) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, cpf, email, phone, postal_code, street, number, "
@@ -132,10 +126,9 @@ class StudentListIT extends OrganizationBase {
     void filters() throws Exception {
         Tenant t = tenant();
         var c = who(t, Role.COORDINATOR);
-        UUID other = unit(t, "Zona Sul");
         student(t, t.unitId(), "João Silva", today().minusYears(30));
-        student(t, other, "Joana Souza", today().minusYears(10));
-        student(t, other, "Pedro 100%", today().minusYears(15));
+        student(t, t.unitId(), "Joana Souza", today().minusYears(10));
+        student(t, t.unitId(), "Pedro 100%", today().minusYears(15));
         student(t, t.unitId(), "Maria", today().minusYears(10));
 
         assertThat(names(body(get("?q=joao", c)))).containsExactly("João Silva");
@@ -156,10 +149,9 @@ class StudentListIT extends OrganizationBase {
     void multiFilters() throws Exception {
         Tenant t = tenant();
         var c = who(t, Role.COORDINATOR);
-        UUID other = unit(t, "Zona Sul");
         student(t, t.unitId(), "João Silva", today().minusYears(30));
-        student(t, other, "Joana Souza", today().minusYears(10));
-        student(t, other, "Pedro", today().minusYears(15));
+        student(t, t.unitId(), "Joana Souza", today().minusYears(10));
+        student(t, t.unitId(), "Pedro", today().minusYears(15));
         String both = range(t, "Infantil") + "," + range(t, "Adulto");
         assertThat(names(body(get("?ageRangeId=" + both, c)))).containsExactly("Joana Souza", "João Silva");
         // D3: sem ordem, o último cadastrado vem primeiro
@@ -193,20 +185,19 @@ class StudentListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-ALU-07: CA4, CA5: Administrador só vê as unidades dele, mesmo com outra na URL; sem unidade vazio; demais perfis 403; anônimo 401")
+    @DisplayName("RN-ALU-07: CA4, CA5: Administrador só vê a academia dele, mesmo com a unidade de outra na URL; sem academia no vínculo, vazio; demais perfis 403; anônimo 401")
     void permissions() throws Exception {
-        Tenant t = tenant();
-        UUID second = unit(t, "Zona Sul");
+        Tenant t = tenant(), other = tenant();
         student(t, t.unitId(), "Minha", today().minusYears(20));
-        student(t, second, "Alheia", today().minusYears(20));
+        student(other, other.unitId(), "Alheia", today().minusYears(20));
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(names(body(get("", admin)))).containsExactly("Minha");
-        assertThat(names(body(get("?unitId=" + second, admin)))).containsExactly("Minha");
+        assertThat(names(body(get("?unitId=" + other.unitId(), admin)))).containsExactly("Minha");
         assertThat(body(get("", admin)).get("total").asLong()).isEqualTo(1);
         var noUnit = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
         assertThat(names(body(get("", noUnit)))).isEmpty();
         var coordinator = who(t, Role.COORDINATOR);
-        assertThat(names(body(get("", coordinator)))).containsExactly("Alheia", "Minha");
+        assertThat(names(body(get("", coordinator)))).containsExactly("Minha");
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get("", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
@@ -262,10 +253,9 @@ class StudentListIT extends OrganizationBase {
     @DisplayName("#1180 CA7 (RN-ALU-07): CPF, e-mail e telefone não acham aluno fora do alcance nem de outra organização; demais perfis 403")
     void searchByContactKeepsReach() throws Exception {
         Tenant t = tenant(), other = tenant();
-        UUID second = unit(t, "Zona Sul");
-        contact(t, second, "Alheia", "52998224725", "alheia@exemplo.test", "21987654321");
+        contact(t, t.unitId(), "Alheia", "52998224725", "alheia@exemplo.test", "21987654321");
         contact(other, other.unitId(), "De Fora", "11144477735", "fora@exemplo.test", "11912340000");
-        var admin = who(t, Role.ADMINISTRATOR);
+        var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of()); // sem academia no vínculo
         String unknown = search("39053344705", admin).getContentAsString();
         for (String q : new String[] {"52998224725", "alheia@exemplo.test", "21987654321", "alheia"}) {
             assertThat(search(q, admin).getContentAsString()).as(q).isEqualTo(unknown);
@@ -274,6 +264,7 @@ class StudentListIT extends OrganizationBase {
         }
         for (String q : new String[] {"11144477735", "fora@exemplo.test", "11912340000"}) {
             assertThat(body(search(q, who(t, Role.COORDINATOR))).get("total").asLong()).as(q).isZero();
+            assertThat(body(search(q, who(t, Role.ADMINISTRATOR))).get("total").asLong()).as(q).isZero();
         }
         assertThat(body(search("39053344705", admin)).get("total").asLong()).isZero();
     }

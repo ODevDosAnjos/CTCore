@@ -27,13 +27,6 @@ class PermissionsIT extends PostgresIT {
         return new Org(id, input.unitId());
     }
 
-    UUID extraUnit(Org o) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'U', ?)", id, o.id(), "u-" + id);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", o.id(), id);
-        return id;
-    }
-
     static AccountPrincipal who(Org o, Role role, UUID... units) {
         return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), o.id(), role, Set.of(units));
     }
@@ -43,27 +36,27 @@ class PermissionsIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("CA2 / RN-ACE-05: Administrador só pode nas unidades do vínculo, mesmo na mesma organização")
+    @DisplayName("CA2 / RN-ACE-05: Administrador só pode na unidade do vínculo; sem unidade, nada, mesmo na mesma organização")
     void administratorOnlyInOwnUnits() {
-        Org o = org();
-        UUID u2 = extraUnit(o), u3 = extraUnit(o);
-        var admin = who(o, Role.ADMINISTRATOR, o.unit(), u2);
+        Org o = org(), other = org();
+        var admin = who(o, Role.ADMINISTRATOR, o.unit());
+        var nowhere = who(o, Role.ADMINISTRATOR);
         assertThat(permissions.grant(admin, Permission.COLLECTIONS, o.unit())).isEqualTo(Access.FULL);
-        assertThat(permissions.grant(admin, Permission.COLLECTIONS, u3)).isEqualTo(Access.NONE);
+        assertThat(permissions.grant(admin, Permission.COLLECTIONS, other.unit())).isEqualTo(Access.NONE);
+        assertThat(permissions.grant(nowhere, Permission.COLLECTIONS, o.unit())).isEqualTo(Access.NONE);
         assertThat(permissions.grant(admin, Permission.COLLECTIONS, null)).isEqualTo(Access.NONE);
         assertThat(permissions.grant(admin, Permission.ORGANIZATION_SETTINGS, null)).isEqualTo(Access.READ);
         assertThat(permissions.grant(admin, Permission.EXPORT_FULL, o.unit())).isEqualTo(Access.NONE);
-        assertThatThrownBy(() -> permissions.require(admin, Permission.COLLECTIONS, u3)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> permissions.require(admin, Permission.COLLECTIONS, other.unit())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> permissions.require(nowhere, Permission.COLLECTIONS, o.unit())).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
-    @DisplayName("CA3 / RN-ACE-05: Coordenador pode em qualquer unidade da organização, e não em unidade de outra")
+    @DisplayName("CA3 / RN-ACE-05: Coordenador pode na unidade da organização, mesmo sem ela no vínculo, e não em unidade de outra")
     void coordinatorAnyUnitOfOwnOrganization() {
         Org a = org(), b = org();
-        UUID extra = extraUnit(a);
         var coordinator = who(a, Role.COORDINATOR);
         assertThat(permissions.grant(coordinator, Permission.COLLECTIONS, a.unit())).isEqualTo(Access.FULL);
-        assertThat(permissions.grant(coordinator, Permission.COLLECTIONS, extra)).isEqualTo(Access.FULL);
         assertThat(permissions.grant(coordinator, Permission.COLLECTIONS, null)).isEqualTo(Access.FULL);
         assertThat(permissions.grant(coordinator, Permission.COLLECTIONS, b.unit())).isEqualTo(Access.NONE);
         assertThat(permissions.grant(coordinator, Permission.EXPORT_FULL, null)).isEqualTo(Access.FULL);
@@ -91,26 +84,26 @@ class PermissionsIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("CA5: Professor com U1 ligada e U2 desligada: require na U2 dá 403, na U1 passa")
+    @DisplayName("CA5: Professor: permissão desligada na unidade dá 403, ligada passa; a ligada em outra academia não vale, e sem unidade no vínculo dá 403")
     void teacherFlagPerUnit() {
-        Org o = org();
-        UUID u2 = extraUnit(o);
-        flags(o.unit(), "{true,true,true,true,false}");
-        flags(u2, "{true,true,false,true,false}");
-        var teacher = who(o, Role.TEACHER, o.unit(), u2);
-        permissions.require(teacher, Permission.STUDENT_CONTACTS, o.unit());
-        assertThatThrownBy(() -> permissions.require(teacher, Permission.STUDENT_CONTACTS, u2)).isInstanceOf(AccessDeniedException.class);
-        permissions.require(teacher, Permission.AGENDA_EDIT, u2);
+        Org o = org(), other = org();
+        flags(o.unit(), "{true,true,false,true,false}");
+        flags(other.unit(), "{true,true,true,true,false}");
+        var teacher = who(o, Role.TEACHER, o.unit(), other.unit());
+        permissions.require(teacher, Permission.AGENDA_EDIT, o.unit());
+        assertThatThrownBy(() -> permissions.require(teacher, Permission.STUDENT_CONTACTS, o.unit())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> permissions.require(teacher, Permission.STUDENT_CONTACTS, other.unit())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> permissions.require(who(o, Role.TEACHER), Permission.AGENDA_EDIT, o.unit())).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
-    @DisplayName("CA8: efetivas do Professor: ligada em ao menos uma unidade vale; desligada em todas é NONE")
+    @DisplayName("CA8: efetivas do Professor: ligada na unidade do vínculo vale; desligada é NONE, mesmo ligada em outra academia; sem unidade, NONE")
     void effectiveTeacher() {
-        Org o = org();
-        UUID u2 = extraUnit(o);
-        flags(o.unit(), "{false,false,false,true,false}");
-        flags(u2, "{false,false,true,false,false}");
-        var eff = permissions.effective(who(o, Role.TEACHER, o.unit(), u2));
+        Org o = org(), other = org();
+        flags(o.unit(), "{false,false,true,true,false}");
+        flags(other.unit(), "{true,true,true,true,false}");
+        assertThat(permissions.effective(who(o, Role.TEACHER)).get(Permission.STUDENT_CONTACTS)).isEqualTo(Access.NONE);
+        var eff = permissions.effective(who(o, Role.TEACHER, o.unit(), other.unit()));
         assertThat(eff.get(Permission.ANNOUNCEMENTS)).isEqualTo(Access.NONE);
         assertThat(eff.get(Permission.STUDENT_CONTACTS)).isEqualTo(Access.READ);
         assertThat(eff.get(Permission.AGENDA_EDIT)).isEqualTo(Access.NONE);

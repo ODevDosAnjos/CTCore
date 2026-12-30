@@ -69,17 +69,16 @@ class RefundKeyIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("Fora do alcance continua 404: unidade fora do vínculo e outra organização, sem a chave")
+    @DisplayName("Fora do alcance continua 404: sem a academia no vínculo e outra organização, sem a chave")
     void reachComesFirst() throws Exception {
         Tenant t = tenant(), other = tenant();
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", second, t.orgId(), "o" + second.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), second);
-        UUID elsewhere = cashPaid(t, second, 1000), foreign = cashPaid(other, other.unitId(), 1000);
-        AccountPrincipal who = admin(t, AdminKeys.NONE);
-        for (UUID id : new UUID[] {elsewhere, foreign}) {
-            assertThat(send(HttpMethod.POST, "/charges/" + id + "/refund", body("TOTAL", 1000), who).getStatus()).isEqualTo(404);
+        UUID own = cashPaid(t, t.unitId(), 1000), foreign = cashPaid(other, other.unitId(), 1000);
+        AccountPrincipal outsideReach = withoutUnit(t).withKeys(AdminKeys.NONE);
+        for (UUID id : new UUID[] {own, foreign}) {
+            assertThat(send(HttpMethod.POST, "/charges/" + id + "/refund", body("TOTAL", 1000), outsideReach).getStatus()).isEqualTo(404);
             assertThat(status(id)).isEqualTo("PAID");
         }
+        assertThat(send(HttpMethod.POST, "/charges/" + foreign + "/refund", body("TOTAL", 1000), admin(t, AdminKeys.NONE)).getStatus()).isEqualTo(404);
+        assertThat(status(foreign)).isEqualTo("PAID");
     }
 }

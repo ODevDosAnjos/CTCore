@@ -15,8 +15,6 @@ class PlatformOrganizationsIT extends PlatformBase {
     @DisplayName("RF-PNL-02: CA2: a linha traz os valores da organização; desconto encerrado ou esgotado não aparece")
     void fullRow() {
         UUID o = healthy("Alfa");
-        unit(o, "Zeta", "Outra", true, "ref", null, null);
-        unit(o, "Inativa", "Antiga", false, null, null, null);
         admin.update("update organization set joined_at = '2026-03-01T12:00:00Z' where id = ?", o);
         invoice(o, "2026-12-01", 28000, "OPEN", null);
         admin.update("update subscription_invoice set cycle_start = date '2026-12-01' where organization_id = ?", o);
@@ -62,25 +60,21 @@ class PlatformOrganizationsIT extends PlatformBase {
     }
 
     @Test
-    @DisplayName("RF-PNL-02: CA4: Mercado Pago conectado, desconectado (com a perda mais antiga) e nunca conectado")
+    @DisplayName("RF-PNL-02: CA4: Mercado Pago conectado, desconectado (com a data da perda) e nunca conectado")
     void paymentAccount() {
         UUID ok = org("Conectada", "2026-01-01T12:00:00Z");
         unit(ok, "A", "X", true, "ref", null, null);
-        unit(ok, "B", "X", true, "ref", null, null);
         UUID lost = org("Perdida", "2026-01-01T12:00:00Z");
-        unit(lost, "A", "X", true, "ref", null, null);
-        unit(lost, "B", "X", true, null, "DISCONNECTED", "2026-12-12T12:00:00Z");
-        unit(lost, "C", "X", true, null, "TOKEN_EXPIRED", "2026-12-10T12:00:00Z");
+        unit(lost, "A", "X", true, null, "TOKEN_EXPIRED", "2026-12-10T12:00:00Z");
+        UUID off = org("Desligada", "2026-01-01T12:00:00Z");
+        unit(off, "A", "X", true, null, "DISCONNECTED", "2026-12-12T12:00:00Z");
         UUID never = org("Nunca", "2026-01-01T12:00:00Z");
         unit(never, "A", "X", true, null, null, null);
-        UUID mixed = org("Mista", "2026-01-01T12:00:00Z");
-        unit(mixed, "A", "X", true, "ref", null, null);
-        unit(mixed, "B", "X", true, null, null, null);
 
         assertThat(row("Conectada").paymentAccount().state()).isEqualTo("CONNECTED");
         assertThat(row("Perdida").paymentAccount()).isEqualTo(new PlatformOrganizations.PaymentAccount("DISCONNECTED", OffsetDateTime.parse("2026-12-10T12:00:00Z")));
+        assertThat(row("Desligada").paymentAccount()).isEqualTo(new PlatformOrganizations.PaymentAccount("DISCONNECTED", OffsetDateTime.parse("2026-12-12T12:00:00Z")));
         assertThat(row("Nunca").paymentAccount().state()).isEqualTo("NOT_CONNECTED");
-        assertThat(row("Mista").paymentAccount().state()).isEqualTo("NOT_CONNECTED");
     }
 
     @Test
@@ -129,12 +123,11 @@ class PlatformOrganizationsIT extends PlatformBase {
     }
 
     @Test
-    @DisplayName("RF-PNL-02 (issue 1266): conta pessoas: quem administra duas unidades conta 1; convite pendente, encerrado e o Coordenador não contam; uma organização não soma na outra; ordena pela quantidade")
+    @DisplayName("RF-PNL-02 (issue 1266): conta pessoas: convite pendente, encerrado e o Coordenador não contam; uma organização não soma na outra; ordena pela quantidade")
     void administratorsArePeople() {
         UUID a = org("Alfa", "2026-01-01T12:00:00Z");
         UUID sede = unit(a, "Sede", "X", true, null, null, null);
-        UUID sul = unit(a, "Sul", "X", true, null, null, null);
-        person(a, "Duas unidades", "ADMINISTRATOR", "ACTIVE", sede, sul);
+        person(a, "Ativa", "ADMINISTRATOR", "ACTIVE", sede);
         person(a, "Pendente", "ADMINISTRATOR", "PENDING", sede);
         person(a, "Saiu", "ADMINISTRATOR", "ENDED", sede);
         UUID both = person(a, "Coordena", "COORDINATOR", "ACTIVE");

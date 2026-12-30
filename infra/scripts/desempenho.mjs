@@ -93,12 +93,12 @@ async function measureList(who, call, path) {
 
 const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 const yearAgo = new Date(Date.parse(today) - 365 * 86_400_000).toISOString().slice(0, 10);
-const unit = md5Uuid("ctcore-perf-unit-1-1");
+const unit = md5Uuid("ctcore-perf-unit-1");
 const student = md5Uuid("ctcore-perf-student-1");
 const week = `/agenda?from=${today}&to=${new Date(Date.parse(today) + 6 * 86_400_000).toISOString().slice(0, 10)}`;
 
 const coordinator = await login("perf.coordenador@ctcore.test", "coordenador123");
-for (const path of ["/auth/session", "/permissions", "/home/coordinator", "/home/getting-started", "/units", "/notifications/unread-count",
+for (const path of ["/auth/session", "/permissions", "/home/coordinator", "/home/getting-started", "/units/current", "/notifications/unread-count",
   "/charges/overdue", `/billing/daily-receipts?unitId=${unit}&from=${yearAgo}&to=${today}`, "/billing/payment-cases", "/classes", "/plans/summary",
   week, "/graduations/options", "/audit/filters", "/payables/summary", "/search?q=Aluno", `/students/${student}/record`,
   `/students/${student}/enrollment`, `/students/${student}/graduations`, `/charges?studentId=${student}&size=25`, "/modalities",

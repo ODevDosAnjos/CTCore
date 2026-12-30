@@ -121,15 +121,12 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA10, CA6: parcelas, data, total, lista, aluno, unidade e motivo inválidos dão 400 com o campo e nada muda")
+    @DisplayName("CA10, CA6: parcelas, data, total, lista, aluno e motivo inválidos dão 400 com o campo, cobrança de outra academia dá 404, e nada muda")
     void invalid() throws Exception {
-        Tenant t = tenant();
-        UUID second = UUID.randomUUID();
+        Tenant t = tenant(), elsewhere = tenant();
         UUID s = student(t), other = student(t);
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", second, t.orgId(), "u" + second.toString().substring(0, 12));
-        var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(t.unitId(), second));
-        adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Gestora', 'ACTIVE')", admin.accountId(), "act-" + admin.accountId() + "@example.com");
-        UUID a = open(t, s, 10000), otherStudent = open(t, other, 10000), otherUnit = charge(t, second, s, today().plusDays(5), 10000, "OPEN");
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID a = open(t, s, 10000), otherStudent = open(t, other, 10000), foreign = open(elsewhere, student(elsewhere), 10000);
         String first = today().plusDays(7).toString();
         bad(renegotiation(ids(a), null, first, 0, "DUE_DATE_CHANGE"), admin, "installments");
         bad(renegotiation(ids(a), null, first, 7, "DUE_DATE_CHANGE"), admin, "installments");
@@ -144,7 +141,8 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         bad(renegotiation(ids(a, a), null, first, 2, "DUE_DATE_CHANGE"), admin, "chargeIds");
         bad("{\"firstDueOn\":\"" + first + "\",\"installments\":2,\"reason\":\"DUE_DATE_CHANGE\"}", admin, "chargeIds");
         bad(renegotiation(ids(a, otherStudent), null, first, 2, "DUE_DATE_CHANGE"), admin, "chargeIds");
-        bad(renegotiation(ids(a, otherUnit), null, first, 2, "DUE_DATE_CHANGE"), admin, "chargeIds");
+        assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(a, foreign), null, first, 2, "DUE_DATE_CHANGE"), admin).getStatus()).isEqualTo(404);
+        assertThat(status(foreign)).isEqualTo("OPEN");
         bad(renegotiation(ids(a), null, first, 2, null), admin, "reason");
         bad(renegotiation(ids(a), null, first, 2, "HOLIDAY"), admin, "reason");
         bad(renegotiation(ids(a), null, first, 2, "OTHER|ab"), admin, "reasonText");

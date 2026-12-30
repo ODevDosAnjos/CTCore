@@ -57,10 +57,8 @@ class NoClassDayReadIT extends NoClassDayBase {
     void access() throws Exception {
         var t = tenant();
         var other = tenant();
-        var second = secondUnit(t);
-        UUID mine = UUID.randomUUID(), inSecond = UUID.randomUUID(), foreign = UUID.randomUUID();
+        UUID mine = UUID.randomUUID(), foreign = UUID.randomUUID();
         day(t, mine, TODAY.plusDays(4), TODAY.plusDays(4), "Minha");
-        day(second, inSecond, TODAY.plusDays(4), TODAY.plusDays(4), "Outra unidade");
         day(other, foreign, TODAY.plusDays(4), TODAY.plusDays(4), "De outra organização");
         for (Role r : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get(PATH + "/" + mine, who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
@@ -69,13 +67,14 @@ class NoClassDayReadIT extends NoClassDayBase {
         assertThat(get(PATH + "/" + mine, null).getStatus()).isEqualTo(401);
         var admin = admin(t, t.unitId());
         assertThat(get(PATH + "/" + mine, admin).getStatus()).isEqualTo(200);
-        assertThat(get(PATH + "/" + inSecond, admin).getStatus()).isEqualTo(404);
+        assertThat(get(PATH + "/" + mine, admin(t)).getStatus()).isEqualTo(404); // sem unidade no vínculo, fora do alcance
+        assertThat(get(PATH + "/" + foreign, admin).getStatus()).isEqualTo(404);
         assertThat(get(PATH + "/" + foreign, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(404);
         assertThat(get(PATH + "/preview?startsOn=" + TODAY + "&endsOn=" + TODAY, admin(t)).getStatus()).isEqualTo(403);
-        JsonNode preview = body(get(PATH + "/preview?unitIds=" + second.unitId() + "&startsOn=" + TODAY + "&endsOn=" + TODAY, admin), 200);
+        JsonNode preview = body(get(PATH + "/preview?unitIds=" + other.unitId() + "&startsOn=" + TODAY + "&endsOn=" + TODAY, admin), 200);
         assertThat(preview.get("units")).hasSize(1);
         assertThat(preview.get("units").get(0).get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
-        assertThat(get(PATH + "/" + inSecond, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
+        assertThat(get(PATH + "/" + mine, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
     }
 
     @Test

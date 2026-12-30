@@ -60,13 +60,6 @@ class CoordinatorHomeIT extends OrganizationBase {
         return MockMvcRequestBuilders.get("/api/v1/home/coordinator");
     }
 
-    private UUID addUnit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     private UUID student(Tenant t, UUID unit, String name) {
         return BillingFixtures.student(adminJdbc(), t.orgId(), unit, name, "1990-01-01");
     }
@@ -137,10 +130,9 @@ class CoordinatorHomeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-INI-01 (923): CA3: entradas e saídas do mês por aluno distinto; troca de unidade não conta no total")
+    @DisplayName("RF-INI-01 (923): CA3: entradas e saídas do mês por aluno distinto; troca de modalidade não conta no total")
     void studentFlow() {
         var t = tenant();
-        UUID b = addUnit(t, "Zeta");
         String before = "2026-08-01T12:00:00Z", day = "2026-10-05T12:00:00Z";
         UUID in = student(t, t.unitId(), "Entra"), out = student(t, t.unitId(), "Sai"), keeps = student(t, t.unitId(), "Fica");
         UUID moves = student(t, t.unitId(), "Troca"), old = student(t, t.unitId(), "Antigo"), blocked = student(t, t.unitId(), "Bloqueado");
@@ -149,7 +141,7 @@ class CoordinatorHomeIT extends OrganizationBase {
         period(enroll(t, keeps, t.unitId(), "ENDED", 0), before, day);
         period(enroll(t, keeps, t.unitId(), "ACTIVE", 1), before, null);
         period(enroll(t, moves, t.unitId(), "ENDED", 0), before, day);
-        period(enroll(t, moves, b, "ACTIVE", 1), day, null);
+        period(enroll(t, moves, t.unitId(), "ACTIVE", 1), day, null);
         period(enroll(t, old, t.unitId(), "ENDED", 0), before, "2026-09-10T12:00:00Z");
         UUID row = enroll(t, blocked, t.unitId(), "ACTIVE", 0);
         period(row, before, null);
@@ -208,17 +200,15 @@ class CoordinatorHomeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-INI-01 (923): CA4: aluno encerrado numa unidade e ativo em outra conta nas duas e uma vez no total, como na lista")
+    @DisplayName("RF-INI-01 (923): CA4: aluno com uma modalidade encerrada e outra ativa conta uma vez na unidade e no total, como na lista")
     void sealTotalCountsStudentOnce() {
         var t = tenant();
-        UUID b = addUnit(t, "Zeta");
         UUID s = student(t, t.unitId(), "Ana");
         enroll(t, s, t.unitId(), "ENDED", 0);
-        enroll(t, s, b, "ACTIVE", 1);
+        enroll(t, s, t.unitId(), "ACTIVE", 1);
 
         var v = read(who(t, Role.COORDINATOR));
         assertThat(unit(v, t.unitId()).incompleteCount()).isEqualTo(1);
-        assertThat(unit(v, b).incompleteCount()).isEqualTo(1);
         assertThat(v.incompleteCount()).isEqualTo(1);
     }
 
@@ -230,22 +220,24 @@ class CoordinatorHomeIT extends OrganizationBase {
     @DisplayName("1265: a devolução do mês desconta do recebido da unidade e do total, sem mudar o mês anterior; só com devolução o número fica negativo")
     void refunds() {
         var t = tenant();
-        UUID b = addUnit(t, "Zeta");
-        UUID s = student(t, t.unitId(), "Ana"), other = student(t, b, "Bia");
+        var b = tenant();
+        UUID s = student(t, t.unitId(), "Ana"), other = student(b, b.unitId(), "Bia");
         charge(t, t.unitId(), s, "2026-09-05", 1000, "PAID", "2026-09-10T15:00:00Z");
         charge(t, t.unitId(), s, "2026-10-05", 5000, "PAID", "2026-10-06T15:00:00Z");
-        charge(t, b, other, "2026-09-05", 2000, "PAID", "2026-09-10T15:00:00Z");
+        charge(b, b.unitId(), other, "2026-09-05", 2000, "PAID", "2026-09-10T15:00:00Z");
         BillingFixtures.refund(adminJdbc(), payment(t, 5000), 1500, "PARTIAL", "2026-10-07T15:00:00Z");
-        BillingFixtures.refund(adminJdbc(), payment(t, 2000), 2000, "TOTAL", "2026-10-07T15:00:00Z");
+        BillingFixtures.refund(adminJdbc(), payment(b, 2000), 2000, "TOTAL", "2026-10-07T15:00:00Z");
 
         var v = read(who(t, Role.COORDINATOR));
 
-        assertThat(v.receivedCents()).isEqualTo(1500);
-        assertThat(v.refundedCents()).isEqualTo(3500);
-        assertThat(v.receivedPreviousCents()).isEqualTo(3000);
+        assertThat(v.receivedCents()).isEqualTo(3500);
+        assertThat(v.refundedCents()).isEqualTo(1500);
+        assertThat(v.receivedPreviousCents()).isEqualTo(1000);
         assertThat(unit(v, t.unitId()).receivedCents()).isEqualTo(3500);
-        assertThat(unit(v, b).receivedCents()).isEqualTo(-2000);
-        assertThat(unit(v, b).receivedPreviousCents()).isEqualTo(2000);
+        var onlyRefund = read(who(b, Role.COORDINATOR));
+        assertThat(onlyRefund.receivedCents()).isEqualTo(-2000);
+        assertThat(unit(onlyRefund, b.unitId()).receivedCents()).isEqualTo(-2000);
+        assertThat(unit(onlyRefund, b.unitId()).receivedPreviousCents()).isEqualTo(2000);
     }
 
     private static CoordinatorHome.UnitView unit(CoordinatorHome.View v, UUID id) {
@@ -256,21 +248,19 @@ class CoordinatorHomeIT extends OrganizationBase {
     @DisplayName("RF-INI-01: CA2: alunos ativos distintos no total e por unidade; sem modalidade ativa não conta")
     void activeStudents() {
         var t = tenant();
-        UUID b = addUnit(t, "Zeta");
-        UUID s1 = student(t, t.unitId(), "Ana"), s2 = student(t, t.unitId(), "Bia"), s3 = student(t, t.unitId(), "Caio"), s4 = student(t, b, "Duda");
+        UUID s1 = student(t, t.unitId(), "Ana"), s2 = student(t, t.unitId(), "Bia"), s3 = student(t, t.unitId(), "Caio"), s4 = student(t, t.unitId(), "Duda");
         UUID ended = student(t, t.unitId(), "Edu");
         enroll(t, s1, t.unitId(), "ACTIVE", 0);
         enroll(t, s2, t.unitId(), "ACTIVE", 0);
         enroll(t, s3, t.unitId(), "ACTIVE", 0);
-        enroll(t, s3, b, "ACTIVE", 1);
-        enroll(t, s4, b, "ACTIVE", 1);
+        enroll(t, s3, t.unitId(), "ACTIVE", 1);
+        enroll(t, s4, t.unitId(), "ACTIVE", 1);
         enroll(t, ended, t.unitId(), "ENDED", 2);
 
         var v = read(who(t, Role.COORDINATOR));
         assertThat(v.activeStudents()).isEqualTo(4);
-        assertThat(v.units()).extracting(CoordinatorHome.UnitView::name).containsExactly("Unit", "Zeta");
-        assertThat(unit(v, t.unitId()).activeStudents()).isEqualTo(3);
-        assertThat(unit(v, b).activeStudents()).isEqualTo(2);
+        assertThat(v.units()).extracting(CoordinatorHome.UnitView::name).containsExactly("Unit");
+        assertThat(unit(v, t.unitId()).activeStudents()).isEqualTo(4);
     }
 
     @Test
@@ -300,12 +290,11 @@ class CoordinatorHomeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-INI-01: CA4: comprovantes em conferência e pedidos abertos por unidade")
+    @DisplayName("RF-INI-01: CA4: comprovantes em conferência e pedidos abertos da unidade; o decidido não conta")
     void pendings() {
         var t = tenant();
-        UUID b = addUnit(t, "Zeta");
-        UUID s = student(t, t.unitId(), "Ana"), other = student(t, b, "Bia");
-        UUID row = enroll(t, s, t.unitId(), "ACTIVE", 0), otherRow = enroll(t, other, b, "ACTIVE", 1);
+        UUID s = student(t, t.unitId(), "Ana"), other = student(t, t.unitId(), "Bia");
+        UUID row = enroll(t, s, t.unitId(), "ACTIVE", 0), otherRow = enroll(t, other, t.unitId(), "ACTIVE", 1);
         charge(t, t.unitId(), s, "2026-10-20", 1000, "IN_REVIEW", null);
         charge(t, t.unitId(), s, "2026-10-21", 1000, "IN_REVIEW", null);
         // Dois comprovantes do mesmo envio são um item; o terceiro, de outro envio, é outro.
@@ -314,13 +303,11 @@ class CoordinatorHomeIT extends OrganizationBase {
         proof(t, t.unitId(), s, "2026-10-11T12:00:00Z");
         request(t, t.unitId(), s, row, "OPEN");
         request(t, t.unitId(), s, row, "APPROVED");
-        request(t, b, other, otherRow, "REFUSED");
+        request(t, t.unitId(), other, otherRow, "REFUSED");
 
         var v = read(who(t, Role.COORDINATOR));
         assertThat(unit(v, t.unitId()).pendingProofs()).isEqualTo(2);
         assertThat(unit(v, t.unitId()).openRequests()).isEqualTo(1);
-        assertThat(unit(v, b).pendingProofs()).isZero();
-        assertThat(unit(v, b).openRequests()).isZero();
     }
 
     @Test

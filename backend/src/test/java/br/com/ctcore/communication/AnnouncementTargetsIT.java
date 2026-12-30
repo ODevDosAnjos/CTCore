@@ -25,22 +25,21 @@ class AnnouncementTargetsIT extends AnnouncementBase {
     @DisplayName("CA1: Coordenador vê tudo; Administrador a unidade dele e a academia inteira (sem unidade, nada); Professor não acessa (403, issue 904)")
     void byProfile() throws Exception {
         Tenant t = tenant();
-        UUID second = secondUnit(t);
-        AccountPrincipal teacherAccount = accountIn(t, Role.TEACHER, t.unitId(), second);
+        Tenant elsewhere = tenant();
+        AccountPrincipal teacherAccount = accountIn(t, Role.TEACHER, t.unitId());
         UUID teacher = teacher(t, teacherAccount), other = teacher(t, null);
-        adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", second);
         klassIn(t, t.unitId(), "A Titular", teacher, "ACTIVE");
         UUID assisted = klassIn(t, t.unitId(), "B Auxiliar", other, "ACTIVE");
         adminJdbc().update("insert into training_class_assistant (organization_id, class_id, teacher_id) values (?, ?, ?)", t.orgId(), assisted, teacher);
         klassIn(t, t.unitId(), "C De outro", other, "ACTIVE");
         klassIn(t, t.unitId(), "D Desativada", teacher, "INACTIVE");
-        klassIn(t, second, "E Outra unidade", teacher, "ACTIVE");
+        klassIn(elsewhere, elsewhere.unitId(), "E Outra academia", teacher(elsewhere, null), "ACTIVE");
 
         JsonNode coordinator = ok(send(HttpMethod.GET, "/announcements/targets", account(t, Role.COORDINATOR)), 200);
         assertThat(coordinator.get("organization").asBoolean()).isTrue();
-        assertThat(names(coordinator.get("units"))).containsExactly("Segunda", "Unit");
-        assertThat(names(coordinator.get("classes"))).containsExactly("A Titular", "B Auxiliar", "C De outro", "E Outra unidade");
-        assertThat(coordinator.get("modalities")).hasSize(2);
+        assertThat(names(coordinator.get("units"))).containsExactly("Unit");
+        assertThat(names(coordinator.get("classes"))).containsExactly("A Titular", "B Auxiliar", "C De outro");
+        assertThat(coordinator.get("modalities")).hasSize(1);
         assertThat(coordinator.get("classes").get(0).has("groupLink")).isFalse();
 
         JsonNode admin = ok(send(HttpMethod.GET, "/announcements/targets", accountIn(t, Role.ADMINISTRATOR, t.unitId())), 200);
@@ -59,7 +58,7 @@ class AnnouncementTargetsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA1 (issue 904): Professor recebe 403 com a posição 0 ligada ou não, com uma ou duas unidades; Aluno, Responsável e anônimo: 403 e 401")
+    @DisplayName("CA1 (issue 904): Professor recebe 403 com a posição 0 ligada ou não; Aluno, Responsável e anônimo: 403 e 401")
     void permissions() throws Exception {
         Tenant t = tenant();
         AccountPrincipal teacherAccount = accountIn(t, Role.TEACHER, t.unitId());
@@ -67,11 +66,8 @@ class AnnouncementTargetsIT extends AnnouncementBase {
         adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", t.unitId());
         klassIn(t, t.unitId(), "Turma", teacher, "ACTIVE");
         assertThat(send(HttpMethod.GET, "/announcements/targets", teacherAccount).getStatus()).isEqualTo(403);
-        UUID second = secondUnit(t);
-        adminJdbc().update("update unit_settings set teacher_permissions = '{true,true,true,true,false}' where unit_id = ?", second);
-        AccountPrincipal both = new AccountPrincipal(teacherAccount.accountId(), teacherAccount.sessionId(), teacherAccount.activeLinkId(), t.orgId(), Role.TEACHER,
-                java.util.Set.of(t.unitId(), second));
-        assertThat(send(HttpMethod.GET, "/announcements/targets", both).getStatus()).isEqualTo(403);
+        adminJdbc().update("update unit_settings set teacher_permissions = '{true,true,true,true,false}' where unit_id = ?", t.unitId());
+        assertThat(send(HttpMethod.GET, "/announcements/targets", teacherAccount).getStatus()).isEqualTo(403);
         for (Role role : new Role[] {Role.STUDENT, Role.GUARDIAN}) {
             assertThat(send(HttpMethod.GET, "/announcements/targets", account(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }

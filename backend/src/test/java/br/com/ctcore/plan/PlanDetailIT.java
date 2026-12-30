@@ -91,18 +91,17 @@ class PlanDetailIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA13: outra organização e unidade fora do alcance do Administrador 404; Professor, Aluno e Responsável 403; anônimo 401")
+    @DisplayName("CA13: outra organização e Administrador sem a academia no vínculo 404; Professor, Aluno e Responsável 403; anônimo 401")
     void isolationAndProfiles() throws Exception {
         var a = tenant();
         var b = tenant();
-        UUID other = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zona Sul', ?)", other, a.orgId(), "u" + other.toString().substring(0, 12));
+        var noUnits = new br.com.ctcore.identity.AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         UUID mine = plan(a, a.unitId(), "Minha", "ACTIVE");
-        UUID outside = plan(a, other, "Alheia", "ACTIVE");
         UUID foreign = plan(b, b.unitId(), "Dele", "ACTIVE");
         assertThat(get(mine, who(a, Role.ADMINISTRATOR)).getStatus()).isEqualTo(200);
-        assertThat(get(outside, who(a, Role.ADMINISTRATOR)).getStatus()).isEqualTo(404);
-        assertThat(get(outside, who(a, Role.COORDINATOR)).getStatus()).isEqualTo(200);
+        assertThat(get(mine, noUnits).getStatus()).isEqualTo(404);
+        assertThat(get(mine, who(a, Role.COORDINATOR)).getStatus()).isEqualTo(200);
+        assertThat(get(foreign, who(a, Role.ADMINISTRATOR)).getStatus()).isEqualTo(404);
         assertThat(get(foreign, who(a, Role.COORDINATOR)).getStatus()).isEqualTo(404);
         assertThat(get(UUID.randomUUID(), who(a, Role.COORDINATOR)).getStatus()).isEqualTo(404);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {

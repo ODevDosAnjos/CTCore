@@ -205,7 +205,7 @@ class PaymentReceiptIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-COB-16: rota com sessão: sem sessão 401, Professor 403, outra organização, outra unidade e código desconhecido dão o mesmo 404")
+    @DisplayName("RN-COB-16: rota com sessão: sem sessão 401, Professor 403; outra organização, Administrador sem a academia no vínculo e código desconhecido dão 404")
     void staffRouteAccess() throws Exception {
         var t = tenant();
         var other = tenant();
@@ -218,10 +218,8 @@ class PaymentReceiptIT extends OrganizationBase {
         assertThat(foreign.getStatus()).isEqualTo(404);
         assertThat(unknown.getStatus()).isEqualTo(404);
         assertThat(json.readTree(foreign.getContentAsString()).get("code").asText()).isEqualTo(json.readTree(unknown.getContentAsString()).get("code").asText());
-        // Administrador sem a unidade do recibo.
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", second, t.orgId(), "u" + second.toString().substring(0, 12));
-        var elsewhere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of(second));
+        // Administrador sem a academia no vínculo.
+        var elsewhere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Outra Gestora', 'ACTIVE')", elsewhere.accountId(), "pay-" + elsewhere.accountId() + "@example.com");
         assertThat(staffPdf(code, elsewhere).getStatus()).isEqualTo(404);
     }

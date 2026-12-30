@@ -42,10 +42,10 @@ class BenefitEditIT extends OrganizationBase {
         return p;
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
+    /** Administrador sem a academia no vínculo: não alcança nada. */
+    private AccountPrincipal withoutUnit(Tenant t) {
+        AccountPrincipal p = account(t, Role.ADMINISTRATOR);
+        return new AccountPrincipal(p.accountId(), p.sessionId(), p.activeLinkId(), t.orgId(), p.role(), java.util.Set.of()).withKeys(br.com.ctcore.identity.AdminKeys.ALL);
     }
 
     private Fx enrolled(Tenant t, UUID unit, String name) {
@@ -169,19 +169,20 @@ class BenefitEditIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7: Professor 403; Administrador fora do alcance 403; outra organização ou inexistente 404; nada muda")
+    @DisplayName("CA7: Professor 403; Administrador sem a academia no vínculo 403; outra organização ou inexistente 404; nada muda")
     void access() throws Exception {
         var t = tenant();
-        UUID other = unit(t, "Zona Sul");
+        var otherOrg = tenant();
         var c = account(t, Role.COORDINATOR);
-        UUID foreign = grant(enrolled(t, other, "Alheia"), c);
+        var otherCoordinator = account(otherOrg, Role.COORDINATOR);
+        UUID foreign = grant(enrolled(otherOrg, otherOrg.unitId(), "Alheia"), otherCoordinator);
         UUID mine = grant(enrolled(t, t.unitId(), "Minha"), c);
         var change = body("PERCENT", 40, null, "FAMILY");
         assertThat(put(mine, change, who(t, Role.TEACHER)).getStatus()).isEqualTo(403);
+        assertThat(put(mine, change, withoutUnit(t)).getStatus()).isEqualTo(403);
         var admin = account(t, Role.ADMINISTRATOR);
-        assertThat(put(foreign, change, admin).getStatus()).isEqualTo(403);
-        var otherOrg = tenant();
-        assertThat(put(mine, change, account(otherOrg, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        assertThat(put(foreign, change, admin).getStatus()).isEqualTo(404);
+        assertThat(put(mine, change, otherCoordinator).getStatus()).isEqualTo(404);
         assertThat(put(UUID.randomUUID(), change, c).getStatus()).isEqualTo(404);
         assertThat(row(mine)).isEqualTo("PERCENT|30|-|FAMILY|ACTIVE");
         assertThat(row(foreign)).isEqualTo("PERCENT|30|-|FAMILY|ACTIVE");

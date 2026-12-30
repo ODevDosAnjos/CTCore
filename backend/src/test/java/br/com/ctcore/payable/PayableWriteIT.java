@@ -94,10 +94,9 @@ class PayableWriteIT extends PayableBase {
         var other = tenant();
         UUID inactive = teacher(t, "INACTIVE");
         UUID foreign = teacher(other, "ACTIVE");
-        UUID second = teacher(secondUnit(t), "ACTIVE");
-        // teacher() liga o professor à unidade principal; o professor de outra unidade é o que só tem vínculo com a segunda.
-        adminJdbc().update("delete from teacher_unit where teacher_id = ?", second);
-        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) select ?, ?, id from unit where organization_id = ? and id <> ?", t.orgId(), second, t.orgId(), t.unitId());
+        UUID unlinked = teacher(t, "ACTIVE");
+        // teacher() liga o professor à unidade da academia; sem o vínculo ele não vale para a conta dela.
+        adminJdbc().update("delete from teacher_unit where teacher_id = ?", unlinked);
         invalid(who, b -> b.put("description", "ab"), "description");
         invalid(who, b -> b.put("category", "NOPE"), "category");
         invalid(who, b -> {
@@ -109,7 +108,7 @@ class PayableWriteIT extends PayableBase {
         invalid(who, b -> b.put("observation", "x".repeat(501)), "observation");
         invalid(who, b -> b.put("teacherId", UUID.randomUUID()), "teacherId");
         invalid(who, b -> b.remove("unitId"), "unitId");
-        for (UUID bad : new UUID[] {null, inactive, foreign, second}) {
+        for (UUID bad : new UUID[] {null, inactive, foreign, unlinked}) {
             invalid(who, b -> {
                 b.put("category", "TEACHER_PAY");
                 if (bad != null) b.put("teacherId", bad);

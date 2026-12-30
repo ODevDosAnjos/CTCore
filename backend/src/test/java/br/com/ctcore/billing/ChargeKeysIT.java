@@ -48,13 +48,6 @@ class ChargeKeysIT extends ChargeActionsBase {
         return account(t, Role.ADMINISTRATOR).withKeys(keys);
     }
 
-    private UUID otherUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", id, t.orgId(), "o" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     /** Modalidade do aluno com a mensalidade do mês já gerada: o ponteiro está no mês seguinte. */
     private UUID modality(Tenant t, UUID student) {
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 15, 20000);
@@ -92,19 +85,24 @@ class ChargeKeysIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("Fora do alcance continua 404, com ou sem a chave: a chave não revela a cobrança de outra unidade nem de outra organização")
+    @DisplayName("Fora do alcance continua 404, com ou sem a chave: sem a academia no vínculo, e cobrança de outra organização")
     void reachComesFirst() throws Exception {
         Tenant t = tenant(), other = tenant();
-        UUID elsewhere = charge(t, otherUnit(t), student(t), today().plusDays(5), 10000, "OPEN");
+        UUID own = open(t, student(t), 10000);
         UUID foreign = open(other, student(other), 10000);
-        for (AccountPrincipal who : new AccountPrincipal[] {admin(t, AdminKeys.NONE), admin(t, AdminKeys.ALL)}) {
-            for (UUID id : new UUID[] {elsewhere, foreign}) {
-                assertThat(send(HttpMethod.POST, "/charges/" + id + "/cancel", WHY, who).getStatus()).isEqualTo(404);
-                assertThat(send(HttpMethod.POST, "/charges/cancel", "{\"chargeIds\":" + ids(id) + ",\"reason\":\"DUPLICATE\"}", who).getStatus()).isEqualTo(404);
-            }
+        for (AdminKeys keys : new AdminKeys[] {AdminKeys.NONE, AdminKeys.ALL}) {
+            hidden(withoutUnit(t).withKeys(keys), own, foreign);
+            hidden(admin(t, keys), foreign);
         }
-        assertThat(status(elsewhere)).isEqualTo("OPEN");
+        assertThat(status(own)).isEqualTo("OPEN");
         assertThat(status(foreign)).isEqualTo("OPEN");
+    }
+
+    private void hidden(AccountPrincipal who, UUID... charges) throws Exception {
+        for (UUID id : charges) {
+            assertThat(send(HttpMethod.POST, "/charges/" + id + "/cancel", WHY, who).getStatus()).isEqualTo(404);
+            assertThat(send(HttpMethod.POST, "/charges/cancel", "{\"chargeIds\":" + ids(id) + ",\"reason\":\"DUPLICATE\"}", who).getStatus()).isEqualTo(404);
+        }
     }
 
     @Test

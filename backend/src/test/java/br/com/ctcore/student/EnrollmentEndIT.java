@@ -37,14 +37,6 @@ class EnrollmentEndIT extends OrganizationBase {
         return p;
     }
 
-    private UUID unit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(),
-                "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
-
     private UUID modality(Tenant t, UUID unit, int index) {
         UUID id = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(index);
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", t.orgId(), id);
@@ -182,22 +174,22 @@ class EnrollmentEndIT extends OrganizationBase {
     void guards() throws Exception {
         Tenant t = tenant(), other = tenant();
         UUID bjj = modality(t, t.unitId(), 0);
-        UUID b = unit(t);
-        Offer inA = offer(t, t.unitId(), bjj, "A"), inB = offer(t, b, modality(t, b, 1), "B");
+        Offer inA = offer(t, t.unitId(), bjj, "A"), inB = offer(t, t.unitId(), modality(t, t.unitId(), 1), "B");
         UUID s = student(t);
-        AccountPrincipal gestor = principal(t, Role.COORDINATOR, t.unitId(), b);
+        AccountPrincipal gestor = principal(t, Role.COORDINATOR, t.unitId());
         UUID rowA = enroll(s, inA, gestor), rowB = enroll(s, inB, gestor);
         AccountPrincipal adminA = principal(t, Role.ADMINISTRATOR, t.unitId());
 
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            AccountPrincipal who = principal(t, role, t.unitId(), b);
+            AccountPrincipal who = principal(t, role, t.unitId());
             assertThat(end(s, rowA, "CITY_CHANGE", null, who).getStatus()).as(role.name()).isEqualTo(403);
             assertThat(preview(s, rowA, who).getStatus()).as(role.name()).isEqualTo(403);
         }
         assertThat(end(s, rowA, "CITY_CHANGE", null, null).getStatus()).isEqualTo(401);
         assertThat(preview(s, rowA, null).getStatus()).isEqualTo(401);
-        assertThat(end(s, rowB, "CITY_CHANGE", null, adminA).getStatus()).isEqualTo(403);
-        assertThat(preview(s, rowB, adminA).getStatus()).isEqualTo(403);
+        AccountPrincipal noUnit = principal(t, Role.ADMINISTRATOR);
+        assertThat(end(s, rowB, "CITY_CHANGE", null, noUnit).getStatus()).isEqualTo(404);
+        assertThat(preview(s, rowB, noUnit).getStatus()).isEqualTo(404);
         assertThat(end(s, UUID.randomUUID(), "CITY_CHANGE", null, gestor).getStatus()).isEqualTo(404);
         assertThat(end(UUID.randomUUID(), rowA, "CITY_CHANGE", null, gestor).getStatus()).isEqualTo(404);
         AccountPrincipal foreign = principal(other, Role.COORDINATOR, other.unitId());

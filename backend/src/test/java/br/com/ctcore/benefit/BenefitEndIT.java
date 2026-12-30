@@ -34,10 +34,10 @@ class BenefitEndIT extends OrganizationBase {
         return p;
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
+    /** Administrador sem a academia no vínculo: não alcança nada. */
+    private AccountPrincipal withoutUnit(Tenant t) {
+        AccountPrincipal p = account(t, Role.ADMINISTRATOR);
+        return new AccountPrincipal(p.accountId(), p.sessionId(), p.activeLinkId(), t.orgId(), p.role(), java.util.Set.of()).withKeys(br.com.ctcore.identity.AdminKeys.ALL);
     }
 
     private Fx enrolled(Tenant t, UUID unit, String name) {
@@ -151,20 +151,21 @@ class BenefitEndIT extends OrganizationBase {
     @DisplayName("CA4, CA5, CA6: perfis, alcance do Administrador, 404 e isolamento entre organizações; recusas não mudam nem auditam")
     void permissionsAndIsolation() throws Exception {
         var t = tenant();
-        UUID other = unit(t, "Zona Sul");
+        var b = tenant();
         var mine = enrolled(t, t.unitId(), "Minha");
-        var foreign = enrolled(t, other, "Alheia");
+        var foreign = enrolled(b, b.unitId(), "Alheia");
         var c = account(t, Role.COORDINATOR);
-        UUID idMine = grant(mine, c), idForeign = grant(foreign, c);
+        var otherCoordinator = account(b, Role.COORDINATOR);
+        UUID idMine = grant(mine, c), idForeign = grant(foreign, otherCoordinator);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(end(idMine, "AGREED_TERM_ENDED", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
         assertThat(end(idMine, "AGREED_TERM_ENDED", null).getStatus()).isEqualTo(401);
+        assertThat(end(idMine, "AGREED_TERM_ENDED", withoutUnit(t)).getStatus()).isEqualTo(403);
         var admin = account(t, Role.ADMINISTRATOR);
-        assertThat(end(idForeign, "AGREED_TERM_ENDED", admin).getStatus()).isEqualTo(403);
+        assertThat(end(idForeign, "AGREED_TERM_ENDED", admin).getStatus()).isEqualTo(404);
         assertThat(end(UUID.randomUUID(), "AGREED_TERM_ENDED", c).getStatus()).isEqualTo(404);
-        var b = tenant();
-        assertThat(end(idMine, "AGREED_TERM_ENDED", account(b, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        assertThat(end(idMine, "AGREED_TERM_ENDED", otherCoordinator).getStatus()).isEqualTo(404);
         assertThat(status(idMine)).isEqualTo("ACTIVE");
         assertThat(status(idForeign)).isEqualTo("ACTIVE");
         assertThat(audits(t, "benefit.ended")).isZero();

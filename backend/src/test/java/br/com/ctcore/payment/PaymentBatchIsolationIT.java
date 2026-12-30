@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Issue 1279 (T13): isolamento entre organizações, unidades e perfis do pagamento em grupo. */
+/** Issue 1279 (T13): isolamento entre organizações, alcance e perfis do pagamento em grupo. */
 class PaymentBatchIsolationIT extends PaymentBatchBase {
     private void untouched(Item... items) {
         for (Item i : items) assertThat(status(i.charge())).isEqualTo("OPEN");
@@ -28,23 +28,22 @@ class PaymentBatchIsolationIT extends PaymentBatchBase {
     }
 
     @Test
-    @DisplayName("Outra academia e unidade fora do alcance recebem 404 do lote inteiro, sem nome, inclusive com uma única cobrança alheia no meio")
+    @DisplayName("Outra academia e Administrador sem a academia no vínculo recebem 404 do lote inteiro, sem nome, inclusive com uma única cobrança alheia no meio")
     void outOfReach() throws Exception {
         var a = tenant();
         var b = tenant();
-        UUID other = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Unidade B', ?)", other, a.orgId(), "b-" + other);
         Item mine = open(a, "Ana Alves", 100);
         Item theirs = open(b, "Nome Que Nao Sai", 200);
         // De unidade fora do alcance e com o valor errado: o 404 vem antes de qualquer recusa que leve nome.
-        Item elsewhere = new Item(charge(a, other, student(a, other, "Outro Nome"), 300, "OPEN"), 999);
+        Item elsewhere = new Item(open(a, "Outro Nome", 300).charge(), 999);
         var admin = account(a, Role.ADMINISTRATOR);
 
-        for (Item alien : new Item[] {theirs, elsewhere}) {
-            var r = post(body(UUID.randomUUID(), "", mine, alien), admin);
-            ok(r, 404);
-            assertThat(r.getContentAsString()).doesNotContain("Nome Que Nao Sai", "Outro Nome", alien.charge().toString());
-        }
+        var alien = post(body(UUID.randomUUID(), "", mine, theirs), admin);
+        ok(alien, 404);
+        assertThat(alien.getContentAsString()).doesNotContain("Nome Que Nao Sai", theirs.charge().toString());
+        var hidden = post(body(UUID.randomUUID(), "", mine, elsewhere), withoutUnit(a));
+        ok(hidden, 404);
+        assertThat(hidden.getContentAsString()).doesNotContain("Outro Nome", "Ana Alves", elsewhere.charge().toString());
         ok(post(body(UUID.randomUUID(), "", mine), account(b, Role.ADMINISTRATOR)), 404);
         ok(post(body(UUID.randomUUID(), "", mine), account(b, Role.COORDINATOR)), 404);
         untouched(mine, theirs, elsewhere);

@@ -108,13 +108,12 @@ class EnrollmentDraftIT extends OrganizationBase {
         ok(put(draft(CPF, "SUMMARY", "{}"), b));
         assertThat(ok(get(CPF, c)).get("step").asText()).as("cada organização tem o seu").isEqualTo("STUDENT");
 
-        UUID farUnit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", farUnit, t.orgId(), "u" + farUnit.toString().substring(0, 12));
-        student(t, farUnit, "11144477735");
+        student(t, t.unitId(), "11144477735");
+        var noUnit = as(t, Role.ADMINISTRATOR);
+        assertThat(put(draft("11144477735", "STUDENT", "{}"), noUnit).getStatus()).isEqualTo(404);
+        assertThat(get("11144477735", noUnit).getStatus()).isEqualTo(404);
+        assertThat(delete("11144477735", noUnit).getStatus()).isEqualTo(404);
         var admin = as(t, Role.ADMINISTRATOR, t.unitId());
-        assertThat(put(draft("11144477735", "STUDENT", "{}"), admin).getStatus()).isEqualTo(404);
-        assertThat(get("11144477735", admin).getStatus()).isEqualTo(404);
-        assertThat(delete("11144477735", admin).getStatus()).isEqualTo(404);
         assertThat(ok(get(CPF, admin)).get("step").asText()).isEqualTo("STUDENT");
 
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {

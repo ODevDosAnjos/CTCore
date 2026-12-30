@@ -147,16 +147,15 @@ public class SeedDataIT extends PostgresIT {
     void organizationSettingsAreCompleteAndPreserved() throws IOException {
         apply(jdbc, SEED_DIR);
         for (String table : new String[]{"organization", "unit", "organization_settings", "unit_settings", "organization_limits"}) {
-            int expected = table.equals("unit") || table.equals("unit_settings") ? 4 : 2;
-            assertThat(jdbc.queryForObject("select count(*) from " + table, Integer.class)).as(table).isEqualTo(expected);
+            assertThat(jdbc.queryForObject("select count(*) from " + table, Integer.class)).as(table).isEqualTo(2);
         }
         assertThat(jdbc.queryForObject("select name from organization where id = md5('ctcore-seed-org-1')::uuid", String.class))
                 .isEqualTo("Academia Maré Alta");
         assertThat(jdbc.queryForObject("select count(*) from unit u join unit_settings s on (s.organization_id, s.unit_id) = (u.organization_id, u.id) join organization_settings o on o.organization_id = u.organization_id join organization_limits l on l.organization_id = u.organization_id", Integer.class))
-                .isEqualTo(4);
+                .isEqualTo(2);
         // #652 CA12: as unidades fictícias nascem dois anos antes, para os pagamentos fictícios ficarem depois da criação.
         assertThat(count("select count(*) from unit where created_at between now() - interval '2 years 1 day' and now() - interval '2 years' + interval '1 day'"))
-                .isEqualTo(4);
+                .isEqualTo(2);
         jdbc.update("update organization_settings set deactivation_days = 60 where organization_id = md5('ctcore-seed-org-1')::uuid");
         jdbc.update("update unit_settings set due_day = 28, pix_key = 'synthetic-key', trial_limit = 3 where organization_id = md5('ctcore-seed-org-1')::uuid");
         jdbc.update("update organization_limits set students = 1 where organization_id = md5('ctcore-seed-org-1')::uuid");
@@ -196,7 +195,7 @@ public class SeedDataIT extends PostgresIT {
         // 7 fáceis + convidado e desativado + 13 responsáveis convidados + 2 da equipe da plataforma.
         assertThat(count("select count(*) from account")).isEqualTo(24);
         assertThat(count("select count(*) from account_link")).isEqualTo(23);
-        assertThat(count("select count(*) from account_link_unit")).isEqualTo(5);
+        assertThat(count("select count(*) from account_link_unit")).isEqualTo(4);
         assertThat(count("select count(*) from account where password_hash is null")).isEqualTo(15);
         assertThat(count("select count(*) from account_invite where used_at is null and canceled_at is null and expires_at > now()")).isEqualTo(1);
         String hash = jdbc.queryForObject("select password_hash from account where email = 'coordenador@ctcore.test'", String.class);
@@ -210,7 +209,7 @@ public class SeedDataIT extends PostgresIT {
         apply(jdbc, SEED_DIR);
         assertThat(count("select count(*) from student")).isEqualTo(60);
         assertThat(count("select count(*) from organization")).isEqualTo(2);
-        assertThat(count("select count(*) from unit where organization_id = md5('ctcore-seed-org-1')::uuid")).isEqualTo(3);
+        assertThat(count("select count(*) from unit where organization_id = md5('ctcore-seed-org-1')::uuid")).isEqualTo(1);
         assertThat(count("select count(*) from guardian")).isEqualTo(14);
         assertThat(count("select count(*) from student_guardian")).isEqualTo(27);
         assertThat(count("select count(*) from student_guardian where financial")).isEqualTo(26);
@@ -324,13 +323,13 @@ public class SeedDataIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("RF-AGE-05 (issue 657): seed cria o feriado municipal (recesso da unidade) e o recesso em todas as unidades, sem duplicar; feriado nacional não vem do seed")
+    @DisplayName("RF-AGE-05 (issue 657): seed cria o feriado municipal (recesso da unidade) e o recesso nas duas academias, sem duplicar; feriado nacional não vem do seed")
     void noClassDaysSeed() throws IOException {
         apply(jdbc, SEED_DIR);
         apply(jdbc, SEED_DIR);
-        assertThat(count("select count(*) from no_class_day where origin = 'UNIT' and reason_code = 'LOCAL_HOLIDAY'")).isEqualTo(4);
+        assertThat(count("select count(*) from no_class_day where origin = 'UNIT' and reason_code = 'LOCAL_HOLIDAY'")).isEqualTo(2);
         assertThat(count("select count(*) from no_class_day where origin = 'HOLIDAY'")).isZero();
-        assertThat(count("select count(*) from no_class_day where origin = 'COORDINATOR'")).isEqualTo(4);
+        assertThat(count("select count(*) from no_class_day where origin = 'COORDINATOR'")).isEqualTo(2);
     }
 
     @Test
@@ -481,7 +480,7 @@ public class SeedDataIT extends PostgresIT {
         // Rio de Janeiro e Niterói, CEP do RJ, DDD 21, endereços variados.
         assertThat(jdbc.queryForList("select distinct city from unit", String.class)).containsExactlyInAnyOrder("Rio de Janeiro", "Niterói");
         assertThat(jdbc.queryForList("select name from unit where organization_id = md5('ctcore-seed-org-1')::uuid order by name", String.class))
-                .containsExactly("Maré Alta Barra", "Maré Alta Botafogo", "Maré Alta Tijuca");
+                .containsExactly("Academia Maré Alta"); // RN-ORG-04: uma unidade, com o nome da academia
         assertThat(count("select count(*) from unit where postal_code !~ '^2[0-4][0-9]{6}$' or phone !~ '^[+]55 21 '")).isZero();
         assertThat(count("select count(*) from student where state <> 'RJ' or postal_code !~ '^2[0-4][0-9]{6}$' or city not in ('Rio de Janeiro', 'Niterói') or (phone is not null and phone !~ '^21')")).isZero();
         assertThat(count("select count(*) from guardian where phone !~ '^21'")).isZero();

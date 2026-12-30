@@ -42,14 +42,6 @@ class EnrollmentChangesIT extends OrganizationBase {
         return principal(t, Role.ADMINISTRATOR, units);
     }
 
-    private UUID unit(Tenant t, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, ?)", id, t.orgId(),
-                "u" + id.toString().substring(0, 12), active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
-
     private UUID teacher(Tenant t) {
         UUID account = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", account, account + "@prof.example");
@@ -174,8 +166,7 @@ class EnrollmentChangesIT extends OrganizationBase {
 
         UUID inactive = klass(t, t.unitId(), bjj, "Parada", "INACTIVE");
         UUID otherKind = klass(t, t.unitId(), modality(t, t.unitId(), 1), "Judô", "ACTIVE");
-        UUID elsewhere = klass(t, unit(t, true), bjj, "Longe", "ACTIVE");
-        for (UUID bad : new UUID[] {inactive, otherKind, elsewhere}) assertThat(changeClass(s, row, bad, List.of(), gestor).getStatus()).isEqualTo(422);
+        for (UUID bad : new UUID[] {inactive, otherKind}) assertThat(changeClass(s, row, bad, List.of(), gestor).getStatus()).isEqualTo(422);
         assertThat(changeClass(s, row, y, List.of(y), gestor).getStatus()).isEqualTo(422);
         assertThat(changeClass(s, row, z, List.of(inactive), gestor).getStatus()).isEqualTo(422);
         assertThat(changeClass(s, row, UUID.randomUUID(), List.of(), gestor).getStatus()).isEqualTo(404);
@@ -206,9 +197,11 @@ class EnrollmentChangesIT extends OrganizationBase {
         assertThat(audits(t, "student.plan_changed")).isEqualTo(3);
 
         UUID inactive = plan(t, t.unitId(), bjj, "Velho", "INACTIVE");
-        UUID otherUnit = plan(t, unit(t, true), bjj, "Longe", "ACTIVE");
         UUID otherKind = plan(t, t.unitId(), modality(t, t.unitId(), 1), "Judô", "ACTIVE");
-        for (UUID bad : new UUID[] {inactive, otherUnit, otherKind}) assertThat(changePlan(s, row, bad, gestor).getStatus()).isEqualTo(422);
+        for (UUID bad : new UUID[] {inactive, otherKind}) assertThat(changePlan(s, row, bad, gestor).getStatus()).isEqualTo(422);
+        Tenant other = tenant();
+        UUID foreign = plan(other, other.unitId(), modality(other, other.unitId(), 0), "De Fora", "ACTIVE");
+        assertThat(changePlan(s, row, foreign, gestor).getStatus()).isEqualTo(404);
         assertThat(changePlan(s, row, UUID.randomUUID(), gestor).getStatus()).isEqualTo(404);
         assertThat(modalityOf(read(s, gestor), row).get("nextPlan").isNull()).isTrue();
     }
@@ -255,43 +248,40 @@ class EnrollmentChangesIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA18 (RN-ALU-07, R15): Administrador só altera a modalidade da sua unidade; Coordenador pode")
+    @DisplayName("CA18 (RN-ALU-07, R15): Auxiliar sem academia no vínculo não altera a modalidade; o Auxiliar da academia e o Dono podem")
     void reachAndProfiles() throws Exception {
         Tenant t = tenant(), other = tenant();
-        UUID bjj = modality(t, t.unitId(), 0);
-        UUID b = unit(t, true);
-        Offer inA = offerOf(t, t.unitId(), bjj, "A"), inB = offerOf(t, b, bjj, "B");
-        UUID judo = modality(t, t.unitId(), 1);
-        Offer judoB = offerOf(t, b, judo, "JB");
+        UUID bjj = modality(t, t.unitId(), 0), judo = modality(t, t.unitId(), 1);
+        Offer inA = offerOf(t, t.unitId(), bjj, "A"), judoOffer = offerOf(t, t.unitId(), judo, "JB");
         UUID s = student(t, "52998224725");
-        AccountPrincipal gestor = coordinator(t), adminA = admin(t, t.unitId());
-        UUID rowA = enroll(s, inA, 5, gestor), rowB = enroll(s, judoB, 5, gestor);
-        UUID spare = klass(t, b, judo, "Reserva", "ACTIVE");
+        AccountPrincipal gestor = coordinator(t), adminA = admin(t, t.unitId()), noUnit = admin(t);
+        UUID rowA = enroll(s, inA, 5, gestor), rowB = enroll(s, judoOffer, 5, gestor);
+        UUID spare = klass(t, t.unitId(), judo, "Reserva", "ACTIVE"), another = plan(t, t.unitId(), judo, "Novo A", "ACTIVE");
 
-        // A modalidade da B é visível ao Administrador da A, mas não alterável.
-        assertThat(modalityOf(read(s, adminA), rowB).get("canEdit").asBoolean()).isFalse();
-        assertThat(changeClass(s, rowB, spare, List.of(), adminA).getStatus()).isEqualTo(403);
-        assertThat(changePlan(s, rowB, plan(t, b, judo, "Novo A", "ACTIVE"), adminA).getStatus()).isEqualTo(403);
+        // Sem academia no vínculo, o Auxiliar não lê nem altera.
+        assertThat(send(HttpMethod.GET, "/" + s + "/enrollment", null, noUnit).getStatus()).isEqualTo(404);
+        assertThat(changeClass(s, rowB, spare, List.of(), noUnit).getStatus()).isEqualTo(404);
+        assertThat(changePlan(s, rowB, another, noUnit).getStatus()).isEqualTo(404);
         assertThat(count("select count(*) from enrollment_modality where id = ? and primary_class_id = ?", rowB, spare)).isZero();
-        // Na unidade dele, pode.
+        // O Auxiliar da academia pode nas duas.
+        assertThat(modalityOf(read(s, adminA), rowB).get("canEdit").asBoolean()).isTrue();
         UUID extraA = klass(t, t.unitId(), bjj, "Extra A", "ACTIVE");
         ok(changeClass(s, rowA, extraA, List.of(), adminA), 200);
-        // Coordenador pode as duas.
-        ok(changeClass(s, rowB, spare, List.of(), gestor), 200);
-        ok(changePlan(s, rowB, plan(t, b, judo, "Novo B", "ACTIVE"), gestor), 200);
+        ok(changeClass(s, rowB, spare, List.of(), adminA), 200);
+        // O Dono também.
+        ok(changePlan(s, rowB, another, gestor), 200);
 
-        UUID home = unit(t, true);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            AccountPrincipal who = principal(t, role, t.unitId(), b, home);
+            AccountPrincipal who = principal(t, role, t.unitId());
             assertThat(changeClass(s, rowB, spare, List.of(), who).getStatus()).as(role.name()).isEqualTo(403);
-            assertThat(changePlan(s, rowB, inB.plan(), who).getStatus()).as(role.name()).isEqualTo(403);
+            assertThat(changePlan(s, rowB, judoOffer.plan(), who).getStatus()).as(role.name()).isEqualTo(403);
         }
         assertThat(changeClass(s, rowB, spare, List.of(), null).getStatus()).isEqualTo(401);
-        assertThat(changePlan(s, rowB, inB.plan(), null).getStatus()).isEqualTo(401);
+        assertThat(changePlan(s, rowB, judoOffer.plan(), null).getStatus()).isEqualTo(401);
 
         // Isolamento: outra organização não enxerga o aluno nem a modalidade.
         AccountPrincipal foreign = coordinator(other);
         assertThat(changeClass(s, rowB, spare, List.of(), foreign).getStatus()).isEqualTo(404);
-        assertThat(changePlan(s, rowB, inB.plan(), foreign).getStatus()).isEqualTo(404);
+        assertThat(changePlan(s, rowB, judoOffer.plan(), foreign).getStatus()).isEqualTo(404);
     }
 }

@@ -60,12 +60,6 @@ class TeacherIT extends OrganizationBase {
                 + "on conflict (organization_id, modality_id) do update set graduation_enabled = excluded.graduation_enabled", t.orgId(), modality, graduation);
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private UUID teacher(Tenant t, String name, String status, UUID account, UUID... units) {
         UUID id = UUID.randomUUID();
         // V142: um e-mail por professor na organização
@@ -151,10 +145,9 @@ class TeacherIT extends OrganizationBase {
     @DisplayName("RNF-51: filtros múltiplos (OU no filtro, E entre filtros, sem linha repetida), ordem pela criação, 50 valores e fora do alcance")
     void multiFilters() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
         UUID jj = modality("Jiu-Jitsu"), judo = modality("Judô");
         UUID ana = teacher(t, "Ana", "ACTIVE", null, t.unitId());
-        UUID beto = teacher(t, "Beto", "ACTIVE", null, second);
+        UUID beto = teacher(t, "Beto", "ACTIVE", null); // sem unidade: fora do alcance do Administrador
         teacher(t, "Caio", "ACTIVE", null, t.unitId());
         teaches(t, ana, jj, null, 0);
         teaches(t, ana, judo, null, 0);
@@ -178,7 +171,7 @@ class TeacherIT extends OrganizationBase {
     @DisplayName("RF-PRO-01 (#470 CA3): modalidades trazem as cores do nível; counts valem para o alcance, sem os filtros")
     void countsAndColors() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
+        var other = tenant();
         UUID jj = modality("Jiu-Jitsu");
         UUID blue = level(t, jj, "Azul", 4);
         adminJdbc().update("update graduation_level set secondary_color = '#445566' where id = ?", blue);
@@ -192,7 +185,7 @@ class TeacherIT extends OrganizationBase {
         UUID ana = teacher(t, "Ana", "ACTIVE", a1, t.unitId());
         teacher(t, "Beto", "ACTIVE", a2, t.unitId());
         teacher(t, "Caio", "INACTIVE", a3, t.unitId());
-        teacher(t, "Dani", "ACTIVE", null, second);
+        teacher(t, "Dani", "ACTIVE", null); // sem unidade: fora do alcance do Administrador
         teaches(t, ana, jj, blue, 1);
         teaches(t, ana, modality("Judô"), null, 0);
         var c = who(t, Role.COORDINATOR);
@@ -210,8 +203,7 @@ class TeacherIT extends OrganizationBase {
         var admin = body(get("", who(t, Role.ADMINISTRATOR)));
         assertThat(admin.get("counts").get("active").asInt()).isEqualTo(2);
         assertThat(admin.get("counts").get("withAccess").asInt()).isEqualTo(1);
-        assertThat(body(get("?unitId=" + second, who(t, Role.ADMINISTRATOR))).get("counts").get("active").asInt()).isEqualTo(2); // a outra unidade não soma
-        var other = tenant();
+        assertThat(body(get("?unitId=" + other.unitId(), who(t, Role.ADMINISTRATOR))).get("counts").get("active").asInt()).isEqualTo(2); // a unidade de outra academia na URL não muda nada
         assertThat(body(get("", who(other, Role.COORDINATOR))).get("counts").get("active").asInt()).isZero();
     }
 
@@ -252,13 +244,12 @@ class TeacherIT extends OrganizationBase {
     @DisplayName("CA1, CA3: Coordenador lista ordenado por nome, com unidades, modalidades com graduação, classCount 0 e envelope")
     void list() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
         UUID jj = modality("Jiu-Jitsu");
         UUID judo = modality("Judô");
         UUID blue = level(t, jj, "Azul", 4);
         offer(t, jj, true);
         UUID zeca = teacher(t, "Zeca", "ACTIVE", null, t.unitId());
-        UUID ana = teacher(t, "Ana", "ACTIVE", null, t.unitId(), second);
+        UUID ana = teacher(t, "Ana", "ACTIVE", null, t.unitId());
         teaches(t, ana, jj, blue, 2);
         teaches(t, ana, judo, null, 0);
         var c = who(t, Role.COORDINATOR);
@@ -274,7 +265,7 @@ class TeacherIT extends OrganizationBase {
         assertThat(first.get("classCount").asInt()).isZero();
         assertThat(first.get("status").asText()).isEqualTo("ACTIVE");
         assertThat(first.get("photoUrl").isNull()).isTrue();
-        assertThat(first.get("units").findValuesAsText("name")).containsExactly("Unit", "Zona Sul");
+        assertThat(first.get("units").findValuesAsText("name")).containsExactly("Unit");
         var mods = first.get("modalities");
         assertThat(mods.findValuesAsText("name")).containsExactly("Jiu-Jitsu", "Judô");
         assertThat(mods.get(0).get("level").asText()).isEqualTo("Azul");
@@ -290,13 +281,12 @@ class TeacherIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA2: filtros q (sem acento e caixa), modalidade, unidade e situação, sozinhos e combinados; status inválido 400")
+    @DisplayName("CA2: filtros q (sem acento e caixa), modalidade e situação, sozinhos e combinados; status inválido 400")
     void filters() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
         UUID jj = modality("Jiu-Jitsu");
         UUID joao = teacher(t, "João Silva", "ACTIVE", null, t.unitId());
-        UUID maria = teacher(t, "Maria 100%", "INACTIVE", null, second);
+        UUID maria = teacher(t, "Maria 100%", "INACTIVE", null, t.unitId());
         teaches(t, joao, jj, null, 0);
         teaches(t, maria, jj, null, 0);
         var c = who(t, Role.COORDINATOR);
@@ -360,27 +350,25 @@ class TeacherIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA6: Administrador só vê professores com unidade dele (e todas as unidades deles); outra unidade na URL não muda nada; demais perfis 403; anônimo 401")
+    @DisplayName("CA6: Administrador só vê professores com unidade dele; unidade de outra academia na URL não muda nada; sem unidade no vínculo, nada; demais perfis 403; anônimo 401")
     void permissions() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
-        teacher(t, "Ana", "ACTIVE", null, t.unitId(), second);
-        teacher(t, "Beto", "ACTIVE", null, second);
+        var other = tenant();
+        teacher(t, "Ana", "ACTIVE", null, t.unitId());
+        teacher(t, "Beto", "ACTIVE", null); // sem unidade: fora do alcance do Administrador
         var admin = who(t, Role.ADMINISTRATOR);
         var data = body(get("", admin));
         assertThat(names(data.get("items"))).containsExactly("Ana");
         assertThat(data.get("total").asInt()).isEqualTo(1);
-        assertThat(data.get("items").get(0).get("units")).hasSize(2);
-        assertThat(names(body(get("?unitId=" + second, admin)).get("items"))).containsExactly("Ana");
-        var noUnits = new br.com.ctcore.identity.AccountPrincipal(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), t.orgId(),
-                Role.ADMINISTRATOR, java.util.Set.of());
-        assertThat(body(get("", noUnits)).get("items")).isEmpty();
+        assertThat(data.get("items").get(0).get("units")).hasSize(1);
+        assertThat(names(body(get("?unitId=" + other.unitId(), admin)).get("items"))).containsExactly("Ana");
         assertThat(body(get("", who(t, Role.COORDINATOR))).get("total").asInt()).isEqualTo(2);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get("", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
         assertThat(get("", null).getStatus()).isEqualTo(401);
         var noUnits = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
+        assertThat(body(get("", noUnits)).get("items")).isEmpty();
         assertThat(body(get("", noUnits)).get("total").asInt()).isZero();
     }
 
@@ -428,11 +416,10 @@ class TeacherIT extends OrganizationBase {
     @DisplayName("RF-PRO-02 CA1, CA3: painel traz todos os campos com contato; a lista continua sem e-mail e telefone")
     void detail() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
         UUID jj = modality("Jiu-Jitsu");
         UUID blue = level(t, jj, "Azul", 4);
         offer(t, jj, true);
-        UUID ana = teacher(t, "Ana", "ACTIVE", null, t.unitId(), second);
+        UUID ana = teacher(t, "Ana", "ACTIVE", null, t.unitId());
         adminJdbc().update("update teacher set bio = 'Faixa azul' where id = ?", ana);
         teaches(t, ana, jj, blue, 2);
         teaches(t, ana, modality("Judô"), null, 0);
@@ -449,7 +436,7 @@ class TeacherIT extends OrganizationBase {
         assertThat(d.get("status").asText()).isEqualTo("ACTIVE");
         assertThat(d.get("access").asText()).isEqualTo("NONE");
         assertThat(d.get("photoUrl").isNull()).isTrue();
-        assertThat(d.get("units").findValuesAsText("name")).containsExactly("Unit", "Zona Sul");
+        assertThat(d.get("units").findValuesAsText("name")).containsExactly("Unit");
         assertThat(d.get("modalities").findValuesAsText("name")).containsExactly("Jiu-Jitsu", "Judô");
         assertThat(d.get("modalities").get(0).get("level").asText()).isEqualTo("Azul");
         assertThat(d.get("modalities").get(0).get("degree").asInt()).isEqualTo(2);
@@ -459,16 +446,15 @@ class TeacherIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-PRO-02 CA2: Administrador só abre professor com unidade dele (e vê todas); demais perfis 403; anônimo 401; inexistente 404")
+    @DisplayName("RF-PRO-02 CA2: Administrador só abre professor com unidade dele; demais perfis 403; anônimo 401; inexistente 404")
     void detailPermissions() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
-        UUID shared = teacher(t, "Ana", "ACTIVE", null, t.unitId(), second);
-        UUID foreign = teacher(t, "Beto", "ACTIVE", null, second);
+        UUID shared = teacher(t, "Ana", "ACTIVE", null, t.unitId());
+        UUID foreign = teacher(t, "Beto", "ACTIVE", null); // sem unidade: fora do alcance
         var admin = who(t, Role.ADMINISTRATOR);
         var open = call(MockMvcRequestBuilders.get("/api/v1/teachers/" + shared), admin).getResponse();
         assertThat(open.getStatus()).isEqualTo(200);
-        assertThat(body(open).get("units")).hasSize(2);
+        assertThat(body(open).get("units")).hasSize(1);
         assertThat(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + foreign), admin).getResponse().getStatus()).isEqualTo(404);
         var noUnits = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
         assertThat(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + shared), noUnits).getResponse().getStatus()).isEqualTo(404);

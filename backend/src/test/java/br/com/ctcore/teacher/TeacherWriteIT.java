@@ -52,13 +52,6 @@ class TeacherWriteIT extends OrganizationBase {
         return id;
     }
 
-    private UUID unit(Tenant t, String name, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, ?)", id, t.orgId(), name,
-                "u" + id.toString().substring(0, 12), active);
-        return id;
-    }
-
     private AccountPrincipal admin(Tenant t, UUID... units) {
         return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
     }
@@ -170,11 +163,11 @@ class TeacherWriteIT extends OrganizationBase {
     @DisplayName("CA1, CA11: Coordenador cria com todos os campos; 201 com detalhe, telefone só com dígitos, aparece na lista e a auditoria não traz contato")
     void create() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
+        var other = tenant();
         UUID jj = modality("Jiu-Jitsu", true, true, t);
         UUID blue = level(t, jj, "Azul", 4);
         UUID judo = modality("Judô", true, false, t);
-        ObjectNode in = input("  Ana Souza ", t.unitId(), second).put("email", "ana.secreta@synthetic.example").put("phone", "(11) 98888-7777")
+        ObjectNode in = input("  Ana Souza ", t.unitId(), other.unitId()).put("email", "ana.secreta@synthetic.example").put("phone", "(11) 98888-7777")
                 .put("bio", "Faixa preta").put("directoryConsent", true).put("consentDeclaredByManagement", true);
         mod(mod(in, jj, blue, 2), judo, null, null);
         var r = ok(send(HttpMethod.POST, "", in, who(t, Role.COORDINATOR)), 201);
@@ -186,6 +179,7 @@ class TeacherWriteIT extends OrganizationBase {
         assertThat(r.get("directoryConsent").asBoolean()).isTrue();
         assertThat(r.get("consentDeclaredByManagement").asBoolean()).isTrue();
         assertThat(r.get("units").findValuesAsText("name")).containsExactly("Unit");
+        assertThat(r.toString()).doesNotContain(other.unitId().toString());
         var mods = r.get("modalities");
         assertThat(mods.findValuesAsText("name")).containsExactly("Jiu-Jitsu", "Judô");
         assertThat(mods.get(0).get("levelId").asText()).isEqualTo(blue.toString());
@@ -224,18 +218,19 @@ class TeacherWriteIT extends OrganizationBase {
     @DisplayName("CA3, CA11: PUT substitui as modalidades, mantém situação e conta, funciona em inativo e audita sem contato")
     void update() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
+        var other = tenant();
         UUID judo = modality("Judô", true, false, t);
         UUID boxe = modality("Boxe", true, false, t);
         UUID id = create(t, mod(input("Ana", t.unitId()).put("email", "velho@synthetic.example"), judo, null, null));
         adminJdbc().update("update teacher set status = 'INACTIVE' where id = ?", id);
         var c = who(t, Role.COORDINATOR);
-        var r = ok(send(HttpMethod.PUT, "/" + id, mod(input("Ana Maria", second).put("email", "novo@synthetic.example").put("phone", "11 3333-4444"),
+        var r = ok(send(HttpMethod.PUT, "/" + id, mod(input("Ana Maria", other.unitId()).put("email", "novo@synthetic.example").put("phone", "11 3333-4444"),
                 boxe, null, null), c), 200);
         assertThat(r.get("name").asText()).isEqualTo("Ana Maria");
         assertThat(r.get("status").asText()).isEqualTo("INACTIVE");
         assertThat(r.get("access").asText()).isEqualTo("NONE");
         assertThat(r.get("units").findValuesAsText("name")).containsExactly("Unit");
+        assertThat(adminJdbc().queryForList("select unit_id from teacher_unit where teacher_id = ?", UUID.class, id)).containsExactly(t.unitId());
         assertThat(r.get("modalities").findValuesAsText("name")).containsExactly("Boxe");
         assertThat(adminJdbc().queryForObject("select name_key from teacher where id = ?", String.class, id)).isEqualTo("ana maria");
         var logged = audits(t, "teacher.updated");
@@ -373,7 +368,7 @@ class TeacherWriteIT extends OrganizationBase {
     @DisplayName("Issue 1268: o corpo não escolhe a unidade; o Administrador sem unidade não cadastra (403) nem alcança o professor (404)")
     void adminReach() throws Exception {
         var t = tenant();
-        UUID b = unit(t, "Zona Sul", true);
+        UUID b = tenant().unitId();
         var a = admin(t, t.unitId());
         UUID id = UUID.fromString(ok(send(HttpMethod.POST, "", input("Ana", b), a), 201).get("id").asText());
         assertThat(adminJdbc().queryForList("select unit_id from teacher_unit where teacher_id = ?", UUID.class, id)).containsExactly(t.unitId());

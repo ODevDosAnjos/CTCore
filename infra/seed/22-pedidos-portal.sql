@@ -9,7 +9,7 @@ select md5('ctcore-seed-portal-request-' || r.k)::uuid, md5('ctcore-seed-org-1')
        case when r.kind = 'CLASS_CHANGE' then md5('ctcore-seed-class-1-9')::uuid end,
        case when r.kind = 'PLAN_CHANGE' then md5('ctcore-seed-plan-1-' || case when r.student = 1 then '2' else '1' end)::uuid end,
        case when r.kind = 'NEW_MODALITY' then (select id from modality where name = case when r.student = 3 then 'Jiu-Jitsu' else 'Muay Thai' end) end,
-       case when r.kind = 'NEW_MODALITY' then md5('ctcore-seed-unit-' || case when r.student = 3 then '1' else '3' end)::uuid end,
+       case when r.kind = 'NEW_MODALITY' then md5('ctcore-seed-unit-1')::uuid end,
        case when r.kind = 'CLOSURE' then r.reason end,
        r.note, r.status, md5('ctcore-seed-account-1')::uuid, '192.0.2.10', now() - r.age::interval,
        case when r.status <> 'OPEN' then now() - interval '1 day' end,

@@ -228,7 +228,6 @@ class AnnouncementCreateIT extends AnnouncementBase {
     @DisplayName("CA11/CA1 (issue 904): Professor não envia (403, com a posição 0 ligada ou não) e nada é gravado; Administrador envia para a academia da sessão e não fora do alcance; Coordenador envia para ORGANIZATION (sem unidade)")
     void permissions() throws Exception {
         Tenant t = tenant();
-        UUID second = secondUnit(t);
         AccountPrincipal teacherAccount = accountIn(t, Role.TEACHER, t.unitId());
         UUID mine = teacher(t, teacherAccount), other = teacher(t, null);
         UUID own = klass(t, "Turma Minha", mine), foreign = klass(t, "Turma Alheia", other);
@@ -255,7 +254,8 @@ class AnnouncementCreateIT extends AnnouncementBase {
         assertThat(count("select count(*) from announcement where title = 'Academia' and unit_id is null and organization_id = ?", t.orgId())).isEqualTo(1);
         assertThat(count("select count(*) from announcement where organization_id = ?", foreignAcademy.orgId())).isZero();
         assertThat(post("/announcements", Map.of("targetKind", "ORGANIZATION", "type", "GENERAL", "title", "T", "body", "B"), accountIn(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(403);
-        assertThat(post("/announcements", Map.of("targetKind", "UNIT", "unitId", second, "type", "GENERAL", "title", "T", "body", "B"), admin).getStatus()).isEqualTo(403);
+        assertThat(post("/announcements", Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "GENERAL", "title", "T", "body", "B"), accountIn(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(403);
+        assertThat(post("/announcements", Map.of("targetKind", "UNIT", "unitId", foreignAcademy.unitId(), "type", "GENERAL", "title", "T", "body", "B"), admin).getStatus()).isEqualTo(404);
         ok(post("/announcements", Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "GENERAL", "title", "T", "body", "B"), admin), 201);
         ok(post("/announcements", Map.of("targetKind", "MODALITY", "unitId", t.unitId(), "modalityId", modality, "type", "GENERAL", "title", "T", "body", "B"), admin), 201);
 

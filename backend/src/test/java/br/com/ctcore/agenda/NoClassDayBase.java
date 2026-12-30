@@ -29,14 +29,6 @@ abstract class NoClassDayBase extends AgendaBase {
         return p;
     }
 
-    protected Tenant secondUnit(Tenant t) {
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", second, t.orgId(),
-                "z" + second.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), second);
-        return new Tenant(t.orgId(), second);
-    }
-
     protected AccountPrincipal admin(Tenant t, UUID... units) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Autor Sintético', 'ACTIVE')", p.accountId(), "agenda-" + p.accountId() + "@example.com");

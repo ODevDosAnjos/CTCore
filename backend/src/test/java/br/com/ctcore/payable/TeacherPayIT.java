@@ -147,25 +147,22 @@ class TeacherPayIT extends PayableBase {
     void invalid() throws Exception {
         var t = tenant();
         var other = tenant();
-        var outside = secondUnit(t);
-        var closed = secondUnit(other);
         UUID teacher = teacher(t, "ACTIVE");
         var coordinator = staff(t, Role.COORDINATOR);
         Map<String, Map<String, Object>> cases = new LinkedHashMap<>();
         cases.put("remuneration.kind", pay("HOURLY", 1L, 1, t.unitId()));
         cases.put("remuneration.amountCents", pay("FIXED", null, 1, t.unitId()));
         cases.put("remuneration.dueDay", pay("FIXED", 1L, 32, t.unitId()));
-        cases.put("remuneration.unitId", pay("FIXED", 1L, 1, outside.unitId()));
+        cases.put("remuneration.unitId", pay("FIXED", 1L, 1, other.unitId()));
         for (var one : cases.entrySet()) {
             var error = ok(put(teacher, one.getValue(), coordinator, t.unitId()), 400);
             assertThat(error.toString()).contains(one.getKey());
         }
         ok(put(teacher, pay("VARIABLE", 1L, 1, t.unitId()), coordinator, t.unitId()), 400);
         ok(put(teacher, pay("FIXED", 1L, 0, t.unitId()), coordinator, t.unitId()), 400);
-        ok(put(teacher, pay("FIXED", 1L, 1, closed.unitId()), coordinator, t.unitId()), 400);
-        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), teacher, outside.unitId());
-        adminJdbc().update("update unit set active = false where id = ?", outside.unitId());
-        ok(put(teacher, pay("FIXED", 1L, 1, outside.unitId()), coordinator, t.unitId()), 400);
+        adminJdbc().update("update unit set active = false where id = ?", t.unitId());
+        var inactive = ok(put(teacher, pay("FIXED", 1L, 1, t.unitId()), coordinator, t.unitId()), 400);
+        assertThat(inactive.toString()).contains("remuneration.unitId");
         assertThat(kindOf(teacher)).isEqualTo("NONE");
         assertThat(accounts(teacher)).isEmpty();
     }
@@ -193,14 +190,12 @@ class TeacherPayIT extends PayableBase {
     @DisplayName("RN-PRO-10 CA7: alterar muda a conta em aberto não vencida; paga ou vencida fica como está")
     void change() throws Exception {
         var t = tenant();
-        var second = secondUnit(t);
         UUID teacher = teacher(t, "ACTIVE");
         save(t, teacher, fixed(t, 180000, 15));
         UUID first = (UUID) only(teacher).get("id");
-        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), teacher, second.unitId());
 
-        ok(put(teacher, pay("FIXED", 200000L, 20, second.unitId()), staff(t, Role.COORDINATOR), t.unitId(), second.unitId()), 200);
-        assertThat(only(teacher)).containsEntry("id", first).containsEntry("amount_cents", 200000L).containsEntry("unit_id", second.unitId());
+        save(t, teacher, fixed(t, 200000, 20));
+        assertThat(only(teacher)).containsEntry("id", first).containsEntry("amount_cents", 200000L).containsEntry("unit_id", t.unitId());
         assertThat(only(teacher).get("due_on").toString()).isEqualTo("2026-12-20");
 
         save(t, teacher, pay("VARIABLE", null, 5, t.unitId()));

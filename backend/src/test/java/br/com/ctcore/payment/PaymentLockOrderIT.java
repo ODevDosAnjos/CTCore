@@ -15,7 +15,6 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -269,24 +268,6 @@ class PaymentLockOrderIT extends PortalPaymentBase {
         Pair p = pair("dez@portal.example");
         var admin = manager(p.t(), Role.ADMINISTRATOR, p.t().unitId());
         assertThat(crossing(CHARGE, p.high(), COUNTER, p.t().unitId(), () -> batch(admin, p.high(), 8000, p.low(), 10000).getStatus())).isEqualTo(201);
-    }
-
-    @Test
-    @DisplayName("#1279 T12: pagamento em grupo de duas unidades: os contadores são travados na ordem das unidades, e não na das cobranças")
-    void batchLocksCountersByUnit() throws Exception {
-        Pair p = pair("onze@portal.example");
-        UUID other = secondUnit(p.t());
-        List<UUID> units = adminJdbc().queryForList("select id from unit where id in (?, ?) order by id", UUID.class, p.t().unitId(), other);
-        // A cobrança da primeira unidade tem o id maior: quem seguisse a ordem das cobranças travaria o contador da segunda antes.
-        UUID inFirst = inUnit(p, 'e', units.get(0)), inSecond = inUnit(p, '2', units.get(1));
-        var admin = manager(p.t(), Role.ADMINISTRATOR, p.t().unitId(), other);
-        assertThat(crossing(COUNTER, units.get(0), COUNTER, units.get(1), () -> batch(admin, inSecond, 100, inFirst, 100).getStatus())).isEqualTo(201);
-    }
-
-    /** Uma avulsa de R$ 1,00 de um aluno novo na unidade dada, com o id começando por {@code first}. */
-    private UUID inUnit(Pair p, char first, UUID unit) {
-        UUID student = BillingFixtures.student(adminJdbc(), p.t().orgId(), unit, "Aluno " + unit);
-        return renamed(BillingFixtures.oneOff(adminJdbc(), p.t().orgId(), unit, student, 100, "OPEN"), first);
     }
 
     @Test

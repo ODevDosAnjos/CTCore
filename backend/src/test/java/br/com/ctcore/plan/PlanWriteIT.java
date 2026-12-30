@@ -83,10 +83,8 @@ class PlanWriteIT extends OrganizationBase {
         return id;
     }
 
-    private UUID unit(Tenant t, String name, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12), active);
-        return id;
+    private void unitActive(Tenant t, boolean active) {
+        adminJdbc().update("update unit set active = ? where id = ?", active, t.unitId());
     }
 
     /** CA3: o nome enviado é ignorado; o servidor gera o nome (RN-PLA-07). */
@@ -108,6 +106,12 @@ class PlanWriteIT extends OrganizationBase {
     /** Faixa padrão da organização (Infantil, Juvenil, Adulto). */
     private UUID ageRange(Tenant t, String name) {
         return adminJdbc().queryForObject("select id from age_range where organization_id = ? and name = ?", UUID.class, t.orgId(), name);
+    }
+
+    /** Administrador sem a academia no vínculo: não alcança nada. */
+    private AccountPrincipal withoutUnit(Tenant t) {
+        return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of())
+                .withKeys(br.com.ctcore.identity.AdminKeys.ALL);
     }
 
     private UUID created(Tenant t, UUID unit, UUID modality, Integer freq) throws Exception {
@@ -161,17 +165,14 @@ class PlanWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-PLA-02: CA2: options devolve classDays (dias distintos de segunda a sábado com turma ativa, só da unidade e da organização)")
+    @DisplayName("RN-PLA-02: CA2: options devolve classDays (dias distintos de segunda a sábado com turma ativa, só da organização)")
     void classDaysOption() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
         UUID jj = bareModality(t, t.unitId(), "Jiu-Jitsu", true, true);
-        bareModality(t, second, "Jiu-Jitsu", true, true);
         UUID judo = bareModality(t, t.unitId(), "Judô", true, true);
         classes(t, t.unitId(), jj, "ACTIVE", 1, 3);
         classes(t, t.unitId(), jj, "ACTIVE", 3, 5, 7); // quarta repetida e domingo não contam
         classes(t, t.unitId(), jj, "INACTIVE", 2, 4, 6); // inativa não conta
-        classes(t, second, jj, "ACTIVE", 1, 2, 3, 4); // outra unidade não conta
         var other = tenant();
         UUID jjOther = bareModality(other, other.unitId(), "Jiu-Jitsu", true, true);
         classes(other, other.unitId(), jjOther, "ACTIVE", 1, 2, 3, 4, 5, 6); // outra organização não conta
@@ -180,7 +181,7 @@ class PlanWriteIT extends OrganizationBase {
         for (JsonNode u : options.get("units")) {
             for (JsonNode m : u.get("modalities")) days.put(u.get("id").asText() + "|" + m.get("id").asText(), m.get("classDays").asInt());
         }
-        assertThat(days).containsEntry(t.unitId() + "|" + jj, 3).containsEntry(t.unitId() + "|" + judo, 0).containsEntry(second + "|" + jj, 4);
+        assertThat(days).hasSize(2).containsEntry(t.unitId() + "|" + jj, 3).containsEntry(t.unitId() + "|" + judo, 0);
     }
 
     @Test
@@ -260,8 +261,6 @@ class PlanWriteIT extends OrganizationBase {
         UUID jj = modality(t, t.unitId(), "Jiu-Jitsu", true, true);
         UUID off = modality(t, t.unitId(), "Judô", false, true);
         UUID notOffered = modality(t, t.unitId(), "Boxe", true, false);
-        UUID closed = unit(t, "Fechada", false);
-        modality(t, closed, "Jiu-Jitsu", true, true);
         var c = who(t, Role.COORDINATOR);
         for (UUID age : new UUID[] {theirAge, UUID.randomUUID()}) {
             assertField(post("", withAge(valid(t.unitId(), jj, 2), age), c), 400, "ageRangeId");
@@ -277,7 +276,9 @@ class PlanWriteIT extends OrganizationBase {
         assertField(post("", valid(t.unitId(), null, 2), c), 400, "modalityId");
         assertField(post("", valid(t.unitId(), off, 2), c), 400, "modalityId");
         assertField(post("", valid(t.unitId(), notOffered, 2), c), 400, "modalityId");
-        assertField(post("", valid(closed, jj, 2), c), 400, "unitId");
+        unitActive(t, false);
+        assertField(post("", valid(t.unitId(), jj, 2), c), 400, "unitId");
+        unitActive(t, true);
         assertField(post("", valid(null, jj, 2), c), 400, "unitId");
         assertField(post("", valid(UUID.randomUUID(), jj, 2), c), 400, "unitId");
         assertThat(planCount(t)).isZero();
@@ -291,13 +292,11 @@ class PlanWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-PLA-07: CA6: mesma modalidade, frequência e faixa entre ativos da unidade dá 409 sem campo; outra faixa, outra unidade, outra modalidade ou primeiro desativado dão 201")
+    @DisplayName("RN-PLA-07: CA6: mesma modalidade, frequência e faixa entre ativos da unidade dá 409 sem campo; outra faixa, outra modalidade ou primeiro desativado dão 201")
     void uniqueOffer() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
         UUID jj = modality(t, t.unitId(), "Jiu-Jitsu", true, true);
         UUID judo = modality(t, t.unitId(), "Judô", true, true);
-        modality(t, second, "Jiu-Jitsu", true, true);
         UUID infantil = ageRange(t, "Infantil");
         var c = who(t, Role.COORDINATOR);
         UUID first = created(t, t.unitId(), jj, 2);
@@ -311,10 +310,9 @@ class PlanWriteIT extends OrganizationBase {
         assertThat(post("", valid(t.unitId(), jj, null), c).getStatus()).isEqualTo(201);
         assertThat(post("", valid(t.unitId(), jj, null), c).getStatus()).isEqualTo(409);
         assertThat(post("", valid(t.unitId(), judo, 2), c).getStatus()).isEqualTo(201);
-        assertThat(post("", valid(second, jj, 2), c).getStatus()).isEqualTo(201);
         assertThat(post("/" + first + "/deactivate", null, c).getStatus()).isEqualTo(200);
         assertThat(post("", valid(t.unitId(), jj, 2), c).getStatus()).isEqualTo(201);
-        assertThat(planCount(t)).isEqualTo(6);
+        assertThat(planCount(t)).isEqualTo(5);
     }
 
     @Test
@@ -357,7 +355,7 @@ class PlanWriteIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select value_cents from plan where id = ?", Long.class, id)).isEqualTo(20000L);
 
         assertField(put(id, valid(t.unitId(), judo, 3), c), 400, "modalityId");
-        assertField(put(id, valid(unit(t, "Outra", true), jj, 3), c), 400, "unitId");
+        assertField(put(id, valid(tenant().unitId(), jj, 3), c), 400, "unitId");
 
         UUID third = created(t, t.unitId(), jj, 2);
         var clash = valid(t.unitId(), jj, 3);
@@ -375,16 +373,17 @@ class PlanWriteIT extends OrganizationBase {
     @DisplayName("CA5, CA14: opções só do alcance, só modalidades ativas e com as faixas etárias da organização; sem vale em outras unidades (issue 1268)")
     void optionsInReach() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
+        var other = tenant();
         modality(t, t.unitId(), "Jiu-Jitsu", true, true);
         modality(t, t.unitId(), "Judô", false, true);
         modality(t, t.unitId(), "Boxe", true, false);
-        modality(t, second, "Jiu-Jitsu", true, true);
+        modality(other, other.unitId(), "Jiu-Jitsu", true, true);
         UUID infantil = ageRange(t, "Infantil");
         var c = who(t, Role.COORDINATOR);
         var options = body(get("/options", c));
         assertThat(options.has("crossUnitTraining")).isFalse();
-        assertThat(options.get("units").findValuesAsText("name")).contains("Zona Sul", "Unit");
+        assertThat(options.get("units")).hasSize(1);
+        assertThat(options.get("units").get(0).get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(options.get("ageRanges").findValuesAsText("name")).containsExactly("Infantil", "Juvenil", "Adulto");
         assertThat(options.get("ageRanges").findValuesAsText("id")).contains(infantil.toString()).containsExactlyInAnyOrderElementsOf(
                 adminJdbc().queryForList("select id::text from age_range where organization_id = ?", String.class, t.orgId()));
@@ -395,6 +394,9 @@ class PlanWriteIT extends OrganizationBase {
         assertThat(admin.get("units")).hasSize(1);
         assertThat(admin.get("units").get(0).get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(admin.get("ageRanges").findValuesAsText("name")).containsExactly("Infantil", "Juvenil", "Adulto");
+        var none = body(get("/options", withoutUnit(t)));
+        assertThat(none.get("units")).isEmpty();
+        assertThat(none.get("ageRanges").findValuesAsText("name")).containsExactly("Infantil", "Juvenil", "Adulto");
     }
 
     @Test
@@ -442,19 +444,26 @@ class PlanWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA10, #653 CA15: Administrador só age nas unidades dele; Professor, Aluno e Responsável 403 (também com faixa etária); anônimo 401")
+    @DisplayName("CA10, #653 CA15: Administrador só age no que está no alcance; Professor, Aluno e Responsável 403 (também com faixa etária); anônimo 401")
     void permissions() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
+        var other = tenant();
         UUID jj = modality(t, t.unitId(), "Jiu-Jitsu", true, true);
-        modality(t, second, "Jiu-Jitsu", true, true);
+        modality(other, other.unitId(), "Jiu-Jitsu", true, true);
         UUID age = ageRange(t, "Infantil");
         UUID mine = created(t, t.unitId(), jj, 2);
-        UUID theirs = created(t, second, jj, 2);
+        UUID theirs = created(other, other.unitId(), jj, 2);
         var admin = who(t, Role.ADMINISTRATOR);
+        var noUnits = withoutUnit(t);
 
-        assertThat(post("", withAge(valid(second, jj, 3), age), admin).getStatus()).isEqualTo(403);
-        assertThat(put(theirs, valid(second, jj, 3), admin).getStatus()).isEqualTo(404);
+        assertThat(post("", withAge(valid(t.unitId(), jj, 3), age), noUnits).getStatus()).isEqualTo(403);
+        assertThat(put(mine, valid(t.unitId(), jj, 3), noUnits).getStatus()).isEqualTo(404);
+        assertThat(post("/" + mine + "/deactivate", null, noUnits).getStatus()).isEqualTo(404);
+        assertThat(post("/" + mine + "/activate", null, noUnits).getStatus()).isEqualTo(404);
+        assertThat(get("/" + mine + "/value-impact?valueCents=100", noUnits).getStatus()).isEqualTo(404);
+
+        assertThat(post("", withAge(valid(other.unitId(), jj, 3), age), admin).getStatus()).isEqualTo(403);
+        assertThat(put(theirs, valid(other.unitId(), jj, 3), admin).getStatus()).isEqualTo(404);
         assertThat(post("/" + theirs + "/deactivate", null, admin).getStatus()).isEqualTo(404);
         assertThat(post("/" + theirs + "/activate", null, admin).getStatus()).isEqualTo(404);
         assertThat(get("/" + theirs + "/value-impact?valueCents=100", admin).getStatus()).isEqualTo(404);

@@ -125,14 +125,14 @@ class StudentClassChangeBatchIT extends PortalRequestBase {
     }
 
     @Test
-    @DisplayName("CA8: Professor e turma de unidade fora do alcance 403; turma ou aluno de outra organização 404")
+    @DisplayName("CA8: Professor e Auxiliar sem academia no vínculo 403; turma ou aluno de outra organização 404")
     void permissions() throws Exception {
         Tenant t = tenant(), other = tenant();
         Setup a = setup(t, student(t, "Aluno Um", "1990-01-01", null), 0);
         Setup theirs = setup(other, student(other, "Aluno Alheio", "1990-01-01", null), 0);
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
         assertThat(change(manager(t, Role.TEACHER), a.otherClass(), a.student()).getStatus()).isEqualTo(403);
-        assertThat(change(manager(t, Role.ADMINISTRATOR, secondUnit(t)), a.otherClass(), a.student()).getStatus()).isEqualTo(403);
+        assertThat(change(manager(t, Role.ADMINISTRATOR), a.otherClass(), a.student()).getStatus()).isEqualTo(403);
         assertThat(change(admin, theirs.otherClass(), a.student()).getStatus()).isEqualTo(404);
         assertThat(change(admin, a.otherClass(), a.student(), theirs.student()).getStatus()).isEqualTo(404);
         assertThat(primary(a)).isEqualTo(a.klass());

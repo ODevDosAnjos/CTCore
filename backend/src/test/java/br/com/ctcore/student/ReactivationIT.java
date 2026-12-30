@@ -50,8 +50,7 @@ class ReactivationIT extends BlockBase {
         Blocked b = blocked("balcao@aluno.example"), other = blocked("outra@aluno.example");
         UUID management = setup(b.t(), b.student(), 1).row();
         status(management, "BLOCKED_MANAGEMENT");
-        UUID unitB = secondUnit(b.t());
-        AccountPrincipal admin = manager(b.t(), Role.ADMINISTRATOR, b.t().unitId()), elsewhere = manager(b.t(), Role.ADMINISTRATOR, unitB),
+        AccountPrincipal admin = manager(b.t(), Role.ADMINISTRATOR, b.t().unitId()), elsewhere = manager(b.t(), Role.ADMINISTRATOR),
                 foreign = manager(other.t(), Role.ADMINISTRATOR, other.t().unitId());
         UUID account = br.com.ctcore.notification.PortalNoticeFixtures.studentAccount(adminJdbc(), b.student());
 

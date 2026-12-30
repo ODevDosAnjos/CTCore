@@ -54,7 +54,7 @@ class AnnouncementStudentsIT extends AnnouncementBase {
         assertThat(fields.get("message").asText()).startsWith("Aluno Sintetico:");
         assertThat(post("/announcements", to(t.unitId(), marked, student(other, "1990-01-01")), coordinator).getStatus()).isEqualTo(404);
         assertThat(post("/announcements", to(t.unitId(), marked), accountIn(t, Role.TEACHER, t.unitId())).getStatus()).isEqualTo(403);
-        assertThat(post("/announcements", to(t.unitId(), marked), accountIn(t, Role.ADMINISTRATOR, secondUnit(t))).getStatus()).isEqualTo(403);
+        assertThat(post("/announcements", to(t.unitId(), marked), accountIn(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(403);
         assertThat(count("select count(*) from announcement")).isZero();
         assertThat(count("select count(*) from email_message")).isZero();
     }

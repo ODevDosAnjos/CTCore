@@ -1,6 +1,5 @@
 package br.com.ctcore.payment;
 
-import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -82,7 +81,7 @@ public class PortalPayments {
         terms.requireAccepted(who);
         List<UUID> sorted = PaymentProofs.selection(ids, "ids");
         return transactions.execute(() -> {
-            List<Charge> all = payable(who, sorted, "ids");
+            List<Charge> all = payable(who, sorted);
             UUID org = who.organizationId();
             return new Options(online(org, all.get(0).unitId()), new Unit(all.get(0).unitId(), all.get(0).unit()), all.stream().mapToLong(c -> c.item().amountCents()).sum(),
                     all.stream().map(Charge::item).toList(), pendingBoleto(org, sorted));
@@ -101,7 +100,7 @@ public class PortalPayments {
         boolean done = transactions.execute(() -> jdbc.sql("select count(*) > 0 from payment_attempt where id = :id and organization_id = :org "
                 + "and (provider_id is not null or status <> 'CREATED')").param("id", id).param("org", who.organizationId()).query(Boolean.class).single());
         if (done) return status(who, id);
-        UUID unit = transactions.execute(() -> payable(who, sorted, "chargeIds").get(0).unitId());
+        UUID unit = transactions.execute(() -> payable(who, sorted).get(0).unitId());
         var a = attempts.start(who.organizationId(), unit, sorted, id, new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), ip);
         return status(who, a.id());
     }
@@ -172,17 +171,14 @@ public class PortalPayments {
         });
     }
 
-    /** Dentro da transação: 404 fora do vínculo, 403 sem direito de pagar, 409 fora de aberta, 422 em {@code field} se de unidades diferentes. */
-    private List<Charge> payable(AccountPrincipal who, List<UUID> sorted, String field) {
+    /** Dentro da transação: 404 fora do vínculo, 403 sem direito de pagar, 409 fora de aberta. */
+    private List<Charge> payable(AccountPrincipal who, List<UUID> sorted) {
         List<Charge> all = new ArrayList<>();
         for (UUID id : sorted) {
             Charge c = charge(who.organizationId(), id);
             terms.requirePayer(who, c.item().studentId());
             if (!"OPEN".equals(c.status())) throw new ApiStatusException(ErrorCode.CHARGE_NOT_PAYABLE);
             all.add(c);
-        }
-        if (all.stream().map(Charge::unitId).distinct().count() > 1) {
-            throw new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field(field, "cobranças de academias diferentes")));
         }
         return all;
     }

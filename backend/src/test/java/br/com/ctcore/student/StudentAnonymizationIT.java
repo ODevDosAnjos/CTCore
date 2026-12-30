@@ -309,8 +309,7 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
             assertThat(check(s.who, mine).getStatus()).as(role.name()).isEqualTo(403);
             assertThat(anonymize(s, mine).getStatus()).as(role.name()).isEqualTo(403);
         }
-        UUID far = secondUnit(a);
-        Staff outside = new Staff(a, Role.ADMINISTRATOR, far);
+        Staff outside = new Staff(a, Role.ADMINISTRATOR); // vínculo sem academia
         assertThat(check(outside.who, mine).getStatus()).isEqualTo(404);
         assertThat(anonymize(outside, mine).getStatus()).isEqualTo(404);
         assertThat(check(coord.who, foreign).getStatus()).isEqualTo(404);

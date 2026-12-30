@@ -42,11 +42,6 @@ public abstract class PortalRequestBaseAccess extends PortalRequestBase {
     }
 
     @Override
-    public UUID secondUnit(Tenant t) {
-        return super.secondUnit(t);
-    }
-
-    @Override
     public AccountPrincipal manager(Tenant t, Role role, UUID... units) {
         return super.manager(t, role, units);
     }

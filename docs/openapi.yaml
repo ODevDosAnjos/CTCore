@@ -5591,7 +5591,7 @@ paths:
         `ids` com 1 a 20 cobranças abertas da mesma unidade, todas de alunos que a conta paga. Devolve a unidade, as cobranças, `totalCents` (a soma exata dos
         valores, sem taxa, igual em todos os meios), `online` e `pendingBoleto`. O meio é escolhido na página do provedor (RN-PAG-04). `online` é falso com o
         provedor desligado, a unidade não conectada ou nenhum meio ligado (o portal usa o Pix na chave, RN-PAG-17). `pendingBoleto` traz o boleto já gerado e a
-        vencer de alguma das cobranças, para avisar antes de pagar de novo. Lista vazia, mais de 20, repetida ou de unidades diferentes: 422 no campo `ids`.
+        vencer de alguma das cobranças, para avisar antes de pagar de novo. Lista vazia, mais de 20 ou repetida: 422 no campo `ids`.
         Cobrança de aluno não ligado à conta, de outra organização ou inexistente: 404; responsável não financeiro do menor: 403; fora de aberta (paga, cancelada,
         renegociada ou em conferência): 409 `CHARGE_NOT_PAYABLE`. Com termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -5614,7 +5614,7 @@ paths:
       description: |
         Multipart com `chargeIds` (1 a 20 cobranças abertas da mesma unidade, de alunos que a conta paga) e `file` (JPG, PNG, WebP ou PDF, até 5 MB, conferido pelo
         conteúdo). Grava um comprovante pendente por cobrança com o mesmo arquivo, põe todas em `IN_REVIEW` e audita cada envio (`payment_proof.sent`, sem a chave do
-        arquivo), tudo ou nada. Seleção inválida (vazia, mais de 20, repetida ou de unidades diferentes): 422 em `chargeIds`; arquivo ausente, vazio, grande demais ou
+        arquivo), tudo ou nada. Seleção inválida (vazia, mais de 20 ou repetida): 422 em `chargeIds`; arquivo ausente, vazio, grande demais ou
         de outro tipo: 422 em `file`. Cobrança fora de aberta: 409 `CHARGE_NOT_PAYABLE`; aluno não ligado: 404; responsável não financeiro: 403; unidade sem chave Pix:
         422 `PIX_KEY_MISSING`; unidade não conectada com a chave "Aceitar Pix na chave" desligada: 422 `PIX_KEY_UNAVAILABLE`. Cada comprovante é decidido um a um pela gestão.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -5645,7 +5645,7 @@ paths:
         `ids` com 1 a 20 cobranças abertas da mesma unidade, todas de alunos que a conta paga. Devolve a unidade, as cobranças, `totalCents` (a soma exata dos
         valores, sem taxa, igual em todos os meios) e `methods`, só os meios da 1.0 ligados na unidade, nesta ordem: `PIX`, `CREDIT_CARD`, `DEBIT_CARD` (boleto
         nunca vem). Com o provedor desligado, a unidade não conectada ou nenhum desses meios ligado: `online` falso e `methods` vazio (o portal usa o Pix na chave,
-        RN-PAG-17). Lista vazia, mais de 20, repetida ou de unidades diferentes: 422 no campo `ids`. Cobrança de aluno não ligado à conta, de outra organização ou
+        RN-PAG-17). Lista vazia, mais de 20 ou repetida: 422 no campo `ids`. Cobrança de aluno não ligado à conta, de outra organização ou
         inexistente: 404; responsável não financeiro do menor: 403; fora de aberta (paga, cancelada, renegociada ou em conferência): 409 `CHARGE_NOT_PAYABLE`. Com
         termo pendente: 403 `TERM_PENDING`. Gestão e Professor: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]

@@ -168,8 +168,6 @@ class StudentInviteLinkIT extends OrganizationBase {
         AccountPrincipal who = coordinator(t);
         String id = create(t, who, 8), g = guardianId(id);
         String adult = invitedAdult(t, who);
-        UUID other = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", other, t.orgId(), "u" + other.toString().substring(0, 12));
         Tenant outside = tenant();
         long invites = count("select count(*) from account_invite");
         for (String path : new String[]{"/" + id + "/guardians/" + g + "/invite/link", "/" + adult + "/portal-invite/link"}) {
@@ -177,7 +175,7 @@ class StudentInviteLinkIT extends OrganizationBase {
                 assertThat(post(path, who(t, role)).getStatus()).as(path + role).isEqualTo(403);
             }
             assertThat(post(path, null).getStatus()).as(path).isEqualTo(401);
-            assertThat(post(path, admin(t, other)).getStatus()).as(path).isEqualTo(404);
+            assertThat(post(path, admin(t)).getStatus()).as(path).isEqualTo(404); // vínculo sem academia
             assertThat(post(path, coordinator(outside)).getStatus()).as(path).isEqualTo(404);
         }
         assertThat(count("select count(*) from account_invite")).isEqualTo(invites);

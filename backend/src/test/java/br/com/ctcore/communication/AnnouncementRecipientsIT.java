@@ -94,25 +94,30 @@ class AnnouncementRecipientsIT extends AnnouncementBase {
     void scopes() throws Exception {
         Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
-        UUID unit2 = secondUnit(t), teacher = teacher(t, null);
+        UUID teacher = teacher(t, null);
         UUID jiu = modality(t), other = adminJdbc().queryForObject("select id from modality where name <> 'Jiu-Jitsu' order by name limit 1", UUID.class);
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", t.orgId(), other);
         adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true) on conflict do nothing", t.orgId(), t.unitId(), other);
-        UUID classA = klass(t, "Turma A", teacher), classB = klass(t, "Turma B", teacher), classC = klassIn(t, unit2, "Turma C", teacher, "ACTIVE");
+        UUID classA = klass(t, "Turma A", teacher), classB = klass(t, "Turma B", teacher);
         adminJdbc().update("update training_class set modality_id = ? where id = ?", other, classB);
-        for (Object[] row : new Object[][] {{classA, t.unitId(), jiu}, {classB, t.unitId(), other}, {classC, unit2, jiu}}) {
+        for (Object[] row : new Object[][] {{classA, jiu}, {classB, other}}) {
             UUID student = student(t, "1990-01-01");
-            EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, (UUID) row[1], "ACTIVE", (UUID) row[2], (UUID) row[0], null, teacher);
+            EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, t.unitId(), "ACTIVE", (UUID) row[1], (UUID) row[0], null, teacher);
         }
+        // matrícula de outra academia: não entra em nenhum recorte
+        Tenant elsewhere = tenant();
+        UUID theirTeacher = teacher(elsewhere, null);
+        EnrollmentFixtures.enroll(adminJdbc(), elsewhere.orgId(), student(elsewhere, "1990-01-01"), elsewhere.unitId(), "ACTIVE", jiu,
+                klassIn(elsewhere, elsewhere.unitId(), "Turma C", theirTeacher, "ACTIVE"), null, theirTeacher);
         UUID extra = student(t, "1990-01-01");
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), extra, t.unitId(), "ACTIVE", other, classB, classA, teacher);
 
         assertThat(preview(coordinator, Map.of("targetKind", "MODALITY", "unitId", t.unitId(), "modalityId", jiu, "channels", List.of())).get("recipients").asInt()).isEqualTo(1);
         assertThat(preview(coordinator, Map.of("targetKind", "UNIT", "unitId", t.unitId(), "channels", List.of())).get("recipients").asInt()).isEqualTo(3);
-        assertThat(preview(coordinator, Map.of("targetKind", "ORGANIZATION", "channels", List.of())).get("recipients").asInt()).isEqualTo(4);
+        assertThat(preview(coordinator, Map.of("targetKind", "ORGANIZATION", "channels", List.of())).get("recipients").asInt()).isEqualTo(3);
         assertThat(preview(coordinator, toClass(classA)).get("recipients").asInt()).isEqualTo(2);
         // CA7: alunos distintos (o aluno com dois horários conta uma vez).
         assertThat(preview(coordinator, Map.of("targetKind", "UNIT", "unitId", t.unitId(), "channels", List.of())).get("students").asInt()).isEqualTo(3);
-        assertThat(preview(coordinator, Map.of("targetKind", "ORGANIZATION", "channels", List.of())).get("students").asInt()).isEqualTo(4);
+        assertThat(preview(coordinator, Map.of("targetKind", "ORGANIZATION", "channels", List.of())).get("students").asInt()).isEqualTo(3);
     }
 }

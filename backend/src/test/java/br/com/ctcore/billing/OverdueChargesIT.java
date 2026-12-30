@@ -188,11 +188,8 @@ class OverdueChargesIT extends ChargeActionsBase {
         Tenant t = tenant(), other = tenant();
         var coordinator = account(t, Role.COORDINATOR);
         UUID anna = named(t, "ana paula"), bruno = named(t, "bruno");
-        UUID second = adminJdbc().queryForObject("select gen_random_uuid()", UUID.class);
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Segunda', ?)", second, t.orgId(), "seg-" + second);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), second);
         UUID a = overdue(t, anna, 10, 300), b = overdue(t, bruno, 20, 100);
-        UUID c = charge(t, second, bruno, today().minusDays(15), 200, "OPEN");
+        UUID c = overdue(t, bruno, 15, 200);
 
         assertThat(items("?q=ANÁ", coordinator)).hasSize(1).first().satisfies(i -> assertThat(i.get("id").asText()).isEqualTo(a.toString()));
         assertThat(items("?sort=amount,asc", coordinator)).extracting(i -> i.get("id").asText()).containsExactly(b.toString(), c.toString(), a.toString());
@@ -205,22 +202,22 @@ class OverdueChargesIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("Administrador só vê as unidades dele; sem unidade no alcance a lista é vazia")
+    @DisplayName("Administrador só vê o que está no alcance; sem a academia no vínculo a lista é vazia")
     void administratorReach() throws Exception {
-        Tenant t = tenant();
+        Tenant t = tenant(), other = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Segunda', ?)", second, t.orgId(), "seg-" + second);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), second);
         UUID s = named(t, "alcance");
         UUID mine = overdue(t, s, 5, 100);
-        charge(t, second, s, today().minusDays(6), 200, "OPEN");
+        overdue(other, named(other, "de fora"), 6, 200);
         assertThat(items("", admin)).extracting(i -> i.get("id").asText()).containsExactly(mine.toString());
         // A unidade de fora do alcance não aparece, mesmo pedida na URL
-        assertThat(items("?unitId=" + second, admin)).extracting(i -> i.get("id").asText()).containsExactly(mine.toString());
-        assertThat(items("", account(t, Role.COORDINATOR))).hasSize(2);
+        assertThat(items("?unitId=" + other.unitId(), admin)).extracting(i -> i.get("id").asText()).containsExactly(mine.toString());
+        assertThat(items("", account(t, Role.COORDINATOR))).extracting(i -> i.get("id").asText()).containsExactly(mine.toString());
         var nobody = new br.com.ctcore.identity.AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         assertThat(items("", nobody)).isEmpty();
+        // Vínculo que só lista a unidade de outra academia: o filtro do código tira tudo.
+        var foreignUnit = new br.com.ctcore.identity.AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of(other.unitId()));
+        assertThat(items("", foreignUnit)).isEmpty();
     }
 
     @Test

@@ -15,18 +15,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** RF-COB-02 (CA3, CA4): painel, cancelar e renegociar isolados entre perfis, unidades e organizações, no filtro e na RLS. */
+/** RF-COB-02 (CA3, CA4): painel, cancelar e renegociar isolados entre perfis, alcance e organizações, no filtro e na RLS. */
 class ChargeActionsIsolationIT extends ChargeActionsBase {
     @Autowired JdbcClient jdbc;
     @Autowired OrganizationTransactions transactions;
     @Autowired ChargeActions actions;
-
-    private UUID secondUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
 
     private int[] attempt(UUID charge, AccountPrincipal who) throws Exception {
         String first = LocalDate.now().plusDays(5).toString();
@@ -36,18 +29,17 @@ class ChargeActionsIsolationIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA3: Professor, Aluno, Responsável e anônimo não leem nem alteram; Administrador da outra unidade recebe 404; Coordenador atua nas duas unidades")
+    @DisplayName("CA3: Professor, Aluno, Responsável e anônimo não leem nem alteram; Administrador sem a academia no vínculo recebe 404; Coordenador atua na academia")
     void profiles() throws Exception {
-        Tenant t = tenant();
-        UUID b = secondUnit(t);
+        Tenant t = tenant(), other = tenant();
         UUID s = student(t);
-        UUID inA = open(t, s, 1000), inB = charge(t, b, s, LocalDate.now().plusDays(5), 1000, "OPEN");
+        UUID inA = open(t, s, 1000), inB = open(t, s, 1000);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(attempt(inA, account(t, role))).as(role.name()).containsExactly(403, 403, 403);
         }
         assertThat(attempt(inA, null)).containsExactly(401, 401, 401);
-        var adminA = account(t, Role.ADMINISTRATOR);
-        assertThat(attempt(inB, adminA)).containsExactly(404, 404, 404);
+        var outsideReach = withoutUnit(t);
+        assertThat(attempt(inB, outsideReach)).containsExactly(404, 404, 404);
         assertThat(status(inA) + status(inB)).isEqualTo("OPENOPEN");
         assertThat(count("select count(*) from charge")).isEqualTo(2);
         assertThat(audits(t, "charge.canceled") + audits(t, "charge.renegotiated")).isZero();
@@ -58,10 +50,11 @@ class ChargeActionsIsolationIT extends ChargeActionsBase {
         assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(inA), null, LocalDate.now().plusDays(5).toString(), 1, "DUE_DATE_CHANGE"), coordinator).getStatus())
                 .isEqualTo(201);
         // Renegociar misturando uma cobrança fora do alcance do Administrador: 404, sem efeito nas outras.
-        UUID again = open(t, s, 500), outside = charge(t, b, s, LocalDate.now().plusDays(5), 500, "OPEN");
+        var adminA = account(t, Role.ADMINISTRATOR);
+        UUID again = open(t, s, 500), outside = open(other, student(other), 500);
         assertThat(send(HttpMethod.POST, "/charges/renegotiate", renegotiation(ids(again, outside), null, LocalDate.now().plusDays(5).toString(), 1, "DUE_DATE_CHANGE"), adminA).getStatus())
                 .isEqualTo(404);
-        assertThat(status(again)).isEqualTo("OPEN");
+        assertThat(status(again) + status(outside)).isEqualTo("OPENOPEN");
     }
 
     @Test

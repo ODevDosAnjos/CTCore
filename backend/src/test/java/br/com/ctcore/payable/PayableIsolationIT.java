@@ -51,16 +51,15 @@ class PayableIsolationIT extends PayableBase {
     }
 
     @Test
-    @DisplayName("CA2: o Administrador da unidade A não lista, abre, edita, paga nem cancela a conta da B; lançar na B dá 403")
+    @DisplayName("CA2: o Administrador sem a academia no vínculo não lista, abre, edita, paga nem cancela a conta dela; lançar dá 403")
     void units() throws Exception {
         var a = tenant();
-        var b = secondUnit(a);
-        UUID inB = payable(b, "FIXED", 1000L, "2026-12-20", "PAYABLE");
-        var admin = staff(a, Role.ADMINISTRATOR);
-        for (String route : new String[] {"get", "update", "confirm", "pay", "undo", "cancel", "stop"}) assertThat(call(route, inB, admin, a)).as(route).isEqualTo(404);
-        assertThat(call("create", inB, admin, b)).isEqualTo(403);
-        assertThat(send(HttpMethod.GET, "", null, admin).getContentAsString()).doesNotContain(inB.toString());
-        assertThat(status(inB)).isEqualTo("PAYABLE");
+        UUID inA = payable(a, "FIXED", 1000L, "2026-12-20", "PAYABLE");
+        var admin = withoutUnit(a);
+        for (String route : new String[] {"get", "update", "confirm", "pay", "undo", "cancel", "stop"}) assertThat(call(route, inA, admin, a)).as(route).isEqualTo(404);
+        assertThat(call("create", inA, admin, a)).isEqualTo(403);
+        assertThat(send(HttpMethod.GET, "", null, admin).getContentAsString()).doesNotContain(inA.toString());
+        assertThat(status(inA)).isEqualTo("PAYABLE");
         assertThat(count("select count(*) from payable")).isEqualTo(1);
     }
 
@@ -105,12 +104,12 @@ class PayableIsolationIT extends PayableBase {
     }
 
     @Test
-    @DisplayName("CA4: sem unidade, lançar é 422 no campo unitId para Coordenador e Administrador; o Coordenador lista as contas de todas as unidades")
+    @DisplayName("CA4: sem unidade, lançar é 422 no campo unitId para Coordenador e Administrador; o Coordenador lista as contas da academia, não as de outra")
     void noUnit() throws Exception {
         var t = tenant();
-        var second = secondUnit(t);
         payable(t, "ONE_TIME", 100L, "2026-12-20", "PAYABLE");
-        payable(second, "ONE_TIME", 100L, "2026-12-20", "PAYABLE");
+        payable(t, "ONE_TIME", 100L, "2026-12-20", "PAYABLE");
+        payable(tenant(), "ONE_TIME", 100L, "2026-12-20", "PAYABLE");
         for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR}) {
             var body = body(t);
             body.remove("unitId");
@@ -119,6 +118,6 @@ class PayableIsolationIT extends PayableBase {
             assertThat(r.getContentAsString()).contains("unitId");
         }
         assertThat(json.readTree(send(HttpMethod.GET, "", null, staff(t, Role.COORDINATOR)).getContentAsString()).get("total").asInt()).isEqualTo(2);
-        assertThat(count("select count(*) from payable")).isEqualTo(2);
+        assertThat(count("select count(*) from payable")).isEqualTo(3);
     }
 }

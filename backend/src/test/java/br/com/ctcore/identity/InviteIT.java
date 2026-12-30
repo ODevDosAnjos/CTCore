@@ -53,7 +53,7 @@ class InviteIT extends PostgresIT {
                 new LoginAttempts(jdbc, clock, 5, Duration.ofMinutes(15), 20, 5), clock);
         admin.update("insert into organization (id, name) values (?, 'Org'), (?, 'Org2')", org, org2);
         admin.update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'U', ?), (?, ?, 'U2', ?)",
-                unit, org, "u-" + unit, unit2, org, "u-" + unit2);
+                unit, org, "u-" + unit, unit2, org2, "u-" + unit2);
         admin.update("insert into account (id, email, status) values (?, 'coord@x.com', 'ACTIVE')", coordinatorAccount);
         coordinator = new Inviter(coordinatorAccount, Role.COORDINATOR, Set.of());
         administrator = new Inviter(coordinatorAccount, Role.ADMINISTRATOR, Set.of(unit));
@@ -138,6 +138,9 @@ class InviteIT extends PostgresIT {
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> invites.invite(administrator, org, "t@x.com", "T", Role.TEACHER, Set.of(unit2), null))
                 .isInstanceOf(AccessDeniedException.class);
+        Inviter withoutUnit = new Inviter(coordinatorAccount, Role.ADMINISTRATOR, Set.of()); // sem unidade no vínculo não alcança nenhuma
+        assertThatThrownBy(() -> invites.invite(withoutUnit, org, "t@x.com", "T", Role.TEACHER, Set.of(unit), null))
+                .isInstanceOf(AccessDeniedException.class);
         invites.invite(administrator, org, "t@x.com", "T", Role.TEACHER, Set.of(unit), null);
         assertThat(admin.queryForObject("select count(*) from account_link_unit where unit_id = ?", Long.class, unit)).isEqualTo(1);
 
@@ -176,11 +179,11 @@ class InviteIT extends PostgresIT {
     @DisplayName("CA16: convite pendente mostra organização, quem convidou e unidades; vencido ou inexistente não mostra nada")
     void describeShowsNamesOnlyWhenPending() {
         admin.update("update account set name = 'Carla Coord' where id = ?", coordinatorAccount);
-        var issued = invites.invite(coordinator, org, "d@x.com", "D", Role.ADMINISTRATOR, Set.of(unit, unit2), null);
+        var issued = invites.invite(coordinator, org, "d@x.com", "D", Role.ADMINISTRATOR, Set.of(unit), null);
         var info = invites.describe(issued.code());
         assertThat(info.organizationName()).isEqualTo("Org");
         assertThat(info.invitedByName()).isEqualTo("Carla Coord");
-        assertThat(info.unitNames()).containsExactly("U", "U2");
+        assertThat(info.unitNames()).containsExactly("U");
         clock.now = clock.now.plus(Duration.ofDays(7)).plusSeconds(1);
         assertThatThrownBy(() -> invites.describe(issued.code()))
                 .isInstanceOfSatisfying(IdentityException.class, e -> assertThat(e.code()).isEqualTo(Code.INVITE_INVALID));

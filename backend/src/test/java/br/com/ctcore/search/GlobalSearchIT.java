@@ -30,12 +30,6 @@ class GlobalSearchIT extends OrganizationBase {
         truncateCascade(adminJdbc(), "organization", "account");
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, true)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private UUID student(Tenant t, UUID unit, String name, String cpf, String email, String phone) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, cpf, email, phone, postal_code, street, number, "
@@ -211,28 +205,28 @@ class GlobalSearchIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-BUS-01 CA6: nada de outra organização; o Administrador da unidade A não vê só da B")
+    @DisplayName("RF-BUS-01 CA6: nada de outra organização; o Administrador da unidade acha só o dela e, sem unidade no vínculo, nada")
     void isolation() throws Exception {
         Tenant a = tenant(), other = tenant();
-        UUID b = unit(a, "Unidade B");
+        UUID b = other.unitId();
         UUID sa = student(a, a.unitId(), "Carlos Alfa");
-        UUID sb = student(a, b, "Carlos Beta");
+        UUID sb = student(other, b, "Carlos Beta");
         guardian(a, sa, "Carla Alfa", "52998224725", "carla@exemplo.test", "11911110000");
-        guardian(a, sb, "Carla Beta", "11144477735", "carla2@exemplo.test", "11922220000");
+        guardian(other, sb, "Carla Beta", "11144477735", "carla2@exemplo.test", "11922220000");
         teacher(a, "Carlos Prof A", null, null, a.unitId());
-        teacher(a, "Carlos Prof B", null, null, b);
+        teacher(other, "Carlos Prof B", null, null, b);
         klass(a, a.unitId(), "Carlos Turma A");
-        klass(a, b, "Carlos Turma B");
+        klass(other, b, "Carlos Turma B");
         charge(a, a.unitId(), sa, null, "2030-01-10");
-        charge(a, b, sb, null, "2030-01-10");
+        charge(other, b, sb, null, "2030-01-10");
         student(other, other.unitId(), "Carlos Intruso");
         klass(other, other.unitId(), "Carlos Turma Alheia");
 
         JsonNode asCoordinator = ok("?q=carl", who(a, Role.COORDINATOR));
-        assertThat(names(asCoordinator.get("people"))).hasSize(5).doesNotContain("Carlos Intruso");
-        assertThat(asCoordinator.get("peopleTotal").asLong()).isEqualTo(6);
-        assertThat(asCoordinator.get("classesTotal").asLong()).isEqualTo(2);
-        assertThat(asCoordinator.get("chargesTotal").asLong()).isEqualTo(2);
+        assertThat(names(asCoordinator.get("people"))).containsExactlyInAnyOrder("Carlos Alfa", "Carla Alfa", "Carlos Prof A");
+        assertThat(asCoordinator.get("peopleTotal").asLong()).isEqualTo(3);
+        assertThat(asCoordinator.get("classesTotal").asLong()).isEqualTo(1);
+        assertThat(asCoordinator.get("chargesTotal").asLong()).isEqualTo(1);
         assertThat(get("?q=intruso", who(a, Role.COORDINATOR)).getContentAsString()).doesNotContain("Intruso");
 
         JsonNode asAdmin = ok("?q=carl", admin(a, a.unitId()));
@@ -241,6 +235,8 @@ class GlobalSearchIT extends OrganizationBase {
         assertThat(names(asAdmin.get("classes"))).containsExactly("Carlos Turma A");
         assertThat(asAdmin.get("chargesTotal").asLong()).isEqualTo(1);
         assertThat(get("?q=beta", admin(a, a.unitId())).getContentAsString()).doesNotContain("Beta");
+        JsonNode nowhere = ok("?q=carl", admin(a));
+        assertThat(nowhere.get("peopleTotal").asLong() + nowhere.get("classesTotal").asLong() + nowhere.get("chargesTotal").asLong()).isZero();
     }
 
     @Test
@@ -257,14 +253,14 @@ class GlobalSearchIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-BUS-01 CA8: o Administrador só acha quem está ao alcance, mesmo com outra unidade na URL; sem unidade, ninguém; resposta sem cache")
+    @DisplayName("RF-BUS-01 CA8: o Administrador só acha quem está ao alcance, mesmo com a unidade de outra academia na URL; sem unidade, ninguém; resposta sem cache")
     void onlyUnitsInReach() throws Exception {
-        Tenant t = tenant();
-        UUID b = unit(t, "Unidade B");
+        Tenant t = tenant(), other = tenant();
+        UUID b = other.unitId();
         student(t, t.unitId(), "Ana Primeira");
-        student(t, b, "Ana Segunda");
+        student(other, b, "Ana Segunda");
         var c = who(t, Role.COORDINATOR);
-        assertThat(names(ok("?q=ana", c).get("people"))).containsExactlyInAnyOrder("Ana Primeira", "Ana Segunda");
+        assertThat(names(ok("?q=ana", c).get("people"))).containsExactly("Ana Primeira");
         assertThat(names(ok("?q=ana", admin(t, t.unitId())).get("people"))).containsExactly("Ana Primeira");
         assertThat(names(ok("?q=ana&unitId=" + b, admin(t, t.unitId())).get("people"))).containsExactly("Ana Primeira");
         assertThat(names(ok("?q=ana", admin(t)).get("people"))).isEmpty();

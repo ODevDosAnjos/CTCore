@@ -8,44 +8,51 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** RF-MAT-04: lista da gestão, Aprovar e Recusar, alcance por unidade, perfis, isolamento, e-mail ao aluno e portão do termo, com banco real. */
+/** RF-MAT-04: lista da gestão, Aprovar e Recusar, alcance da academia, perfis, isolamento, e-mail ao aluno e portão do termo, com banco real. */
 class PortalRequestControllerIT extends PortalRequestBase {
-    private record World(Tenant t, UUID unitB, UUID acc, UUID student, Setup m, AccountPrincipal who, String openId) {}
+    private record World(Tenant t, UUID acc, UUID student, Setup m, AccountPrincipal who, String openId) {}
 
     private World world() throws Exception {
         Tenant t = tenant();
-        UUID unitB = secondUnit(t);
         UUID acc = account("aluno-" + UUID.randomUUID() + "@portal.example");
         UUID s = student(t, "Aluno Um", "1990-01-01", acc);
         Setup m = setup(t, s, 0);
         accepted(t, s, acc);
         var who = portal(t, acc, Role.STUDENT);
         String id = body(request(who, s, classChange(m))).get("id").asText();
-        return new World(t, unitB, acc, s, m, who, id);
+        return new World(t, acc, s, m, who, id);
     }
 
     @Test
-    @DisplayName("CA6: Administrador vê só as unidades do seu alcance, Coordenador todas; filtros status, kind e unitId; Professor e portal 403; outra organização nunca aparece (404)")
+    @DisplayName("CA6: Administrador e Coordenador veem os pedidos da academia; vínculo sem academia, nada; filtros status e kind; Professor e portal 403; outra academia nunca aparece (404)")
     void listing() throws Exception {
         World w = world();
         UUID accB = account("aluno-b@portal.example");
         UUID sb = student(w.t(), "Aluno B", "1990-01-01", accB);
-        Setup mb = setup(w.t(), sb, w.unitB(), 1);
+        Setup mb = setup(w.t(), sb, 1);
         accepted(w.t(), sb, accB);
         var whoB = portal(w.t(), accB, Role.STUDENT);
         assertThat(request(whoB, sb, planChange(mb)).getStatus()).isEqualTo(201);
         assertThat(request(whoB, sb, closure(mb, "OTHER")).getStatus()).isEqualTo(201);
 
+        Tenant neighbor = tenant();
+        UUID accC = account("aluno-c@portal.example");
+        UUID sc = student(neighbor, "Aluno C", "1990-01-01", accC);
+        Setup mc = setup(neighbor, sc, 2);
+        accepted(neighbor, sc, accC);
+        assertThat(request(portal(neighbor, accC, Role.STUDENT), sc, classChange(mc)).getStatus()).isEqualTo(201);
+
         var adminA = who(w.t(), Role.ADMINISTRATOR);
-        var adminB = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), w.t().orgId(), Role.ADMINISTRATOR, java.util.Set.of(w.unitB()));
+        var adminB = who(neighbor, Role.ADMINISTRATOR);
         var coordinator = who(w.t(), Role.COORDINATOR);
 
         var forA = body(manage("GET", "", adminA, null));
-        assertThat(forA.get("items")).hasSize(1);
+        assertThat(forA.get("items")).hasSize(3);
         assertThat(forA.get("items").get(0).get("kind").asText()).isEqualTo("CLASS_CHANGE");
         assertThat(forA.get("items").get(0).get("studentName").asText()).isEqualTo("Aluno Um");
-        assertThat(forA.get("total").asInt()).isEqualTo(1);
-        assertThat(body(manage("GET", "", adminB, null)).get("items")).hasSize(2);
+        assertThat(forA.get("total").asInt()).isEqualTo(3);
+        assertThat(body(manage("GET", "", adminB, null)).get("items")).hasSize(1)
+                .allSatisfy(i -> assertThat(i.get("studentName").asText()).isEqualTo("Aluno C"));
         var all = body(manage("GET", "", coordinator, null));
         assertThat(all.get("items")).hasSize(3);
         assertThat(all.get("items").findValuesAsText("id").get(0)).isEqualTo(w.openId());
@@ -56,17 +63,18 @@ class PortalRequestControllerIT extends PortalRequestBase {
         assertThat(counts.get("PLAN_CHANGE").asInt()).isEqualTo(1);
         assertThat(counts.get("CLOSURE").asInt()).isEqualTo(1);
         assertThat(counts.get("NEW_MODALITY").asInt()).isZero();
-        assertThat(forA.get("counts").get("total").asInt()).isEqualTo(1);
-        assertThat(body(manage("GET", "", adminB, null)).get("counts").get("total").asInt()).isEqualTo(2);
-        assertThat(body(manage("GET", "?unitId=" + w.unitB(), adminA, null)).get("counts").get("total").asInt()).isEqualTo(1); // a outra unidade na URL não entra
+        assertThat(forA.get("counts").get("total").asInt()).isEqualTo(3);
+        assertThat(body(manage("GET", "", adminB, null)).get("counts").get("total").asInt()).isEqualTo(1);
+        assertThat(body(manage("GET", "?unitId=" + neighbor.unitId(), adminA, null)).get("counts").get("total").asInt()).isEqualTo(3); // a unidade de outra academia na URL não entra
         assertThat(body(manage("GET", "?status=ALL", coordinator, null)).get("counts").get("total").asInt()).isEqualTo(3);
         assertThat(body(manage("GET", "", who(tenant(), Role.COORDINATOR), null)).get("counts").get("total").asInt()).isZero();
-        assertThat(body(manage("GET", "?unitId=" + w.unitB(), adminA, null)).get("items")).hasSize(1)
-                .allSatisfy(i -> assertThat(i.get("kind").asText()).isEqualTo("CLASS_CHANGE"));
+        assertThat(body(manage("GET", "?unitId=" + neighbor.unitId(), adminA, null)).get("items")).hasSize(3)
+                .noneSatisfy(i -> assertThat(i.get("studentName").asText()).isEqualTo("Aluno C"));
         var nobody = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), w.t().orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         var none = body(manage("GET", "", nobody, null));
         assertThat(none.get("items")).isEmpty();
         assertThat(none.get("counts").get("total").asInt()).isZero();
+        assertThat(manage("GET", "/" + w.openId(), nobody, null).getStatus()).isEqualTo(404);
         assertThat(body(manage("GET", "?status=REFUSED", coordinator, null)).get("items")).isEmpty();
         assertThat(manage("GET", "?status=XX", coordinator, null).getStatus()).isEqualTo(400);
         assertThat(manage("GET", "?kind=XX", coordinator, null).getStatus()).isEqualTo(400);
@@ -143,7 +151,7 @@ class PortalRequestControllerIT extends PortalRequestBase {
     @DisplayName("CA6, CA17: Administrador fora do alcance não decide (404); gestão nas rotas do portal e portal nas da gestão, 403; sem sessão, 401; termo pendente, 403 TERM_PENDING")
     void profiles() throws Exception {
         World w = world();
-        var outsider = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), w.t().orgId(), Role.ADMINISTRATOR, java.util.Set.of(w.unitB()));
+        var outsider = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), w.t().orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         assertThat(manage("POST", "/" + w.openId() + "/refuse", outsider, "{\"reason\":\"NO_VACANCY\"}").getStatus()).isEqualTo(404);
         assertThat(manage("POST", "/" + w.openId() + "/refuse", who(w.t(), Role.TEACHER), "{\"reason\":\"NO_VACANCY\"}").getStatus()).isEqualTo(403);
         assertThat(manage("POST", "/" + w.openId() + "/refuse", w.who(), "{\"reason\":\"NO_VACANCY\"}").getStatus()).isEqualTo(403);

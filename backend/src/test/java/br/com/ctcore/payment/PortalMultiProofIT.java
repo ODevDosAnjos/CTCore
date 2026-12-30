@@ -22,7 +22,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RF-POR-05 (RN-COB-13): pagar várias cobranças da mesma unidade com um só comprovante, tudo ou nada, com banco e armazenamento reais. */
+/** RF-POR-05 (RN-COB-13): pagar várias cobranças da mesma academia com um só comprovante, tudo ou nada, com banco e armazenamento reais. */
 class PortalMultiProofIT extends PortalRequestBaseAccess {
     @Autowired ObjectMapper mapper;
 
@@ -49,13 +49,6 @@ class PortalMultiProofIT extends PortalRequestBaseAccess {
         List<UUID> charges = List.of(BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), a, 10000, "OPEN"), BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), a, 5000, "OPEN"),
                 BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), b, 2500, "OPEN"));
         return new Fx(t, acc, portal(t, acc, Role.GUARDIAN), charges);
-    }
-
-    private UUID otherUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Segunda', ?)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, pix_key) values (?, ?, '+5511900000000')", t.orgId(), id);
-        return id;
     }
 
     private MockHttpServletResponse send(AccountPrincipal who, List<UUID> ids, byte[] content) throws Exception {
@@ -109,19 +102,16 @@ class PortalMultiProofIT extends PortalRequestBaseAccess {
     }
 
     @Test
-    @DisplayName("CA5: unidades diferentes, uma em conferência, id repetido, mais de 20, lista vazia, aluno de outra conta, arquivo inválido ou grande: recusa e nenhuma muda")
+    @DisplayName("CA5: de outra academia, uma em conferência, id repetido, mais de 20, lista vazia, aluno de outra conta, arquivo inválido ou grande: recusa e nenhuma muda")
     void refusals() throws Exception {
         Fx f = family("resp@portal.example");
-        UUID second = otherUnit(f.t());
-        UUID student = adminJdbc().queryForObject("select student_id from charge where id = ?", UUID.class, f.charges().get(0));
-        UUID elsewhere = BillingFixtures.oneOff(adminJdbc(), f.t().orgId(), second, student, 700, "OPEN");
+        Tenant other = tenant();
+        UUID elsewhere = BillingFixtures.oneOff(adminJdbc(), other.orgId(), other.unitId(), student(other, "Filho de Fora", "2015-01-01", null), 700, "OPEN");
         List<UUID> all = new ArrayList<>(f.charges());
         all.add(elsewhere);
 
-        var units = send(f.who(), List.of(f.charges().get(0), elsewhere), png(100));
-        assertThat(units.getStatus()).isEqualTo(422);
-        assertThat(units.getContentAsString()).contains("chargeIds");
-        assertThat(instructions(f.who(), f.charges().get(0) + "," + elsewhere).getStatus()).isEqualTo(422);
+        assertThat(send(f.who(), List.of(f.charges().get(0), elsewhere), png(100)).getStatus()).isEqualTo(404);
+        assertThat(instructions(f.who(), f.charges().get(0) + "," + elsewhere).getStatus()).isEqualTo(404);
         assertUntouched(all);
 
         assertThat(send(f.who(), List.of(f.charges().get(0), f.charges().get(0)), png(100)).getStatus()).isEqualTo(422);

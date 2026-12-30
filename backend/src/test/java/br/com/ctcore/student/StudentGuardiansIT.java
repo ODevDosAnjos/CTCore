@@ -125,10 +125,7 @@ class StudentGuardiansIT extends OrganizationBase {
         Tenant t = tenant();
         AccountPrincipal who = coordinator(t);
         create(t, who, student(t, "Filho A", 9, guardian("Resp Um", G1_CPF, "r1@ficticia.example", null)));
-        UUID other = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", other, t.orgId(), "u" + other.toString().substring(0, 12));
         ObjectNode second = student(t, "Filho B", 7, guardian("Resp Um", G1_CPF, "R1@ficticia.example", null));
-        second.put("registeredUnitId", other.toString());
         adminJdbc().update("update account_link set status = 'ACTIVE' where account_id in (select id from account where email = 'r1@ficticia.example')");
         String b = create(t, who, second);
         assertThat(count("select count(*) from guardian")).isEqualTo(1);
@@ -237,8 +234,6 @@ class StudentGuardiansIT extends OrganizationBase {
         AccountPrincipal who = coordinator(t);
         String id = create(t, who, student(t, "Filho", 8, guardian("Resp Um", G1_CPF, "r1@ficticia.example", null)));
         String g = guardianId(id, "r1@ficticia.example");
-        UUID other = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", other, t.orgId(), "u" + other.toString().substring(0, 12));
         record Call(HttpMethod m, String path, JsonNode body) {}
         var calls = java.util.List.of(new Call(HttpMethod.POST, "/" + id + "/guardians", guardian("Resp Dois", G2_CPF, "r2@ficticia.example", null).put("reason", "GUARDIAN_ADDED")),
                 new Call(HttpMethod.PUT, "/" + id + "/guardians/" + g, json.createObjectNode().put("financial", true)),
@@ -250,7 +245,7 @@ class StudentGuardiansIT extends OrganizationBase {
                 assertThat(send(c.m(), c.path(), c.body(), who(t, role)).getStatus()).as(c.path() + role).isEqualTo(403);
             }
             assertThat(send(c.m(), c.path(), c.body(), null).getStatus()).as(c.path()).isEqualTo(401);
-            assertThat(send(c.m(), c.path(), c.body(), admin(t, other)).getStatus()).as(c.path()).isEqualTo(404);
+            assertThat(send(c.m(), c.path(), c.body(), admin(t)).getStatus()).as(c.path()).isEqualTo(404);
             assertThat(send(c.m(), c.path(), c.body(), coordinator(outside)).getStatus()).as(c.path()).isEqualTo(404);
         }
         assertThat(count("select count(*) from student_guardian")).isEqualTo(1);

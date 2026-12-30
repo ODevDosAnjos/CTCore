@@ -79,13 +79,6 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         return new Offer(unit, m, klass, plan);
     }
 
-    private UUID otherUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
-
     private ObjectNode row(String name, String birth) {
         return json.createObjectNode().put("name", name).put("birthDate", birth);
     }
@@ -198,8 +191,8 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         var c = coordinator(t);
         var o = offer(t, t.unitId(), 0);
         var other = offer(t, t.unitId(), 1);
-        UUID unit2 = otherUnit(t);
-        var far = offer(t, unit2, 0);
+        var elsewhere = tenant();
+        var far = offer(elsewhere, elsewhere.unitId(), 0);
         UUID range = UUID.randomUUID();
         adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Veteranos', 'veteranos', 40, null)", range, t.orgId());
         var veterans = offer(t, t.unitId(), 2);
@@ -208,7 +201,7 @@ class StudentQuickRegistrationIT extends OrganizationBase {
                 adultRow("So Modalidade").put("modalityId", o.modality().toString()),
                 withOffer(adultRow("Turma Outra Modalidade"), o).put("classId", other.klass().toString()),
                 withOffer(adultRow("Plano Outro"), o).put("planId", other.plan().toString()),
-                withOffer(adultRow("Turma Outra Unidade"), o).put("classId", far.klass().toString()),
+                withOffer(adultRow("Turma De Fora"), o).put("classId", far.klass().toString()),
                 withOffer(adultRow("Fora Da Faixa"), veterans),
                 withOffer(adultRow("Tudo Certo"), o)), c), 200);
         for (int i = 0; i < 4; i++) assertThat(r.at("/rows/" + i + "/errors").size()).as("linha " + i + ": " + r).isPositive();
@@ -347,7 +340,7 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         var b = body(t.unitId(), true, adultRow("Alguem Qualquer"));
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) assertThat(post(b, as(t, role, t.unitId())).getStatus()).as(role.name()).isEqualTo(403);
         assertThat(post(b, null).getStatus()).isEqualTo(401);
-        assertThat(post(b, as(t, Role.ADMINISTRATOR, otherUnit(t))).getStatus()).isEqualTo(403);
+        assertThat(post(b, as(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(403);
         assertThat(post(b, as(t, Role.ADMINISTRATOR, t.unitId())).getStatus()).isEqualTo(200);
         assertThat(post(body(other.unitId(), true, adultRow("Alguem Qualquer")), coordinator(t)).getStatus()).isEqualTo(404);
         ok(post(body(t.unitId(), false, adultRow("Aluno Da Primeira")), coordinator(t)), 201);

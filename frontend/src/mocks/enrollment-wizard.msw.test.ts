@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { addMockUnit } from "./handlers";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -13,6 +12,7 @@ const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${p
 const ADULT = "00000000-0000-0000-0000-000000000701";
 const MINOR = "00000000-0000-0000-0000-000000000702";
 const CENTRO = "00000000-0000-0000-0000-000000000021";
+const NORTE = "00000000-0000-0000-0000-000000000022"; // fora do alcance do Administrador
 const NORTE_CLASS = "00000000-0000-0000-0000-000000000603";
 const BJJ_CLASS = "00000000-0000-0000-0000-000000000601";
 const BJJ_PLAN = "00000000-0000-0000-0000-000000000602";
@@ -99,13 +99,12 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     }
   });
 
-  it("#1179: o Administrador matricula aluno de outra unidade na dele; a ficha é 404 até concluir e unidade alheia é 403, nunca 409", async () => {
+  it("#1179: o Administrador matricula aluno novo na unidade dele; unidade fora do alcance é 403, nunca 409", async () => {
     await login("ana@exemplo.com");
-    const other = addMockUnit("Unidade Oeste Fictícia");
-    const person = { registeredUnitId: other, name: "Aluno do Norte Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: "24681357928", email: "norte@ficticia.example", phone: "11987654321" };
+    const person = { registeredUnitId: CENTRO, name: "Aluno Novo Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: "24681357928", email: "novo@ficticia.example", phone: "11987654321" };
     const { id } = await (await send("POST", "/students", person)).json();
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await send("GET", `/students/${id}/enrollment`)).status).toBe(404);
+    expect((await (await send("GET", `/students/${id}/enrollment`)).json()).modalities).toHaveLength(0);
     const body = { modalities: [bjj()], units: [{ unitId: CENTRO }] };
     const warnings = await send("GET", `/students/${id}/enrollment/class-warnings?classId=${BJJ_CLASS}`);
     expect(warnings.status).toBe(200);
@@ -113,13 +112,12 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${NORTE_CLASS}`)).status).toBe(403);
     expect((await send("POST", `/students/${id}/enrollment/preview`, body)).status).toBe(200);
     for (const path of ["enrollment/preview", "enrollment/conclude", "modalities"]) {
-      expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: other })] })).status).toBe(403);
+      expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: NORTE })] })).status).toBe(403);
     }
-    expect((await send("GET", `/students/${id}/record`)).status).toBe(404);
     expect((await send("POST", `/students/${id}/enrollment/conclude`, body)).status).toBe(201);
     expect((await (await send("GET", `/students/${id}/enrollment`)).json()).modalities).toHaveLength(1);
-    // já ativo na Centro: a unidade alheia continua 403, antes do 409 da modalidade repetida
-    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: other })] })).status).toBe(403);
+    // já ativo na Centro: a unidade fora do alcance continua 403, antes do 409 da modalidade repetida
+    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: NORTE })] })).status).toBe(403);
     expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj()] })).status).toBe(409);
   });
 

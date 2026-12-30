@@ -61,13 +61,6 @@ abstract class UnitBase extends OrganizationBase {
         return adminJdbc().queryForObject("select count(*) from unit where organization_id = ?", Integer.class, t.orgId());
     }
 
-    protected UUID addUnit(Tenant t, String name, String shortName, String city) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, city) values (?, ?, ?, ?, ?)", id, t.orgId(), name, shortName, city);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     /** Administrador com o status do vínculo dado, ligado às unidades dadas. */
     protected void addAdministrator(Tenant t, String name, String linkStatus, UUID... units) {
         UUID account = UUID.randomUUID();

@@ -46,14 +46,6 @@ class ReportBaseIT extends OrganizationBase {
         return new AccountPrincipal(id, UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, units.length == 0 ? Set.of(t.unitId()) : Set.of(units));
     }
 
-    private UUID unit(Tenant t, String name, String timezone, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, timezone, active) values (?, ?, ?, ?, ?, ?)", id, t.orgId(), name,
-                "r" + id.toString().substring(0, 12), timezone, active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     private static <T> T as(AccountPrincipal who, Supplier<T> work) {
         try (var ignored = OrganizationContext.open(who)) {
             return work.get();
@@ -81,28 +73,32 @@ class ReportBaseIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7: o Coordenador soma as unidades; o Administrador, só as do vínculo; sem unidade, 403")
+    @DisplayName("CA7: o Coordenador e o Administrador somam a unidade da academia; sem unidade no vínculo ou com a unidade inativa, 403")
     void units() {
         var t = tenant();
-        UUID second = unit(t, "Zeta", "America/Sao_Paulo", true);
-        unit(t, "Antiga", "America/Sao_Paulo", false);
         var coordinator = staff(t, Role.COORDINATOR);
-        assertThat(resolve(coordinator).units()).extracting(ReportScope.Unit::id).containsExactly(t.unitId(), second);
+        assertThat(resolve(coordinator).units()).extracting(ReportScope.Unit::id).containsExactly(t.unitId());
 
-        var single = staff(t, Role.ADMINISTRATOR, second);
-        assertThat(resolve(single).units()).extracting(ReportScope.Unit::id).containsExactly(second);
+        var single = staff(t, Role.ADMINISTRATOR);
+        assertThat(resolve(single).units()).extracting(ReportScope.Unit::id).containsExactly(t.unitId());
         var loose = new AccountPrincipal(single.accountId(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
         assertThat(catchThrowable(() -> resolve(loose))).isInstanceOf(AccessDeniedException.class);
+
+        adminJdbc().update("update unit set active = false where id = ?", t.unitId());
+        assertThat(catchThrowable(() -> resolve(coordinator))).isInstanceOf(AccessDeniedException.class);
+        assertThat(catchThrowable(() -> resolve(single))).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
-    @DisplayName("CA7: hoje é a maior data entre os fusos das unidades ao alcance")
+    @DisplayName("CA7: hoje é a data no fuso da unidade ao alcance")
     void today() {
         var t = tenant();
-        UUID east = unit(t, "Zeta", "Europe/Lisbon", true);
-        assertThat(resolve(staff(t, Role.ADMINISTRATOR, t.unitId())).today()).isEqualTo("2026-10-26");
-        assertThat(resolve(staff(t, Role.ADMINISTRATOR, east)).today()).isEqualTo("2026-10-27");
-        assertThat(resolve(staff(t, Role.COORDINATOR)).today()).isEqualTo("2026-10-27");
+        var east = tenant();
+        adminJdbc().update("update unit set timezone = 'Europe/Lisbon' where id = ?", east.unitId());
+        assertThat(resolve(staff(t, Role.ADMINISTRATOR)).today()).isEqualTo("2026-10-26");
+        assertThat(resolve(staff(t, Role.COORDINATOR)).today()).isEqualTo("2026-10-26");
+        assertThat(resolve(staff(east, Role.ADMINISTRATOR)).today()).isEqualTo("2026-10-27");
+        assertThat(resolve(staff(east, Role.COORDINATOR)).today()).isEqualTo("2026-10-27");
     }
 
     @Test
@@ -131,7 +127,6 @@ class ReportBaseIT extends OrganizationBase {
     @DisplayName("CA10: a exportação grava conta, perfil, IP, relatório, período, linhas e, fora do Coordenador, a unidade")
     void records() {
         var t = tenant();
-        unit(t, "Zeta", "America/Sao_Paulo", true);
         var coordinator = staff(t, Role.COORDINATOR);
         record(coordinator);
         var row = adminJdbc().queryForMap("select actor_id, actor_profile, host(ip::inet) as ip, unit_id, after_data ->> 'report' as report, "

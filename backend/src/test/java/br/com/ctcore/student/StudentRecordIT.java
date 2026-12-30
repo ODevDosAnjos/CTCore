@@ -51,12 +51,6 @@ class StudentRecordIT extends OrganizationBase {
         return json.readTree(r.getContentAsString());
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private UUID student(Tenant t, UUID unit, String name, int age) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, cpf, email, phone, postal_code, street, number, "
@@ -116,16 +110,19 @@ class StudentRecordIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-ALU-07: CA2: Administrador abre o aluno da sua unidade e recebe 404 do cadastrado em outra unidade da organização")
+    @DisplayName("RN-ALU-07: CA2: Administrador abre o aluno da sua academia e recebe 404 do de outra; sem academia no vínculo, 404")
     void adminReach() throws Exception {
-        Tenant t = tenant();
-        UUID second = unit(t, "Zona Sul");
-        UUID mine = student(t, t.unitId(), "Minha Ficha", 30), theirs = student(t, second, "Outra Ficha", 30);
+        Tenant t = tenant(), other = tenant();
+        UUID mine = student(t, t.unitId(), "Minha Ficha", 30), theirs = student(other, other.unitId(), "Outra Ficha", 30);
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(get("/" + mine + "/record", admin).getStatus()).isEqualTo(200);
         assertThat(get("/" + theirs + "/record", admin).getStatus()).isEqualTo(404);
         assertThat(get("/" + theirs + "/history", admin).getStatus()).isEqualTo(404);
         assertThat(get("/" + mine + "/history", admin).getStatus()).isEqualTo(200);
+        var noUnit = new AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of())
+                .withKeys(admin.keys());
+        assertThat(get("/" + mine + "/record", noUnit).getStatus()).isEqualTo(404);
+        assertThat(get("/" + mine + "/history", noUnit).getStatus()).isEqualTo(404);
     }
 
     @Test

@@ -226,29 +226,30 @@ class GuardianDataIT extends AdultPortalBase {
     }
 
     @Test
-    @DisplayName("CA13: quem alcança só um dos alunos muda nome e celular, para todos; CPF e e-mail pedem o alcance de todos")
-    void reachOfEveryStudent() throws Exception {
+    @DisplayName("CA13: o Auxiliar da academia corrige os dados para todos os alunos do responsável; sem academia no vínculo, 404 e nada muda")
+    void changesEveryStudent() throws Exception {
         Tenant t = tenant();
         var c = coordinator(t);
-        UUID far = otherUnit(t);
         String email = "mae@familia.example", cpf = cpf();
-        UUID near = student(enrollChild(c, offer(t, t.unitId()), "Filha Perto", cpf, email)), away = student(enrollChild(c, offer(t, far), "Filho Longe", cpf, email));
+        UUID near = student(enrollChild(c, offer(t, t.unitId()), "Filha Um", cpf, email)), away = student(enrollChild(c, offer(t, t.unitId()), "Filho Dois", cpf, email));
         var admin = as(t, Role.ADMINISTRATOR, t.unitId());
         JsonNode seen = data(admin, near);
-        assertThat(seen.get("canChangeIdentity").asBoolean()).isFalse();
-        assertThat(seen.get("canChangeEmail").asBoolean()).isFalse();
+        assertThat(seen.get("canChangeIdentity").asBoolean()).isTrue();
+        assertThat(seen.get("canChangeEmail").asBoolean()).isTrue();
         assertThat(seen.get("otherStudents").asInt()).isEqualTo(1);
-        assertThat(seen.toString()).doesNotContain("Filho Longe", away.toString(), far.toString());
+        assertThat(seen.toString()).doesNotContain("Filho Dois", away.toString());
 
-        correct(admin, near, 403, "cpf", cpf(), "name", "Não Grava");
-        correct(admin, near, 403, "email", "nova@familia.example", "name", "Não Grava");
+        var noUnit = as(t, Role.ADMINISTRATOR);
+        for (String[] field : new String[][] {{"cpf", cpf()}, {"email", "nova@familia.example"}}) {
+            api(noUnit, "PUT", path(near, guardian(near), "/data"), body(c, near, field[0], field[1], "name", "Não Grava"), 404);
+        }
         assertThat(data(c, away).get("name").asText()).isEqualTo("Responsável Fictício");
         correct(admin, near, 200, "name", "Nome Certo", "phone", "11900001111");
         assertThat(data(c, away).get("name").asText()).isEqualTo("Nome Certo");
-        correct(as(t, Role.ADMINISTRATOR, t.unitId(), far), near, 200, "cpf", cpf());
+        correct(admin, near, 200, "cpf", cpf());
         correct(c, near, 200, "email", "nova@familia.example");
         acceptMailed("nova@familia.example");
-        remove(admin, near, 403);
+        remove(noUnit, near, 404);
         assertThat(guardianAccess(c, near)).isEqualTo("ACTIVE");
     }
 
@@ -378,12 +379,11 @@ class GuardianDataIT extends AdultPortalBase {
         UUID child = student(enrollChild(c, o, "Filha Fictícia", cpf(), email)), other = student(enrollChild(c, o, "Outra Criança", cpf(), "pai@familia.example"));
         ObjectNode put = body(c, child, "name", "Invadido");
         record Route(String method, String rest, JsonNode body) {}
-        UUID unit2 = otherUnit(t);
         for (Route r : List.of(new Route("GET", "/data", null), new Route("PUT", "/data", put), new Route("POST", "/access/remove", null), new Route("POST", "/invite", null))) {
             String mine = path(child, guardian(child), r.rest());
             assertThat(call(at(r.method(), mine, r.body()), null).getResponse().getStatus()).as(mine).isEqualTo(401);
             for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) api(as(t, role, t.unitId()), r.method(), mine, r.body(), 403);
-            api(as(t, Role.ADMINISTRATOR, unit2), r.method(), mine, r.body(), 404);
+            api(as(t, Role.ADMINISTRATOR), r.method(), mine, r.body(), 404);
             api(coordinator(tenant()), r.method(), mine, r.body(), 404);
             api(c, r.method(), path(child, guardian(other), r.rest()), r.body(), 404);
         }

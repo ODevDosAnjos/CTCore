@@ -177,17 +177,14 @@ class AgendaLessonIT extends AgendaBase {
     }
 
     @Test
-    @DisplayName("CA4: substituto de outra unidade abre só no dia da aula; titular abre sempre; fuso da unidade")
+    @DisplayName("CA4: substituto sem unidade no vínculo abre só no dia da aula; titular abre sempre; fuso da unidade")
     void substituteWindow() throws Exception {
         var t = tenant();
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", second, t.orgId(), "z" + second.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), second);
         UUID acc = account("sub");
         UUID subTeacher = teacher(t, "Sub", acc);
         UUID head = teacher(t, "Titular", null);
         UUID c = klass(t, "Turma", modality(t, "Judô"), head, "ACTIVE");
-        var sub = teacherPrincipal(t, acc, second);
+        var sub = teacherPrincipal(t, acc);
         ZoneId zone = ZoneId.of("America/Sao_Paulo");
         LocalDate today = LocalDate.ofInstant(NOW, zone);
         UUID eve = lesson(t, c, subTeacher, today.plusDays(1), "19:00", "20:00", false, false);

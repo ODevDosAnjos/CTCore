@@ -20,15 +20,14 @@ class UnitSettingsRouteIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("CA2 / CA5: anônimo 401; Professor, Aluno, Responsável, sem vínculo e Administrador de outra unidade 403 em GET e PUT, sem efeito")
+    @DisplayName("CA2 / CA5: anônimo 401; Professor, Aluno, Responsável, sem vínculo e Administrador sem a unidade no vínculo 403 em GET e PUT, sem efeito")
     void denied() throws Exception {
         var a = tenant();
-        UUID other = addUnit(a, "Outra", "outra-" + a.orgId(), null);
         String before = adminJdbc().queryForList("select * from unit where id = ?", a.unitId()).toString();
         assertThat(call(read(a.unitId()), null).getResponse().getStatus()).isEqualTo(401);
         assertThat(call(put(a.unitId(), payload()), null).getResponse().getStatus()).isEqualTo(401);
         var noLink = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), null, null, null, Set.of());
-        for (AccountPrincipal who : new AccountPrincipal[] {who(a, Role.TEACHER), who(a, Role.STUDENT), who(a, Role.GUARDIAN), noLink, admin(a, other)}) {
+        for (AccountPrincipal who : new AccountPrincipal[] {who(a, Role.TEACHER), who(a, Role.STUDENT), who(a, Role.GUARDIAN), noLink, admin(a)}) {
             assertThat(call(read(a.unitId()), who).getResponse().getStatus()).as(String.valueOf(who.role())).isEqualTo(403);
             var response = call(put(a.unitId(), payload()), who).getResponse();
             assertThat(response.getStatus()).as(String.valueOf(who.role())).isEqualTo(403);

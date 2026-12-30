@@ -155,7 +155,6 @@ class PaymentProofControllerIT extends PortalRequestBaseAccess {
     @DisplayName("CA7, CA13: perfis e alcance: gestão e Professor nas rotas do portal 403, portal e Professor nas da gestão 403, sem sessão 401, termo pendente TERM_PENDING, fora do alcance 404")
     void profiles() throws Exception {
         Tenant t = tenant();
-        UUID unitB = secondUnit(t);
         Fx f = adult(t, "Aluno Tres", "tres@portal.example");
         String id = json(upload(f.who(), f.charge(), png(500), "a.png")).get("id").asText();
 
@@ -175,7 +174,7 @@ class PaymentProofControllerIT extends PortalRequestBaseAccess {
         }
         assertThat(proofs("GET", "", null, null).getStatus()).isEqualTo(401);
 
-        var outsider = manager(t, Role.ADMINISTRATOR, unitB);
+        var outsider = manager(t, Role.ADMINISTRATOR); // sem a academia no vínculo
         assertThat(json(proofs("GET", "", outsider, null)).get("items")).isEmpty();
         assertThat(json(proofs("GET", "?unitId=" + t.unitId(), outsider, null)).get("items")).isEmpty();
         assertThat(proofs("GET", "/" + id, outsider, null).getStatus()).isEqualTo(404);

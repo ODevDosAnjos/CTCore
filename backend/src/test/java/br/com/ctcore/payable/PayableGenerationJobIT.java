@@ -150,7 +150,7 @@ class PayableGenerationJobIT extends PayableBase {
     @DisplayName("CA11: a geração segue a data da unidade (23h30 do dia 30 em Brasília ainda é novembro); única, parada, mês futuro e unidade inativa não geram; meses pulados geram só o corrente (setembro vira novembro, depois dezembro)")
     void unitDate() throws Exception {
         var t = tenant();
-        var utc = secondUnit(t);
+        var utc = tenant();
         adminJdbc().update("update unit set timezone = 'UTC' where id = ?", utc.unitId());
         UUID inSaoPaulo = payable(t, "FIXED", 100L, "2026-11-05", "PAYABLE");
         UUID inUtc = payable(utc, "FIXED", 100L, "2026-11-05", "PAYABLE");

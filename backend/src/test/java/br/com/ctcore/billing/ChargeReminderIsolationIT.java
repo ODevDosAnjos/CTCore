@@ -13,17 +13,10 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** RF-COB-06 (#79, CA22, CA23): a lista de atrasados e o envio manual isolados entre perfis, unidades e organizações, no filtro e na RLS. */
+/** RF-COB-06 (#79, CA22, CA23): a lista de atrasados e o envio manual isolados entre perfis, alcance e organizações, no filtro e na RLS. */
 class ChargeReminderIsolationIT extends ChargeActionsBase {
     @Autowired JdbcClient jdbc;
     @Autowired OrganizationTransactions transactions;
-
-    private UUID secondUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
 
     private UUID late(Tenant t, UUID unit, UUID student) {
         return charge(t, unit, student, today().minusDays(3), 1000, "OPEN");
@@ -45,21 +38,23 @@ class ChargeReminderIsolationIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA22: Professor, Aluno, Responsável e anônimo não leem nem enviam; Administrador da unidade A com cobrança da B no corpo recebe 404 para o pedido inteiro")
+    @DisplayName("CA22: Professor, Aluno, Responsável e anônimo não leem nem enviam; Administrador sem a academia no vínculo, ou com cobrança de fora no corpo, recebe 404 para o pedido inteiro")
     void profiles() throws Exception {
-        Tenant t = tenant();
-        UUID b = secondUnit(t);
-        UUID inA = late(t, t.unitId(), student(t, "iso-a")), inB = late(t, b, student(t, "iso-b"));
+        Tenant t = tenant(), other = tenant();
+        UUID inA = late(t, t.unitId(), student(t, "iso-a")), inB = late(t, t.unitId(), student(t, "iso-b"));
+        UUID foreign = late(other, other.unitId(), student(other, "iso-fora"));
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(attempt(inA, account(t, role))).as(role.name()).containsExactly(403, 403);
         }
         assertThat(attempt(inA, null)).containsExactly(401, 401);
         var adminA = account(t, Role.ADMINISTRATOR);
-        assertThat(send(HttpMethod.POST, "/charges/reminders", "{\"chargeIds\":" + ids(inA, inB) + "}", adminA).getStatus()).isEqualTo(404);
+        var outsideReach = withoutUnit(t);
+        assertThat(send(HttpMethod.POST, "/charges/reminders", "{\"chargeIds\":" + ids(inA, inB) + "}", outsideReach).getStatus()).isEqualTo(404);
+        assertThat(send(HttpMethod.POST, "/charges/reminders", "{\"chargeIds\":" + ids(inA, foreign) + "}", adminA).getStatus()).isEqualTo(404);
         assertThat(mails()).isZero();
         assertThat(count("select count(*) from charge_reminder")).isZero();
         assertThat(audits(t, "charge.reminder_sent")).isZero();
-        assertThat(send(HttpMethod.GET, "/charges/overdue?unitId=" + b, null, adminA).getStatus()).isEqualTo(200);
+        assertThat(ok(send(HttpMethod.GET, "/charges/overdue?unitId=" + t.unitId(), null, outsideReach), 200).get("items")).isEmpty();
         assertThat(send(HttpMethod.POST, "/charges/reminders", "{\"chargeIds\":" + ids(inA) + "}", adminA).getStatus()).isEqualTo(200);
         assertThat(send(HttpMethod.POST, "/charges/reminders", "{\"chargeIds\":" + ids(inB) + "}", account(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
         assertThat(mails()).isEqualTo(2);

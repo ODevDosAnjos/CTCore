@@ -2,7 +2,7 @@
 
 Com o ambiente de pé e o back-end rodado ao menos uma vez (ele aplica as migrações): `bash infra/scripts/seed.sh`. Aplica `infra/seed/*.sql` em ordem do nome no PostgreSQL local, sem duplicar nem sobrescrever (pode rodar de novo). Item que cria tabela acrescenta `infra/seed/NN-nome.sql` com `on conflict do nothing`. Para zerar tudo, de dentro de `infra/`: `docker compose down -v`.
 
-O seed cria 2 organizações (a principal com 3 unidades), 6 professores, cerca de 60 alunos com responsáveis e irmãos, planos, cobranças em todas as situações, pedidos do portal, comunicados e notificações. Tudo é fictício (e-mails só em `.test`/`.example`, CPFs de teste).
+O seed cria 2 organizações, cada uma com a sua unidade (de mesmo nome), 6 professores, cerca de 60 alunos com responsáveis e irmãos, planos, cobranças em todas as situações, pedidos do portal, comunicados e notificações. Tudo é fictício (e-mails só em `.test`/`.example`, CPFs de teste).
 
 ## Contas de teste
 
@@ -11,8 +11,8 @@ O seed cria 2 organizações (a principal com 3 unidades), 6 professores, cerca 
 | E-mail | Senha | Perfil |
 | --- | --- | --- |
 | `coordenador@ctcore.test` | `coordenador123` | Coordenador da academia principal (duas etapas, abaixo) |
-| `admin@ctcore.test` | `admin123` | Administrador de uma unidade |
-| `admin2@ctcore.test` | `admin123` | Administrador de duas unidades |
+| `admin@ctcore.test` | `admin123` | Administrador |
+| `admin2@ctcore.test` | `admin123` | Administrador (segunda conta) |
 | `professor@ctcore.test` | `professor123` | Professor com duas turmas |
 | `aluno@ctcore.test` | `aluno123` | Aluno adulto ativo |
 | `responsavel@ctcore.test` | `responsavel123` | Responsável de dois filhos menores |

@@ -41,13 +41,6 @@ class PortalFinanceIT extends PortalTermBase {
         return charge(t, t.unitId(), student, today().plusDays(dueInDays), cents, 0, status);
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     /** Pagamento confirmado e recibo de uma cobrança (a cobrança passa a paga); devolve o código. */
     private String paid(Tenant t, UUID charge, String method, String paidAt) {
         UUID payment = UUID.randomUUID();
@@ -132,16 +125,15 @@ class PortalFinanceIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("CA2: scope=FAMILY traz as abertas dos filhos em unidades diferentes, com aluno e unidade, total da família do servidor; filho que não paga e histórico fora")
+    @DisplayName("CA2: scope=FAMILY traz as abertas dos filhos, com aluno e unidade, total da família do servidor; filho que não paga e histórico fora")
     void family() throws Exception {
         Tenant t = tenant();
-        UUID second = unit(t, "Segunda");
         UUID acc = account("responsavel@portal.example");
         UUID a = student(t, "Filho A", "2015-01-01", null), b = student(t, "Filho B", "2016-01-01", null), notPaid = student(t, "Filho C", "2015-01-01", null);
         guardian(t, acc, "52998224725", true, a, b);
         adminJdbc().update("insert into student_guardian (organization_id, student_id, guardian_id, financial) select ?, ?, id, false from guardian where account_id = ?", t.orgId(), notPaid, acc);
         for (UUID s : new UUID[] {a, b, notPaid}) enroll(t, s, "ACTIVE", 0);
-        UUID forA = charge(t, t.unitId(), a, today().minusDays(2), 10000, 0, "OPEN"), forB = charge(t, second, b, today().plusDays(1), 5000, 0, "OPEN");
+        UUID forA = charge(t, t.unitId(), a, today().minusDays(2), 10000, 0, "OPEN"), forB = charge(t, t.unitId(), b, today().plusDays(1), 5000, 0, "OPEN");
         charge(t, notPaid, -1, 99900, "OPEN");
         paid(t, charge(t, a, -40, 3000, "OPEN"), "PIX_KEY", "2026-01-05T10:00:00Z");
 
@@ -150,7 +142,7 @@ class PortalFinanceIT extends PortalTermBase {
         assertThat(ids(view.get("open"))).containsExactly(forA.toString(), forB.toString());
         assertThat(view.get("open").get(0).get("studentName").asText()).isEqualTo("Filho A");
         assertThat(view.get("open").get(1).get("studentName").asText()).isEqualTo("Filho B");
-        assertThat(view.get("open").get(1).get("unit").get("id").asText()).isEqualTo(second.toString());
+        assertThat(view.get("open").get(1).get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(view.get("familyOpenCents").asLong()).isEqualTo(15000);
         assertThat(view.get("students")).hasSize(3);
         assertThat(view.get("history")).isEmpty();

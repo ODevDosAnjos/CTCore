@@ -100,7 +100,7 @@ class ClassWarningsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7: perfis 403, Administrador fora do alcance 403, outra organização 404, sem sessão 401, classId ausente ou inválido 400")
+    @DisplayName("CA7: perfis 403, Administrador sem academia no vínculo 403, outra organização 404, sem sessão 401, classId ausente ou inválido 400")
     void access() throws Exception {
         var t = tenant();
         var other = tenant();
@@ -109,11 +109,7 @@ class ClassWarningsIT extends OrganizationBase {
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get(s, "?classId=" + klass, as(t, role, t.unitId())).getStatus()).isEqualTo(403);
         }
-        UUID u2 = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", u2, t.orgId(), "u" + u2.toString().substring(0, 12));
-        UUID far = klass(t, null);
-        adminJdbc().update("update training_class set unit_id = ? where id = ?", u2, far);
-        assertThat(get(s, "?classId=" + far, as(t, Role.ADMINISTRATOR, t.unitId())).getStatus()).isEqualTo(403);
+        assertThat(get(s, "?classId=" + klass, as(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(403);
         var c = as(t, Role.COORDINATOR, t.unitId());
         assertThat(get(student(other, yearsAgo(30, 5)), "?classId=" + klass, c).getStatus()).isEqualTo(404);
         assertThat(get(s, "?classId=" + klass(other, null), c).getStatus()).isEqualTo(404);

@@ -67,12 +67,6 @@ class NotificationsIT extends OrganizationBase {
         return person(t, role, "ACTIVE", units);
     }
 
-    private UUID secondUnit(Tenant t) {
-        UUID unit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Unidade B', ?)", unit, t.orgId(), "b-" + unit);
-        return unit;
-    }
-
     private int count(AccountPrincipal who, String type) {
         return adminJdbc().queryForObject("select count(*) from notification where link_id = ? and type = ?", Integer.class, who.activeLinkId(), type);
     }
@@ -142,9 +136,10 @@ class NotificationsIT extends OrganizationBase {
     @DisplayName("CA1, CA2, CA8: tipo de unidade vai ao Administrador da unidade; Coordenador só com receber tudo; do Coordenador não vai ao Administrador; inativo e Professor não; sem repetir")
     void recipients() throws Exception {
         var t = tenant();
-        UUID other = secondUnit(t);
+        var other = tenant();
         var adminA = person(t, Role.ADMINISTRATOR, t.unitId());
-        var adminB = person(t, Role.ADMINISTRATOR, other);
+        var adminB = person(t, Role.ADMINISTRATOR); // sem unidade no vínculo: fora do alcance
+        var foreign = person(other, Role.ADMINISTRATOR, other.unitId());
         var ended = person(t, Role.ADMINISTRATOR, "ENDED", t.unitId());
         var teacher = person(t, Role.TEACHER, t.unitId());
         var coordinator = person(t, Role.COORDINATOR);
@@ -153,7 +148,7 @@ class NotificationsIT extends OrganizationBase {
         notifications.publish(t.orgId(), t.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", charge, Map.of("amountCents", 15000));
         notifications.publish(t.orgId(), t.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", charge, Map.of("amountCents", 15000));
         assertThat(count(adminA, "PAYMENT_RECEIVED")).isEqualTo(1);
-        for (var no : List.of(adminB, ended, teacher, coordinator)) assertThat(count(no, "PAYMENT_RECEIVED")).isZero();
+        for (var no : List.of(adminB, foreign, ended, teacher, coordinator)) assertThat(count(no, "PAYMENT_RECEIVED")).isZero();
 
         assertThat(send(put("{\"receiveAll\":true}"), coordinator).getStatus()).isEqualTo(200);
         notifications.publish(t.orgId(), t.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", UUID.randomUUID(), Map.of());
@@ -163,7 +158,7 @@ class NotificationsIT extends OrganizationBase {
         notifications.publish(t.orgId(), t.unitId(), NotificationType.INVITE_PENDING, "invite", UUID.randomUUID(), Map.of());
         notifications.publish(t.orgId(), null, NotificationType.INVITE_PENDING, "invite", UUID.randomUUID(), Map.of());
         assertThat(count(coordinator, "INVITE_PENDING")).isEqualTo(2);
-        for (var no : List.of(adminA, adminB, ended, teacher)) {
+        for (var no : List.of(adminA, adminB, foreign, ended, teacher)) {
             assertThat(count(no, "INVITE_PENDING")).isZero();
         }
     }

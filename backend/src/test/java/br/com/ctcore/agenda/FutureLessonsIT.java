@@ -186,8 +186,7 @@ class FutureLessonsIT extends FutureLessonsBase {
     @DisplayName("CA16: nada alcança aula de outra organização, e o Administrador fora do alcance recebe 404 sem mudar aula")
     void isolation() throws Exception {
         Setup a = generated(MONDAY, FRIDAY), b = generated(MONDAY, FRIDAY);
-        Tenant far = secondUnit(a.t());
-        var outside = admin(far, far.unitId());
+        var outside = admin(a.t()); // sem unidade no vínculo, fora do alcance
         assertThat(putClass(a.klass(), classBody(a, a.beto(), "18:00", "19:00", MONDAY), outside).getStatus()).isEqualTo(404);
         assertThat(send(MockMvcRequestBuilders.post("/api/v1/classes/" + a.klass() + "/deactivate"), null, outside).getStatus()).isEqualTo(404);
         assertThat(putClass(b.klass(), classBody(b, b.beto(), "18:00", "19:00", MONDAY), who(a.t(), Role.COORDINATOR)).getStatus()).isEqualTo(404);

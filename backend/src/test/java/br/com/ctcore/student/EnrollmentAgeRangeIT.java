@@ -63,13 +63,6 @@ class EnrollmentAgeRangeIT extends OrganizationBase {
         return o;
     }
 
-    private UUID secondUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
-
     private UUID student(Tenant t, LocalDate birth) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) "
@@ -216,7 +209,7 @@ class EnrollmentAgeRangeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-MAT-23: turma de outra organização é 404 sem revelar a faixa; Professor e unidade fora do alcance são 403, mesmo com a confirmação")
+    @DisplayName("RN-MAT-23: turma de outra organização é 404 sem revelar a faixa; Professor e Auxiliar sem academia no vínculo são 403, mesmo com a confirmação")
     void isolation() throws Exception {
         var t = tenant();
         var other = tenant();
@@ -233,7 +226,7 @@ class EnrollmentAgeRangeIT extends OrganizationBase {
 
         String confirmed = enrollment(modality(o, o.kids(), null, confirmation(o.kids(), 36, 0, 12)));
         assertThat(post(base + "/enrollment/conclude", confirmed, as(t, Role.TEACHER, t.unitId())).getStatus()).isEqualTo(403);
-        assertThat(post(base + "/enrollment/conclude", confirmed, admin(t, secondUnit(t))).getStatus()).isEqualTo(403);
+        assertThat(post(base + "/enrollment/conclude", confirmed, admin(t)).getStatus()).isEqualTo(403);
         assertThat(rows("enrollment")).isZero();
     }
 

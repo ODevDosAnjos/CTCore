@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
 
 import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.AdminKeys;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.organization.OrganizationBase;
@@ -14,6 +15,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,11 @@ class StudentSealsIT extends OrganizationBase {
         var r = get(query, who);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         return json.readTree(r.getContentAsString());
+    }
+
+    /** Auxiliar sem academia no vínculo: não alcança ninguém. */
+    private AccountPrincipal noUnit(Tenant t) {
+        return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of()).withKeys(AdminKeys.ALL);
     }
 
     private UUID student(Tenant t, String name, LocalDate birth, String cpf, String email, boolean emailProblem) {
@@ -224,17 +231,15 @@ class StudentSealsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA6: filtro por selo sozinho e combinado, total confere, desconhecido 400, Administrador só da unidade")
+    @DisplayName("CA6: filtro por selo sozinho e combinado, total confere, desconhecido 400, Auxiliar só da academia do vínculo")
     void filter() throws Exception {
         Tenant t = tenant();
         var c = who(t, Role.COORDINATOR);
         today(LocalDate.of(2025, 6, 1));
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zona Sul', 'zs')", second, t.orgId());
         adult(t, "Ana Sem Cpf", null, "a@ficticia.example");
         adult(t, "Bia Completa", "22222222222", "b@ficticia.example");
-        UUID far = adult(t, "Caio Sem Cpf", null, "c@ficticia.example");
-        adminJdbc().update("update student set registered_unit_id = ? where id = ?", second, far);
+        adult(t, "Caio Sem Cpf", null, "c@ficticia.example");
+        adult(tenant(), "Longe Sem Cpf", null, "d@ficticia.example");
         JsonNode all = body("?seal=INCOMPLETE_REGISTRATION", c);
         assertThat(names(all)).containsExactly("Ana Sem Cpf", "Caio Sem Cpf");
         assertThat(all.get("total").asLong()).isEqualTo(2);
@@ -243,7 +248,8 @@ class StudentSealsIT extends OrganizationBase {
         assertThat(names(body("?seal=INCOMPLETE_REGISTRATION&ageRangeId=" + adultRange, c))).containsExactly("Ana Sem Cpf", "Caio Sem Cpf");
         assertThat(names(body("?seal=BIRTHDAY_TODAY", c))).isEmpty();
         assertThat(get("?seal=BOLSISTA", c).getStatus()).isEqualTo(400);
-        assertThat(names(body("?seal=INCOMPLETE_REGISTRATION", who(t, Role.ADMINISTRATOR)))).containsExactly("Ana Sem Cpf");
+        assertThat(names(body("?seal=INCOMPLETE_REGISTRATION", who(t, Role.ADMINISTRATOR)))).containsExactly("Ana Sem Cpf", "Caio Sem Cpf");
+        assertThat(names(body("?seal=INCOMPLETE_REGISTRATION", noUnit(t)))).isEmpty();
     }
 
     @Test
@@ -376,14 +382,12 @@ class StudentSealsIT extends OrganizationBase {
         assertThat(names(body("?seal=SCHOLARSHIP", c))).containsExactly("Bolsa Hoje", "Com Bolsa");
         var record = call(MockMvcRequestBuilders.get("/api/v1/students/" + ids[0] + "/record"), c).getResponse();
         assertThat(json.readTree(record.getContentAsString()).get("seals").toString()).contains("SCHOLARSHIP");
-        // Administrador só enxerga o alcance dele
-        UUID other = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", other, t.orgId(), "o" + other.toString().substring(0, 12));
+        // Administrador só enxerga o alcance dele: sem academia no vínculo, ninguém; bolsista de outra academia não aparece
+        Tenant neighbor = tenant();
+        UUID foreign = adult(neighbor, "Bolsa De Fora", "22222222222", "fora@ficticia.example");
+        benefit(neighbor, EnrollmentFixtures.enroll(adminJdbc(), neighbor.orgId(), foreign, neighbor.unitId(), "ACTIVE", 0, null).row(), "PERCENT", 30, null, "ACTIVE");
         assertThat(names(body("?seal=SCHOLARSHIP", who(t, Role.ADMINISTRATOR)))).containsExactly("Bolsa Hoje", "Com Bolsa");
-        adminJdbc().update("update student set registered_unit_id = ? where id = ?", other, ids[0]);
-        adminJdbc().update("update enrollment_modality set unit_id = ? where student_id = ?", other, ids[0]);
-        adminJdbc().update("update benefit set unit_id = ? where student_id = ?", other, ids[0]);
-        assertThat(names(body("?seal=SCHOLARSHIP", who(t, Role.ADMINISTRATOR)))).containsExactly("Bolsa Hoje");
+        assertThat(names(body("?seal=SCHOLARSHIP", noUnit(t)))).isEmpty();
         // modalidade encerrada tira o selo
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where student_id = ?", ids[1]);
         assertThat(names(body("?seal=SCHOLARSHIP", c))).containsExactly("Com Bolsa");

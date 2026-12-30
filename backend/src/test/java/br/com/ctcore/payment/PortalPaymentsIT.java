@@ -47,19 +47,21 @@ class PortalPaymentsIT extends PortalPaymentBase {
     }
 
     @Test
-    @DisplayName("CA2: unidades diferentes, ids repetidos, nenhum ou mais de 20: 422 em ids ou chargeIds, sem tentativa")
+    @DisplayName("CA2: ids repetidos, nenhum ou mais de 20: 422 em ids ou chargeIds; cobrança de outra academia no meio: 404; sem tentativa")
     void selection() throws Exception {
         Fx f = family("resp@portal.example");
-        UUID second = secondUnit(f.t());
-        UUID elsewhere = BillingFixtures.oneOff(adminJdbc(), f.t().orgId(), second, f.kidA(), 700, "OPEN");
+        Tenant other = tenant();
+        UUID elsewhere = BillingFixtures.oneOff(adminJdbc(), other.orgId(), other.unitId(), student(other, "Filho de Fora", "2015-01-01", null), 700, "OPEN");
+        assertThat(options(f.who(), ids(f.a(), elsewhere)).getStatus()).isEqualTo(404);
+        assertThat(pay(f.who(), UUID.randomUUID(), f.a(), elsewhere).getStatus()).isEqualTo(404);
         List<UUID> many = new ArrayList<>();
         for (int i = 0; i < 21; i++) many.add(UUID.randomUUID());
-        for (String q : new String[] {ids(f.a(), elsewhere), ids(f.a(), f.a()), null, ids(many.toArray(UUID[]::new))}) {
+        for (String q : new String[] {ids(f.a(), f.a()), null, ids(many.toArray(UUID[]::new))}) {
             var r = options(f.who(), q);
             assertThat(r.getStatus()).as(q).isEqualTo(422);
             assertThat(r.getContentAsString()).contains("\"ids\"");
         }
-        for (UUID[] c : new UUID[][] {{f.a(), elsewhere}, {f.a(), f.a()}, {}, many.toArray(UUID[]::new)}) {
+        for (UUID[] c : new UUID[][] {{f.a(), f.a()}, {}, many.toArray(UUID[]::new)}) {
             var r = pay(f.who(), UUID.randomUUID(), c);
             assertThat(r.getStatus()).isEqualTo(422);
             assertThat(r.getContentAsString()).contains("\"chargeIds\"");

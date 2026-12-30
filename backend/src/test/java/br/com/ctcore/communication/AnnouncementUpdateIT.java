@@ -99,15 +99,14 @@ class AnnouncementUpdateIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA9: mudar só a unidade grava a unidade antiga e a nova na auditoria")
+    @DisplayName("CA9: mudar o destino da unidade para a academia inteira grava a unidade antiga e a nova (nenhuma) na auditoria")
     void auditsUnitChange() throws Exception {
         Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
-        UUID second = secondUnit(t);
-        UUID id = scheduledToUnit(t, coordinator, "Muda de unidade");
-        ok(put(id, draft(second), coordinator), 200);
+        UUID id = scheduledToUnit(t, coordinator, "Muda de destino");
+        ok(put(id, with(draft(t.unitId()), "targetKind", "ORGANIZATION"), coordinator), 200);
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'announcement.update' and before_data->>'unitId' = ? "
-                + "and after_data->>'unitId' = ?", t.orgId(), t.unitId().toString(), second.toString())).isEqualTo(1);
+                + "and after_data->>'unitId' is null", t.orgId(), t.unitId().toString())).isEqualTo(1);
     }
 
     @Test
@@ -155,9 +154,9 @@ class AnnouncementUpdateIT extends AnnouncementBase {
         Tenant t = tenant(), other = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
         AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
-        UUID second = secondUnit(t);
+        AccountPrincipal foreign = account(other, Role.COORDINATOR);
         UUID mine = scheduledToUnit(t, coordinator, "Da unidade");
-        UUID theirs = announcement(t, coordinator, "UNIT", second, null, "GENERAL", "Da outra", "2099-01-01T12:00:00Z", null);
+        UUID theirs = scheduledToUnit(other, foreign, "Da outra");
         UUID all = announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "De todas", "2099-01-01T12:00:00Z", null);
         String before = row(mine) + row(theirs) + row(all);
         Map<String, Object> d = draft(t.unitId());
@@ -169,13 +168,13 @@ class AnnouncementUpdateIT extends AnnouncementBase {
             ok(put(own, d, who), 403);
         }
         assertThat(put(mine, d, null).getStatus()).isEqualTo(401);
-        ok(put(theirs, d, admin), 403);
-        ok(put(mine, draft(second), admin), 403);
+        ok(put(theirs, d, admin), 404);
+        ok(put(mine, draft(other.unitId()), admin), 404);
         AccountPrincipal nowhere = accountIn(t, Role.ADMINISTRATOR);
-        for (UUID id : new UUID[] {mine, theirs, all}) ok(put(id, d, nowhere), 403);
+        for (UUID id : new UUID[] {mine, all}) ok(put(id, d, nowhere), 403);
+        ok(put(theirs, d, nowhere), 404);
         ok(put(mine, with(d, "targetKind", "ORGANIZATION"), nowhere), 403);
 
-        AccountPrincipal foreign = account(other, Role.COORDINATOR);
         ok(put(mine, draft(other.unitId()), foreign), 404);
         ok(put(mine, draft(other.unitId()), coordinator), 404);
         UUID foreignClass = klass(other, "Turma Alheia", teacher(other, null));
@@ -258,12 +257,12 @@ class AnnouncementUpdateIT extends AnnouncementBase {
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
         AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
         UUID mine = scheduledToUnit(t, coordinator, "Da unidade");
-        UUID theirs = announcement(t, coordinator, "UNIT", secondUnit(t), null, "GENERAL", "Da outra", "2099-01-01T12:00:00Z", null);
+        UUID theirs = scheduledToUnit(other, account(other, Role.COORDINATOR), "Da outra");
         UUID all = announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "De todas", "2099-01-01T12:00:00Z", null);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) ok(get(mine, account(t, role)), 403);
         assertThat(get(mine, null).getStatus()).isEqualTo(401);
         ok(get(mine, admin), 200);
-        ok(get(theirs, admin), 403);
+        ok(get(theirs, admin), 404);
         ok(get(all, admin), 200);
         for (UUID id : new UUID[] {mine, all}) ok(get(id, accountIn(t, Role.ADMINISTRATOR)), 403);
         ok(get(mine, account(other, Role.COORDINATOR)), 404);

@@ -213,21 +213,24 @@ class EmailHistoryIT extends StudentAnonymizationBase {
     void access() throws Exception {
         Tenant a = tenant();
         Tenant b = tenant();
-        UUID other = secondUnit(a);
         UUID near = student(a, "Perto", "1990-01-01", null);
         email(near, "perto@envios.example");
-        UUID far = student(a, "Longe", "1990-01-01", null);
-        adminJdbc().update("update student set registered_unit_id = ?, email = 'longe@envios.example' where id = ?", other, far);
+        UUID far = student(b, "Longe", "1990-01-01", null);
+        email(far, "longe@envios.example");
         guardian(a, account("resp-perto@envios.example"), "52998224725", true, near);
-        for (String to : new String[] {"perto@envios.example", "resp-perto@envios.example", "longe@envios.example", "equipe@envios.example"}) sent(a, to);
+        for (String to : new String[] {"perto@envios.example", "resp-perto@envios.example", "equipe@envios.example"}) sent(a, to);
         sent(b, "org-b@envios.example");
+        sent(b, "longe@envios.example");
         AccountPrincipal admin = manager(a, Role.ADMINISTRATOR, a.unitId());
 
         assertThat(recipients(list("/emails", admin, 200))).containsExactlyInAnyOrder("perto@envios.example", "resp-perto@envios.example");
         list("/students/" + far + "/emails", admin, 404);
-        assertThat(list("/emails", coordinator(a), 200).path("total").asInt()).isEqualTo(4);
+        assertThat(list("/emails", coordinator(a), 200).path("total").asInt()).isEqualTo(3);
+        AccountPrincipal noUnit = manager(a, Role.ADMINISTRATOR);
+        assertThat(list("/emails", noUnit, 200).path("total").asInt()).isZero();
+        list("/students/" + near + "/emails", noUnit, 404);
         AccountPrincipal coordinatorB = coordinator(b);
-        assertThat(recipients(list("/emails", coordinatorB, 200))).containsExactly("org-b@envios.example");
+        assertThat(recipients(list("/emails", coordinatorB, 200))).containsExactlyInAnyOrder("org-b@envios.example", "longe@envios.example");
         list("/students/" + near + "/emails", coordinatorB, 404);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             list("/emails", portal(a, account(role + "@envios.example"), role), 403);

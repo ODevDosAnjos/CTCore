@@ -238,7 +238,7 @@ class StudentPortalAccessIT extends AdultPortalBase {
         for (String path : List.of("/students/" + ids.get(0) + "/portal-invite", "/students/" + ids.get(1) + "/portal-access/remove")) {
             assertThat(call(at("POST", path, null), null).getResponse().getStatus()).as(path).isEqualTo(401);
             for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) api(as(t, role, t.unitId()), "POST", path, null, 403);
-            api(as(t, Role.ADMINISTRATOR, otherUnit(t)), "POST", path, null, 404);
+            api(as(t, Role.ADMINISTRATOR), "POST", path, null, 404);
             api(coordinator(tenant()), "POST", path, null, 404);
         }
         assertThat(count("select count(*) from account_invite")).isEqualTo(invites);
