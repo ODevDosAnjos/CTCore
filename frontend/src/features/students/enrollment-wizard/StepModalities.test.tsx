@@ -218,31 +218,52 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     expect(await screen.findByLabelText("Plano")).toBeInTheDocument();
   });
 
-  it("CA7: aluno de 30 anos vê a turma infantil desabilitada com o motivo; rascunho com ela mostra o erro e bloqueia", async () => {
+  it("#1281 CA7: aluno de 30 anos escolhe a turma infantil com o aviso, e só a confirmação libera Adicionar", async () => {
     classes([kids, adults]);
-    await mount({ age: 30, initial: { unitId: CENTRO, modalityId: BJJ, primaryClassId: "k1" } });
-    const option = await screen.findByRole("option", { name: /^Jiu-Jitsu Kids .*fora da faixa etária \(Infantil\)/ });
-    expect(option).toBeDisabled();
-    expect(screen.getByRole("option", { name: /^Jiu-Jitsu Adulto/ })).toBeEnabled();
-    expect(await screen.findByText("A idade do aluno está fora da faixa etária desta turma. Escolha outra turma.")).toBeInTheDocument();
+    const { user, pick } = await mount({ age: 30, initial: { unitId: CENTRO, modalityId: BJJ, primaryClassId: "k1" } });
+    expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Kids .*fora da faixa etária \(Infantil\)/ })).toBeEnabled();
+    expect(await screen.findByText("Fora da faixa etária da turma: 30 anos, faixa 4 a 12")).toBeInTheDocument();
+    await pick("Plano", /Jiu-Jitsu Livre/);
+    expect(screen.getByRole("button", { name: "Adicionar" })).toBeDisabled();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
+    await user.click(screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" }));
+    expect(screen.getByRole("button", { name: "Adicionar" })).toBeEnabled();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), false);
+    await user.click(screen.getByRole("button", { name: "Adicionar" }));
+    // o cartão adicionado mostra o mesmo aviso, já marcado; desmarcar volta a segurar o assistente
+    const accept = await screen.findByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" });
+    expect(accept).toBeChecked();
+    await user.click(accept);
     expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
   });
 
-  it("CA9: Outros horários só depois da turma, só com as que cabem na idade, e sem bloquear", async () => {
+  it("#1281: rascunho reaberto sem confirmação pede a marca no cartão, sem precisar de Alterar; turma sem máxima diz 'ou mais'", async () => {
+    classes([kids, adults]);
+    const { user } = await mount({ age: 10, initial: { unitId: CENTRO, modalityId: BJJ, primaryClassId: "a1", planId: "p1" } });
+    expect(await screen.findByText("Fora da faixa etária da turma: 10 anos, faixa 18 ou mais")).toBeInTheDocument();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
+    await user.click(screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" }));
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), false);
+  });
+
+  it("#1281 CA9: Outros horários mostra todas as turmas; a de fora da faixa avisa com o nome e pede a própria marca", async () => {
     classes([kids, adults, free]);
     const { user, pick } = await mount({ age: 30 });
     await pick("Modalidade", "Jiu-Jitsu");
     await pick("Turma Principal", /^Jiu-Jitsu Adulto/);
     await user.click(await screen.findByRole("button", { name: "Escolha" }));
     const dialog = screen.getByRole("dialog", { name: "Outros Horários" });
-    expect(within(dialog).getByLabelText(/Jiu-Jitsu Livre/)).toBeInTheDocument();
-    expect(within(dialog).queryByLabelText(/Jiu-Jitsu Kids/)).toBeNull();
-    await user.click(within(dialog).getByLabelText(/Jiu-Jitsu Livre/));
+    expect(within(dialog).getByLabelText("Jiu-Jitsu Livre")).toBeInTheDocument();
     expect(onAgeBlock).not.toHaveBeenCalledWith(expect.any(String), true);
+    await user.click(within(dialog).getByLabelText("Jiu-Jitsu Kids · fora da faixa etária (Infantil)"));
+    expect(await screen.findByText("Jiu-Jitsu Kids: fora da faixa etária da turma: 30 anos, faixa 4 a 12")).toBeInTheDocument();
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), true);
+    await user.click(screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" }));
+    expect(onAgeBlock).toHaveBeenLastCalledWith(expect.any(String), false);
   });
 
-  it("CA9: sem outra turma que caiba na idade, Outros horários não aparece", async () => {
-    classes([kids, adults]);
+  it("CA9: sem outra turma, Outros horários não aparece", async () => {
+    classes([adults]);
     const { pick } = await mount({ age: 30 });
     await pick("Modalidade", "Jiu-Jitsu");
     await pick("Turma Principal", /^Jiu-Jitsu Adulto/);

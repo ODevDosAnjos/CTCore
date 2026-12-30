@@ -38,6 +38,7 @@ import { cobrancasCenario } from "./cenarios/cobrancas";
 import { portalCenario } from "./cenarios/portal";
 import { listasCenario } from "./cenarios/listas";
 import type { StudentSeal, StudentDetail, StudentGuardianData, StudentGuardianDataInput, StudentGuardianInput, StudentGuardianRow, StudentInput, StudentRow, StudentUpdate, QuickRegistrationInput, QuickRegistrationRow, QuickRowCheck } from "@/features/students/types";
+import { isConfirmed, type AgeConfirmation } from "@/features/students/ageRange";
 import { plainAnnouncement } from "@/features/announcements/announcementText";
 import type { ChargeRow } from "@/features/charges/types";
 import { summarize } from "@/features/students/studentFinancialSummary";
@@ -1918,7 +1919,7 @@ async function changeSituation(request: Request, studentId: string, context: "IN
   logStudent(studentId, inactivating ? "student.modality_inactivated" : "student.modality_reactivated", null);
   return HttpResponse.json(enrollmentView(studentId));
 }
-type ModalityBody = { unitId?: string; modalityId?: string; primaryClassId?: string; otherClassIds?: string[] | null; planId?: string; reason?: string | null; reasonText?: string | null };
+type ModalityBody = { unitId?: string; modalityId?: string; primaryClassId?: string; otherClassIds?: string[] | null; planId?: string; reason?: string | null; reasonText?: string | null; ageConfirmations?: AgeConfirmation[] };
 // RF-MAT-01 (#67): nova matrícula em etapas. Prévia sem gravar, conclusão que só grava depois de validar tudo, e o comprovante da graduação de origem.
 type ConclusionBody = {
   portalRequestId?: string | null;
@@ -2074,8 +2075,6 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
   const modalities: { unitId: string; modalityId: string; planId: string; planName: string; planCents: number; discountCents: number; monthlyCents: number }[] = [];
   const monthlyByUnit = new Map<string, number>();
   for (const m of asked) {
-    const tooOld = ageRefused(found, m.primaryClassId, m.otherClassIds ?? []);
-    if (tooOld) return tooOld;
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
     if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
@@ -2124,7 +2123,9 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
   }
   const asking = new Set(asked.map((m) => m.unitId));
   const debt = mockCharges.filter((c) => c.status === "OPEN" && c.studentId === found.id && asking.has(c.unitId));
-  return { modalities, units: summaries, openDebt: { count: debt.length, totalCents: debt.reduce((n, c) => n + c.amountCents, 0) } };
+  // RN-MAT-23: a prévia não recusa; devolve as turmas fora da faixa etária para a tela pedir a confirmação.
+  const ageWarnings = mockAgeWarnings(found.birthDate, asked.flatMap((m) => [m.primaryClassId, ...(m.otherClassIds ?? [])]));
+  return { modalities, units: summaries, openDebt: { count: debt.length, totalCents: debt.reduce((n, c) => n + c.amountCents, 0) }, ageWarnings };
 }
 // RN-GRA-09: graduação de origem só em modalidade com graduação ligada; com a exigência ligada, o comprovante é obrigatório.
 function checkOrigin(studentId: string, m: NonNullable<ConclusionBody["modalities"]>[number]) {
@@ -2156,6 +2157,7 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
   }
   if (active.length + asked.length > 10) return rule("modalities", "no máximo 10 modalidades ativas");
   const rows: MockEnrollmentModality[] = [];
+  const unconfirmed: { field: string; message: string }[] = [];
   for (const m of asked) {
     const unit = units.find((u) => u.id === m.unitId);
     const klass = mockClasses.find((c) => c.id === m.primaryClassId);
@@ -2167,11 +2169,11 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
       if (!c) return error(404, "NOT_FOUND", "Não encontrado.");
       if (other === m.primaryClassId || c.unitId !== m.unitId || c.modalityId !== m.modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra unidade ou modalidade, ou igual à principal");
     }
-    const tooOld = ageRefused(found, m.primaryClassId, m.otherClassIds ?? []);
-    if (tooOld) return tooOld;
+    unconfirmed.push(...unconfirmedAge(found.birthDate, m.primaryClassId, m.otherClassIds ?? [], m.ageConfirmations));
     if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
     rows.push({ id: crypto.randomUUID(), unitId: m.unitId!, modalityId: m.modalityId!, primaryClassId: m.primaryClassId!, otherClassIds: [...new Set(m.otherClassIds ?? [])], planId: m.planId!, nextPlanId: null, status: "ACTIVE", startedAt: new Date().toISOString(), endedAt: null });
   }
+  if (unconfirmed.length) return ageRefusal(unconfirmed);
   const now = new Date().toISOString();
   if (!current) {
     mockEnrollments[found.id] = { id: crypto.randomUUID(), enrolledAt: now, reopenedAt: null, modalities: rows };
@@ -2282,18 +2284,23 @@ const checkClasses = (unitId: string, modalityId: string, primaryId: string, oth
   }
   return null;
 };
-// RN-MAT-23 (#659): turma principal ou outro horário fora da faixa etária do aluno (idade de hoje) é recusado com 422 no campo; turma desconhecida passa.
-const ageRefused = (student: StudentDetail, primaryId: string | undefined, otherIds: string[]) => {
-  const age = ageOf(student.birthDate);
-  const out = (id: string | undefined) => {
-    const klass = mockClasses.find((c) => c.id === id);
-    const range = klass ? ageRanges.find((r) => r.name === klass.ageRange) : undefined;
-    return Boolean(range) && !covers(range!, age);
-  };
-  if (out(primaryId)) return rule("primaryClassId", "idade do aluno fora da faixa etária da turma");
-  if (otherIds.some(out)) return rule("otherClassIds", "idade do aluno fora da faixa etária da turma");
-  return null;
+// RN-MAT-23: turma fora da faixa etária do aluno (idade de hoje) só avisa; a gravação recusa com 409 o que chega sem a confirmação do que se vê.
+const mockAgeWarning = (birthDate: string, classId: string | undefined): AgeConfirmation | null => {
+  const klass = mockClasses.find((c) => c.id === classId);
+  const range = klass ? ageRanges.find((r) => r.name === klass.ageRange) : undefined;
+  const studentAge = ageOf(birthDate);
+  return !range || covers(range, studentAge) ? null : { classId: klass!.id, studentAge, minAge: range.minAge, maxAge: range.maxAge };
 };
+const mockAgeWarnings = (birthDate: string, classIds: (string | undefined)[]) => [...new Set(classIds)].flatMap((id) => mockAgeWarning(birthDate, id) ?? []);
+const mockAgeText = (w: AgeConfirmation) => `Fora da faixa etária da turma: ${w.studentAge} ${w.studentAge === 1 ? "ano" : "anos"}, faixa ${w.maxAge === null ? `${w.minAge} ou mais` : `${w.minAge} a ${w.maxAge}`}`;
+const ageRefusal = (fields: { field: string; message: string }[]) => error(409, "AGE_RANGE_NOT_CONFIRMED", "O aluno está fora da faixa etária da turma. Confirme para continuar. Nada foi salvo.", fields);
+/** Os avisos sem confirmação, com o campo do pedido; `already` são as turmas em que o aluno já está. */
+const unconfirmedAge = (birthDate: string, primaryId: string | undefined, otherIds: string[], sent: AgeConfirmation[] = [], already: string[] = []) =>
+  [["primaryClassId", primaryId] as const, ...[...new Set(otherIds)].map((id) => ["otherClassIds", id] as const)].flatMap(([field, id]) => {
+    if (!id || already.includes(id)) return [];
+    const warning = mockAgeWarning(birthDate, id);
+    return warning && !isConfirmed(warning, sent) ? [{ field, message: mockAgeText(warning) }] : [];
+  });
 // RN-MAT-24 (#659): matrícula em andamento por aluno, em memória; a conclusão apaga.
 type MockDraft = { step: "STUDENT" | "MODALITIES" | "SUMMARY"; data: Record<string, unknown>; updatedAt: string };
 const mockDrafts: Record<string, MockDraft> = {};
@@ -3059,8 +3066,9 @@ const quickChecks = (rows: QuickRegistrationRow[]): QuickRowCheck[] => {
     }
     const given = [r.modalityId, r.classId, r.planId].filter(Boolean).length;
     if (given > 0 && given < 3) for (const k of ["modalityId", "classId", "planId"] as const) if (!r[k]) bad(k, "informe modalidade, turma e plano, ou nenhum");
-    if (given === 3 && past && ageRefused({ birthDate: r.birthDate! } as StudentDetail, r.classId!, [])) bad("classId", "idade do aluno fora da faixa etária da turma");
     const check: QuickRowCheck = { index, errors };
+    const outOfRange = given === 3 && past ? mockAgeWarning(r.birthDate!, r.classId) : null;
+    if (outOfRange) check.ageWarning = outOfRange;
     if (name.length >= 2 && past) {
       const key = `${teacherKey(name)}|${r.birthDate}`;
       const same = mockStudents.find((s) => `${teacherKey(s.name)}|${s.birthDate}` === key);
@@ -6356,7 +6364,7 @@ export const routes: Route[] = [
     resolver: async ({ request }) => {
       const denied = studentAccess();
       if (denied) return denied;
-      const body = (await request.json().catch(() => ({}))) as { studentIds?: string[]; classId?: string };
+      const body = (await request.json().catch(() => ({}))) as { studentIds?: string[]; classId?: string; ageConfirmations?: (Omit<AgeConfirmation, "classId"> & { studentId: string })[] };
       const ids = body.studentIds ?? [];
       if (!batchIds(ids)) return studentBad("studentIds", "de 1 a 100, sem repetir");
       const klass = mockClasses.find((c) => c.id === body.classId);
@@ -6368,6 +6376,14 @@ export const routes: Route[] = [
       const n = rows.findIndex((r) => !r);
       if (n >= 0) return studentBad(`studentIds[${n}]`, `${found[n]!.name}: sem a modalidade ativa na unidade da turma`);
       const moving = rows.filter((r) => r!.primaryClassId !== klass.id);
+      // RN-MAT-23: confirma quem entra na turma; quem já a tem como outro horário não pede de novo.
+      const outOfRange = rows.flatMap((r, i) => {
+        const student = found[i]!;
+        const warning = r!.primaryClassId === klass.id || r!.otherClassIds.includes(klass.id) ? null : mockAgeWarning(student.birthDate, klass.id);
+        const sent = (body.ageConfirmations ?? []).filter((c) => c.studentId === student.id).map((c) => ({ ...c, classId: klass.id }));
+        return warning && !isConfirmed(warning, sent) ? [{ field: `studentIds[${i}]`, message: `${student.name}: ${mockAgeText(warning)}` }] : [];
+      });
+      if (outOfRange.length) return ageRefusal(outOfRange);
       moving.forEach((r) => {
         r!.primaryClassId = klass.id;
         r!.otherClassIds = r!.otherClassIds.filter((c) => c !== klass.id);
@@ -6470,6 +6486,9 @@ export const routes: Route[] = [
       if (refused.length) return error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", refused);
       const unconfirmed = checks.filter((c) => (c.duplicate || c.duplicateOfRow !== undefined) && !rows[c.index].confirmDuplicate);
       if (unconfirmed.length) return error(409, "STUDENT_POSSIBLE_DUPLICATE", "Dados inválidos.", unconfirmed.map((c) => ({ field: `rows[${c.index}]`, message: "possível duplicidade" })));
+      const seen = (i: number) => rows[i].ageConfirmation;
+      const outOfRange = checks.filter((c) => c.ageWarning && !isConfirmed(c.ageWarning, seen(c.index) ? [seen(c.index)!] : []));
+      if (outOfRange.length) return ageRefusal(outOfRange.map((c) => ({ field: `rows[${c.index}].classId`, message: mockAgeText(c.ageWarning!) })));
       const before = { students: mockStudents, enrollments: { ...mockEnrollments } };
       const created: { id: string; name: string }[] = [];
       for (const [index, r] of rows.entries()) {
@@ -6482,7 +6501,7 @@ export const routes: Route[] = [
         mockStudents = [...mockStudents, student];
         if (minor) mockPendingGuardians[student.id] = { name: r.guardianName!.trim(), phone: onlyDigits(r.guardianPhone!) };
         if (r.modalityId) {
-          const added = addMockModalities(student, [{ unitId: unit.id, modalityId: r.modalityId, primaryClassId: r.classId!, planId: r.planId! }]);
+          const added = addMockModalities(student, [{ unitId: unit.id, modalityId: r.modalityId, primaryClassId: r.classId!, planId: r.planId!, ageConfirmations: r.ageConfirmation ? [r.ageConfirmation] : [] }]);
           if (added instanceof Response) {
             mockStudents = before.students;
             Object.keys(mockEnrollments).filter((id) => !(id in before.enrollments)).forEach((id) => delete mockEnrollments[id]);
@@ -6708,7 +6727,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-MAT-02: avisos da turma na matrícula; só lê. O aluno já ativo na turma não conta de novo (D1).
+    // RF-MAT-02: idade do aluno hoje e faixa da turma, para o aviso que a gestão confirma (RN-MAT-23); só lê.
     method: "get",
     path: "/students/{id}/enrollment/class-warnings",
     resolver: ({ request, params }) => {
@@ -7318,15 +7337,18 @@ export const routes: Route[] = [
     resolver: async ({ request, params }) => {
       const found = modalityRowFor(params.id as string, params.modalityRowId as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as { primaryClassId?: string; otherClassIds?: string[] | null; reason?: string | null; reasonText?: string | null; portalRequestId?: string | null }) ?? {};
+      const body = ((await request.json().catch(() => ({}))) as { primaryClassId?: string; otherClassIds?: string[] | null; reason?: string | null; reasonText?: string | null; portalRequestId?: string | null; ageConfirmations?: AgeConfirmation[] }) ?? {};
       if (!body.primaryClassId) return studentBad("primaryClassId", "obrigatório");
       const linked = applyingRequest(body.portalRequestId, found.student.id, "CLASS_CHANGE", found.row.id);
       if (linked instanceof Response) return linked;
       const badReason = reasonCheck("CHANGE_ENROLLMENT", body.reason, body.reasonText, { optional: true });
       if (badReason) return studentBad(badReason.field, badReason.message);
       const m = found.row;
-      const check = checkClasses(m.unitId, m.modalityId, body.primaryClassId, body.otherClassIds ?? []) ?? ageRefused(found.student, body.primaryClassId, body.otherClassIds ?? []);
+      const check = checkClasses(m.unitId, m.modalityId, body.primaryClassId, body.otherClassIds ?? []);
       if (check) return check;
+      // RN-MAT-23: a turma que o aluno já tem, principal ou outro horário, não pede confirmação de novo.
+      const outOfRange = unconfirmedAge(found.student.birthDate, body.primaryClassId, body.otherClassIds ?? [], body.ageConfirmations, [m.primaryClassId, ...m.otherClassIds]);
+      if (outOfRange.length) return ageRefusal(outOfRange);
       m.primaryClassId = body.primaryClassId;
       m.otherClassIds = [...new Set(body.otherClassIds ?? [])];
       approveApplied(linked);
@@ -7375,8 +7397,10 @@ export const routes: Route[] = [
       if (activeRole() !== "COORDINATOR" && body.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
       if (!units.find((u) => u.id === body.unitId)!.active) return rule("unitId", "unidade desativada");
       if (body.unitId === m.unitId) return rule("unitId", "a modalidade já está nesta unidade");
-      const check = checkClasses(body.unitId!, m.modalityId, body.primaryClassId!, body.otherClassIds ?? []) ?? ageRefused(found.student, body.primaryClassId, body.otherClassIds ?? []);
+      const check = checkClasses(body.unitId!, m.modalityId, body.primaryClassId!, body.otherClassIds ?? []);
       if (check) return check;
+      const outOfRange = unconfirmedAge(found.student.birthDate, body.primaryClassId, body.otherClassIds ?? [], body.ageConfirmations);
+      if (outOfRange.length) return ageRefusal(outOfRange);
       const plan = mockPlans.find((p) => p.id === body.planId);
       if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
       if (plan.unitId !== body.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");

@@ -98,7 +98,7 @@ const NOT_AUDITED = [
 
 describe("auditoria: todo campo gravado tem rótulo ou é oculto (CA6)", () => {
   // Fora dos literais: as colunas sem apelido de `PayableWrite.SNAPSHOT` e os componentes dos registros gravados como objeto.
-  const BY_HAND = ["description", "category", "kind", "observation", "status", "color", "secondaryColor", "maxDegree", "kids", "minAge", "maxAge"];
+  const BY_HAND = ["description", "category", "kind", "observation", "status", "color", "secondaryColor", "maxDegree", "kids", "minAge", "maxAge", "studentAge"];
   const fields = [...new Set([...sources.flatMap(([, s]) => keys(s)), ...BY_HAND])];
 
   it("campo do servidor sem rótulo reprova", () => {

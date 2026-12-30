@@ -152,12 +152,17 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
   await noOverflow();
   await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
-  // CA7 (item 659, RN-MAT-23): o adulto vê a turma infantil desabilitada, com o motivo, e não pode escolhê-la; sem estourar a 360 px.
-  const infantil = page.getByLabel("Turma Principal").locator("option", { hasText: "Infantil" });
-  await expect(infantil).toBeDisabled();
-  await expect(infantil).toContainText("fora da faixa etária");
+  // CA7 (item 659, RN-MAT-23, #1281): o adulto escolhe a turma infantil, vê o aviso e só adiciona com a confirmação; sem estourar a 360 px.
+  await expect(page.getByLabel("Turma Principal").locator("option", { hasText: "Infantil" })).toContainText("fora da faixa etária");
+  await pick(page.getByLabel("Turma Principal"), "Infantil");
+  await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
+  await expect(page.getByText(/^Fora da faixa etária da turma: \d+ anos, faixa 4 a 12$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Adicionar", exact: true })).toBeDisabled();
   await noOverflow();
+  await page.getByLabel("Confirmo a entrada fora da faixa etária").check();
+  await expect(page.getByRole("button", { name: "Adicionar", exact: true })).toBeEnabled();
   await pick(page.getByLabel("Turma Principal"), "Jiu-Jitsu Adulto");
+  await expect(page.getByLabel("Confirmo a entrada fora da faixa etária")).toHaveCount(0);
   await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
   // Issue 647: o benefício respeita os limites (percentual até 100, desconto até o valor do plano) e sai sem deixar rastro.
   await page.getByLabel("Benefício (Opcional)").selectOption({ label: "Bolsa em Porcentagem" });
@@ -184,6 +189,32 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   await expect(page).toHaveURL(/\/alunos\/[0-9a-f-]+/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Resumo" })).toBeVisible();
+});
+
+// RN-MAT-23 (#1281): o aviso de faixa etária e a confirmação, a 360 px e sem violações no axe nos dois temas.
+for (const scheme of ["light", "dark"] as const) test(`@critical Turma fora da faixa etária avisa e pede a confirmação (${scheme})`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: scheme }); // o tema inicial segue o do sistema
+  await page.clock.install({ time: AGORA });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await login(page);
+  await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
+  await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
+  const { items: faixas } = (await call(page, "GET", "/age-ranges")) as { items: { id: string; name: string }[] };
+  await call(page, "POST", "/classes", { ...classBody(CENTRO, 5), ageRangeId: faixas.find((f) => f.name === "Infantil")!.id });
+
+  await open(page, `/alunos/nova-matricula?aluno=${ALUNO_ADULTO}`);
+  await expect(page.getByRole("banner")).toBeVisible();
+  await expect(page.getByText(/Etapa 2 de 4/)).toBeVisible();
+  await page.getByLabel("Modalidade", { exact: true }).selectOption({ label: "Jiu-Jitsu" });
+  await pick(page.getByLabel("Turma Principal"), "Infantil");
+  await page.getByLabel("Plano", { exact: true }).selectOption({ label: "Jiu-Jitsu Livre" });
+  await expect(page.getByText(/^Fora da faixa etária da turma: \d+ anos, faixa 4 a 12$/)).toBeVisible();
+  await page.getByLabel("Confirmo a entrada fora da faixa etária").check();
+  await expect(page.getByRole("button", { name: "Adicionar", exact: true })).toBeEnabled();
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  await page.mouse.move(0, 0); // o axe mede os botões em repouso
+  await page.addScriptTag({ path: axePath });
+  expect(await page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations)).toEqual([]);
 });
 
 // RN-MAT-05, RN-MAT-06, RN-COB-16 (#71): a matrícula cria a mensalidade e a taxa; a etapa 5 registra o pagamento da primeira e mostra o recibo.

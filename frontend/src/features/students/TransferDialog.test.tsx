@@ -63,6 +63,7 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     expect(screen.getByText(/continua devida na Centro\./)).toBeInTheDocument();
     expect(screen.getByText("O administrador da Norte é avisado.")).toBeInTheDocument();
     await pickReason(user, screen, "OTHER", "Mudou de bairro");
+    await waitFor(() => expect(submit).toBeEnabled());
     await user.click(submit);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(bodies).toEqual([{ unitId: "u2", primaryClassId: "k3", otherClassIds: [], planId: "p2", reason: "OTHER", reasonText: "Mudou de bairro" }]);
@@ -75,6 +76,7 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     expect(await screen.findByText(/Cobranças já geradas ficam na unidade de origem/)).toBeInTheDocument();
     await fill(user);
     await pickReason(user, screen, "OTHER", "Mudou de bairro");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Transferir" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Transferir" }));
     expect(await screen.findByText("Plano inativo.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
@@ -87,7 +89,43 @@ describe("janela Transferir para outra unidade (R11, R25, CA34)", () => {
     await fill(user);
     expect(screen.queryByText(/O vencimento passa a ser/)).toBeNull();
     await pickReason(user, screen, "OTHER", "Mudou de bairro");
-    expect(screen.getByRole("button", { name: "Transferir" })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Transferir" })).toBeEnabled());
+  });
+
+  it("#1281: na unidade nova, turma fora da faixa etária pede a marca de cada uma e envia o que foi visto", async () => {
+    const user = userEvent.setup();
+    setup();
+    server.use(
+      http.get("/api/v1/classes", () =>
+        HttpResponse.json({
+          items: [
+            { id: "k3", name: "Turma Tarde", ageRange: { name: "Juvenil", minAge: 13, maxAge: 17 } },
+            { id: "k4", name: "Turma Sábado", ageRange: { name: "Infantil", minAge: 4, maxAge: 12 } },
+          ],
+          page: 0,
+          size: 100,
+          total: 2,
+        }),
+      ),
+    );
+    await fill(user);
+    await user.click(screen.getByRole("checkbox", { name: "Turma Sábado" }));
+    await pickReason(user, screen, "OTHER", "Mudou de bairro");
+    expect(await screen.findByText("Turma Tarde: fora da faixa etária da turma: 30 anos, faixa 13 a 17")).toBeInTheDocument();
+    expect(screen.getByText("Turma Sábado: fora da faixa etária da turma: 30 anos, faixa 4 a 12")).toBeInTheDocument();
+    const submit = screen.getByRole("button", { name: "Transferir" });
+    const [first, second] = screen.getAllByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" });
+    await user.click(first);
+    expect(submit).toBeDisabled();
+    await user.click(second);
+    await user.click(submit);
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(bodies).toEqual([
+      {
+        unitId: "u2", primaryClassId: "k3", otherClassIds: ["k4"], planId: "p2", reason: "OTHER", reasonText: "Mudou de bairro",
+        ageConfirmations: [{ classId: "k3", studentAge: 30, minAge: 13, maxAge: 17 }, { classId: "k4", studentAge: 30, minAge: 4, maxAge: 12 }],
+      },
+    ]);
   });
 
   it("falha ao carregar as unidades pede nova tentativa; 403 mostra o estado sem permissão", async () => {
