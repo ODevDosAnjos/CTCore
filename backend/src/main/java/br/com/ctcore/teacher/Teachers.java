@@ -1,13 +1,13 @@
 package br.com.ctcore.teacher;
 
-import br.com.ctcore.features.AcademyFunction;
-import br.com.ctcore.features.AcademyFunctions;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.api.page.PageResponse;
+import br.com.ctcore.features.AcademyFunction;
+import br.com.ctcore.features.AcademyFunctions;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;

@@ -7,3 +7,7 @@ export type Permission =
   | "FUNCTIONS" | "SUBSCRIPTION" | "AUDIT" | "REPORTS" | "EXPORT_LISTS" | "EXPORT_FULL" | "IMPORT" | "SUPPORT_ACCESS"
   | "REQUIRE_ADMIN_TWO_FACTOR";
 export type PermissionMap = Record<Permission, Access>;
+
+/** Função que a academia liga e desliga (RN-ORG-18); vem em GET /permissions. Sem o campo, nada se esconde: a barreira é o servidor. */
+export type FunctionKey = "payables";
+export type FunctionMap = Partial<Record<FunctionKey, boolean>>;

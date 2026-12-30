@@ -7486,6 +7486,12 @@
     "lost": "Não houve resposta do servidor e não dá para saber se foi salvo. Confira se a alteração aparece antes de tentar de novo.",
     "unexpected": "Não foi possível concluir e nada foi salvo. Tente de novo; se continuar, informe o código ao suporte."
   },
+  "functionOff": {
+    "title": "Função Desligada",
+    "owner": "Ela está desligada na academia. Nada foi apagado: ligue em Configurações › Academia › Funções.",
+    "other": "Ela está desligada na academia. Só o Dono liga de novo.",
+    "open": "Abrir Funções"
+  },
   "apiErrors": {
     "VALIDATION_ERROR": {
       "message": "Os dados enviados são inválidos. Nada foi salvo.",
@@ -7980,6 +7986,14 @@
       "steps": {
         "1": "Pague por outro meio.",
         "2": "Ou fale com a academia."
+      }
+    },
+    "FUNCTION_DISABLED": {
+      "message": "Esta função está desligada na academia. Nada foi salvo.",
+      "link": "Abrir Funções",
+      "steps": {
+        "1": "Peça ao Dono para ligar a função em Configurações › Academia › Funções.",
+        "2": "Tente de novo."
       }
     },
     "SUBSCRIPTION_READ_ONLY": {
