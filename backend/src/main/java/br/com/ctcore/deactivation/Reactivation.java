@@ -4,9 +4,11 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.billing.Charges;
+import br.com.ctcore.billing.DueDates;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -25,13 +27,6 @@ public class Reactivation {
     private static final String PENDING = "select exists (select 1 from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
             + "where c.organization_id = :org and c.student_id = :s and not " + Charges.ONE_OFF + " and (" + Charges.overdue("c", "u")
             + " or (c.status = 'IN_REVIEW' and c.due_on + c.tolerance_days < " + Charges.today("u") + ")))";
-
-    /** D6: se o vencimento do mês já passou, a geração só volta no mês seguinte. */
-    private static final String MONTH = "cast(date_trunc('month', " + Charges.today("u") + ") as date)";
-    private static final String APPLY = "update enrollment_modality m set status = 'ACTIVE', blocked_at = null, next_charge_ref = case when " + Charges.today("u") + " > " + MONTH
-            + " + us.due_day - 1 then greatest(m.next_charge_ref, cast(" + MONTH + " + interval '1 month' as date)) else m.next_charge_ref end "
-            + "from unit u, unit_settings us where u.organization_id = m.organization_id and u.id = m.unit_id and us.organization_id = m.organization_id "
-            + "and us.unit_id = m.unit_id and m.organization_id = :org and m.id in (:rows)";
 
     /** D5: a cobrança paga estava vencida e não é avulsa nem parcela de avulsa. */
     private static final String WAS_OVERDUE = "select not " + Charges.ONE_OFF + " and c.due_on + c.tolerance_days < " + Charges.today("u")
@@ -73,9 +68,24 @@ public class Reactivation {
         return held.stream().map(h -> new Line(h.row(), h.unit(), studentId, name)).toList();
     }
 
-    /** Volta as linhas a Ativa (o pagamento e a reativação manual); com o vencimento do mês já passado, a mensalidade só volta no mês seguinte. */
+    /**
+     * Volta as linhas a Ativa (o pagamento e a reativação manual). A próxima mensalidade vence no primeiro dia do aluno a partir de hoje, sem cobrar os dias
+     * parados; o período que já estava pago à frente continua valendo (RN-COB-02).
+     */
     void activate(UUID org, List<UUID> rows, OffsetDateTime now) {
-        jdbc.sql(APPLY).param("org", org).param("rows", rows).param("now", now).update();
+        record Row(UUID id, LocalDate periodStart, int dueDay, LocalDate today) {}
+        List<Row> held = jdbc.sql("select m.id, m.next_period_start, e.due_day, " + Charges.today("u") + " from enrollment_modality m "
+                + "join enrollment e on e.organization_id = m.organization_id and e.id = m.enrollment_id "
+                + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id "
+                + "where m.organization_id = :org and m.id in (:rows) order by m.id for update of m")
+                .param("org", org).param("rows", rows).param("now", now)
+                .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class), rs.getInt(3), rs.getObject(4, LocalDate.class))).list();
+        for (Row row : held) {
+            boolean paidAhead = row.periodStart().isAfter(row.today());
+            LocalDate due = DueDates.firstOnOrAfter(paidAhead ? row.periodStart() : row.today(), row.dueDay());
+            jdbc.sql("update enrollment_modality set status = 'ACTIVE', blocked_at = null, next_period_start = :start, next_due_on = :due where organization_id = :org "
+                    + "and id = :id").param("start", paidAhead ? row.periodStart() : due).param("due", due).param("org", org).param("id", row.id()).update();
+        }
     }
 
     private OffsetDateTime now() {

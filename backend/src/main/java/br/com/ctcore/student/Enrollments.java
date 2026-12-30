@@ -12,6 +12,9 @@ import br.com.ctcore.benefit.BenefitWrite;
 import br.com.ctcore.billing.ChargeActions;
 import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.billing.Charges;
+import br.com.ctcore.billing.DueDates;
+import br.com.ctcore.billing.EnrollmentSchedule;
+import br.com.ctcore.billing.MonthlyCharges;
 import br.com.ctcore.deactivation.RetentionAccessJob;
 import br.com.ctcore.deactivation.SituationNotice;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -77,11 +80,13 @@ public class Enrollments {
     private final PortalRequests requests;
     private final SituationNotice notice;
     private final RetentionAccessJob retention;
+    private final MonthlyCharges monthlyCharges;
     private final Clock clock;
 
     public Enrollments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Permissions permissions, AuditService audit,
             BenefitWrite benefitWrite, ChargeActions chargeActions, Charges charges, PortalRequests requests, SituationNotice notice,
-            RetentionAccessJob retention, Clock clock) {
+            RetentionAccessJob retention, MonthlyCharges monthlyCharges, Clock clock) {
+        this.monthlyCharges = monthlyCharges;
         this.notice = notice;
         this.retention = retention;
         this.requests = requests;
@@ -114,7 +119,7 @@ public class Enrollments {
         });
     }
 
-    /** Formato do pedido: campos obrigatórios (400). O dia de vencimento é o da unidade (RN-COB-01): a matrícula não o envia. */
+    /** Formato do pedido: campos obrigatórios (400). O dia de vencimento é o do aluno, calculado aqui (RN-COB-01): a matrícula não o envia. */
     static void checkInputs(List<ModalityInput> inputs) {
         if (inputs == null || inputs.isEmpty()) throw new ApiValidationException("modalities", "obrigatório");
         for (ModalityInput m : inputs) {
@@ -157,8 +162,9 @@ public class Enrollments {
 
     private Added doAdd(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, String ip) {
         UUID org = who.organizationId();
-        var existing = jdbc.sql("select id from enrollment where organization_id = :org and student_id = :s").param("org", org)
-                .param("s", studentId).query((rs, n) -> rs.getObject(1, UUID.class)).optional();
+        record Existing(UUID id, int dueDay) {}
+        var existing = jdbc.sql("select id, due_day from enrollment where organization_id = :org and student_id = :s").param("org", org)
+                .param("s", studentId).query((rs, n) -> new Existing(rs.getObject(1, UUID.class), rs.getInt(2))).optional();
         // Bloqueada continua sendo matrícula em aberto (RN-INA-04): conta para a repetição, o limite e a reabertura.
         List<UUID> active = existing.isEmpty() ? List.of() : jdbc.sql("select modality_id from enrollment_modality "
                 + "where organization_id = :org and student_id = :s and status <> 'ENDED'").param("org", org).param("s", studentId)
@@ -180,18 +186,21 @@ public class Enrollments {
         requireConfirmed(pending);
 
         OffsetDateTime now = OffsetDateTime.now(clock);
+        // RN-COB-01: quem começa (ou volta) passa a vencer no dia de hoje; quem já é aluno mantém o dia que tem.
+        LocalDate today = LocalDate.ofInstant(clock.instant(), unitZone(org, inputs.get(0).unitId()));
+        int dueDay = active.isEmpty() ? DueDates.dayOf(today) : existing.orElseThrow().dueDay();
         boolean reopened = false;
         UUID enrollmentId;
         if (existing.isEmpty()) {
             enrollmentId = UUID.randomUUID();
-            jdbc.sql("insert into enrollment (id, organization_id, student_id, enrolled_at) values (:id, :org, :s, :now)").param("id", enrollmentId)
-                    .param("org", org).param("s", studentId).param("now", now).update();
+            jdbc.sql("insert into enrollment (id, organization_id, student_id, enrolled_at, due_day) values (:id, :org, :s, :now, :day)").param("id", enrollmentId)
+                    .param("org", org).param("s", studentId).param("now", now).param("day", dueDay).update();
         } else {
-            enrollmentId = existing.get();
+            enrollmentId = existing.get().id();
             if (active.isEmpty()) {
                 reopened = true; // RN-MAT-19: a mesma matrícula volta; o selo Novo passa a contar de reopened_at (D8)
-                jdbc.sql("update enrollment set reopened_at = :now where organization_id = :org and id = :id").param("now", now).param("org", org)
-                        .param("id", enrollmentId).update();
+                jdbc.sql("update enrollment set reopened_at = :now, due_day = :day where organization_id = :org and id = :id").param("now", now)
+                        .param("day", dueDay).param("org", org).param("id", enrollmentId).update();
             }
         }
         UUID registered = resolved.get(0).input.unitId();
@@ -207,10 +216,13 @@ public class Enrollments {
             ModalityInput m = r.input;
             UUID rowId = UUID.randomUUID();
             rowIds.add(rowId);
+            // Sem cobrança ainda: o período pago à frente não é cobrado de novo; a primeira cobrança da conclusão ({@code FirstCharges}) refaz as datas.
+            var dates = EnrollmentSchedule.deferred(today, dueDay, monthlyCharges.coveredUntil(org, studentId, m.modalityId()));
             jdbc.sql("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, "
-                    + "status, started_at) values (:id, :org, :e, :s, :unit, :mod, :class, :plan, 'ACTIVE', :now)").param("id", rowId)
-                    .param("org", org).param("e", enrollmentId).param("s", studentId).param("unit", m.unitId()).param("mod", m.modalityId())
-                    .param("class", m.primaryClassId()).param("plan", m.planId()).param("now", now).update();
+                    + "status, started_at, next_period_start, next_due_on) values (:id, :org, :e, :s, :unit, :mod, :class, :plan, 'ACTIVE', :now, :start, :due)")
+                    .param("id", rowId).param("org", org).param("e", enrollmentId).param("s", studentId).param("unit", m.unitId()).param("mod", m.modalityId())
+                    .param("class", m.primaryClassId()).param("plan", m.planId()).param("now", now).param("start", dates.nextPeriodStart())
+                    .param("due", dates.nextDueOn()).update();
             for (UUID other : r.others) {
                 jdbc.sql("insert into enrollment_modality_class (organization_id, modality_row_id, class_id) values (:org, :row, :class)").param("org", org)
                         .param("row", rowId).param("class", other).update();
@@ -277,6 +289,11 @@ public class Enrollments {
             ageWarning(org, m.unitId(), other, birth).ifPresent(a -> outOfAge.add(new OutOfAge("otherClassIds", a)));
         }
         return others;
+    }
+
+    private ZoneId unitZone(UUID org, UUID unitId) {
+        return ZoneId.of(jdbc.sql("select timezone from unit where organization_id = :org and id = :id").param("org", org).param("id", unitId)
+                .query(String.class).single());
     }
 
     private LocalDate birthDate(UUID org, UUID studentId) {
@@ -644,10 +661,11 @@ public class Enrollments {
         Map<UUID, Boolean> editable = new HashMap<>();
         Map<UUID, LocalDate> blocks = blockDates(org, studentId);
         List<ModalityView> views = jdbc.sql("select m.id, m.unit_id, u.name, m.modality_id, md.name, m.primary_class_id, c.name, m.plan_id, p.name, "
-                + "m.next_plan_id, np.name, us.due_day, m.status, m.started_at, m.ended_at, (select min(r.created_at) from portal_request r where r.organization_id = m.organization_id "
+                + "m.next_plan_id, np.name, e.due_day, m.status, m.started_at, m.ended_at, (select min(r.created_at) from portal_request r where r.organization_id = m.organization_id "
                 + "and r.enrollment_modality_id = m.id and r.kind = 'CLOSURE' and r.status = 'OPEN'), m.blocked_at, "
                 + "cast(m.blocked_at at time zone u.timezone as date) + 2 from enrollment_modality m "
-                + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id join unit_settings us on us.unit_id = m.unit_id "
+                + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id "
+                + "join enrollment e on e.organization_id = m.organization_id and e.id = m.enrollment_id "
                 + "join modality md on md.id = m.modality_id "
                 + "join training_class c on c.organization_id = m.organization_id and c.id = m.primary_class_id "
                 + "join plan p on p.organization_id = m.organization_id and p.id = m.plan_id "
