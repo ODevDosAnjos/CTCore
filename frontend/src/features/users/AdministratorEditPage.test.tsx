@@ -10,28 +10,25 @@ const box = (name: string) => screen.findByRole("checkbox", { name });
 const save = () => screen.getByRole("button", { name: "Salvar" });
 
 describe("AdministratorEditPage", () => {
-  it("CA7: marcar unidade nova mostra o aumento; desmarcar mostra que não há devolução; salvar volta à ficha com aviso", async () => {
+  it("CA7: trocar as unidades não fala em custo (RN-ASS-20); salvar volta à ficha com aviso", async () => {
     const u = userEvent.setup();
     const { calls } = setupAdmin({ path: "/administradores/k1/editar?q=br" });
     await heading();
     expect(await box("Unidade Centro")).toBeChecked();
-    expect(screen.queryByText(/pelas unidades incluídas/)).toBeNull();
     await u.click(await box("Unidade Norte"));
-    expect(screen.getByText("+R$ 50,00/mês pelas unidades incluídas")).toBeInTheDocument();
     await u.click(await box("Unidade Centro"));
-    expect(screen.getByText(/não gera devolução no ciclo/)).toBeInTheDocument();
+    expect(screen.queryByText(/R\$|devolução|fatura/)).toBeNull();
     await u.click(save());
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/administradores/k1?q=br"));
     expect(calls).toEqual([{ method: "PUT", path: "units", body: { unitIds: ["u2"] } }]);
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Unidades atualizadas.");
   });
 
-  it("convite pendente não mostra aumento; Cancelar volta à ficha sem salvar", async () => {
+  it("convite pendente: Cancelar volta à ficha sem salvar", async () => {
     const u = userEvent.setup();
-    const { calls } = setupAdmin({ path: "/administradores/k1/editar", rows: [user({ status: "PENDING", seats: 0 })] });
+    const { calls } = setupAdmin({ path: "/administradores/k1/editar", rows: [user({ status: "PENDING" })] });
     await heading();
     await u.click(await box("Unidade Norte"));
-    expect(screen.queryByText(/pelas unidades incluídas/)).toBeNull();
     await u.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/administradores/k1");
     expect(calls).toEqual([]);

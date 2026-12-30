@@ -20,7 +20,6 @@ export const user = (over: Partial<StaffUser> = {}): StaffUser => ({
   lastAccessAt: null,
   status: "ACTIVE",
   canManage: true,
-  seats: 1,
   ...over,
 });
 const session = (role: string): SessionView => ({
@@ -46,7 +45,6 @@ export function setupAdmin(opts: { path: string; role?: string; rows?: StaffUser
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [CENTRO, NORTE].map((u) => ({ ...u, shortName: u.id })) })),
     http.get("/api/v1/users", opts.read ?? (() => HttpResponse.json(rows))),
-    http.get("/api/v1/organization/admin-seat-price", () => HttpResponse.json({ adminSeatCents: 5000 })),
     http.post("/api/v1/users/:id/resend", () => {
       calls.push({ method: "POST", path: "resend" });
       return new HttpResponse(null, { status: 204 });

@@ -228,7 +228,7 @@ class SubscriptionBillingCopyIT extends SubscriptionBase {
         var t = withBilling(BILLING);
         paid(coordinator(t), invoice(t, 0));
         var flakyNotices = new SubscriptionNotices(notifications, failingOnce(), messages, jdbc);
-        var flakySubs = new Subscriptions(jdbc, tx, permissions, invoicing, discounts, seats, audit, events::add, flakyNotices, clock);
+        var flakySubs = new Subscriptions(jdbc, tx, permissions, invoicing, discounts, audit, events::add, flakyNotices, clock);
         var flaky = new SubscriptionDailyJob(tx, jdbc, flakySubs, pay, flakyNotices, clock);
         clock.day("2026-07-15");
         flaky.runOnce();
@@ -245,7 +245,7 @@ class SubscriptionBillingCopyIT extends SubscriptionBase {
         var t = withBilling(BILLING);
         var who = coordinator(t);
         paid(who, invoice(t, 0));
-        UUID price = prices.schedule(PANEL, 20000L, 6000L, LocalDate.parse("2026-08-01"));
+        UUID price = prices.schedule(PANEL, 20000L, LocalDate.parse("2026-08-01"));
         prices.cancel(PANEL, price);
         courtesies.grant(t.orgId(), 30, PANEL);
         twiceOn("2026-08-07");

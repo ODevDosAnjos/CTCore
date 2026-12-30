@@ -3,8 +3,9 @@
 // D4 (#419): passos antes do print, para chegar a janelas e estados. `preencher`: [rótulo exato, valor]; `clicar`: início do nome do botão.
 // seExistir: o botão só aparece em parte das larguras (ex.: "Filtros" abaixo de 640 px)
 // escolher: [rótulo exato do select, trecho do texto da opção] (select não aceita `fill`); papel "radio" marca o seletor segmentado (#469)
+// rolarAte (#1281): rótulo exato do campo; rola até ele ficar na borda direita (coluna fora da vista numa grade larga, sem cair sob a coluna fixa)
 // responder (issue 100): troca a resposta de uma rota do MSW no meio dos passos (ex.: o cartão recusado, depois do Pix do Financeiro do canvas)
-export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { responder: { method: "get" | "post" | "put"; path: string; status: number; body: object } } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" | "link" };
+export type Passo = { preencher: [string, string] } | { escolher: [string, string] } | { responder: { method: "get" | "post" | "put"; path: string; status: number; body: object } } | { rolarAte: string } | { clicar: string, seExistir?: boolean, papel?: "tab" | "radio" | "checkbox" | "switch" | "menuitem" | "link" };
 export type Caso = {
   nome: string;
   rota: string;
@@ -39,6 +40,7 @@ export type Caso = {
   modoSuporte?: boolean; // issue 133: antes de abrir a tela, a equipe da plataforma entra em modo suporte na Team Rocha
   unidadeUnica?: boolean; // issue 793: antes de abrir a tela, a Coordenação enxerga só a Unidade Centro (em Todas as unidades a tela só consulta)
   faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
+  precoDoSite?: "vigente" | "falha"; // issue 1146: o site não usa MSW; a rota do preço é simulada no navegador (preço de lançamento, ou 503)
   falha?: { path: string; status: number; body?: object }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
   aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
@@ -98,6 +100,13 @@ export const casos: Caso[] = [
   { nome: "aula-experimental", rota: "/aula/unidade-centro", fullPage: true },
   { nome: "aula-experimental-enviado", rota: "/aula/unidade-centro", passos: [{ preencher: ["Seu nome *", "Visitante Sintético"] }, { preencher: ["Celular *", "21900000155"] }, { clicar: "Li e aceito a política de privacidade", papel: "checkbox" }, { clicar: "Pedir Aula Experimental" }] },
   { nome: "aula-experimental-fechada", rota: "/aula/unidade-fechada" },
+  // issue 1290 (RN-COB-21): o link de pagamento do e-mail, sem login; cada código do MSW é uma situação.
+  { nome: "pagar-link-aberto", rota: "/pagar/link-aberto", fullPage: true, aguardar: "h1:text('Cobrança de Lia')" },
+  { nome: "pagar-link-pago", rota: "/pagar/link-pago", fullPage: true, aguardar: "[data-tone=ok]" },
+  { nome: "pagar-link-antigo", rota: "/pagar/link-antigo", aguardar: "h2:text('Este Link Não Vale Mais')" },
+  { nome: "pagar-link-indisponivel", rota: "/pagar/link-indisponivel", aguardar: "h2:text('Pagamento Indisponível no Momento')" },
+  { nome: "pagar-link-nao-encontrado", rota: "/pagar/nao-existe", aguardar: "h2:text('Link Não Encontrado')" },
+  { nome: "pagar-link-confirmando", rota: "/pagar/link-aberto?resultado=sucesso", aguardar: "h1:text('Confirmando o pagamento')" },
   { nome: "cadastro", rota: "/cadastro" }, // issue 146 (RF-CAD-01): etapa "Seus dados", pública
   { nome: "cadastro-cupom", rota: "/cadastro", passos: [{ preencher: ["Cupom (opcional)", "bemvindo10"] }, { clicar: "Enviar Cadastro" }] }, // cupom válido e erros de campo no mesmo print
   // issue 147 (RF-CAD-02): etapa "E-mail" (reenvio liberado, para o print não depender do relógio) e o link inválido
@@ -206,6 +215,8 @@ export const casos: Caso[] = [
   { nome: "alunos-cadastro-rapido-sem-unidade", rota: "/alunos/cadastro-rapido", perfil: ana },
   { nome: "alunos-cadastro-rapido", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [...escolherCentro] },
   { nome: "alunos-cadastro-rapido-erro", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [...escolherCentro, { preencher: ["Nome da linha 1", "A"] }, { preencher: ["Nascimento da linha 1", "10/10/2030"] }, { preencher: ["Telefone da linha 1", "123"] }, { clicar: "Adicionar linha" }] },
+  // #1281: criança em turma de adultos; o aviso e a confirmação ficam na célula da turma.
+  { nome: "alunos-cadastro-rapido-fora-da-faixa", rota: "/alunos/cadastro-rapido", perfil: ana, oferta: true, passos: [...escolherCentro, { preencher: ["Nome da linha 1", "Criança Fictícia"] }, { preencher: ["Nascimento da linha 1", "12/04/2016"] }, { preencher: ["Responsável da linha 1", "Responsável Fictício"] }, { preencher: ["Telefone do Responsável da linha 1", "21990000000"] }, { escolher: ["Modalidade da linha 1", "Jiu-Jitsu"] }, { escolher: ["Plano da linha 1", "Jiu-Jitsu Livre"] }, { escolher: ["Turma da linha 1", "Jiu-Jitsu Adulto"] }, { rolarAte: "Turma da linha 1" }], aguardar: "td label:has-text('Confirmo a entrada')" },
   { nome: "professores", rota: "/professores", perfil: ana },
   { nome: "agenda", rota: "/agenda", perfil: ana },
   { nome: "agenda-painel", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, matricula: true },
@@ -251,7 +262,8 @@ export const casos: Caso[] = [
   { nome: "pedido-recusar", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }] }, // #471: primeira linha (troca de turma)
   // #661: Aprovar abre o fluxo já preenchido numa janela sobre a lista (turma, plano e o assistente da nova modalidade).
   // o filtro vai no endereço: clicando no chip, o menu abria a linha da lista ainda sem filtro
-  { nome: "pedido-aprovar-turma", rota: "/operacao/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] button:has-text('Sim, trocar de turma')" },
+  // #1281: o pedido leva um adulto à turma infantil; a janela avisa e pede a confirmação (RN-MAT-23).
+  { nome: "pedido-aprovar-turma", rota: "/operacao/pedidos?kind=CLASS_CHANGE", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] label:has-text('Confirmo a entrada')" },
   { nome: "pedido-aprovar-plano", rota: "/operacao/pedidos?kind=PLAN_CHANGE", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] button:has-text('Sim, trocar de plano')" },
   { nome: "pedido-aprovar-modalidade", rota: "/operacao/pedidos?kind=NEW_MODALITY", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] :text('Não há turma ativa')" },
   { nome: "pedidos-aviso", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
@@ -381,7 +393,7 @@ export const casos: Caso[] = [
   { nome: "configuracoes-unidade-unica", rota: "/configuracoes/unidades", perfil: ana, unidadesCanvas: "unica", passos: [{ clicar: "Ações de Academia" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "administrador-ficha", rota: "/administradores/00000000-0000-0000-0000-0000000004b1", perfil: ana, usuariosCanvas: true }, // #902: ficha no modelo, sem custo (Carla Mendes, ativa em duas unidades)
   { nome: "administrador-ficha-pendente", rota: "/administradores/00000000-0000-0000-0000-0000000004b3", perfil: ana, usuariosCanvas: true }, // #902: convite pendente (Paula Ribeiro), com Reenviar convite no "⋯"
-  { nome: "administrador-editar", rota: "/administradores/00000000-0000-0000-0000-0000000004b1/editar", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Tijuca", papel: "checkbox" }] }, // #902: edição das unidades, com o aviso de que não há devolução
+  { nome: "administrador-editar", rota: "/administradores/00000000-0000-0000-0000-0000000004b1/editar", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Tijuca", papel: "checkbox" }] }, // #902: edição das unidades
   { nome: "administradores-desativar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Ações de Carla Mendes" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "administradores-convidar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Convidar" }, { preencher: ["Nome *", "Fernanda Rocha"] }, { preencher: ["E-mail *", "fernanda@academialeao.example"] }, { clicar: "Tijuca", papel: "checkbox" }] },
   { nome: "administradores-aviso", rota: "/administradores", perfil: ana, passos: [{ clicar: "Ações de Carla" }, { clicar: "Reenviar convite", papel: "menuitem" }] }, // #775: o aviso de sucesso aberto depois de reenviar o convite de Carla (lista do MSW); sem canvas do aviso, o Toast está em docs/design/README.md
@@ -404,7 +416,7 @@ export const casos: Caso[] = [
   { nome: "formulario-professor-endereco", rota: "/professores/novo", perfil: ana, passos: [{ clicar: "Adicionar Endereço" }, { preencher: ["CEP", "01001-000"] }], aguardar: "input[value=\"Praça da Sé\"]" }, // issue 894: CEP completo preenche rua, bairro, cidade e UF
   { nome: "professor-painel", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana }, // issue 801: ficha em tela, aba Resumo
   { nome: "professor-painel-turmas", rota: "/professores/00000000-0000-0000-0000-000000000501?aba=turmas", perfil: ana }, // issue 801: aba Turmas e aulas; sem canvas
-  { nome: "professor-painel-gestao-ligar", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Unidade Centro: também faz gestão nesta unidade", papel: "switch" }] }, // issue 790: RN-ACE-27, a janela de ligar com o custo; sem canvas
+  { nome: "professor-painel-gestao-ligar", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Unidade Centro: também faz gestão nesta unidade", papel: "switch" }] }, // issue 790: RN-ACE-27, a janela de ligar; sem canvas
   { nome: "professor-inativar", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana, passos: [{ clicar: "Ações de João Pereira" }, { clicar: "Inativar", papel: "menuitem" }] },
   { nome: "professor-inativar-gestao", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Unidade Centro: também faz gestão nesta unidade", papel: "switch" }, { clicar: "Sim, ligar" }, { clicar: "Ações de Ana Souza" }, { clicar: "Inativar", papel: "menuitem" }] }, // issue 1184: o que acaba na gestão
   { nome: "professor-remover-acesso", rota: "/professores/00000000-0000-0000-0000-000000000501", perfil: ana, passos: [{ clicar: "Remover acesso" }] }, // #610: sem canvas (a janela nasceu depois do desenho; segue a especificação e os componentes base, D-610)
@@ -456,6 +468,8 @@ export const casos: Caso[] = [
   { nome: "cobranca-renegociar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Renegociar")] },
   { nome: "aluno-encerrar-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Encerrar", papel: "menuitem" }] },
   { nome: "aluno-trocar-turma", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Trocar Turma", papel: "menuitem" }] },
+  // #1281: turma fora da faixa etária só avisa e pede a confirmação (Carla tem 33 anos no relógio do teste).
+  { nome: "aluno-trocar-turma-fora-da-faixa", rota: "/alunos/00000000-0000-0000-0000-000000000722", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Judô" }, { clicar: "Trocar Turma", papel: "menuitem" }, { escolher: ["Nova turma principal", "Judô Juvenil"] }], aguardar: "[role=dialog] label:has-text('Confirmo a entrada')" },
   { nome: "aluno-trocar-plano", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Trocar Plano", papel: "menuitem" }] },
   { nome: "aluno-transferir-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Transferir", papel: "menuitem" }] },
   { nome: "aluno-desligar-responsavel", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }, { clicar: "Desligar" }] },
@@ -467,6 +481,8 @@ export const casos: Caso[] = [
   // Item 659: sem a etapa Vencimento (RN-MAT-22), Continuar em Modalidades leva direto ao Resumo.
   { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
   { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
+  // #1281: o Heitor (10 anos no relógio do teste) na turma de adultos do Centro.
+  { nome: "matricula-fora-da-faixa", rota: "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000727", perfil: ana, oferta: true, passos: [{ escolher: ["Unidade", "Centro"] }, { escolher: ["Modalidade", "Jiu-Jitsu"] }, { escolher: ["Turma principal", "Jiu-Jitsu Adulto"] }, { escolher: ["Plano", "Jiu-Jitsu Livre"] }], aguardar: "label:has-text('Confirmo a entrada')" },
   { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },
   { nome: "conta-aluno-sessoes", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true, fullPage: true }, // issue 817: a página inteira, com "Encerrar todas" no fim das sessões a 390 px
   { nome: "portal-editar-contato", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Editar(?: contato)?$" }] },
@@ -503,7 +519,8 @@ export const casos: Caso[] = [
   // Item 168: site pré-renderizado (sem MSW nem app), servido em /site/<página> só no desenvolvimento.
   { nome: "site-inicio", rota: "/site/inicio", fullPage: true },
   { nome: "site-funcionalidades", rota: "/site/funcionalidades", fullPage: true },
-  { nome: "site-precos", rota: "/site/precos", fullPage: true },
+  { nome: "site-precos", rota: "/site/precos", fullPage: true, precoDoSite: "vigente", aguardar: "[data-estado='pronto']" },
+  { nome: "site-precos-falha", rota: "/site/precos", fullPage: true, precoDoSite: "falha", aguardar: "#precos-falha" },
   { nome: "site-contato", rota: "/site/contato", fullPage: true },
   { nome: "site-termos", rota: "/site/termos", fullPage: true },
   { nome: "site-privacidade", rota: "/site/privacidade", fullPage: true },

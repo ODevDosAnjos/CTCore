@@ -23,22 +23,16 @@ export const view: SubscriptionView = {
   notice: null,
   cycleStart: "2026-12-01",
   cycleEnd: "2027-01-01",
-  seatsNow: 2,
-  seatsPeak: 3,
   discount: { kind: "PERCENT", value: 20, cyclesLeft: 2 },
-  nextInvoice: { baseCents: 9900, seats: 3, seatUnitCents: 2900, seatsCents: 8700, discountCents: 3720, totalCents: 12780, dueDate: "2027-01-01" },
+  nextInvoice: { baseCents: 15000, discountCents: 3000, totalCents: 12000, dueDate: "2027-01-01" },
   courtesyUntil: null,
   exportUntil: null,
-  seatList: [
-    { unitId: "u1", unitName: "Unidade Centro", adminName: "Bruno Lima" },
-    { unitId: "u2", unitName: "Unidade Norte", adminName: "Carla Souza" },
-  ],
   exportDays: 30,
   billing: { holderName: "Academia Alfa Ltda", holderDocument: "11222333000181", billingEmail: "financeiro@alfa.example" },
 };
 
 const inv = (id: string, start: string, end: string, status: Invoice["status"]): Invoice => ({
-  id, cycleStart: start, cycleEnd: end, dueDate: end, baseCents: 9900, seats: 2, seatUnitCents: 2900, seatsCents: 5800, discountCents: 0, totalCents: 15700, status,
+  id, cycleStart: start, cycleEnd: end, dueDate: end, baseCents: 15000, discountCents: 0, totalCents: 15000, status,
   paidAt: status === "PAID" ? `${start}T12:00:00Z` : null, paymentMethod: status === "PAID" ? "PIX" : null,
 });
 export const invoices: Invoice[] = [inv("i1", "2026-10-01", "2026-11-01", "PAID"), inv("i3", "2026-12-01", "2027-01-01", "OPEN"), inv("i2", "2026-11-01", "2026-12-01", "PAID")];

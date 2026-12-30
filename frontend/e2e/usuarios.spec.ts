@@ -30,7 +30,7 @@ test("@critical Coordenador convida um Administrador e desativa outro", async ({
   await expect(page.getByRole("row").filter({ hasText: "Bruno" })).toHaveCount(0);
 });
 
-// Issue 902 (RNF-59): a lista não mostra custo; o convite mostra; a ficha e a edição abrem dentro da moldura.
+// Issue 902 (RNF-59): a lista e o convite não mostram custo (issue 1266); a ficha e a edição abrem dentro da moldura.
 test("@critical Coordenador abre a ficha do Administrador e edita as unidades", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
@@ -43,7 +43,8 @@ test("@critical Coordenador abre a ficha do Administrador e edita as unidades", 
   await expect(page.getByRole("main").getByText(/R\$/)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Convidar" }).click();
-  await expect(page.getByRole("dialog").getByText(/R\$\s?\d+,00\/mês por unidade/)).toBeVisible();
+  await expect(page.getByRole("dialog").getByText(/O convite vale 7 dias/)).toBeVisible();
+  await expect(page.getByRole("dialog").getByText(/R\$/)).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await page.getByRole("row").filter({ hasText: "Bruno" }).getByText("bruno@alfa.test").click();
@@ -51,9 +52,9 @@ test("@critical Coordenador abre a ficha do Administrador e edita as unidades", 
   await expect(page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Administradores" })).toBeVisible();
   await page.getByRole("button", { name: "Editar" }).click();
   await expect(page.getByRole("heading", { name: "Editar Administrador", level: 1 })).toBeVisible();
-  // No ambiente simulado só a Unidade Centro está ao alcance: tirar a unidade mostra que não há devolução.
+  // Tirar a unidade não fala em valor: o preço da assinatura é um só.
   await page.getByRole("checkbox", { name: "Unidade Centro" }).uncheck();
-  await expect(page.getByText(/não gera devolução no ciclo/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/R\$|devolução/)).toHaveCount(0);
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.getByRole("heading", { name: "Bruno", level: 1 })).toBeVisible();
   await expect(page.getByRole("tabpanel", { name: "Resumo" }).getByText("Unidade Centro")).toBeVisible();

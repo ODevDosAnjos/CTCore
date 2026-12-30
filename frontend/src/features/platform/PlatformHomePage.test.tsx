@@ -67,7 +67,7 @@ describe("PlatformHomePage (RF-PNL-01)", () => {
     expect(within(stat("Erros por hora")).getByText("0,4")).toBeInTheDocument();
     expect(within(stat("Falhas de webhook hoje")).getByText("3")).toBeInTheDocument();
     expect(screen.getByText("Cadastro “Arena Fight Club” repete CNPJ, CPF, telefone ou pagador de quem recebeu reembolso em 03/2026")).toBeInTheDocument();
-    expect(screen.getByText("Team Rocha: 18 trocas de vaga de Administrador em 2 dias")).toBeInTheDocument();
+    expect(screen.queryByText(/vaga/i)).toBeNull();
     expect(screen.getByText("Academia Alfa: divergência da conciliação em aberto")).toBeInTheDocument();
     expect(screen.getByText("Dojo Norte: falha de webhook em aberto")).toBeInTheDocument();
   });

@@ -18,7 +18,6 @@ import java.util.UUID;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -42,11 +41,11 @@ public class ChargeNoticeJob {
     private final EmailService email;
     private final PortalNotices notices;
     private final Clock clock;
-    private final String baseUrl;
+    private final PayLinks payLinks;
 
     public ChargeNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, PortalNotices notices, Clock clock,
-            @Value("${ctcore.app.base-url}") String baseUrl) {
-        this.baseUrl = baseUrl.replaceAll("/+$", "");
+            PayLinks payLinks) {
+        this.payLinks = payLinks;
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.organizations = organizations;
@@ -101,7 +100,7 @@ public class ChargeNoticeJob {
         String description = row.get("description") != null ? (String) row.get("description")
                 : row.get("reference_month") != null ? "Mensalidade " + ((java.sql.Date) row.get("reference_month")).toLocalDate().format(DateTimeFormatter.ofPattern("MM/yyyy"))
                 : "Cobrança";
-        UUID message = email.send(org, to.strip(), EmailTemplate.CHARGE_CREATED, payLink(baseUrl, id), description,
+        UUID message = email.send(org, to.strip(), EmailTemplate.CHARGE_CREATED, payLinks.issue(org, id, now), description,
                 NumberFormat.getCurrencyInstance(PT_BR).format(((Number) row.get("amount_cents")).longValue() / 100.0),
                 ((java.sql.Date) row.get("due_on")).toLocalDate().format(DATE));
         boolean skipped = "SKIPPED".equals(jdbc.sql("select status from email_message where id = :id").param("id", message).query(String.class).single());
@@ -114,10 +113,5 @@ public class ChargeNoticeJob {
         jdbc.sql("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, reason, email_message_id, created_at) "
                 + "values (:id, :org, :c, 'CHARGE_CREATED', 'EMAIL', :st, :reason, :m, :now)").param("id", UUID.randomUUID()).param("org", org).param("c", chargeId)
                 .param("st", reason == null ? "SENT" : "SKIPPED").param("reason", reason, Types.VARCHAR).param("m", message, Types.OTHER).param("now", now).update();
-    }
-
-    /** RN-COB-21 (D6): link "Pagar agora" dos e-mails de cobrança; não expira e não leva segredo, só o id da cobrança (abrir exige a sessão da pessoa). */
-    static String payLink(String baseUrl, UUID chargeId) {
-        return baseUrl + "/portal/financeiro?cobranca=" + chargeId;
     }
 }

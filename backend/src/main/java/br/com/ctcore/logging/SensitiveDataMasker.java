@@ -6,7 +6,7 @@ import org.springframework.boot.logging.structured.StructuredLoggingJsonMembersC
 
 /**
  * RNF-11 / D3: troca por {@code [REDACTED]} senha, token, credencial de Authorization, cookie, código de
- * segurança do cartão, CPF e cartão em todo texto do log JSON (mensagem, argumentos, MDC, exceção e pilha).
+ * segurança do cartão, código do link de pagamento, CPF e cartão em todo texto do log JSON (mensagem, argumentos, MDC, exceção e pilha).
  * Dado novo e sensível: acrescente a regra e o teste.
  */
 public class SensitiveDataMasker implements StructuredLoggingJsonMembersCustomizer<Object> {
@@ -21,6 +21,8 @@ public class SensitiveDataMasker implements StructuredLoggingJsonMembersCustomiz
     /** chave=valor, chave: valor ou "chave":"valor"; mantém a chave. */
     private static final Pattern KEY_VALUE = Pattern.compile(
             "(?i)((?:password|passwd|senha|secret|token|api[-_]?key|cvv2?|cvc2?|j?session(?:id)?)[\\\\\"']*\\s*[=:]\\s*[\\\\\"']*)[^\\s\\\\\"',;&)]+");
+    /** O código do link de pagamento (RN-COB-21), no endereço da página ou da API. */
+    private static final Pattern PAY_LINK = Pattern.compile("(?i)(/(?:pagar|public/charges)/)[A-Za-z0-9_%.~-]+");
     private static final Pattern BEARER = Pattern.compile("(?i)(Bearer\\s+)[A-Za-z0-9._~+/=-]+");
     /** Cartão: 13 a 19 dígitos, com espaço ou hífen. UUID e id curto não casam. */
     private static final Pattern CARD = Pattern.compile("(?<![\\w.-])(?:\\d[ -]?){12,18}\\d(?![\\w-])");
@@ -32,6 +34,7 @@ public class SensitiveDataMasker implements StructuredLoggingJsonMembersCustomiz
         out = COOKIE.matcher(out).replaceAll("$1" + MASK);
         out = KEY_VALUE.matcher(out).replaceAll("$1" + MASK);
         out = BEARER.matcher(out).replaceAll("$1" + MASK);
+        out = PAY_LINK.matcher(out).replaceAll("$1" + MASK);
         out = CARD.matcher(out).replaceAll(MASK);
         return CPF.matcher(out).replaceAll(MASK);
     }

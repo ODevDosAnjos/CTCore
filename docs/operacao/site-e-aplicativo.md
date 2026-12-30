@@ -7,7 +7,7 @@ O site e o aplicativo saem do mesmo repositório (Root Directory `frontend`) em 
 | Aplicativo (`dist`; sempre `noindex`) | `CTCORE_API_URL`: endereço `https` da API, sem caminho (na produção, o build falha sem ela; a `dev` e as prévias usam a API do staging); `FRONT_PROXY_SECRET` ([Endereço de quem acessa](ambientes.md#endereço-de-quem-acessa)) | `app.stg.ctcore.com.br` | `app.ctcore.com.br` |
 | Site (`dist-site`) | `CTCORE_PUBLICACAO=site`, `VITE_SITE_URL`, `VITE_APP_URL` (sem as duas URLs o build falha); `CTCORE_SITE_INDEXAVEL` | `stg.ctcore.com.br`; `VITE_SITE_URL=https://stg.ctcore.com.br`, `VITE_APP_URL=https://app.stg.ctcore.com.br`; sem `CTCORE_SITE_INDEXAVEL` | `ctcore.com.br`; `VITE_SITE_URL=https://ctcore.com.br`, `VITE_APP_URL=https://app.ctcore.com.br`; `CTCORE_SITE_INDEXAVEL=true`, só no projeto do site |
 
-No endereço do site, `/cadastro`, `/recibo/<código>`, `/api` e os demais caminhos do aplicativo redirecionam (307) para `VITE_APP_URL`; o resto é a 404 do site.
+No endereço do site, `/cadastro`, `/recibo/<código>`, `/pagar/<código>`, `/api` e os demais caminhos do aplicativo redirecionam (307) para `VITE_APP_URL`; o resto é a 404 do site.
 
 ## Troca no staging
 

@@ -85,8 +85,15 @@ describe("publicação (issue 1007)", () => {
         { source: "/api/:path*", destination: `${API}/api/:path*` },
         { source: "/(.*)", destination: "/index.html" },
       ],
-      headers: NOINDEX,
+      headers: [...NOINDEX, { source: "/pagar/(.*)", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] }],
     });
+  });
+
+  it("issue 1290: a imagem do aplicativo serve /pagar/ sem referência e fora dos buscadores", () => {
+    const bloco = /location \/pagar\/ \{([^}]*)\}/.exec(readFileSync(join(process.cwd(), "nginx.conf"), "utf8"))?.[1] ?? "";
+    expect(bloco).toContain("try_files /index.html =404;");
+    expect(bloco).toContain('add_header Referrer-Policy "no-referrer" always;');
+    expect(bloco).toContain('add_header X-Robots-Tag "noindex" always;');
   });
 
   it.each([
@@ -120,7 +127,7 @@ describe("publicação (issue 1007)", () => {
 
   it("CA5: os caminhos do app redirecionam, temporário, para o mesmo caminho no app", async () => {
     const c = await configuracao(doSite);
-    for (const p of ["/cadastro", "/recibo/ABC123", "/alunos/1/editar", "/portal/financeiro", "/convite/xyz", "/api/v1/public/receipts/ABC/pdf"])
+    for (const p of ["/cadastro", "/recibo/ABC123", "/alunos/1/editar", "/portal/financeiro", "/convite/xyz", "/pagar/abc123", "/api/v1/public/receipts/ABC/pdf"])
       expect(redireciona(c, p), p).toBe(APP + p);
     expect(c.redirects!.every((r) => r.permanent === false && !r.source.includes("?"))).toBe(true);
   });

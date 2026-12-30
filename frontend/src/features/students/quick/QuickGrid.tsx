@@ -11,7 +11,8 @@ import { useToast } from "@/components/ui/toast";
 import { api, ApiError, sentence } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { useQueryScope } from "@/lib/useApiQuery";
-import { classLabel, fitsAge, type ClassChoice, type PlanChoice } from "../modalityDialogSummary";
+import { ageText, ageWarnings, isConfirmed, type AgeConfirmation } from "../ageRange";
+import { classLabel, type ClassChoice, type PlanChoice } from "../modalityDialogSummary";
 import type { QuickRowCheck } from "../types";
 import { useResource } from "../useStudentRecord";
 import {
@@ -22,7 +23,7 @@ import { useQuickRegistration } from "./useQuickRegistration";
 import { ActionError } from "@/components/errors/ActionError";
 
 const k = "students.quickRegistration.";
-type ServerRow = { errors: Partial<Record<Column, string>>; duplicate?: QuickRowCheck["duplicate"] };
+type ServerRow = { errors: Partial<Record<Column, string>>; duplicate?: QuickRowCheck["duplicate"]; ageWarning?: AgeConfirmation };
 const isList = (c: Column): c is ListColumn => c === "modalityId" || c === "classId" || c === "planId";
 
 // RF-MAT-06: grade de cadastro na unidade escolhida. A lista de turmas e planos é pedida uma vez por modalidade, para todas as linhas.
@@ -59,12 +60,12 @@ export function QuickGrid({ unitId }: { unitId: string }) {
     const modalityId = modalityOf(r);
     return { modalityId, classId: matchOption(r.classId, listOf("classes", modalityId) ?? [])?.id, planId: matchOption(r.planId, listOf("plans", modalityId) ?? [])?.id };
   };
-  const optionsOf = (c: ListColumn, modalityId: string | undefined, age: number | undefined) =>
+  const optionsOf = (c: ListColumn, modalityId: string | undefined) =>
     c === "modalityId"
-      ? modalities.map((m) => ({ id: m.id, name: m.name, disabled: false }))
+      ? modalities.map((m) => ({ id: m.id, name: m.name }))
       : c === "classId"
-        ? ((listOf("classes", modalityId) ?? []) as ClassChoice[]).map((x) => ({ id: x.id, name: classLabel(t, x), disabled: !fitsAge(age, x.ageRange) }))
-        : (listOf("plans", modalityId) ?? []).map((x) => ({ id: x.id, name: x.name, disabled: false }));
+        ? ((listOf("classes", modalityId) ?? []) as ClassChoice[]).map((x) => ({ id: x.id, name: classLabel(t, x) }))
+        : (listOf("plans", modalityId) ?? []).map((x) => ({ id: x.id, name: x.name }));
   /** Turmas e planos da modalidade da linha ainda não chegaram: não dá para dizer que o nome colado não existe. */
   const pending = (r: QuickRow) => {
     const id = modalityOf(r);
@@ -101,7 +102,7 @@ export function QuickGrid({ unitId }: { unitId: string }) {
         for (const c of checks) {
           const sent = ready[c.index];
           if (latest.current.find((r) => r.key === sent.key) !== sent) continue;
-          next[sent.key] = { errors: Object.fromEntries(c.errors.map((e) => [e.field, sentence(e)])), duplicate: c.duplicate };
+          next[sent.key] = { errors: Object.fromEntries(c.errors.map((e) => [e.field, sentence(e)])), duplicate: c.duplicate, ageWarning: c.ageWarning };
         }
         return next;
       });
@@ -157,12 +158,17 @@ export function QuickGrid({ unitId }: { unitId: string }) {
     const found = server[row.key];
     const sameAs = duplicateOfRow(rows, index, today);
     const duplicate = found?.duplicate;
-    return { row, index, resolved, client, found, sameAs, duplicate, filled: isFilled(row) };
+    // RN-MAT-23: o aviso do servidor; enquanto ele não responde, o da idade calculada aqui.
+    const birth = parseBirth(row.birthDate, today);
+    const classes = (listOf("classes", resolved.modalityId) ?? []) as ClassChoice[];
+    const ageWarning = found?.ageWarning ?? ageWarnings(birth ? ageOn(birth, today) : undefined, classes, resolved.classId ? [resolved.classId] : [])[0];
+    const ageOk = !ageWarning || isConfirmed(ageWarning, row.ageConfirmation ? [row.ageConfirmation] : []);
+    return { row, index, resolved, client, found, sameAs, duplicate, ageWarning, ageOk, filled: isFilled(row) };
   });
   const filled = view.filter((v) => v.filled);
   const canSave =
     !saving && filled.length > 0 &&
-    filled.every((v) => !Object.keys(v.client).length && !Object.keys(v.found?.errors ?? {}).length && !pending(v.row) && (v.row.confirmDuplicate || (!v.duplicate && v.sameAs === undefined)));
+    filled.every((v) => !Object.keys(v.client).length && !Object.keys(v.found?.errors ?? {}).length && !pending(v.row) && v.ageOk && (v.row.confirmDuplicate || (!v.duplicate && v.sameAs === undefined)));
 
   async function save() {
     const sent = filled.map((v) => v.row);
@@ -175,7 +181,9 @@ export function QuickGrid({ unitId }: { unitId: string }) {
       navigate("/alunos?seal=INCOMPLETE_REGISTRATION");
     } catch (e) {
       const marked: Record<number, ServerRow> = {};
-      for (const f of e instanceof ApiError ? (e.fields ?? []) : []) {
+      // RN-MAT-23: faltar a confirmação da faixa etária não é erro da célula; a conferência abaixo traz o aviso.
+      const age = e instanceof ApiError && e.code === "AGE_RANGE_NOT_CONFIRMED";
+      for (const f of e instanceof ApiError && !age ? (e.fields ?? []) : []) {
         const [, i, column] = /^rows\[(\d+)\](?:\.(\w+))?$/.exec(f.field) ?? [];
         const row = sent[Number(i)];
         if (row && column) (marked[row.key] ??= { errors: {} }).errors[column as Column] = f.message;
@@ -213,11 +221,9 @@ export function QuickGrid({ unitId }: { unitId: string }) {
             </tr>
           </thead>
           <tbody>
-            {view.map(({ row, index, resolved, client, found, sameAs, duplicate, filled: inUse }) => {
+            {view.map(({ row, index, resolved, client, found, sameAs, duplicate, ageWarning, ageOk, filled: inUse }) => {
               const n = index + 1;
               const minor = isMinorRow(row, today);
-              const birth = parseBirth(row.birthDate, today);
-              const age = birth ? ageOn(birth, today) : undefined;
               const errorOf = (c: Column) => {
                 if (!inUse || !touched.has(`${row.key}:${c}`) || (isList(c) && pending(row))) return undefined;
                 const code = client[c];
@@ -243,8 +249,8 @@ export function QuickGrid({ unitId }: { unitId: string }) {
                         {isList(c) ? (
                           <Select {...control} value={resolved[c] ?? ""} disabled={c !== "modalityId" && !resolved.modalityId} onChange={(e) => change(row, c, e.target.value)}>
                             <option value="">{t(`${k}choose`)}</option>
-                            {optionsOf(c, resolved.modalityId, age).map((o) => (
-                              <option key={o.id} value={o.id} disabled={o.disabled}>
+                            {optionsOf(c, resolved.modalityId).map((o) => (
+                              <option key={o.id} value={o.id}>
                                 {o.name}
                               </option>
                             ))}
@@ -263,6 +269,16 @@ export function QuickGrid({ unitId }: { unitId: string }) {
                           <p id={`${id}-erro`} className="text-xs text-danger-foreground">
                             {error}
                           </p>
+                        )}
+                        {c === "classId" && ageWarning && (
+                          <div className="mt-1 flex flex-col text-xs">
+                            <p>{ageText(t, ageWarning)}</p>
+                            <Checkbox
+                              label={t("students.ageRange.accept")}
+                              checked={ageOk}
+                              onChange={(e) => setRows((all) => all.map((r) => (r.key === row.key ? { ...r, ageConfirmation: e.target.checked ? ageWarning : undefined } : r)))}
+                            />
+                          </div>
                         )}
                         {c === "name" && showDuplicate && (
                           <div className="mt-1 flex flex-col text-xs">

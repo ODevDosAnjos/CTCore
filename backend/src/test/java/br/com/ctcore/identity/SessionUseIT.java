@@ -65,12 +65,13 @@ class SessionUseIT extends AuthBase {
     }
 
     @Test
-    @DisplayName("RN-ACE-19 #1198 CA8: só as quatro rotas da lista não renovam, mesmo com o caminho codificado; as vizinhas renovam")
+    @DisplayName("RN-ACE-19 #1198 CA8: só as rotas da lista não renovam, mesmo com o caminho codificado; as vizinhas renovam")
     void whatCounts() throws Exception {
         Cookie session = manager();
         Instant used = at("last_used_at", session), expires = at("expires_at", session), access = linkAccess();
         clock.now = clock.now.plus(Duration.ofHours(1));
-        for (String url : List.of(BELL, BELL + "?x=1", SHELL, "/api/v1/subscription/payments/" + UUID.randomUUID(), "/api/v1/portal/payments/" + UUID.randomUUID())) {
+        for (String url : List.of(BELL, BELL + "?x=1", SHELL, "/api/v1/subscription/payments/" + UUID.randomUUID(), "/api/v1/portal/payments/" + UUID.randomUUID(),
+                "/api/v1/public/charges/" + "A".repeat(43))) { // issue 1290: a volta da página do provedor consulta por relógio
             assertThat(status(url, session)).as(url).isNotEqualTo(401);
             assertThat(at("last_used_at", session)).as(url).isEqualTo(used);
             assertThat(at("expires_at", session)).as(url).isEqualTo(expires);

@@ -121,8 +121,9 @@ class EnrollmentNewStudentIT extends OrganizationBase {
         UUID range = UUID.randomUUID();
         adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Infantil', 'infantil-x', 0, 12)", range, t.orgId());
         adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, o.klass());
-        assertThat(tree(post("/enrollments/conclude", body(adult(CPF), o), c), 422).toString()).contains("faixa etária");
-        assertThat(tree(post("/enrollments/preview", "{\"birthDate\":\"1990-01-01\",\"modalities\":" + modalities(o) + "}", c), 422).toString()).contains("faixa etária");
+        assertThat(tree(post("/enrollments/conclude", body(adult(CPF), o), c), 409).toString()).contains("AGE_RANGE_NOT_CONFIRMED", "primaryClassId", "faixa 0 a 12");
+        JsonNode warned = tree(post("/enrollments/preview", "{\"birthDate\":\"1990-01-01\",\"modalities\":" + modalities(o) + "}", c), 200);
+        assertThat(warned.at("/ageWarnings/0/classId").asText()).isEqualTo(o.klass().toString());
         adminJdbc().update("update training_class set age_range_id = null where id = ?", o.klass());
 
         adminJdbc().update("update organization_modality set graduation_enabled = true, require_origin_proof = true where organization_id = ?", t.orgId());
@@ -133,6 +134,23 @@ class EnrollmentNewStudentIT extends OrganizationBase {
         assertThat(tree(post("/enrollments/conclude", withOrigin, c), 422).toString()).contains("proofKey");
         assertThat(saved()).isZero();
         assertThat(rows("enrollment_draft")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RN-MAT-23: aluno novo fora da faixa entra com a confirmação do aviso da prévia, e a auditoria a guarda")
+    void confirmedAgeRange() throws Exception {
+        var t = tenant();
+        var c = as(t, Role.COORDINATOR, t.unitId());
+        Offer o = offer(t);
+        UUID range = UUID.randomUUID();
+        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Infantil', 'infantil-y', 0, 12)", range, t.orgId());
+        adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, o.klass());
+        var warning = tree(post("/enrollments/preview", "{\"birthDate\":\"1990-01-01\",\"modalities\":" + modalities(o) + "}", c), 200).at("/ageWarnings/0");
+
+        String confirmed = body(adult(CPF), o).replace("\"otherClassIds\":[]", "\"otherClassIds\":[],\"ageConfirmations\":[" + warning + "]");
+        tree(post("/enrollments/conclude", confirmed, c), 201);
+        assertThat(rows("enrollment_modality")).isEqualTo(1);
+        assertThat(rows("audit_log where action = 'student.modality_added' and after_data -> 'ageRangeConfirmed' -> 0 ->> 'classId' = '" + o.klass() + "'")).isEqualTo(1);
     }
 
     @Test

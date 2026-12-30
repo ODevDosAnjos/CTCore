@@ -58,4 +58,16 @@ class SensitiveDataMaskerTest {
             assertThat(SensitiveDataMasker.mask(in)).isEqualTo(in);
         }
     }
+
+    @Test
+    @DisplayName("Issue 1290 (RN-COB-21): o código do link de pagamento some do endereço da página e da API; o padrão da rota fica")
+    void payLinkCode() {
+        String code = "AbC_-123456789012345678901234567890123456789";
+        assertThat(SensitiveDataMasker.mask("GET https://app.ctcore.example/pagar/" + code + "?resultado=success"))
+                .isEqualTo("GET https://app.ctcore.example/pagar/[REDACTED]?resultado=success");
+        assertThat(SensitiveDataMasker.mask("POST /api/v1/public/charges/" + code + "/payments")).isEqualTo("POST /api/v1/public/charges/[REDACTED]/payments");
+        for (String route : new String[] {"/pagar/:codigo", "/api/v1/public/charges/{code}", "/api/v1/payables/1/pay"}) {
+            assertThat(SensitiveDataMasker.mask(route)).isEqualTo(route);
+        }
+    }
 }

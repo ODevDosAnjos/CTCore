@@ -13,7 +13,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -35,10 +34,10 @@ class ReminderSender {
     private final EmailService email;
     private final PortalNotices notices;
     private final Clock clock;
-    private final String baseUrl;
+    private final PayLinks payLinks;
 
-    ReminderSender(@Lazy JdbcClient jdbc, EmailService email, PortalNotices notices, Clock clock, @Value("${ctcore.app.base-url}") String baseUrl) {
-        this.baseUrl = baseUrl.replaceAll("/+$", "");
+    ReminderSender(@Lazy JdbcClient jdbc, EmailService email, PortalNotices notices, Clock clock, PayLinks payLinks) {
+        this.payLinks = payLinks;
         this.jdbc = jdbc;
         this.email = email;
         this.notices = notices;
@@ -83,7 +82,7 @@ class ReminderSender {
         Result result = Result.NO_ADDRESS;
         UUID message = null;
         if (to != null && to.contains("@")) {
-            Object[] args = {ChargeNoticeJob.payLink(baseUrl, chargeId), describe(row.get("description"), row.get("reference_month")), money(row.get("amount_cents")), date(row.get("due_on")), days};
+            Object[] args = {payLinks.issue(org, chargeId, OffsetDateTime.now(clock)), describe(row.get("description"), row.get("reference_month")), money(row.get("amount_cents")), date(row.get("due_on")), days};
             message = email.send(org, to.strip(), template, days == null ? Arrays.copyOf(args, 4) : args);
             result = "SKIPPED".equals(jdbc.sql("select status from email_message where id = :id").param("id", message).query(String.class).single())
                     ? Result.EMAIL_PROBLEM : Result.SENT;

@@ -12,14 +12,13 @@ import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
 import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
-import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { UnitChecks } from "./UnitChecks";
 import { changeUnits, useUsers, type StaffUser } from "./useUsers";
 import { ActionError } from "@/components/errors/ActionError";
 
 // R5 / D5: o cliente envia as unidades desejadas ao seu alcance; as demais do vínculo o servidor preserva.
-function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: number; onClose: () => void; onSaved: () => void }) {
+function Form({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const { units: choices } = useUnitScope();
   const [unitIds, setUnitIds] = useState(() => user.units.map((u) => u.id).filter((id) => choices.some((c) => c.id === id)));
@@ -27,10 +26,6 @@ function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: numbe
   const [error, setError] = useState<string>();
   const [last, setLast] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  // D6 (issue 894): só vínculo ativo ocupa vaga; convite pendente não mostra aumento.
-  const before = user.units.map((u) => u.id);
-  const added = user.status === "ACTIVE" ? unitIds.filter((id) => !before.includes(id)).length : 0;
-  const removed = before.some((id) => choices.some((c) => c.id === id) && !unitIds.includes(id));
 
   async function submit() {
     setLast([]);
@@ -64,12 +59,6 @@ function Form({ user, price, onClose, onSaved }: { user: StaffUser; price: numbe
       <FormCard title={t("administrators.edit.unitsCard")}>
         {failure != null && <ActionError error={failure} />}
         <UnitChecks units={choices} value={unitIds} onChange={setUnitIds} error={error} />
-        {user.status === "ACTIVE" && (added > 0 || removed) && (
-          <div className="flex flex-col gap-1">
-            {added > 0 && <p className="text-[13px] font-medium">{t("administrators.cost.riseUnits", { total: formatCurrency(price * added) })}</p>}
-            {removed && <p className="text-[13px] text-muted-foreground">{t("administrators.cost.noRefund")}</p>}
-          </div>
-        )}
         {last.length > 0 && (
           <Banner tone="warn">
             <p className="font-medium">{t("administrators.lastAdmin.explain")}</p>
@@ -118,7 +107,6 @@ export function AdministratorEditPage() {
         <Form
           key={user.linkId}
           user={user}
-          price={api.price}
           onClose={() => void navigate(panel)}
           onSaved={() => {
             toast.success(t("administrators.edit.done"));

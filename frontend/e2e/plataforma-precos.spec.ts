@@ -30,8 +30,7 @@ test("@critical plataforma: Preços abre na moldura; o Dono programa e cancela",
 
   await page.getByRole("button", { name: "Programar novo preço" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel(/^Base/).fill("20000");
-  await dialog.getByLabel(/^Vaga/).fill("6000");
+  await dialog.getByLabel(/^Valor por mês/).fill("20000");
   await dialog.getByLabel(/^Início/).fill("2026-07-20");
   await dialog.getByRole("button", { name: "Programar" }).click();
   await expect(page.getByText("Preço programado.", { exact: true })).toBeVisible();

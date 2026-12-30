@@ -269,7 +269,7 @@
       "discountCycles_other": "Desconto do cupom ({{value}}, {{count}} ciclos)",
       "discountForever": "Desconto do cupom ({{value}}, sem prazo)",
       "total": "Total da primeira fatura",
-      "note": "A primeira fatura vale só pela base do plano. As vagas de administradores entram nas faturas seguintes.",
+      "note": "A primeira fatura já é o valor da assinatura. Toda a equipe está incluída.",
       "accept": "Aceites obrigatórios",
       "documents": {
         "TERMS": "Li e aceito os Termos de uso",
@@ -745,9 +745,6 @@
       "open": "Transferir Coordenação",
       "intro": "Só existe um Coordenador por organização. Depois da transferência, você perde o acesso à gestão, a menos que marque abaixo as unidades em que continua como Administrador.",
       "keepLegend": "Unidades em que você continua como Administrador",
-      "keepHint": "+{{price}}/mês por unidade",
-      "noCost": "Nenhuma unidade marcada: sem custo adicional.",
-      "total": "Custo adicional: {{total}}/mês",
       "aloneWarning": "{{name}} é a única pessoa que administra esta unidade. Marque a unidade para não ficar sem Administrador.",
       "keepInvalid": "Escolha só unidades ativas da organização, sem repetir.",
       "lastAdmin": "Estas unidades ficariam sem Administrador: {{units}}. Marque-as e tente de novo.",
@@ -853,12 +850,6 @@
     "lastAccess": "Último Acesso",
     "never": "Nunca Entrou",
     "status": "Situação",
-    "cost": {
-      "perUnit": "+{{price}}/mês por unidade",
-      "rise": "Sua próxima fatura sobe {{total}}/mês",
-      "riseUnits": "+{{total}}/mês pelas unidades incluídas",
-      "noRefund": "Tirar unidade ou desativar não gera devolução no ciclo atual; a fatura só reflete a mudança no ciclo seguinte."
-    },
     "statuses": {
       "PENDING": "Convite Enviado",
       "ACTIVE": "Ativo",
@@ -872,7 +863,7 @@
     "invite": {
       "button": "Convidar",
       "title": "Convidar Administrador",
-      "notice": "O convite vale 7 dias. Se não for aceito, você recebe uma notificação para reenviar. A vaga só passa a ser cobrada quando o convite for aceito.",
+      "notice": "O convite vale 7 dias. Se não for aceito, você recebe uma notificação para reenviar.",
       "name": "Nome",
       "email": "E-mail",
       "nameRequired": "Informe o nome.",
@@ -1190,6 +1181,23 @@
       "class": "Turma",
       "status": "Situação",
       "financial": "Financeiro"
+    },
+    "ageRange": {
+      "warning_zero": "Fora da faixa etária da turma: 0 anos, faixa {{range}}",
+      "warning_one": "Fora da faixa etária da turma: {{count}} ano, faixa {{range}}",
+      "warning_other": "Fora da faixa etária da turma: {{count}} anos, faixa {{range}}",
+      "named_zero": "{{name}}: fora da faixa etária da turma: 0 anos, faixa {{range}}",
+      "named_one": "{{name}}: fora da faixa etária da turma: {{count}} ano, faixa {{range}}",
+      "named_other": "{{name}}: fora da faixa etária da turma: {{count}} anos, faixa {{range}}",
+      "person_zero": "{{name}}: 0 anos",
+      "person_one": "{{name}}: {{count}} ano",
+      "person_other": "{{name}}: {{count}} anos",
+      "batch": "Fora da faixa etária da turma, faixa {{range}}:",
+      "batchList": "Alunos fora da faixa etária",
+      "between": "{{min}} a {{max}}",
+      "from": "{{min}} ou mais",
+      "accept": "Confirmo a entrada fora da faixa etária",
+      "acceptBatch": "Confirmo a entrada destes alunos fora da faixa etária"
     },
     "age_one": "{{count}} ano",
     "age_other": "{{count}} anos",
@@ -1933,8 +1941,8 @@
         "accessEnds": "O acesso dele como professor é desligado agora. O histórico de aulas e graduações continua. Se ele também é aluno ou responsável, esse acesso continua.",
         "confirmYes": "Sim, inativar",
         "confirmLabel": "Inativar professor",
-        "managementEnds": "Ele também deixa de administrar: {{units}}. Não há devolução do valor do ciclo em andamento.",
-        "managementEndsOf": "O acesso de gestão de {{name}}, que tem o mesmo e-mail deste professor, também acaba em: {{units}}. Confira se é a mesma pessoa antes de inativar. Não há devolução do valor do ciclo em andamento.",
+        "managementEnds": "Ele também deixa de administrar: {{units}}.",
+        "managementEndsOf": "O acesso de gestão de {{name}}, que tem o mesmo e-mail deste professor, também acaba em: {{units}}. Confira se é a mesma pessoa antes de inativar.",
         "staysCoordinator": "Ele continua Coordenador da academia.",
         "blocked": {
           "INACTIVE": "Este professor já está inativo.",
@@ -1976,16 +1984,13 @@
         "readOnly": "Só o Coordenador liga ou desliga.",
         "enable": {
           "title": "Também faz gestão em {{unit}}",
-          "summary": "{{name}} passa a ser Administrador desta unidade, com a mesma conta.",
-          "cost": "+{{value}}/mês por unidade, a partir da próxima fatura.",
+          "summary": "{{name}} poderá fazer nesta unidade tudo o que um Administrador faz.",
           "twoStep": "O professor terá de ativar a verificação em duas etapas.",
-          "noRefund": "Desligar no meio do ciclo não devolve valor.",
           "confirmYes": "Sim, ligar"
         },
         "disable": {
           "title": "Tirar a gestão de {{unit}}",
           "summary": "{{name}} deixa de ser Administrador desta unidade. O acesso como professor continua.",
-          "noRefund": "Não há devolução do valor do ciclo em andamento.",
           "confirmYes": "Sim, desligar"
         },
         "done": "Gestão atualizada.",
@@ -2051,8 +2056,7 @@
         },
         "management": {
           "title": "Gestão da Unidade",
-          "seat": "Cada unidade ligada ocupa uma vaga de Administrador.",
-          "cost": "Custo: {{value}} por mês por unidade."
+          "hint": "Nas unidades ligadas, o professor também é Administrador."
         }
       },
       "modalityColumn": "Modalidade",
@@ -3159,7 +3163,6 @@
       "inviteEmail": "E-mail do Administrador",
       "inviteIncomplete": "Informe o nome e o e-mail juntos, ou deixe os dois vazios.",
       "inviteSummary": "Vamos enviar um convite de Administrador desta unidade para {{name}} ({{email}}).",
-      "inviteCost": "+{{price}}/mês na sua próxima fatura, a partir do aceite do convite.",
       "noInvite": "Nenhum convite será enviado agora.",
       "continue": "Continuar",
       "finish": "Criar",
@@ -4095,7 +4098,7 @@
         "coordinator": "Coordenador",
         "city": "Cidade",
         "units": "Unidades",
-        "seats": "Vagas de Administrador",
+        "administrators": "Administradores",
         "discount": "Desconto",
         "invoice": "Fatura",
         "status": "Assinatura",
@@ -4103,8 +4106,8 @@
         "lastAccess": "Último Acesso",
         "joined": "Entrada"
       },
-      "seats": "{{now}} hoje · pico {{peak}}",
-      "seatsNoPeak": "{{now}} hoje",
+      "administratorsCount_one": "{{count}} Administrador",
+      "administratorsCount_other": "{{count}} Administradores",
       "discountPercent": "{{value}}%",
       "quick": {
         "label": "Situação",
@@ -4174,17 +4177,15 @@
         "inactive": "Inativa"
       },
       "people": {
-        "title": "Equipe e Vagas",
+        "title": "Equipe",
         "empty": "Nenhum Coordenador nem Administrador.",
-        "seats": "Vagas de Administrador: {{now}} hoje · pico {{peak}}",
-        "seatsNoPeak": "Vagas de Administrador: {{now}} hoje",
+        "administrators": "Administradores: {{count}}",
         "columns": {
           "name": "Nome",
           "role": "Perfil",
           "status": "Situação",
           "lastAccess": "Último Acesso",
-          "units": "Unidades",
-          "seats": "Vagas"
+          "units": "Unidades"
         },
         "roles": {
           "COORDINATOR": "Coordenador",
@@ -4204,7 +4205,6 @@
         "cycleValue": "{{start}} a {{end}}",
         "courtesyUntil": "Cortesia até",
         "cancelRequestedAt": "Cancelamento pedido em",
-        "seats": "Vagas",
         "invoice": "Fatura do ciclo"
       },
       "discount": {
@@ -4231,8 +4231,7 @@
         "columns": {
           "cycle": "Ciclo",
           "due": "Vencimento",
-          "base": "Base",
-          "seats": "Vagas",
+          "base": "Valor",
           "discount": "Desconto",
           "total": "Total",
           "status": "Situação",
@@ -4408,14 +4407,11 @@
         "noneText": "Nada fora do normal no momento.",
         "kinds": {
           "REFUND_REPEAT": "Reembolso",
-          "SEAT_SWAP": "Padrão estranho",
           "DIVERGENCE": "Divergência",
           "WEBHOOK_FAILURE": "Webhook"
         },
         "texts": {
           "REFUND_REPEAT": "Cadastro “{{name}}” repete CNPJ, CPF, telefone ou pagador de quem recebeu reembolso em {{month}}",
-          "SEAT_SWAP_one": "{{name}}: {{count}} troca de vaga de Administrador em 2 dias",
-          "SEAT_SWAP_other": "{{name}}: {{count}} trocas de vaga de Administrador em 2 dias",
           "DIVERGENCE": "{{name}}: divergência da conciliação em aberto",
           "WEBHOOK_FAILURE": "{{name}}: falha de webhook em aberto"
         }
@@ -4428,8 +4424,7 @@
       "scheduled": "Programado",
       "none": "Nenhum preço programado.",
       "launch": "Preço de lançamento",
-      "base": "Base",
-      "seat": "Vaga de Administrador",
+      "base": "Valor por mês",
       "effectiveFrom": "Início",
       "effectiveFromHint": "A partir de 30 dias de hoje.",
       "announced": "Aviso enviado em {{date}}.",
@@ -4447,8 +4442,7 @@
         "done": "Preço programado cancelado."
       },
       "errors": {
-        "baseCents": "Informe o valor da base, de R$ 0,01 a R$ 10.000,00.",
-        "seatCents": "Informe o valor da vaga, até R$ 10.000,00.",
+        "baseCents": "Informe o valor, de R$ 0,01 a R$ 10.000,00.",
         "effectiveFrom": "Escolha uma data a 30 dias ou mais de hoje.",
         "notFound": "Este preço programado não existe mais.",
         "forbidden": "Você não tem permissão para esta ação.",
@@ -4814,7 +4808,6 @@
       "noModality": "Esta unidade não tem modalidade para este aluno.",
       "noClass": "Não há turma ativa para esta modalidade na unidade. Crie uma turma e volte.",
       "outOfRange": "fora da faixa etária ({{range}})",
-      "outOfRangeChosen": "A idade do aluno está fora da faixa etária desta turma. Escolha outra turma.",
       "noPlan": "Não há plano ativo para esta modalidade na unidade. Crie um plano e volte.",
       "benefit": {
         "title": "Benefício (Opcional)",
@@ -5962,6 +5955,31 @@
     "notFoundText": "Confira o endereço da unidade e tente de novo.",
     "madeWith": "feito com ctcore"
   },
+  "payByLink": {
+    "documentTitle": "Pagar Cobrança",
+    "title": "Cobrança de {{name}}",
+    "reference": "Referência",
+    "dueOn": "Vencimento",
+    "amount": "Valor",
+    "paidAt": "Pago em",
+    "pay": "Pagar {{value}}",
+    "paid": "Pagamento confirmado.",
+    "receipt": "Baixar Recibo {{number}}",
+    "inReview": "O comprovante do Pix está em conferência na academia.",
+    "boleto": "Já há um boleto desta cobrança, com vencimento em {{date}}. Se você já pagou, não pague de novo.",
+    "offline": "Pagamento online indisponível. Fale com a academia.",
+    "portal": "Entrar no Portal",
+    "tooManyTitle": "Muitas Tentativas",
+    "tooMany": "Muitas tentativas. Tente de novo mais tarde.",
+    "startError": "Não foi possível abrir o pagamento. Nada foi cobrado. Tente de novo.",
+    "backToCharge": "Voltar à Cobrança",
+    "notFoundTitle": "Link Não Encontrado",
+    "notFoundText": "Confira se o endereço está completo ou abra de novo o link do e-mail. Se continuar, fale com a academia.",
+    "closedTitle": "Este Link Não Vale Mais",
+    "closedText": "Fale com a academia.",
+    "unavailableTitle": "Pagamento Indisponível no Momento",
+    "unavailableText": "Fale com a academia."
+  },
   "publicReceipt": {
     "title": "Recibo Número {{number}}",
     "unit": "Unidade",
@@ -6164,12 +6182,6 @@
     "summary": {
       "situation": "Situação",
       "cycle": "Ciclo de {{start}} a {{end}}",
-      "seatsTitle": "Vagas de Administrador",
-      "seatsNow": "Vagas hoje",
-      "seatsPeak": "Pico do ciclo: {{count}}",
-      "seatsNone": "Nenhum Administrador ocupa vaga hoje.",
-      "seatRow": "{{unit}}: {{name}}",
-      "seatsNote": "O Coordenador não ocupa vaga.",
       "discountTitle": "Desconto",
       "discountNone": "Nenhum",
       "discountPercent": "{{value}}%",
@@ -6178,9 +6190,7 @@
       "discountCycles_other": "por mais {{count}} ciclos",
       "forecastTitle": "Próxima Fatura",
       "forecastDue": "Vence em {{date}}",
-      "base": "Base",
-      "seats_one": "{{count}} vaga × {{price}}",
-      "seats_other": "{{count}} vagas × {{price}}",
+      "base": "Assinatura",
       "discount": "Desconto",
       "total": "Total previsto",
       "courtesy": "Cortesia até {{date}}"
@@ -6214,8 +6224,7 @@
       "holder": "Titular",
       "document": "CNPJ ou CPF",
       "period": "Período",
-      "base": "Base",
-      "seats": "Vagas de Administrador ({{count}} × {{price}})",
+      "base": "Assinatura",
       "discount": "Desconto",
       "total": "Total pago",
       "method": "Forma de Pagamento",
@@ -7907,6 +7916,13 @@
         "2": "Registre o pagamento de novo."
       }
     },
+    "AGE_RANGE_NOT_CONFIRMED": {
+      "message": "O aluno está fora da faixa etária da turma. Nada foi salvo.",
+      "steps": {
+        "1": "Confira no aviso a idade do aluno e a faixa da turma.",
+        "2": "Marque a confirmação e envie de novo, ou escolha outra turma."
+      }
+    },
     "RECURRENCE_NOT_ACTIVE": {
       "message": "Esta conta não tem recorrência ativa. Nada foi salvo.",
       "steps": {
@@ -8613,6 +8629,9 @@
       "classIds": "Turmas",
       "primaryClassId": "Turma Principal",
       "otherClassIds": "Outras Turmas",
+      "ageRangeConfirmed": "Fora da Faixa Etária, Confirmado",
+      "classId": "Turma",
+      "studentAge": "Idade do Aluno",
       "assistantClassIds": "Turmas como Assistente",
       "replacedClassIds": "Turmas com Professor Trocado",
       "classesWithoutHead": "Turmas sem Professor",
