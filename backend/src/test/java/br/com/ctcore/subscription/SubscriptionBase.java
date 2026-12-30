@@ -12,6 +12,7 @@ import br.com.ctcore.integration.PaymentStatus;
 import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
 import br.com.ctcore.payment.ProviderPayments;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.organization.OrganizationBase;
 import br.com.ctcore.permission.Permissions;
@@ -26,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.MessageSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Apoio da issue 127: o grafo de serviços da assinatura com relógio móvel (dia 2026-06-15, meio-dia em Brasília) e eventos capturados. */
@@ -47,6 +49,8 @@ abstract class SubscriptionBase extends OrganizationBase {
     @Autowired Notifications notifications;
     @Autowired PaymentGateway gateway;
     @Autowired CriticalActionGuard guard;
+    @Autowired EmailService email;
+    @Autowired MessageSource messages;
 
     final MutableClock clock = new MutableClock();
     /** O provedor no mesmo relógio móvel dos serviços montados aqui (o link vence por ele); as rotas HTTP usam o bean {@code gateway}. */
@@ -62,6 +66,7 @@ abstract class SubscriptionBase extends OrganizationBase {
     Cancellation cancel;
     Courtesies courtesies;
     SubscriptionRefunds refunds;
+    SubscriptionNotices notices;
     SubscriptionDailyJob job;
 
     @BeforeEach
@@ -74,13 +79,14 @@ abstract class SubscriptionBase extends OrganizationBase {
         discounts = new Discounts(jdbc, tx, audit, clock);
         seats = new SeatPeaks(jdbc);
         invoicing = new Invoicing(jdbc, prices, discounts, clock);
-        subs = new Subscriptions(jdbc, tx, permissions, invoicing, discounts, seats, audit, events::add, clock);
+        notices = new SubscriptionNotices(notifications, email, messages, jdbc);
+        subs = new Subscriptions(jdbc, tx, permissions, invoicing, discounts, seats, audit, events::add, notices, clock);
         provider = new ProviderPayments(jdbc, clock);
         pay = new InvoicePayments(jdbc, tx, permissions, subs, sim, provider, audit, clock);
         cancel = new Cancellation(jdbc, tx, permissions, guard, subs, audit, clock);
         courtesies = new Courtesies(jdbc, tx, subs, audit, clock);
         refunds = new SubscriptionRefunds(jdbc, tx, subs, audit, clock);
-        job = new SubscriptionDailyJob(tx, jdbc, subs, pay, new SubscriptionNotices(notifications), clock);
+        job = new SubscriptionDailyJob(tx, jdbc, subs, pay, notices, clock);
     }
 
     /** Organização nova com a assinatura aberta hoje (primeira fatura de R$ 150,00). */

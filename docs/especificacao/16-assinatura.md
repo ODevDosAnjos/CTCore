@@ -40,7 +40,7 @@ O Coordenador é avisado antes de cada mudança de situação.
 - **RN-ASS-04.** **Retirado** (19/11/2026): não existem faixas. Substituído pela RN-ASS-20.
 - **RN-ASS-05.** **Retirado** (19/11/2026): substituído pela RN-ASS-25.
 - **RN-ASS-06.** Pagamento pela conta da plataforma no Mercado Pago, na página de pagamento dele, avulso a cada fatura, com qualquer meio oferecido lá. Não há renovação automática nem cartão guardado. (Issue 1005, 25/12/2026.)
-- **RN-ASS-07.** Avisos 7 dias e 1 dia antes do vencimento, na gestão e por e-mail, com valor, data e caminho para pagar. Não são enviados se a fatura já está paga.
+- **RN-ASS-07.** Avisos 7 dias e 1 dia antes do vencimento, na gestão e por e-mail, com valor, data e caminho para pagar. Não são enviados se a fatura já está paga. Os avisos de vencimento e de atraso saem também para o E-mail das Faturas, uma vez por endereço; igual ao do Coordenador, não repete. O de fatura gerada sai só para ele, no dia em que a fatura nasce em aberto. Sem o e-mail preenchido, só o Coordenador é avisado.
 - **RN-ASS-08.** Pagar a fatura devolve o acesso completo na hora, sem ação da equipe. Quem estava sem acesso recomeça o ciclo (RN-ASS-26).
 - **RN-ASS-09.** Só o Coordenador vê e paga faturas. Os Administradores veem uma faixa de aviso quando há atraso, somente leitura ou suspensão.
 - **RN-ASS-10.** Cancelamento vale até o fim do ciclo pago, sem devolução proporcional. Confirmação digitada e senha.
@@ -67,7 +67,7 @@ O Coordenador é avisado antes de cada mudança de situação.
 
 - O "até quando" do desconto aparece em ciclos restantes ("por mais 2 ciclos", "sem prazo"), que é o que o servidor sabe.
 - O recibo é uma janela da própria tela, montada com os dados da fatura e do titular e impressa pelo navegador; o servidor não gera PDF.
-- O e-mail de cobrança (`organization.billing_email`) é guardado e mostrado; os avisos de vencimento seguem para os Coordenadores pela notificação. O envio das faturas a esse endereço ainda não existe (issue #1238).
+- O e-mail de cobrança (`organization.billing_email`) é guardado e mostrado; ele recebe os avisos da RN-ASS-07, além do aviso do Coordenador pela notificação.
 - Os dados de cobrança são do Coordenador e não são barrados por somente leitura nem suspensão.
 
 ### Detalhes decididos na tela (issue 131)

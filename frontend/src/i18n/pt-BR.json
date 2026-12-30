@@ -6200,7 +6200,7 @@
       "holderName": "Titular (Razão Social ou Nome)",
       "holderDocument": "CNPJ ou CPF do Titular",
       "billingEmail": "E-mail das Faturas",
-      "billingEmailHint": "As faturas ficam aqui; os avisos de vencimento chegam aos Coordenadores.",
+      "billingEmailHint": "Recebe os avisos de fatura gerada, vencimento e atraso. Os de vencimento e atraso também vão ao Coordenador.",
       "holderInvalid": "Confira o número: o CPF ou CNPJ digitado não é válido.",
       "emailInvalid": "Informe um e-mail válido.",
       "nameTooLong": "O titular pode ter até 160 caracteres.",
