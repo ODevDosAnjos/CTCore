@@ -22,10 +22,6 @@ public enum EmailTemplate {
     ONBOARDING_PAYMENT("mail.onboarding-payment", false, true, Kind.ALWAYS),
     EMAIL_CHANGED("mail.email-changed", false, false, Kind.ALWAYS),
     PASSWORD_CHANGED("mail.password-changed", false, false, Kind.ALWAYS),
-    /** RN-ACE-30 (issue 1286): the code to enter; sent by {@code sendUnstored}, so the code is in no table. */
-    LOGIN_CODE("mail.login-code", true, false, Kind.ALWAYS),
-    /** RN-ACE-30: who asked for a code and enters only with the password. */
-    LOGIN_CODE_PASSWORD("mail.login-code-password", false, false, Kind.ALWAYS),
     NEW_ACCESS("mail.new-access", false, false, Kind.ALWAYS),
     /** RN-ACE-18 (issue 1176): o suporte desligou as duas etapas (link de "Esqueci minha senha", sem código). */
     TWO_FACTOR_RESET("mail.two-factor-reset", false, true, Kind.ALWAYS),

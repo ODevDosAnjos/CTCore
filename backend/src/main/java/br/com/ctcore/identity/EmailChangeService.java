@@ -31,12 +31,9 @@ public class EmailChangeService {
     private final MessageSource messages;
     private final Clock clock;
     private final ApplicationEventPublisher events;
-    private final LoginCodes codes;
 
     public EmailChangeService(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, TwoFactorService twoFactor,
-            AccountMailer mailer, AccountAudit audit, MessageSource messages, Clock clock, ApplicationEventPublisher events,
-            LoginCodes codes) {
-        this.codes = codes;
+            AccountMailer mailer, AccountAudit audit, MessageSource messages, Clock clock, ApplicationEventPublisher events) {
         this.events = events;
         this.jdbc = jdbc;
         this.accountTx = accountTx;
@@ -98,8 +95,6 @@ public class EmailChangeService {
         String[] emails;
         try {
             emails = accountTx.forAccount(accountId, () -> {
-                // The account is the first lock: a login with a code sent to the old address either finished before, or finds it canceled.
-                jdbc.sql("select id from account where id = :a for no key update").param("a", accountId).query(UUID.class).optional();
                 var row = jdbc.sql("select id, new_email from account_email_change where code_hash = :h and account_id = :a "
                         + "and used_at is null and canceled_at is null and expires_at > :now")
                         .param("h", Codes.hash(code)).param("a", accountId).param("now", now())
@@ -116,7 +111,6 @@ public class EmailChangeService {
                 jdbc.sql("update account_email_change set canceled_at = :now where account_id = :a and used_at is null and canceled_at is null")
                         .param("now", now()).param("a", accountId).update();
                 jdbc.sql("update account set email = :e where id = :a").param("e", row[1]).param("a", accountId).update();
-                codes.cancelOpen(accountId);
                 return new String[]{old, row[1]};
             });
         } catch (DataIntegrityViolationException e) {

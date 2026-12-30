@@ -45,11 +45,9 @@ public class TwoFactorService {
     private final SecretCipher cipher;
     private final AccountAudit audit;
     private final Clock clock;
-    private final TrustedComputers trusted;
 
     public TwoFactorService(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, LoginAttempts attempts,
-            PasswordEncoder encoder, SecretCipher cipher, AccountAudit audit, Clock clock, TrustedComputers trusted) {
-        this.trusted = trusted;
+            PasswordEncoder encoder, SecretCipher cipher, AccountAudit audit, Clock clock) {
         this.jdbc = jdbc;
         this.accountTx = accountTx;
         this.attempts = attempts;
@@ -159,7 +157,6 @@ public class TwoFactorService {
     /** Secret (also the pending one) and backup codes. No check and no audit: the caller has decided (RN-ACE-18). */
     public void erase(UUID accountId) {
         accountTx.forAccount(accountId, () -> {
-            trusted.revokeAll(accountId); // RN-ACE-31; first: it locks the account
             jdbc.sql("delete from account_backup_code where account_id = :a").param("a", accountId).update();
             return jdbc.sql("delete from account_two_factor where account_id = :a").param("a", accountId).update();
         });
@@ -196,7 +193,6 @@ public class TwoFactorService {
     /** A code of the new app makes its secret the active one; the backup codes and the activation date stay. */
     public void confirmReplace(UUID accountId, String code, String ip) {
         accountTx.forAccount(accountId, () -> {
-            trusted.revokeAll(accountId); // RN-ACE-31; first: it locks the account. A refusal below undoes it.
             Pending pending = jdbc.sql("select pending_secret_encrypted, pending_expires_at from account_two_factor "
                     + "where account_id = :a and enabled_at is not null for update").param("a", accountId)
                     .query((rs, n) -> new Pending(rs.getString(1), rs.getObject(2, OffsetDateTime.class))).optional()

@@ -65,7 +65,7 @@ const refunded = () =>
 
 let calls: URLSearchParams[];
 
-function setup(opts: { receipts?: () => Response | Promise<Response>; units?: () => Response | Promise<Response> | undefined; allUnits?: boolean; query?: string; permissions?: Record<string, string> } = {}) {
+function setup(opts: { receipts?: () => Response | Promise<Response>; units?: () => Response | Promise<Response> | undefined; allUnits?: boolean; query?: string } = {}) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-20T15:00:00Z"));
   queryClient.clear(); // cada abertura nova começa sem dado guardado
@@ -73,7 +73,7 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; units?: ()
   window.history.replaceState(null, "", "/cobrancas/recebimentos");
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), COLLECTIONS: "FULL", ...opts.permissions } })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), COLLECTIONS: "FULL" } })),
     http.get("/api/v1/units/reachable", () =>
       opts.units?.() ?? HttpResponse.json({ allUnits: opts.allUnits ?? false, units: [{ id: "u1", name: "Centro", shortName: "c" }, ...(opts.allUnits ? [{ id: "u2", name: "Norte", shortName: "n" }] : [])] }),
     ),
@@ -113,16 +113,6 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(screen.queryByRole("button", { name: /Exportar CSV/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "Voltar às cobranças" })).toBeNull();
     await screen.findAllByText("Total");
-  });
-
-  it("RN-ACE-32: sem o faturamento só o dia de hoje: sem filtro de período, e as datas do endereço não valem", async () => {
-    setup({ query: "?from=2026-10-16&to=2026-10-17", permissions: { REVENUE: "NONE" } });
-    await ready();
-    await screen.findAllByText("Total");
-    expect(screen.queryByRole("button", { name: "Ontem" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Escolher Datas" })).toBeNull();
-    expect(calls.every((c) => !c.has("from") && !c.has("to"))).toBe(true);
-    expect(screen.getByText("Terça, 20 de outubro de 2026")).toBeInTheDocument();
   });
 
   it("#912 CA9: datas escolhidas mandam from e to ao servidor e o subtítulo mostra o período; Ontem vale um dia", async () => {

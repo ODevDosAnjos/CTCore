@@ -47,7 +47,6 @@ paths:
         5 senhas erradas seguidas travam o e-mail por 15 minutos e há limite por IP (TOO_MANY_REQUESTS, 429).
         Desafio recusado: CHALLENGE_FAILED (400), sem contar como senha errada.
         Conta com duas etapas ligadas e senha certa não ganha sessão: recebe `{twoFactorRequired:true, ticket}` e conclui em `POST /auth/login/two-factor` (RN-ACE-17).
-        A única dispensa é a do computador confiável (RN-ACE-31): com o cookie dele, válido e desta conta, a sessão começa só com a senha.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } }
@@ -63,48 +62,6 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { description: "E-mail ou senha incorretos (INVALID_CREDENTIALS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Muitas tentativas (TOO_MANY_REQUESTS). Trava de e-mail ou de IP: `fields` traz `{field: retryAt, message: <instante ISO-8601 UTC em que a trava acaba>}`, igual para e-mail existente ou não (RN-ACE-10).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /auth/login/code/request:
-    post:
-      summary: Pede um código de entrada por e-mail (RN-ACE-30). Rota pública.
-      description: |
-        A resposta é sempre a mesma frase, e no mesmo tempo, exista a conta ou não: nada da conta é lido antes de responder. Depois, fora do
-        pedido: conta ativa só com vínculos de Aluno ou Responsável recebe o código (6 dígitos, 10 minutos, um uso; pedir outro cancela o
-        anterior); conta com gestão, Professor, equipe da plataforma ou sem vínculo ativo recebe o aviso de que entra com a senha; convite não
-        aceito é reenviado; conta desativada ou e-mail desconhecido não recebe nada.
-        Limites: 3 pedidos por e-mail e 20 por IP em 15 minutos, e 10 por e-mail por dia (TOO_MANY_REQUESTS, 429, sem horário); e-mail ou IP
-        travado por erros responde 429 com o horário em que a trava acaba (RN-ACE-10).
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/LoginCodeRequest' } } }
-      responses:
-        '200':
-          description: Pedido recebido.
-          content: { application/json: { schema: { $ref: '#/components/schemas/MessageResponse' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '429': { description: "Muitas tentativas (TOO_MANY_REQUESTS). Na trava de e-mail ou de IP, `fields` traz `{field: retryAt, message: <instante ISO-8601 UTC>}`.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /auth/login/code:
-    post:
-      summary: Entra com o código recebido por e-mail (RN-ACE-30). Rota pública.
-      description: |
-        A resposta de erro é a mesma para código errado, vencido, usado, cancelado, de conta que não pode usar código e e-mail desconhecido
-        (INVALID_LOGIN_CODE). Cada tentativa é gasta antes da comparação e o código morre depois de 5 erros; os erros contam na trava de 15
-        minutos do e-mail e no limite por IP. Conta com duas etapas ligadas não ganha sessão: recebe `{twoFactorRequired:true, ticket}` e
-        conclui em `POST /auth/login/two-factor`, também em computador confiável (RN-ACE-31).
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/LoginCodeLogin' } } }
-      responses:
-        '200':
-          description: Sessão iniciada (cookie SESSION na resposta) ou, com duas etapas ligadas, o bilhete do segundo passo (sem cookie).
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - $ref: '#/components/schemas/SessionView'
-                  - $ref: '#/components/schemas/TwoFactorRequired'
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { description: "Código inválido ou vencido (INVALID_LOGIN_CODE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '429': { description: "Muitas tentativas (TOO_MANY_REQUESTS). Na trava de e-mail ou de IP, `fields` traz `{field: retryAt, message: <instante ISO-8601 UTC>}`.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/logout:
     post:
       summary: Encerra a sessão atual.
@@ -115,10 +72,6 @@ paths:
   /auth/session:
     get:
       summary: Conta, vínculos e vínculo ativo (RN-ACE-16).
-      description: |
-        RN-ACE-19: conta só com vínculos de Aluno, Responsável ou Professor (fora da equipe da plataforma) tem cookie SESSION de 30 dias
-        (`Max-Age=2592000`), que continua depois de fechar o navegador; as demais, cookie sem duração e sessão de 12 horas. Esta leitura
-        devolve o cookie de novo, com o mesmo token: uma vez por dia de uso para os 30 dias, e sem duração quando a conta deixou de tê-los.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -302,15 +255,12 @@ paths:
         Recebe o bilhete devolvido pelo login, pela nova senha ou pelo aceite de convite e um código TOTP de 6 dígitos ou um código de reserva. O bilhete vale 5 minutos, é de uso único e
         morre depois de 5 erros. A resposta de erro é a mesma para código errado, usado ou vencido (INVALID_TWO_FACTOR_CODE).
         Os erros contam na trava de 15 minutos do e-mail e no limite por IP (TOO_MANY_REQUESTS, 429).
-        Com `trustComputer: true`, fora da equipe da plataforma, a resposta traz também o cookie do computador confiável (RN-ACE-31):
-        `TRUSTED_<16 caracteres da conta>`, um código aleatório novo (no servidor, só o hash), `HttpOnly; Secure; SameSite=Strict;
-        Path=/api/v1/auth; Max-Age=604800`. Nos 7 dias seguintes o login daquela conta naquele navegador pede só e-mail e senha.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/TwoFactorLoginRequest' } } }
       responses:
         '200':
-          description: Sessão iniciada; cookie SESSION na resposta e, com trustComputer, o do computador confiável.
+          description: Sessão iniciada; cookie SESSION na resposta.
           content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { description: "Código inválido (INVALID_TWO_FACTOR_CODE) ou bilhete vencido, usado ou desconhecido (TWO_FACTOR_TICKET_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -522,32 +472,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: "Sessão não encontrada (NOT_FOUND).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: "É a sessão em uso (SESSION_CURRENT).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /auth/trusted-computers:
-    get:
-      summary: Computadores confiáveis da própria conta (RN-ACE-31, RF-ACE-04).
-      description: |
-        Só os que ainda valem, o mais novo primeiro. Sem o código, o hash e o nome do cookie. `current` marca o deste navegador, pelo
-        cookie que veio no pedido. A equipe da plataforma recebe a lista vazia.
-      security: [{ sessionCookie: [] }]
-      responses:
-        '200':
-          description: Computadores confiáveis.
-          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TrustedComputer' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-  /auth/trusted-computers/{id}:
-    delete:
-      summary: Deixa de confiar num computador da própria conta (RN-ACE-31).
-      description: |
-        Não pede senha nem código (só reduz acesso) e não encerra sessão. Se for o deste navegador, apaga o cookie dele. Computador de
-        outra conta, vencido ou inexistente responde 404. Grava `account.computer_untrusted`.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '204': { description: O computador volta a pedir o código. }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { description: "Computador não encontrado (NOT_FOUND).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/email-preferences:
     get:
       summary: Preferência de e-mail do vínculo ativo (RN-COM-13).
@@ -2471,7 +2395,7 @@ paths:
       description: |
         Os campos da linha de `GET /charges` (`charge`, com a situação calculada) mais tolerância, composição (plano, benefício e valor final, em centavos),
         pagador (aluno ou responsável financeiro), cobrança de origem, as parcelas que a substituíram, motivo, quem cancelou e quando, pagamentos (com recibo),
-        `reminders` (avisos enviados: cobrança nova, lembretes e aviso de bloqueio, o mais recente primeiro) e `actions` (`cancel`, `renegotiate` e `registerPayment` são verdadeiros só na cobrança em aberto; `refund` só na cobrança paga, RF-PAG-08; para o Administrador, `cancel` e `refund` pedem também a chave liberada no vínculo, RN-ACE-32). Cada pagamento traz o recibo vigente (o de maior sufixo; `canceled` quando um estorno total ou a contestação o cancelou) e `refundedCents`; `refunds` lista os estornos, do mais antigo ao mais novo.
+        `reminders` (avisos enviados: cobrança nova, lembretes e aviso de bloqueio, o mais recente primeiro) e `actions` (`cancel`, `renegotiate` e `registerPayment` são verdadeiros só na cobrança em aberto; `refund` só na cobrança paga, RF-PAG-08). Cada pagamento traz o recibo vigente (o de maior sufixo; `canceled` quando um estorno total ou a contestação o cancelou) e `refundedCents`; `refunds` lista os estornos, do mais antigo ao mais novo.
         Professor, Aluno e Responsável: 403. Cobrança inexistente, de outra organização ou de unidade fora do alcance: 404. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -2567,39 +2491,11 @@ paths:
         '409':
           description: Fora da faixa etária sem a confirmação (AGE_RANGE_NOT_CONFIRMED); `fields` traz `studentIds[n]`. Ninguém troca.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-  /charges/one-off:
-    post:
-      summary: Cria a mesma cobrança avulsa para vários alunos marcados ou uma turma (RN-COB-11, RNF-63). `COLLECTIONS` completo na unidade informada.
-      description: |
-        Uma cobrança `ONE_OFF` por aluno, com a mesma descrição, valor e vencimento, com a mesma regra, o mesmo pagador e a mesma auditoria da individual; tudo ou
-        nada (RNF-13). Sem `classId`, de 1 a 100 alunos; com ele, de 1 a 200 alunos da turma (matrícula Ativa, como principal ou outro horário), sem repetir (400 em
-        `studentIds`). Idempotente (RNF-12): `requestId` obrigatório; o mesmo pedido devolve 200 com o mesmo resultado, sem criar nem auditar de novo, mesmo com a
-        lista em outra ordem; o mesmo `requestId` com outro corpo, ou de outra pessoa, é 409 sem campos. Unidade ou turma fora do alcance, turma de outra unidade,
-        aluno inexistente ou de outra organização: 404, sem dizer qual. Os demais problemas vêm todos de uma vez em `studentIds[n]` (posição na lista enviada):
-        sem matrícula na unidade (sem o nome) e menor sem responsável financeiro são 422; cadastro anonimizado (sem o nome) e quem saiu da turma são 409, e o
-        status é 409 se houver algum desses. Recusada com a assinatura em Somente leitura.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/OneOffBatchInput' } } }
-      responses:
-        '200':
-          description: Repetição do mesmo `requestId`; o resultado já gravado.
-          content: { application/json: { schema: { $ref: '#/components/schemas/OneOffBatchResult' } } }
-        '201':
-          description: As cobranças criadas.
-          content: { application/json: { schema: { $ref: '#/components/schemas/OneOffBatchResult' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: 'Algum aluno sem matrícula na unidade ou menor sem responsável financeiro (UNPROCESSABLE, `studentIds[n]`). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /charges/cancel:
     post:
       summary: Cancela várias cobranças em aberto com o mesmo motivo (RN-COB-10). Coordenador e Administrador da unidade.
       description: |
-        De 1 a 100 ids sem repetir (400 em `chargeIds`); tudo ou nada. Já cancelada não muda e entra em `alreadyCanceled`. Alguma fora de aberta: 409 em `chargeIds[n]`. Outra organização ou unidade fora do alcance: 404. Administrador sem a chave de cancelar cobrança (RN-ACE-32): 403 e nada muda.
+        De 1 a 100 ids sem repetir (400 em `chargeIds`); tudo ou nada. Já cancelada não muda e entra em `alreadyCanceled`. Alguma fora de aberta: 409 em `chargeIds[n]`. Outra organização ou unidade fora do alcance: 404.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -2619,7 +2515,7 @@ paths:
       description: |
         `reason` é um código da lista de cancelar cobrança (ENTERED_BY_MISTAKE, NOT_OWED, AGREEMENT, DUPLICATE ou OTHER; 400 no campo `reason`); `reasonText` (3 a 200, sem espaços nas pontas) só vale e é obrigatório com `OTHER` (400 em `reasonText`), nos demais é ignorado e não é gravado. A cobrança passa a `CANCELED` com motivo, quem
         cancelou e quando. Paga, estornada, renegociada ou em conferência: 409 e nada muda. Já cancelada: 200 sem efeito e sem nova auditoria. Duas chamadas
-        simultâneas travam a linha: uma efetiva, a outra repete sem efeito. Grava `charge.canceled` na auditoria. Fora do alcance: 404. Administrador sem a chave de cancelar cobrança (RN-ACE-32): 403 e nada muda.
+        simultâneas travam a linha: uma efetiva, a outra repete sem efeito. Grava `charge.canceled` na auditoria.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2646,7 +2542,7 @@ paths:
         provedor é refletido, RN-PAG-14); Pix na chave, dinheiro, maquininha e transferência são devolvidos por fora e só registrados
         (RN-PAG-15). Total: pagamento e cobrança `REFUNDED` e o recibo vigente cancelado. Parcial: cobrança e pagamento continuam pagos, o recibo vigente é
         cancelado e nasce outro com o mesmo número, o próximo sufixo (A, B, ...), o valor líquido e a observação do estorno. Cobrança fora de `PAID`: 409.
-        Professor, Aluno e Responsável: 403. Outra organização ou unidade fora do alcance: 404. Administrador sem a chave de estorno (RN-ACE-32): 403 e nada muda. Grava `payment.refunded` na auditoria.
+        Professor, Aluno e Responsável: 403. Outra organização ou unidade fora do alcance: 404. Grava `payment.refunded` na auditoria.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2680,35 +2576,6 @@ paths:
         '201':
           description: As cobranças novas, no formato da lista.
           content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ChargeRow' } } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-  /charges/payments:
-    post:
-      summary: Registra o pagamento no balcão de várias cobranças em aberto, com o mesmo meio e a mesma data (RF-COB-04, RNF-63). Coordenador e Administrador da unidade.
-      description: |
-        De 1 a 100 cobranças sem repetir (400 em `items`), cada uma com o `amountCents` que a pessoa confirmou. Meio, data e observação seguem as regras de
-        `/charges/{id}/payments`. Tudo ou nada (RNF-13): um pagamento e um recibo por cobrança, com o número seguido de cada unidade, e a mesma auditoria do
-        pagamento de uma só; a reativação (RN-INA-05) roda a cada baixa. Cobrança inexistente, de outra organização ou de unidade fora do alcance: 404 do lote
-        inteiro, sem dizer qual. Os demais problemas vêm todos de uma vez em `items[n]` (posição na lista enviada): cobrança que não está em aberto é
-        409 `CHARGE_NOT_PAYABLE` e valor diferente do confirmado é 409 `CONFLICT` (se houver os dois, `CHARGE_NOT_PAYABLE`). Idempotente (RNF-12): `requestId`
-        obrigatório; o mesmo pedido devolve 200 com o mesmo resultado, sem pagar, avisar nem auditar de novo; o mesmo `requestId` com outro corpo, ou de outra
-        pessoa, é 409 `CONFLICT` sem campos. Com `sendReceipt`, o e-mail de cada recibo (e o de reativação) entra na fila e sai pela tarefa de envio, fora do
-        pedido; `receipts` conta os que entraram na fila e os de pagador sem e-mail ou com o endereço "Com problema". Funciona com a assinatura em
-        Somente leitura (RN-ASS-28).
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/PaymentBatchInput' } } }
-      responses:
-        '200':
-          description: Repetição do mesmo `requestId`; o resultado já gravado.
-          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentBatchResult' } } }
-        '201':
-          description: Os pagamentos registrados.
-          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentBatchResult' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -2751,7 +2618,7 @@ paths:
         `quick` é o atalho (`PAID_MONTH`: pagamentos confirmados no mês corrente do fuso da unidade). Os filtros combinam (E); cobrança sem modalidade
         (taxa, avulsa) não passa pelo filtro de modalidade nem de turma. `modalityId`, `classId` ou `unitId` inexistente na organização: 404; valor inválido,
         `from` depois de `to` ou `sort` fora de `dueOn`, `amount`, `student`: 400. `counts` vale para o alcance e a unidade escolhida, sem os demais filtros;
-        `totals` soma tudo o que está filtrado, não só a página. Para o Administrador sem a chave de faturamento (RN-ACE-32) e sem `studentId`, `totals.amountCents` e `totals.paidCents` vêm nulos. Padrão `sort=createdAt,desc` (criação, mais recente primeiro; RNF-51); `from` e `to` (intervalo de até 366 dias) filtram o vencimento. Só lê; não audita.
+        `totals` soma tudo o que está filtrado, não só a página. Padrão `sort=createdAt,desc` (criação, mais recente primeiro; RNF-51); `from` e `to` (intervalo de até 366 dias) filtram o vencimento. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, description: Nome do aluno (sem acento nem caixa)., schema: { type: string } }
@@ -2804,7 +2671,6 @@ paths:
         no total e no meio do pagamento original, sem pessoa) e `netCents` é `totalCents` menos ela. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
         `today` e `since` (hoje e a data de criação da unidade, no fuso dela) limitam o calendário da tela. Unidade fora do alcance: resposta vazia,
         com `since` igual a `today` (não revela a data de criação).
-        O Administrador sem a chave de faturamento (RN-ACE-32) só lê hoje, no fuso da unidade: qualquer outro período é 403.
         Só leitura: sem CSRF e sem auditoria.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -2888,7 +2754,6 @@ paths:
         Grava a cobrança do mês como `CANCELED` com o motivo (obrigatório, sem espaços nas pontas, até 200 caracteres) e avança o ponteiro; a geração
         não a recria. `referenceMonth` é o mês que a tela mostrou; outro mês, ou a modalidade cujo próximo mês a gerar não é esse, 409 (duas chamadas
         não cancelam dois meses). Sem `referenceMonth`, vale o mês seguinte ao corrente.
-        Fora do alcance: 404. Administrador sem a chave de cancelar cobrança (RN-ACE-32): 403 e nada é gravado.
         Modalidade encerrada ou de valor final zero: 422. Grava `charge.canceled` e `charge.generation_adjusted` na auditoria.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4146,27 +4011,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /users/{linkId}/permissions:
-    put:
-      summary: Define o que está liberado a um Administrador (RN-ACE-32).
-      description: |
-        Só o Coordenador. As três liberações vão juntas e valem em todas as unidades do vínculo pendente ou ativo; o efeito é no pedido seguinte
-        do Administrador, mesmo com a sessão aberta. Vínculo de outra organização, encerrado ou de outro perfil: 404. Grava
-        `link.permissions_changed`; repetir o que já está não grava nada.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/StaffPermissions' } } }
-      responses:
-        '200':
-          description: A linha atualizada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/StaffUser' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
   /users/{linkId}:
     delete:
       summary: Desativa o vínculo (RF-ACE-06, RN-ACE-20); a conta e os vínculos em outras organizações ficam.
@@ -5115,8 +4959,7 @@ paths:
     post:
       summary: Encerra uma modalidade ativa do aluno (RF-MAT-03, RN-MAT-17). Coordenador e Administrador.
       description: |
-        Exige `STUDENT_MANAGE` na unidade da modalidade (403). Com alguma cobrança em `CANCEL`, o Administrador precisa da chave de cancelar cobrança
-        (RN-ACE-32): sem ela, 403 e nada muda; só `KEEP` não pede a chave. A linha fica com `status` `ENDED`, `ended_at`, motivo e observação; a vaga da turma
+        Exige `STUDENT_MANAGE` na unidade da modalidade (403). A linha fica com `status` `ENDED`, `ended_at`, motivo e observação; a vaga da turma
         é liberada e o benefício ativo da modalidade encerra junto ("Modalidade encerrada"). Motivo fora da lista ou observação com mais de 500
         caracteres, 400. Aluno ou modalidade inexistente, de outra organização ou já encerrada, 404. Grava `student.modality_ended` (sem a observação).
         Os pedidos do portal ainda abertos da modalidade ficam `CLOSED` (`portal_request.closed` em cada um).
@@ -6912,7 +6755,7 @@ paths:
         Recebido (pagamentos pela data do pagamento, menos o devolvido pela data da devolução, `refundedCents`, no fuso de cada unidade; pode ser negativo), Pago (contas `PAID` pela data do pagamento, por
         categoria), Resultado (recebido menos pago) e A pagar até o fim do mês (vencimento até o último dia, nem paga nem cancelada até o fim desse dia; a variável sem valor
         fica fora da soma e é contada em `toConfirmCount`), do mês pedido e do anterior. Sem `unitId`, soma as unidades do alcance (o Administrador, as dele); com `unitId`,
-        só a unidade (de outra organização: 404; fora do alcance do Administrador: 403). O Administrador sem a chave de faturamento (RN-ACE-32) recebe 403. Sem `month`, vale o mês corrente da unidade (em "todas", o mais adiantado). Mês futuro,
+        só a unidade (de outra organização: 404; fora do alcance do Administrador: 403). Sem `month`, vale o mês corrente da unidade (em "todas", o mais adiantado). Mês futuro,
         fora do formato `AAAA-MM` ou anterior à criação da unidade mais antiga do alcance: 422 em `month`. Professor, Aluno e Responsável: 403. Só lê; não audita e não traz dado pessoal.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -7498,18 +7341,6 @@ components:
         email: { type: string }
         password: { type: string, format: password }
         challengeToken: { type: string, description: Desafio invisível (porta ChallengeVerifier). }
-    LoginCodeRequest:
-      type: object
-      required: [email]
-      properties:
-        email: { type: string, maxLength: 254 }
-        challengeToken: { type: string, description: Desafio invisível (porta ChallengeVerifier). }
-    LoginCodeLogin:
-      type: object
-      required: [email, code]
-      properties:
-        email: { type: string, maxLength: 254 }
-        code: { type: string, maxLength: 20, description: Os 6 dígitos recebidos por e-mail. }
     AcceptInviteRequest:
       type: object
       required: [password]
@@ -7574,7 +7405,7 @@ components:
     Permission:
       type: string
       description: Linha "Área / ação" da tabela de permissões, na ordem da especificação.
-      enum: [HOME, ALL_UNITS_CONSOLIDATED, STUDENT_VIEW, STUDENT_RECORD, STUDENT_CONTACTS, STUDENT_MANAGE, BENEFITS, PLANS, COLLECTIONS, REFUND, CHARGE_CANCEL, RENEGOTIATION, REVENUE, CLASSES_MANAGE, AGENDA_VIEW, AGENDA_EDIT, NO_CLASS_DAYS, GRADUATION, ANNOUNCEMENTS, TRIAL_CLASSES, TEACHERS, STAFF_USERS, UNIT_SETTINGS, ORGANIZATION_SETTINGS, UNITS, SUBSCRIPTION, AUDIT, REPORTS, EXPORT_LISTS, EXPORT_FULL, IMPORT, SUPPORT_ACCESS, REQUIRE_ADMIN_TWO_FACTOR]
+      enum: [HOME, ALL_UNITS_CONSOLIDATED, STUDENT_VIEW, STUDENT_RECORD, STUDENT_CONTACTS, STUDENT_MANAGE, BENEFITS, PLANS, COLLECTIONS, CHARGE_ADJUSTMENTS, CLASSES_MANAGE, AGENDA_VIEW, AGENDA_EDIT, NO_CLASS_DAYS, GRADUATION, ANNOUNCEMENTS, TRIAL_CLASSES, TEACHERS, STAFF_USERS, UNIT_SETTINGS, ORGANIZATION_SETTINGS, UNITS, SUBSCRIPTION, AUDIT, REPORTS, EXPORT_LISTS, EXPORT_FULL, IMPORT, SUPPORT_ACCESS, REQUIRE_ADMIN_TWO_FACTOR]
     PermissionsView:
       type: object
       required: [permissions]
@@ -7632,19 +7463,17 @@ components:
         studentNames: { type: array, items: { type: string }, description: "Só no vínculo de Responsável: nomes dos alunos ligados à própria conta, em ordem alfabética; vazia nos demais papéis." }
     TwoFactorRequired:
       type: object
-      required: [twoFactorRequired, ticket, backupCodesRemaining, canTrustComputer]
+      required: [twoFactorRequired, ticket, backupCodesRemaining]
       properties:
         twoFactorRequired: { type: boolean, enum: [true] }
         ticket: { type: string, description: "Bilhete de uso único, 5 minutos, para POST /auth/login/two-factor." }
         backupCodesRemaining: { type: integer, minimum: 0, description: "Códigos de reserva ainda não usados da conta (a senha ou o link já foi conferido)." }
-        canTrustComputer: { type: boolean, description: "Se a tela do código oferece confiar neste computador por 7 dias (RN-ACE-31); falso para a equipe da plataforma." }
     TwoFactorLoginRequest:
       type: object
       required: [ticket, code]
       properties:
         ticket: { type: string }
         code: { type: string, description: Código TOTP de 6 dígitos ou código de reserva. }
-        trustComputer: { type: boolean, default: false, description: "Confiar neste computador por 7 dias (RN-ACE-31)." }
     TwoFactorSetup:
       type: object
       required: [secret, otpauthUri]
@@ -7700,16 +7529,6 @@ components:
         createdAt: { type: string, format: date-time }
         lastUsedAt: { type: string, format: date-time }
         current: { type: boolean }
-    TrustedComputer:
-      type: object
-      required: [id, device, createdAt, expiresAt, current]
-      properties:
-        id: { type: string, format: uuid }
-        device: { type: string, description: 'Rótulo do navegador ("Chrome em Windows").' }
-        createdAt: { type: string, format: date-time }
-        expiresAt: { type: string, format: date-time, description: "7 dias depois de marcado; o uso não renova." }
-        lastUsedAt: { type: string, format: date-time, nullable: true, description: "Última entrada só com a senha; vazio se ainda não usado." }
-        current: { type: boolean, description: "É o deste navegador." }
     AccountActivity:
       type: object
       required: [at, result, device]
@@ -7717,8 +7536,8 @@ components:
         at: { type: string, format: date-time }
         result:
           type: string
-          enum: [SIGNED_IN, WRONG_PASSWORD, WRONG_CODE, WRONG_EMAIL_CODE, LOCKED, SESSION_REPLACED]
-          description: "Entrou, senha errada, código de duas etapas errado, código do e-mail errado (RN-ACE-30), conta travada, sessão encerrada por outro aparelho (RN-ACE-23)."
+          enum: [SIGNED_IN, WRONG_PASSWORD, WRONG_CODE, LOCKED, SESSION_REPLACED]
+          description: "Entrou, senha errada, código de duas etapas errado, conta travada, sessão encerrada por outro aparelho (RN-ACE-23)."
         device: { type: string, description: "Rótulo do aparelho, não o texto bruto do navegador." }
         city: { type: string, nullable: true, description: Cidade aproximada quando conhecida. }
         ip: { type: string, nullable: true, description: "Só o prefixo mascarado: IPv4 sem o último número, IPv6 só o prefixo /48. Nunca o IP inteiro." }
@@ -7930,19 +7749,8 @@ components:
                   declaredByManagement: { type: boolean }
         access:
           type: object
-          required: [attempts, sessions, trustedComputers]
+          required: [attempts, sessions]
           properties:
-            trustedComputers:
-              type: array
-              description: Computadores confiáveis da conta (RN-ACE-31), sem o código nem o hash.
-              items:
-                type: object
-                required: [device, createdAt, expiresAt]
-                properties:
-                  device: { type: string }
-                  createdAt: { type: string, format: date-time }
-                  expiresAt: { type: string, format: date-time }
-                  lastUsedAt: { type: string, format: date-time, nullable: true }
             attempts:
               type: array
               items:
@@ -7950,7 +7758,7 @@ components:
                 required: [at, result]
                 properties:
                   at: { type: string, format: date-time }
-                  result: { type: string, enum: [SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE, SIGNED_IN, SESSION_REPLACED, CODE_REQUEST, WRONG_EMAIL_CODE] }
+                  result: { type: string, enum: [SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE, SIGNED_IN, SESSION_REPLACED] }
                   ip: { type: string, nullable: true, description: "Mascarado: IPv4 sem o último número; IPv6 só com o prefixo /48." }
             sessions:
               type: array
@@ -8107,7 +7915,6 @@ components:
             - GUARDIAN_CONFLICT
             - INVALID_TWO_FACTOR_CODE
             - TWO_FACTOR_TICKET_INVALID
-            - INVALID_LOGIN_CODE
             - TWO_FACTOR_SETUP_REQUIRED
             - REAUTH_REQUIRED
             - EMAIL_CHANGE_INVALID
@@ -8892,37 +8699,6 @@ components:
         observation: { type: string, maxLength: 200 }
         amountCents: { type: integer, format: int64, description: 'Se vier, tem de ser igual ao valor da cobrança (senão 422).' }
         sendReceipt: { type: boolean, default: false, description: 'Envia o recibo por e-mail ao pagador.' }
-    PaymentBatchInput:
-      type: object
-      required: [requestId, method, items]
-      properties:
-        requestId: { type: string, format: uuid, description: Chave de repetição; gerada ao abrir a janela e reaproveitada nas tentativas. }
-        method: { type: string, enum: [CASH, PIX_KEY, CARD_MACHINE, TRANSFER] }
-        paidAt: { type: string, format: date-time, description: 'Padrão agora; não pode ser futuro.' }
-        observation: { type: string, maxLength: 200 }
-        sendReceipt: { type: boolean, default: false, description: 'Envia o recibo de cada cobrança por e-mail ao pagador dela.' }
-        items:
-          type: array
-          minItems: 1
-          maxItems: 100
-          items:
-            type: object
-            required: [chargeId, amountCents]
-            properties:
-              chargeId: { type: string, format: uuid }
-              amountCents: { type: integer, format: int64, description: 'O valor que a pessoa confirmou; diferente do da cobrança é 409.' }
-    PaymentBatchResult:
-      type: object
-      required: [paid, totalCents, receipts]
-      properties:
-        paid: { type: integer }
-        totalCents: { type: integer, format: int64 }
-        receipts:
-          type: object
-          required: [queued, withoutAddress]
-          properties:
-            queued: { type: integer, description: Recibos que entraram na fila de e-mail. }
-            withoutAddress: { type: integer, description: 'Recibos de pagador sem e-mail ou com o endereço "Com problema".' }
     ReceiptRef:
       type: object
       required: [number, code]
@@ -10331,17 +10107,9 @@ components:
               name: { type: string }
         active: { type: boolean, description: 'Verdadeiro = Ativa; falso = Desativada.' }
         deactivatedAt: { type: string, format: date-time, nullable: true, description: 'Instante da desativação; nulo nas ativas e nas desativadas antes deste campo existir.' }
-    StaffPermissions:
-      type: object
-      description: O que o Coordenador libera a um Administrador (RN-ACE-32).
-      required: [refund, cancelCharge, revenue]
-      properties:
-        refund: { type: boolean, description: Estornar. }
-        cancelCharge: { type: boolean, description: Cancelar cobrança. }
-        revenue: { type: boolean, description: Ver o faturamento. }
     StaffUser:
       type: object
-      required: [linkId, name, email, role, units, lastAccessAt, status, canManage, permissions]
+      required: [linkId, name, email, role, units, lastAccessAt, status, canManage]
       properties:
         linkId: { type: string, format: uuid, description: 'Identificador da linha: o vínculo, não a conta.' }
         name: { type: string }
@@ -10358,7 +10126,6 @@ components:
         lastAccessAt: { type: string, format: date-time, nullable: true, description: 'Nulo se a pessoa nunca entrou.' }
         status: { type: string, enum: [PENDING, ACTIVE, ENDED] }
         canManage: { type: boolean, description: 'Sempre verdadeiro para o Coordenador, o único que usa estas rotas (#611).' }
-        permissions: { $ref: '#/components/schemas/StaffPermissions' }
     StaffInvite:
       type: object
       required: [email, name, unitIds]
@@ -10858,23 +10625,6 @@ components:
         reason: { type: string }
         reasonText: { type: string, maxLength: 200 }
         ageConfirmations: { type: array, items: { $ref: '#/components/schemas/StudentAgeConfirmation' }, description: 'RN-MAT-23: a confirmação de cada aluno fora da faixa etária da turma.' }
-    OneOffBatchInput:
-      type: object
-      required: [requestId, unitId, studentIds, description, amountCents, dueOn]
-      properties:
-        requestId: { type: string, format: uuid, description: Chave de repetição; gerada ao abrir a janela e reaproveitada nas tentativas. }
-        unitId: { type: string, format: uuid }
-        classId: { type: string, format: uuid, description: 'Turma de onde saiu a lista; ausente nos alunos marcados.' }
-        studentIds: { type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: { type: string, format: uuid }, description: 'Até 100 sem `classId`; até 200 com ele.' }
-        description: { type: string, minLength: 1, maxLength: 80 }
-        amountCents: { type: integer, format: int64, minimum: 1, maximum: 10000000 }
-        dueOn: { type: string, format: date, description: 'De hoje em diante, no fuso da unidade.' }
-    OneOffBatchResult:
-      type: object
-      required: [created, totalCents]
-      properties:
-        created: { type: integer }
-        totalCents: { type: integer, format: int64 }
     ChargeBatchCancelInput:
       type: object
       required: [chargeIds, reason]
@@ -11346,8 +11096,8 @@ components:
               description: Quantidade e soma em centavos de tudo o que está filtrado, não só da página.
               properties:
                 count: { type: integer, minimum: 0 }
-                amountCents: { type: integer, format: int64, minimum: 0, nullable: true, description: 'Nulo para o Administrador sem a chave de faturamento, fora da consulta por aluno (RN-ACE-32).' }
-                paidCents: { type: integer, format: int64, minimum: 0, nullable: true, description: 'Soma das pagas (PAID e PAID_LATE) do filtro; nulo nas mesmas condições de `amountCents`.' }
+                amountCents: { type: integer, format: int64, minimum: 0 }
+                paidCents: { type: integer, format: int64, minimum: 0, description: Soma das pagas (PAID e PAID_LATE) do filtro. }
                 openCents: { type: integer, format: int64, minimum: 0, description: "Soma das abertas (PENDING, DUE_TODAY, OVERDUE e IN_REVIEW) do filtro; cancelada, renegociada e estornada não somam." }
                 overdueCents: { type: integer, format: int64, minimum: 0, description: "Soma só das em atraso (OVERDUE) do filtro; já inclusa em openCents." }
     StudentRef:

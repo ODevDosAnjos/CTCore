@@ -324,11 +324,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
         const tijuca = { id: "00000000-0000-0000-0000-0000000004a1", name: "Tijuca" };
         const barra = { id: "00000000-0000-0000-0000-0000000004a2", name: "Barra" };
-        const pessoa = (n: number, name: string, email: string, units: object[], lastAccessAt: string | null, status: string) => {
-          // issue 1287: a primeira com as três liberações, o segundo só com o cancelamento e o convite pendente sem nenhuma
-          const permissions = { refund: n === 1, cancelCharge: n !== 3, revenue: n === 1 };
-          return { linkId: `00000000-0000-0000-0000-0000000004b${n}`, name, email, role: "ADMINISTRATOR", units, lastAccessAt, status, canManage: true, permissions };
-        };
+        const pessoa = (n: number, name: string, email: string, units: object[], lastAccessAt: string | null, status: string) => ({ linkId: `00000000-0000-0000-0000-0000000004b${n}`, name, email, role: "ADMINISTRATOR", units, lastAccessAt, status, canManage: true });
         override({ method: "get", path: "/units/reachable", status: 200, body: { allUnits: true, units: [tijuca, barra].map((u) => ({ ...u, shortName: u.name.toLowerCase() })) } });
         override({
           method: "get",

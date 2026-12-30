@@ -35,7 +35,7 @@ export function useAccountPhoto() {
 }
 
 // Espelha AccountActivity do OpenAPI (RN-ACE-25); `ip` já vem mascarado.
-export type AccountActivityResult = "SIGNED_IN" | "WRONG_PASSWORD" | "WRONG_CODE" | "WRONG_EMAIL_CODE" | "LOCKED" | "SESSION_REPLACED";
+export type AccountActivityResult = "SIGNED_IN" | "WRONG_PASSWORD" | "WRONG_CODE" | "LOCKED" | "SESSION_REPLACED";
 export interface AccountActivityItem {
   at: string;
   result: AccountActivityResult;
@@ -44,17 +44,6 @@ export interface AccountActivityItem {
   ip: string | null;
 }
 
-// Espelha TrustedComputer do OpenAPI (RN-ACE-31): sem código nem hash.
-export interface TrustedComputerItem {
-  id: string;
-  device: string;
-  createdAt: string;
-  expiresAt: string;
-  lastUsedAt: string | null;
-  current: boolean;
-}
-
-export const useTrustedComputers = () => useAccountList<TrustedComputerItem>("/auth/trusted-computers");
 export const useAccountSessions = () => useAccountList<AccountSessionItem>("/auth/sessions");
 export const useAccountActivity = () => useAccountList<AccountActivityItem>("/auth/activity");
 

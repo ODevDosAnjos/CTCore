@@ -46,7 +46,7 @@ describe("login com duas etapas (CA21)", () => {
     open();
     const code = await toSecondStep(user);
     expect(screen.getByRole("heading", { name: "Duas Etapas" })).toBeInTheDocument();
-    expect(screen.getByText("O código não vem por e-mail e muda a cada 30 segundos no app. Você tem 5 minutos e 5 tentativas para terminar o login.")).toBeInTheDocument();
+    expect(screen.getByText(/O código vale 5 minutos/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
     await user.type(code, "123456");
     expect(await screen.findByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeInTheDocument();
@@ -141,69 +141,6 @@ describe("login com duas etapas (CA21)", () => {
     await user.click(screen.getByRole("button", { name: "Confirmar" }));
     await screen.findByRole("alert");
     expect(await axeViolations(container)).toEqual([]);
-  });
-});
-
-describe("confiar neste computador (issue 1285, RN-ACE-31)", () => {
-  const TRUST = "Confiar neste Computador por 7 Dias";
-
-  /** Guarda o corpo do segundo passo e responde como o servidor simulado responderia a um código errado. */
-  function captureSecondStep() {
-    const bodies: unknown[] = [];
-    server.use(
-      http.post("/api/v1/auth/login/two-factor", async ({ request }) => {
-        bodies.push(await request.json());
-        return err(401, "INVALID_TWO_FACTOR_CODE");
-      }),
-    );
-    return bodies;
-  }
-
-  it("a caixa começa desmarcada, vem antes do campo e diz quando não marcar", async () => {
-    const user = userEvent.setup();
-    open();
-    const code = await toSecondStep(user);
-    const box = screen.getByRole("checkbox", { name: TRUST });
-    expect(box).not.toBeChecked();
-    expect(box).toHaveAccessibleDescription("Não marque em computador de uso comum.");
-    expect(box.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("o envio automático leva a escolha; sem marcar, nada vai", async () => {
-    const bodies = captureSecondStep();
-    const user = userEvent.setup();
-    open();
-    const code = await toSecondStep(user);
-    await user.type(code, "123456");
-    await screen.findByRole("alert");
-    expect(bodies[0]).toEqual({ ticket: "bilhete", code: "123456" });
-    await user.click(screen.getByRole("checkbox", { name: TRUST }));
-    await user.clear(code);
-    await user.type(code, "654321");
-    await waitFor(() => expect(bodies).toHaveLength(2));
-    expect(bodies[1]).toEqual({ ticket: "bilhete", code: "654321", trustComputer: true });
-  });
-
-  it("a escolha continua ao trocar entre o código do app e o de reserva", async () => {
-    const bodies = captureSecondStep();
-    const user = userEvent.setup();
-    open();
-    await toSecondStep(user);
-    await user.click(screen.getByRole("checkbox", { name: TRUST }));
-    await user.click(screen.getByRole("button", { name: "Usar um Código de Reserva" }));
-    expect(screen.getByRole("checkbox", { name: TRUST })).toBeChecked();
-    await user.type(screen.getByLabelText("Código de Reserva"), "RESERVA001");
-    await user.click(screen.getByRole("button", { name: "Confirmar" }));
-    await waitFor(() => expect(bodies).toEqual([{ ticket: "bilhete", code: "RESERVA001", trustComputer: true }]));
-    await user.click(screen.getByRole("button", { name: "Voltar para o Código do App" }));
-    expect(screen.getByRole("checkbox", { name: TRUST })).toBeChecked();
-  });
-
-  it("a equipe da plataforma não vê a caixa", async () => {
-    const user = userEvent.setup();
-    open();
-    await toSecondStep(user, "plataforma@exemplo.com");
-    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
 

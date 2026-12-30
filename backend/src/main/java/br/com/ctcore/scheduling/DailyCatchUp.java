@@ -4,8 +4,6 @@ import br.com.ctcore.agenda.LessonGenerationJob;
 import br.com.ctcore.audit.AuditRetentionJob;
 import br.com.ctcore.billing.ChargeGenerationJob;
 import br.com.ctcore.deactivation.RetentionAccessJob;
-import br.com.ctcore.identity.LoginCodeCleanupJob;
-import br.com.ctcore.identity.TrustedComputerCleanupJob;
 import br.com.ctcore.payable.PayableGenerationJob;
 import br.com.ctcore.notification.InvitePendingJob;
 import br.com.ctcore.notification.NotificationRetentionJob;
@@ -60,7 +58,7 @@ public class DailyCatchUp {
             InvitePendingJob invites, MajorityNoticeJob majority, PortalRequestJob portal, PaymentReconciliation reconciliation,
             AuditRetentionJob auditRetention, ImportFileRetentionJob importFileRetention, SubscriptionDailyJob subscriptions, PayableGenerationJob payables,
             RetentionAccessJob retentionAccess, SignupDailyJob signups,
-            TermNoticeJob terms, TrialRetentionJob trials, TrustedComputerCleanupJob trustedComputers, LoginCodeCleanupJob loginCodes,
+            TermNoticeJob terms, TrialRetentionJob trials,
             LockProvider lockProvider, JdbcClient jdbc, Clock clock) {
         this(List.of(
                 new Task("lesson-generation", UTC, lessons::runOnce),
@@ -77,9 +75,7 @@ public class DailyCatchUp {
                 new Task("student-retention-access", UTC, retentionAccess::runOnce),
                 new Task("signup-daily", SAO_PAULO, signups::runOnce),
                 new Task("student-term-notice", UTC, terms::runOnce),
-                new Task("trial-retention", UTC, trials::runOnce),
-                new Task("trusted-computer-cleanup", UTC, trustedComputers::runOnce),
-                new Task("login-code-cleanup", UTC, loginCodes::runOnce)),
+                new Task("trial-retention", UTC, trials::runOnce)),
                 lockProvider, jdbc, clock);
     }
 

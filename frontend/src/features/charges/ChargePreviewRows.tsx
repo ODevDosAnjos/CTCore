@@ -5,7 +5,6 @@ import { RowMenu } from "@/components/query/RowMenu";
 import { GrantBenefitDialog } from "@/features/benefits/GrantBenefitDialog";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
-import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { CancelNextDialog } from "./CancelNextDialog";
 import type { PreviewDay, PreviewLine } from "./types";
 
@@ -40,8 +39,6 @@ export function DayLink({ day }: { day: PreviewDay }) {
 export function LineActions({ line, canAdjust, onChanged }: { line: PreviewLine; canAdjust: boolean; onChanged: () => void }) {
   const { t } = useTranslation();
   const [action, setAction] = useState<"cancel" | "benefit" | null>(null);
-  // RN-ACE-32: "Cancelar mensalidade" só com a liberação; aplicar benefício continua.
-  const canCancel = useOptionalPermissions()?.permissions?.CHARGE_CANCEL !== "NONE";
   const close = () => setAction(null);
   if (!canAdjust || !line.adjustable) return null;
   return (
@@ -51,7 +48,7 @@ export function LineActions({ line, canAdjust, onChanged }: { line: PreviewLine;
         label={t("charges.preview.actionsFor", { student: line.student })}
         actions={[
           { key: "benefit", label: t("charges.preview.benefit.title"), onSelect: () => setAction("benefit") },
-          ...(canCancel ? [{ key: "cancel", label: t("charges.preview.cancel.title"), onSelect: () => setAction("cancel"), danger: true }] : []),
+          { key: "cancel", label: t("charges.preview.cancel.title"), onSelect: () => setAction("cancel"), danger: true },
         ]}
       />
       {action === "cancel" && <CancelNextDialog line={line} onClose={close} onDone={onChanged} />}

@@ -8,7 +8,6 @@ import { TotalsCards } from "@/components/query/TotalsCards";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { useQueryParams } from "@/components/query/useQueryParams";
 import { SupportLink } from "@/features/auth/SupportContact";
-import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, formatDate, signedMoney } from "@/lib/format";
 import { keyOf, longDate, methodRows, onlyMethod, registrarRows, type MethodRow, type RegistrarRow } from "./receiptRows";
@@ -168,14 +167,12 @@ function Content() {
   const { get, set } = useQueryParams();
   const [picked, setPicked] = useState("");
   const [bounds, setBounds] = useState<Bounds>();
-  // RN-ACE-32 (D1): sem a liberação de faturamento, só o dia de hoje: não há filtro de período e as datas do endereço não valem.
-  const todayOnly = useOptionalPermissions()?.permissions?.REVENUE === "NONE";
   // Com "todas as unidades" a rota não tem o que consultar; a pessoa escolhe uma da lista ao alcance.
   const all = scope.selected === ALL;
   const unitId = all ? picked || null : scope.selected;
   // R8: sem datas no endereço vale Hoje; o servidor responde com o hoje da unidade e os limites do calendário.
   const today = bounds?.today ?? todayInUnit();
-  const asked = todayOnly ? { from: "", to: "" } : { from: dayOrNone(get("from")), to: dayOrNone(get("to")) };
+  const asked = { from: dayOrNone(get("from")), to: dayOrNone(get("to")) };
   const from = asked.from || asked.to || today;
   const to = asked.to || from;
   const meio = get("meio");
@@ -230,7 +227,7 @@ function Content() {
       )}
       {unitId && (
         <>
-          {!todayOnly && <PeriodFilter from={from} to={to} onChange={(f, e) => set({ from: f, to: e, meio: "" })} />}
+          <PeriodFilter from={from} to={to} onChange={(f, e) => set({ from: f, to: e, meio: "" })} />
           {outside(from, to, bounds) && to >= from && (
             <p role="alert" className="text-sm text-danger-foreground">
               {t("charges.daily.outOfRange", { since: formatDate(bounds!.since) })}

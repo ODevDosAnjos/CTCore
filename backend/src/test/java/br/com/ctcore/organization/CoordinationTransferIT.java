@@ -32,7 +32,6 @@ class CoordinationTransferIT extends CoordinationTransferBase {
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
         adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", b.link, t.orgId(), t.unitId());
-        adminJdbc().update("update account_link set can_refund = true, can_cancel_charge = true, can_see_revenue = true where id = ?", b.link);
 
         var response = send(a, "  " + b.email.toUpperCase() + " ", "  transferir ", a.reauth, t.unitId(), outra);
 
@@ -41,10 +40,6 @@ class CoordinationTransferIT extends CoordinationTransferBase {
         assertThat(b.role()).isEqualTo("COORDINATOR");
         assertThat(a.units()).hasSize(2);
         assertThat(b.units()).isEmpty();
-        // RN-ACE-32 (issue 1287, D5): o antigo Coordenador mantém o que fazia; o vínculo de Coordenador não guarda as liberações.
-        String released = "select count(*) from account_link where account_id = ? and status = 'ACTIVE' and can_refund and can_cancel_charge and can_see_revenue";
-        assertThat(adminJdbc().queryForObject(released, Integer.class, a.account)).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject(released, Integer.class, b.account)).isZero();
         assertThat(emails(b.email)).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select organization_id from email_message where template = 'COORDINATION_TRANSFERRED' and to_email = ?", java.util.UUID.class, b.email)).isEqualTo(t.orgId());
         var rows = audit(t);

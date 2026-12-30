@@ -27,8 +27,8 @@ const rows = t.rows as Record<string, { label: string }>;
 const AGUARDA: Record<string, string> = {};
 
 describe("permissionMatrix", () => {
-  it("CA1: 33 linhas na ordem de 02, cada rótulo igual à primeira coluna sem o trecho entre parênteses, sem studentsFull", () => {
-    expect(spec).toHaveLength(33);
+  it("CA1: 30 linhas na ordem de 02, cada rótulo igual à primeira coluna sem o trecho entre parênteses, sem studentsFull", () => {
+    expect(spec).toHaveLength(30);
     const norm = (x: string) => x.toLowerCase().replace(/[“”]/g, "\"");
     expect(MATRIX.map((r) => norm(rows[r.id]?.label))).toEqual(
       spec.map(([label], i) => (MATRIX[i].id in AGUARDA ? norm(rows[MATRIX[i].id].label) : label.replace(/\s*\([^)]*\)/g, "").trim().toLowerCase())),
@@ -46,13 +46,7 @@ describe("permissionMatrix", () => {
     });
   });
 
-  it("RN-ACE-32: o Administrador tem \"se liberado\" em 02 se e só se o nível no CSV tem chave", () => {
-    MATRIX.forEach((r, i) => expect(spec[i][2].includes("(se liberado)"), r.id).toBe(r.grants[1].includes("@")));
-    expect(MATRIX.filter((r) => r.grants[1].includes("@")).map((r) => r.key)).toEqual(["REFUND", "CHARGE_CANCEL", "REVENUE"]);
-  });
-
   it("D3: selo pelo nível e escopo", () => {
-    expect(sealOf("FULL/UNITS@refund")).toBe("units");
     expect(["FULL/ALL", "FULL/UNITS", "FULL/CLASSES#4", "OWN/CLASSES", "READ/ALL", "READ/CLASSES#2", "NONE", "NOTICE/ALL"].map(sealOf)).toEqual([
       "all",
       "units",

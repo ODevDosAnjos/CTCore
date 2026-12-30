@@ -328,19 +328,6 @@
       "other": "Entrar com Outra Conta",
       "otherNote": "O que você preencheu nesta tela será descartado."
     },
-    "code": {
-      "entry": "Entrar com um Código",
-      "title": "Entrar com um Código",
-      "subtitle": "Para aluno e responsável: um código de 6 números chega no seu e-mail.",
-      "send": "Enviar Código",
-      "sending": "Enviando…",
-      "sent": "Se este e-mail for de aluno ou responsável, o código chega em instantes. Ele vale 10 minutos.",
-      "label": "Código do E-mail",
-      "resend": "Enviar Outro Código",
-      "password": "Entrar com a Senha",
-      "required": "Informe os 6 números do código.",
-      "invalid": "Código inválido ou vencido. Confira o e-mail mais recente ou peça outro código."
-    },
     "coordinationTransferred": "Coordenação transferida. Você não tem mais acesso à gestão desta organização.",
     "lockedNote": "A trava vale só para este e-mail. Quem já está dentro continua normalmente.",
     "errors": {
@@ -404,8 +391,7 @@
       "intro": "Digite o código de 6 números do seu app autenticador.",
       "introAfter": {
         "reset": "Senha nova criada. Para entrar, digite o código de 6 números do seu app autenticador.",
-        "invite": "Convite aceito. Para entrar, digite o código de 6 números do seu app autenticador.",
-        "code": "Código do e-mail confirmado. Para entrar, digite o código de 6 números do seu app autenticador."
+        "invite": "Convite aceito. Para entrar, digite o código de 6 números do seu app autenticador."
       },
       "introBackup": "Use um dos 10 códigos que você guardou ao ativar as duas etapas.",
       "backupHint": "Cada código vale uma vez.",
@@ -418,10 +404,8 @@
       "submit": "Confirmar",
       "sending": "Confirmando…",
       "invalid": "Código incorreto, já usado ou vencido. Confira e tente de novo.",
-      "expired": "A verificação venceu. Entre de novo.",
-      "note": "O código não vem por e-mail e muda a cada 30 segundos no app. Você tem 5 minutos e 5 tentativas para terminar o login.",
-      "trust": "Confiar neste Computador por 7 Dias",
-      "trustHelp": "Não marque em computador de uso comum.",
+      "expired": "A verificação venceu. Entre de novo com o seu e-mail e a sua senha.",
+      "note": "O código vale 5 minutos. Depois de 5 erros, você volta ao login.",
       "lost": "Sem o celular e sem os códigos de reserva? Escreva para",
       "lostAfter": ", de preferência pelo e-mail desta conta. O suporte confirma a sua identidade antes de desligar as duas etapas.",
       "required": "Informe o código."
@@ -437,7 +421,7 @@
       "keyLabel": "Chave para Digitar",
       "codeLabel": "Digite o código de 6 números que aparece no app",
       "placeholder": "000 000",
-      "warning": "O código das duas etapas não chega por e-mail nem SMS. Guarde os códigos de reserva da próxima etapa.",
+      "warning": "Não existe código por e-mail ou SMS. Guarde os códigos de reserva da próxima etapa.",
       "submit": "Confirmar",
       "sending": "Confirmando…",
       "later": "Agora Não",
@@ -878,7 +862,6 @@
       "button": "Convidar",
       "title": "Convidar Administrador",
       "notice": "O convite vale 7 dias. Se não for aceito, você recebe uma notificação para reenviar.",
-      "noticePermissions": "Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Administrador.",
       "name": "Nome",
       "email": "E-mail",
       "nameRequired": "Informe o nome.",
@@ -902,36 +885,11 @@
       "tab": "Resumo",
       "access": "Acesso"
     },
-    "permissions": {
-      "title": "O que Está Liberado",
-      "help": "Vale em todas as unidades deste Administrador.",
-      "column": "Liberado",
-      "on": "Liberado",
-      "off": "Não liberado",
-      "none": "Nada liberado",
-      "refund": {
-        "name": "Estornar",
-        "help": "Devolver um pagamento recebido, no todo ou em parte.",
-        "short": "Estorno"
-      },
-      "cancelCharge": {
-        "name": "Cancelar cobrança",
-        "help": "Cancelar cobranças e mensalidades em aberto.",
-        "short": "Cancelamento"
-      },
-      "revenue": {
-        "name": "Ver o faturamento",
-        "help": "Resumo do mês, totais das cobranças e recebimentos de outros dias.",
-        "short": "Faturamento"
-      }
-    },
     "edit": {
       "title": "Editar Administrador",
       "unitsCard": "Unidades",
       "save": "Salvar",
       "done": "Unidades atualizadas.",
-      "donePermissions": "Liberações atualizadas.",
-      "doneBoth": "Alterações salvas.",
       "error": "Não foi possível alterar as unidades. Tente de novo."
     },
     "deactivate": {
@@ -1000,17 +958,8 @@
       "collections": {
         "label": "Cobranças e Pagamentos"
       },
-      "refund": {
-        "label": "Estorno"
-      },
-      "chargeCancel": {
-        "label": "Cancelar Cobrança"
-      },
-      "renegotiation": {
-        "label": "Renegociação"
-      },
-      "revenue": {
-        "label": "Faturamento"
+      "chargeAdjustments": {
+        "label": "Estorno, Renegociação, Cancelar Cobrança"
       },
       "classes": {
         "label": "Turmas: Ver Lista e Painel, Criar, Editar e Desativar"
@@ -1098,15 +1047,6 @@
       "trial": {
         "TEACHER": "nas turmas dele"
       },
-      "refund": {
-        "ADMINISTRATOR": "se o Coordenador liberar"
-      },
-      "chargeCancel": {
-        "ADMINISTRATOR": "se o Coordenador liberar"
-      },
-      "revenue": {
-        "ADMINISTRATOR": "se o Coordenador liberar"
-      },
       "subscription": {
         "ADMINISTRATOR": "só a faixa de aviso"
       },
@@ -1163,8 +1103,6 @@
       "selectOne": "Selecionar {{name}}",
       "announce": "Enviar Comunicado",
       "noCommonUnit": "Para enviar comunicado, marque alunos de uma mesma unidade",
-      "charge": "Nova Cobrança",
-      "noChargeUnit": "Para criar cobrança, marque alunos de uma mesma unidade",
       "graduate": "Graduar",
       "changeClass": "Trocar de Turma",
       "inactivate": "Inativar",
@@ -1572,7 +1510,6 @@
         "end": {
           "title": "Encerrar {{modality}}",
           "effect": "Para de gerar cobranças. Decida abaixo o que fazer com as já geradas.",
-          "effectKeep": "Para de gerar cobranças. As já geradas ficam mantidas.",
           "charges": "Cobranças em Aberto Desta Modalidade",
           "colCharge": "Cobrança",
           "colValue": "Valor",
@@ -2047,7 +1984,6 @@
           "title": "Também faz gestão em {{unit}}",
           "summary": "{{name}} poderá fazer nesta unidade tudo o que um Administrador faz.",
           "twoStep": "O professor terá de ativar a verificação em duas etapas.",
-          "noKeys": "Começa sem estorno, cancelamento de cobrança e faturamento; libere em Administradores.",
           "confirmYes": "Sim, ligar"
         },
         "disable": {
@@ -5255,30 +5191,6 @@
       "dueOn": "Vencimento",
       "submit": "Criar",
       "submitLabel": "Criar cobrança",
-      "group": {
-        "target": "Para quem",
-        "one": "Um aluno",
-        "ofClass": "Uma turma",
-        "class": "Turma",
-        "noClasses": "Nenhuma turma ativa nesta unidade.",
-        "emptyClass": "Esta turma não tem alunos ativos.",
-        "students": "Alunos",
-        "total_zero": "{{count}} cobranças · {{total}}",
-        "total_one": "{{count}} cobrança · {{total}}",
-        "total_other": "{{count}} cobranças · {{total}}",
-        "tooMany_one": "{{count}} aluno marcado. Desmarque até ficar com {{max}} ou menos.",
-        "tooMany_other": "{{count}} alunos marcados. Desmarque até ficar com {{max}} ou menos.",
-        "blockedNote": "Alunos bloqueados não entram. Para cobrá-los, marque em Alunos.",
-        "submitLabel": "Criar cobranças",
-        "done_one": "{{count}} cobrança criada.",
-        "done_other": "{{count}} cobranças criadas.",
-        "errors": {
-          "403": "Você não tem permissão para criar cobranças nesta unidade. Nada foi salvo.",
-          "404": "Algum aluno, turma ou unidade está fora do seu alcance. Nada foi salvo.",
-          "409": "Este pedido já tinha sido enviado com outros dados. Confira a lista de cobranças antes de criar de novo.",
-          "422": "Cada aluno precisa de matrícula na unidade e, se menor, de um responsável financeiro. Nada foi salvo."
-        }
-      },
       "errors": {
         "403": "Você não tem permissão para criar cobranças nesta unidade. Nada foi salvo.",
         "404": "Aluno ou unidade fora do seu alcance. Nada foi salvo.",
@@ -5641,9 +5553,6 @@
       "summary_other": "{{count}} cobranças · {{total}}",
       "blocked_one": "{{count}} das marcadas não pode ser cancelada",
       "blocked_other": "{{count}} das marcadas não podem ser canceladas",
-      "pay": "Registrar Pagamento",
-      "payBlocked_one": "{{count}} das marcadas não pode ser paga",
-      "payBlocked_other": "{{count}} das marcadas não podem ser pagas",
       "done_one": "{{count}} cobrança cancelada.",
       "done_other": "{{count}} cobranças canceladas.",
       "already_one": "{{count}} já estava cancelada.",
@@ -6097,25 +6006,6 @@
       "TRANSFER": "Transferência",
       "MP_BALANCE": "Saldo do Mercado Pago"
     },
-    "batch": {
-      "title": "Registrar Pagamentos",
-      "charges": "Cobranças marcadas",
-      "total_one": "{{count}} cobrança · {{total}}",
-      "total_other": "{{count}} cobranças · {{total}}",
-      "submitLabel": "Registrar pagamentos",
-      "sendReceipt": "Enviar o recibo por e-mail a cada pagador",
-      "done_one": "{{count}} pagamento registrado.",
-      "done_other": "{{count}} pagamentos registrados.",
-      "queued_one": "{{count}} recibo será enviado por e-mail.",
-      "queued_other": "{{count}} recibos serão enviados por e-mail.",
-      "withoutAddress_one": "{{count}} ficou sem envio, porque o pagador não tem e-mail válido.",
-      "withoutAddress_other": "{{count}} ficaram sem envio, porque o pagador não tem e-mail válido.",
-      "errors": {
-        "403": "Você não tem permissão para registrar pagamentos. Nada foi salvo.",
-        "404": "Alguma cobrança não existe mais ou não está ao seu alcance. Nada foi salvo.",
-        "409": "Este pedido já tinha sido enviado com outros dados. Feche e confira a lista antes de registrar de novo."
-      }
-    },
     "dialog": {
       "title": "Registrar Pagamento",
       "block": "Cobrança",
@@ -6548,17 +6438,6 @@
       "enabledToast": "Duas etapas ligadas.",
       "disabledToast": "Duas etapas desligadas."
     },
-    "trustedComputers": {
-      "title": "Computadores Confiáveis",
-      "current": "Este Computador",
-      "until": "Confiável até {{date}}",
-      "lastUse": "Último Uso",
-      "neverUsed": "Ainda não usado",
-      "forget": "Deixar de Confiar",
-      "forgetOne": "Deixar de confiar em {{device}}",
-      "forgotten": "Este computador vai pedir o código no próximo login.",
-      "empty": "Nenhum computador confiável. Para confiar, marque a caixa na tela do código ao entrar."
-    },
     "sessions": {
       "title": "Sessões Ativas",
       "current": "Este Aparelho",
@@ -6569,7 +6448,6 @@
       "endAll": "Encerrar Todas as Outras",
       "endAllTitle": "Encerrar as outras sessões?",
       "endAllSummary": "Todos os outros aparelhos vão precisar entrar de novo. Esta sessão continua.",
-      "endAllSummaryTrusted": "Todos os outros aparelhos vão precisar entrar de novo. Esta sessão continua, e os computadores confiáveis voltam a pedir o código.",
       "endFailed": "Não conseguimos encerrar a sessão. Tente de novo.",
       "ended": "Sessão encerrada.",
       "endedAll": "As outras sessões foram encerradas.",
@@ -6590,7 +6468,6 @@
         "SIGNED_IN": "Entrou",
         "WRONG_PASSWORD": "Senha Errada",
         "WRONG_CODE": "Código de Duas Etapas Errado",
-        "WRONG_EMAIL_CODE": "Código do E-mail Errado",
         "LOCKED": "Conta Travada",
         "SESSION_REPLACED": "Sessão Encerrada por Outro Aparelho"
       },
@@ -8237,18 +8114,11 @@
         "2": "Ou use um código de reserva."
       }
     },
-    "INVALID_LOGIN_CODE": {
-      "message": "Código inválido ou vencido.",
-      "steps": {
-        "1": "Confira o e-mail mais recente.",
-        "2": "Se o código venceu, peça outro."
-      }
-    },
     "TWO_FACTOR_TICKET_INVALID": {
       "message": "Esta etapa venceu.",
       "steps": {
         "1": "Volte à tela de entrada.",
-        "2": "Entre de novo."
+        "2": "Entre de novo com e-mail e senha."
       }
     },
     "TWO_FACTOR_SETUP_REQUIRED": {
@@ -8417,16 +8287,12 @@
     "actions": {
       "account_backup_code_used": "Código de Reserva Usado",
       "account_backup_codes_regenerated": "Códigos de Reserva Gerados de Novo",
-      "account_computer_trusted": "Computador Marcado Como Confiável",
-      "account_computer_untrusted": "Computador Deixou de Ser Confiável",
       "account_data_downloaded": "Dados da Conta Baixados",
       "account_deactivated": "Conta Desativada",
       "account_deletion_requested": "Exclusão de Conta Pedida",
       "account_email_change_requested": "Troca de E-mail Pedida",
       "account_email_changed": "E-mail Trocado",
       "account_email_preferences_changed": "Preferências de E-mail Alteradas",
-      "account_login_code_requested": "Código de Entrada Pedido",
-      "account_login_code_used": "Entrada com Código por E-mail",
       "account_looked_up": "Conta Consultada pelo Suporte",
       "account_news_seen": "Novidades Vistas",
       "account_password_changed": "Senha Trocada",
@@ -8439,7 +8305,6 @@
       "account_session_ended": "Sessão Encerrada",
       "account_session_replaced": "Sessão Substituída",
       "account_sessions_ended": "Sessões Encerradas",
-      "account_trusted_computer_used": "Entrada sem Código em Computador Confiável",
       "account_two_factor_disabled": "Duas Etapas Desligadas",
       "account_two_factor_enabled": "Duas Etapas Ligadas",
       "account_two_factor_replaced": "Aparelho das Duas Etapas Trocado",
@@ -8497,7 +8362,6 @@
       "link_created": "Vínculo Criado",
       "link_ended": "Vínculo Encerrado",
       "link_restored": "Vínculo Restaurado",
-      "link_permissions_changed": "Liberações do Administrador Alteradas",
       "link_units_changed": "Unidades do Vínculo Alteradas",
       "modality_activated": "Modalidade Ativada",
       "modality_confirmed": "Modalidade Confirmada",
@@ -8873,10 +8737,7 @@
       "expiresAt": "Válido até",
       "endedAt": "Encerrado em",
       "path": "Endereço",
-      "httpMethod": "Operação",
-      "canRefund": "Pode Estornar",
-      "canCancelCharge": "Pode Cancelar Cobrança",
-      "canSeeRevenue": "Vê o Faturamento"
+      "httpMethod": "Operação"
     },
     "values": {
       "WELCOME": "Boas-vindas",

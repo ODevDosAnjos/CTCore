@@ -19,7 +19,6 @@ import { PrivacyTab } from "./PrivacyTab";
 import { ProfileTab } from "./ProfileTab";
 import { RecentActivity } from "./RecentActivity";
 import { SessionsSection } from "./SessionsSection";
-import { TrustedComputersSection } from "./TrustedComputersSection";
 import { TwoFactorSection } from "./TwoFactorSection";
 import { useAccountActivity, useAccountSessions } from "./useAccount";
 
@@ -63,8 +62,6 @@ export function AccountPage() {
   const access = <AccessCard onPasswordChanged={sessions.reload} portal={portal} dialog={dialog} onDialogChange={setDialog} />;
   const twoFactor = <TwoFactorSection portal={portal} />;
   const sessionList = <SessionsSection {...sessions} portal={portal} />;
-  // RN-ACE-31: só há computador confiável com as duas etapas; a equipe da plataforma (e o modo suporte, que é dela) nunca tem.
-  const trustedList = session?.twoFactor.enabled && !session.platform ? <TrustedComputersSection portal={portal} /> : null;
   const recent = <RecentActivity {...activity} portal={portal} onNotMe={() => setDialog("password")} />;
   const content = {
     perfil: portal ? (
@@ -83,7 +80,6 @@ export function AccountPage() {
           {twoFactor}
         </div>
         {sessionList}
-        {trustedList}
         {recent}
       </div>
     ) : (
@@ -92,10 +88,7 @@ export function AccountPage() {
           {access}
           {twoFactor}
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          {sessionList}
-          {trustedList}
-        </div>
+        <div className="min-w-0">{sessionList}</div>
         {/* A tabela da atividade tem cinco colunas: na largura toda, abaixo das duas colunas. */}
         <div className="min-w-0 xl:col-span-2">{recent}</div>
       </div>

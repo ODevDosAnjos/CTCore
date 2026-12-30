@@ -2,7 +2,6 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { ToastProvider } from "@/components/ui/toast";
 import { SystemGate } from "@/components/errors/SystemGate";
-import { LoginCodePage } from "@/features/auth/LoginCode";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { AcceptPaymentPage } from "@/features/signup/AcceptPaymentPage";
 import { ConfirmEmailLinkPage } from "@/features/signup/ConfirmEmailLinkPage";
@@ -248,7 +247,6 @@ export function App() {
         <Route path="/dev/vitrine" element={<Suspense fallback={null}><Vitrine /></Suspense>} />
       )}
       <Route path="/entrar" element={<LoginPage />} />
-      <Route path="/entrar/codigo" element={<LoginCodePage />} />
       <Route path="/cadastro" element={<SignupPage />} />
       <Route path="/cadastro/confirmar-email/:code" element={<ConfirmEmailLinkPage />} />
       <Route path="/cadastro/email/:signupId" element={<ConfirmEmailStep />} />

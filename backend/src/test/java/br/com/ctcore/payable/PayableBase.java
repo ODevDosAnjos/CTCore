@@ -3,7 +3,6 @@ package br.com.ctcore.payable;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
-import br.com.ctcore.identity.AdminKeys;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -48,8 +47,7 @@ public abstract class PayableBase extends OrganizationBase {
     protected AccountPrincipal staff(Tenant t, Role role, UUID... units) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Gestora Sintética', 'ACTIVE')", id, "pay-" + id + "@example.com");
-        return new AccountPrincipal(id, UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, units.length == 0 ? Set.of(t.unitId()) : Set.of(units))
-                .withKeys(AdminKeys.ALL);
+        return new AccountPrincipal(id, UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, units.length == 0 ? Set.of(t.unitId()) : Set.of(units));
     }
 
     protected Tenant secondUnit(Tenant t) {

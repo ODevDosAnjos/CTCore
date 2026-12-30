@@ -1,5 +1,4 @@
 import type { MockAdhoc, MockAnnouncement, MockEvent, MockTeacher } from "../handlers";
-import { ALL_KEYS, NO_KEYS } from "../permissions";
 
 // Cenário de agenda e listas cheias (#449, R15 e R16): dados fictícios puros, datas por `dayShift` (D3).
 export type ListasCtx = {
@@ -46,10 +45,10 @@ export function listasCenario(ctx: ListasCtx) {
 
   // Administradores da gestão (o Coordenador vê estes): Carla já é o convite enviado.
   const staff = [
-    { linkId: p(0x20), name: "Fernanda Rocha", email: "fernanda@alfa.test", role: "ADMINISTRATOR", unitIds: [ctx.sul], lastAccessAt: d(-1) as string | null, status: "ACTIVE", self: false, resends: 0, permissions: ALL_KEYS },
-    { linkId: p(0x21), name: "Gustavo Prado", email: "gustavo@alfa.test", role: "ADMINISTRATOR", unitIds: [ctx.centro, ctx.sul], lastAccessAt: d(-6) as string | null, status: "ACTIVE", self: false, resends: 0, permissions: { refund: false, cancelCharge: true, revenue: false } },
-    { linkId: p(0x22), name: "Helena Duarte", email: "helena@alfa.test", role: "ADMINISTRATOR", unitIds: [ctx.sul], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 1, permissions: NO_KEYS },
-    { linkId: p(0x23), name: "Igor Matos", email: "igor@alfa.test", role: "ADMINISTRATOR", unitIds: [ctx.centro], lastAccessAt: d(-20) as string | null, status: "ACTIVE", self: false, resends: 0, permissions: NO_KEYS },
+    { linkId: p(0x20), name: "Fernanda Rocha", email: "fernanda@alfa.test", role: "ADMINISTRATOR", unitIds: [ctx.sul], lastAccessAt: d(-1) as string | null, status: "ACTIVE", self: false, resends: 0 },
+    { linkId: p(0x21), name: "Gustavo Prado", email: "gustavo@alfa.test", role: "ADMINISTRATOR", unitIds: [ctx.centro, ctx.sul], lastAccessAt: d(-6) as string | null, status: "ACTIVE", self: false, resends: 0 },
+    { linkId: p(0x22), name: "Helena Duarte", email: "helena@alfa.test", role: "ADMINISTRATOR", unitIds: [ctx.sul], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 1 },
+    { linkId: p(0x23), name: "Igor Matos", email: "igor@alfa.test", role: "ADMINISTRATOR", unitIds: [ctx.centro], lastAccessAt: d(-20) as string | null, status: "ACTIVE", self: false, resends: 0 },
   ];
 
   const notice = (n: number, ago: number, kind: MockAnnouncement["kind"], type: string, title: string, recipients: number, reads: number, classId: string | null): MockAnnouncement => ({

@@ -135,7 +135,6 @@ public class ApiExceptionHandler {
             case LINK_NOT_FOUND -> ErrorCode.NOT_FOUND;
             case INVALID_TWO_FACTOR_CODE -> ErrorCode.INVALID_TWO_FACTOR_CODE;
             case TWO_FACTOR_TICKET_INVALID -> ErrorCode.TWO_FACTOR_TICKET_INVALID;
-            case INVALID_LOGIN_CODE -> ErrorCode.INVALID_LOGIN_CODE;
             case REAUTH_REQUIRED -> ErrorCode.REAUTH_REQUIRED;
             case TWO_FACTOR_STATE -> ErrorCode.CONFLICT;
             case EMAIL_CHANGE_INVALID -> ErrorCode.EMAIL_CHANGE_INVALID;

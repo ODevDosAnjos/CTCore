@@ -9,7 +9,6 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Codes;
 import br.com.ctcore.identity.PlatformStaff;
 import br.com.ctcore.identity.SessionService;
-import br.com.ctcore.identity.TrustedComputers;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
@@ -49,11 +48,9 @@ public class PlatformTeam {
     private final EmailService email;
     private final Clock clock;
     private final String baseUrl;
-    private final TrustedComputers trusted;
 
     public PlatformTeam(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PlatformStaff staff, SessionService sessions, AuditService audit,
-            EmailService email, Clock clock, @Value("${ctcore.app.base-url}") String baseUrl, TrustedComputers trusted) {
-        this.trusted = trusted;
+            EmailService email, Clock clock, @Value("${ctcore.app.base-url}") String baseUrl) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.staff = staff;
@@ -93,8 +90,6 @@ public class PlatformTeam {
             } else {
                 id = account.id();
                 scope(id);
-                // RN-ACE-31: the staff has no trusted computer. A refusal below undoes it.
-                trusted.revokeAll(id);
                 // RN-PNL-10: conta da equipe não tem vínculo com organização.
                 if (account.status().equals("DEACTIVATED")
                         || jdbc.sql("select count(*) from account_link where account_id = :a and status in ('ACTIVE', 'PENDING')").param("a", id)

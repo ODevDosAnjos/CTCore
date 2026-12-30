@@ -60,13 +60,6 @@ function setup(opts: { role?: string; at?: string; summary?: (q: URLSearchParams
 describe("PayablesSummaryPage (RF-CPG-03)", () => {
   afterEach(() => setDeviceNarrow(false));
 
-  it("RN-ACE-32: sem o faturamento o endereço direto não abre o resumo nem o pede ao servidor", async () => {
-    setup({ role: "ADMINISTRATOR", permissions: { REVENUE: "NONE" } });
-    expect(await screen.findByText("Esta área não está disponível para o seu perfil")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 1, name: "Resumo do Mês" })).toBeNull();
-    expect(calls).toEqual([]);
-  });
-
   it("CA16 e CA18: mostra o mês corrente com os quatro números, o mês anterior e o Pago por categoria; Todas as unidades consulta sem unitId", async () => {
     setup();
     expect(await screen.findByRole("heading", { level: 1, name: "Resumo do Mês" })).toBeInTheDocument();

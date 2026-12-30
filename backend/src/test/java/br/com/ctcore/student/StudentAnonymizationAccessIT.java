@@ -27,8 +27,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 /** RN-LGP-05, RN-LGP-06 (issue 1189): anonimizar encerra o acesso e apaga só o login que ninguém mais usa, com convite, aceite e login de verdade. */
 class StudentAnonymizationAccessIT extends AdultPortalBase {
     private static final List<String> LOGIN_TABLES = List.of("account_backup_code", "account_two_factor", "login_ticket", "reauth_token", "account_session", "password_reset",
-            "account_email_change", "account_device", "account_trusted_computer",
-            "account_login_code");
+            "account_email_change", "account_device");
 
     @Autowired FileStorage storage;
 
@@ -149,9 +148,6 @@ class StudentAnonymizationAccessIT extends AdultPortalBase {
         db.update("insert into password_reset (account_id, code_hash, expires_at) values (?, 'ph', now() + interval '1 hour')", account);
         db.update("insert into account_email_change (account_id, new_email, code_hash, expires_at) values (?, 'outro@aluno.example', 'eh', now() + interval '1 hour')", account);
         db.update("insert into account_device (account_id, device_hash, first_seen_at, last_seen_at) values (?, 'd', now(), now()) on conflict do nothing", account);
-        db.update("insert into account_trusted_computer (account_id, code_hash, device, created_at, expires_at) values (?, ?, 'Chrome em Windows', now(), now() + interval '7 days')",
-                account, Codes.hash("computador-" + account));
-        db.update("insert into account_login_code (account_id, code_hash, created_at, expires_at) values (?, 'lh', now(), now() + interval '10 minutes')", account);
         message(null, email, "FAILED", "Mensagem da conta");
         String money = "select coalesce(string_agg(c.id || c.status || c.amount_cents || coalesce(p.amount_cents, 0), ',' order by c.id), '') from charge c left join payment p on p.charge_id = c.id where c.student_id = ?";
         String before = db.queryForObject(money, String.class, s);

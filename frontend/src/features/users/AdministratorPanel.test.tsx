@@ -29,15 +29,6 @@ describe("AdministratorPanel", () => {
     expect(within(trail).getByRole("link", { name: "Administradores" })).toHaveAttribute("href", "/administradores?q=br");
   });
 
-  it("RN-ACE-32: a ficha diz o que está liberado e o que não está", async () => {
-    setupAdmin({ path: "/administradores/k1", rows: [user({ permissions: { refund: true, cancelCharge: false, revenue: false } })] });
-    await heading();
-    const section = screen.getByRole("heading", { level: 2, name: "O que Está Liberado" }).closest("section")!;
-    expect(section).toHaveTextContent(/Estornar\s*Liberado/);
-    expect(section).toHaveTextContent(/Cancelar cobrança\s*Não liberado/);
-    expect(section).toHaveTextContent(/Ver o faturamento\s*Não liberado/);
-  });
-
   it("CA4: Editar leva à edição com a consulta da lista", async () => {
     const u = userEvent.setup();
     setupAdmin({ path: "/administradores/k1?q=br" });

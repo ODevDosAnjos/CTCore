@@ -44,21 +44,12 @@ abstract class AuthBase extends PostgresIT {
         registry.add("ctcore.storage.endpoint", br.com.ctcore.organization.OrganizationBase::storageEndpoint);
     }
 
-    /** Where the work of a code request runs (RN-ACE-30). */
-    static final HeldWork WORK = new HeldWork();
-
     @TestConfiguration
     static class Config {
         @Bean
         @Primary
         AccountIT.MutableClock testClock() {
             return new AccountIT.MutableClock();
-        }
-
-        @Bean
-        @Primary
-        LoginCodeQueue testCodeQueue() {
-            return new LoginCodeQueue(WORK);
         }
     }
 
@@ -87,7 +78,6 @@ abstract class AuthBase extends PostgresIT {
         Mockito.when(challenge.verify(Mockito.any())).thenReturn(true);
         clock.now = java.time.Instant.parse("2026-10-17T12:00:00Z");
         outbox.clear();
-        WORK.reset();
         passwordHash = encoder.encode(PASSWORD);
     }
 

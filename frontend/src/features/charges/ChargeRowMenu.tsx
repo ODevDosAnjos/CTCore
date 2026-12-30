@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Ellipsis } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { usePopover } from "@/components/layout/usePopover";
-import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { CancelChargeDialog } from "./CancelChargeDialog";
 import { useReference } from "./ChargeCards";
@@ -35,8 +34,6 @@ export function ChargeRowMenu({
   const [dialog, setDialog] = useState<ChargeDialog>();
   const canAct = OPEN.includes(row.status);
   const openRenegotiate = useOpenRenegotiate();
-  // RN-ACE-32: sem a liberação, "Cancelar" não aparece (RNF-57); o servidor é a barreira.
-  const canCancel = useOptionalPermissions()?.permissions?.CHARGE_CANCEL !== "NONE";
   const choose = (d: (typeof ACTIONS)[number]) => {
     setOpen(false);
     if (d === "renegotiate") openRenegotiate(row.id);
@@ -81,7 +78,7 @@ export function ChargeRowMenu({
           >
             {t("charges.menu.open")}
           </button>
-          {ACTIONS.filter((d) => d !== "cancel" || canCancel).map((d) =>
+          {ACTIONS.map((d) =>
             canAct ? (
               <button
                 key={d}

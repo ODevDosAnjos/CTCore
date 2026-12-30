@@ -102,24 +102,6 @@ abstract class StaffBase extends PostgresIT {
         return MockMvcRequestBuilders.put("/api/v1/users/" + link + "/units").contentType("application/json").content(unitsBody(units));
     }
 
-    protected static MockHttpServletRequestBuilder permissions(UUID link, boolean refund, boolean cancelCharge, boolean revenue) {
-        return permissions(link, "{\"refund\":" + refund + ",\"cancelCharge\":" + cancelCharge + ",\"revenue\":" + revenue + "}");
-    }
-
-    protected static MockHttpServletRequestBuilder permissions(UUID link, String body) {
-        return MockMvcRequestBuilders.put("/api/v1/users/" + link + "/permissions").contentType("application/json").content(body);
-    }
-
-    /** As três liberações gravadas no vínculo, na ordem estornar, cancelar cobrança e faturamento. */
-    protected List<Boolean> keysOf(UUID link) {
-        return adminJdbc().queryForObject("select can_refund, can_cancel_charge, can_see_revenue from account_link where id = ?",
-                (rs, n) -> List.of(rs.getBoolean(1), rs.getBoolean(2), rs.getBoolean(3)), link);
-    }
-
-    protected void release(UUID link) {
-        adminJdbc().update("update account_link set can_refund = true, can_cancel_charge = true, can_see_revenue = true where id = ?", link);
-    }
-
     protected static MockHttpServletRequestBuilder deactivate(UUID link) {
         return MockMvcRequestBuilders.delete("/api/v1/users/" + link);
     }

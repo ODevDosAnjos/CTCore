@@ -617,7 +617,6 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
     expect(within(dialog).getByText(/poderá fazer nesta unidade tudo o que um Administrador faz\./)).toBeInTheDocument();
     expect(within(dialog).getByText("O professor terá de ativar a verificação em duas etapas.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere em Administradores.")).toBeInTheDocument();
     expect(within(dialog).queryByText(/R\$|devol/)).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Também faz gestão em Centro" })).toBeNull());

@@ -104,7 +104,6 @@ export function InviteUserDialog({ open, onClose, onDone }: { open: boolean; onC
         </div>
         <UnitChecks units={units} value={unitIds} onChange={setUnitIds} error={errors.units} />
         <p className="text-[13px] leading-normal text-muted-foreground">{t("administrators.invite.notice")}</p>
-        <p className="text-[13px] leading-normal text-muted-foreground">{t("administrators.invite.noticePermissions")}</p>
         {failure != null && <ActionError error={failure} />}
         {errors.form && <Banner tone="danger">{errors.form}</Banner>}
       </form>

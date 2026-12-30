@@ -217,13 +217,11 @@ class InviteIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("RN-ACE-20: CA14, CA17: remover o último vínculo de gestão e desativar encerram todas as sessões; remover outro vínculo de gestão não; "
-            + "o de Professor não segura a sessão de quem saiu da administração (issue 1286)")
+    @DisplayName("RN-ACE-20: CA14, CA17: remover o último vínculo de gestão e desativar encerram todas as sessões; remover outro vínculo de gestão não")
     void sessionsEndWithManagementLinkOrAccount() {
         var staff = new AuditActor(AuditActor.Type.ACCOUNT, coordinatorAccount, "COORDINATOR");
         UUID person = accounts.provision("m@x.com", "M", null, "Abcdefg1");
-        UUID admin1 = activeLink(person, org, "ADMINISTRATOR"), admin2 = activeLink(person, org2, "ADMINISTRATOR");
-        activeLink(person, org2, "TEACHER");
+        UUID admin1 = activeLink(person, org, "ADMINISTRATOR"), admin2 = activeLink(person, org2, "TEACHER");
         activeLink(person, org2, "STUDENT");
         sessions.create(person, "1.1.1.1", "a");
         sessions.create(person, "1.1.1.1", "b");
@@ -327,19 +325,6 @@ class InviteIT extends PostgresIT {
         UUID id = accounts.provision(email, "Equipe", null, "Abcdefg1");
         admin.update("insert into platform_staff (account_id, role, active) values (?, ?, ?)", id, role, active);
         return id;
-    }
-
-    @Test
-    @DisplayName("RN-ACE-20 (issue 1286): o fim de um vínculo de Professor não derruba enquanto sobrar gestão ou outro Professor; o do último, sim")
-    void teacherLinkEnds() {
-        var staff = new AuditActor(AuditActor.Type.ACCOUNT, coordinatorAccount, "COORDINATOR");
-        UUID person = accounts.provision("prof@x.com", "P", null, "Abcdefg1");
-        UUID here = activeLink(person, org, "TEACHER"), there = activeLink(person, org2, "TEACHER");
-        sessions.create(person, "1.1.1.1", "a");
-        links.end(staff, org, here);
-        assertThat(admin.queryForObject("select count(*) from account_session", Long.class)).isEqualTo(1);
-        links.end(staff, org2, there);
-        assertThat(admin.queryForObject("select count(*) from account_session", Long.class)).isZero();
     }
 
     UUID activeLink(UUID account, UUID organization, String role) {

@@ -37,8 +37,7 @@ public class LinkService {
 
     /**
      * Ends the link of the organization (RN-ACE-03); the account and its other links stay.
-     * RN-ACE-20: ending the last management link of the account ends all its sessions; for the Coordinator and the Administrator, a
-     * Professor link left does not count (RN-ACE-23).
+     * RN-ACE-20: ending the last management link of the account ends all its sessions.
      */
     public void end(AuditActor actor, UUID organizationId, UUID linkId) {
         sessionsAfter(actor, orgTx.provision(organizationId, () -> endInScope(actor, organizationId, linkId)));
@@ -62,7 +61,7 @@ public class LinkService {
 
     /** RN-ACE-20, once the transaction of {@link #endInScope} is over (it audits in other organizations). */
     public void sessionsAfter(AuditActor actor, Before before) {
-        if (before.status().equals("ACTIVE") && before.role().management() && sessions.endAllIfNoManagement(before.accountId(), before.role())) {
+        if (before.status().equals("ACTIVE") && before.role().management() && sessions.endAllIfNoManagement(before.accountId())) {
             accountAudit.record(before.accountId(), actor, null, "account.sessions_ended");
         }
     }

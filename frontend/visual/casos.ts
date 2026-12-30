@@ -73,7 +73,6 @@ const escolherCentro: Passo[] = [{ clicar: "Menu", seExistir: true }, { clicar: 
 const ana = "ana@exemplo.com"; // Coordenador, todas as áreas
 const admin = "admin@exemplo.com"; // Administrador
 const prof = "prof@exemplo.com"; // Professor
-const restrito = "restrito@exemplo.com"; // Administrador sem as liberações (issue 1287)
 const aluno = "aluno@exemplo.com"; // Aluno adulto, portal completo
 const familia = "familia@exemplo.com"; // Responsável com dois filhos
 const reduzido = "reduzido@exemplo.com"; // Aluno sem modalidade ativa, portal reduzido
@@ -243,8 +242,6 @@ export const casos: Caso[] = [
   { nome: "cobrancas", rota: "/cobrancas", perfil: ana },
   { nome: "cobrancas-totais", rota: "/cobrancas", perfil: ana, matricula: true }, // #892: com cobranças, os totais do filtro ficam acima da tabela
   { nome: "cobrancas-selecao", rota: "/cobrancas", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] }, // issue 799
-  // issue 1279: a janela do pagamento em grupo, com as atrasadas marcadas (a tabela marca todas; no cartão, uma a uma)
-  { nome: "cobrancas-selecao-pagar", rota: "/cobrancas?status=OVERDUE", perfil: ana, passos: [{ clicar: "Selecionar Todas", papel: "checkbox", seExistir: true }, { clicar: "Selecionar cobrança de Gabriela", papel: "checkbox", seExistir: true }, { clicar: "Selecionar cobrança de Heitor", papel: "checkbox", seExistir: true }, { clicar: "Registrar Pagamento$" }] },
   { nome: "cobrancas-totais-filtro", rota: "/cobrancas?status=PENDING,DUE_TODAY,OVERDUE,IN_REVIEW", perfil: ana, matricula: true }, // issue 912: o cartão Em aberto marcado e a lista filtrada
   { nome: "cobrancas-atrasados-faixa", rota: "/cobrancas/atrasados?faixa=OVER_30", perfil: ana }, // issue 912: o cartão Mais de 30 dias marcado
   { nome: "cobrancas-somente-leitura", rota: "/cobrancas", perfil: ana, assinatura: "READ_ONLY" }, // issue 132 (RF-ASS-05): Nova cobrança desabilitada com o motivo
@@ -257,8 +254,6 @@ export const casos: Caso[] = [
   { nome: "cobrancas-conferencia-janela", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ clicar: "Conferir comprovante de Lucas" }] },
   { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
   { nome: "cobrancas-recebimentos-devolvido", rota: "/cobrancas/recebimentos", perfil: admin, falha: { path: "/billing/daily-receipts", status: 200, body: recebimentosComDevolucao } },
-  { nome: "cobrancas-sem-faturamento", rota: "/cobrancas", perfil: restrito, matricula: true }, // issue 1287: sem Total, Pago nem caixas de seleção; fica o Em aberto
-  { nome: "cobrancas-recebimentos-so-hoje", rota: "/cobrancas/recebimentos", perfil: restrito }, // issue 1287: sem o filtro de período
   { nome: "cobrancas-previa", rota: "/cobrancas/proximas-mensalidades", perfil: admin },
   { nome: "cobrancas-previa-alunos", rota: "/cobrancas/proximas-mensalidades", perfil: admin, passos: [{ clicar: "Dia ", papel: "link" }], aguardar: 'button[aria-label*="Dia 10"]' }, // issue 915: os alunos do dia, com os valores alinhados
   { nome: "cobrancas-previa-nao-cobrados", rota: "/cobrancas/proximas-mensalidades?lista=nao-cobrados", perfil: admin }, // issue 915: quem não vai ser cobrado, com o motivo
@@ -319,13 +314,7 @@ export const casos: Caso[] = [
   // Escolha de organização (#489): o login de "varios@" entra sem vínculo ativo e cai na página de escolha.
   { nome: "escolha-organizacao", rota: "/entrar", passos: [{ preencher: ["E-mail", "varios@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }] },
   { nome: "login-travado", rota: "/entrar", passos: [{ preencher: ["E-mail", "limite@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }] },
-  // issue 1286 (RN-ACE-30): entrar com um código por e-mail
-  { nome: "login-codigo-pedir", rota: "/entrar/codigo" },
-  { nome: "login-codigo-digitar", rota: "/entrar/codigo", passos: [{ preencher: ["E-mail", "aluno@exemplo.com"] }, { clicar: "Enviar Código" }, { preencher: ["Código do E-mail", "482"] }] },
-  { nome: "login-codigo-travado", rota: "/entrar/codigo", passos: [{ preencher: ["E-mail", "limite@exemplo.com"] }, { clicar: "Enviar Código" }] },
   { nome: "login-duas-etapas", rota: "/entrar", passos: [{ preencher: ["E-mail", "duas@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }, { preencher: ["Código", "482"] }] },
-  // issue 1285 (RN-ACE-31): a caixa "Confiar neste Computador" marcada antes de o código completar
-  { nome: "login-duas-etapas-confiar", rota: "/entrar", passos: [{ preencher: ["E-mail", "duas@exemplo.com"] }, { preencher: ["Senha", "segredo123"] }, { clicar: "Entrar" }, { clicar: "Confiar neste Computador", papel: "checkbox" }, { preencher: ["Código", "482"] }] },
   {
     nome: "login-codigo-reserva",
     rota: "/entrar",
@@ -366,30 +355,6 @@ export const casos: Caso[] = [
   { nome: "conta-seguranca-ligada", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com" },
   { nome: "conta-trocar-aparelho", rota: "/conta?aba=seguranca", perfil: "duas@exemplo.com", passos: [{ clicar: "Trocar de aparelho" }], aguardar: "#two-factor-replace" },
   { nome: "conta-atividade", rota: "/conta?aba=seguranca", perfil: ana, fullPage: true }, // issue 631: Atividade recente inteira, abaixo das sessões
-  // issue 1285 (RN-ACE-31): o cartão Computadores Confiáveis com dois, um deles o deste navegador; a resposta entra antes de a aba Segurança abrir
-  {
-    nome: "conta-computadores-confiaveis",
-    rota: "/conta",
-    perfil: "duas@exemplo.com",
-    fullPage: true,
-    passos: [
-      {
-        responder: {
-          method: "get",
-          path: "/auth/trusted-computers",
-          status: 200,
-          body: [
-            { id: "00000000-0000-0000-0000-0000000000c1", device: "Chrome em Windows", createdAt: "2026-10-28T12:00:00Z", expiresAt: "2026-11-04T12:00:00Z", lastUsedAt: "2026-10-29T12:00:00Z", current: true },
-            { id: "00000000-0000-0000-0000-0000000000c2", device: "Safari em iOS", createdAt: "2026-10-25T12:00:00Z", expiresAt: "2026-11-01T12:00:00Z", lastUsedAt: null, current: false },
-          ],
-        },
-      },
-      // larga: a aba; abaixo de 768 px: a linha "Sessões" da lista de atalhos, que abre a mesma aba
-      { clicar: "Segurança", papel: "tab", seExistir: true },
-      { clicar: "Sessões", papel: "link", seExistir: true },
-    ],
-    aguardar: "text=Este Computador",
-  },
   { nome: "conta-aluno-perfil", rota: "/conta?aba=perfil", perfil: aluno },
   { nome: "conta-aluno-notificacoes", rota: "/conta?aba=notificacoes", perfil: aluno, aguardar: '[role="switch"]' },
   { nome: "conta-aluno-privacidade", rota: "/conta?aba=privacidade", perfil: aluno },
@@ -403,7 +368,6 @@ export const casos: Caso[] = [
   { nome: "administrador-ficha", rota: "/administradores/00000000-0000-0000-0000-0000000004b1", perfil: ana, usuariosCanvas: true }, // #902: ficha no modelo, sem custo (Carla Mendes, ativa em duas unidades)
   { nome: "administrador-ficha-pendente", rota: "/administradores/00000000-0000-0000-0000-0000000004b3", perfil: ana, usuariosCanvas: true }, // #902: convite pendente (Paula Ribeiro), com Reenviar convite no "⋯"
   { nome: "administrador-editar", rota: "/administradores/00000000-0000-0000-0000-0000000004b1/editar", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Tijuca", papel: "checkbox" }] }, // #902: edição das unidades
-  { nome: "administrador-editar-liberacoes", rota: "/administradores/00000000-0000-0000-0000-0000000004b1/editar", perfil: ana, usuariosCanvas: true, fullPage: true, passos: [{ clicar: "Estornar", papel: "switch" }] }, // issue 1287: o cartão O que está liberado, com uma desligada
   { nome: "administradores-desativar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Ações de Carla Mendes" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "administradores-convidar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Convidar" }, { preencher: ["Nome *", "Fernanda Rocha"] }, { preencher: ["E-mail *", "fernanda@academialeao.example"] }, { clicar: "Tijuca", papel: "checkbox" }] },
   { nome: "administradores-aviso", rota: "/administradores", perfil: ana, passos: [{ clicar: "Ações de Carla" }, { clicar: "Reenviar convite", papel: "menuitem" }] }, // #775: o aviso de sucesso aberto depois de reenviar o convite de Carla (lista do MSW); sem canvas do aviso, o Toast está em docs/design/README.md
@@ -467,10 +431,6 @@ export const casos: Caso[] = [
   // Cobranças, comunicação, notificações e pedidos (#422). Janelas abrem pelos passos.
   // Sem caso: recusar pedido e recusar comprovante (o MSW não tem pedido nem comprovante em aberto), recibo público (o MSW começa sem recibo, o código nasce no pagamento), painel da cobrança, registrar pagamento, cancelar, alterar vencimento e renegociar (id gerado ou fluxo longo), lembrete (seleção em lote) e imagem do comprovante; GM* são as mesmas telas a 390 px (D1).
   { nome: "cobranca-avulsa", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Nova cobrança" }] },
-  // issue 1279: cobrança em grupo pela turma (lista para conferir, contagem e total) e pelos marcados em Alunos
-  // (na tabela, "Selecionar Todas"; no cartão do celular, o segundo da lista antes do primeiro: com a barra de seleção na tela ele desce para trás da barra de baixo)
-  { nome: "cobranca-avulsa-turma", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Nova cobrança" }, { clicar: "Uma turma", papel: "radio" }, { escolher: ["Unidade *", "Unidade Centro"] }, { escolher: ["Turma *", "Jiu-Jitsu Adulto"] }, { preencher: ["Descrição *", "Exame de faixa"] }, { preencher: ["Valor *", "12000"] }], aguardar: "fieldset li" },
-  { nome: "cobranca-avulsa-varios", rota: "/alunos?classId=00000000-0000-0000-0000-000000000601", perfil: ana, passos: [{ clicar: "Selecionar Todas", papel: "checkbox", seExistir: true }, { clicar: "Selecionar João", papel: "checkbox", seExistir: true }, { clicar: "Selecionar Lucas", papel: "checkbox", seExistir: true }, { clicar: "Nova Cobrança$" }, { preencher: ["Descrição *", "Exame de faixa"] }, { preencher: ["Valor *", "12000"] }], aguardar: "fieldset li" },
   { nome: "notificacoes", rota: "/alunos", perfil: ana, passos: [{ clicar: "Notificações" }] },
   // Janelas de ação com os blocos Resumo, Motivo e cartões de escolha (#461). Bruno (cenário do MSW) tem cobrança em aberto ligada à modalidade.
   { nome: "cobranca-cancelar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Cancelar cobrança")] },
@@ -481,7 +441,6 @@ export const casos: Caso[] = [
   { nome: "cobranca-estornar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }, { clicar: "Registrar pagamento" }, { clicar: "Fechar" }, ...viaMais("Estornar"), { clicar: "Parcial", papel: "radio" }] },
   { nome: "cobranca-renegociar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Renegociar")] },
   { nome: "aluno-encerrar-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Encerrar", papel: "menuitem" }] },
-  { nome: "aluno-encerrar-modalidade-sem-cancelar", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: restrito, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Encerrar", papel: "menuitem" }] }, // issue 1287: sem a opção Cancelar
   { nome: "aluno-trocar-turma", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Trocar Turma", papel: "menuitem" }] },
   // #1281: turma fora da faixa etária só avisa e pede a confirmação (Carla tem 33 anos no relógio do teste).
   { nome: "aluno-trocar-turma-fora-da-faixa", rota: "/alunos/00000000-0000-0000-0000-000000000722", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Judô" }, { clicar: "Trocar Turma", papel: "menuitem" }, { escolher: ["Nova turma principal", "Judô Juvenil"] }], aguardar: "[role=dialog] label:has-text('Confirmo a entrada')" },

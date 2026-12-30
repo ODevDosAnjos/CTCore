@@ -267,77 +267,11 @@ class TwoFactorDoorIT extends AuthBase {
     }
 
     @Test
-    @DisplayName("RN-ACE-17, RN-ACE-31: CA14: a única dispensa do código é a do computador confiável, no login e no convite, e nunca depois da senha nova")
-    void onlyTheTrustedComputerSkipsTheCode() throws Exception {
-        setUpAccount();
-        MvcResult first = step2Trusting(ticketOf(login(EMAIL, PASSWORD)));
-        Cookie computer = first.getResponse().getCookie(TrustedComputerCookie.name(id));
-        assertThat(computer).isNotNull();
-
-        MvcResult again = withCookie("/api/v1/auth/login", Map.of("email", EMAIL, "password", PASSWORD, "challengeToken", "t"), computer);
-        assertThat(again.getResponse().getCookie("SESSION")).isNotNull();
-        String code = invite(EMAIL, org("Beta")).code();
-        MvcResult invited = withCookie("/api/v1/auth/invitations/" + code + "/accept", Map.of("password", PASSWORD), computer);
-        assertThat(invited.getResponse().getCookie("SESSION")).isNotNull();
-
-        ticketOf(withCookie("/api/v1/auth/password-reset/" + resetLink(EMAIL), Map.of("password", NEW_PASSWORD), computer));
-        ticketOf(withCookie("/api/v1/auth/login", Map.of("email", EMAIL, "password", NEW_PASSWORD, "challengeToken", "t"), computer));
-    }
-
-    MvcResult step2Trusting(String ticket) throws Exception {
-        return send("/api/v1/auth/login/two-factor", Map.of("ticket", ticket, "code", nextCode(secret), "trustComputer", true), NewAccessIT.CHROME);
-    }
-
-    MvcResult withCookie(String url, Object body, Cookie cookie) throws Exception {
-        return send(MockMvcRequestBuilders.post(url).header("User-Agent", NewAccessIT.CHROME).cookie(cookie), body, null).andReturn();
-    }
-
-    @Test
     @DisplayName("RN-ACE-17: CA14: a criação direta de sessão recusa conta com as duas etapas e não grava nada")
     void directCreationIsRefused() {
         setUpAccount();
         assertThatThrownBy(() -> sessions.create(id, "1.1.1.1", "a")).isInstanceOf(IllegalStateException.class);
         assertThat(count("select count(*) from account_session")).isZero();
         assertThat(attempts("SIGNED_IN")).isZero();
-    }
-
-    /** Asks the code by e-mail (RN-ACE-30) and reads it from the outbox. */
-    String emailCode(String email) throws Exception {
-        assertThat(post("/api/v1/auth/login/code/request", Map.of("email", email, "challengeToken", "t"), null).andReturn().getResponse().getStatus())
-                .isEqualTo(200);
-        List<Outbox.Message> mails = outbox.list();
-        Matcher m = Pattern.compile("<strong>(\\d{6})</strong>").matcher(mails.get(mails.size() - 1).content());
-        assertThat(m.find()).isTrue();
-        return m.group(1);
-    }
-
-    @Test
-    @DisplayName("RN-ACE-30, RN-ACE-31: com as duas etapas ligadas o código do e-mail só dá o bilhete, também em computador confiável")
-    void emailCodeAsksTheAuthenticator() throws Exception {
-        String email = "bia@x.com";
-        UUID bia = account(email);
-        link(bia, org("Gama"), "STUDENT", "ACTIVE");
-        byte[] own = enableTwoFactor(bia, email);
-        Map<String, Object> password = Map.of("email", email, "password", PASSWORD, "challengeToken", "t");
-        MvcResult first = send("/api/v1/auth/login", password, NewAccessIT.CHROME);
-        MvcResult trusting = send("/api/v1/auth/login/two-factor",
-                Map.of("ticket", ticketOf(first), "code", nextCode(own), "trustComputer", true), NewAccessIT.CHROME);
-        Cookie computer = trusting.getResponse().getCookie(TrustedComputerCookie.name(bia));
-        assertThat(computer).isNotNull();
-        // The computer is trusted: the password alone opens a session.
-        assertThat(withCookie("/api/v1/auth/login", password, computer).getResponse().getCookie("SESSION")).isNotNull();
-        long sessions = count("select count(*) from account_session where account_id = ?", bia);
-        long successes = count("select count(*) from login_attempt where email = ? and result = 'SUCCESS'", email);
-
-        String code = emailCode(email);
-        Map<String, Object> entry = Map.of("email", email, "code", code);
-
-        String ticket = ticketOf(withCookie("/api/v1/auth/login/code", entry, computer));
-
-        assertThat(count("select count(*) from account_session where account_id = ?", bia)).isEqualTo(sessions);
-        assertThat(count("select count(*) from login_attempt where email = ? and result = 'SUCCESS'", email)).isEqualTo(successes);
-        assertThat(shape(post("/api/v1/auth/login/code", entry, null).andReturn())).startsWith("401|INVALID_LOGIN_CODE");
-        assertThat(step2(ticket, nextCode(own)).getResponse().getCookie("SESSION")).isNotNull();
-        assertThat(count("select count(*) from account_session where account_id = ?", bia)).isEqualTo(sessions + 1);
     }
 }

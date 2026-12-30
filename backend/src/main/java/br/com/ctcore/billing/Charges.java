@@ -48,8 +48,7 @@ public class Charges {
     public record Counts(long overdue, long dueToday, long inReview, long paidMonth, long all) {}
 
     /** {@code paidCents}: só PAID e PAID_LATE; {@code openCents}: PENDING, DUE_TODAY, OVERDUE e IN_REVIEW (cancelada, renegociada e estornada não somam). */
-    /** {@code amountCents} e {@code paidCents} nulos para o Administrador sem a chave de faturamento, fora da consulta por aluno (RN-ACE-32). */
-    public record Totals(long count, Long amountCents, Long paidCents, long openCents, long overdueCents) {}
+    public record Totals(long count, long amountCents, long paidCents, long openCents, long overdueCents) {}
 
     public record Sum(long count, long cents) {}
 
@@ -213,10 +212,7 @@ public class Charges {
     }
 
     public ChargeList list(AccountPrincipal who, Filter f, PageRequest page) {
-        Map<Permission, Access> granted = who == null || who.role() == null ? Map.of() : permissions.effective(who);
-        if (granted.getOrDefault(Permission.COLLECTIONS, Access.NONE) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        // D2 da issue 1287: sem a chave de faturamento, o total e o pago da lista não saem (nem por subtração); por aluno, saem.
-        boolean hidden = f.studentId() == null && granted.get(Permission.REVENUE) == Access.NONE;
+        if (who == null || who.role() == null || permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
         if (f.quick() != null && !QUICK.contains(f.quick())) throw new ApiValidationException("quick", "inválido");
         List<String> statuses = MultiFilter.of("status", f.status()), types = MultiFilter.of("type", f.type());
         List<UUID> unitIds = MultiFilter.of("unitId", f.unitId()), modalityIds = MultiFilter.of("modalityId", f.modalityId()), classIds = MultiFilter.of("classId", f.classId());
@@ -236,8 +232,7 @@ public class Charges {
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
             if (admin && (reach.isEmpty() || unitIds != null && !reach.containsAll(unitIds))) {
-                return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0),
-                        new Totals(0, hidden ? null : 0L, hidden ? null : 0L, 0, 0), null);
+                return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0), new Totals(0, 0, 0, 0, 0), null);
             }
             Map<String, Object> params = new HashMap<>();
             params.put("org", org);
@@ -297,8 +292,7 @@ public class Charges {
                     + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " in ('PAID', 'PAID_LATE')), 0), "
                     + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " in ('PENDING', 'DUE_TODAY', 'OVERDUE', 'IN_REVIEW')), 0), "
                     + "coalesce(sum(c.amount_cents) filter (where " + SITUATION + " = 'OVERDUE'), 0)" + FROM + "where " + where)
-                    .params(params).query((rs, n) -> new Totals(rs.getLong(1), hidden ? null : rs.getLong(2), hidden ? null : rs.getLong(3), rs.getLong(4),
-                            rs.getLong(5))).single();
+                    .params(params).query((rs, n) -> new Totals(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5))).single();
             var sort = page.sort() == null ? new PageRequest.Sort("createdAt", true) : page.sort();
             params.put("limit", page.size());
             params.put("offset", page.offset());

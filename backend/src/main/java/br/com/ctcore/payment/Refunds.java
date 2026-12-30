@@ -57,7 +57,7 @@ public class Refunds {
         this.clock = clock;
     }
 
-    /** R2 a R8: 400 no campo, 403 sem cobranças ou sem a chave de estorno, 404 fora do alcance, 409 na situação, no pagamento online, no total diferente do líquido ou na chave de outra cobrança. */
+    /** R2 a R8: 400 no campo, 403 sem cobranças, 404 fora do alcance, 409 na situação, no pagamento online, no total diferente do líquido ou na chave de outra cobrança. */
     public void refund(AccountPrincipal who, UUID chargeId, Input in, String ip) {
         if (who == null || who.role() == null || permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
         if (in == null || in.key() == null) throw new ApiValidationException("key", "obrigatório");
@@ -77,7 +77,6 @@ public class Refunds {
                 .query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getString(2))).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
         UUID unit = charge.getKey();
         if (permissions.grant(who, Permission.COLLECTIONS, unit) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-        permissions.require(who, Permission.REFUND, unit); // RN-ACE-32: fora do alcance é 404; sem a chave, 403 e nada é gravado.
         // D4: a chave já usada devolve o painel sem novo estorno; em outra cobrança é conflito.
         var used = jdbc.sql("select charge_id from payment_refund where id = :key").param("key", in.key()).query(UUID.class).optional();
         if (used.isPresent()) {

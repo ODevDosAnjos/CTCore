@@ -89,15 +89,8 @@ class AccountDataExportIT extends AuthBase {
         admin.update("insert into platform_document_acceptance (organization_id, account_id, kind, version, accepted_at, ip) "
                 + "values (?, ?, 'TERMS', 2, '2025-05-06T10:00:00Z', ?)", active, id, ipPrefix + ".203");
 
-        admin.update("insert into account_trusted_computer (account_id, code_hash, device, created_at, expires_at, last_used_at) "
-                + "values (?, ?, 'Chrome em Windows', '2026-10-15T10:00:00Z', '2026-10-22T10:00:00Z', '2026-10-16T10:00:00Z')", id, Codes.hash("trusted-" + tag));
-
         attempt(email, ipPrefix + ".77", "2026-07-01T10:00:00Z", "WRONG_PASSWORD");
         attempt(email, "2001:db8:abcd:12::" + ipPrefix.substring(ipPrefix.lastIndexOf('.') + 1), "2026-07-02T10:00:00Z", "SUCCESS");
-        attempt(email, ipPrefix + ".78", "2026-07-03T10:00:00Z", "CODE_REQUEST");
-        attempt(email, ipPrefix + ".79", "2026-07-04T10:00:00Z", "WRONG_EMAIL_CODE");
-        admin.update("insert into account_login_code (account_id, code_hash, created_at, expires_at) "
-                + "values (?, ?, '2026-07-04T10:00:00Z', '2026-07-04T10:10:00Z')", id, "hash-do-codigo-" + tag);
         admin.update("insert into account_session (account_id, token_hash, device, ip, created_at, last_used_at, expires_at, ended_at, ended_reason) "
                 + "values (?, ?, ?, ?, '2026-08-01T10:00:00Z', '2026-08-02T10:00:00Z', '2026-08-03T10:00:00Z', '2026-08-02T11:00:00Z', 'REPLACED')",
                 id, "token-hash-" + tag, "Mozilla/5.0 (Windows NT 10.0) Chrome/1.0 " + tag, ipPrefix + ".99");
@@ -185,13 +178,7 @@ class AccountDataExportIT extends AuthBase {
             assertThat(attempts).extracting(a -> a.path("at").asText(), a -> a.path("result").asText(),
                     a -> a.path("ip").asText())
                     .contains(tuple("2026-07-01T10:00:00Z", "WRONG_PASSWORD", ipPrefixOf(p, coordinator, administrator)),
-                            tuple("2026-07-02T10:00:00Z", "SUCCESS", "2001:db8:abcd::/48"),
-                            tuple("2026-07-03T10:00:00Z", "CODE_REQUEST", ipPrefixOf(p, coordinator, administrator)),
-                            tuple("2026-07-04T10:00:00Z", "WRONG_EMAIL_CODE", ipPrefixOf(p, coordinator, administrator)));
-            assertThat(f.toString()).doesNotContain("hash-do-codigo");
-            assertThat(list(f.path("access").path("trustedComputers"))).hasSize(1).first().satisfies(t -> assertThat(t.toString())
-                    .isEqualTo("{\"device\":\"Chrome em Windows\",\"createdAt\":\"2026-10-15T10:00:00Z\","
-                            + "\"expiresAt\":\"2026-10-22T10:00:00Z\",\"lastUsedAt\":\"2026-10-16T10:00:00Z\"}"));
+                            tuple("2026-07-02T10:00:00Z", "SUCCESS", "2001:db8:abcd::/48"));
             List<JsonNode> sessions = list(f.path("access").path("sessions"));
             assertThat(sessions).hasSize(2);
             assertThat(sessions.get(0).path("device").asText()).isEqualTo("Chrome em Windows");
@@ -231,9 +218,6 @@ class AccountDataExportIT extends AuthBase {
         Cookie s = sessionOn(a);
         JsonNode f = file(s);
         String text = f.toString();
-        // só o computador da própria conta, sem o hash do código
-        assertThat(list(f.path("access").path("trustedComputers"))).hasSize(1);
-        assertThat(text).doesNotContain(Codes.hash("trusted-ana"), Codes.hash("trusted-bia"));
         assertThat(list(f.path("access").path("attempts"))).extracting(x -> x.path("at").asText())
                 .contains("2026-07-01T10:00:00Z", "2026-07-02T10:00:00Z")
                 .allMatch(at -> at.compareTo("2026-06-01") > 0);

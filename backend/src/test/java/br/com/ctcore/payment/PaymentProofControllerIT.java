@@ -73,8 +73,7 @@ class PaymentProofControllerIT extends PortalRequestBaseAccess {
     void flow() throws Exception {
         Tenant t = tenant();
         Fx f = adult(t, "Aluno Um", "um@portal.example");
-        // RN-ACE-32 (issue 1287): conferir comprovante não pede nenhuma das chaves.
-        var admin = manager(t, Role.ADMINISTRATOR, t.unitId()).withKeys(br.com.ctcore.identity.AdminKeys.NONE);
+        var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
 
         var info = json(instructions(f.who(), f.charge()));
         assertThat(info.get("pixKey").asText()).isEqualTo("+5511987654321");

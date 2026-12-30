@@ -20,7 +20,6 @@ export const user = (over: Partial<StaffUser> = {}): StaffUser => ({
   lastAccessAt: null,
   status: "ACTIVE",
   canManage: true,
-  permissions: { refund: true, cancelCharge: true, revenue: true },
   ...over,
 });
 const session = (role: string): SessionView => ({
@@ -53,10 +52,6 @@ export function setupAdmin(opts: { path: string; role?: string; rows?: StaffUser
     http.put("/api/v1/users/:id/units", async ({ request }) => {
       calls.push({ method: "PUT", path: "units", body: await request.json() });
       if (opts.lastAdmin) return HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", fields: [{ field: "unitIds", message: CENTRO.id }] }, { status: 409 });
-      return HttpResponse.json(user());
-    }),
-    http.put("/api/v1/users/:id/permissions", async ({ request }) => {
-      calls.push({ method: "PUT", path: "permissions", body: await request.json() });
       return HttpResponse.json(user());
     }),
     http.delete("/api/v1/users/:id", () => {

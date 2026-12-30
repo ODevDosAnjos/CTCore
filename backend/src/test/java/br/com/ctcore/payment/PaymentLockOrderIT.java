@@ -15,7 +15,6 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -246,79 +245,4 @@ class PaymentLockOrderIT extends PortalPaymentBase {
         assertThat(count("select count(*) from payment_duplicate where kind = 'UNMATCHED'")).isZero();
         assertThat(count("select count(*) from payment_duplicate where charge_id = ? and kind = 'DUPLICATE'", p.high())).isEqualTo(counterFirst ? 1 : 0);
     }
-
-    /** Issue 1279: o lote das duas cobranças, pelo balcão. */
-    private MockHttpServletResponse batch(AccountPrincipal who, UUID first, long firstCents, UUID second, long secondCents) throws Exception {
-        return post("/charges/payments", "{\"requestId\":\"" + UUID.randomUUID() + "\",\"method\":\"CASH\",\"items\":[{\"chargeId\":\"" + first
-                + "\",\"amountCents\":" + firstCents + "},{\"chargeId\":\"" + second + "\",\"amountCents\":" + secondCents + "}]}", who);
-    }
-
-    @Test
-    @DisplayName("#1279 T12: pagamento em grupo: parado no aluno, ainda não segura nenhuma cobrança")
-    void batchWaitsForTheStudent() throws Exception {
-        Pair p = pair("nove@portal.example");
-        var admin = manager(p.t(), Role.ADMINISTRATOR, p.t().unitId());
-        assertThat(crossing(STUDENT, p.f().kidA(), CHARGE, p.low(), () -> batch(admin, p.low(), 10000, p.high(), 8000).getStatus())).isEqualTo(201);
-        assertThat(status(p.low())).isEqualTo("PAID");
-        assertThat(status(p.high())).isEqualTo("PAID");
-    }
-
-    @Test
-    @DisplayName("#1279 T12: pagamento em grupo: parado na segunda cobrança, ainda não segura o contador de recibo")
-    void batchWaitsForTheCharge() throws Exception {
-        Pair p = pair("dez@portal.example");
-        var admin = manager(p.t(), Role.ADMINISTRATOR, p.t().unitId());
-        assertThat(crossing(CHARGE, p.high(), COUNTER, p.t().unitId(), () -> batch(admin, p.high(), 8000, p.low(), 10000).getStatus())).isEqualTo(201);
-    }
-
-    @Test
-    @DisplayName("#1279 T12: pagamento em grupo de duas unidades: os contadores são travados na ordem das unidades, e não na das cobranças")
-    void batchLocksCountersByUnit() throws Exception {
-        Pair p = pair("onze@portal.example");
-        UUID other = secondUnit(p.t());
-        List<UUID> units = adminJdbc().queryForList("select id from unit where id in (?, ?) order by id", UUID.class, p.t().unitId(), other);
-        // A cobrança da primeira unidade tem o id maior: quem seguisse a ordem das cobranças travaria o contador da segunda antes.
-        UUID inFirst = inUnit(p, 'e', units.get(0)), inSecond = inUnit(p, '2', units.get(1));
-        var admin = manager(p.t(), Role.ADMINISTRATOR, p.t().unitId(), other);
-        assertThat(crossing(COUNTER, units.get(0), COUNTER, units.get(1), () -> batch(admin, inSecond, 100, inFirst, 100).getStatus())).isEqualTo(201);
-    }
-
-    /** Uma avulsa de R$ 1,00 de um aluno novo na unidade dada, com o id começando por {@code first}. */
-    private UUID inUnit(Pair p, char first, UUID unit) {
-        UUID student = BillingFixtures.student(adminJdbc(), p.t().orgId(), unit, "Aluno " + unit);
-        return renamed(BillingFixtures.oneOff(adminJdbc(), p.t().orgId(), unit, student, 100, "OPEN"), first);
-    }
-
-    @Test
-    @DisplayName("#1279 T12: lote no balcão e aviso do provedor ao mesmo tempo, com um e outro na frente: 201 ou 409 e 200, um pagamento por cobrança")
-    void batchMeetsTheNotice() throws Exception {
-        pool.getHikariConfigMXBean().setMaximumPoolSize(4);
-        try {
-            for (int round = 0; round < 6; round++) meetBatch("lote" + round + "@portal.example", round % 2 == 0);
-        } finally {
-            pool.getHikariConfigMXBean().setMaximumPoolSize(1);
-            pool.getHikariPoolMXBean().softEvictConnections();
-        }
-    }
-
-    private void meetBatch(String email, boolean counterFirst) throws Exception {
-        Pair p = pair(email);
-        var admin = manager(p.t(), Role.ADMINISTRATOR, p.t().unitId());
-        String payment = paid(p);
-        Callable<String> atCounter = () -> {
-            var r = batch(admin, p.low(), 10000, p.high(), 8000);
-            return r.getStatus() == 409 ? "409 " + json(r).get("code").asText() : String.valueOf(r.getStatus());
-        }, online = () -> String.valueOf(notice(payment));
-        try (var flows = Executors.newFixedThreadPool(2); Connection other = holding(CHARGE, p.high())) {
-            var first = flows.submit(counterFirst ? atCounter : online);
-            queued(1, first);
-            var second = flows.submit(counterFirst ? online : atCounter);
-            queued(2, second);
-            other.rollback();
-            String one = first.get(30, TimeUnit.SECONDS), two = second.get(30, TimeUnit.SECONDS);
-            assertThat(one + " | " + two).as("quem chegou primeiro | quem chegou depois").isEqualTo(counterFirst ? "201 | 200" : "200 | 409 CHARGE_NOT_PAYABLE");
-        }
-        for (UUID c : new UUID[] {p.low(), p.high()}) assertThat(count("select count(*) from payment where charge_id = ? and status = 'CONFIRMED'", c)).isEqualTo(1);
-    }
-
 }

@@ -23,7 +23,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class SubscriptionGuardFilter extends OncePerRequestFilter {
     private static final String ID = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
     /** RN-ASS-28: as únicas escritas da gestão em Somente leitura. Ficam fora de {@code exempt()}, que também abriria a Suspensa. */
-    private static final Pattern PAYMENT_WRITE = Pattern.compile("/api/v1/(?:charges/(?:" + ID + "/)?payments|payment-proofs/" + ID + "/(?:confirm|refuse))");
+    private static final Pattern PAYMENT_WRITE = Pattern.compile("/api/v1/(?:charges/" + ID + "/payments|payment-proofs/" + ID + "/(?:confirm|refuse))");
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;

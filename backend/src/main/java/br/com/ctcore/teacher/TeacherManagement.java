@@ -90,9 +90,7 @@ public class TeacherManagement {
                                 + "values (:a, :o, 'ADMINISTRATOR', 'ACTIVE', current_date) returning id").param("a", account)
                                 .param("o", who.organizationId()).query(UUID.class).single();
                         if (admin != null) {
-                            // RN-ACE-32: the management access opened again starts without the released keys.
-                            jdbc.sql("update account_link set status = 'ACTIVE', ends_on = null, can_refund = false, can_cancel_charge = false, "
-                                    + "can_see_revenue = false where id = :l").param("l", link).update();
+                            jdbc.sql("update account_link set status = 'ACTIVE', ends_on = null where id = :l").param("l", link).update();
                             jdbc.sql("delete from account_link_unit where link_id = :l").param("l", link).update();
                         }
                         insertUnit(who.organizationId(), link, unitId);

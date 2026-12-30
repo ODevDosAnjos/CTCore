@@ -11,8 +11,6 @@ import { listSearch } from "@/components/query/useListTo";
 import { RowSelect } from "@/components/query/RowSelect";
 import { SelectionBar } from "@/components/query/SelectionBar";
 import { useRowSelection } from "@/components/query/useRowSelection";
-import { BatchPaymentDialog } from "@/features/payments/BatchPaymentDialog";
-import { ReadOnlyFree } from "@/features/subscription/ReadOnlyContext";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
@@ -33,8 +31,6 @@ const OPEN_STATUSES = "PENDING,DUE_TODAY,OVERDUE,IN_REVIEW";
 const PAID_STATUSES = "PAID,PAID_LATE";
 // O que o cancelamento em lote aceita: em aberto ou já cancelada (sem efeito).
 const CANCELABLE = ["PENDING", "DUE_TODAY", "OVERDUE", "CANCELED"];
-// O que o pagamento em grupo aceita: só em aberto.
-const PAYABLE = ["PENDING", "DUE_TODAY", "OVERDUE"];
 
 function Content() {
   const { t } = useTranslation();
@@ -46,39 +42,22 @@ function Content() {
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState(false);
   // RF-COB-07: "Nova cobrança" só para quem tem cobranças completo; o servidor segue sendo a barreira.
-  const { permissions } = usePermissions();
-  const canCreate = permissions?.COLLECTIONS === "FULL";
-  // Cancelar é a única ação em lote: sem a liberação (RN-ACE-32), não há o que selecionar.
-  const canSelect = canCreate && permissions?.CHARGE_CANCEL !== "NONE";
+  const canCreate = usePermissions().permissions?.COLLECTIONS === "FULL";
   // A unidade vem da barra: "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
   const { unitId } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchCharges(q, unitId), [unitId]);
   const selection = useRowSelection<ChargeRow>(unitId);
   const [canceling, setCanceling] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const unpayable = selection.rows.filter((r) => !PAYABLE.includes(r.status)).length;
   const blocked = selection.rows.filter((r) => !CANCELABLE.includes(r.status)).length;
   const selectionBar = () => (
     <SelectionBar count={selection.count} tooMany={selection.tooMany ? t("query.tooMany") : undefined} onClear={selection.clear}>
-      {/* RN-ASS-28: registrar pagamento segue livre em Somente leitura. */}
-      <ReadOnlyFree>
-        <Button writes type="button" className="min-h-11" disabled={selection.tooMany || unpayable > 0} onClick={() => setPaying(true)}>
-          {t("charges.bulk.pay")}
-        </Button>
-      </ReadOnlyFree>
       <Button writes type="button" variant="dangerSolid" className="min-h-11" disabled={selection.tooMany || blocked > 0} onClick={() => setCanceling(true)}>
         {t("charges.bulk.cancel")}
       </Button>
-      {unpayable > 0 && <span className="text-sm text-muted-foreground">{t("charges.bulk.payBlocked", { count: unpayable })}</span>}
       {blocked > 0 && <span className="text-sm text-muted-foreground">{t("charges.bulk.blocked", { count: blocked })}</span>}
     </SelectionBar>
   );
   const reload = () => setVersion((v) => v + 1);
-  // Depois de uma ação em lote: nada fica marcado e a lista é relida.
-  const restart = () => {
-    selection.clear();
-    reload();
-  };
   const open = (id: string) => void navigate({ pathname: `/cobrancas/${id}`, search: listSearch(search) });
   const create = (
     <Button writes className="min-h-11" onClick={() => setCreating(true)} aria-label={t("charges.creation.openLabel")}>
@@ -112,10 +91,6 @@ function Content() {
     const shortcut = (id: string, label: string, value: number, statuses: string, hint?: string) => ({
       id, label, value: formatCurrency(value), hint, active: get("status") === statuses, onClick: () => set("status", get("status") === statuses ? "" : statuses),
     });
-    // RN-ACE-32 (D2): sem o faturamento não há Total nem Pago; o que está em aberto e vencido continua.
-    const hidden = c !== undefined && c.totalCents === undefined;
-    const openCard = () => shortcut("open", t("charges.cards.open"), open, OPEN_STATUSES, t("charges.cards.overdue", { value: formatCurrency(c?.overdueCents ?? 0) }));
-    if (hidden) return <TotalsCards cards={[openCard()]} />;
     return (
       <TotalsCards
         cards={[
@@ -131,7 +106,7 @@ function Content() {
             ],
             help: other > 0 ? t("charges.cards.otherHelp") : undefined,
           },
-          openCard(),
+          shortcut("open", t("charges.cards.open"), open, OPEN_STATUSES, t("charges.cards.overdue", { value: formatCurrency(c?.overdueCents ?? 0) })),
           shortcut("paid", t("charges.cards.paid"), paid, PAID_STATUSES),
         ]}
       />
@@ -153,10 +128,10 @@ function Content() {
           <ChargeCard
             row={r}
             onOpen={open}
-            select={canSelect ? <RowSelect label={t("charges.bulk.selectOne", { student: r.student.name, reference: reference(r) })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} /> : undefined}
+            select={canCreate ? <RowSelect label={t("charges.bulk.selectOne", { student: r.student.name, reference: reference(r) })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} /> : undefined}
           />
         )}
-        selectable={canSelect}
+        selectable={canCreate}
         selected={selection.keys}
         onSelectionChange={selection.select}
         selectionBar={selectionBar}
@@ -176,10 +151,12 @@ function Content() {
         <BatchCancelDialog
           charges={selection.rows}
           onClose={() => setCanceling(false)}
-          onDone={restart}
+          onDone={() => {
+            selection.clear();
+            reload();
+          }}
         />
       )}
-      {paying && <BatchPaymentDialog charges={selection.rows} onClose={() => setPaying(false)} onDone={restart} onStale={restart} />}
       {creating && <OneOffChargeDialog onClose={() => setCreating(false)} onDone={reload} />}
     </div>
   );

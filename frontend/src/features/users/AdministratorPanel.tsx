@@ -15,7 +15,7 @@ import { useTabParam } from "@/components/ui/useTabParam";
 import { useToast } from "@/components/ui/toast";
 import { hrefOf } from "@/routes";
 import { DeactivateUserDialog } from "./DeactivateUserDialog";
-import { PERMISSION_KEYS, resendInvite, useUsers, type StaffUser } from "./useUsers";
+import { resendInvite, useUsers, type StaffUser } from "./useUsers";
 import { ActionError } from "@/components/errors/ActionError";
 
 const list = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" });
@@ -65,15 +65,6 @@ function Panel({ user, onRefresh }: { user: StaffUser; onRefresh: () => Promise<
               </RecordSection>
               <RecordSection title={t("administrators.units")}>
                 <p>{list.format(user.units.map((x) => x.name))}</p>
-              </RecordSection>
-              <RecordSection title={t("administrators.permissions.title")}>
-                <RecordFields>
-                  {PERMISSION_KEYS.map((k) => (
-                    <RecordField key={k} label={t(`administrators.permissions.${k}.name`)}>
-                      {t(user.permissions[k] ? "administrators.permissions.on" : "administrators.permissions.off")}
-                    </RecordField>
-                  ))}
-                </RecordFields>
               </RecordSection>
               <RecordSection title={t("administrators.panel.access")}>
                 <RecordFields>

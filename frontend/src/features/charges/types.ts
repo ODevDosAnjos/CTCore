@@ -33,8 +33,7 @@ export interface ChargeList {
   size: number;
   total: number;
   counts: { overdue: number; dueToday: number; inReview: number; paidMonth: number; all: number };
-  // RN-ACE-32: sem a liberação de faturamento e sem filtro por aluno, `amountCents` e `paidCents` vêm nulos.
-  totals: { count: number; amountCents: number | null; paidCents: number | null; openCents: number; overdueCents: number };
+  totals: { count: number; amountCents: number; paidCents: number; openCents: number; overdueCents: number };
   /** Só na consulta por aluno (issue 112). */
   studentSummary?: StudentSummary;
 }
@@ -176,15 +175,6 @@ export interface OneOffInput {
   description: string;
   amountCents: number;
   dueOn: string;
-}
-// Espelham OneOffBatchInput e OneOffBatchResult do OpenAPI (issue 1279): `classId` só quando o alvo é uma turma.
-export interface OneOffBatchInput extends OneOffInput {
-  classId?: string;
-  studentIds: string[];
-}
-export interface OneOffBatchResult {
-  created: number;
-  totalCents: number;
 }
 // Espelha DailyReceipts do OpenAPI (RF-COB-08).
 export interface DailyReceiptsPerson {

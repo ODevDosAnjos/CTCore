@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { openFilters, pickQuick } from "@/test/filters";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -644,35 +644,5 @@ describe("StudentsPage", () => {
     await user.click(within(dialog).getByRole("checkbox", { name: "Confirmo a entrada destes alunos fora da faixa etária" }));
     await user.click(submit);
     await waitFor(() => expect(sent).toEqual([{ studentIds: ["s1", "s2"], classId: "k2", ageConfirmations: ["s1", "s2"].map((studentId) => ({ studentId, studentAge: 12, minAge: 18, maxAge: null })) }]));
-  });
-
-  it("issue 1279: Nova Cobrança cria uma por marcado na unidade comum e limpa a seleção; sem unidade comum fica desabilitada com o motivo", async () => {
-    const user = userEvent.setup();
-    const sent: Record<string, unknown>[] = [];
-    setup("COORDINATOR", markedList);
-    server.use(http.post("/api/v1/charges/one-off", async ({ request }) => (sent.push((await request.json()) as Record<string, unknown>), HttpResponse.json({ created: 2, totalCents: 24000 }, { status: 201 }))));
-    await ready();
-    const boxes = await screen.findAllByRole("checkbox", { name: "Selecionar Linha" });
-    await user.click(boxes[0]);
-    await user.click(boxes[2]);
-    expect(screen.getByRole("button", { name: "Nova Cobrança" })).toBeDisabled();
-    expect(screen.getByText("Para criar cobrança, marque alunos de uma mesma unidade")).toBeInTheDocument();
-    await user.click(boxes[2]);
-    await user.click(boxes[1]);
-    await user.click(screen.getByRole("button", { name: "Nova Cobrança" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Nova Cobrança Avulsa" }));
-    expect(dialog.queryByRole("radiogroup", { name: "Para quem" })).not.toBeInTheDocument();
-    expect(dialog.getByText("Unidade: Centro")).toBeInTheDocument();
-    for (const name of ["Ana Souza", "João Pereira"]) expect(dialog.getByRole("checkbox", { name })).toBeChecked();
-    await user.type(dialog.getByLabelText(/Descrição/), "Exame de faixa");
-    await user.type(dialog.getByLabelText(/Valor/), "12000");
-    fireEvent.change(dialog.getByLabelText(/Vencimento/), { target: { value: "2099-01-10" } });
-    expect(dialog.getByText("2 cobranças · R$ 240,00")).toBeInTheDocument();
-    await user.click(dialog.getByRole("button", { name: "Criar cobranças" }));
-    expect(await screen.findByText("2 cobranças criadas.")).toBeInTheDocument();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ unitId: "u1", studentIds: ["s1", "s2"], amountCents: 12000 });
-    expect(sent[0]).not.toHaveProperty("classId");
-    await waitFor(() => expect(screen.queryByRole("button", { name: /limpar seleção/i })).not.toBeInTheDocument());
   });
 });

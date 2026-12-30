@@ -6,7 +6,6 @@ import static org.awaitility.Awaitility.await;
 import br.com.ctcore.deactivation.RetentionAccessJob;
 import br.com.ctcore.identity.AccountMailer;
 import br.com.ctcore.identity.AccountPrincipal;
-import br.com.ctcore.identity.AdminKeys;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -57,8 +56,7 @@ abstract class AdultPortalBase extends OrganizationBase {
     // ---------------------------------------------------------------- dados
 
     AccountPrincipal as(Tenant t, Role role, UUID... units) {
-        AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units))
-                .withKeys(AdminKeys.ALL); // RN-ACE-32
+        AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", p.accountId(), p.accountId() + "@gestao.example");
         return p;
     }

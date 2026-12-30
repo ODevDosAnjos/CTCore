@@ -5,7 +5,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 import br.com.ctcore.db.PostgresIT;
 import br.com.ctcore.identity.AccountPrincipal;
-import br.com.ctcore.identity.AdminKeys;
 import br.com.ctcore.identity.Role;
 import java.nio.file.Path;
 import java.util.Set;
@@ -68,9 +67,8 @@ public abstract class OrganizationBase extends PostgresIT {
         return new Tenant(input.id(), input.unitId());
     }
 
-    /** O Administrador vem com as três liberações (RN-ACE-32); a recusa sem elas é provada nos testes delas, com {@code withKeys(AdminKeys.NONE)}. */
     protected AccountPrincipal who(Tenant t, Role role) {
-        return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(t.unitId())).withKeys(AdminKeys.ALL);
+        return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(t.unitId()));
     }
 
     /** Como {@link #raw}, mas PATCH /organization e PUT /units/{id} sem If-Match levam a versão atual do banco (RNF-15). */
