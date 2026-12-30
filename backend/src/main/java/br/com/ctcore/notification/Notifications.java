@@ -79,6 +79,14 @@ public class Notifications {
      * não deduplica. Falha é registrada sem dado e engolida (R4).
      */
     public void publish(UUID organizationId, UUID unitId, NotificationType type, String refType, UUID refId, Map<String, Object> params) {
+        publish(organizationId, unitId, type, refType, refId, params, null);
+    }
+
+    /**
+     * Como {@link #publish(UUID, UUID, NotificationType, String, UUID, Map)}, com um trabalho a mais, na mesma transação, só na primeira vez da
+     * organização para este tipo e objeto (quem entrou depois, como um Coordenador novo, não repete). Se ele falhar, nada fica gravado.
+     */
+    public void publish(UUID organizationId, UUID unitId, NotificationType type, String refType, UUID refId, Map<String, Object> params, Runnable once) {
         try {
             String text = json.writeValueAsString(params == null ? Map.of() : params);
             OffsetDateTime now = OffsetDateTime.now(clock);
@@ -86,6 +94,7 @@ public class Notifications {
                 List<UUID> links = jdbc.sql(recipientsSql(type)).param("org", organizationId).param("unit", unitId, java.sql.Types.OTHER)
                         .param("type", type.name()).param("refType", refType).param("refId", refId, java.sql.Types.OTHER).param("params", text)
                         .param("now", now).query(UUID.class).list();
+                if (once != null && !links.isEmpty() && recorded(organizationId, type, refId) == links.size()) once.run();
                 if (!type.urgent() || links.isEmpty()) return List.<String>of();
                 return jdbc.sql("select a.email from account_link l join account a on a.id = l.account_id where l.organization_id = :org and l.id in (:ids)")
                         .param("org", organizationId).param("ids", links).query(String.class).list();
@@ -102,6 +111,11 @@ public class Notifications {
         } catch (JsonProcessingException | RuntimeException e) {
             LOG.warn("notification not recorded type={} cause={}", type, e.getClass().getSimpleName());
         }
+    }
+
+    private int recorded(UUID organizationId, NotificationType type, UUID refId) {
+        return jdbc.sql("select count(*) from notification where organization_id = :org and type = :type and ref_id = :refId")
+                .param("org", organizationId).param("type", type.name()).param("refId", refId).query(Integer.class).single();
     }
 
     /** R2: Administrador com acesso à unidade (tipo de unidade) ou Coordenador (da organização; ou "receber tudo" no de unidade). Só vínculo ativo. */
