@@ -1,0 +1,96 @@
+# 1268 — Uma unidade por academia: retirar as funções de várias unidades
+
+Origem: issue #1268 (decisão do dono de 29/12/2026), épico #1296. Branch: `item/1268-uma-unidade-por-academia`, a partir de `origin/claude/integracao-prs-2` (`d4ba9dd3`: a `dev` em `bf5de503` com os PRs abertos somados).
+
+Tempos: não medidos
+
+Último commit da `dev` com as funções de várias unidades funcionando: `bf5de503` (30/12/2026). Se os PRs da base entrarem na `dev` antes deste item, o histórico passa a apontar o último commit anterior à retirada (etapa 11).
+
+## 1. Objetivo
+
+Cada academia tem uma unidade só. Sai a possibilidade de ter, escolher ou ver mais de uma; a tabela `unit` e a coluna `unit_id` ficam, com uma linha por academia. Organização e Unidade viram uma área só de Configurações, Coordenador vira Dono, Administrador vira Auxiliar.
+
+Fora do escopo: apagar colunas sem uso, tirar `unitId` das criações na API (D10, opção B) e as funções novas (#1269, #1274).
+
+## 2. Requisitos
+
+- RN-ORG-04 (reescrita): uma unidade por academia, criada no cadastro; o servidor não tem como criar a segunda.
+- Nenhuma tela mostra seletor, coluna, filtro ou escolha de unidade.
+- `GET /units/current` diz a unidade da academia (id, nome e imagem) a qualquer perfil logado com vínculo na gestão ou no portal, conforme as rotas que ela substitui.
+- O alcance por unidade continua no servidor: vínculo sem linha em `account_link_unit` não enxerga nada. RLS e filtro por organização não mudam.
+
+## 3. Critérios de aceite
+
+- CA1: não existe rota nem tela para criar, listar ou desativar unidade; o banco recusa a segunda (etapa 10).
+- CA2: nenhuma tela mostra seletor, coluna, filtro ou escolha de unidade.
+- CA3: os testes de isolamento entre academias e entre perfis continuam, sem afrouxar.
+- CA4: os dados fictícios têm uma unidade por academia (etapa 10).
+- CA5: toda rota nova ou alterada tem teste de isolamento, está no OpenAPI e no MSW; toda escrita grava auditoria.
+- CA6: telas com os quatro estados, a partir de 360 px, axe nos dois temas e R1 a R15.
+
+## 4. Plano
+
+Plano aprovado fora do repositório, com as decisões D1 a D11. Contagens refeitas na etapa 0, sobre `d4ba9dd3`:
+
+| O quê | Código | Testes |
+| --- | --- | --- |
+| `unitId` no servidor | 120 arquivos, 892 linhas | 291 arquivos, 3.408 linhas |
+| `unit_id` no servidor (com migrações) | 164 arquivos, 664 linhas | 231 arquivos, 723 linhas |
+| `unitId` nas telas | 109 arquivos, 380 linhas | 150 arquivos, mais 12 e2e e 2 de fumaça |
+| `useUnitScope` / `useSelectedUnit` | 40 arquivos | |
+| Contrato | 175 de 371 operações e 158 schemas citam unidade | |
+| `mocks/handlers.ts` | 509 linhas com `unitId` | |
+| `pt-BR.json` | 487 de 7.179 textos (unidade 316, organização 84, Administrador 72, Coordenador 62) | |
+| `insert into unit` em teste de integração | | 92 arquivos, 112 trechos |
+
+As operações e schemas do contrato foram contados pelo texto inteiro de cada um (critério mais largo que o do plano).
+
+Migração nova: `V159` (V157 e V158 já usadas). A tabela de permissões tem 33 linhas; depois deste item, 31.
+
+## 5. Tarefas
+
+- [x] Etapa 0: contagens, último commit com a função e este arquivo.
+- [ ] Etapa 1: especificação, decisão e histórico.
+- [ ] Etapa 2: a tela usa sempre a única unidade; saem seletor e "Todas as unidades"; nome da academia no menu; mocks com uma unidade.
+- [ ] Etapa 3: sai listar, criar e desativar unidade; entra `GET /units/current`.
+- [ ] Etapa 4: convite, Auxiliares, professor na gestão e troca de Dono sem unidades.
+- [ ] Etapa 5: saem transferência, treinar em outra unidade, recesso múltiplo e alvo de comunicado; portal.
+- [ ] Etapa 6: conta de recebimento única e chave "Usar pagamento online".
+- [ ] Etapa 7: área Academia, redirecionamentos, nome único e modalidades.
+- [ ] Etapa 8: saem filtros, colunas e consolidado; permissões; relatórios, Início e painel.
+- [ ] Etapa 9: troca de nomes.
+- [ ] Etapa 10: testes com segunda unidade convertidos, seed, `referencia.sql` e a trava no banco.
+- [ ] Etapa 11: imagens, e2e, fumaça e fechamento do histórico.
+
+## 6. Decisões
+
+D1 a D11 aprovadas pelo usuário em 30/12/2026:
+
+- D1: trocar os dados fictícios e criar a trava no mesmo PR; o staging é apagado e recriado uma vez (por isso `infra/seed/*.sql` muda neste item, na etapa 10).
+- D2: se alguma academia já tiver duas unidades, a migração para com mensagem clara.
+- D3: um nome só, "Nome da academia", que só o Dono edita; onde diferem, vale o da organização.
+- D4: uma conta do Mercado Pago em uso, com a chave "Usar pagamento online".
+- D5: uma lista só de modalidades; ativar já oferece.
+- D6: "Dono" e "Auxiliar" na academia; "Dono da plataforma" no painel; "Professor auxiliar" nas turmas.
+- D7: acaba a exigência de ao menos um Auxiliar; sai o "me nomear Administrador".
+- D8: ao passar a academia, uma caixa única, desmarcada, para quem sai continuar como Auxiliar.
+- D9: o termo diz "Academia:"; nova versão dos Termos de uso sem pedir novo aceite.
+- D10: saem rotas, filtros e escolhas; `unitId` fica como dado interno.
+- D11: Configurações com Academia, Assinatura, Dados e segurança.
+
+## 7. Telas que este item pode mudar
+
+A issue muda a moldura (topo do menu lateral e do celular), então a lista é ampla:
+
+- **Gestão (todas, pelo menu):** Início (Dono e Auxiliar), Alunos (lista, ficha, edição, cadastro rápido, matrícula), Professores, Auxiliares, Agenda, Turmas, Pedidos, Comunicados, Graduação, Cobranças (todas as abas e gavetas), Contas a pagar, Planos, Benefícios, Novidades, busca, sino, Minha conta.
+- **Configurações:** Organização, Unidades, Nova unidade (sai), Unidade (todas as abas), Permissões, Assinatura, Dados e segurança.
+- **Portal e Professor:** topo com o nome e a imagem da academia, e telas que citam unidade, organização ou papel.
+- **Painel da plataforma:** telas que citam unidade ou papel.
+- **Sem sessão:** site, cadastro, convite, escolha de vínculo, aula experimental e pagamento por link, onde houver texto trocado.
+- **Vitrine:** `UnitMenu` vira a marca da academia, sem lista.
+
+Casos visuais que saem: `configuracoes-unidades`, `configuracoes-unidade-nova`, `configuracoes-unidade-desativar`, `configuracoes-unidade-unica`, `moldura-celular-unidade`, `moldura-unidade-lista`, `alunos-cadastro-rapido-sem-unidade` e `aluno-transferir-modalidade`. Imagens: só na etapa 11.
+
+## 8. Prova
+
+Os testes ficam para o CI do PR. Local: `lint`, `typecheck` e `test-compile`.
