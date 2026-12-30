@@ -860,6 +860,7 @@
       "button": "Convidar",
       "title": "Convidar Administrador",
       "notice": "O convite vale 7 dias. Se não for aceito, você recebe uma notificação para reenviar.",
+      "noticePermissions": "Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Administrador.",
       "name": "Nome",
       "email": "E-mail",
       "nameRequired": "Informe o nome.",
@@ -883,11 +884,36 @@
       "tab": "Resumo",
       "access": "Acesso"
     },
+    "permissions": {
+      "title": "O que Está Liberado",
+      "help": "Vale em todas as unidades deste Administrador.",
+      "column": "Liberado",
+      "on": "Liberado",
+      "off": "Não liberado",
+      "none": "Nada liberado",
+      "refund": {
+        "name": "Estornar",
+        "help": "Devolver um pagamento recebido, no todo ou em parte.",
+        "short": "Estorno"
+      },
+      "cancelCharge": {
+        "name": "Cancelar cobrança",
+        "help": "Cancelar cobranças e mensalidades em aberto.",
+        "short": "Cancelamento"
+      },
+      "revenue": {
+        "name": "Ver o faturamento",
+        "help": "Resumo do mês, totais das cobranças e recebimentos de outros dias.",
+        "short": "Faturamento"
+      }
+    },
     "edit": {
       "title": "Editar Administrador",
       "unitsCard": "Unidades",
       "save": "Salvar",
       "done": "Unidades atualizadas.",
+      "donePermissions": "Liberações atualizadas.",
+      "doneBoth": "Alterações salvas.",
       "error": "Não foi possível alterar as unidades. Tente de novo."
     },
     "deactivate": {
@@ -1983,6 +2009,7 @@
           "title": "Também faz gestão em {{unit}}",
           "summary": "{{name}} poderá fazer nesta unidade tudo o que um Administrador faz.",
           "twoStep": "O professor terá de ativar a verificação em duas etapas.",
+          "noKeys": "Começa sem estorno, cancelamento de cobrança e faturamento; libere em Administradores.",
           "confirmYes": "Sim, ligar"
         },
         "disable": {
@@ -8239,6 +8266,7 @@
       "link_created": "Vínculo Criado",
       "link_ended": "Vínculo Encerrado",
       "link_restored": "Vínculo Restaurado",
+      "link_permissions_changed": "Liberações do Administrador Alteradas",
       "link_units_changed": "Unidades do Vínculo Alteradas",
       "modality_activated": "Modalidade Ativada",
       "modality_confirmed": "Modalidade Confirmada",
@@ -8609,7 +8637,10 @@
       "expiresAt": "Válido até",
       "endedAt": "Encerrado em",
       "path": "Endereço",
-      "httpMethod": "Operação"
+      "httpMethod": "Operação",
+      "canRefund": "Pode Estornar",
+      "canCancelCharge": "Pode Cancelar Cobrança",
+      "canSeeRevenue": "Vê o Faturamento"
     },
     "values": {
       "WELCOME": "Boas-vindas",

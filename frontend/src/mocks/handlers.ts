@@ -17,7 +17,7 @@ import { platformDocuments, platformTerms, publicDocument, resetPlatformDocument
 import { trialPage, trialRequest } from "./trial";
 import { platformAccounts, resetPlatformAccounts } from "./platformAccounts";
 import { platformTeam, resetPlatformTeam } from "./platformTeam";
-import { mockPermissions } from "./permissions";
+import { ALL_KEYS, mockPermissions, NO_KEYS, type MockKeys } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
 import { importRoutes, resetImports } from "./imports";
@@ -124,6 +124,12 @@ const accounts: Record<string, ReturnType<typeof withTwoFactor>> = {
     ...withTwoFactor("prof@exemplo.com", false, false),
     links: [{ id: "00000000-0000-0000-0000-000000000018", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "TEACHER", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-000000000018",
+  },
+  // issue 1287: Administrador sem nenhuma das três liberações (estornar, cancelar cobrança e ver o faturamento).
+  "restrito@exemplo.com": {
+    ...withTwoFactor("restrito@exemplo.com", false, false),
+    links: [{ id: "00000000-0000-0000-0000-00000000001b", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    activeLinkId: "00000000-0000-0000-0000-00000000001b",
   },
   // RN-ACE-27 / RF-ACE-10: a mesma pessoa é Administradora e Professora da Academia Alfa e troca pelo menu do avatar; entra na gestão.
   "doisvinculos@exemplo.com": {
@@ -443,6 +449,9 @@ const POSTAL_CODES: Record<string, { street: string; district: string; city: str
 };
 const activeRole = () => current.links.find((l) => l.id === current.activeLinkId)?.role;
 const isPortal = () => activeRole() === "STUDENT" || activeRole() === "GUARDIAN";
+// RN-ACE-32 (issue 1287): o que o Dono liberou ao vínculo ativo; só o Administrador depende disto.
+const RESTRICTED_LINK = "00000000-0000-0000-0000-00000000001b";
+const sessionKeys = () => (current.activeLinkId === RESTRICTED_LINK ? NO_KEYS : ALL_KEYS);
 // RF-COM-04 (issue 925): dados fictícios, com datas fixas (Enviado, Não entregue, lido no portal e endereço Com problema).
 const emailRow = (n: number, recipient: string, subject: string, sentAt: string, status: "SENT" | "NOT_DELIVERED", kind: "ANNOUNCEMENT" | "AUTOMATIC", read: boolean | null = null, emailProblem = false) =>
   ({ id: `00000000-0000-0000-0000-0000000009${String(n).padStart(2, "0")}`, recipient, subject, sentAt, status, kind, read, emailProblem });
@@ -1202,8 +1211,8 @@ const staffUsersRole = () => {
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const NORTE = "00000000-0000-0000-0000-000000000022";
 const initialStaff = () => [
-  { linkId: "00000000-0000-0000-0000-000000000041", name: "Bruno", email: "bruno@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: "2026-10-17T10:00:00Z" as string | null, status: "ACTIVE", self: false, resends: 0 },
-  { linkId: "00000000-0000-0000-0000-000000000042", name: "Carla", email: "carla@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0 },
+  { linkId: "00000000-0000-0000-0000-000000000041", name: "Bruno", email: "bruno@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: "2026-10-17T10:00:00Z" as string | null, status: "ACTIVE", self: false, resends: 0, permissions: ALL_KEYS as MockKeys },
+  { linkId: "00000000-0000-0000-0000-000000000042", name: "Carla", email: "carla@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS as MockKeys },
 ];
 type MockStaff = ReturnType<typeof initialStaff>[number];
 let staff = initialStaff();
@@ -1217,6 +1226,7 @@ const staffRow = (s: MockStaff) => ({
   lastAccessAt: s.lastAccessAt,
   status: s.status,
   canManage: true,
+  permissions: s.permissions,
 });
 // RN-ORG-07: unidades ativas, entre as que o Administrador perde, sem outro Administrador ativo.
 const orphans = (row: MockStaff, losing: string[]) =>
@@ -4066,7 +4076,7 @@ export const routes: Route[] = [
     path: "/permissions",
     resolver: () =>
       loggedIn
-        ? HttpResponse.json({ permissions: mockPermissions(current.links.find((l) => l.id === current.activeLinkId)?.role) })
+        ? HttpResponse.json({ permissions: mockPermissions(current.links.find((l) => l.id === current.activeLinkId)?.role, sessionKeys()) })
         : unauthenticated(),
   },
   {
@@ -6092,8 +6102,8 @@ export const routes: Route[] = [
           const email = teacherContacts[found.id].email!;
           const ended = staff.find((s) => s.role === "ADMINISTRATOR" && s.email === email);
           const status = found.access === "ACTIVE" ? "ACTIVE" : "PENDING";
-          if (ended) Object.assign(ended, { status, unitIds: [unitId] });
-          else staff = [...staff, { linkId: crypto.randomUUID(), name: found.name, email, role: "ADMINISTRATOR", unitIds: [unitId], lastAccessAt: null as string | null, status, self: false, resends: 0 }];
+          if (ended) Object.assign(ended, { status, unitIds: [unitId], permissions: NO_KEYS });
+          else staff = [...staff, { linkId: crypto.randomUUID(), name: found.name, email, role: "ADMINISTRATOR", unitIds: [unitId], lastAccessAt: null as string | null, status, self: false, resends: 0, permissions: NO_KEYS }];
         }
       } else {
         const left = row!.status === "ACTIVE" ? orphans(row!, [unitId]) : [];
@@ -6196,7 +6206,7 @@ export const routes: Route[] = [
       if (email === "existente@exemplo.com" || staff.some((s) => s.email === email && s.role === "ADMINISTRATOR" && s.status !== "ENDED")) {
         return error(409, "ALREADY_LINKED", "Esta pessoa já está ligada a esta organização neste perfil.");
       }
-      const row = { linkId: crypto.randomUUID(), name: body.name!.trim(), email, role: "ADMINISTRATOR", unitIds: body.unitIds!, lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0 };
+      const row = { linkId: crypto.randomUUID(), name: body.name!.trim(), email, role: "ADMINISTRATOR", unitIds: body.unitIds!, lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS };
       staff = [...staff, row];
       return HttpResponse.json(staffRow(row), { status: 201 });
     },
@@ -6214,10 +6224,11 @@ export const routes: Route[] = [
       }
       let own = staff.find((s) => s.self);
       if (!own) {
-        own = { linkId: crypto.randomUUID(), name: current.account.name, email: current.account.email, role: "ADMINISTRATOR", unitIds: [], lastAccessAt: null, status: "ACTIVE", self: true, resends: 0 };
+        own = { linkId: crypto.randomUUID(), name: current.account.name, email: current.account.email, role: "ADMINISTRATOR", unitIds: [], lastAccessAt: null, status: "ACTIVE", self: true, resends: 0, permissions: ALL_KEYS };
         staff = [...staff, own];
       }
       own.status = "ACTIVE";
+      own.permissions = ALL_KEYS;
       own.unitIds = [...new Set([...own.unitIds, ...body.unitIds])];
       return HttpResponse.json(staffRow(own));
     },
@@ -6254,6 +6265,25 @@ export const routes: Route[] = [
       const left = row.status === "ACTIVE" ? orphans(row, row.unitIds.filter((id) => !next.includes(id))) : [];
       if (left.length) return lastAdministrator(left);
       row.unitIds = next;
+      return HttpResponse.json(staffRow(row));
+    },
+  },
+  {
+    // RN-ACE-32 (issue 1287): só o Coordenador; as três vêm juntas e valem no vínculo aberto.
+    method: "put",
+    path: "/users/{linkId}/permissions",
+    resolver: async ({ request, params }) => {
+      const denied = staffUsersRole();
+      if (denied) return denied;
+      const row = staff.find((s) => s.linkId === params.linkId);
+      if (!row || row.status === "ENDED" || !reaches(row)) return error(404, "NOT_FOUND", "Não encontrado.");
+      const body = (await request.json()) as Partial<MockKeys>;
+      const { refund, cancelCharge, revenue } = body;
+      if (typeof refund !== "boolean" || typeof cancelCharge !== "boolean" || typeof revenue !== "boolean") {
+        const missing = (["refund", "cancelCharge", "revenue"] as const).filter((k) => typeof body[k] !== "boolean");
+        return error(400, "VALIDATION_ERROR", "Dados inválidos.", missing.map((field) => ({ field, message: "informe se está liberado" })));
+      }
+      row.permissions = { refund, cancelCharge, revenue };
       return HttpResponse.json(staffRow(row));
     },
   },

@@ -3960,6 +3960,27 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /users/{linkId}/permissions:
+    put:
+      summary: Define o que está liberado a um Administrador (RN-ACE-32).
+      description: |
+        Só o Coordenador. As três liberações vão juntas e valem em todas as unidades do vínculo pendente ou ativo; o efeito é no pedido seguinte
+        do Administrador, mesmo com a sessão aberta. Vínculo de outra organização, encerrado ou de outro perfil: 404. Grava
+        `link.permissions_changed`; repetir o que já está não grava nada.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StaffPermissions' } } }
+      responses:
+        '200':
+          description: A linha atualizada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/StaffUser' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /users/{linkId}:
     delete:
       summary: Desativa o vínculo (RF-ACE-06, RN-ACE-20); a conta e os vínculos em outras organizações ficam.
@@ -9971,9 +9992,17 @@ components:
               name: { type: string }
         active: { type: boolean, description: 'Verdadeiro = Ativa; falso = Desativada.' }
         deactivatedAt: { type: string, format: date-time, nullable: true, description: 'Instante da desativação; nulo nas ativas e nas desativadas antes deste campo existir.' }
+    StaffPermissions:
+      type: object
+      description: O que o Coordenador libera a um Administrador (RN-ACE-32).
+      required: [refund, cancelCharge, revenue]
+      properties:
+        refund: { type: boolean, description: Estornar. }
+        cancelCharge: { type: boolean, description: Cancelar cobrança. }
+        revenue: { type: boolean, description: Ver o faturamento. }
     StaffUser:
       type: object
-      required: [linkId, name, email, role, units, lastAccessAt, status, canManage]
+      required: [linkId, name, email, role, units, lastAccessAt, status, canManage, permissions]
       properties:
         linkId: { type: string, format: uuid, description: 'Identificador da linha: o vínculo, não a conta.' }
         name: { type: string }
@@ -9990,6 +10019,7 @@ components:
         lastAccessAt: { type: string, format: date-time, nullable: true, description: 'Nulo se a pessoa nunca entrou.' }
         status: { type: string, enum: [PENDING, ACTIVE, ENDED] }
         canManage: { type: boolean, description: 'Sempre verdadeiro para o Coordenador, o único que usa estas rotas (#611).' }
+        permissions: { $ref: '#/components/schemas/StaffPermissions' }
     StaffInvite:
       type: object
       required: [email, name, unitIds]

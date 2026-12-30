@@ -9,6 +9,7 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.AdminKeys;
 import br.com.ctcore.identity.IdentityException;
 import br.com.ctcore.identity.IdentityException.Code;
 import br.com.ctcore.identity.InviteRules.Inviter;
@@ -46,7 +47,7 @@ public class StaffUsers {
     public record UnitRef(UUID id, String name) {}
 
     public record Row(UUID linkId, String name, String email, String role, List<UnitRef> units, OffsetDateTime lastAccessAt,
-            String status, boolean canManage) {}
+            String status, boolean canManage, AdminKeys permissions) {}
 
     private record Found(Row row, UUID accountId, Set<UUID> unitIds, Role role) {}
 
@@ -101,17 +102,19 @@ public class StaffUsers {
         return transactions.execute(() -> load(who, null, statuses).stream().map(Found::row).toList());
     }
 
-    private record Head(UUID id, UUID account, String name, String email, String status, OffsetDateTime lastAccess) {}
+    private record Head(UUID id, UUID account, String name, String email, String status, OffsetDateTime lastAccess, AdminKeys keys) {}
 
     private List<Found> load(AccountPrincipal who, UUID only, List<String> statuses) {
         Role role = Role.ADMINISTRATOR;
-        var query = jdbc.sql("select l.id, a.id as account_id, a.name, a.email, l.status, a.last_access_at from account_link l "
+        var query = jdbc.sql("select l.id, a.id as account_id, a.name, a.email, l.status, a.last_access_at, l.can_refund, l.can_cancel_charge, "
+                + "l.can_see_revenue from account_link l "
                 + "join account a on a.id = l.account_id where l.organization_id = :org and l.role = :role and l.status in (:st)"
                 + (only == null ? "" : " and l.id = :id") + " order by lower(a.name), l.id")
                 .param("org", who.organizationId()).param("role", role.name()).param("st", statuses);
         if (only != null) query = query.param("id", only);
         List<Head> heads = query.query((rs, n) -> new Head(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class),
-                rs.getString("name"), rs.getString("email"), rs.getString("status"), rs.getObject("last_access_at", OffsetDateTime.class))).list();
+                rs.getString("name"), rs.getString("email"), rs.getString("status"), rs.getObject("last_access_at", OffsetDateTime.class),
+                new AdminKeys(rs.getBoolean("can_refund"), rs.getBoolean("can_cancel_charge"), rs.getBoolean("can_see_revenue")))).list();
         Map<UUID, List<UnitRef>> units = new HashMap<>();
         if (!heads.isEmpty()) {
             jdbc.sql("select lu.link_id, u.id, u.name from account_link_unit lu join unit u on u.id = lu.unit_id "
@@ -124,7 +127,7 @@ public class StaffUsers {
         for (Head h : heads) {
             List<UnitRef> refs = units.getOrDefault(h.id(), List.of());
             Set<UUID> ids = new LinkedHashSet<>(refs.stream().map(UnitRef::id).toList());
-            found.add(new Found(new Row(h.id(), h.name(), h.email(), role.name(), refs, h.lastAccess(), h.status(), true), h.account(), ids, role));
+            found.add(new Found(new Row(h.id(), h.name(), h.email(), role.name(), refs, h.lastAccess(), h.status(), true, h.keys()), h.account(), ids, role));
         }
         return found;
     }
@@ -208,6 +211,36 @@ public class StaffUsers {
                     Map.of("unitIds", sorted(f.unitIds())), Map.of("unitIds", sorted(result)), null, ip));
             return find(who, linkId, OPEN).row();
         });
+    }
+
+    // ---- released actions
+
+    /** RN-ACE-32: the three keys of an Administrator link, set only by the Coordinator; they hold in every unit of the link. */
+    public Row changePermissions(AccountPrincipal who, UUID linkId, Boolean refund, Boolean cancelCharge, Boolean revenue, String ip) {
+        manager(who);
+        AdminKeys desired = new AdminKeys(required("refund", refund), required("cancelCharge", cancelCharge), required("revenue", revenue));
+        return transactions.execute(() -> {
+            lock(who);
+            Found f = find(who, linkId, OPEN);
+            AdminKeys current = f.row().permissions();
+            if (current.equals(desired)) return f.row();
+            jdbc.sql("update account_link set can_refund = :r, can_cancel_charge = :c, can_see_revenue = :v where id = :l and organization_id = :o")
+                    .param("r", desired.refund()).param("c", desired.cancelCharge()).param("v", desired.revenue())
+                    .param("l", linkId).param("o", who.organizationId()).update();
+            // The account says whose keys these are: the log has no name for an account_link record.
+            audit.record(new AuditEntry(actor(who), "link.permissions_changed", "account_link", linkId.toString(), null,
+                    released(f.accountId(), current), released(f.accountId(), desired), null, ip));
+            return find(who, linkId, OPEN).row();
+        });
+    }
+
+    private static boolean required(String field, Boolean value) {
+        if (value == null) throw new ApiValidationException(field, "informe se está liberado");
+        return value;
+    }
+
+    private static Map<String, Object> released(UUID account, AdminKeys keys) {
+        return Map.of("accountId", account.toString(), "canRefund", keys.refund(), "canCancelCharge", keys.cancelCharge(), "canSeeRevenue", keys.revenue());
     }
 
     private static List<String> sorted(Set<UUID> ids) {
