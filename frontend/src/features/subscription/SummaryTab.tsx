@@ -1,13 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { Badge } from "@/components/ui/badge";
-import { Stat } from "@/components/ui/stat";
 import { toneOf } from "@/components/ui/status-tone";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { SubscriptionPane } from "./SubscriptionPane";
 import type { Discount } from "./useSubscription";
 
-// RF-ASS-01 · Resumo: situação, vagas de Administrador hoje por unidade (o Coordenador nunca é vaga, RN-ASS-21), pico do ciclo, desconto e previsão da próxima fatura.
+// RF-ASS-01 · Resumo: situação, desconto e previsão da próxima fatura. A assinatura é um valor só, com toda a equipe (RN-ASS-20).
 export function SummaryTab() {
   const { t } = useTranslation();
   const discountText = (d: Discount | null) =>
@@ -32,29 +31,10 @@ export function SummaryTab() {
           <Card heading="h2" title={t("subscription.summary.discountTitle")}>
             <p className="text-sm font-medium">{discountText(v.discount)}</p>
           </Card>
-          <Card heading="h2" title={t("subscription.summary.seatsTitle")}>
-            <div className="flex flex-col gap-3">
-              <Stat label={t("subscription.summary.seatsNow")} value={v.seatsNow ?? 0} note={t("subscription.summary.seatsPeak", { count: v.seatsPeak ?? 0 })} />
-              {v.seatList.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("subscription.summary.seatsNone")}</p>
-              ) : (
-                <ul className="flex flex-col gap-1 text-sm">
-                  {v.seatList.map((s, i) => (
-                    <li key={`${s.unitId}-${i}`}>{t("subscription.summary.seatRow", { unit: s.unitName, name: s.adminName })}</li>
-                  ))}
-                </ul>
-              )}
-              <p className="text-xs text-muted-foreground">{t("subscription.summary.seatsNote")}</p>
-            </div>
-          </Card>
           {v.nextInvoice && (
             <Card heading="h2" title={t("subscription.summary.forecastTitle")}>
               <dl className="flex flex-col gap-1 text-sm">
                 <Line label={t("subscription.summary.base")} value={formatCurrency(v.nextInvoice.baseCents)} />
-                <Line
-                  label={t("subscription.summary.seats", { count: v.nextInvoice.seats, price: formatCurrency(v.nextInvoice.seatUnitCents) })}
-                  value={formatCurrency(v.nextInvoice.seatsCents)}
-                />
                 <Line label={t("subscription.summary.discount")} value={`− ${formatCurrency(v.nextInvoice.discountCents)}`} />
                 <Line label={t("subscription.summary.total")} value={formatCurrency(v.nextInvoice.totalCents)} strong />
               </dl>

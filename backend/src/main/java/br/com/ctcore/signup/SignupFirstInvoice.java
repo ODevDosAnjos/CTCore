@@ -37,7 +37,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * RF-CAD-03 (issue 148): the first invoice of the pending sign-up and its payment. The amount is always computed here (price of the day and the coupon of the
- * sign-up, no seats, RN-ASS-25); the organization is created only by {@link SignupActivation}, after the approval (RN-CAD-04). Unknown or expired sign-up: 404.
+ * sign-up, RN-ASS-25); the organization is created only by {@link SignupActivation}, after the approval (RN-CAD-04). Unknown or expired sign-up: 404.
  */
 @Component
 class SignupFirstInvoice implements PaymentOwner {

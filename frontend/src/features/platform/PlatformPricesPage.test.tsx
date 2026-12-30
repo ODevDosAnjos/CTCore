@@ -43,7 +43,7 @@ function setup(role: "OWNER" | "SUPPORT" = "OWNER", over: Parameters<typeof serv
 }
 
 const card = async (name: string) => within(await screen.findByRole("region", { name }));
-const scheduled = { id: "00000000-0000-0000-0000-d00000000009", baseCents: 20000, seatCents: 6000, effectiveFrom: "2026-07-20", announcedAt: "2026-06-10T15:00:00Z" };
+const scheduled = { id: "00000000-0000-0000-0000-d00000000009", baseCents: 20000, effectiveFrom: "2026-07-20", announcedAt: "2026-06-10T15:00:00Z" };
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -57,7 +57,9 @@ describe("PlatformPricesPage (RF-PNL-06)", () => {
     setup();
     expect(await screen.findByRole("heading", { name: "Plataforma › Preços", level: 1 })).toBeInTheDocument();
     const current = await card("Em Vigor");
-    for (const text of [/150,00/, /50,00/, "Preço de lançamento"]) expect(current.getAllByText(text).length).toBeGreaterThan(0);
+    for (const text of [/150,00/, "Preço de lançamento"]) expect(current.getAllByText(text).length).toBeGreaterThan(0);
+    expect(current.getByText("Valor por mês")).toBeInTheDocument();
+    expect(current.queryByText(/Vaga/)).toBeNull();
     expect((await card("Programado")).getByText("Nenhum preço programado.")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Preços" }).length).toBeGreaterThan(0);
     expect(await axeViolations(document.body)).toEqual([]);
@@ -87,12 +89,10 @@ describe("PlatformPricesPage (RF-PNL-06)", () => {
     await user.click(await screen.findByRole("button", { name: "Programar novo preço" }));
     const dialog = within(await screen.findByRole("dialog"));
     await user.click(dialog.getByRole("button", { name: "Programar" }));
-    expect(dialog.getByText("Informe o valor da base, de R$ 0,01 a R$ 10.000,00.")).toBeInTheDocument();
-    expect(dialog.getByText("Informe o valor da vaga, até R$ 10.000,00.")).toBeInTheDocument();
+    expect(dialog.getByText("Informe o valor, de R$ 0,01 a R$ 10.000,00.")).toBeInTheDocument();
     const dateError = "Escolha uma data a 30 dias ou mais de hoje.";
     expect(dialog.getByText(dateError)).toBeInTheDocument();
-    await user.type(dialog.getByLabelText(/^Base/), "20000");
-    await user.type(dialog.getByLabelText(/^Vaga/), "6000");
+    await user.type(dialog.getByLabelText(/^Valor por mês/), "20000");
     await user.type(dialog.getByLabelText(/^Início/), "2026-07-15");
     await user.click(dialog.getByRole("button", { name: "Programar" }));
     expect(await dialog.findByText(dateError)).toBeInTheDocument();

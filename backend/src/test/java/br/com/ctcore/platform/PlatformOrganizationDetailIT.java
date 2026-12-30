@@ -23,8 +23,6 @@ class PlatformOrganizationDetailIT extends PlatformBase {
         invoice(o, "2026-12-01", 28000, "OPEN", null);
         UUID unit = unitOf(o, "Sede");
         for (int i = 0; i < 3; i++) person(o, "Adm " + i, "ADMINISTRATOR", "ACTIVE", unit);
-        admin.update("delete from admin_seat_log");
-        admin.update("insert into admin_seat_log (organization_id, seats, occurred_at) values (?, 5, '2026-12-05T12:00:00Z'), (?, 3, '2026-12-10T12:00:00Z')", o, o);
         admin.update("update subscription set courtesy_until = date '2026-12-31', cancel_requested_at = '2026-12-14T12:00:00Z' where organization_id = ?", o);
 
         var d = detail(o);
@@ -36,8 +34,7 @@ class PlatformOrganizationDetailIT extends PlatformBase {
         assertThat(s.cycleEnd()).isEqualTo(LocalDate.parse("2027-01-01"));
         assertThat(s.courtesyUntil()).isEqualTo(LocalDate.parse("2026-12-31"));
         assertThat(s.cancelRequestedAt()).isEqualTo(OffsetDateTime.parse("2026-12-14T12:00:00Z"));
-        assertThat(s.seatsNow()).isEqualTo(3);
-        assertThat(s.seatsPeak()).isEqualTo(5);
+        assertThat(d.organization().administrators()).isEqualTo(3);
         assertThat(s.invoiceCents()).isEqualTo(28000);
         var coordinator = d.people().get(0);
         assertThat(coordinator.role()).isEqualTo("COORDINATOR");
@@ -103,7 +100,7 @@ class PlatformOrganizationDetailIT extends PlatformBase {
     }
 
     @Test
-    @DisplayName("RF-PNL-03: CA5: pessoas e vagas; pendente com 0, encerrado fora, Coordenador e Administrador uma vez com 0")
+    @DisplayName("RF-PNL-03: CA5: pessoas sem repetir; encerrado fora; a quantidade de Administradores não conta pendente nem quem é Coordenador")
     void people() {
         UUID o = org("Pessoas", "2026-12-10T12:00:00Z");
         UUID a = unit(o, "Alfa", "Niterói", true, "ref", null, null);
@@ -118,10 +115,9 @@ class PlatformOrganizationDetailIT extends PlatformBase {
 
         var d = detail(o);
         assertThat(d.people()).extracting(PlatformOrganizations.Person::name).containsExactly("Cora", "Ana", "Pedro");
-        assertThat(d.people()).extracting(PlatformOrganizations.Person::seats).containsExactly(0, 2, 0);
         assertThat(d.people().get(1).units()).containsExactly("Alfa", "Beta");
         assertThat(d.people().get(2).status()).isEqualTo("PENDING");
-        assertThat(d.people().stream().mapToInt(PlatformOrganizations.Person::seats).sum()).isEqualTo(d.organization().seatsNow());
+        assertThat(d.organization().administrators()).isEqualTo(1);
     }
 
     @Test
@@ -154,7 +150,7 @@ class PlatformOrganizationDetailIT extends PlatformBase {
             invoice(o, start, 10000L + m, m == 14 ? "OPEN" : "PAID", m == 14 ? null : start + "T12:00:00Z");
         }
         admin.update("update subscription_invoice set payment_method = 'PIX' where organization_id = ? and status = 'PAID'", o);
-        admin.update("update subscription_invoice set discount_cents = 100, seats = 2 where organization_id = ? and cycle_start = date '2026-02-01'", o);
+        admin.update("update subscription_invoice set discount_cents = 100, seats = 2 where organization_id = ? and cycle_start = date '2026-02-01'", o); // fatura antiga, com vagas
 
         var list = detail(o).invoices();
         assertThat(list).hasSize(12);
@@ -163,7 +159,7 @@ class PlatformOrganizationDetailIT extends PlatformBase {
         assertThat(list.get(0).paidAt()).isNull();
         assertThat(list.get(0).paymentMethod()).isNull();
         assertThat(list.get(0).discountCents()).isEqualTo(100);
-        assertThat(list.get(0).seats()).isEqualTo(2);
+        assertThat(list.get(0).baseCents()).isEqualTo(10114); // o total mais o desconto
         assertThat(list.get(0).totalCents()).isEqualTo(10014);
         assertThat(list.get(1).paymentMethod()).isEqualTo("PIX");
         assertThat(list.get(11).cycleStart()).isEqualTo(LocalDate.parse("2025-03-01"));

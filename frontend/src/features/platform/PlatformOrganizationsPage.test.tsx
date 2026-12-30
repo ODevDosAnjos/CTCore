@@ -66,11 +66,11 @@ describe("PlatformOrganizationsPage (RF-PNL-02)", () => {
     const nav = screen.getAllByRole("navigation", { name: "Menu Principal" })[0];
     expect(within(nav).getByRole("link", { name: "Organizações" })).toHaveAttribute("aria-current", "page");
     const head = screen.getAllByRole("columnheader").map((c) => c.textContent);
-    expect(head).toEqual(expect.arrayContaining(["Organização", "Coordenador", "Cidade", "Unidades", "Vagas de Administrador", "Desconto", "Fatura", "Assinatura", "Mercado Pago", "Último Acesso", "Entrada"]));
+    expect(head).toEqual(expect.arrayContaining(["Organização", "Coordenador", "Cidade", "Unidades", "Administradores", "Desconto", "Fatura", "Assinatura", "Mercado Pago", "Último Acesso", "Entrada"]));
 
     const rocha = within(rowOf("Team Rocha"));
     expect(rocha.getByText("Marcos Rocha")).toBeInTheDocument();
-    expect(rocha.getByText("4 hoje · pico 6")).toBeInTheDocument();
+    expect(rocha.getByText("2")).toBeInTheDocument();
     expect(rocha.getByText("20%")).toBeInTheDocument();
     expect(rocha.getByText(/R\$\s280,00/)).toBeInTheDocument();
     expect(rocha.getByText("Ativa")).toBeInTheDocument();

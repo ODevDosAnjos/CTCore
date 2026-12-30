@@ -324,7 +324,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
         const tijuca = { id: "00000000-0000-0000-0000-0000000004a1", name: "Tijuca" };
         const barra = { id: "00000000-0000-0000-0000-0000000004a2", name: "Barra" };
-        const pessoa = (n: number, name: string, email: string, units: object[], lastAccessAt: string | null, status: string) => ({ linkId: `00000000-0000-0000-0000-0000000004b${n}`, name, email, role: "ADMINISTRATOR", units, lastAccessAt, status, canManage: true, seats: status === "ACTIVE" ? units.length : 0 });
+        const pessoa = (n: number, name: string, email: string, units: object[], lastAccessAt: string | null, status: string) => ({ linkId: `00000000-0000-0000-0000-0000000004b${n}`, name, email, role: "ADMINISTRATOR", units, lastAccessAt, status, canManage: true });
         override({ method: "get", path: "/units/reachable", status: 200, body: { allUnits: true, units: [tijuca, barra].map((u) => ({ ...u, shortName: u.name.toLowerCase() })) } });
         override({
           method: "get",
@@ -751,7 +751,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(
         ({ status, completo }) => {
           const body = completo
-            ? { status, notice: status, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } }
+            ? { status, notice: status, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } }
             : { status, notice: status };
           (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: "/subscription", status: 200, body });
         },

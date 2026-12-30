@@ -6,7 +6,6 @@ test("@critical Preços do site mostra os valores e Criar minha academia leva a 
   await expect(page).toHaveTitle("Preços · ctcore");
   await expect(page.getByRole("heading", { name: "Preços", level: 1 })).toBeVisible();
   await expect(page.getByText("R$ 150,00")).toBeVisible();
-  await expect(page.getByText("R$ 50,00")).toBeVisible();
   await page.getByRole("link", { name: "Criar minha academia" }).first().click();
   await expect(page).toHaveURL(/\/cadastro$/);
 });

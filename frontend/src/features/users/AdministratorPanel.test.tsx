@@ -39,7 +39,7 @@ describe("AdministratorPanel", () => {
 
   it("CA5: convite pendente tem selo e Reenviar antes de Desativar; reenviar chama a rota", async () => {
     const u = userEvent.setup();
-    const { calls } = setupAdmin({ path: "/administradores/k1", rows: [user({ status: "PENDING", seats: 0 })] });
+    const { calls } = setupAdmin({ path: "/administradores/k1", rows: [user({ status: "PENDING" })] });
     await heading();
     expect(screen.getAllByText("Convite Enviado").length).toBeGreaterThan(0);
     expect(await menuItems(u)).toEqual(["Reenviar Convite", "Desativar"]);

@@ -3,37 +3,22 @@ package br.com.ctcore.teacher;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.Role;
-import br.com.ctcore.isolation.OrganizationTransactions;
-import br.com.ctcore.subscription.SeatPeaks;
 import com.fasterxml.jackson.databind.JsonNode;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 /** Issue 1184 (RN-PRO-05): inativar o professor encerra os acessos de equipe dele na academia, e só esses. */
 class TeacherStaffAccessIT extends TeacherPeopleBase {
-    @Autowired SeatPeaks seats;
-    @Autowired OrganizationTransactions transactions;
-
-    private int current(Tenant t) {
-        return transactions.provision(t.orgId(), () -> seats.current(t.orgId()));
-    }
-
-    private int peak(Tenant t) {
-        return transactions.provision(t.orgId(), () -> seats.peak(t.orgId(), LocalDate.now().minusDays(2), LocalDate.now().plusDays(2)));
-    }
-
     private static List<String> names(JsonNode refs) {
         return refs.findValuesAsText("name");
     }
 
     @Test
-    @DisplayName("CA1: Professor e Administrador acabam juntos; a sessão aberta como Administrador não alcança mais nada; a vaga cai e o pico do ciclo fica")
+    @DisplayName("CA1: Professor e Administrador acabam juntos; a sessão aberta como Administrador não alcança mais nada")
     void endsManagementToo() throws Exception {
         var t = tenant();
         UUID b = unit(t, "Zona Sul");
@@ -42,7 +27,6 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
         UUID teaching = link(t, ana.account(), Role.TEACHER, "ACTIVE", t.unitId(), b), managing = link(t, ana.account(), Role.ADMINISTRATOR, "ACTIVE", t.unitId(), b);
         String session = session(ana.account(), managing);
         assertThat(as(session, "/students").getStatus()).isEqualTo(200);
-        int before = current(t), top = peak(t);
         var c = coordinator(t);
 
         JsonNode p = preview(ana.teacher(), c);
@@ -55,8 +39,6 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
         assertThat(List.of(status(teaching), status(managing))).containsExactly("ENDED", "ENDED");
         assertThat(as(session, "/students").getStatus()).isEqualTo(401);
         assertThat(as(session, "/charges").getStatus()).isEqualTo(401);
-        assertThat(current(t)).isEqualTo(before - 2);
-        assertThat(peak(t)).isEqualTo(top);
         String log = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'teacher.deactivated'", String.class, t.orgId());
         assertThat(log).contains("managementEnded", b.toString()).doesNotContain(ana.email());
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'link.ended'", Integer.class, t.orgId())).isEqualTo(2);
