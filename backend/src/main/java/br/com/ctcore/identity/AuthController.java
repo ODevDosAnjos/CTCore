@@ -119,9 +119,11 @@ class AuthController {
         if (entered.trustedCode() == null) {
             return session;
         }
-        return ResponseEntity.ok().headers(session.getHeaders())
-                .header(HttpHeaders.SET_COOKIE, TrustedComputerCookie.create(entered.session().accountId(), entered.trustedCode()).toString())
-                .body(session.getBody());
+        // A copy: the headers of a built response are read-only, and this one gains a second Set-Cookie.
+        HttpHeaders headers = new HttpHeaders();
+        session.getHeaders().forEach((name, values) -> values.forEach(value -> headers.add(name, value)));
+        headers.add(HttpHeaders.SET_COOKIE, TrustedComputerCookie.create(entered.session().accountId(), entered.trustedCode()).toString());
+        return ResponseEntity.ok().headers(headers).body(session.getBody());
     }
 
     @PostMapping("/logout")
