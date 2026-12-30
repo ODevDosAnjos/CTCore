@@ -386,6 +386,20 @@ describe("ChargesPage (RF-COB-01)", () => {
     await waitFor(() => expect(screen.queryByText("2 selecionados")).toBeNull());
   });
 
+  it("issue 1279 (RN-ASS-28): em Somente leitura o pagamento das marcadas segue livre e o cancelamento não", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("/api/v1/subscription", () =>
+        HttpResponse.json({ status: "READ_ONLY", notice: "READ_ONLY", cycleStart: null, cycleEnd: null, seatsNow: null, seatsPeak: null, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: null, exportDays: null, billing: null }),
+      ),
+    );
+    setup();
+    await screen.findAllByText("Ana Souza");
+    await user.click(within(tableRow("Ana Souza")).getByRole("checkbox"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancelar" })).toHaveAttribute("aria-disabled", "true"));
+    expect(screen.getByRole("button", { name: "Registrar Pagamento" })).not.toHaveAttribute("aria-disabled");
+  });
+
   it("issue 799 CA3: quem só consulta cobranças não tem caixas", async () => {
     setup("ADMINISTRATOR", undefined, "/cobrancas", { ...mockPermissions("ADMINISTRATOR"), COLLECTIONS: "VIEW" });
     await screen.findAllByText("Ana Souza");

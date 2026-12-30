@@ -204,7 +204,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
   it("alunos da turma: erro com nova tentativa", async () => {
     const user = userEvent.setup();
     let broken = true;
-    setup({ topUnit: "u1", roster: () => (broken ? fail(500, "INTERNAL_ERROR")() : HttpResponse.json(detail())) });
+    setup({ topUnit: "u1", roster: () => (broken ? fail(404, "NOT_FOUND")() : HttpResponse.json(detail())) });
     await toClass(user);
     await pickClass(user);
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
