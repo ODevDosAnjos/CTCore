@@ -60,8 +60,8 @@ describe("Assistente de boas-vindas (RF-CAD-04)", () => {
     await click(user, "Pular");
     await stepHeading("Modalidades");
     const mine = await screen.findByRole("region", { name: "Suas Modalidades" });
-    expect(within(mine).getByRole("button", { name: "Graduação Judô" })).toBeInTheDocument();
-    expect(within(mine).getByRole("button", { name: "Graduação Karatê" })).toBeInTheDocument();
+    expect(within(mine).getByRole("button", { name: "Ações de Judô" })).toBeInTheDocument();
+    expect(within(mine).getByRole("button", { name: "Ações de Karatê" })).toBeInTheDocument();
     expect(within(mine).getAllByRole("listitem")).toHaveLength(2);
   });
 
