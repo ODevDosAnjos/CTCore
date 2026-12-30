@@ -599,7 +599,7 @@
       "graduation": "faixa, faixas, cinto, nível, grau, graduar, exame",
       "collections": "cobrança, cobranças, mensalidade, mensalidades, pagamento, financeiro, fatura",
       "overdue": "atraso, atrasos, inadimplência, devedores, vencidas",
-      "upcomingCharges": "próximas mensalidades, prévia da geração, previsto, dia 1º",
+      "upcomingCharges": "próximas mensalidades, prévia da geração, previsto, próximos 30 dias",
       "dailyReceipts": "recebimento, recebimentos, caixa, recibo, pagamentos do dia",
       "payables": "contas a pagar, conta, contas, despesa, despesas, aluguel, fornecedor",
       "plans": "plano, planos, preço, valor",
