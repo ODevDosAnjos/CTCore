@@ -103,7 +103,7 @@ function TermEditor({ kind }: { kind: TermsKind }) {
             <label htmlFor={`terms-${kind}`} className="sr-only">
               {t("terms.editor.label")}
             </label>
-            <Textarea id={`terms-${kind}`} className="min-h-64 rounded-none border-0 py-3" value={body} onChange={(e) => setText(e.target.value)} />
+            <Textarea id={`terms-${kind}`} embedded className="min-h-64" value={body} onChange={(e) => setText(e.target.value)} />
           </div>
           <div className="rounded-card border bg-card p-4">
             <ChoiceCards

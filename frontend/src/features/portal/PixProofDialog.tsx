@@ -165,7 +165,7 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
               <p className="text-xs text-muted-foreground">{t(narrow ? "pixProof.dropMobileHint" : "pixProof.dropHint")}</p>
               <FileField
                 id={fileId}
-                className="flex flex-wrap items-center justify-center gap-3"
+                className="justify-center"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
                 aria-label={t("pixProof.file")}
                 aria-invalid={fieldError ? true : undefined}
