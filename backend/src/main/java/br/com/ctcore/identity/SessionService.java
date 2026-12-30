@@ -49,7 +49,7 @@ public class SessionService {
     public record SessionView(AccountView account, List<LinkView> links, UUID activeLinkId, TwoFactorView twoFactor, PlatformView platform,
             SupportView support) {}
 
-    record Link(UUID id, UUID organizationId, Role role) {}
+    record Link(UUID id, UUID organizationId, Role role, AdminKeys keys) {}
 
     private record Row(UUID id, UUID accountId, UUID activeLinkId, OffsetDateTime lastUsedAt, OffsetDateTime expiresAt, String status,
             String endedReason, UUID supportOrganizationId) {}
@@ -91,9 +91,11 @@ public class SessionService {
     }
 
     private List<Link> activeLinks(UUID accountId) {
-        return jdbc.sql("select id, organization_id, role from account_link where account_id = :a and status = 'ACTIVE' order by id")
+        return jdbc.sql("select id, organization_id, role, can_refund, can_cancel_charge, can_see_revenue from account_link "
+                + "where account_id = :a and status = 'ACTIVE' order by id")
                 .param("a", accountId)
-                .query((rs, n) -> new Link(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), Role.valueOf(rs.getString(3))))
+                .query((rs, n) -> new Link(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), Role.valueOf(rs.getString(3)),
+                        new AdminKeys(rs.getBoolean(4), rs.getBoolean(5), rs.getBoolean(6))))
                 .list();
     }
 
@@ -224,7 +226,8 @@ public class SessionService {
             Link active = links.stream().filter(l -> l.id().equals(s.activeLinkId())).findFirst().orElse(null);
             Set<UUID> units = active == null ? Set.of() : unitsOf(active.id());
             return new AccountPrincipal(s.accountId(), s.id(), active == null ? null : active.id(),
-                    active == null ? null : active.organizationId(), active == null ? null : active.role(), units);
+                    active == null ? null : active.organizationId(), active == null ? null : active.role(), units, false,
+                    active == null ? AdminKeys.NONE : active.keys());
         });
         return Optional.of(principal.organizationId() == null && s.supportOrganizationId() != null && staff.role(s.accountId()).isPresent()
                 ? supportPrincipal(s.accountId(), s.id(), s.supportOrganizationId()) : principal);

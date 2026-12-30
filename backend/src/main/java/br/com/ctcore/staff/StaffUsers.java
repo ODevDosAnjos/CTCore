@@ -275,12 +275,14 @@ public class StaffUsers {
                     .param("a", who.accountId()).param("o", who.organizationId()).query(UUID.class).optional().orElse(null);
             Set<UUID> before = new LinkedHashSet<>();
             if (linkId == null) {
-                linkId = jdbc.sql("insert into account_link (account_id, organization_id, role, status, starts_on) "
-                        + "values (:a, :o, 'ADMINISTRATOR', 'ACTIVE', current_date) returning id")
+                linkId = jdbc.sql("insert into account_link (account_id, organization_id, role, status, starts_on, can_refund, can_cancel_charge, "
+                        + "can_see_revenue) values (:a, :o, 'ADMINISTRATOR', 'ACTIVE', current_date, true, true, true) returning id")
                         .param("a", who.accountId()).param("o", who.organizationId()).query(UUID.class).single();
             } else {
                 before.addAll(jdbc.sql("select unit_id from account_link_unit where link_id = :l").param("l", linkId).query(UUID.class).list());
-                jdbc.sql("update account_link set status = 'ACTIVE', ends_on = null where id = :l").param("l", linkId).update();
+                // RN-ACE-32 (D5): the Owner naming himself already can do the three as Owner.
+                jdbc.sql("update account_link set status = 'ACTIVE', ends_on = null, can_refund = true, can_cancel_charge = true, can_see_revenue = true "
+                        + "where id = :l").param("l", linkId).update();
             }
             for (UUID unit : units) {
                 jdbc.sql("insert into account_link_unit (link_id, organization_id, unit_id) values (:l, :o, :u) on conflict do nothing")
