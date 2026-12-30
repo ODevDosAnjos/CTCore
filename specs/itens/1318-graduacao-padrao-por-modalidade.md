@@ -2,7 +2,7 @@
 
 Origem: issue #1318. Branch: `item/1318-graduacao-padrao-por-modalidade`, sobre a `item/1268-uma-unidade-por-academia` (PR #1320).
 
-Tempos: especificar 0 · construir 0 · verificar 0 (testes ficam para o CI) · entregar 0 (push e PR ficam com a sessão principal)
+Tempos: especificar 35 · construir 14 · verificar 0 (testes ficam para o CI) · entregar 0 (push e PR ficam com a sessão principal)
 
 ## 1. Objetivo
 
@@ -36,11 +36,11 @@ Ao ativar uma modalidade, a academia já recebe o padrão de graduação dela, c
 
 ## 5. Tarefas
 
-- [ ] Etapa 1: especificação, decisões do canvas e este arquivo.
-- [ ] Etapa 2: migração, seed e testes do back-end (não compilado).
-- [ ] Etapa 3: mocks e testes que dependem deles.
-- [ ] Etapa 4: janela, cartão, cores, textos e testes de tela.
-- [ ] Etapa 5: e2e e casos visuais (sem imagens).
+- [x] Etapa 1: especificação, decisões do canvas e este arquivo.
+- [x] Etapa 2: migração, seed e testes do back-end (não compilado).
+- [x] Etapa 3: mocks e testes que dependem deles.
+- [x] Etapa 4: janela, cartão, cores, textos e testes de tela.
+- [x] Etapa 5: e2e e casos visuais (sem imagens).
 
 ## 6. Decisões
 
@@ -55,6 +55,14 @@ Aprovadas pelo usuário (D1 em 30/12/2026).
 - Documento oficial da entidade lido: só Jiu-Jitsu (IBJJF), Judô (CBJ) e Kickboxing (WAKO). Os demais padrões vêm da melhor fonte encontrada (tabela na especificação).
 - Construção: os dados da migração, do MSW e do IT foram gerados de uma tabela só e conferidos por programa contra o SQL do plano.
 
+Decisões tomadas na construção:
+
+- Erro num grupo recolhido reabre o grupo (e ele fica aberto enquanto a pessoa corrige).
+- Os rótulos seguem as iniciais maiúsculas dos outros botões: "Personalizar Níveis" e "Criar Graduação".
+- Os testes que usavam o Judô como modalidade sem padrão passam a usar o Wrestling.
+- No teste visual, o cartão do Judô sem níveis (que deixou de existir) vira o do Boxe; o cenário "judo" existe para o caso da lista única.
+- `GraduationDialog.test` CA13: os dados passam a chegar na ordem dos grupos (antes, o teste dependia de a janela reordenar, o que a D2 acabou).
+
 ## 7. Telas que este item pode mudar
 
 - Configurações › Modalidades (cartões e janela de graduação), também no passo de modalidades do primeiro acesso.
@@ -62,4 +70,15 @@ Aprovadas pelo usuário (D1 em 30/12/2026).
 
 ## 8. Prova
 
-Não rodou local; fica para o CI.
+- `npm run typecheck` (em `frontend/`, pela trava `pesada.sh`): passou.
+- `npx eslint` nos arquivos do front alterados: passou.
+- `bash infra/scripts/numeracao.sh`: passou.
+- Dados da migração, do MSW e do IT comparados por programa com o SQL do plano: iguais.
+- Java (compilação, `test`, `*IT`), Vitest, e2e, visual, build, migração num banco e imagens: não rodou local (máquina ocupada); fica para o CI. O Java foi só relido.
+
+Referências visuais (nenhuma gerada):
+
+- Mudam: `configuracoes-modalidades`, `modalidades-aviso`, `configuracoes-modalidade-desativar`, `configuracoes-modalidades-pedido`, `configuracoes-modalidades-graduacao`, `-graduacao-nivel`, `-graduacao-desligada`, `-administrador`, `plataforma-catalogo`, `plataforma-catalogo-graduacao`.
+- Novas, ainda sem referência: `configuracoes-modalidades-graduacao-criar`, `configuracoes-modalidades-graduacao-judo`.
+- Removidas: nenhuma.
+- O Jiu-Jitsu do MSW passou de 5 para 20 níveis: conferir na suíte inteira do CI se outro caso muda.
