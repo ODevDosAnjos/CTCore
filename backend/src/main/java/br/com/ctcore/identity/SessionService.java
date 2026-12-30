@@ -68,11 +68,13 @@ public class SessionService {
     private final LoginAttempts attempts;
     private final PlatformStaff staff;
     private final OrganizationTransactions organizations;
+    private final TrustedComputers trusted;
 
     public SessionService(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, Clock clock, NewAccessNotifier newAccess,
             IpLocator locator, AccountAudit audit,
             TwoFactorService twoFactor, FileStorage storage, LoginAttempts attempts, PlatformStaff staff,
-            @Lazy OrganizationTransactions organizations) {
+            @Lazy OrganizationTransactions organizations, TrustedComputers trusted) {
+        this.trusted = trusted;
         this.organizations = organizations;
         this.staff = staff;
         this.attempts = attempts;
@@ -344,12 +346,17 @@ public class SessionService {
         jdbc.sql("delete from account_session where id = :id").param("id", sessionId).update();
     }
 
-    /** Ends the sessions of the account, all of them or all but {@code except}; the caller audits it. */
+    /**
+     * Ends the sessions of the account, all of them or all but {@code except}; the caller audits it. Every trusted computer of the account
+     * ends with them, this one too (RN-ACE-31), in the transaction of the caller when it has one.
+     */
     public void endAll(UUID accountId, UUID except) {
-        jdbc.sql("delete from account_session where account_id = :a and (cast(:x as uuid) is null or id <> cast(:x as uuid))")
-                .param("a", accountId).param("x", except).update();
+        accountTx.forAccount(accountId, () -> {
+            trusted.revokeAll(accountId); // first: it locks the account
+            return jdbc.sql("delete from account_session where account_id = :a and (cast(:x as uuid) is null or id <> cast(:x as uuid))")
+                    .param("a", accountId).param("x", except).update();
+        });
     }
-
 
     /** RF-ACE-04: what a person may see of a session; never the token, its hash or the IP (D9). */
     public record SessionItem(UUID id, String device, String city, OffsetDateTime createdAt, OffsetDateTime lastUsedAt, boolean current) {}
@@ -373,11 +380,16 @@ public class SessionService {
         if (id.equals(currentId)) {
             throw new IdentityException(Code.SESSION_CURRENT, null);
         }
-        int ended = jdbc.sql("delete from account_session where id = :id and account_id = :a and expires_at > :now and ended_at is null")
-                .param("id", id).param("a", accountId).param("now", now()).update();
-        if (ended == 0) {
-            throw new IdentityException(Code.SESSION_NOT_FOUND, null);
-        }
+        accountTx.forAccount(accountId, () -> {
+            // RN-ACE-31: whoever ends a session wants that device out, and a session does not say which trust is its own. A 404 undoes it.
+            trusted.revokeAll(accountId);
+            int ended = jdbc.sql("delete from account_session where id = :id and account_id = :a and expires_at > :now and ended_at is null")
+                    .param("id", id).param("a", accountId).param("now", now()).update();
+            if (ended == 0) {
+                throw new IdentityException(Code.SESSION_NOT_FOUND, null);
+            }
+            return null;
+        });
         audit.record(accountId, new AuditActor(AuditActor.Type.ACCOUNT, accountId, null), ip, "account.session_ended");
     }
 
