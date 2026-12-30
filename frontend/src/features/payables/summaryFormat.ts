@@ -1,4 +1,3 @@
-import { formatCurrency } from "@/lib/format";
 import type { MonthTotals } from "./types";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -24,10 +23,7 @@ export function monthOptions(since: string, current: string): string[] {
   return out;
 }
 
-/** Dinheiro com sinal: o `formatMoney` das máscaras não trata negativo. */
-export const signedMoney = (cents: number): string => (cents < 0 ? `-${formatCurrency(-cents)}` : formatCurrency(cents));
-
-/** Sem movimento: nada recebido, pago nem em aberto (nem contas a confirmar) no mês e no anterior. */
+/** Sem movimento: nada recebido, devolvido, pago nem em aberto (nem contas a confirmar) no mês e no anterior. */
 export function isQuiet(...months: (MonthTotals | null)[]): boolean {
-  return months.every((t) => !t || (t.receivedCount === 0 && t.paidCount === 0 && t.toPayCount === 0 && t.toConfirmCount === 0));
+  return months.every((t) => !t || (t.receivedCount === 0 && t.refundedCents === 0 && t.paidCount === 0 && t.toPayCount === 0 && t.toConfirmCount === 0));
 }

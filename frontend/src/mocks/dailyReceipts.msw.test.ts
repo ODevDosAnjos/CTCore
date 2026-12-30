@@ -38,7 +38,7 @@ describe("recebimentos do dia x OpenAPI (RF-COB-08, #77)", () => {
     expect(body.payments).toBeUndefined();
 
     const past = await (await day(`?unitId=${CENTRO}&from=2025-01-01`)).json();
-    expect(past).toMatchObject({ from: "2025-01-01", to: "2025-01-01", since: "2025-01-01", totalCents: 0, count: 0, byMethod: [], byRegistrar: [] });
+    expect(past).toMatchObject({ from: "2025-01-01", to: "2025-01-01", since: "2025-01-01", totalCents: 0, refundedCents: 0, netCents: 0, count: 0, byMethod: [], byRegistrar: [] });
   });
 
   it("400: sem unitId, data malformada, futura, to antes de from ou intervalo longo; 401 sem sessão; 403 para Professor", async () => {
@@ -57,14 +57,29 @@ describe("recebimentos do dia x OpenAPI (RF-COB-08, #77)", () => {
 });
 
 describe("recebimentos do dia: sem taxa por meio (issue 919, CA3)", () => {
-  it("cada item de byMethod traz só meio, quantidade e total, como o contrato exige", async () => {
-    expect(openapi.components.schemas.DailyReceipts.properties.byMethod.items.required).toEqual(["method", "count", "totalCents"]);
+  it("cada item de byMethod traz só meio, quantidade, total e devolvido, como o contrato exige", async () => {
+    expect(openapi.components.schemas.DailyReceipts.properties.byMethod.items.required).toEqual(["method", "count", "totalCents", "refundedCents"]);
     await login("ana@exemplo.com");
     const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     const [charge] = (await done.json()).charges;
     await send("POST", `/charges/${charge.id}/payments`, { method: "CASH" });
     const body = await (await day(`?unitId=${CENTRO}`)).json();
-    expect(body.byMethod[0]).toEqual({ method: "CASH", count: 1, totalCents: 20000 });
+    expect(body.byMethod[0]).toEqual({ method: "CASH", count: 1, totalCents: 20000, refundedCents: 0 });
+  });
+});
+
+describe("recebimentos do dia: devolução (issue 1265)", () => {
+  it("o estorno parcial não muda o que entrou: aparece como devolvido, no meio do pagamento, e o líquido desconta", async () => {
+    await login("ana@exemplo.com");
+    const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    const [charge] = (await done.json()).charges;
+    await send("POST", `/charges/${charge.id}/payments`, { method: "CASH" });
+    expect((await send("POST", `/charges/${charge.id}/refund`, { key: crypto.randomUUID(), kind: "PARTIAL", amountCents: 5000, reason: "STUDENT_REQUEST" })).status).toBe(200);
+
+    const body = await (await day(`?unitId=${CENTRO}`)).json();
+    expect(body).toMatchObject({ count: 1, totalCents: 20000, refundedCents: 5000, netCents: 15000 });
+    expect(body.byMethod).toEqual([{ method: "CASH", count: 1, totalCents: 20000, refundedCents: 5000 }]);
+    expect(body.byRegistrar[0].byMethod).toEqual([{ method: "CASH", count: 1, totalCents: 20000 }]);
   });
 });
 

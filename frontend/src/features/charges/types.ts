@@ -187,10 +187,13 @@ export interface DailyReceipts {
   /** Hoje e a criação da unidade, no fuso dela: limites do calendário (issue 652). */
   today: string;
   since: string;
+  /** O que entrou, o que foi devolvido no período e o recebido (a diferença, que pode ser negativa). */
   totalCents: number;
+  refundedCents: number;
+  netCents: number;
   count: number;
-  byMethod: { method: string; count: number; totalCents: number }[];
-  byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number; byMethod: DailyReceipts["byMethod"] }[];
+  byMethod: { method: string; count: number; totalCents: number; refundedCents: number }[];
+  byRegistrar: { registeredBy: DailyReceiptsPerson | null; count: number; totalCents: number; byMethod: { method: string; count: number; totalCents: number }[] }[];
 }
 
 // Espelha OverdueCharge, OverdueList e ReminderResults do OpenAPI (RF-COB-06). Valores em centavos.

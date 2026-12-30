@@ -21,12 +21,14 @@ class PayableSummaryIT extends PayableBase {
         return t;
     }
 
-    /** Cobrança avulsa paga de {@code cents}, com pagamento confirmado em {@code paidAt} (instante) e a situação dada ao pagamento. */
-    private void received(Tenant t, long cents, String paidAt, String paymentStatus) {
+    /** Cobrança avulsa paga de {@code cents}, com pagamento em {@code paidAt} (instante); devolve o pagamento. */
+    private UUID received(Tenant t, long cents, String paidAt) {
         UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno Sintético", "2000-01-01");
         UUID charge = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, cents, "PAID");
-        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at, status) "
-                + "values (?, ?, ?, ?, ?, ?, 'CASH', 'MANAGEMENT', ?::timestamptz, ?)", UUID.randomUUID(), t.orgId(), charge, student, t.unitId(), cents, paidAt, paymentStatus);
+        UUID payment = UUID.randomUUID();
+        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
+                + "values (?, ?, ?, ?, ?, ?, 'CASH', 'MANAGEMENT', ?::timestamptz)", payment, t.orgId(), charge, student, t.unitId(), cents, paidAt);
+        return payment;
     }
 
     private UUID paidOn(Tenant t, long cents, String due, String paidOn, String category) {
@@ -41,19 +43,20 @@ class PayableSummaryIT extends PayableBase {
     }
 
     @Test
-    @DisplayName("CA5 e CA6: Recebido pela data do pagamento no fuso da unidade, não pelo vencimento; estornado não conta")
+    @DisplayName("CA5 e CA6: Recebido pela data do pagamento no fuso da unidade, não pelo vencimento; o estornado entra e sai na data da devolução")
     void received() throws Exception {
         var t = tenantSince2026();
-        received(t, 10000, "2026-12-03T15:00:00Z", "CONFIRMED");
-        received(t, 20000, "2026-12-02T15:00:00Z", "CONFIRMED");
-        received(t, 5000, "2026-11-30T15:00:00Z", "CONFIRMED");
+        received(t, 10000, "2026-12-03T15:00:00Z");
+        received(t, 20000, "2026-12-02T15:00:00Z");
+        received(t, 5000, "2026-11-30T15:00:00Z");
         // 01h30 UTC de 01/12 é 22h30 de 30/11 em Brasília: conta em novembro.
-        received(t, 700, "2026-12-01T01:30:00Z", "CONFIRMED");
-        received(t, 99999, "2026-12-03T15:00:00Z", "REFUNDED");
+        received(t, 700, "2026-12-01T01:30:00Z");
+        BillingFixtures.refund(adminJdbc(), received(t, 99999, "2026-12-03T15:00:00Z"), 99999, "TOTAL", "2026-12-04T15:00:00Z");
         var who = staff(t, Role.COORDINATOR);
         var december = get(who, "?month=2026-12&unitId=" + t.unitId()).get("current");
         assertThat(december.get("receivedCents").asLong()).isEqualTo(30000);
-        assertThat(december.get("receivedCount").asInt()).isEqualTo(2);
+        assertThat(december.get("refundedCents").asLong()).isEqualTo(99999);
+        assertThat(december.get("receivedCount").asInt()).isEqualTo(3);
         var november = get(who, "?month=2026-11").get("current");
         assertThat(november.get("receivedCents").asLong()).isEqualTo(5700);
         assertThat(november.get("receivedCount").asInt()).isEqualTo(2);
@@ -71,7 +74,7 @@ class PayableSummaryIT extends PayableBase {
         paidOn(t, 77700, "2026-11-05", "2026-11-30", "WATER");
         UUID canceled = payable(t, "ONE_TIME", 55500L, "2026-12-03", "CANCELED");
         adminJdbc().update("update payable set canceled_at = timestamptz '2026-12-04 15:00:00+00' where id = ?", canceled);
-        received(t, 50000, "2026-12-03T15:00:00Z", "CONFIRMED");
+        received(t, 50000, "2026-12-03T15:00:00Z");
         var who = staff(t, Role.COORDINATOR);
         var current = get(who, "?month=2026-12").get("current");
         assertThat(current.get("paidCents").asLong()).isEqualTo(200000);
@@ -144,6 +147,28 @@ class PayableSummaryIT extends PayableBase {
     }
 
     @Test
+    @DisplayName("1265: pago num mês e devolvido no seguinte, o mês do pagamento não muda; o da devolução desconta e pode ficar negativo")
+    void refundedLater() throws Exception {
+        var t = tenantSince2026();
+        UUID total = received(t, 10000, "2026-11-10T15:00:00Z");
+        UUID partial = received(t, 8000, "2026-11-11T15:00:00Z");
+        var who = staff(t, Role.COORDINATOR);
+        var before = get(who, "?month=2026-11").get("current");
+        assertThat(before.get("receivedCents").asLong()).isEqualTo(18000);
+
+        BillingFixtures.refund(adminJdbc(), total, 10000, "TOTAL", "2026-12-04T15:00:00Z");
+        BillingFixtures.refund(adminJdbc(), partial, 3000, "PARTIAL", "2026-12-05T15:00:00Z");
+
+        var summary = get(who, "?month=2026-12");
+        assertThat(summary.get("previous")).isEqualTo(before);
+        var december = summary.get("current");
+        assertThat(december.get("receivedCents").asLong()).isEqualTo(-13000);
+        assertThat(december.get("refundedCents").asLong()).isEqualTo(13000);
+        assertThat(december.get("receivedCount").asInt()).isZero();
+        assertThat(december.get("resultCents").asLong()).isEqualTo(-13000);
+    }
+
+    @Test
     @DisplayName("CA4: sem unitId soma as unidades do alcance; com unitId, só a unidade")
     void units() throws Exception {
         var a = tenantSince2026();
@@ -151,8 +176,8 @@ class PayableSummaryIT extends PayableBase {
         adminJdbc().update("update unit set created_at = timestamptz '2026-01-01 12:00:00+00' where id = ?", b.unitId());
         paidOn(a, 1000, "2026-12-05", "2026-12-04", "RENT");
         paidOn(b, 2000, "2026-12-05", "2026-12-04", "RENT");
-        received(a, 300, "2026-12-03T15:00:00Z", "CONFIRMED");
-        received(b, 400, "2026-12-03T15:00:00Z", "CONFIRMED");
+        received(a, 300, "2026-12-03T15:00:00Z");
+        received(b, 400, "2026-12-03T15:00:00Z");
         var coordinator = staff(a, Role.COORDINATOR);
         var all = get(coordinator, "").get("current");
         assertThat(all.get("paidCents").asLong()).isEqualTo(3000);
@@ -202,7 +227,7 @@ class PayableSummaryIT extends PayableBase {
     void readOnly() throws Exception {
         var t = tenantSince2026();
         paidOn(t, 1000, "2026-12-05", "2026-12-04", "RENT");
-        received(t, 300, "2026-12-03T15:00:00Z", "CONFIRMED");
+        received(t, 300, "2026-12-03T15:00:00Z");
         int audits = count("select count(*) from audit_log where organization_id = ?", t.orgId());
         int payables = count("select count(*) from payable");
         String body = send(HttpMethod.GET, "/summary", null, staff(t, Role.COORDINATOR)).getContentAsString();
