@@ -13,7 +13,8 @@ import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { vi } from "vitest";
-import type { UnitDetail } from "./useUnitSettings";
+import type { OrganizationView } from "@/features/organization/useOrganization";
+import type { UnitDetail } from "@/features/units/useUnitSettings";
 
 const session = (role: string): SessionView => ({
   account: { id: "a", email: "x@x.com", name: "X" },
@@ -39,7 +40,6 @@ const detail = (id: string, name: string): UnitDetail => ({
   version: 0,
   lastChange: null,
   about: null,
-  instagram: null,
   openingHours: [],
   coverPhoto: null,
   photos: [],
@@ -74,7 +74,20 @@ const detail = (id: string, name: string): UnitDetail => ({
 });
 const reach = (d: UnitDetail) => ({ id: d.id, name: d.name, coverUrl: null });
 
-type Sent = { name: string; settings: Record<string, unknown> } & Record<string, unknown>;
+type Sent = { settings: Record<string, unknown> } & Record<string, unknown>;
+// Os dados da organização aparecem junto, no topo das abas; a "Última alteração" deles é diferente da da unidade.
+const organization: OrganizationView = {
+  name: "Academia Alfa",
+  logoUrl: null,
+  website: null,
+  instagram: null,
+  facebook: null,
+  youtube: null,
+  version: 1,
+  lastChange: { at: "2026-04-10T12:00:00Z", by: "Dono" },
+  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, notifyGraduation: true },
+  coordinator: null,
+};
 let stored: Record<string, UnitDetail>;
 let puts: { id: string; body: Sent }[];
 
@@ -99,8 +112,11 @@ function setup(
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/units/reachable", opts.reachable ?? (() => HttpResponse.json({ units: units.map(reach) }))),
-    http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "m1", name: "Judô", offered: true, classCount: 1, planCount: 3, graduationEnabled: true }] })),
+    http.get("/api/v1/organization", () => HttpResponse.json(organization)),
+    http.get("/api/v1/modalities", () => HttpResponse.json([{ id: "m1", name: "Judô", active: true, canManage: true, graduationEnabled: false, levelCount: 0, activeClasses: 1, activeStudents: 3 }])),
+    http.get("/api/v1/modalities/requests", () => HttpResponse.json([])),
     http.get("/api/v1/payment-accounts", () => HttpResponse.json([])),
+    http.get("/api/v1/payment-accounts/online-payment", () => HttpResponse.json({ enabled: true })),
     http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })), // a faixa de pagamentos da moldura (issue 97) lê as unidades; não é leitura da unidade aberta
     http.get("/api/v1/units/:id", opts.read ?? (({ params }) => HttpResponse.json(stored[String(params.id)]))),
     http.put("/api/v1/units/:id", async ({ request, params }) => {
@@ -116,7 +132,7 @@ function setup(
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[opts.path ?? `/configuracoes/unidades/${units[0]?.id ?? A}`]}>
+      <MemoryRouter initialEntries={[opts.path ?? "/configuracoes/academia"]}>
         <SessionProvider>
           <App />
           <Address />
@@ -126,31 +142,32 @@ function setup(
   );
 }
 
-const ready = async (title = "Unidade A") => {
-  await screen.findByRole("heading", { name: title, level: 1 });
-  await screen.findByLabelText("Nome");
+const ready = async () => {
+  await screen.findByRole("heading", { name: "Academia", level: 1 });
+  await screen.findByLabelText("Razão Social (Opcional)");
 };
-const save = () => screen.getByRole("button", { name: /^Salvar$/i });
-const discard = () => screen.getByRole("button", { name: /^Descartar$/i });
+// O rodapé da unidade na aba aberta; os da organização têm outros nomes.
+const save = () => screen.getByRole("button", { name: /^Salvar (Dados|Recebimento|Regras)$/i });
+const discard = () => screen.getByRole("button", { name: /^Descartar Alterações$/i });
+const legalName = () => screen.getByLabelText("Razão Social (Opcional)");
 const openTab = (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(screen.getByRole("tab", { name: new RegExp(`^${name}`) }));
 
-describe("UnitSettingsPage (RF-ORG-04)", () => {
-  it("CA1: mostra o título sem subtítulo, a última alteração e as quatro abas na ordem da especificação", async () => {
+describe("Academia: dados da unidade (RF-ORG-04)", () => {
+  it("CA1: mostra o título, a última alteração da unidade e as abas na ordem", async () => {
     setup("COORDINATOR", { units: [{ ...detail(A, "Tijuca"), lastChange: { at: "2026-05-20T15:30:00Z", by: "Bia" } }] });
-    await ready("Unidade Tijuca");
-    expect(screen.queryByText("tijuca · cada unidade tem seus dados, recebimentos e links")).not.toBeInTheDocument();
+    await ready();
     expect(screen.getByText("Última alteração em 20/05/2026 12h30 por Bia")).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Dados", "Modalidades", "Recebimento", "Regras"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos"]);
+    expect(screen.queryByLabelText("Nome")).not.toBeInTheDocument(); // o nome é o da academia (issue 1268)
   });
 
-
   it("CA8: a aba ativa vem de ?aba= (F5 mantém); aba inválida abre Dados sem erro", async () => {
-    setup("COORDINATOR", { path: `/configuracoes/unidades/${A}?aba=payments` });
-    await screen.findByRole("heading", { name: /^Unidade A$/i, level: 1 });
+    setup("COORDINATOR", { path: "/configuracoes/academia?aba=recebimento" });
+    await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
     expect(await screen.findByRole("tab", { name: /Recebimento/ })).toHaveAttribute("aria-selected", "true");
     for (const old of ["nada", "links", "teacher"]) {
       cleanup();
-      setup("COORDINATOR", { path: `/configuracoes/unidades/${A}?aba=${old}` });
+      setup("COORDINATOR", { path: `/configuracoes/academia?aba=${old}` });
       await ready();
       expect(screen.getByRole("tab", { name: /Dados/ })).toHaveAttribute("aria-selected", "true");
     }
@@ -159,12 +176,12 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await user.type(legalName(), "Dojo!");
     fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: "21999998888" } });
     await openTab(user, "Regras");
-    expect(screen.queryByLabelText("Nome")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Razão Social (Opcional)")).not.toBeInTheDocument();
     await openTab(user, "Dados");
-    expect(screen.getByLabelText("Nome")).toHaveValue("Unidade A!");
+    expect(legalName()).toHaveValue("Dojo!");
     expect(screen.getByLabelText("Telefone")).toHaveValue("(21) 99999-8888");
   });
 
@@ -174,7 +191,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await ready();
     expect(save()).toBeDisabled();
     expect(discard()).toBeDisabled();
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await user.type(legalName(), "!");
     await openTab(user, "Regras");
     await user.click(screen.getByRole("switch", { name: /^Ver Ficha do Aluno$/i }));
     expect(save()).toBeEnabled();
@@ -182,10 +199,10 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await user.click(discard());
     expect(screen.getByRole("switch", { name: /^Ver Ficha do Aluno$/i })).not.toBeChecked();
     await openTab(user, "Dados");
-    expect(screen.getByLabelText("Nome")).toHaveValue("Unidade A");
+    expect(legalName()).toHaveValue("");
     expect(save()).toBeDisabled();
     expect(discard()).toBeDisabled();
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await user.type(legalName(), "!");
     await user.click(save());
     expect(await screen.findByText("Salvo")).toBeInTheDocument();
     expect(puts).toHaveLength(1);
@@ -214,7 +231,9 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(await screen.findByText("Salvo")).toBeInTheDocument();
     expect(puts).toHaveLength(1);
     const { settings, ...data } = puts[0]!.body;
-    expect(data).toMatchObject({ name: "Unidade A", phone: "21999998888", cnpj: null, latitude: null });
+    expect(data).toMatchObject({ phone: "21999998888", cnpj: null, latitude: null });
+    expect(data).not.toHaveProperty("name");
+    expect(data).not.toHaveProperty("instagram");
     expect(settings.dueDay).toBe(20);
     expect(settings).toMatchObject({ enrollmentFeeEnabled: true, enrollmentFeeCents: 15000, trialLinkEnabled: true, selfRegistrationLinkEnabled: true, directoryEnabled: false, trialLimit: 2 });
     expect(settings.onlineMethods).toMatchObject({ bankSlip: true });
@@ -232,7 +251,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
 
   it("#638 CA7: desligar, mudar o dia, religar, salvar e reabrir mostra o que foi salvo, com os quatro no PUT", async () => {
     const user = userEvent.setup();
-    setup("COORDINATOR", { path: `/configuracoes/unidades/${A}?aba=rules` });
+    setup("COORDINATOR", { path: "/configuracoes/academia?aba=regras" });
     await user.click(await screen.findByRole("switch", { name: /^3 dias depois$/i }));
     const field = screen.getByLabelText("Dias Depois no 1º Lembrete");
     await user.clear(field);
@@ -261,7 +280,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     ["Dias Depois no 2º Lembrete", "0", "Informe um número de 1 a 60."],
     ["Dias Depois no 2º Lembrete", "3", "Use um dia diferente do 1º lembrete depois."],
   ])("#638 CA8: %s com '%s' mostra a mensagem, marca a aba e não envia", async (label, value, message) => {
-    setup("COORDINATOR", { path: `/configuracoes/unidades/${A}?aba=rules` });
+    setup("COORDINATOR", { path: "/configuracoes/academia?aba=regras" });
     fireEvent.change(await screen.findByLabelText(label), { target: { value } });
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Regras/ })).toContainElement(screen.getByRole("img", { name: /^Há erro nesta aba$/i }));
@@ -272,7 +291,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
 
   it("RN-MAT-16a CA8: desligar a troca de turma, salvar e reabrir mostra o que foi salvo, com as três chaves no PUT", async () => {
     const user = userEvent.setup();
-    setup("COORDINATOR", { path: `/configuracoes/unidades/${A}?aba=rules` });
+    setup("COORDINATOR", { path: "/configuracoes/academia?aba=regras" });
     await user.click(await screen.findByRole("switch", { name: /^Troca de turma$/i }));
     await user.click(save());
     expect(await screen.findByText("Salvo")).toBeInTheDocument();
@@ -293,7 +312,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
         HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "settings.reminders.before.days", message: "dia recusado" }] }, { status: 400 }),
       ),
     );
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await user.type(legalName(), "!");
     await user.click(save());
     expect(await screen.findByText("Dia recusado.")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Regras/ })).toHaveAttribute("aria-selected", "true");
@@ -339,7 +358,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     setup("COORDINATOR");
     await ready();
     server.use(http.put("/api/v1/units/:id", () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field, message: "recusado pelo servidor" }] }, { status: 400 })));
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await user.type(legalName(), "!");
     await user.click(save());
     await waitFor(() => expect(screen.getByRole("tab", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-selected", "true"));
     expect(screen.getByRole("tab", { name: new RegExp(`^${tab}`) })).toContainElement(screen.getByRole("img", { name: "Há erro nesta aba" }));
@@ -359,7 +378,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(puts[0]!.body).toMatchObject({ postalCode: "20040020", latitude: null, longitude: null });
   });
 
-  it("CA5: nome vazio, e-mail inválido, nenhum vencimento ou coordenadas incompletas mostram o erro no campo, bloqueiam o Salvar e marcam a aba", async () => {
+  it("CA5: e-mail inválido, vencimento fora da faixa ou coordenadas incompletas mostram o erro no campo, bloqueiam o Salvar e marcam a aba", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
@@ -369,14 +388,11 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(screen.getByRole("tab", { name: /Dados/ })).toContainElement(screen.getByRole("img", { name: /^Há erro nesta aba$/i }));
     await user.clear(screen.getByLabelText("E-mail"));
     expect(save()).toBeDisabled(); // nada mudou de fato
-    await user.clear(screen.getByLabelText("Nome"));
-    expect(screen.getByText("Informe o nome da unidade.")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Nome"), "N");
     await openTab(user, "Recebimento");
     fireEvent.change(screen.getByLabelText("Dia de Vencimento"), { target: { value: "4" } });
     expect(screen.getAllByText("Use um dia de 5 a 28.").length).toBeGreaterThan(0);
     expect(save()).toBeDisabled();
-    // Só Cobrança fica marcada: o nome já foi corrigido.
+    // Só Recebimento fica marcada: o e-mail já foi corrigido.
     expect(screen.getByRole("tab", { name: /Recebimento/ })).toContainElement(screen.getByRole("img", { name: /^Há erro nesta aba$/i }));
     fireEvent.change(screen.getByLabelText("Dia de Vencimento"), { target: { value: "7" } });
     await openTab(user, "Dados");
@@ -410,7 +426,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     fireEvent.change(screen.getByLabelText("Dia de Vencimento"), { target: { value: "" } });
     await openTab(user, "Dados");
     expect(screen.getByRole("tab", { name: /Dados/ })).not.toContainElement(screen.getByRole("img", { name: /^Há erro nesta aba$/i }));
-    await user.type(screen.getByLabelText("Nome"), "{Enter}");
+    await user.type(legalName(), "{Enter}");
     expect(screen.getByRole("tab", { name: /Recebimento/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getAllByText("Use um dia de 5 a 28.").length).toBeGreaterThan(0);
     expect(save()).toBeDisabled();
@@ -430,20 +446,17 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     expect(puts[0]!.body.settings).toMatchObject({ enrollmentFeeEnabled: true, enrollmentFeeCents: 0 });
   });
 
-  it("#921 CA5 / CA7: Dados sem fuso, modalidades nem \"Vale para todas as unidades\"; Modalidades grava na hora, sem o rodapé, que volta com alteração pendente", async () => {
+  it("#921 CA5 / CA7: Dados sem fuso nem modalidades da unidade; Modalidades não tem o rodapé, que volta com a alteração pendente", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
     expect(screen.queryByText("Fuso Horário")).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: /^Judô$/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Vale para todas as unidades")).not.toBeInTheDocument();
+    await user.type(legalName(), "!");
     await openTab(user, "Modalidades");
-    expect(await screen.findByRole("checkbox", { name: /^Judô$/i })).toBeChecked();
-    expect(screen.getByRole("link", { name: "Gerenciar Modalidades da Organização" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Salvar$/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Suas Modalidades" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Salvar (Dados|Recebimento|Regras)$/i })).not.toBeInTheDocument();
     await openTab(user, "Dados");
-    await user.type(screen.getByLabelText("Nome"), "!");
-    await openTab(user, "Modalidades");
     expect(save()).toBeEnabled();
     expect(discard()).toBeEnabled();
   });
@@ -454,7 +467,7 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     on.settings.directoryEnabled = true;
     setup("COORDINATOR", { units: [on] });
     await ready();
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await user.type(legalName(), "!");
     await user.click(save());
     await screen.findByText("Salvo");
     expect(puts[0]!.body.settings).toMatchObject({ directoryEnabled: true });
@@ -499,17 +512,17 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await expectTeacherAtHome();
   });
 
-  it("#746 CA3: a unidade é a do endereço, sem seletor, e o PUT é dela, com If-Match", async () => {
+  it("#746 CA3: a unidade é a da academia, sem seletor, e o PUT é dela, com If-Match", async () => {
     const user = userEvent.setup();
-    setup("COORDINATOR", { path: `/configuracoes/unidades/${A}` });
+    setup("COORDINATOR");
     await ready();
     expect(screen.queryByRole("button", { name: /^Unidade ativa/i })).toBeNull();
-    expect(address).toBe(`/configuracoes/unidades/${A}`);
+    expect(address).toBe("/configuracoes/academia");
     let version: string | null = null;
     server.events.on("request:start", ({ request }) => {
       if (request.method === "PUT") version = request.headers.get("If-Match");
     });
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await user.type(legalName(), "!");
     await user.click(save());
     await screen.findByText("Salvo");
     server.events.removeAllListeners();
@@ -518,10 +531,10 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
   });
 
   it.each([
-    ["COORDINATOR", `/configuracoes/unidade?aba=payments&unidade=${A}`, `/configuracoes/unidades/${A}?aba=payments`],
-    ["ADMINISTRATOR", "/configuracoes/unidade?aba=payments", `/configuracoes/unidades/${A}?aba=payments`],
-    ["COORDINATOR", "/configuracoes/unidade?aba=payments", `/configuracoes/unidades/${A}?aba=payments`],
-    ["ADMINISTRATOR", "/configuracoes/unidade?aba=links", `/configuracoes/unidades/${A}?aba=links`],
+    ["COORDINATOR", `/configuracoes/unidade?aba=payments&unidade=${A}`, `/configuracoes/academia?aba=recebimento&unidade=${A}`],
+    ["ADMINISTRATOR", "/configuracoes/unidade?aba=payments", "/configuracoes/academia?aba=recebimento"],
+    ["COORDINATOR", `/configuracoes/unidades/${A}?aba=rules`, "/configuracoes/academia?aba=regras"],
+    ["ADMINISTRATOR", "/configuracoes/unidade?aba=links", "/configuracoes/academia?aba=links"],
   ])("#746 CA7: %s em %s vai para %s", async (role, path, target) => {
     setup(role, { path });
     await waitFor(() => expect(address).toBe(target));
@@ -538,10 +551,9 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     const { container } = setup("COORDINATOR");
     await ready();
     if (tab === "Dados com erros") {
-      await user.clear(screen.getByLabelText("Nome"));
       await user.type(screen.getByLabelText("E-mail"), "ruim");
     } else if (tab !== "Dados") await openTab(user, tab);
-    if (tab === "Modalidades") await screen.findByRole("checkbox", { name: /^Judô$/i });
+    if (tab === "Modalidades") await screen.findByRole("heading", { name: "Suas Modalidades" });
     expect(await axeViolations(container)).toEqual([]);
   });
 });
@@ -549,12 +561,12 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
 const BIA = { at: "2026-05-20T15:30:00Z", by: "Bia" };
 const DIALOG = "Estes dados foram alterados por outra pessoa";
 
-// A outra pessoa já salvou: o servidor está na versão 3 com outro nome; o primeiro PUT responde 409.
+// A outra pessoa já salvou: o servidor está na versão 3 com outra razão social; o primeiro PUT responde 409.
 function conflicting(putStatuses: number[] = [409]) {
   const sent: { version: string | null; body: Sent }[] = [];
   const reads = { count: 0 };
   setup("COORDINATOR", {
-    units: [{ ...detail(A, "Unidade A"), name: "Nome da outra pessoa", version: 3, lastChange: BIA }],
+    units: [{ ...detail(A, "Unidade A"), legalName: "Outra Ltda.", version: 3, lastChange: BIA }],
     read: () => {
       reads.count += 1;
       return HttpResponse.json(stored[A]);
@@ -573,7 +585,7 @@ function conflicting(putStatuses: number[] = [409]) {
   return { sent, reads };
 }
 
-describe("UnitSettingsPage: razão social (RN-MAT-21)", () => {
+describe("Academia: razão social (RN-MAT-21)", () => {
   it("issue 768, CA5: grava a razão social, reabre com o valor, apagar manda nulo e o 400 aparece no campo", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", { units: [{ ...detail(A, "Unidade A"), legalName: "Dojo Antigo Ltda." }] });
@@ -600,20 +612,19 @@ describe("UnitSettingsPage: razão social (RN-MAT-21)", () => {
   });
 });
 
-describe("UnitSettingsPage: última alteração e edição simultânea (RF-ORG-08, RNF-15)", () => {
+describe("Academia: última alteração e edição simultânea (RF-ORG-08, RNF-15)", () => {
   it("CA9: sem registro mostra 'Ainda sem alterações'", async () => {
     setup("COORDINATOR");
     await ready();
     expect(screen.getByText("Ainda sem alterações")).toBeInTheDocument();
   });
 
-  it("CA4: o 409 abre a janela com quem alterou e os campos diferentes das quatro abas, com os dois valores; a gravação levou o If-Match lido", async () => {
+  it("CA4: o 409 abre a janela com quem alterou e os campos diferentes das abas, com os dois valores; a gravação levou o If-Match lido", async () => {
     const user = userEvent.setup();
     const { sent } = conflicting();
-    await ready("Unidade Nome da outra pessoa");
-    await user.clear(screen.getByLabelText("Nome"));
-    await user.type(screen.getByLabelText("Nome"), "Meu nome");
-    await user.type(screen.getByLabelText("Razão Social (Opcional)"), "Minha Ltda.");
+    await ready();
+    await user.clear(legalName());
+    await user.type(legalName(), "Minha Ltda.");
     await openTab(user, "Regras");
     await user.click(await screen.findByRole("switch", { name: /^Editar e Cancelar Aulas$/i }));
     await user.click(save());
@@ -621,14 +632,12 @@ describe("UnitSettingsPage: última alteração e edição simultânea (RF-ORG-0
     expect(sent[0]?.version).toBe("3");
     const legal = (await within(dialog).findByText("Razão Social (Opcional)")).closest("li")!;
     expect(legal).toHaveTextContent("Seu Valor: Minha Ltda.");
+    expect(legal).toHaveTextContent("Valor Atual: Outra Ltda.");
     expect(await within(dialog).findByText("Última alteração em 20/05/2026 12h30 por Bia")).toBeInTheDocument();
-    const nome = within(dialog).getByText("Nome").closest("li")!;
-    expect(nome).toHaveTextContent("Seu Valor: Meu nome");
-    expect(nome).toHaveTextContent("Valor Atual: Nome da outra pessoa");
     const agenda = within(dialog).getByText("Editar e Cancelar Aulas").closest("li")!;
     expect(agenda).toHaveTextContent("Seu Valor: Não");
     expect(agenda).toHaveTextContent("Valor Atual: Sim");
-    expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(2);
     expect(within(dialog).getByRole("button", { name: /^Recarregar$/i })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /^Sobrescrever$/i })).toBeInTheDocument();
   });
@@ -636,38 +645,38 @@ describe("UnitSettingsPage: última alteração e edição simultânea (RF-ORG-0
   it("CA4: Recarregar preenche o formulário com o atual, fecha e deixa o Salvar desabilitado", async () => {
     const user = userEvent.setup();
     conflicting();
-    await ready("Unidade Nome da outra pessoa");
-    await user.clear(screen.getByLabelText("Nome"));
-    await user.type(screen.getByLabelText("Nome"), "Meu nome");
+    await ready();
+    await user.clear(legalName());
+    await user.type(legalName(), "Meu texto");
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     await user.click(await within(dialog).findByRole("button", { name: /^Recarregar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByLabelText("Nome")).toHaveValue("Nome da outra pessoa");
+    expect(legalName()).toHaveValue("Outra Ltda.");
     expect(save()).toBeDisabled();
   });
 
   it("CA4: Sobrescrever regrava com a versão atual e mostra Salvo", async () => {
     const user = userEvent.setup();
     const { sent } = conflicting([409, 200]);
-    await ready("Unidade Nome da outra pessoa");
-    await user.clear(screen.getByLabelText("Nome"));
-    await user.type(screen.getByLabelText("Nome"), "Meu nome");
+    await ready();
+    await user.clear(legalName());
+    await user.type(legalName(), "Meu texto");
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     await user.click(await within(dialog).findByRole("button", { name: /^Sobrescrever$/i }));
     expect(await screen.findByText("Salvo")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(sent.map((s) => s.version)).toEqual(["3", "3"]);
-    expect(sent[1]?.body.name).toBe("Meu nome");
-    expect(screen.getByLabelText("Nome")).toHaveValue("Meu nome");
+    expect(sent[1]?.body.legalName).toBe("Meu texto");
+    expect(legalName()).toHaveValue("Meu texto");
   });
 
   it("CA4: novo 409 durante o Sobrescrever reabre o aviso", async () => {
     const user = userEvent.setup();
     const { sent, reads } = conflicting([409, 409]);
-    await ready("Unidade Nome da outra pessoa");
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await ready();
+    await user.type(legalName(), "!");
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     await user.click(await within(dialog).findByRole("button", { name: /^Sobrescrever$/i }));
@@ -680,8 +689,8 @@ describe("UnitSettingsPage: última alteração e edição simultânea (RF-ORG-0
   it("CA4: erro do servidor na consulta do estado atual mostra o erro com 'Tentar de novo'", async () => {
     const user = userEvent.setup();
     conflicting();
-    await ready("Unidade Nome da outra pessoa");
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await ready();
+    await user.type(legalName(), "!");
     server.use(http.get("/api/v1/units/:id", () => new HttpResponse(null, { status: 500 }), { once: true }));
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
@@ -693,9 +702,9 @@ describe("UnitSettingsPage: última alteração e edição simultânea (RF-ORG-0
   it("CA4: o conflito lista Lembretes automáticos e Horário de envio", async () => {
     const user = userEvent.setup();
     conflicting();
-    await ready("Unidade Nome da outra pessoa");
+    await ready();
     stored[A] = { ...stored[A]!, settings: { ...stored[A]!.settings, remindersEnabled: false, remindersHour: 14 } };
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await user.type(legalName(), "!");
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     const on = (await within(dialog).findByText("Lembretes Automáticos")).closest("li")!;
@@ -712,8 +721,8 @@ describe("UnitSettingsPage: última alteração e edição simultânea (RF-ORG-0
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     conflicting();
-    await ready("Unidade Nome da outra pessoa");
-    await user.type(screen.getByLabelText("Nome"), "!");
+    await ready();
+    await user.type(legalName(), "!");
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     await within(dialog).findByRole("button", { name: /^Sobrescrever$/i });
@@ -721,7 +730,7 @@ describe("UnitSettingsPage: última alteração e edição simultânea (RF-ORG-0
   });
 });
 
-describe("UnitSettingsPage: fotos, horário, apresentação e Instagram (issue 627)", () => {
+describe("Academia: fotos, horário e apresentação da unidade (issue 627)", () => {
   const photo = (n: number) => ({ id: `unit-a-${n}`, url: "data:image/png;base64,AAAA" });
   let photoCalls: string[];
   function photoRoutes() {
@@ -810,7 +819,7 @@ describe("UnitSettingsPage: fotos, horário, apresentação e Instagram (issue 6
     expect(screen.getByRole("button", { name: /^Adicionar Foto$/i })).toBeInTheDocument();
   });
 
-  it("CA16: dia sem período mostra Fechado; segundo período sobreposto mostra o erro, marca a aba e recusa o Salvar; corrigido, o PUT leva horário, apresentação e Instagram", async () => {
+  it("CA16: dia sem período mostra Fechado; segundo período sobreposto mostra o erro, marca a aba e recusa o Salvar; corrigido, o PUT leva horário e apresentação", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
@@ -833,17 +842,10 @@ describe("UnitSettingsPage: fotos, horário, apresentação e Instagram (issue 6
     await user.paste("x".repeat(310));
     expect(about).toHaveValue("x".repeat(300));
     expect(screen.getByText("300/300")).toBeInTheDocument();
-    const instagram = screen.getByLabelText("Instagram da Unidade");
-    expect(instagram).toHaveAccessibleDescription("Vazio, vale o da organização.");
-    await user.type(instagram, "instagram.com/x");
-    expect(save()).toBeDisabled();
-    await user.clear(instagram);
-    await user.type(instagram, "https://instagram.com/tijuca");
     await user.click(save());
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]!.body).toMatchObject({
       about: "x".repeat(300),
-      instagram: "https://instagram.com/tijuca",
       openingHours: [
         { weekday: 1, start: "08:00", end: "12:00" },
         { weekday: 1, start: "12:00", end: "16:00" },

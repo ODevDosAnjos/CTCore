@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const UNIT = "/configuracoes/unidades/00000000-0000-0000-0000-000000000021";
+const UNIT = "/configuracoes/academia";
 
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";
@@ -162,7 +162,7 @@ test("@critical Cobranças: abrir e fechar mantém o filtro; o endereço antigo 
   await expect(page).toHaveURL(new RegExp(`/cobrancas/${id}\\?status=OVERDUE$`));
 });
 
-test("Abas: Minha conta e Unidade guardam a aba no endereço, sem histórico e com F5", async ({ page }) => {
+test("Abas: Minha conta e Academia guardam a aba no endereço, sem histórico e com F5", async ({ page }) => {
   await login(page);
   await open(page, "/conta");
   await page.getByRole("tab", { name: "Segurança" }).click();
@@ -172,7 +172,7 @@ test("Abas: Minha conta e Unidade guardam a aba no endereço, sem histórico e c
 
   await open(page, UNIT);
   await page.getByRole("tab", { name: /^Recebimento/ }).click();
-  await expect(page).toHaveURL(/\/configuracoes\/unidades\/[\w-]+\?aba=payments$/);
+  await expect(page).toHaveURL(/\/configuracoes\/academia\?aba=recebimento$/);
   await page.reload();
   await expect(page.getByRole("tab", { name: /^Recebimento/ })).toHaveAttribute("aria-selected", "true");
   await page.goBack(); // a troca de aba usou replace: o voltar sai da tela

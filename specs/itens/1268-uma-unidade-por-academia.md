@@ -56,7 +56,7 @@ Migração nova: `V160` (V157 e V158 já usadas; V159 é da #1315, que entra ant
 - [x] Etapa 4: convite, Auxiliares, professor na gestão e troca de Dono sem unidades.
 - [x] Etapa 5: saem transferência, treinar em outra unidade, recesso múltiplo e alvo de comunicado; portal.
 - [x] Etapa 6: conta de recebimento única e chave "Usar pagamento online".
-- [ ] Etapa 7: área Academia, redirecionamentos, nome único e modalidades.
+- [x] Etapa 7: área Academia, redirecionamentos, nome único e modalidades.
 - [ ] Etapa 8: saem filtros, colunas e consolidado; permissões; relatórios, Início e painel.
 - [ ] Etapa 9: troca de nomes.
 - [ ] Etapa 10: testes com segunda unidade convertidos, seed, `referencia.sql` e a trava no banco.
@@ -131,6 +131,16 @@ Na etapa 6:
 - O apelido é escolhido pelo servidor ("Mercado Pago", "Mercado Pago 2"…); a tela não pede.
 - As rotas `PUT /payment-accounts/{id}/default` e `PUT /units/{id}/payment-account` saíram. A aba Pagamentos da unidade só mostra a situação, com o caminho para o Recebimento, até a etapa 7 juntar as telas.
 - Desligar ou ligar a chave audita `organization.online_payment_changed`; trocar de conta audita `payment_account.connected` e `payment_account.default_changed`.
+
+Na etapa 7:
+
+- Uma página (`/configuracoes/academia`, permissão `UNIT_SETTINGS`) com as abas Dados, Modalidades, Faixas Etárias, Recebimento, Regras e Termos. Por baixo continuam dois recursos, organização e unidade, cada um com a sua versão e o seu botão de salvar; a parte da organização é só leitura para o Administrador. Sem unidade ao alcance, a parte da unidade mostra "sem permissão".
+- Nome único (D3): o `PATCH /organization` muda o `unit.name` junto, só quando o nome muda; `PUT /units/{id}` ignora `name`. A V160 ainda precisa igualar `unit.name` ao nome da organização nos dados que já existem.
+- O Instagram da unidade sai da API e da tela (fica o da academia); a coluna fica até a limpeza.
+- Modalidades: "ativa" passa a ser ativada na organização e oferecida na unidade; ativar já oferece e desativar retira, com a auditoria das duas. `PUT /units/{id}/modalities/{modalityId}` segue na API, sem tela.
+- Os endereços antigos de Organização, Unidades, Unidade, Modalidades, Faixas Etárias, Termos e Permissões redirecionam, traduzindo `?aba=`.
+- Casos visuais que saem a mais: `configuracoes-unidade-modalidades` e `configuracoes-unidade-modalidades-recusa` (a lista por unidade deixou de existir), com as 8 imagens. As outras referências de configurações mudam e são geradas na etapa 11.
+- Testes removidos, porque a função saiu: `UnitModalitiesSection.test`, o nome em `ContactDataTest`, os casos de nome e de Instagram da unidade e o e2e de marcar modalidade na unidade. Convertidos: `UnitSettingsPage.test` virou `AcademyUnit.test`, `OrganizationSettingsPage.test` virou `AcademyOrganization.test`, o e2e `organizacao` virou `configuracoes-academia`, e o caso de `offeredUnits` de `ModalityIT` passa a provar "ativa" por academia.
 
 ## 7. Telas que este item pode mudar
 

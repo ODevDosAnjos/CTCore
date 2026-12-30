@@ -8,7 +8,7 @@ import type { Draft, SetDraft } from "./unitDraft";
 import { VISIBLE_TEACHER_KEYS } from "./useUnitSettings";
 
 // Seção Permissões do Professor (aba Regras, RF-ORG-04): os interruptores; a faixa lembra o que o Professor nunca vê.
-export function UnitTeacherTab({ d, set, unitId }: { d: Draft; set: SetDraft; unitId: string }) {
+export function UnitTeacherTab({ d, set }: { d: Draft; set: SetDraft }) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-4">
@@ -24,7 +24,7 @@ export function UnitTeacherTab({ d, set, unitId }: { d: Draft; set: SetDraft; un
               onChange={(v) => set("teacher")({ ...d.teacher, [key]: v })}
             />
           ))}
-          <Link className="w-fit text-sm font-medium underline underline-offset-2" to={hrefOf("permissionsTable", { id: unitId })}>
+          <Link className="w-fit text-sm font-medium underline underline-offset-2" to={hrefOf("permissionsTable")}>
             {t("unitSettings.permissionsLink")}
           </Link>
         </div>

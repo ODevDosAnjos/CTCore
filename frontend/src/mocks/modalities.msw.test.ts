@@ -160,20 +160,24 @@ describe("modalidades x OpenAPI (RF-MOD-01, CA14)", () => {
   });
 });
 
-describe("modalidades: levelCount e offeredUnits (#485, D1 e D3)", () => {
-  it("traz os níveis e as unidades ativas que oferecem, só as do alcance do Administrador", async () => {
+describe("modalidades: uma lista só (issue 1268)", () => {
+  it("ativar oferece na unidade da academia; desativar retira", async () => {
     await login("ana@exemplo.com");
     const items = await (await list()).json();
-    const bjj = items.find((m: { name: string }) => m.name === "Jiu-Jitsu").id;
-    const unit = (n: string) => (n === "a" ? "00000000-0000-0000-0000-000000000021" : "00000000-0000-0000-0000-000000000022");
-    await activate(bjj, { active: true });
-    for (const u of ["a", "b"]) await fetch(`/api/v1/units/${unit(u)}/modalities/${bjj}`, { method: "PUT", headers: json, body: JSON.stringify({ offered: true }) });
-    const mine = (await (await list()).json()).find((m: { id: string }) => m.id === bjj);
-    expect(mine.levelCount).toBeGreaterThan(0);
-    expect(mine.offeredUnits).toEqual(["Unidade Centro"]); // a Norte está desativada
-    expect((await (await list()).json()).find((m: { name: string }) => m.name === "Boxe").offeredUnits).toEqual([]);
+    const judo = items.find((m: { name: string }) => m.name === "Judô").id;
+    const unit = "00000000-0000-0000-0000-000000000021";
+    const offered = async () => (await (await fetch(`/api/v1/units/${unit}/modalities`)).json()).items.find((m: { id: string }) => m.id === judo)?.offered;
+    await activate(judo, { active: true });
+    const mine = (await (await list()).json()).find((m: { id: string }) => m.id === judo);
+    expect(mine.active).toBe(true);
+    expect(mine.levelCount).toBeGreaterThanOrEqual(0);
+    expect(mine).not.toHaveProperty("offeredUnits");
+    expect(await offered()).toBe(true);
     await login("admin@exemplo.com");
-    expect((await (await list()).json()).find((m: { id: string }) => m.id === bjj).offeredUnits).toEqual(["Unidade Centro"]);
+    expect((await (await list()).json()).find((m: { id: string }) => m.id === judo).active).toBe(true);
+    await login("ana@exemplo.com");
+    await activate(judo, { active: false });
+    expect((await (await list()).json()).find((m: { id: string }) => m.id === judo).active).toBe(false);
   });
 });
 

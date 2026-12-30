@@ -63,7 +63,7 @@ function setup(role: string, over: { get?: () => Response | Promise<Response>; p
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[over.at ?? "/configuracoes/organizacao?aba=termos"]}>
+      <MemoryRouter initialEntries={[over.at ?? "/configuracoes/academia?aba=termos"]}>
         <LocationProbe />
         <SessionProvider>
           <App />
@@ -74,7 +74,7 @@ function setup(role: string, over: { get?: () => Response | Promise<Response>; p
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
+  await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
   // O título é o mesmo em todas as abas: espera o conteúdo da aba.
   await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
@@ -190,7 +190,7 @@ describe("TermsTab", () => {
     setup("COORDINATOR", { get: () => (++calls === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(view("COORDINATOR"))) });
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
     await user.click(retry);
     expect(await editor()).toBeInTheDocument();
   });
@@ -198,7 +198,7 @@ describe("TermsTab", () => {
   it("CA9: o 403 do servidor mostra o estado sem permissão", async () => {
     setup("COORDINATOR", { get: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
   });
 
   it("#747 CA4: o tipo de termo fica em ?termo= sem sair da aba, vale depois de recarregar e o inválido é o de matrícula", async () => {
@@ -210,8 +210,8 @@ describe("TermsTab", () => {
     expect(screen.getByRole("tab", { name: /^Termos$/i })).toHaveAttribute("aria-selected", "true");
     first.unmount();
     for (const [at, kind] of [
-      ["/configuracoes/organizacao?aba=termos&termo=IMAGE_USE", "Uso de Imagem"],
-      ["/configuracoes/organizacao?aba=termos&termo=nada", "Termo de Matrícula"],
+      ["/configuracoes/academia?aba=termos&termo=IMAGE_USE", "Uso de Imagem"],
+      ["/configuracoes/academia?aba=termos&termo=nada", "Termo de Matrícula"],
       ["/configuracoes/termos?aba=IMAGE_USE", "Termo de Matrícula"], // D4: a busca do endereço antigo é descartada
     ]) {
       const view = setup("COORDINATOR", { at });
@@ -222,17 +222,17 @@ describe("TermsTab", () => {
     }
   });
 
-  it("#747 CA5, CA6: o endereço antigo leva à aba Termos, com Organização marcada no menu; Professor não entra", async () => {
+  it("#747 CA5, CA6: o endereço antigo leva à aba Termos, com Academia marcada no menu; Professor não entra", async () => {
     for (const role of ["COORDINATOR", "ADMINISTRATOR"]) {
       const view = setup(role, { at: "/configuracoes/termos" });
       await ready();
-      expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/organizacao?aba=termos");
+      expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/academia?aba=termos");
       expect(screen.getByRole("tab", { name: /^Termos$/i })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getAllByRole("link", { name: /^Organização$/i })[0]).toHaveAttribute("aria-current", "page");
+      expect(screen.getAllByRole("link", { name: /^Academia$/i })[0]).toHaveAttribute("aria-current", "page");
       expect(screen.queryByRole("link", { name: /^Termos$/i })).toBeNull();
       view.unmount();
     }
-    for (const at of ["/configuracoes/termos", "/configuracoes/organizacao?aba=termos"]) {
+    for (const at of ["/configuracoes/termos", "/configuracoes/academia?aba=termos"]) {
       const view = setup("TEACHER", { at });
       await expectTeacherAtHome();
       expect(screen.queryByRole("tablist")).toBeNull();

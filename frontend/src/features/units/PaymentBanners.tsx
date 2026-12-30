@@ -22,7 +22,7 @@ export function PaymentBanners({ coordinator }: { coordinator: boolean }) {
             <strong>{t(unit.paymentAccount === "TOKEN_EXPIRED" ? "layout.paymentBanner.tokenExpired" : "layout.paymentBanner.disconnected")}.</strong> {t("layout.paymentBanner.text", { unit: unit.name })}
           </span>
           {coordinator ? (
-            <Link to={`${hrefOf("organizationSettings")}?aba=recebimento`} className="font-medium underline">
+            <Link to={`${hrefOf("academySettings")}?aba=recebimento`} className="font-medium underline">
               {t("layout.paymentBanner.action")}
             </Link>
           ) : (

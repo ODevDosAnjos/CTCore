@@ -96,34 +96,24 @@ class ModalityIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA10, D1, D3: a lista traz levelCount e offeredUnits (unidades ativas que oferecem, em ordem de nome); o Administrador só as do alcance dele; outra organização não aparece")
-    void levelCountAndOfferedUnits() throws Exception {
+    @DisplayName("CA10, D1: a lista traz levelCount e active do que a academia do vínculo oferece; a ativação de outra organização não aparece; Professor 403")
+    void levelCountAndActivePerAcademy() throws Exception {
         var t = tenant();
         var other = tenant();
-        var coordinator = member(t, Role.COORDINATOR);
         UUID judo = id("Judô");
-        send(activate(judo, "{\"active\":true}"), coordinator);
         send(activate(judo, "{\"active\":true}"), member(other, Role.COORDINATOR));
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Barra', ?)", second, t.orgId(), "barra-" + second);
-        for (UUID unit : new UUID[] {t.unitId(), second}) {
-            adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true)", t.orgId(), unit, judo);
-        }
-        adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true)", other.orgId(), other.unitId(), judo);
+        var before = itemOf(body(send(list(), member(t, Role.COORDINATOR))), judo);
+        assertThat(before.get("active").asBoolean()).isFalse();
+        assertThat(before.get("levelCount").asInt()).isZero();
+
+        send(activate(judo, "{\"active\":true}"), member(t, Role.COORDINATOR));
         int levels = adminJdbc().queryForObject("select count(*) from graduation_level where organization_id = ? and modality_id = ?", Integer.class, t.orgId(), judo);
-
-        var mine = itemOf(body(send(list(), coordinator)), judo);
-        assertThat(mine.get("levelCount").asInt()).isEqualTo(levels);
-        assertThat(json.convertValue(mine.get("offeredUnits"), List.class)).containsExactly("Barra", "Unit");
-        var scoped = itemOf(body(send(list(), member(t, Role.ADMINISTRATOR))), judo);
-        assertThat(json.convertValue(scoped.get("offeredUnits"), List.class)).containsExactly("Unit");
-        var inactive = itemOf(body(send(list(), coordinator)), id("Boxe"));
-        assertThat(inactive.get("offeredUnits")).isEmpty();
-        assertThat(inactive.get("levelCount").asInt()).isZero();
-        assertThat(itemOf(body(send(list(), member(other, Role.COORDINATOR))), judo).get("offeredUnits")).hasSize(1);
-
-        adminJdbc().update("update unit set active = false where id = ?", second);
-        assertThat(json.convertValue(itemOf(body(send(list(), coordinator)), judo).get("offeredUnits"), List.class)).containsExactly("Unit");
+        for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR}) {
+            var mine = itemOf(body(send(list(), member(t, role))), judo);
+            assertThat(mine.get("active").asBoolean()).as(role.name()).isTrue();
+            assertThat(mine.get("levelCount").asInt()).isEqualTo(levels);
+            assertThat(mine.has("offeredUnits")).isFalse();
+        }
         assertThat(send(list(), member(t, Role.TEACHER)).getStatus()).isEqualTo(403);
     }
 

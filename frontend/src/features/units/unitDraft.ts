@@ -2,9 +2,8 @@ import { formatCep, formatCpfCnpj, onlyDigits } from "@/components/fields/masks"
 import type { OpeningPeriod } from "@/features/organization/publicData";
 import { type OnlineKey, type PortalRequestKey, type TeacherKey, type UnitDetail, type UnitReminders, type UnitUpdate } from "./useUnitSettings";
 
-// Rascunho único das cinco abas: textos como o usuário vê; a conversão para o corpo do PUT fica em toBody.
+// Rascunho único das abas da unidade: textos como o usuário vê; a conversão para o corpo do PUT fica em toBody.
 export type Draft = {
-  name: string;
   cnpj: string;
   legalName: string;
   postalCode: string;
@@ -30,7 +29,6 @@ export type Draft = {
   onlineMethods: Record<OnlineKey, boolean>;
   pixKeyFallbackEnabled: boolean;
   about: string;
-  instagram: string;
   hours: OpeningPeriod[];
 };
 
@@ -56,7 +54,7 @@ export const isReminderDay = (key: ReminderDayKey, text: string) => /^\d+$/.test
 export type SetDraft = <K extends keyof Draft>(key: K) => (value: Draft[K]) => void;
 /** Erros por campo: do que o usuário digitou (`problems`) ou da resposta 400 (`errors`, pela chave do servidor). */
 export type Problems = Partial<
-  Record<"name" | "cnpj" | "postalCode" | "coordinates" | "phone" | "email" | "dueDay" | "onlineMethods" | `reminders.${ReminderDayKey}` | "about" | "instagram" | `openingHours[${number}]`, string>
+  Record<"cnpj" | "postalCode" | "coordinates" | "phone" | "email" | "dueDay" | "onlineMethods" | `reminders.${ReminderDayKey}` | "about" | `openingHours[${number}]`, string>
 >;
 export type TabProps = { d: Draft; set: SetDraft; problems: Problems; errors: Record<string, string> };
 
@@ -67,7 +65,6 @@ const KEY_DIGITS = /^\d{11}$|^\d{14}$/;
 export function toDraft(d: UnitDetail): Draft {
   const s = d.settings;
   return {
-    name: d.name,
     cnpj: d.cnpj ? formatCpfCnpj(d.cnpj) : "",
     legalName: d.legalName ?? "",
     postalCode: d.postalCode ? formatCep(d.postalCode) : "",
@@ -93,7 +90,6 @@ export function toDraft(d: UnitDetail): Draft {
     onlineMethods: s.onlineMethods,
     pixKeyFallbackEnabled: s.pixKeyFallbackEnabled,
     about: d.about ?? "",
-    instagram: d.instagram ?? "",
     hours: d.openingHours,
   };
 }
@@ -110,7 +106,6 @@ export function toBody(d: Draft, base: Draft): UnitUpdate {
   const coordsTouched = d.latitude !== base.latitude || d.longitude !== base.longitude;
   const useCep = cepChanged && !coordsTouched;
   return {
-    name: d.name.trim(),
     cnpj: blankToNull(onlyDigits(d.cnpj)),
     legalName: blankToNull(d.legalName),
     postalCode: blankToNull(onlyDigits(d.postalCode)),
@@ -121,7 +116,6 @@ export function toBody(d: Draft, base: Draft): UnitUpdate {
     phone: blankToNull(d.phone),
     email: blankToNull(d.email),
     about: blankToNull(d.about),
-    instagram: blankToNull(d.instagram),
     openingHours: d.hours,
     settings: {
       dueDay: d.dueDay ?? 0,

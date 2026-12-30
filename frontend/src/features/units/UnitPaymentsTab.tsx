@@ -36,7 +36,8 @@ export function UnitPaymentsTab({ d, set, problems, errors, account, coordinator
 
   return (
     <div className="flex flex-col gap-4">
-      <UnitPaymentAccountCard account={account} coordinator={coordinator} />
+      {/* O Dono cuida da conta no cartão acima (issue 1268); aqui os demais só veem a situação. */}
+      {!coordinator && <UnitPaymentAccountCard account={account} />}
 
       {online && account.status !== "CONNECTED" && (
         <Card heading="h2" title={t("unitSettings.whileDisconnected")}>

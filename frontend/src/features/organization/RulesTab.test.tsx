@@ -77,7 +77,7 @@ function setup(role: string, initial: OrganizationView = org, read?: () => Respo
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/configuracoes/organizacao?aba=regras"]}>
+      <MemoryRouter initialEntries={["/configuracoes/academia?aba=regras"]}>
         <LocationProbe />
         <SessionProvider>
           <App />
@@ -88,13 +88,13 @@ function setup(role: string, initial: OrganizationView = org, read?: () => Respo
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
+  await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
   await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
 const days = () => screen.getByLabelText("Quantidade de Dias");
 const option = (name: string) => screen.getByRole("radio", { name });
 const other = (user: ReturnType<typeof userEvent.setup>) => user.click(option("Outro"));
-const save = () => screen.getByRole("button", { name: /^Salvar$/i });
+const save = () => screen.getByRole("button", { name: /^Salvar Regras da Academia$/i });
 const conflictOnce = () =>
   server.use(
     http.patch(
@@ -114,7 +114,7 @@ const conflictOnce = () =>
     ),
   );
 
-describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
+describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
   it("CA1/CA2: abre com ?aba=regras, a segunda aba, e cada regra fica sob o seu grupo", async () => {
     setup("COORDINATOR", { ...org, rules: { ...rules, deactivationDays: 45 } });
     await ready();
@@ -225,7 +225,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     const item = (await within(dialog).findByText("Prazo para Bloquear por Atraso")).closest("li")!;
     expect(item).toHaveTextContent("Seu Valor: 45");
     expect(item).toHaveTextContent("Valor Atual: 60");
-    expect(within(dialog).queryByText("Nome da Organização")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("Nome da Academia")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Sobrescrever$/i }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(writes).toHaveLength(1);
@@ -253,10 +253,10 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
   it("CA8: o Administrador vê tudo desabilitado, com o aviso de leitura e sem Salvar nem Descartar", async () => {
     setup("ADMINISTRATOR");
     await ready();
-    expect(screen.getByText("Você pode ver estes dados, mas só o Coordenador altera.")).toBeInTheDocument();
+    expect(screen.getByText("Só o Coordenador altera as regras de inativação.")).toBeInTheDocument();
     for (const input of screen.getAllByRole("textbox")) expect(input).toBeDisabled();
     for (const r of screen.getAllByRole("radio")) expect(r).toBeDisabled();
-    for (const name of ["Salvar", "Descartar"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    for (const name of ["Salvar Regras da Academia", "Descartar"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });
 
   it("CA10: carregando, erro com Tentar de novo e sem permissão aparecem abaixo das abas", async () => {
@@ -267,14 +267,15 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     let fail = true;
     const second = setup("COORDINATOR", org, () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(org)));
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
     fail = false;
     await user.click(retry);
     await ready();
     expect(option("30 dias")).toBeChecked();
     second.unmount();
     setup("ADMINISTRATOR", org, () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
+    // Sem unidade no alcance deste teste, a parte da unidade também avisa a falta de acesso.
+    expect((await screen.findAllByRole("heading", { name: /^Você Não Tem Acesso$/i })).length).toBeGreaterThan(0);
   });
 
   it.each([

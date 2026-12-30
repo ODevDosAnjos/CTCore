@@ -11,7 +11,7 @@ import { ActionError } from "@/components/errors/ActionError";
 
 type Errors = Partial<Record<"holderName" | "holderDocument" | "billingEmail", string>>;
 
-// RF-ASS-01 (issue 128): dados do titular da cobrança, a única porta para editá-los (sai de Organização › Geral). Tudo é opcional; vazio limpa.
+// RF-ASS-01 (issue 128): dados do titular da cobrança, a única porta para editá-los (sai de Academia › Dados). Tudo é opcional; vazio limpa.
 // O servidor valida de novo (CPF/CNPJ, e-mail e tamanho) e o erro dele cai no campo.
 export function BillingDataCard({ billing }: { billing: Billing }) {
   const { t } = useTranslation();

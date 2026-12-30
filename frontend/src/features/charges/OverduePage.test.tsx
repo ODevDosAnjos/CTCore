@@ -128,17 +128,17 @@ describe("OverduePage (RF-COB-06)", () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/unidades/u1?aba=rules");
+    expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/academia?aba=regras");
     expect(screen.queryByRole("region", { name: "Mensagem Pronta do Lembrete" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Editar texto/ })).toBeNull();
   });
 
-  it("#748 CA6: sem unidade ao alcance, Configurar leva à lista de Unidades", async () => {
+  it("#748 CA6: sem unidade ao alcance, Configurar continua levando às Regras da academia", async () => {
     setup();
     server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [] })));
     await ready();
     await screen.findAllByText("Ana Souza");
-    await waitFor(() => expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/unidades"));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/academia?aba=regras"));
   });
 
   it("CA4: Registrar abre o registro de pagamento; na cobrança bloqueada a linha traz Renegociar no lugar", async () => {

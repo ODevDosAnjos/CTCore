@@ -11,14 +11,13 @@ const groupIds = (role: string, catalog = allAvailable) => buildMenu(mockPermiss
 const itemIds = (role: string) => buildMenu(mockPermissions(role), t, allAvailable).flatMap((g) => g.items.map((i) => i.id));
 
 describe("buildMenu", () => {
-  it("CA11: Professor não vê Financeiro nem Configurações; Administrador vê Unidade (#746); Coordenador vê tudo", () => {
+  it("CA11: Professor não vê Financeiro nem Configurações; Administrador vê Academia (#746, issue 1268); Coordenador vê tudo", () => {
     expect(groupIds("TEACHER")).toEqual(["home", "operation", "reports"]);
     expect(groupIds("TEACHER")).not.toContain("finance");
-    expect(itemIds("ADMINISTRATOR")).toContain("units");
+    expect(itemIds("ADMINISTRATOR")).toContain("academySettings");
     expect(itemIds("ADMINISTRATOR")).not.toContain("subscription");
-    expect(itemIds("ADMINISTRATOR")).toContain("organizationSettings");
     expect(groupIds("COORDINATOR")).toEqual(menuCatalog.map((g) => g.id));
-    expect(itemIds("COORDINATOR")).toContain("units");
+    expect(itemIds("COORDINATOR")).toContain("academySettings");
   });
 
   it("CA11: nível NONE some, grupo vazio some e a ordem é a do catálogo; portal não tem menu", () => {
@@ -43,12 +42,11 @@ describe("buildMenu", () => {
     const finance = grp("finance", [it_("collections", "/cobrancas"), it_("upcomingCharges", "/cobrancas/proximas-mensalidades"), it_("overdue", "/cobrancas/atrasados"), it_("dailyReceipts", "/cobrancas/recebimentos"), it_("payables", "/contas-a-pagar"), it_("plans", "/planos"), it_("benefits", "/beneficios")]);
     const dataSecurity = it_("dataSecurity", "/configuracoes/dados-e-seguranca");
     const subscription = it_("subscription", "/configuracoes/assinatura");
-    const org = it_("organizationSettings", "/configuracoes/organizacao");
-    const units = it_("units", "/configuracoes/unidades");
+    const academy = it_("academySettings", "/configuracoes/academia");
     const rest = [home, people, operation, finance];
     const coordinatorRest = [home, grp("people", [...people.items, administrators]), operation, finance];
-    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [org, units, subscription, dataSecurity])]);
-    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [org, units, dataSecurity])]);
+    expect(bare(buildMenu(mockPermissions("COORDINATOR"), t))).toEqual([...coordinatorRest, grp("settings", [academy, subscription, dataSecurity])]);
+    expect(bare(buildMenu(mockPermissions("ADMINISTRATOR"), t))).toEqual([...rest, grp("settings", [academy, dataSecurity])]);
   });
 
   it("issue 909 (CA10): o menu não tem Feriados e Recessos", () => {

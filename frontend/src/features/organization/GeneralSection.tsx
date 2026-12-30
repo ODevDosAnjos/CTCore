@@ -2,21 +2,12 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EditConflictDialog, type Difference } from "@/components/EditConflictDialog";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
-import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
-import { useTabParam } from "@/components/ui/useTabParam";
-import { AgeRangesTab } from "@/features/age-ranges/AgeRangesTab";
-import { useSession } from "@/features/auth/SessionProvider";
-import { ModalitiesTab } from "@/features/modalities/ModalitiesTab";
-import { TermsTab } from "@/features/terms/TermsTab";
 import { ApiError } from "@/lib/api";
 import { useEditConflict } from "@/lib/useEditConflict";
 import { BrandCard } from "./BrandCard";
 import { CoordinationCard } from "./CoordinationCard";
 import { OrganizationPane, type Api } from "./OrganizationPane";
-import { PaymentAccountsTab } from "./PaymentAccountsTab";
-import { RulesTab } from "./RulesTab";
 import { badLinks, LINK_KEYS, SocialLinksCard, type Links } from "./SocialLinksCard";
 import type { OrganizationView } from "./useOrganization";
 import { ActionError } from "@/components/errors/ActionError";
@@ -124,7 +115,7 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
             {t("organization.discard")}
           </Button>
           <Button type="submit" loading={busy} disabled={!dirty || blocked}>
-            {t("organization.save")}
+            {t("organization.saveData")}
           </Button>
         </div>
       )}
@@ -145,49 +136,13 @@ function OrganizationForm({ view, api, canEdit, onTransferred }: { view: Organiz
   );
 }
 
-function GeneralTab({ canEdit }: { canEdit: boolean }) {
+// RF-ORG-01: nome, marca, redes e Coordenação, no topo da aba Dados da Academia. O Dono edita; os demais só veem (a barreira é o servidor).
+export function GeneralSection({ canEdit }: { canEdit: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
   return (
-    <OrganizationPane canEdit={canEdit}>
+    <OrganizationPane canEdit={canEdit} readOnlyText="organization.readOnlyData">
       {(view, api) => <OrganizationForm view={view} api={api} canEdit={canEdit} onTransferred={() => toast.success(t("organization.transfer.done"))} />}
     </OrganizationPane>
-  );
-}
-
-const TABS = ["geral", "regras", "modalidades", "faixas-etarias", "termos"] as const;
-// Recebimento é só do Coordenador (RF-PAG-01): para os demais a aba não existe e `?aba=recebimento` cai na Geral.
-const COORDINATOR_TABS = [...TABS, "recebimento"] as const;
-
-// RF-ORG-01: o Coordenador edita; o Administrador só vê (D8). A barreira é o servidor; aqui só se esconde o que não funciona.
-export function OrganizationSettingsPage() {
-  const { t } = useTranslation();
-  const { state } = useSession();
-  const session = state.status === "ready" ? state.session : undefined;
-  const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
-  const ids: readonly (typeof COORDINATOR_TABS)[number][] = role === "COORDINATOR" ? COORDINATOR_TABS : TABS;
-  const [tab, setTab] = useTabParam(ids);
-  const content = {
-    geral: <GeneralTab canEdit={role === "COORDINATOR"} />,
-    regras: <RulesTab canEdit={role === "COORDINATOR"} />,
-    modalidades: <ModalitiesTab />,
-    "faixas-etarias": <AgeRangesTab />,
-    termos: <TermsTab />,
-    recebimento: <PaymentAccountsTab />,
-  };
-  return (
-    <div className="flex flex-col gap-4">
-      <PageHeader title={t("organization.title")} />
-      <Tabs
-        label={t("organization.tabs.label")}
-        value={tab}
-        onValueChange={setTab}
-        tabs={ids.map((id) => ({
-          id,
-          label: t(`organization.tabs.${id}`),
-          content: content[id],
-        }))}
-      />
-    </div>
   );
 }

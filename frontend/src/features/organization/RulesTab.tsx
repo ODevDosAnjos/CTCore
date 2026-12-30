@@ -114,7 +114,7 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
             {t("organization.discard")}
           </Button>
           <Button type="submit" loading={busy} disabled={!dirty || blocked}>
-            {t("organization.save")}
+            {t("organization.saveRules")}
           </Button>
         </div>
       )}
@@ -143,5 +143,5 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
 }
 
 export function RulesTab({ canEdit }: { canEdit: boolean }) {
-  return <OrganizationPane canEdit={canEdit}>{(view, api) => <RulesForm view={view} api={api} canEdit={canEdit} />}</OrganizationPane>;
+  return <OrganizationPane canEdit={canEdit} readOnlyText="organization.readOnlyRules">{(view, api) => <RulesForm view={view} api={api} canEdit={canEdit} />}</OrganizationPane>;
 }

@@ -1,9 +1,7 @@
-import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
-import { hrefOf } from "@/routes";
 import type { PaymentAccountState } from "./useUnitSettings";
 
 export type UnitAccount = {
@@ -21,10 +19,9 @@ const LABEL: Record<PaymentAccountState, string> = {
   NOT_USED: "unitSettings.notUsed",
 };
 
-const organizationTab = () => `${hrefOf("organizationSettings")}?aba=recebimento`;
-
-// RF-PAG-01: a conta que recebe pela unidade e a situação dela. A referência da conta nunca chega ao navegador (RN-PAG-02).
-export function UnitPaymentAccountCard({ account, coordinator }: { account: UnitAccount; coordinator: boolean }) {
+// RF-PAG-01: a conta que recebe pela academia e a situação dela, para quem não a muda (o Dono usa o cartão da conta).
+// A referência da conta nunca chega ao navegador (RN-PAG-02).
+export function UnitPaymentAccountCard({ account }: { account: UnitAccount }) {
   const { t } = useTranslation();
   const { status, at, by, name } = account;
   const date = at ? formatDate(at) : "";
@@ -50,24 +47,9 @@ export function UnitPaymentAccountCard({ account, coordinator }: { account: Unit
           </div>
           {name && <p className="break-words text-sm font-medium">{name}</p>}
           <p className="text-sm text-muted-foreground">{text}</p>
-          {lost &&
-            (coordinator ? (
-              <Link to={organizationTab()} className="text-sm font-medium underline">
-                {t("unitSettings.reconnect")}
-              </Link>
-            ) : (
-              <p className="text-sm font-medium">{t("unitSettings.askCoordinator")}</p>
-            ))}
+          {lost && <p className="text-sm font-medium">{t("unitSettings.askCoordinator")}</p>}
         </div>
-        {coordinator ? (
-          !lost && (
-            <Link to={organizationTab()} className="text-sm font-medium underline">
-              {t("unitSettings.accountManage")}
-            </Link>
-          )
-        ) : (
-          <p className="text-sm text-muted-foreground">{t("unitSettings.accountByCoordinator")}</p>
-        )}
+        <p className="text-sm text-muted-foreground">{t("unitSettings.accountByCoordinator")}</p>
       </div>
     </Card>
   );

@@ -70,7 +70,7 @@ function setup({ users = USERS as unknown[], twoFactor = true, reauth, transfer,
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/configuracoes/organizacao"]}>
+      <MemoryRouter initialEntries={["/configuracoes/academia"]}>
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -137,7 +137,7 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     expect(await screen.findByText("Coordenação transferida.")).toBeInTheDocument();
     expect(transfers).toEqual([{ token: "tok", body: { email: "carla@alfa.test", confirmation: "transferir", keepAsAdministrator: true } }]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /^Organização$/i, level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Academia$/i, level: 1 })).toBeInTheDocument();
   });
 
   it("CA9: sem Administrador ativo o seletor mostra Nenhum Administrador ativo e o botão não habilita", async () => {
@@ -302,7 +302,7 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
   it("CA7: Administrador não vê o botão", async () => {
     setup();
     role = "ADMINISTRATOR";
-    expect(await screen.findByRole("heading", { name: /^Organização$/i, level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Academia$/i, level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Transferir Coordenação$/i })).not.toBeInTheDocument();
   });
 

@@ -3,8 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
-const UNIT = "/configuracoes/unidades/00000000-0000-0000-0000-000000000021";
-const TAB = "/configuracoes/organizacao?aba=recebimento";
+const TAB = "/configuracoes/academia?aba=recebimento";
 
 // A sessão simulada vive na memória da página: a navegação é feita pelo roteador, sem recarregar de verdade.
 async function open(page: Page, path: string) {
@@ -40,13 +39,11 @@ for (const scheme of ["light", "dark"] as const) {
     await online.click();
     await page.getByRole("button", { name: "Sim, Desligar" }).click();
     await expect(online).not.toBeChecked();
-    await open(page, `${UNIT}?aba=payments`);
-    await expect(page.getByText("Sem pagamento online", { exact: true })).toBeVisible();
-    await expect(page.getByRole("switch", { name: /online/ })).toHaveCount(0);
+    // Na mesma aba, a parte da unidade é lida de novo: sem pagamento online não há meios online para ligar.
+    await expect(page.getByRole("switch", { name: /^Aceitar .+ online$/ })).toHaveCount(0);
     await noSideScroll(page);
     await accessible(page);
 
-    await open(page, TAB);
     await online.click();
     await page.getByRole("button", { name: "Sim, Ligar" }).click();
     await expect(online).toBeChecked();

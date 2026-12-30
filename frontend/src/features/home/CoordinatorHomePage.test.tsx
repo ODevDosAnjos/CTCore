@@ -112,7 +112,7 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     expect(screen.queryByRole("region", { name: /^Por unidade$/i })).not.toBeInTheDocument();
     expect(screen.queryByText("A Receber")).not.toBeInTheDocument();
     // RF-CAD-05: os primeiros passos ficam entre a atenção e os números.
-    expect(await screen.findByRole("link", { name: "Enviar logo" })).toHaveAttribute("href", "/configuracoes/organizacao?aba=geral");
+    expect(await screen.findByRole("link", { name: "Enviar logo" })).toHaveAttribute("href", "/configuracoes/academia?aba=dados");
     const text = screen.getByRole("main").textContent ?? "";
     const at = ["Precisa de Atenção", "Primeiros Passos", "Alunos Ativos"].map((s) => text.indexOf(s));
     expect(at).toEqual([...at].sort((a, b) => a - b));

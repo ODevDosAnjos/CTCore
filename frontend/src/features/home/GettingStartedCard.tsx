@@ -17,19 +17,18 @@ export interface GettingStartedStep {
   unitId?: string | null;
 }
 
-const organizationTab = (tab: string) => `${hrefOf("organizationSettings")}?aba=${tab}`;
-const unitTab = (unitId: string, tab: string) => `${hrefOf("unitSettings", { id: unitId })}?aba=${tab}`;
+const academyTab = (tab: string) => `${hrefOf("academySettings")}?aba=${tab}`;
 
-const TARGET: Record<GettingStartedStepId, (unitId: string) => string> = {
-  UNIT_DATA: (unitId) => unitTab(unitId, "data"),
-  LOGO: () => organizationTab("geral"),
-  MODALITIES: () => organizationTab("modalidades"),
+const TARGET: Record<GettingStartedStepId, () => string> = {
+  UNIT_DATA: () => academyTab("dados"),
+  LOGO: () => academyTab("dados"),
+  MODALITIES: () => academyTab("modalidades"),
   PLANS: () => hrefOf("plans"),
   TEACHERS: () => hrefOf("teachers"),
   CLASSES: () => hrefOf("classes"),
   STUDENTS: () => hrefOf("enrollment"),
-  PAYMENT_ACCOUNT: () => organizationTab("recebimento"),
-  PIX_KEY: (unitId) => unitTab(unitId, "payments"),
+  PAYMENT_ACCOUNT: () => academyTab("recebimento"),
+  PIX_KEY: () => academyTab("recebimento"),
   ADMINISTRATORS: () => hrefOf("administrators"),
 };
 
@@ -47,7 +46,7 @@ export function GettingStartedList({ title, steps, links = false }: { title: str
               <Badge tone="ok">{t("home.gettingStarted.done")}</Badge>
             ) : links ? (
               <Button asChild variant="secondary" className="h-11">
-                <Link to={TARGET[s.id](s.unitId ?? "")}>{t(`home.gettingStarted.steps.${s.id}.action`)}</Link>
+                <Link to={TARGET[s.id]()}>{t(`home.gettingStarted.steps.${s.id}.action`)}</Link>
               </Button>
             ) : (
               <Badge tone="neutral">{t("home.gettingStarted.pending")}</Badge>

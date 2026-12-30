@@ -1,53 +1,63 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router";
 import { CircleAlert } from "lucide-react";
 import { EditConflictDialog, type Difference } from "@/components/EditConflictDialog";
 import { LastChange } from "@/components/LastChange";
 import { isValidCnpj, isValidPhone, onlyDigits } from "@/components/fields/masks";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
-import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
-import { useTabParam } from "@/components/ui/useTabParam";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { useEditConflict } from "@/lib/useEditConflict";
-import { useSession } from "@/features/auth/SessionProvider";
 import { UnitDataTab } from "./UnitDataTab";
-import { UnitModalitiesSection } from "./UnitModalitiesSection";
 import { UnitPaymentsTab } from "./UnitPaymentsTab";
 import { UnitRemindersTab } from "./UnitRemindersTab";
 import { UnitRequestsCard } from "./UnitRequestsCard";
 import { UnitTeacherTab } from "./UnitTeacherTab";
 import { EMAIL, REMINDER_MAX, coordinate, hoursText, isReminderDay, toBody, toDraft, type Draft, type Problems, type ReminderDayKey } from "./unitDraft";
-import { ABOUT_MAX, isWebLink, openingHoursProblems } from "@/features/organization/publicData";
-import { ONLINE_KEYS, PORTAL_REQUEST_KEYS, VISIBLE_TEACHER_KEYS, useUnitDetail, type UnitDetail } from "./useUnitSettings";
+import { ABOUT_MAX, openingHoursProblems } from "@/features/organization/publicData";
+import { ONLINE_KEYS, PORTAL_REQUEST_KEYS, VISIBLE_TEACHER_KEYS, type UnitDetail, type useUnitDetail } from "./useUnitSettings";
 import { ActionError } from "@/components/errors/ActionError";
 
-const TABS = ["data", "modalities", "payments", "rules"] as const;
-type TabId = (typeof TABS)[number];
+/** As partes da unidade dentro da Academia (issue 1268): cada uma numa aba, com o mesmo rascunho. */
+const SECTIONS = ["dados", "recebimento", "regras"] as const;
+export type UnitSection = (typeof SECTIONS)[number];
+export interface UnitSections {
+  /** Marca da aba com erro. */
+  flag: (tab: string) => ReactNode;
+  section: (id: UnitSection) => ReactNode;
+}
 
-// Aba de cada erro do servidor; o que não é de Recebimento nem de Regras (nome, endereço, contatos...) é da aba Dados.
-const tabOfServerField = (field: string): TabId => {
-  if (/^settings\.(dueDay|enrollmentFee|pixKey|onlineMethods|pixKeyFallbackEnabled)/.test(field)) return "payments";
-  return /^settings\.(reminders|portalRequests|teacherPermissions)/.test(field) ? "rules" : "data";
+// Aba de cada erro do servidor; o que não é de Recebimento nem de Regras (endereço, contatos...) é da aba Dados.
+const sectionOfServerField = (field: string): UnitSection => {
+  if (/^settings\.(dueDay|enrollmentFee|pixKey|onlineMethods|pixKeyFallbackEnabled)/.test(field)) return "recebimento";
+  return /^settings\.(reminders|portalRequests|teacherPermissions)/.test(field) ? "regras" : "dados";
 };
 
-function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useUnitDetail> }) {
+export function UnitSettingsForm({
+  detail,
+  api,
+  coordinator,
+  tab,
+  setTab,
+  children,
+}: {
+  detail: UnitDetail;
+  api: ReturnType<typeof useUnitDetail>;
+  coordinator: boolean;
+  tab: string;
+  setTab: (id: string) => void;
+  children: (unit: UnitSections) => ReactNode;
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const { save, adopt } = api;
-  const { state } = useSession();
-  const coordinator = state.status === "ready" && state.session.links.find((l) => l.id === state.session.activeLinkId)?.role === "COORDINATOR";
   const saveButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const conflict = useEditConflict(api.fetchCurrent);
   const [nonce, setNonce] = useState(0); // "Descartar" e "Recarregar" remontam os campos, que guardam o valor inicial por conta própria
   const [base, setBase] = useState(() => toDraft(detail));
   const [d, setD] = useState(base);
-  const [tab, setTab] = useTabParam<TabId>(TABS);
   const [focusError, setFocusError] = useState(0);
   const wantsFocus = useRef(false); // Enter com erro: o foco vai ao primeiro campo inválido quando a aba abrir
   const [busy, setBusy] = useState(false);
@@ -65,7 +75,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
     "reminders.before": reminderProblem("before"),
     "reminders.afterFirst": reminderProblem("afterFirst"),
     "reminders.afterSecond": reminderProblem("afterSecond"),
-    name: d.name.trim() === "" ? t("unitSettings.nameRequired") : d.name.trim().length > 120 ? t("unitSettings.nameTooLong") : undefined,
     cnpj: d.cnpj !== "" && !isValidCnpj(d.cnpj) ? t("unitSettings.cnpjInvalid") : undefined,
     postalCode: d.postalCode !== "" && onlyDigits(d.postalCode).length !== 8 ? t("unitSettings.postalCodeInvalid") : undefined,
     coordinates:
@@ -76,7 +85,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
     email: d.email.trim() !== "" && !EMAIL.test(d.email.trim()) ? t("unitSettings.emailInvalid") : undefined,
     dueDay: d.dueDay === null || d.dueDay < 5 || d.dueDay > 28 ? t("unitSettings.dueDayInvalid") : undefined,
     about: d.about.trim().length > ABOUT_MAX ? t("unitSettings.aboutTooLong") : undefined,
-    instagram: isWebLink(d.instagram) ? undefined : t("unitSettings.instagramInvalid"),
     // RN-PAG-04a: ao menos um meio online fica ligado, como no servidor.
     onlineMethods: ONLINE_KEYS.some((k) => d.onlineMethods[k]) ? undefined : t("unitSettings.onlineNone"),
   };
@@ -85,13 +93,13 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   const dirty = JSON.stringify(d) !== JSON.stringify(base);
   const blocked = Object.values(problems).some(Boolean);
   // Abas com erro: o que foi digitado (vencimento e meios online são de Recebimento, lembretes são de Regras, o resto é de Dados) e o que o servidor recusou.
-  const tabOfProblem = (key: string): TabId => (key.startsWith("reminders.") ? "rules" : key === "dueDay" || key === "onlineMethods" ? "payments" : "data");
-  const localErrors = new Set(Object.entries(problems).flatMap(([k, v]): TabId[] => (v ? [tabOfProblem(k)] : [])));
-  const withError = new Set<TabId>([...localErrors, ...Object.keys(errors).map(tabOfServerField)]);
+  const sectionOfProblem = (key: string): UnitSection => (key.startsWith("reminders.") ? "regras" : key === "dueDay" || key === "onlineMethods" ? "recebimento" : "dados");
+  const localErrors = new Set(Object.entries(problems).flatMap(([k, v]): UnitSection[] => (v ? [sectionOfProblem(k)] : [])));
+  const withError = new Set<string>([...localErrors, ...Object.keys(errors).map(sectionOfServerField)]);
 
   // Depois de abrir a aba com o erro, o foco vai ao primeiro campo inválido dela.
   useEffect(() => {
-    if (!wantsFocus.current || tab !== "data") return; // a troca de aba é navegação: o foco espera a aba Dados abrir
+    if (!wantsFocus.current || tab !== "dados") return; // a troca de aba é navegação: o foco espera a aba Dados abrir
     wantsFocus.current = false;
     form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [focusError, tab]);
@@ -113,7 +121,7 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       }
       const fields = e instanceof ApiError ? e.fields : [];
       setErrors(Object.fromEntries(fields.map((f) => [f.field, f.message])));
-      const first = fields.map((f) => tabOfServerField(f.field)).sort((a, b) => TABS.indexOf(a) - TABS.indexOf(b))[0];
+      const first = fields.map((f) => sectionOfServerField(f.field)).sort((a, b) => SECTIONS.indexOf(a) - SECTIONS.indexOf(b))[0];
       if (first) setTab(first);
       toast.error(fields.length ? t("unitSettings.saveError") : <ActionError plain error={e} />);
     } finally {
@@ -134,7 +142,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       typeof v === "boolean" ? t(v ? "editConflict.yes" : "editConflict.no") : Array.isArray(v) ? v.join(", ") : v === null || v === "" ? t("editConflict.empty") : String(v);
     const money = (v: unknown) => (typeof v === "number" ? formatCurrency(v) : text(v));
     const fields: [string, unknown, unknown, (v: unknown) => string][] = [
-      [t("unitSettings.name"), d.name.trim(), c.name, text],
       [t("unitSettings.cnpj"), d.cnpj, c.cnpj, text],
       [t("unitSettings.legalName"), d.legalName.trim(), c.legalName, text],
       [t("unitSettings.postalCode"), d.postalCode, c.postalCode, text],
@@ -172,7 +179,6 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
         text,
       ]),
       [t("unitSettings.about"), d.about.trim(), c.about, text],
-      [t("unitSettings.instagram"), d.instagram.trim(), c.instagram, text],
       [t("unitSettings.hours.title"), hoursText(d.hours), hoursText(c.hours), text],
     ];
     return fields
@@ -191,72 +197,70 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
   }
 
   const shared = { d, set, problems, errors };
-  const flag = (id: TabId) =>
+  const flag = (id: string) =>
     withError.has(id) ? <CircleAlert role="img" aria-label={t("unitSettings.tabError")} className="ml-1 inline size-4 align-text-bottom text-danger-foreground" /> : undefined;
-  const tabs = (
-    [
-      { id: "data", content: <UnitDataTab {...shared} detail={detail} photos={api.photos} /> },
-      { id: "modalities", content: <UnitModalitiesSection unitId={detail.id} unitName={detail.name} /> },
-      {
-        id: "payments",
-        content: (
-          <UnitPaymentsTab
-            {...shared}
-            coordinator={coordinator}
-            account={{
-              status: detail.settings.paymentAccount,
-              name: detail.settings.paymentAccountName,
-              at: detail.settings.paymentAccountAt,
-              by: detail.settings.paymentAccountBy,
-            }}
-          />
-        ),
-      },
-      {
-        id: "rules",
-        content: (
-          <div className="flex flex-col gap-4">
-            <UnitRemindersTab {...shared} />
-            <UnitRequestsCard d={d} set={set} />
-            <UnitTeacherTab d={d} set={set} unitId={detail.id} />
-          </div>
-        ),
-      },
-    ] as const
-  ).map((item) => ({ id: item.id, content: item.content, label: t(`unitSettings.tabs.${item.id}`), badge: flag(item.id) }));
+
+  const cards: Record<UnitSection, () => ReactNode> = {
+    dados: () => <UnitDataTab {...shared} detail={detail} photos={api.photos} />,
+    recebimento: () => (
+      <UnitPaymentsTab
+        {...shared}
+        coordinator={coordinator}
+        account={{
+          status: detail.settings.paymentAccount,
+          name: detail.settings.paymentAccountName,
+          at: detail.settings.paymentAccountAt,
+          by: detail.settings.paymentAccountBy,
+        }}
+      />
+    ),
+    regras: () => (
+      <div className="flex flex-col gap-4">
+        <UnitRemindersTab {...shared} />
+        <UnitRequestsCard d={d} set={set} />
+        <UnitTeacherTab d={d} set={set} />
+      </div>
+    ),
+  };
+
+  // Um formulário por aba, todos sobre o mesmo rascunho: o que foi digitado numa aba continua ao trocar, e Salvar grava a unidade inteira.
+  const section = (id: UnitSection) => (
+    <form
+      key={`${id}-${nonce}`}
+      ref={form}
+      className="flex flex-col gap-4"
+      noValidate
+      // Com o botão desabilitado o Enter não envia: abre a primeira aba com erro; em Dados, o foco vai ao primeiro campo inválido (CA5).
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || !blocked || !(e.target instanceof HTMLInputElement)) return;
+        e.preventDefault();
+        const first = SECTIONS.find((s) => localErrors.has(s))!;
+        wantsFocus.current = first === "dados";
+        setTab(first);
+        setFocusError((n) => n + 1);
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!blocked && dirty && !busy) void submit();
+      }}
+    >
+      {cards[id]()}
+      {/* R5: o texto de estado vem depois do conteúdo. */}
+      <LastChange value={detail.lastChange} />
+      <div className="sticky bottom-14 z-20 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t bg-background px-4 py-3 md:bottom-0">
+        <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={discard}>
+          {t("unitSettings.discard")}
+        </Button>
+        <Button ref={saveButton} type="submit" loading={busy} disabled={blocked || !dirty}>
+          {t(`unitSettings.saveSection.${id}`)}
+        </Button>
+      </div>
+    </form>
+  );
 
   return (
     <>
-      <form
-        key={nonce}
-        ref={form}
-        className="flex flex-col gap-4"
-        noValidate
-        // Com o botão desabilitado o Enter não envia: abre a primeira aba com erro; em Dados, o foco vai ao primeiro campo inválido (CA5).
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" || !blocked || !(e.target instanceof HTMLInputElement)) return;
-          e.preventDefault();
-          const first = TABS.find((id) => localErrors.has(id))!;
-          wantsFocus.current = first === "data";
-          setTab(first);
-          setFocusError((n) => n + 1);
-        }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!blocked && dirty && !busy) void submit();
-        }}
-      >
-        <Tabs label={t("unitSettings.tabsLabel")} tabs={tabs} value={tab} onValueChange={setTab} />
-        {/* Na aba Modalidades cada caixa já grava: o rodapé só aparece se outra aba deixou alteração pendente (D7). */}
-        {(tab !== "modalities" || dirty) && <div className="sticky bottom-14 z-20 -mx-4 flex flex-wrap items-center justify-end gap-3 border-t bg-background px-4 py-3 md:bottom-0">
-          <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={discard}>
-            {t("unitSettings.discard")}
-          </Button>
-          <Button ref={saveButton} type="submit" loading={busy} disabled={blocked || !dirty}>
-            {t("unitSettings.save")}
-          </Button>
-        </div>}
-      </form>
+      {children({ flag, section })}
       <EditConflictDialog
         state={conflict.state}
         differences={conflict.state?.status === "ready" ? differences(conflict.state.current) : []}
@@ -272,40 +276,4 @@ function Form({ detail, api }: { detail: UnitDetail; api: ReturnType<typeof useU
       />
     </>
   );
-}
-
-// "Unidade Tijuca"; se o nome já começa com "Unidade", a palavra não se repete.
-const heading = (name: string, word: string) => (name.toLowerCase().startsWith(word.toLowerCase()) ? name : `${word} ${name}`);
-
-function Detail({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const api = useUnitDetail(id);
-  const d = api.detail;
-  return (
-    <>
-      <PageHeader
-        title={d ? heading(d.name, t("unitSettings.unitWord")) : t("unitSettings.generalTitle")}
-        actions={d && <LastChange value={d.lastChange} />}
-      />
-      {api.status === "loading" && <LoadingState />}
-      {api.status === "forbidden" && <ForbiddenState />}
-      {api.status === "notFound" && <EmptyState title={t("unitSettings.notFoundTitle")} text={t("unitSettings.notFoundText")} />}
-      {api.status === "error" && <ErrorState onRetry={api.retry} />}
-      {d && <Form key={d.id} detail={d} api={api} />}
-    </>
-  );
-}
-
-function Content() {
-  const { id = "" } = useParams();
-  return (
-    <div className="flex flex-col gap-4">
-      <Detail id={id} />
-    </div>
-  );
-}
-
-// RF-ORG-04: Coordenador e Administrador (a rota já nega os demais; a barreira de dados é o servidor).
-export function UnitSettingsPage() {
-  return <Content />;
 }

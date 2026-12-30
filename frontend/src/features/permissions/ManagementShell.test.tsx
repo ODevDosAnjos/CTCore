@@ -187,8 +187,8 @@ describe("ManagementShell", () => {
       expect(within(header).getByText("Início")).toBeInTheDocument();
     });
 
-    it("CA5: Administrador sem Organização vê 'sem acesso' em /configuracoes/organizacao", async () => {
-      setup("ADMINISTRATOR", () => HttpResponse.json({ permissions: { ...mockPermissions("ADMINISTRATOR"), ORGANIZATION_SETTINGS: "NONE" } }), "/configuracoes/organizacao");
+    it("CA5: Administrador sem as configurações da academia vê 'sem acesso' também no endereço antigo /configuracoes/organizacao", async () => {
+      setup("ADMINISTRATOR", () => HttpResponse.json({ permissions: { ...mockPermissions("ADMINISTRATOR"), UNIT_SETTINGS: "NONE" } }), "/configuracoes/organizacao");
       expect(await screen.findByRole("heading", { name: "Esta área não está disponível para o seu perfil" })).toBeInTheDocument();
     });
 

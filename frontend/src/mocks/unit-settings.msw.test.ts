@@ -21,10 +21,10 @@ const put = async (id: string, body: unknown, ifMatch?: string | null) => {
 const declared = (path: string, method: string) => Object.keys(openapi.paths[path][method].responses);
 const keys = (name: string) => Object.keys(openapi.components.schemas[name].properties).sort();
 
-type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown>; onlineMethods?: Record<string, unknown>; pixKeyFallbackEnabled?: boolean } };
+type Body = { cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown>; onlineMethods?: Record<string, unknown>; pixKeyFallbackEnabled?: boolean } };
 const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) => {
   const b = {
-    name: "Unidade Centro",
+    email: "contato@unidade.example", // difere da unidade recém-criada: a primeira gravação sempre muda algo
     settings: {
       dueDay: 15,
       enrollmentFeeEnabled: true,
@@ -114,7 +114,6 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
   it("400 com o campo, 404 para unidade que não existe; ambos estão no contrato", async () => {
     await login("ana@exemplo.com");
     const cases: [(b: Body) => void, string][] = [
-      [(b) => (b.name = " "), "name"],
       [(b) => (b.cnpj = "11.222.333/0001-82"), "cnpj"],
       [(b) => (b.settings.dueDay = 4), "settings.dueDay"],
       [(b) => (b.settings.dueDay = 29), "settings.dueDay"],
@@ -179,6 +178,21 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
   });
 });
 
+describe("nome único da academia (issue 1268)", () => {
+  it("o PUT da unidade ignora name e instagram; o PATCH da organização muda o nome da unidade junto", async () => {
+    await login("ana@exemplo.com");
+    const before = await (await read(FIRST)).json();
+    const saved = await (await put(FIRST, body((b) => Object.assign(b, { name: "Invadida", instagram: "https://instagram.com/x" })))).json();
+    expect(saved.name).toBe(before.name);
+    expect(saved).not.toHaveProperty("instagram");
+    const organization = await (await fetch("/api/v1/organization")).json();
+    const renamed = await fetch("/api/v1/organization", { method: "PATCH", headers: { ...json, "If-Match": String(organization.version) }, body: JSON.stringify({ name: "Academia Nova" }) });
+    expect(renamed.status).toBe(200);
+    expect((await (await read(FIRST)).json()).name).toBe("Academia Nova");
+    expect((await (await current()).json()).name).toBe("Academia Nova");
+  });
+});
+
 describe("razão social da unidade x OpenAPI (RN-MAT-21)", () => {
   it("issue 768, CA7: o PUT apara, grava e devolve; vazio, nulo ou omitido apagam; 161 é recusado no campo", async () => {
     await login("ana@exemplo.com");
@@ -205,15 +219,15 @@ describe("última alteração e versão da unidade x OpenAPI (RF-ORG-08, RNF-15)
     expect(saved.lastChange).toEqual({ at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), by: "Ana" });
     expect(await (await put(FIRST, body())).json()).toEqual(saved);
 
-    const stale = await put(FIRST, body((b) => (b.name = "Outro")), "0");
+    const stale = await put(FIRST, body((b) => (b.about = "Outro")), "0");
     expect(stale.status).toBe(409);
     expect((await stale.json()).code).toBe("EDIT_CONFLICT");
     for (const header of [null, "x"]) {
-      const res = await put(FIRST, body((b) => (b.name = "Outro")), header);
+      const res = await put(FIRST, body((b) => (b.about = "Outro")), header);
       expect(res.status).toBe(428);
       expect((await res.json()).code).toBe("PRECONDITION_REQUIRED");
     }
-    expect((await (await read(FIRST)).json()).name).toBe("Unidade Centro");
+    expect((await (await read(FIRST)).json()).about).toBeNull();
     expect(declared("/units/{id}", "put")).toEqual(expect.arrayContaining(["409", "428"]));
   });
 });
@@ -226,19 +240,18 @@ describe("dados públicos e fotos da unidade x OpenAPI (issue 627)", () => {
   const cover = () => fetch(`/api/v1/units/${FIRST}/photos/cover`, { method: "PUT", ...multipart() });
   const add = (unit = FIRST) => fetch(`/api/v1/units/${unit}/photos`, { method: "POST", ...multipart() });
 
-  it("CA4 / CA5 / CA6: apresentação, Instagram e horário gravam em ordem; 301, URL inválida, sobreposição e 5 no dia dão 400 no campo; encostados passam", async () => {
+  it("CA4 / CA5 / CA6: apresentação e horário gravam em ordem; 301, sobreposição e 5 no dia dão 400 no campo; encostados passam", async () => {
     await login("ana@exemplo.com");
     const hours = [
       { weekday: 1, start: "16:00", end: "22:00" },
       { weekday: 1, start: "06:00", end: "12:00" },
     ];
-    const saved = await put(FIRST, body((b) => Object.assign(b, { about: " Dojo ", instagram: "https://instagram.com/unidade", openingHours: hours })));
+    const saved = await put(FIRST, body((b) => Object.assign(b, { about: " Dojo ", openingHours: hours })));
     expect(saved.status).toBe(200);
-    expect(await saved.json()).toMatchObject({ about: "Dojo", instagram: "https://instagram.com/unidade", openingHours: [hours[1], hours[0]] });
+    expect(await saved.json()).toMatchObject({ about: "Dojo", openingHours: [hours[1], hours[0]] });
     const p = (weekday: number, start: string, end: string) => ({ weekday, start, end });
     const cases: [Record<string, unknown>, string][] = [
       [{ about: "x".repeat(301) }, "about"],
-      [{ instagram: "instagram.com/x" }, "instagram"],
       [{ openingHours: [p(1, "12:00", "12:00")] }, "openingHours[0]"],
       [{ openingHours: [p(1, "08:00", "09:00"), p(1, "25:00", "26:00")] }, "openingHours[1]"],
       [{ openingHours: [p(8, "08:00", "09:00")] }, "openingHours[0]"],

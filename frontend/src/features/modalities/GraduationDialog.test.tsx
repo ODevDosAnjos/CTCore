@@ -88,7 +88,6 @@ function setup(
           canManage: manage,
           graduationEnabled: graduation.enabled,
           levelCount: graduation.levels.length,
-          offeredUnits: [],
           activeClasses: 1,
           activeStudents: 1,
         },
@@ -111,7 +110,7 @@ function setup(
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/configuracoes/organizacao?aba=modalidades"]}>
+      <MemoryRouter initialEntries={["/configuracoes/academia?aba=modalidades"]}>
         <SessionProvider>
           <App />
         </SessionProvider>
@@ -123,7 +122,7 @@ function setup(
 // O Coordenador abre pelo botão "Graduação" do cartão; o Administrador (só consulta) pelo nome na tabela.
 async function open(name = "Jiu-Jitsu") {
   const user = userEvent.setup();
-  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
+  await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
   const [entry] = await screen.findAllByRole("button", { name: new RegExp(`^(Graduação\\s*)?${name}$`) });
   await user.click(entry);
   return { user, dialog: await screen.findByRole("dialog") };

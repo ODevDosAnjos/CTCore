@@ -651,23 +651,18 @@ const jiuJitsuDefault = (): MockLevel[] =>
     ([name, color, maxDegree, minAge]) => ({ id: crypto.randomUUID(), name: name as string, color: color as string, secondaryColor: null, maxDegree: maxDegree as number, minAge: minAge as number, maxAge: null, kids: false }),
   );
 const graduationOf = (id: string) => graduations.get(id) ?? { enabled: false, requireOriginProof: false, levels: [] };
-// D1 (#485): níveis da organização e nomes das unidades ativas que oferecem a modalidade, no alcance do perfil (D3).
+// Issue 1268: uma lista só; "ativa" é a ativada na academia e oferecida na unidade dela.
+const offeredModality = (id: string) => units.some((u) => u.active && unitModalities.get(u.id)?.has(id));
 const modalityView = (m: { id: string; name: string }, canManage: boolean) => {
   const role = activeRole();
-  const active = activeModalities.has(m.id);
+  const active = activeModalities.has(m.id) && offeredModality(m.id);
   const inScope = (unitId: string) => units.some((u) => u.id === unitId && u.active) && (role !== "ADMINISTRATOR" || unitId === ADMIN_UNIT);
-  const offeredUnits = !active
-    ? []
-    : units
-        .filter((u) => unitModalities.get(u.id)?.has(m.id) && inScope(u.id))
-        .map((u) => u.name)
-        .sort((a, b) => a.localeCompare(b));
-  // issue 633 D1: turmas ativas e alunos com a modalidade ativa, no mesmo alcance de offeredUnits; inativa, 0 e 0.
+  // issue 633 D1: turmas ativas e alunos com a modalidade ativa, no alcance do perfil (D3); inativa, 0 e 0.
   const activeClasses = !active ? 0 : mockClasses.filter((c) => c.modalityId === m.id && c.status === "ACTIVE" && inScope(c.unitId)).length;
   const activeStudents = !active
     ? 0
     : Object.values(mockEnrollments).filter((e) => e.modalities.some((x) => x.modalityId === m.id && x.status === "ACTIVE" && inScope(x.unitId))).length;
-  return { ...m, active, canManage, graduationEnabled: graduationOf(m.id).enabled, levelCount: graduationOf(m.id).levels.length, offeredUnits, activeClasses, activeStudents };
+  return { ...m, active, canManage, graduationEnabled: graduationOf(m.id).enabled, levelCount: graduationOf(m.id).levels.length, activeClasses, activeStudents };
 };
 // issue 633 D3: padrão do catálogo, sem id, para o "Voltar ao padrão do catálogo"; só o Jiu-Jitsu tem padrão no simulado.
 const catalogLevelsOf = (id: string) =>
@@ -1208,7 +1203,6 @@ const makeUnitDetail = (u: (typeof units)[number]) => ({
   version: 0,
   lastChange: null as MockLastChange,
   about: null as string | null,
-  instagram: null as string | null,
   openingHours: [] as OpeningPeriod[],
   coverPhoto: null as { id: string; url: string } | null,
   photos: [] as { id: string; url: string }[],
@@ -4242,7 +4236,14 @@ export const routes: Route[] = [
         next.name !== organization.name ||
         JSON.stringify(rules) !== JSON.stringify(organization.rules) ||
         LINK_KEYS.some((key) => next[key] !== organization[key]);
+      // Issue 1268: a academia tem um nome só; a unidade muda junto.
+      const unit = academyUnit();
+      const renamed = name !== organization.name;
       organization = changed ? { ...next, version: organization.version + 1, lastChange: changedNow() } : organization;
+      if (unit && renamed) {
+        unit.name = name;
+        if (unitDetails[unit.id]) unitDetails[unit.id].name = name;
+      }
       return HttpResponse.json(organization);
     },
   },
@@ -4346,6 +4347,12 @@ export const routes: Route[] = [
           { field: "class", message: "Boxe Noturno (Unidade Norte)" },
         ]);
       }
+      // Ativar oferece na unidade da academia; desativar retira.
+      const unitId = academyUnit()!.id;
+      const offered = unitModalities.get(unitId) ?? new Set<string>();
+      if (active) offered.add(found.id);
+      else offered.delete(found.id);
+      unitModalities.set(unitId, offered);
       if (active) {
         activeModalities.add(found.id);
         turnedOff.delete(found.id);
@@ -4888,14 +4895,11 @@ export const routes: Route[] = [
       const b = (await request.json()) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
       const s = (b.settings ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
       const bad: { field: string; message: string }[] = [];
-      const name = String(b.name ?? "").trim();
-      if (!name || name.length > 120) bad.push({ field: "name", message: "entre 1 e 120 caracteres" });
       if (b.cnpj && !isValidCpfOrCnpj(String(b.cnpj))) bad.push({ field: "cnpj", message: "CNPJ inválido" });
       const legalName = String(b.legalName ?? "").trim() || null;
       if (legalName && legalName.length > 160) bad.push({ field: "legalName", message: "no máximo 160 caracteres" });
       const about = String(b.about ?? "").trim() || null;
       if (about && about.length > ABOUT_MAX) bad.push({ field: "about", message: `no máximo ${ABOUT_MAX} caracteres` });
-      if (!isWebLink(b.instagram)) bad.push({ field: "instagram", message: "URL inválida (use http:// ou https://)" });
       const hours = (Array.isArray(b.openingHours) ? b.openingHours : []) as OpeningPeriod[];
       const hourProblem = openingHoursProblems(hours)[0];
       if (hourProblem) bad.push({ field: `openingHours[${hourProblem.index}]`, message: hourProblem.problem });
@@ -4918,7 +4922,6 @@ export const routes: Route[] = [
       const current = unitDetail(id);
       const next = {
         ...current,
-        name,
         postalCode: b.postalCode ? String(b.postalCode).replace(/\D/g, "") : null,
         timezone: unitTimezone(b.postalCode ? String(b.postalCode).replace(/\D/g, "") : null),
         address: b.address || null,
@@ -4931,7 +4934,6 @@ export const routes: Route[] = [
         cnpj: b.cnpj ? String(b.cnpj).replace(/\D/g, "") : null,
         legalName,
         about,
-        instagram: String(b.instagram ?? "").trim() || null,
         openingHours: [...hours].sort((x, y) => x.weekday - y.weekday || x.start.localeCompare(y.start)).map(({ weekday, start, end }) => ({ weekday, start, end })),
         settings: {
           ...current.settings,
@@ -4953,7 +4955,7 @@ export const routes: Route[] = [
       void lastChange;
       const saved = JSON.stringify(rest) !== JSON.stringify(old) ? { ...next, version: version + 1, lastChange: changedNow() } : current;
       unitDetails[id] = saved;
-      Object.assign(units.find((u) => u.id === id)!, { name, city: saved.city });
+      Object.assign(units.find((u) => u.id === id)!, { city: saved.city });
       return HttpResponse.json(saved);
     },
   },

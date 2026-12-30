@@ -22,9 +22,7 @@ import { TwoFactorRequiredPage } from "@/features/auth/TwoFactorRequiredPage";
 import { AuditRecordPage } from "@/features/data-security/AuditRecordPage";
 import { DataSecurityPage } from "@/features/data-security/DataSecurityPage";
 import { SubscriptionPage } from "@/features/subscription/SubscriptionPage";
-import { OrganizationSettingsPage } from "@/features/organization/OrganizationSettingsPage";
-import { LegacyUnitRedirect } from "@/features/units/LegacyUnitRedirect";
-import { UnitSettingsPage } from "@/features/units/UnitSettingsPage";
+import { AcademySettingsPage } from "@/features/academy/AcademySettingsPage";
 import { SettingsIndexPage } from "@/features/units/SettingsIndexPage";
 import { AdministratorHomePage } from "@/features/home/AdministratorHomePage";
 import { TeacherHomePage } from "@/features/home/TeacherHomePage";
@@ -183,18 +181,14 @@ const screens: Record<string, ReactNode> = {
   teacherNotices: <TeacherNoticesPage />,
   news: <NewsPage />,
   settings: <SettingsIndexPage />,
-  organizationSettings: <OrganizationSettingsPage />,
+  academySettings: <AcademySettingsPage />,
   subscription: <SubscriptionPage />,
   dataSecurity: <DataSecurityPage />,
   auditRecord: <AuditRecordPage />,
-  units: <LegacyUnitRedirect to="unitSettings" />,
-  unitSettings: <UnitSettingsPage />,
-  unitLegacy: <LegacyUnitRedirect to="unitSettings" />,
   administrators: <AdministratorsPage />,
   administratorPanel: <AdministratorPanel />,
   administratorEdit: <AdministratorEditPage />,
   permissionsTable: <PermissionsTablePage />,
-  permissionsTableLegacy: <LegacyUnitRedirect to="permissionsTable" />,
 };
 
 // O aviso (RNF-44) do termo do portal, que fica fora das molduras, precisa sobreviver à ida ao Início: o provedor mora acima das duas.
@@ -207,11 +201,11 @@ function ToastLayout() {
 }
 
 // Endereço que mudou (R6): vai ao novo e mantém a consulta (?...) do antigo, que links de notificações e e-mails ainda trazem.
-export function Moved({ to }: { to: string }) {
+export function Moved({ to, tabs }: { to: string; tabs?: Record<string, string> }) {
   const { search } = useLocation();
   const [pathname, own] = to.split("?");
   const query = new URLSearchParams(own);
-  new URLSearchParams(search).forEach((v, k) => query.has(k) || query.set(k, v)); // o do destino vale sobre o do endereço antigo
+  new URLSearchParams(search).forEach((v, k) => query.has(k) || query.set(k, k === "aba" ? (tabs?.[v] ?? v) : v)); // o do destino vale sobre o do endereço antigo
   return <Navigate to={{ pathname, search: query.size ? `?${query}` : "" }} replace />;
 }
 
@@ -221,7 +215,7 @@ function managementRoutes(parent?: string): ReactNode[] {
     .filter((r) => r.area === "management" && r.parent === parent && (r.redirect || screens[r.id]))
     .map((r: AppRoute) => {
       const children = managementRoutes(r.id);
-      const element = r.redirect ? <Moved to={r.redirect} /> : <RequireArea route={r}>{screens[r.id]}</RequireArea>;
+      const element = r.redirect ? <Moved to={r.redirect} tabs={r.tabs} /> : <RequireArea route={r}>{screens[r.id]}</RequireArea>;
       return (
         <Route key={r.id} path={r.path} element={element}>
           {children}

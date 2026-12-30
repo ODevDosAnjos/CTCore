@@ -37,7 +37,7 @@ export interface OrganizationUpdate {
   rules?: OrganizationRules;
 }
 
-// Organização de Configurações › Organização (RF-ORG-01). O servidor decide quem acessa (403) e quem altera.
+// Organização de Configurações › Academia (RF-ORG-01). O servidor decide quem acessa (403) e quem altera.
 export function useOrganization() {
   const q = useApiQuery<OrganizationView>("/organization");
   const status = q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";

@@ -603,7 +603,7 @@ paths:
     patch:
       summary: Altera nome, redes e regras (RF-ORG-01). Só o Coordenador.
       description: |
-        O nome é obrigatório e `rules` é opcional (mudança de regra grava antes e depois na auditoria). Titular e documento não são mais recebidos aqui (#128): estão em `PUT /subscription/billing`; se enviados, são ignorados e o valor guardado não muda. Site e redes (`website`, `instagram`, `facebook`, `youtube`, #627) seguem a mesma regra: URL http ou https com domínio, até 200 caracteres; vazio, nulo ou omitido limpa. URL inválida ou nome fora de 1 a 120 caracteres respondem 400 VALIDATION_ERROR com o campo
+        O nome é obrigatório e é o nome único da academia: a unidade dela passa a ter o mesmo (issue 1268). `rules` é opcional (mudança de regra grava antes e depois na auditoria). Titular e documento não são mais recebidos aqui (#128): estão em `PUT /subscription/billing`; se enviados, são ignorados e o valor guardado não muda. Site e redes (`website`, `instagram`, `facebook`, `youtube`, #627) seguem a mesma regra: URL http ou https com domínio, até 200 caracteres; vazio, nulo ou omitido limpa. URL inválida ou nome fora de 1 a 120 caracteres respondem 400 VALIDATION_ERROR com o campo
         apontado e nada é salvo. Grava `organization.update` na auditoria quando algum valor muda, com antes e depois (sem titular nem documento).
         Exige `If-Match` com o `version` lido (RNF-15): versão diferente da atual responde 409 `EDIT_CONFLICT` e nada é gravado; cabeçalho
         ausente ou não numérico responde 428 `PRECONDITION_REQUIRED`. A permissão é conferida antes da versão. A versão só sobe quando algum
@@ -1610,9 +1610,9 @@ paths:
       summary: Substitui os dados e as configurações da unidade (RF-ORG-04). Coordenador e Administrador da unidade.
       description: |
         Substituição completa: campo opcional omitido apaga o valor (a tela sempre envia tudo). `organizationId`, `timezone` (definido pelo servidor a partir do CEP) e
-        `paymentAccount` enviados são ignorados. `name` obrigatório (até 120). `cnpj` com dígito verificador, guardado só com dígitos.
+        `paymentAccount` enviados são ignorados. `name` não é recebido aqui (issue 1268): o nome é o da academia, mudado em `PATCH /organization`; se enviado, é ignorado. `cnpj` com dígito verificador, guardado só com dígitos.
         `legalName` (razão social, RN-MAT-21) é aparada, tem até 160 caracteres e não exige CNPJ; vazia, nula ou omitida apaga.
-        `about` (até 300), `instagram` (URL http ou https) e `openingHours` (#627) também são substituídos; as fotos não entram aqui
+        `about` (até 300) e `openingHours` (#627) também são substituídos; o Instagram é o da academia (`PATCH /organization`); as fotos não entram aqui
         (rotas `/units/{id}/photos`).
         `latitude` e `longitude` vêm juntas; com CEP novo e sem coordenadas a porta de localização as obtém (RN-ORG-14).
         `dueDay` (RN-COB-01): o dia de vencimento único da unidade, inteiro de 5 a 28 (fora disso, vazio ou com fração: 400 em `settings.dueDay`). Taxa de matrícula desligada grava 0.
@@ -1972,7 +1972,8 @@ paths:
       description: |
         Repetir o mesmo valor responde 200 sem nova auditoria. Desativar com turma ativa ou aluno com a modalidade ativa responde
         409 `MODALITY_IN_USE` e `fields` traz `activeClasses` e `activeStudents` (valores em texto) e um item `class` por turma ativa, em ordem de nome, com `message` "<turma> (<unidade>)"; nada muda. Grava
-        `modality.activated` ou `modality.deactivated` na auditoria. Id fora do catálogo responde 404; corpo sem `active`, 400.
+        `modality.activated` ou `modality.deactivated` na auditoria. Ativar também oferece a modalidade na unidade da academia, e desativar
+        retira (issue 1268); cada mudança da oferta grava `unit.modality.offered` ou `unit.modality.withdrawn`. Id fora do catálogo responde 404; corpo sem `active`, 400.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -8404,16 +8405,15 @@ components:
         canAnonymize: { type: boolean }
     Modality:
       type: object
-      required: [id, name, active, canManage, graduationEnabled, levelCount, offeredUnits, activeClasses, activeStudents]
+      required: [id, name, active, canManage, graduationEnabled, levelCount, activeClasses, activeStudents]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        active: { type: boolean }
+        active: { type: boolean, description: "Ativada na academia e oferecida na unidade dela (issue 1268): uma lista só." }
         canManage: { type: boolean }
         graduationEnabled: { type: boolean }
         levelCount: { type: integer, minimum: 0, description: Níveis de graduação da organização na modalidade. }
-        offeredUnits: { type: array, items: { type: string }, description: "Nomes das unidades ativas que oferecem a modalidade, só as do alcance do perfil (o Coordenador vê todas), em ordem de nome; vazio se inativa." }
-        activeClasses: { type: integer, minimum: 0, description: "Turmas ativas da modalidade nas unidades ativas do alcance do perfil (como offeredUnits); 0 se inativa." }
+        activeClasses: { type: integer, minimum: 0, description: "Turmas ativas da modalidade no alcance do perfil; 0 se inativa." }
         activeStudents: { type: integer, minimum: 0, description: "Alunos distintos com a modalidade ativa na matrícula, nas unidades ativas do alcance do perfil; 0 se inativa." }
     UnitModality:
       type: object
@@ -10219,7 +10219,7 @@ components:
     UnitDetail:
       type: object
       required: [id, name, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName, active, timezone, settings, version, lastChange,
-        about, instagram, openingHours, coverPhoto, photos]
+        about, openingHours, coverPhoto, photos]
       properties:
         version: { type: integer, minimum: 0, description: 'Versão para o If-Match da próxima gravação (RNF-15).' }
         lastChange: { $ref: '#/components/schemas/LastChange' }
@@ -10235,7 +10235,6 @@ components:
         cnpj: { type: string, nullable: true, description: 14 dígitos. }
         legalName: { type: string, nullable: true, maxLength: 160, description: 'Razão social da unidade (RN-MAT-21).' }
         about: { type: string, nullable: true, maxLength: 300, description: 'Apresentação da unidade para o diretório (#627).' }
-        instagram: { type: string, nullable: true, maxLength: 200, description: 'URL do Instagram da unidade, como gravada; vazia, quem mostra usa o da organização (RN-DIR-04).' }
         openingHours:
           type: array
           description: 'Horário de funcionamento, em ordem de dia e de início; dia sem período está fechado (#627).'
@@ -10279,9 +10278,8 @@ components:
         planChange: { type: boolean, description: Troca de plano. }
     UnitUpdate:
       type: object
-      required: [name, settings]
+      required: [settings]
       properties:
-        name: { type: string, minLength: 1, maxLength: 120 }
         postalCode: { type: string, nullable: true, pattern: '^[0-9]{5}-?[0-9]{3}$' }
         address: { type: string, nullable: true, maxLength: 200 }
         city: { type: string, nullable: true, maxLength: 100 }
@@ -10293,7 +10291,6 @@ components:
         legalName: { type: string, nullable: true, maxLength: 160, description: 'Razão social, aparada; vazia, nula ou omitida apaga.' }
         settings: { $ref: '#/components/schemas/UnitUpdateSettings' }
         about: { type: string, nullable: true, maxLength: 300, description: 'Apresentação, aparada; vazia, nula ou omitida apaga. Acima de 300 responde 400 em `about`.' }
-        instagram: { $ref: '#/components/schemas/WebLink' }
         openingHours:
           type: array
           nullable: true

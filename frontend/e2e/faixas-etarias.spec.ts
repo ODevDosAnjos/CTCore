@@ -13,9 +13,9 @@ test("@critical Coordenador cria uma faixa etária", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Configurações", { exact: true }).click();
-  await expect(nav.getByRole("link", { name: "Organização" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Academia", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Faixas Etárias" })).toHaveCount(0);
-  await open(page, "/configuracoes/organizacao?aba=faixas-etarias"); // o link recarrega a página e a sessão simulada se perderia
+  await open(page, "/configuracoes/academia?aba=faixas-etarias"); // o link recarrega a página e a sessão simulada se perderia
   await expect(page.getByRole("tab", { name: "Faixas Etárias", selected: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Adulto", exact: true })).toBeVisible();
 
@@ -28,6 +28,6 @@ test("@critical Coordenador cria uma faixa etária", async ({ page }) => {
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, "/configuracoes/organizacao?aba=faixas-etarias");
+  await open(page, "/configuracoes/academia?aba=faixas-etarias");
   await expect(page.getByRole("cell", { name: "Master", exact: true })).toBeVisible();
 });

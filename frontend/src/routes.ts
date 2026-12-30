@@ -48,6 +48,8 @@ export interface AppRoute {
   parent?: string;
   /** Endereço que mudou: leva ao novo (R6). */
   redirect?: string;
+  /** Com `redirect`: o nome antigo da aba (`?aba=`) e o novo. */
+  tabs?: Record<string, string>;
 }
 
 const m = (id: string, path: string, permission: Permission, group: string, icon: string, state?: MenuItemDef["state"]): AppRoute => ({
@@ -156,24 +158,24 @@ export const routes: AppRoute[] = [
 
   // `/configuracoes` não é item do menu: nenhum item fica marcado nela.
   { id: "settings", path: "/configuracoes", area: "management", permission: "UNIT_SETTINGS" },
-  // RF-ORG-09: primeiro item de Configurações.
-  m("organizationSettings", "/configuracoes/organizacao", "ORGANIZATION_SETTINGS", "settings", "Building"),
-  m("units", "/configuracoes/unidades", "UNIT_SETTINGS", "settings", "MapPin"),
-  // RF-ORG-04 (#746): a unidade é a do endereço; tela inteira, sem rota-pai.
-  sub("unitSettings", "/configuracoes/unidades/:id", "units", "UNIT_SETTINGS"),
-  // Issue 1268: a academia tem uma unidade só; não há lista nem criação.
-  sub("newUnit", "/configuracoes/unidades/nova", "units", "UNIT_SETTINGS", { redirect: "/configuracoes/unidades" }),
-  // Endereços sem unidade: o destino depende da unidade da academia, por isso têm tela e não "redirect" (o do menu, /unidades, também).
-  sub("unitLegacy", "/configuracoes/unidade", "units", "UNIT_SETTINGS"),
-  // #747: viraram abas de Organização; os endereços antigos levam a elas.
-  sub("modalities", "/configuracoes/modalidades", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=modalidades" }),
-  sub("ageRanges", "/configuracoes/faixas-etarias", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=faixas-etarias" }),
-  sub("terms", "/configuracoes/termos", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=termos" }),
+  // RF-ORG-09 (issue 1268): primeiro item de Configurações; os dados, o recebimento e as regras da academia numa área só.
+  m("academySettings", "/configuracoes/academia", "UNIT_SETTINGS", "settings", "Building"),
+  // Os endereços de Organização e de Unidade levam à Academia; `tabs` troca o nome da aba do endereço antigo.
+  sub("organizationSettingsOld", "/configuracoes/organizacao", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia", tabs: { geral: "dados" } }),
+  sub("unitsOld", "/configuracoes/unidades", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia" }),
+  sub("newUnitOld", "/configuracoes/unidades/nova", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia" }),
+  sub("unitOld", "/configuracoes/unidade", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia", tabs: { data: "dados", modalities: "modalidades", payments: "recebimento", rules: "regras" } }),
+  sub("unitSettingsOld", "/configuracoes/unidades/:id", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia", tabs: { data: "dados", modalities: "modalidades", payments: "recebimento", rules: "regras" } }),
+  // #747: viraram abas; os endereços antigos levam a elas.
+  sub("modalities", "/configuracoes/modalidades", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia?aba=modalidades" }),
+  sub("ageRanges", "/configuracoes/faixas-etarias", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia?aba=faixas-etarias" }),
+  sub("terms", "/configuracoes/termos", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia?aba=termos" }),
   // #611: Usuários saiu de Configurações; os endereços antigos levam aos novos (R8).
   sub("staffUsers", "/configuracoes/usuarios", "administrators", "STAFF_USERS", { redirect: "/administradores" }),
-  sub("permissionsTableOld", "/configuracoes/usuarios/permissoes", "units", "UNIT_SETTINGS", { redirect: "/configuracoes/unidade/permissoes" }),
-  sub("permissionsTableLegacy", "/configuracoes/unidade/permissoes", "units", "UNIT_SETTINGS"),
-  sub("permissionsTable", "/configuracoes/unidades/:id/permissoes", "units", "UNIT_SETTINGS", { trail: "permissionsTable.title" }),
+  sub("permissionsTableOld", "/configuracoes/usuarios/permissoes", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia/permissoes" }),
+  sub("permissionsTableUnit", "/configuracoes/unidade/permissoes", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia/permissoes" }),
+  sub("permissionsTableUnitId", "/configuracoes/unidades/:id/permissoes", "academySettings", "UNIT_SETTINGS", { redirect: "/configuracoes/academia/permissoes" }),
+  sub("permissionsTable", "/configuracoes/academia/permissoes", "academySettings", "UNIT_SETTINGS", { trail: "permissionsTable.title" }),
   m("subscription", "/configuracoes/assinatura", "SUBSCRIPTION", "settings", "CreditCard"),
   // RF-ORG-09: abas Auditoria, Importar e exportar e Duas etapas, cada uma pela permissão dela.
   m("dataSecurity", "/configuracoes/dados-e-seguranca", "AUDIT", "settings", "ScrollText"),

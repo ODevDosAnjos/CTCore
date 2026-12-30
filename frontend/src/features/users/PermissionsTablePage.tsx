@@ -1,12 +1,13 @@
 import { ChevronLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router";
+import { Link } from "react-router";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import type { Tone } from "@/components/ui/status-tone";
+import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { useUnitDetail, type TeacherKey } from "@/features/units/useUnitSettings";
 import { hrefOf } from "@/routes";
 import { AREAS, MATRIX, PROFILES, sealOf, teacherKeyOf, type MatrixRow, type Seal } from "./permissionMatrix";
@@ -38,14 +39,16 @@ function Cell({ row, profile, keys, teacherTab }: { row: MatrixRow; profile: Pro
 export function PermissionsTablePage() {
   const { t } = useTranslation();
   const narrow = useBelowSm();
-  const { id = "" } = useParams();
-  const unit = useUnitDetail(id);
-  const teacherTab = `${hrefOf("unitSettings", { id })}?aba=rules`;
+  const scope = useUnitScope();
+  const unit = useUnitDetail(scope.selected);
+  const teacherTab = `${hrefOf("academySettings")}?aba=regras`;
   const roleName = (p: Profile) => t(`layout.roles.${p}`);
   const label = (r: MatrixRow) => t(`permissionsTable.rows.${r.id}.label`);
   const groups = AREAS.map((area) => ({ area, rows: MATRIX.filter((r) => r.area === area) }));
 
   const body = () => {
+    if (scope.status === "forbidden" || (scope.status === "ready" && !scope.selected)) return <ForbiddenState />;
+    if (scope.status === "error") return <ErrorState onRetry={scope.retry} />;
     if (unit.status === "loading") return <LoadingState />;
     if (unit.status === "forbidden") return <ForbiddenState />;
     if (unit.status === "notFound") return <EmptyState title={t("unitSettings.notFoundTitle")} text={t("unitSettings.notFoundText")} />;
@@ -119,7 +122,6 @@ export function PermissionsTablePage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("permissionsTable.title")}
-        subtitle={unit.detail ? t("permissionsTable.subtitle", { unit: unit.detail.name }) : undefined}
         actions={
           <Button asChild variant="ghost">
             <Link to={teacherTab}>

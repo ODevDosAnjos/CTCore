@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const UNIT = "/configuracoes/unidades/00000000-0000-0000-0000-000000000021";
+const UNIT = "/configuracoes/academia";
 
 async function loginAs(page: Page, email: string) {
   await page.goto("/entrar");
@@ -19,7 +19,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, UNIT);
-  await expect(page.getByRole("heading", { name: /^Unidade /, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Academia", level: 1 })).toBeVisible();
 
   await page.getByLabel("Telefone").fill("21999998888");
   await page.getByLabel("Razão Social (Opcional)").fill("Dojo Centro Ltda.");
@@ -29,7 +29,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
   await page.getByRole("switch", { name: "Cobrar Taxa de Matrícula" }).click();
   await page.getByLabel("Valor da Taxa").fill("");
   await page.getByLabel("Valor da Taxa").pressSequentially("15000");
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.getByRole("button", { name: "Salvar Recebimento" }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
@@ -42,7 +42,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
 
   // A 360 px nenhuma aba faz a página rolar na horizontal.
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const name of ["Dados", "Modalidades", "Recebimento", "Regras"]) {
+  for (const name of ["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos"]) {
     await page.getByRole("tab", { name }).click();
     await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
     expect(await page.evaluate("document.documentElement.scrollWidth"), name).toBeLessThanOrEqual(360);
@@ -73,7 +73,7 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
   await page.getByLabel("Dias Depois no 1º Lembrete").fill("5");
   await page.getByRole("switch", { name: "5 dias depois" }).click();
   await page.getByRole("switch", { name: "No Dia do Vencimento" }).click();
-  await page.getByRole("button", { name: "Salvar" }).click();
+  await page.getByRole("button", { name: "Salvar Regras", exact: true }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
@@ -109,7 +109,7 @@ test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salva
   await expect(page.getByRole("navigation").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pedidos pelo Portal" })).toBeVisible();
   await page.getByRole("switch", { name: "Troca de Turma" }).click();
-  await page.getByRole("button", { name: "Salvar" }).click();
+  await page.getByRole("button", { name: "Salvar Regras", exact: true }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   await open(page, "/");
@@ -134,11 +134,11 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
   await page.getByRole("button", { name: "Adicionar período em Segunda" }).click();
   await page.getByLabel("Início do período 2 de Segunda").fill("11:00");
   await expect(page.getByText("Este período se sobrepõe a outro do mesmo dia.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Salvar Dados" })).toBeDisabled();
   await page.getByLabel("Início do período 2 de Segunda").fill("16:00");
   await page.getByLabel("Fim do período 2 de Segunda").fill("22:00");
   await page.getByLabel("Apresentação", { exact: true }).fill("Dojo com tatame de 200 m².");
-  await page.getByRole("button", { name: "Salvar" }).click();
+  await page.getByRole("button", { name: "Salvar Dados" }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
   // PNG de 1 pixel: o navegador abre, o corte gera 1200 x 900 e o mock devolve a miniatura.
@@ -182,43 +182,43 @@ test("@critical tabela de permissões: selos, estado das chaves e volta à aba R
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  await page.getByRole("link", { name: "Voltar à Unidade" }).click();
+  await page.getByRole("link", { name: "Voltar à Academia" }).click();
   await expect(page.getByRole("tab", { name: "Regras" })).toHaveAttribute("aria-selected", "true");
 });
 
-// issue 921: as quatro abas dentro da moldura e a 360 px; sem fuso, sem "Vale para todas as unidades" e sem Divulgação.
-test("@critical configurações da unidade: quatro abas, modalidades gravadas na hora e endereço antigo em Dados", async ({ page }) => {
+// issues 921 e 1268: as seis abas dentro da moldura e a 360 px; sem fuso, sem "Vale para todas as unidades" e sem Divulgação.
+test("@critical configurações da academia: seis abas, modalidades sem rodapé e endereço antigo em Dados", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=links`);
-  await expect(page.getByRole("tab")).toHaveText(["Dados", "Modalidades", "Recebimento", "Regras"]);
+  await expect(page.getByRole("tab")).toHaveText(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos"]);
   await expect(page.getByRole("tab", { name: "Dados" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("Fuso Horário")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Vale para todas as unidades" })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Modalidades" }).click();
-  await expect(page.getByRole("heading", { name: /^Modalidades oferecidas/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Salvar" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Suas Modalidades" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Salvar/ })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Recebimento" }).click();
   await expect(page.getByRole("switch", { name: /Débito Automático/ })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Regras" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Lembretes", "Pedidos pelo Portal", "Permissões do Professor"]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Cobrança", "Alunos", "Aulas Experimentais", "Lembretes", "Pedidos pelo Portal", "Permissões do Professor"]);
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
 
-// RNF-56 e issue 1268: o item "Unidade" do menu leva direto às configurações da academia, dentro da moldura e sem rolar a 360 px.
-test("@critical o item Unidade do menu abre as configurações dentro da moldura", async ({ page }) => {
+// RNF-56 e issue 1268: o item "Academia" do menu leva direto às configurações, dentro da moldura e sem rolar a 360 px.
+test("@critical o item Academia do menu abre as configurações dentro da moldura", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await nav.getByText("Configurações", { exact: true }).click();
-  await nav.getByRole("link", { name: "Unidade", exact: true }).click();
+  await nav.getByRole("link", { name: "Academia", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${UNIT}$`));
-  await expect(page.getByRole("heading", { name: "Unidade Centro", level: 1 })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Unidade", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Academia", level: 1 })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Academia", exact: true })).toHaveAttribute("aria-current", "page");
   await page.setViewportSize({ width: 360, height: 800 });
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });

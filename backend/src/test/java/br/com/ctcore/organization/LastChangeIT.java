@@ -105,7 +105,7 @@ class LastChangeIT extends UnitBase {
         assertThat(ok(read(a.unitId()), x).path("lastChange").isNull()).isTrue();
         ok(put(a.unitId(), payload()), x);
         assertThat(ok(read(a.unitId()), x).path("lastChange").path("by").asText()).isEqualTo("Xavier Coord");
-        ok(put(a.unitId(), payload().put("name", "Outro nome")), y);
+        ok(put(a.unitId(), payload().put("about", "Outra apresentação")), y);
         assertThat(ok(read(a.unitId()), x).path("lastChange").path("by").asText()).isEqualTo("Yara Coord");
         audited(a, a.unitId(), "unit.deactivated", "unit", a.unitId().toString());
         var last = ok(read(a.unitId()), x).path("lastChange");
@@ -210,7 +210,7 @@ class LastChangeIT extends UnitBase {
         assertThat(adminJdbc().queryForObject("select version from organization where id = ?", Integer.class, a.orgId())).isEqualTo(1);
         List<Integer> unitStatuses = race(() -> {
             ObjectNode body = payload();
-            body.put("name", "U " + UUID.randomUUID());
+            body.put("about", "U " + UUID.randomUUID());
             return call(put(a.unitId(), body).header("If-Match", "0"), x).getResponse().getStatus();
         });
         assertThat(unitStatuses).containsExactlyInAnyOrder(200, 409);

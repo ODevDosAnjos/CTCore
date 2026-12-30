@@ -31,7 +31,7 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
     // RF-LGP-02: o pedido de exclusão de dados aparece no Início (o painel de pedidos de dados é de outra issue).
     DATA_DELETION_REQUEST: hrefOf("home"),
     // RF-PAG-01: a conexão é da unidade; o aviso leva à aba Cobrança dela (sem unidade, à lista).
-    MP_DISCONNECTED: n.unitId ? `${hrefOf("unitSettings", { id: n.unitId })}?aba=payments` : hrefOf("units"),
+    MP_DISCONNECTED: `${hrefOf("academySettings")}?aba=recebimento`,
     SUBSCRIPTION_OVERDUE: hrefOf("subscription"),
     SUBSCRIPTION_INVOICE_DUE: hrefOf("subscription"),
     SUBSCRIPTION_STATUS_CHANGE: hrefOf("subscription"),

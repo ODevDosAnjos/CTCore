@@ -109,6 +109,11 @@ public class OrganizationProfile {
                         .param("website", newLinks.website()).param("instagram", newLinks.instagram())
                         .param("facebook", newLinks.facebook()).param("youtube", newLinks.youtube())
                         .param("id", who.organizationId()).update();
+                // Issue 1268: a academia tem um nome só; quando ele muda, a unidade dela muda junto.
+                if (!newName.equals(before.name())) {
+                    jdbc.sql("update unit set name = :name where organization_id = :id")
+                            .param("name", newName).param("id", who.organizationId()).update();
+                }
                 Map<String, Object> oldAudit = auditValues(before);
                 Map<String, Object> newAudit = auditValues(next);
                 if (rulesChanged) {

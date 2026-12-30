@@ -23,7 +23,7 @@ describe("PaymentBanners (RF-PAG-01)", () => {
     current(unit(state));
     const { container } = show();
     expect(await screen.findByText(title)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Reconectar" })).toHaveAttribute("href", "/configuracoes/organizacao?aba=recebimento");
+    expect(screen.getByRole("link", { name: "Reconectar" })).toHaveAttribute("href", "/configuracoes/academia?aba=recebimento");
     expect(await axeViolations(container)).toEqual([]);
   });
 

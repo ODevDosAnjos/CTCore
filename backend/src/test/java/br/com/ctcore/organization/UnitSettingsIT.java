@@ -47,7 +47,7 @@ class UnitSettingsIT extends UnitBase {
         var a = tenant();
         var unit = get(a, a.unitId(), coordinator(a));
         assertThat(fieldNames(unit)).containsExactlyInAnyOrder("id", "name", "postalCode", "address", "city", "latitude", "longitude",
-                "phone", "email", "cnpj", "legalName", "active", "timezone", "settings", "version", "lastChange", "about", "instagram",
+                "phone", "email", "cnpj", "legalName", "active", "timezone", "settings", "version", "lastChange", "about",
                 "openingHours", "coverPhoto", "photos");
         assertThat(unit.path("openingHours").isArray() && unit.path("openingHours").isEmpty()).isTrue();
         assertThat(unit.path("photos").isArray() && unit.path("photos").isEmpty()).isTrue();
@@ -77,7 +77,7 @@ class UnitSettingsIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("CA4 / CA6 / CA9 / CA10 / CA11 / CA13 / CA14: alteração válida volta nova na leitura; organizationId e shortName do corpo são ignorados")
+    @DisplayName("CA4 / CA6 / CA9 / CA10 / CA11 / CA13 / CA14: alteração válida volta nova na leitura; name, organizationId e shortName do corpo são ignorados")
     void updates() throws Exception {
         var a = tenant();
         var b = tenant();
@@ -96,7 +96,8 @@ class UnitSettingsIT extends UnitBase {
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
         var read = get(a, a.unitId(), coordinator(a));
         assertThat(read).isEqualTo(body(response));
-        assertThat(read.path("name").asText()).isEqualTo("Academia Nova");
+        assertThat(read.path("name").asText()).isEqualTo("Unit"); // issue 1268: o nome só muda pela organização
+        assertThat(read.has("instagram")).isFalse();
         assertThat(read.path("phone").asText()).isEqualTo("21999998888");
         assertThat(read.path("cnpj").asText()).isEqualTo("11222333000181");
         assertThat(read.has("shortName")).isFalse();
@@ -134,7 +135,6 @@ class UnitSettingsIT extends UnitBase {
         var a = tenant();
         String before = unitSnapshot(a);
         for (var change : List.<Map.Entry<String, java.util.function.Consumer<ObjectNode>>>of(
-                Map.entry("name", n -> n.put("name", " ")),
                 Map.entry("email", n -> n.put("email", "ruim")),
                 Map.entry("cnpj", n -> n.put("cnpj", "11.222.333/0001-82")),
                 Map.entry("longitude", n -> n.put("latitude", 1.0)),
@@ -180,7 +180,7 @@ class UnitSettingsIT extends UnitBase {
     @DisplayName("#638 CA5: desligar um lembrete e mudar o dia de outro audita só o que mudou, com antes e depois")
     void reminderAudit() throws Exception {
         var a = tenant();
-        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
+        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o e-mail muda
         int audits = audit(a, "unit.update").size();
         ObjectNode body = payload();
         ((ObjectNode) reminders(body).path("before")).put("enabled", false);
@@ -208,7 +208,7 @@ class UnitSettingsIT extends UnitBase {
         UUID other = addUnit(a, "Unidade Nova", "nova", "Rio");
         assertThat(get(a, other, coordinator(a)).path("settings").path("portalRequests"))
                 .isEqualTo(json.readTree("{\"classChange\":true,\"newModality\":true,\"planChange\":true}"));
-        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
+        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o e-mail muda
         int audits = audit(a, "unit.update").size();
         ObjectNode body = payload();
         portal(body).put("newModality", false);
@@ -236,7 +236,7 @@ class UnitSettingsIT extends UnitBase {
         var first = get(a, a.unitId(), coordinator(a)).path("settings");
         assertThat(first.path("onlineMethods")).isEqualTo(json.readTree("{\"pix\":true,\"creditCard\":true,\"debitCard\":true,\"bankSlip\":true}"));
         assertThat(first.path("pixKeyFallbackEnabled").asBoolean()).isTrue();
-        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
+        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o e-mail muda
         int audits = audit(a, "unit.update").size();
         ObjectNode body = payload();
         online(body).put("bankSlip", false);
@@ -308,7 +308,7 @@ class UnitSettingsIT extends UnitBase {
     @DisplayName("CA15: auditoria unit.update só com os campos mudados; Pix e CNPJ sem valor; PUT idêntico não grava")
     void audited() throws Exception {
         var a = tenant();
-        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
+        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o e-mail muda
         ObjectNode body = payload();
         body.put("phone", "21999998888");
         ((ObjectNode) body.path("settings").path("teacherPermissions")).put("studentRecord", true);
@@ -342,7 +342,7 @@ class UnitSettingsIT extends UnitBase {
         db.execute("create trigger fail_audit_unit before insert on audit_log for each row execute function fail_audit_unit()");
         try {
             ObjectNode body = payload();
-            body.put("name", "Outro nome");
+            body.put("about", "Outra apresentação");
             ((ObjectNode) body.path("settings")).put("dueDay", 9);
             assertThat(call(put(a.unitId(), body), coordinator(a)).getResponse().getStatus()).isEqualTo(500);
         } finally {
@@ -367,7 +367,7 @@ class UnitSettingsIT extends UnitBase {
         UUID second = addUnit(a, "Segunda", "segunda-" + a.orgId(), null);
         assertThat(get(a, a.unitId(), coordinator(a)).path("settings").path("trialLimit").asInt()).isEqualTo(2);
         assertThat(get(a, second, coordinator(a)).path("settings").path("trialLimit").asInt()).isEqualTo(2);
-        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
+        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o e-mail muda
         int version = get(a, a.unitId(), coordinator(a)).path("version").asInt();
         var response = call(put(a.unitId(), limited(3)), coordinator(a)).getResponse();
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
@@ -390,7 +390,7 @@ class UnitSettingsIT extends UnitBase {
         String before = unitSnapshot(a);
         for (Integer bad : new Integer[] {0, 4, null}) {
             ObjectNode body = limited(bad);
-            body.put("name", "Outro nome");
+            body.put("about", "Outra apresentação");
             var response = call(put(a.unitId(), body), coordinator(a)).getResponse();
             assertThat(response.getStatus()).as(String.valueOf(bad)).isEqualTo(400);
             assertThat(response.getContentAsString()).contains("\"field\":\"settings.trialLimit\"");
@@ -438,7 +438,7 @@ class UnitSettingsIT extends UnitBase {
     void legalName() throws Exception {
         var a = tenant();
         assertThat(get(a, a.unitId(), coordinator(a)).path("legalName").isNull()).isTrue();
-        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
+        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o e-mail muda
         for (Consumer<ObjectNode> erase : List.<Consumer<ObjectNode>>of(n -> n.put("legalName", ""), n -> n.put("legalName", "   "),
                 n -> n.putNull("legalName"), n -> n.remove("legalName"))) {
             var saved = call(put(a.unitId(), payload().put("legalName", "  Dojo Ltda.  ")), coordinator(a)).getResponse();
@@ -481,41 +481,39 @@ class UnitSettingsIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("#627 CA4 / CA5: Administrador grava apresentação de 300, Instagram e horário; GET relê em ordem; auditoria unit.update com antes e depois; omitido apaga")
+    @DisplayName("#627 CA4 / CA5: Administrador grava apresentação de 300 e horário; GET relê em ordem; auditoria unit.update com antes e depois; omitido apaga")
     void publicDataSaved() throws Exception {
         var a = tenant();
         var admin = who(a, Role.ADMINISTRATOR);
-        var body = payload().put("about", " " + "a".repeat(300) + " ").put("instagram", "https://instagram.com/unidade");
+        var body = payload().put("about", " " + "a".repeat(300) + " ");
         period(period(period(body, 1, "16:00", "22:00"), 1, "06:00", "12:00"), 3, "07:00", "09:00");
         var saved = call(put(a.unitId(), body), admin).getResponse();
         assertThat(saved.getStatus()).as(saved.getContentAsString()).isEqualTo(200);
         var read = get(a, a.unitId(), admin);
         assertThat(read).isEqualTo(body(saved));
         assertThat(read.path("about").asText()).hasSize(300);
-        assertThat(read.path("instagram").asText()).isEqualTo("https://instagram.com/unidade");
         assertThat(read.path("openingHours")).isEqualTo(json.readTree("[{\"weekday\":1,\"start\":\"06:00\",\"end\":\"12:00\"},"
                 + "{\"weekday\":1,\"start\":\"16:00\",\"end\":\"22:00\"},{\"weekday\":3,\"start\":\"07:00\",\"end\":\"09:00\"}]"));
         assertThat(read.path("openingHours").toString()).doesNotContain("\"weekday\":7");
         var audit = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'unit.update' "
                 + "order by occurred_at desc limit 1", String.class, a.orgId());
-        assertThat(audit).contains("\"about\"", "\"instagram\": \"https://instagram.com/unidade\"", "1 06:00-12:00; 1 16:00-22:00; 3 07:00-09:00");
+        assertThat(audit).contains("\"about\"", "1 06:00-12:00; 1 16:00-22:00; 3 07:00-09:00");
         int audits = audit(a, "unit.update").size();
         assertThat(call(put(a.unitId(), body), admin).getResponse().getStatus()).isEqualTo(200);
         assertThat(audit(a, "unit.update")).hasSize(audits);
         assertThat(call(put(a.unitId(), payload()), admin).getResponse().getStatus()).isEqualTo(200);
         var cleared = get(a, a.unitId(), admin);
-        assertThat(cleared.path("about").isNull() && cleared.path("instagram").isNull() && cleared.path("openingHours").isEmpty()).isTrue();
+        assertThat(cleared.path("about").isNull() && cleared.path("openingHours").isEmpty()).isTrue();
     }
 
     @Test
-    @DisplayName("#627 CA4 / CA6: apresentação de 301, Instagram inválido e horário inválido dão 400 no campo e nada muda; encostados passam")
+    @DisplayName("#627 CA4 / CA6: apresentação de 301 e horário inválido dão 400 no campo e nada muda; encostados passam")
     void publicDataRefused() throws Exception {
         var a = tenant();
         var coordinator = coordinator(a);
         assertThat(call(put(a.unitId(), payload().put("about", "x")), coordinator).getResponse().getStatus()).isEqualTo(200);
         String before = publicData(a);
         List<Object[]> bad = List.of(new Object[] {payload().put("about", "x".repeat(301)), "about"},
-                new Object[] {payload().put("instagram", "instagram.com/x"), "instagram"},
                 new Object[] {period(payload(), 1, "12:00", "12:00"), "openingHours[0]"},
                 new Object[] {period(payload(), 1, "13:00", "12:00"), "openingHours[0]"},
                 new Object[] {period(period(payload(), 1, "08:00", "09:00"), 1, "25:00", "26:00"), "openingHours[1]"},
@@ -574,7 +572,7 @@ class UnitSettingsIT extends UnitBase {
         assertThat(s.path("remindersEnabled").asBoolean()).isTrue();
         assertThat(s.path("remindersHour").asInt()).isEqualTo(9);
         assertThat(s.path("reminders")).isEqualTo(json.readTree(STANDARD_REMINDERS));
-        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o nome muda
+        assertThat(call(put(a.unitId(), payload()), coordinator(a)).getResponse().getStatus()).isEqualTo(200); // baseline: o e-mail muda
         int version = get(a, a.unitId(), coordinator(a)).path("version").asInt();
         ObjectNode body = payload();
         ((ObjectNode) body.path("settings")).put("remindersEnabled", false).put("remindersHour", 14);

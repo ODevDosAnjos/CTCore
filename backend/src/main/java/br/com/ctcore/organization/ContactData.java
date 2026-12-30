@@ -4,17 +4,13 @@ import br.com.ctcore.api.error.ApiValidationException;
 import java.util.regex.Pattern;
 
 /** Dados de contato: os da unidade no PUT ({@link #validated()} normaliza ou lança 400 com o campo) e as regras de e-mail, telefone e texto usadas no resto do sistema. */
-public record ContactData(String name, String postalCode, String address, String city, Double latitude, Double longitude, String phone,
+public record ContactData(String postalCode, String address, String city, Double latitude, Double longitude, String phone,
         String email) {
-    static final int MAX_NAME = 120;
     private static final Pattern CEP = Pattern.compile("\\d{5}-?\\d{3}");
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
     private static final Pattern PHONE = Pattern.compile("[1-9][1-9](9\\d{8}|\\d{8})");
 
     public ContactData validated() {
-        String n = name == null ? "" : name.strip();
-        if (n.isEmpty()) throw new ApiValidationException("name", "obrigatório");
-        if (n.length() > MAX_NAME) throw new ApiValidationException("name", "no máximo 120 caracteres");
         String cep = blank(postalCode);
         if (cep != null) {
             if (!CEP.matcher(cep).matches()) throw new ApiValidationException("postalCode", "CEP inválido");
@@ -25,7 +21,7 @@ public record ContactData(String name, String postalCode, String address, String
         }
         if (latitude != null && !(latitude >= -90 && latitude <= 90)) throw new ApiValidationException("latitude", "entre -90 e 90");
         if (longitude != null && !(longitude >= -180 && longitude <= 180)) throw new ApiValidationException("longitude", "entre -180 e 180");
-        return new ContactData(n, cep, limited("address", address, 200), limited("city", city, 100), latitude, longitude,
+        return new ContactData(cep, limited("address", address, 200), limited("city", city, 100), latitude, longitude,
                 phone("phone", phone), email("email", blank(email)));
     }
 

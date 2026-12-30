@@ -63,7 +63,7 @@ function setup(role: string, over: { list?: () => Response | Promise<Response>; 
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[over.at ?? "/configuracoes/organizacao?aba=faixas-etarias"]}>
+      <MemoryRouter initialEntries={[over.at ?? "/configuracoes/academia?aba=faixas-etarias"]}>
         <LocationProbe />
         <SessionProvider>
           <App />
@@ -74,7 +74,7 @@ function setup(role: string, over: { list?: () => Response | Promise<Response>; 
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
+  await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
   // O título é o mesmo em todas as abas: espera o conteúdo da aba.
   await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
@@ -241,7 +241,7 @@ describe("AgeRangesTab", () => {
     });
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
     await user.click(retry);
     await ready();
   });
@@ -249,20 +249,20 @@ describe("AgeRangesTab", () => {
   it("CA9: o 403 do servidor mostra o estado sem permissão", async () => {
     setup("COORDINATOR", { list: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
   });
 
-  it("#747 CA5, CA6: o endereço antigo leva à aba Faixas etárias, com Organização marcada no menu; Professor não entra", async () => {
+  it("#747 CA5, CA6: o endereço antigo leva à aba Faixas etárias, com Academia marcada no menu; Professor não entra", async () => {
     for (const role of ["COORDINATOR", "ADMINISTRATOR"]) {
       const view = setup(role, { at: "/configuracoes/faixas-etarias" });
       await ready();
-      expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/organizacao?aba=faixas-etarias");
+      expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/academia?aba=faixas-etarias");
       expect(screen.getByRole("tab", { name: /^Faixas Etárias$/i })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getAllByRole("link", { name: /^Organização$/i })[0]).toHaveAttribute("aria-current", "page");
+      expect(screen.getAllByRole("link", { name: /^Academia$/i })[0]).toHaveAttribute("aria-current", "page");
       expect(screen.queryByRole("link", { name: /^Faixas Etárias$/i })).toBeNull();
       view.unmount();
     }
-    for (const at of ["/configuracoes/faixas-etarias", "/configuracoes/organizacao?aba=faixas-etarias"]) {
+    for (const at of ["/configuracoes/faixas-etarias", "/configuracoes/academia?aba=faixas-etarias"]) {
       const view = setup("TEACHER", { at });
       await expectTeacherAtHome();
       expect(screen.queryByRole("tablist")).toBeNull();

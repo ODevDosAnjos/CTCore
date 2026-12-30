@@ -21,7 +21,7 @@ async function sairDaMoldura(page: Page) {
   await page.evaluate(`window.__queryDropInactive?.(); window.scrollTo(0, 0)`);
 }
 
-async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, modoSuporte = false) {
+async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], modalidadesCanvas?: "lista" | "administrador" | "desativar", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, modoSuporte = false) {
   if (perfil) {
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(perfil);
@@ -152,18 +152,16 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       });
     }
     if (unidadeCanvas) {
-      // #483: a unidade única "Tijuca" (a Sul do MSW) com os dados de ConfigUnidade, a taxa de matrícula de ConfigPagamentos, as modalidades com turmas e planos e a conta do Mercado Pago conectada ou não; o cenário compartilhado não muda
+      // #483: a unidade única "Tijuca" (a da academia no MSW) com os dados de ConfigUnidade, a taxa de matrícula de ConfigPagamentos e a conta do Mercado Pago conectada ou não; o cenário compartilhado não muda
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(async (conta) => {
         type Json = { units: { id: string; name: string }[]; [k: string]: unknown };
         const get = async (url: string) => (await (await fetch(`/api/v1${url}`)).json()) as Json;
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
         const reach = await get("/units/reachable");
-        const sul = { ...reach.units.find((u) => u.name === "Unidade Sul"), name: "Tijuca" } as { id: string; name: string; shortName: string };
+        // A unidade da academia é a primeira ao alcance, a mesma que a moldura já carregou (issue 1268).
+        const sul = { ...reach.units[0], name: "Tijuca" } as { id: string; name: string; shortName: string };
         const base = (await get(`/units/${sul.id}`)) as Json & { settings: Record<string, unknown> };
-        const modalities = (await get("/modalities")) as unknown as { id: string; name: string }[];
-        const jiu = modalities.find((m) => m.name === "Jiu-Jitsu") ?? modalities[0];
-        const muay = modalities.find((m) => m.name === "Muay Thai") ?? modalities[1];
         override({ method: "get", path: "/units/reachable", status: 200, body: { ...reach, allUnits: false, units: [sul] } });
         override({
           method: "get",
@@ -182,7 +180,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             lastChange: { at: "2026-10-05T19:22:00Z", by: "Carla Mendes" },
             // Issue 627: capa, duas fotos da estrutura, horário de segunda a sábado e a apresentação
             about: "Tatame de 200 m², vestiário com chuveiro e estacionamento conveniado.",
-            instagram: null,
             openingHours: [1, 2, 3, 4, 5].flatMap((weekday) => [{ weekday, start: "06:00", end: "12:00" }, { weekday, start: "16:00", end: "22:00" }]).concat([{ weekday: 6, start: "09:00", end: "13:00" }]),
             coverPhoto: { id: "capa", url: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='%2394a3b8'/></svg>" },
             photos: ["%2364748b", "%23cbd5e1"].map((cor, i) => ({ id: `foto-${i + 1}`, url: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='${cor}'/></svg>` })),
@@ -205,16 +202,10 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         // Issue 97: a faixa vermelha da moldura lê a unidade da academia
         override({ method: "get", path: "/units/current", status: 200, body: { id: sul.id, name: "Tijuca", coverUrl: null, paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta] } });
         (globalThis as unknown as EventTarget).dispatchEvent(new Event("ctcore:payment-connection-changed")); // a moldura já abriu: a faixa lê as unidades de novo
-        override({
-          method: "get",
-          path: `/units/${sul.id}/modalities`,
-          status: 200,
-          body: { canManage: true, items: [{ ...jiu, offered: true, classCount: 5, planCount: 4, graduationEnabled: true }, { ...muay, offered: true, classCount: 1, planCount: 1, graduationEnabled: true }] },
-        });
       }, unidadeCanvas);
     }
     if (modalidadesCanvas) {
-      // #485: Jiu-Jitsu (19 níveis) e Muay Thai (8) ativas em Tijuca e Barra, as outras do catálogo disponíveis; "desativar" recusa o Muay Thai (3 turmas e 63 alunos); "recusa" recusa desmarcar o Muay Thai na Tijuca (a turma da noite, 26 alunos)
+      // #485: Jiu-Jitsu (19 níveis) e Muay Thai (8) ativas em Tijuca e Barra, as outras do catálogo disponíveis; "desativar" recusa o Muay Thai (3 turmas e 63 alunos)
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(async (cenario) => {
         type Item = { id: string; name: string };
@@ -224,7 +215,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const muay = catalogo.find((m) => m.name === "Muay Thai") ?? catalogo[1];
         // issue 633: contagens do cartão (Jiu-Jitsu 6 turmas e 84 alunos; Muay Thai 3 e 63) e o Judô ativo sem turma e com a graduação desligada.
         const judo = catalogo.find((m) => m.name === "Judô") ?? catalogo[2];
-        const ativa = (m: Item, niveis: number, canManage: boolean, turmas: number, alunos: number) => ({ ...m, active: true, canManage, graduationEnabled: true, levelCount: niveis, offeredUnits: ["Tijuca", "Barra"], activeClasses: turmas, activeStudents: alunos });
+        const ativa = (m: Item, niveis: number, canManage: boolean, turmas: number, alunos: number) => ({ ...m, active: true, canManage, graduationEnabled: true, levelCount: niveis, activeClasses: turmas, activeStudents: alunos });
         const todas = (canManage: boolean) =>
           catalogo.map((m) =>
             m.id === jiu.id
@@ -232,11 +223,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
               : m.id === muay.id
                 ? ativa(m, 8, canManage, 3, 63)
                 : m.id === judo.id
-                  ? { ...m, active: true, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: ["Tijuca"], activeClasses: 0, activeStudents: 0 }
-                  : { ...m, active: false, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: [], activeClasses: 0, activeStudents: 0 },
+                  ? { ...m, active: true, canManage, graduationEnabled: false, levelCount: 0, activeClasses: 0, activeStudents: 0 }
+                  : { ...m, active: false, canManage, graduationEnabled: false, levelCount: 0, activeClasses: 0, activeStudents: 0 },
           );
         const admin = cenario === "administrador";
-        if (cenario !== "recusa") override({ method: "get", path: "/modalities", status: 200, body: admin ? todas(false).filter((m) => m.active) : todas(true) });
+        override({ method: "get", path: "/modalities", status: 200, body: admin ? todas(false).filter((m) => m.active) : todas(true) });
         const nivel = (id: string, name: string, color: string, minAge: number | null, maxAge: number | null, maxDegree = 4, kids = false) => ({ id, name, color, secondaryColor: null, maxDegree, minAge, maxAge, kids });
         const niveis = [
           nivel("n1", "Branca", "#FFFFFF", 4, null), nivel("n2", "Cinza (e variações)", "#9E9E9E", 4, 15, 4, true), nivel("n3", "Amarela (e variações)", "#E8C23A", 7, 15, 4, true),
@@ -268,15 +259,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
                 { field: "class", message: "Muay Thai Adulto · Noite (Tijuca)" }, { field: "class", message: "Muay Thai Iniciante (Barra)" }, { field: "class", message: "Muay Thai Avançado (Barra)" },
               ],
             },
-          });
-        }
-        if (cenario === "recusa") {
-          const reach = (await (await fetch("/api/v1/units/reachable")).json()) as { units: { id: string }[] };
-          override({
-            method: "put",
-            path: `/units/${reach.units[0].id}/modalities/${muay.id}`,
-            status: 409,
-            body: { code: "UNIT_MODALITY_IN_USE", message: "Há turmas ativas.", changed: false, traceId: "t", fields: [{ field: "class", message: "Muay Thai Adulto · Noite" }, { field: "classStudents", message: "26" }] },
           });
         }
       }, modalidadesCanvas);

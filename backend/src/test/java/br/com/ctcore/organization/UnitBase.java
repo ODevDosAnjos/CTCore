@@ -38,7 +38,7 @@ abstract class UnitBase extends OrganizationBase {
     /** Corpo completo e válido do PUT, com os valores padrão da unidade; cada teste muda o que precisa. */
     protected ObjectNode payload() {
         ObjectNode n = json.createObjectNode();
-        n.put("name", "Unidade");
+        n.put("email", "contato@unidade.example"); // difere da unidade recém-criada: a primeira gravação sempre muda algo
         ObjectNode s = n.putObject("settings");
         s.put("dueDay", 10);
         s.put("enrollmentFeeEnabled", false).put("enrollmentFeeCents", 0);

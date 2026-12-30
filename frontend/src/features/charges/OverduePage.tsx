@@ -27,8 +27,8 @@ function Content() {
   const { get, set } = useQueryParams();
   // A identidade de fetchPage muda só quando a unidade da academia muda.
   const { unitId } = useSelectedUnit();
-  // "Configurar" abre a aba Lembretes da unidade; sem unidade ao alcance, a lista de Unidades.
-  const configHref = unitId ? `${hrefOf("unitSettings", { id: unitId })}?aba=rules` : hrefOf("units");
+  // "Configurar" abre a aba Regras da academia, onde ficam os lembretes.
+  const configHref = `${hrefOf("academySettings")}?aba=regras`;
   // A seleção fica na tela e vale entre páginas; trocar de unidade e enviar a zeram.
   const selection = useRowSelection<OverdueCharge>(unitId);
   const [version, setVersion] = useState(0);
