@@ -1,5 +1,6 @@
 package br.com.ctcore.billing;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -202,5 +203,22 @@ class ChargeReminderSendIT extends ChargeActionsBase {
         assertThat(templates("man-juntos%")).hasSize(1);
         assertThat(count("select count(*) from charge_reminder where charge_id = ?", c)).isEqualTo(1);
         assertThat(audits(t, "charge.reminder_sent")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("#1288: o lembrete manual também vira aviso no portal; o repetido dá RECENT e não cria outro")
+    void portalNotice() throws Exception {
+        Tenant t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID s = student(t, "man-portal");
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), s);
+        UUID late = charge(t, s, -4, "OPEN");
+        ok(send(HttpMethod.POST, "/charges/reminders", body(late), admin), 200);
+        ok(send(HttpMethod.POST, "/charges/reminders", body(late), admin), 200);
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "REMINDER_OVERDUE")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(account);
+            assertThat(n.get("ref_id")).isEqualTo(late);
+            assertThat((String) n.get("body")).endsWith("venceu em " + today().minusDays(4).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".");
+        });
     }
 }

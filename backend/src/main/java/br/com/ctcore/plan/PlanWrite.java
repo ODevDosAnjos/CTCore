@@ -12,6 +12,8 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.student.PayerEmail;
 import br.com.ctcore.student.PortalFinance;
 import br.com.ctcore.modality.Modalities;
@@ -29,6 +31,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -53,7 +56,7 @@ public class PlanWrite {
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
 
     public record Input(UUID unitId, UUID modalityId, UUID ageRangeId, BigDecimal valueCents, Integer weeklyFrequency, Boolean validOtherUnits,
-            String unpaidCharges, Boolean paidFutureDifference) {}
+            String unpaidCharges) {}
 
     public record ModalityOption(UUID id, String name, int classDays) {}
 
@@ -63,10 +66,10 @@ public class PlanWrite {
 
     public record Options(String crossUnitTraining, List<UnitOption> units, List<AgeRangeOption> ageRanges) {}
 
-    public record ValueImpact(int studentsAffected, String effectiveFrom, int unpaidCharges, int paidFutureCharges) {}
+    public record ValueImpact(int studentsAffected, String effectiveFrom, int unpaidCharges) {}
 
     private record Clean(UUID unitId, UUID modalityId, UUID ageRangeId, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
-            String unpaidCharges, boolean paidFutureDifference) {}
+            String unpaidCharges) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -76,9 +79,11 @@ public class PlanWrite {
     private final PayerEmail payers;
     private final EmailService email;
     private final MessageSource messages;
+    private final PortalNotices notices;
 
     public PlanWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Plans plans, AuditService audit, Clock clock,
-            PayerEmail payers, EmailService email, MessageSource messages) {
+            PayerEmail payers, EmailService email, MessageSource messages, PortalNotices notices) {
+        this.notices = notices;
         this.payers = payers;
         this.email = email;
         this.messages = messages;
@@ -109,8 +114,7 @@ public class PlanWrite {
         }
         String unpaid = in.unpaidCharges() == null ? "KEEP" : in.unpaidCharges();
         if (!unpaid.equals("KEEP") && !unpaid.equals("ADJUST")) throw new ApiValidationException("unpaidCharges", "KEEP ou ADJUST");
-        return new Clean(in.unitId(), in.modalityId(), in.ageRangeId(), value, in.weeklyFrequency(), Boolean.TRUE.equals(in.validOtherUnits()), unpaid,
-                Boolean.TRUE.equals(in.paidFutureDifference()));
+        return new Clean(in.unitId(), in.modalityId(), in.ageRangeId(), value, in.weeklyFrequency(), Boolean.TRUE.equals(in.validOtherUnits()), unpaid);
     }
 
     private String crossUnitTraining(AccountPrincipal who) {
@@ -191,18 +195,16 @@ public class PlanWrite {
             if (c.valueCents() != before.valueCents()) {
                 history(who, id, before.unit().id(), c.valueCents());
                 affected.addAll(plans.nextStudents(who.organizationId(), id));
-                var done = plans.applyRepricing(who.organizationId(), before.unit().id(), id, c.valueCents(), c.unpaidCharges().equals("ADJUST"), c.paidFutureDifference(),
-                        actor(who), ip);
+                var done = plans.applyRepricing(who.organizationId(), before.unit().id(), id, c.valueCents(), c.unpaidCharges().equals("ADJUST"), actor(who), ip);
                 Stream.of(done.adjusted(), done.canceled()).flatMap(List::stream).filter(change -> change.before() != change.after()).forEach(changed::add);
                 oldBoleto.addAll(withOldBoleto(who.organizationId(), changed));
                 next.put("unpaidCharges", c.unpaidCharges());
-                next.put("paidFutureDifference", c.paidFutureDifference());
                 next.put("adjustedCharges", done.adjusted().size());
                 next.put("canceledCharges", done.canceled().size());
-                next.put("createdCharges", done.created().size());
                 audit.record(new AuditEntry(actor(who), "plan.repriced", "plan", id.toString(), before.unit().id(), Map.of("valueCents", before.valueCents()),
-                        Map.of("valueCents", c.valueCents(), "adjustedCharges", ids(done.adjusted()), "canceledCharges", ids(done.canceled()),
-                                "createdCharges", done.created().stream().map(UUID::toString).toList()), null, ip));
+                        Map.of("valueCents", c.valueCents(), "adjustedCharges", ids(done.adjusted()), "canceledCharges", ids(done.canceled())), null, ip));
+                publishRate(who.organizationId(), name, c.valueCents(), affected, changed, oldBoleto,
+                        PortalNotices.About.at(before.unit().id(), before.modality().id()));
             }
             audit.record(new AuditEntry(actor(who), "plan.updated", "plan", id.toString(), before.unit().id(),
                     snapshot(before.modality().id().toString(), before.ageRange() == null ? null : before.ageRange().id(), before.name(),before.valueCents(), before.weeklyFrequency(), before.validOtherUnits(),
@@ -253,6 +255,34 @@ public class PlanWrite {
         }
         byPayer.forEach((to, own) -> quietly(org,
                 () -> email.sendText(org, to, EmailTemplate.PLAN_RATE_ADJUSTED, text("subject"), rateText(plan, cents, own, affected, changed, oldBoleto))));
+    }
+
+    /**
+     * RF-POR-06 (#1288): o aviso do portal a quem paga cada aluno, na transação do reajuste, com o mesmo conteúdo do e-mail e sem o nome do aluno. Textos
+     * iguais saem num aviso só.
+     */
+    private void publishRate(UUID org, String plan, long cents, Set<UUID> affected, List<Repricing.Change> changed, Set<UUID> oldBoleto, PortalNotices.About about) {
+        Set<UUID> students = new LinkedHashSet<>(affected);
+        changed.forEach(c -> students.add(c.student()));
+        PortalNotices.Text head = notices.text(PortalNoticeType.PLAN_PRICE_CHANGED, plan, money(cents));
+        Map<String, List<UUID>> byBody = new LinkedHashMap<>();
+        for (UUID student : students) {
+            var mine = changed.stream().filter(c -> c.student().equals(student)).sorted(Comparator.comparing(Repricing.Change::dueOn)).toList();
+            List<String> parts = new ArrayList<>(List.of(head.body()));
+            for (var c : mine) {
+                String month = MONTH.format(Objects.requireNonNullElse(c.reference(), c.dueOn())), due = DATE.format(c.dueOn());
+                parts.add(c.after() == 0 ? portalText("canceled", month, due) : portalText("adjusted", month, due, money(c.before()), money(c.after())));
+            }
+            if (mine.stream().anyMatch(c -> oldBoleto.contains(c.charge()))) parts.add(text("boleto"));
+            if (mine.isEmpty()) parts.add(text("next"));
+            else if (affected.contains(student)) parts.add(text("upcoming"));
+            byBody.computeIfAbsent(String.join("\n\n", parts), k -> new ArrayList<>()).add(student);
+        }
+        byBody.forEach((body, own) -> notices.toStudentPayers(org, own, PortalNoticeType.PLAN_PRICE_CHANGED, new PortalNotices.Text(head.title(), body), about));
+    }
+
+    private String portalText(String part, Object... args) {
+        return messages.getMessage("portal-notice.PLAN_PRICE_CHANGED." + part, args, PT_BR);
     }
 
     /** Falha de um aviso vai ao log só com a classe do erro: não desfaz a alteração nem cala os outros. */
@@ -343,7 +373,7 @@ public class PlanWrite {
         return transactions.execute(() -> {
             var plan = plans.get(who, id);
             var counts = plans.chargeCounts(plan.unit().id(), id);
-            return new ValueImpact(plans.nextStudents(who.organizationId(), id).size(), "NEXT_CHARGE", counts.unpaid(), counts.paidFuture());
+            return new ValueImpact(plans.nextStudents(who.organizationId(), id).size(), "NEXT_CHARGE", counts.unpaid());
         });
     }
 

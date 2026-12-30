@@ -17,6 +17,8 @@ import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.reason.Reasons.Clean;
 import br.com.ctcore.reason.Reasons.Context;
@@ -90,6 +92,7 @@ public class PaymentProofs {
             + "left join enrollment_modality em on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id left join modality md on md.id = em.modality_id ";
 
     private final JdbcClient jdbc;
+    private final PortalNotices portalNotices;
     private final OrganizationTransactions transactions;
     private final Permissions permissions;
     private final PortalTerms terms;
@@ -103,7 +106,9 @@ public class PaymentProofs {
     private final Clock clock;
 
     public PaymentProofs(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, PortalTerms terms, Payments payments,
-            Students students, FileStorage storage, AuditService audit, Notifications notifications, EmailService email, MessageSource messages, Clock clock) {
+            Students students, FileStorage storage, AuditService audit, Notifications notifications, EmailService email, MessageSource messages, Clock clock,
+            PortalNotices portalNotices) {
+        this.portalNotices = portalNotices;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -368,10 +373,19 @@ public class PaymentProofs {
             // Login apagado (RN-LGP-05) não recebe nada.
             String to = jdbc.sql("select a.email from payment_proof p join account a on a.id = p.sent_by_account_id and a.status <> 'DEACTIVATED' where p.id = :id").param("id", id)
                     .query(String.class).optional().orElse(null);
-            return new Refusal(one(who, id), to);
+            Proof refused = one(who, id);
+            publishRefused(who.organizationId(), refused, why.display());
+            return new Refusal(refused, to);
         });
         mailRefused(who.organizationId(), done.to(), done.proof().reference(), why.display());
         return done.proof();
+    }
+
+    /** RF-POR-06 (#1288): o aviso do portal a quem enviou o comprovante, na transação da recusa. */
+    private void publishRefused(UUID org, Proof proof, String reason) {
+        UUID sender = jdbc.sql("select sent_by_account_id from payment_proof where id = :id").param("id", proof.id()).query(UUID.class).single();
+        portalNotices.toAccount(org, sender, List.of(proof.studentId()), PortalNoticeType.PROOF_REFUSED,
+                portalNotices.text(PortalNoticeType.PROOF_REFUSED, proof.reference(), reason), portalNotices.ofCharge(org, proof.chargeId()));
     }
 
     /** RN-COM-11: aviso ao aluno com o motivo; falha do envio nunca desfaz a recusa. Depois do commit. */

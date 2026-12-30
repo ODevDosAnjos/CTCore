@@ -68,10 +68,33 @@ describe("ApprovedFlow (RF-MAT-04, RNF-52)", () => {
     show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
     const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de Turma?" });
     await within(dialog).findByLabelText("Nova Turma Principal");
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Sim, trocar de turma" })).toBeEnabled());
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Sim, trocar de turma" }));
     expect(await screen.findByText("Turma trocada.")).toBeInTheDocument();
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("#1281: a turma pedida que ficou fora da faixa etária pede a marca antes de aprovar", async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put("/api/v1/students/s1/modalities/m1/class", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(enrollmentOf([modalityRow()]));
+      }),
+    );
+    show({ kind: "CLASS_CHANGE", targetClassId: "k3" });
+    server.use(http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k3", name: "Turma Tarde", ageRange: { name: "Juvenil", minAge: 13, maxAge: 17 } }], page: 0, size: 100, total: 1 })));
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole("dialog", { name: "Trocar Aluno Teste de Turma?" });
+    expect(await within(dialog).findByText("Fora da faixa etária da turma: 30 anos, faixa 13 a 17")).toBeInTheDocument();
+    const yes = within(dialog).getByRole("button", { name: "Sim, trocar de turma" });
+    expect(yes).toBeDisabled();
+    expect(sent).toEqual([]);
+    await user.click(within(dialog).getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" }));
+    await user.click(yes);
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(sent).toEqual([{ primaryClassId: "k3", otherClassIds: ["k2"], portalRequestId: "r1", ageConfirmations: [{ classId: "k3", studentAge: 30, minAge: 13, maxAge: 17 }] }]);
   });
 
   it("CA2: troca de plano abre a janela com o plano pedido escolhido", async () => {

@@ -68,6 +68,7 @@ public class Reactivation {
         for (Held h : held) {
             audit.record(new AuditEntry(actor, "student.modality_reactivated", "student", studentId.toString(), h.unit(), Map.of("status", h.status()),
                     Map.of("status", "ACTIVE", "modalityRowId", h.row().toString()), null, null));
+            notice.record(org, studentId, h.row(), SituationNotice.Change.REACTIVATED);
         }
         return held.stream().map(h -> new Line(h.row(), h.unit(), studentId, name)).toList();
     }

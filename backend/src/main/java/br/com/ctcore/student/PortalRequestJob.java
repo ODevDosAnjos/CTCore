@@ -99,7 +99,9 @@ public class PortalRequestJob {
 
     private PortalRequests.Saved expire(UUID org, Due d) {
         if (!stillOpen(org, d.id())) return null;
-        return requests.finish(org, d.id(), "EXPIRED", SYSTEM, "portal_request.expired", null);
+        var saved = requests.finish(org, d.id(), "EXPIRED", SYSTEM, "portal_request.expired", null);
+        requests.noticeOf(org, saved);
+        return saved;
     }
 
     private PortalRequests.Saved close(UUID org, Due d) {

@@ -77,18 +77,27 @@ test("@critical Coordenador cria uma turma", async ({ page }) => {
   const dialog = page;
   await dialog.getByLabel("Modalidade").selectOption({ label: "Judô" });
   await dialog.getByLabel("Professor Titular").selectOption({ label: "João Pereira" });
-  // Issue 647: a capacidade vai de 1 a 30; o dígito que passa não entra.
-  await dialog.getByLabel("Capacidade").pressSequentially("31");
-  await expect(dialog.getByLabel("Capacidade")).toHaveValue("3");
-  await dialog.getByLabel("Capacidade").fill("25");
   await dialog.getByRole("checkbox", { name: "Sexta-feira" }).check();
+  await dialog.getByRole("checkbox", { name: "Sábado" }).check();
+  // Issue 1282: o dia novo copia o horário do anterior, e cada dia tem o seu.
+  await expect(dialog.getByLabel("Início de Sábado")).toHaveValue("19:00");
+  await dialog.getByLabel("Início de Sábado").fill("10:00");
+  await dialog.getByLabel("Término de Sábado").fill("11:00");
   // Issue 656: sem campo de nome; a janela mostra o nome gerado.
   await expect(dialog.getByRole("textbox", { name: "Nome da Turma" })).toHaveCount(0);
-  await expect(dialog.getByRole("status", { name: "Nome da Turma" })).toHaveText("Judô · Sex 19h");
+  await expect(dialog.getByRole("status", { name: "Nome da Turma" })).toHaveText("Judô · Sex 19h, Sáb 10h");
   await dialog.getByRole("button", { name: "Salvar turma" }).click();
 
-  await expect(page.getByRole("heading", { name: "Judô · Sex 19h" })).toBeVisible();
-  await expect(page.getByText("Sex · 19h–20h").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Judô · Sex 19h, Sáb 10h" })).toBeVisible();
+  await expect(page.getByText("Sex · 19h–20h · Sáb · 10h–11h").first()).toBeVisible();
+
+  // Muda só um dia: o outro fica como estava.
+  await page.getByRole("button", { name: "Editar" }).click();
+  await page.getByLabel("Início de Sábado").fill("09:00");
+  await expect(page.getByLabel("Início de Sexta-feira")).toHaveValue("19:00");
+  await page.getByRole("button", { name: "Salvar turma" }).click();
+  await expect(page.getByRole("heading", { name: "Judô · Sex 19h, Sáb 9h" })).toBeVisible();
+  await expect(page.getByText("Sex · 19h–20h · Sáb · 9h–11h").first()).toBeVisible();
 });
 
 // RNF-59, RNF-27 (issue 801): a ficha da turma tem as abas Resumo e Alunos em ?aba=, a trilha volta à lista com a consulta e Editar abre a tela de edição, que volta à ficha.
@@ -237,7 +246,7 @@ for (const scheme of ["light", "dark"] as const) {
       const send = async (path: string, body?: object) => (await fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json() as Promise<{ id: string; name: string }>;
       const made = await send("/classes", {
         unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:30" }],
-        capacity: 20, headTeacherId: "00000000-0000-0000-0000-000000000501", assistantIds: [],
+        headTeacherId: "00000000-0000-0000-0000-000000000501", assistantIds: [],
       });
       return (await send(`/classes/${made.id}/deactivate`)).name;
     });

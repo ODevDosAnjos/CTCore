@@ -8,3 +8,5 @@ ctcore:
     require-https: false
     # Só desenvolvimento: chave fixa (não é segredo). Outros ambientes definem TWO_FACTOR_ENCRYPTION_KEY.
     two-factor-key: ${TWO_FACTOR_ENCRYPTION_KEY:Y3Rjb3JlLWxvY2FsLWRldi1rZXktMDEyMzQ1Njc4OSE=}
+    # Só desenvolvimento: 32 letras "a" em base64 (não é segredo). Outros ambientes definem PAYMENT_LINK_KEY.
+    payment-link-key: ${PAYMENT_LINK_KEY:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=}

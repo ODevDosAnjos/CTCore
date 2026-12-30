@@ -11,6 +11,8 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -107,9 +109,11 @@ public class GraduationRegistration {
     private final Clock clock;
     private final PayerEmail payers;
     private final EmailService email;
+    private final PortalNotices portalNotices;
 
     public GraduationRegistration(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Plans plans,
-            AuditService audit, Clock clock, PayerEmail payers, EmailService email) {
+            AuditService audit, Clock clock, PayerEmail payers, EmailService email, PortalNotices portalNotices) {
+        this.portalNotices = portalNotices;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -263,6 +267,11 @@ public class GraduationRegistration {
         audit.record(AuditEntry.coded(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "student.graduation_registered",
                 "student", studentId.toString(), enrolled.unitId(), before, after, why, ip));
         String belt = degree == 0 ? level.name() : level.name() + ", " + degree + "º grau";
+        // RF-POR-06 (#1288): só com "Avisar" marcado, como o e-mail.
+        if (notify) {
+            portalNotices.toFollowers(org, List.of(studentId), PortalNoticeType.GRADUATION,
+                    portalNotices.text(PortalNoticeType.GRADUATION, enrolled.name(), belt, on.format(DATE)), PortalNotices.About.at(enrolled.unitId(), enrolled.modalityId()));
+        }
         return new Saved(id, notify ? new Notice(studentName, enrolled.name(), belt, on.format(DATE)) : null);
     }
 

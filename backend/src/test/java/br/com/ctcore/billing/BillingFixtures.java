@@ -2,12 +2,16 @@ package br.com.ctcore.billing;
 
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Cobranças direto no banco para os testes de pagamento e de recibo; sem passar pela API. */
 public final class BillingFixtures {
     /** Vencimento padrão: fora da janela do agendador real (10 dias a partir de hoje) em qualquer data de execução. */
     public static final String FAR_DUE = "2100-01-10";
+
+    /** Números de recibo das devoluções de teste, longe dos que os outros testes usam. */
+    private static final AtomicInteger RECEIPT = new AtomicInteger(900_000);
 
     private BillingFixtures() {}
 
@@ -80,6 +84,42 @@ public final class BillingFixtures {
         UUID row = db.queryForList("select id from enrollment_modality where student_id = ? and unit_id = ? order by id", UUID.class, student, unit).stream().findFirst()
                 .orElseGet(() -> br.com.ctcore.student.EnrollmentFixtures.enroll(db, org, student, unit, "ACTIVE", 0, null).row());
         db.update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where id = ?", row, charge);
+    }
+
+    /** Devolução pela gestão de {@code amount} do pagamento, no instante {@code at}; ver a versão com a origem. */
+    public static void refund(JdbcTemplate db, UUID payment, long amount, String kind, String at) {
+        refund(db, payment, amount, kind, "MANAGEMENT", at);
+    }
+
+    /**
+     * Devolução como {@code Refunds} grava: cancela o recibo vigente (cria o recibo se o pagamento não tem), a parcial emite o próximo sufixo no líquido e a
+     * total estorna o pagamento e a cobrança (na contestação perdida a cobrança volta a ficar em aberto). Na total, {@code amount} é o líquido que restava.
+     */
+    public static void refund(JdbcTemplate db, UUID payment, long amount, String kind, String origin, String at) {
+        var p = db.queryForMap("select organization_id, unit_id, charge_id, amount_cents from payment where id = ?", payment);
+        Object org = p.get("organization_id"), unit = p.get("unit_id"), charge = p.get("charge_id");
+        var current = db.queryForList("select receipt_id, number, suffix from payment_latest_receipt where payment_id = ?", payment);
+        UUID canceled = current.isEmpty() ? UUID.randomUUID() : (UUID) current.get(0).get("receipt_id");
+        int number = current.isEmpty() ? RECEIPT.incrementAndGet() : ((Number) current.get(0).get("number")).intValue();
+        String suffix = current.isEmpty() ? "" : (String) current.get(0).get("suffix");
+        if (current.isEmpty()) receipt(db, canceled, org, payment, unit, number, suffix);
+        UUID created = null;
+        if ("PARTIAL".equals(kind)) {
+            created = UUID.randomUUID();
+            receipt(db, created, org, payment, unit, number, suffix.isEmpty() ? "A" : String.valueOf((char) (suffix.charAt(0) + 1)));
+        }
+        db.update("insert into payment_refund (id, organization_id, payment_id, charge_id, unit_id, amount_cents, kind, origin, reason_code, refunded_at, "
+                + "canceled_receipt_id, new_receipt_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::timestamptz, ?, ?)", UUID.randomUUID(), org, payment, charge, unit, amount,
+                kind, origin, "MANAGEMENT".equals(origin) ? "STUDENT_REQUEST" : null, at, canceled, created);
+        if ("TOTAL".equals(kind)) {
+            db.update("update payment set status = 'REFUNDED' where id = ?", payment);
+            db.update("update charge set status = ? where id = ?", "CHARGEBACK".equals(origin) ? "OPEN" : "REFUNDED", charge);
+        }
+    }
+
+    private static void receipt(JdbcTemplate db, UUID id, Object org, UUID payment, Object unit, int number, String suffix) {
+        db.update("insert into receipt (id, organization_id, payment_id, unit_id, number, code, suffix) values (?, ?, ?, ?, ?, ?, ?)", id, org, payment, unit, number,
+                UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(), suffix);
     }
 
     /** Apaga o que os testes criaram (as tabelas não têm DELETE para o papel de execução; aqui é o administrador). */

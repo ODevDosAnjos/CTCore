@@ -25,8 +25,8 @@ const required = (name: string): string[] => [...openapi.components.schemas[name
 async function setup() {
   await login("ana@exemplo.com");
   // RN-MAT-23 (#659): o adulto não cabe na Judô Infantil; a turma dele é uma turma de Judô sem faixa etária.
-  const home = await (await send("POST", "/classes", { unitId: CENTRO, capacity: 10, modalityId: JUDO, schedule: [{ weekday: 6, startsAt: "09:00", endsAt: "10:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
-  const klass = await (await send("POST", "/classes", { unitId: CENTRO, capacity: 10, modalityId: JUDO, schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
+  const home = await (await send("POST", "/classes", { unitId: CENTRO, modalityId: JUDO, schedule: [{ weekday: 6, startsAt: "09:00", endsAt: "10:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
+  const klass = await (await send("POST", "/classes", { unitId: CENTRO, modalityId: JUDO, schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
   const plan = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: JUDO, name: "Judô Livre", valueCents: 20000, weeklyFrequency: null, validOtherUnits: false })).json();
   await send("PUT", `/modalities/${BOXE}/activation`, { active: true });
   await send("PUT", `/units/${CENTRO}/modalities/${BOXE}`, { offered: true });

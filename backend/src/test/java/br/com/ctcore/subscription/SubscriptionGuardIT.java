@@ -3,12 +3,70 @@ package br.com.ctcore.subscription;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.Role;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /** RN-ASS-14 (CA14, CA22): a API da gestão e do portal conforme a situação gravada da assinatura. */
 class SubscriptionGuardIT extends SubscriptionBase {
+    /**
+     * Todas as escritas da aplicação que um perfil de gestão faz em Somente leitura. A lista é literal de propósito: rota nova que passe
+     * sem estar aqui reprova. As três primeiras são as da RN-ASS-28; o resto é a assinatura, a sessão, o público e o provedor.
+     */
+    private static final Set<String> WRITES_IN_READ_ONLY = Set.of(
+            "POST /api/v1/charges/{id}/payments",
+            "POST /api/v1/payment-proofs/{id}/confirm",
+            "POST /api/v1/payment-proofs/{id}/refuse",
+            "POST /api/v1/public/charges/{code}/payments",
+            "DELETE /api/v1/auth/profile/photo",
+            "DELETE /api/v1/auth/sessions",
+            "DELETE /api/v1/auth/sessions/{id}",
+            "DELETE /api/v1/auth/two-factor",
+            "POST /api/v1/auth/email-change",
+            "POST /api/v1/auth/email-change/{code}/confirm",
+            "POST /api/v1/auth/invitations/{code}/accept",
+            "POST /api/v1/auth/login",
+            "POST /api/v1/auth/login/two-factor",
+            "POST /api/v1/auth/logout",
+            "POST /api/v1/auth/password",
+            "POST /api/v1/auth/password-reset",
+            "POST /api/v1/auth/password-reset/{code}",
+            "POST /api/v1/auth/reauth",
+            "POST /api/v1/auth/two-factor/backup-codes",
+            "POST /api/v1/auth/two-factor/enable",
+            "POST /api/v1/auth/two-factor/replace",
+            "POST /api/v1/auth/two-factor/replace/confirm",
+            "POST /api/v1/auth/two-factor/setup",
+            "PUT /api/v1/auth/email-preferences",
+            "PUT /api/v1/auth/news-seen",
+            "PUT /api/v1/auth/profile",
+            "PUT /api/v1/auth/profile/photo",
+            "PUT /api/v1/auth/session/link",
+            "POST /api/v1/organization/platform-terms",
+            "POST /api/v1/public/signup",
+            "POST /api/v1/public/signup/coupon-check",
+            "POST /api/v1/public/signup/email/confirm",
+            "POST /api/v1/public/signup/{signupId}/email/resend",
+            "POST /api/v1/public/signup/{signupId}/payment",
+            "POST /api/v1/public/trial/{shortName}/requests",
+            "POST /api/v1/simulator/checkouts/{id}/actions",
+            "POST /api/v1/subscription/cancel",
+            "POST /api/v1/subscription/invoices/{id}/payments",
+            "PUT /api/v1/subscription/billing",
+            "POST /api/v1/support-tickets",
+            "POST /api/v1/webhooks/payments");
+
+    @Autowired @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings;
+
     private int status(Tenant t, Role role, String method, String path) throws Exception {
         var request = MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method), path).contentType("application/json").content("{}");
         return call(request, who(t, role)).getResponse().getStatus();
@@ -61,6 +119,36 @@ class SubscriptionGuardIT extends SubscriptionBase {
         assertThat(body(t, Role.STUDENT, "POST", "/api/v1/portal/charges/00000000-0000-0000-0000-000000000000/payments")).doesNotContain("SUBSCRIPTION_");
         assertThat(body(t, Role.COORDINATOR, "POST", "/api/v1/subscription/cancel")).doesNotContain("SUBSCRIPTION_");
         assertThat(status(t, Role.COORDINATOR, "GET", "/api/v1/subscription")).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("RN-ASS-28: de todas as rotas de escrita, Somente leitura só deixa passar a lista literal; as outras respondem SUBSCRIPTION_READ_ONLY")
+    void readOnlySweepsEveryWriteRoute() throws Exception {
+        var t = opened();
+        var who = coordinator(t);
+        set(t, "READ_ONLY");
+        var passed = new TreeSet<String>();
+        var refused = new ArrayList<String[]>();
+        for (var info : mappings.getHandlerMethods().keySet()) {
+            var methods = info.getMethodsCondition().getMethods().stream().map(Enum::name).toList();
+            for (String pattern : info.getPatternValues()) {
+                // Rota sem método declarado aceita qualquer um, inclusive escrita.
+                for (String method : methods.isEmpty() ? List.of("POST", "PUT", "PATCH", "DELETE") : methods) {
+                    if (method.equals("GET") || method.equals("HEAD") || method.equals("OPTIONS")) continue;
+                    String path = pattern.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
+                    if (SubscriptionGuardFilter.decide(SubscriptionSituation.READ_ONLY, method, true, path) == null) passed.add(method + " " + pattern);
+                    else refused.add(new String[] {method, path, pattern});
+                }
+            }
+        }
+        assertThat(passed).containsExactlyInAnyOrderElementsOf(WRITES_IN_READ_ONLY);
+        assertThat(refused).hasSizeGreaterThan(100);
+        var accepted = new ArrayList<String>();
+        for (var route : refused) {
+            var r = call(MockMvcRequestBuilders.request(HttpMethod.valueOf(route[0]), route[1]).contentType("application/json").content("{}"), who).getResponse();
+            if (r.getStatus() != 403 || !r.getContentAsString().contains("SUBSCRIPTION_READ_ONLY")) accepted.add(route[0] + " " + route[2] + " " + r.getStatus());
+        }
+        assertThat(accepted).isEmpty();
     }
 
     @Test

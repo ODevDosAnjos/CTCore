@@ -6,7 +6,7 @@ import { flatten, type Tree } from "./textRules";
 const PROIBIDO = /(?<!\p{L})(vagas?|picos?)(?!\p{L})|R\$\s?50(?![\d.])/iu;
 
 // "Vaga" de outro assunto (turma, limite diário) e o rótulo dos registros antigos da auditoria.
-const EXCECOES = ["app:reasons.NO_VACANCY", "app:classes.form.sections.team", "app:announcements.cancel.intro", "app:audit.fields.seats"];
+const EXCECOES = ["app:reasons.NO_VACANCY", "app:announcements.cancel.intro", "app:audit.fields.seats"];
 
 describe("preço único nos textos (RN-ASS-20)", () => {
   // As listas do site (seções, itens) entram por índice.

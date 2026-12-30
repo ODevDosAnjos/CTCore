@@ -448,7 +448,8 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       });
     }
     if (avisosCanvas) {
-      // #496: os 6 avisos do canvas (2 não lidos, 1 fixado até 17/10; Jiu-Jitsu 4 e Muay Thai 2) e o aviso aberto "Aula de quinta cancelada" com o grupo da turma
+      // #496: os 6 avisos do canvas (2 não lidos, 1 fixado até 17/10) e o aviso aberto "Aula de quinta cancelada" com o grupo da turma
+      // #1288: mais dois avisos automáticos (o lembrete não lido e o pagamento confirmado) e o lembrete aberto com "Pagar"
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(() => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
@@ -456,6 +457,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const muay = { id: "00000000-0000-0000-0000-00000000010b", name: "Muay Thai" };
         const aviso = (id: string, title: string, type: string, sentAt: string, unread: boolean, modality: string | null, kind: string, names: string[], author: string, summary: string, pinnedUntil: string | null = null) => ({
           id: "00000000-0000-0000-0000-0000000007d" + id, title, type, sentAt, pinned: pinnedUntil !== null, unread, destination: { kind, names }, author, pinnedUntil, summary, modality, unit: "Tijuca",
+          origin: "ANNOUNCEMENT", category: null,
+        });
+        const automatico = (id: string, title: string, type: string, sentAt: string, unread: boolean, modality: string, summary: string) => ({
+          id: "00000000-0000-0000-0000-0000000007a" + id, title, type, sentAt, pinned: false, unread, destination: { kind: "STUDENTS", names: [] }, author: null, pinnedUntil: null, summary, modality, unit: "Tijuca",
+          origin: "AUTOMATIC", category: "FINANCIAL",
         });
         const items = [
           aviso("1", "Seminário de raspagens no sábado", "GENERAL", "2026-10-06T15:00:00Z", true, "Jiu-Jitsu", "MODALITY", ["Jiu-Jitsu"], "Rafael Duarte", "aula avulsa às 12h, para todas as faixas", "2026-10-17"),
@@ -465,12 +471,15 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
           aviso("5", "Novo horário a partir de outubro", "SCHEDULE_CHANGE", "2026-09-20T15:00:00Z", false, "Jiu-Jitsu", "CLASS", ["Jiu-Jitsu Adulto · Noite"], "Rafael Duarte", ""),
           aviso("6", "Graduação de Muay Thai", "GENERAL", "2026-08-20T15:00:00Z", false, "Muay Thai", "MODALITY", ["Muay Thai"], "Carla Mendes", "parabéns a todos!"),
         ];
-        const students = [{ id: "00000000-0000-0000-0000-000000000701", name: "Bruno Carvalho", self: true }];
+        const lembrete = automatico("1", "Cobrança perto do vencimento", "REMINDER_BEFORE", "2026-10-09T11:00:00Z", true, "Jiu-Jitsu", "Jiu-Jitsu · out/2026, de R$ 180,00, vence em 20/10/2026.");
+        const pagamento = automatico("2", "Pagamento confirmado", "PAYMENT_CONFIRMED", "2026-10-05T14:00:00Z", false, "Muay Thai", "Recebemos o pagamento de Bruno por R$ 160,00.");
+        const lista = [items[0], lembrete, items[1], items[2], pagamento, items[3], items[4], items[5]];
+        const students = [{ id: "00000000-0000-0000-0000-000000000701", name: "Bruno Carvalho", self: true, unreadCount: 3 }];
         override({
           method: "get",
           path: "/portal/announcements",
           status: 200,
-          body: { reduced: false, students, studentId: students[0].id, filter: "ALL", modalityId: null, modalities: [{ ...jiu, count: 4 }, { ...muay, count: 2 }], unreadCount: 2, allCount: 6, items, page: 1, size: 20, total: 6 },
+          body: { reduced: false, students, studentId: students[0].id, filter: "ALL", modalityId: null, modalities: [{ ...jiu, count: 5 }, { ...muay, count: 3 }], unreadCount: 3, allCount: 8, academyCount: 6, financialCount: 2, items: lista, page: 1, size: 20, total: 8 },
         });
         override({
           method: "post",
@@ -483,6 +492,22 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             author: "Bianca Torres",
             authorRole: "TEACHER",
             body: "Oi, pessoal! A aula de quinta, 15/10, às 19h está cancelada porque estarei em um evento. Voltamos na terça, 20/10, no horário de sempre.\n\nBons treinos!",
+            situation: null,
+            action: null,
+          },
+        });
+        override({
+          method: "post",
+          path: `/portal/announcements/${lembrete.id}/open`,
+          status: 200,
+          body: {
+            ...lembrete,
+            unread: false,
+            body: lembrete.summary,
+            authorRole: null,
+            timeZone: "America/Sao_Paulo",
+            situation: "OPEN",
+            action: { kind: "PAY", chargeId: "00000000-0000-0000-0000-0000000007e2", date: null, studentId: students[0].id },
           },
         });
       });
@@ -837,6 +862,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   let anterior: ReturnType<Page["getByRole"]> | undefined; // último botão clicado (o "⋯" que abre o menu)
   for (const p of passos) {
     if ("preencher" in p) await page.getByLabel(rotulo(p.preencher[0])).fill(p.preencher[1]);
+    else if ("rolarAte" in p) await page.getByLabel(rotulo(p.rolarAte)).evaluate((campo) => campo.scrollIntoView({ block: "nearest", inline: "end" }));
     else if ("responder" in p) await page.evaluate((o) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(o), p.responder);
     else if ("escolher" in p) {
       const campo = page.getByLabel(rotulo(p.escolher[0]));

@@ -16,6 +16,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-LGP-04 (RN-LGP-05, RN-LGP-06): anonimizar aluno pela ficha, com banco real. */
 class StudentAnonymizationIT extends StudentAnonymizationBase {
+    @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.billing.PayLinks payLinks;
+    @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.isolation.OrganizationTransactions transactions;
+    @org.springframework.beans.factory.annotation.Autowired java.time.Clock clock;
     @Autowired FileStorage storage;
     @Autowired MajorityNoticeJob majority;
 
@@ -79,6 +82,31 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
     }
 
     @Test
+    @DisplayName("Issue 1290 (RN-LGP-06): os links de pagamento do aluno anonimizado deixam de abrir; o de outro aluno continua")
+    void payLinkStops() throws Exception {
+        Tenant t = tenant();
+        Staff admin = new Staff(t, Role.ADMINISTRATOR, t.unitId());
+        UUID student = former(t, null), other = former(t, null);
+        String mine = payCode(t, student), theirs = payCode(t, other);
+        assertThat(publicCharge(mine)).isEqualTo(200);
+
+        assertThat(anonymize(admin, student).getStatus()).isEqualTo(200);
+
+        assertThat(publicCharge(mine)).isEqualTo(404);
+        assertThat(publicCharge(theirs)).isEqualTo(200);
+    }
+
+    private String payCode(Tenant t, UUID student) {
+        UUID charge = adminJdbc().queryForObject("select id from charge where student_id = ?", UUID.class, student);
+        String link = transactions.provision(t.orgId(), () -> payLinks.issue(t.orgId(), charge, java.time.OffsetDateTime.now(clock)));
+        return link.substring(link.lastIndexOf('/') + 1);
+    }
+
+    private int publicCharge(String code) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.get("/api/v1/public/charges/" + code).secure(true)).andReturn().getResponse().getStatus();
+    }
+
+    @Test
     @DisplayName("Issue 1138 (RN-LGP-06): apaga o comprovante das graduações do aluno, com a correção e mesmo sem o arquivo; o de outro aluno fica")
     void originProofs() throws Exception {
         Tenant t = tenant();
@@ -110,6 +138,34 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
             assertThat(storage.readUrl(theirs)).isNotNull();
             assertThat(storage.readUrl(shared)).isNotNull();
         }
+    }
+
+    @Test
+    @DisplayName("RN-LGP-06 (#1288): os avisos do portal do aluno saem; o do irmão fica, também quando o aviso era dos dois")
+    void removesPortalNotices() throws Exception {
+        Tenant t = tenant();
+        Staff admin = new Staff(t, Role.ADMINISTRATOR, t.unitId());
+        UUID student = former(t, null), sibling = former(t, null), account = account("pai@pad.example");
+        UUID own = portalNotice(t, account, student);
+        UUID shared = portalNotice(t, account, student, sibling);
+        UUID other = portalNotice(t, account, sibling);
+
+        var response = anonymize(admin, student);
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        assertThat(adminJdbc().queryForList("select id from portal_notice where organization_id = ?", UUID.class, t.orgId())).containsExactlyInAnyOrder(shared, other)
+                .doesNotContain(own);
+        assertThat(adminJdbc().queryForList("select student_id from portal_notice_recipient where organization_id = ?", UUID.class, t.orgId())).containsOnly(sibling);
+    }
+
+    private UUID portalNotice(Tenant t, UUID account, UUID... students) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into portal_notice (id, organization_id, type, category, title, body, created_at) values (?, ?, 'REQUEST_REFUSED', 'REQUEST', 'T', 'Texto livre', now())",
+                id, t.orgId());
+        for (UUID student : students) {
+            adminJdbc().update("insert into portal_notice_recipient (organization_id, notice_id, account_id, student_id) values (?, ?, ?, ?)", t.orgId(), id, account, student);
+        }
+        return id;
     }
 
     private UUID graduation(Tenant t, UUID student, UUID modality, UUID level, String proof, UUID author, UUID corrects) {

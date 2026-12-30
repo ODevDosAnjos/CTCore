@@ -104,7 +104,8 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect(openapi.components.schemas.PlanOptions.properties.units.items.properties.modalities.items.allOf[1].required).toEqual(["classDays"]);
     expect(openapi.components.schemas.PlanRow.required).toContain("ageRange");
     expect(openapi.paths["/plans"].get.parameters.map((p: { name?: string }) => p.name)).toContain("validOtherUnits");
-    expect(Object.keys(openapi.components.schemas.PlanValueImpact.properties)).toEqual(["studentsAffected", "effectiveFrom", "unpaidCharges", "paidFutureCharges"]);
+    expect(Object.keys(openapi.components.schemas.PlanValueImpact.properties)).toEqual(["studentsAffected", "effectiveFrom", "unpaidCharges"]);
+    expect(openapi.components.schemas.PlanInput.properties.paidFutureDifference).toBeUndefined();
   });
 
   it("sem sessão 401; Professor 403; Administrador não cria em unidade alheia", async () => {
@@ -151,7 +152,7 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect(yes.items.every((r: { validOtherUnits: boolean }) => r.validOtherUnits)).toBe(true);
     expect((await fetch("/api/v1/plans?validOtherUnits=talvez")).status).toBe(400);
 
-    const edited = await send(`/${row.id}`, "PUT", input({ valueCents: 18000, weeklyFrequency: 2, unpaidCharges: "ADJUST", paidFutureDifference: true }));
+    const edited = await send(`/${row.id}`, "PUT", input({ valueCents: 18000, weeklyFrequency: 2, unpaidCharges: "ADJUST" }));
     expect(edited.status).toBe(200);
     expect(await edited.json()).toMatchObject({ name: "Jiu-Jitsu · 2x por semana", valueCents: 18000, weeklyFrequency: 2 });
     expect((await send(`/${row.id}`, "PUT", input({ weeklyFrequency: 3 }))).status).toBe(400);
@@ -160,7 +161,7 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect((await send(`/${row.id}`, "PUT", input({ unpaidCharges: "X" }))).status).toBe(400);
 
     const impact = await fetch(`/api/v1/plans/${row.id}/value-impact?valueCents=18000`);
-    expect(await impact.json()).toEqual({ studentsAffected: 0, effectiveFrom: "NEXT_CHARGE", unpaidCharges: 0, paidFutureCharges: 0 });
+    expect(await impact.json()).toEqual({ studentsAffected: 0, effectiveFrom: "NEXT_CHARGE", unpaidCharges: 0 });
     expect((await fetch(`/api/v1/plans/${row.id}/value-impact`)).status).toBe(400);
 
     expect((await (await send(`/${row.id}/deactivate`, "POST")).json()).status).toBe("INACTIVE");

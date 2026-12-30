@@ -56,8 +56,10 @@ const onPayNow = vi.fn();
 const onEditStudent = vi.fn();
 const onEditModalities = vi.fn();
 const onInvalid = vi.fn<(e: ApiError) => void>();
+const onAgePending = vi.fn();
 function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptReason: { code: "", text: "" } } }: { studentDetail?: StudentDetail; initial?: UnitDraft }) {
   const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({ [UNIT]: initial });
+  const [modality, setModality] = useState(draft);
   const d = drafts[UNIT];
   return (
     <ThemeProvider>
@@ -65,8 +67,8 @@ function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptR
         studentId="s1"
         name="Theo Andrade"
         detail={studentDetail}
-        request={buildRequest([draft], drafts)}
-        modalities={[draft]}
+        request={buildRequest([modality], drafts)}
+        modalities={[modality]}
         units={[{ id: UNIT, name: "Tijuca" }]}
         drafts={drafts}
         ready={!d.feeExempt || reasonValid(d.feeExemptReason)}
@@ -75,6 +77,8 @@ function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptR
         onPayNow={onPayNow}
         onUnitChange={(_, next) => setDrafts({ [UNIT]: next })}
         onInvalid={onInvalid}
+        onAgeConfirm={(_, ageConfirmations) => setModality((m) => ({ ...m, ageConfirmations }))}
+        onAgePending={onAgePending}
         onEditStudent={onEditStudent}
         onEditModalities={onEditModalities}
       />
@@ -86,6 +90,14 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
   beforeEach(() => {
     onPayNow.mockReset();
     onInvalid.mockReset();
+  });
+
+  it("issue 1292: aluno sem endereço não tem o cartão Endereço no resumo", async () => {
+    stub();
+    render(<Host studentDetail={{ ...detail, street: null, number: null, complement: null, district: null } as unknown as StudentDetail} />);
+    expect(await screen.findByRole("heading", { name: "Termo de Matrícula" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Endereço" })).toBeNull();
+    expect(screen.queryByText(/null|^, /)).toBeNull();
   });
 
   it("CA15: cartões com dados reais, primeira cobrança com a taxa, segunda data, termo e sem valores por meio", async () => {
@@ -192,7 +204,7 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
   });
 
   it("recusa 422 fora da isenção avisa o assistente; falha de rede mostra Tentar de novo", async () => {
-    stub({ preview: () => HttpResponse.json({ code: "UNPROCESSABLE", message: "x", fields: [{ field: "modalities[0].primaryClassId", message: "idade do aluno fora da faixa etária da turma" }] }, { status: 422 }) as unknown as Response });
+    stub({ preview: () => HttpResponse.json({ code: "UNPROCESSABLE", message: "x", fields: [{ field: "modalities[0].primaryClassId", message: "turma inativa ou de outra unidade ou modalidade" }] }, { status: 422 }) as unknown as Response });
     const { unmount } = render(<Host />);
     await vi.waitFor(() => expect(onInvalid).toHaveBeenCalled());
     expect(onInvalid.mock.calls[0][0].fields[0].field).toBe("primaryClassId");
@@ -200,5 +212,33 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     server.use(http.post("/api/v1/students/:id/enrollment/preview", () => HttpResponse.error()));
     render(<Host studentDetail={undefined as unknown as StudentDetail} />);
     expect(await screen.findByRole("button", { name: "Tentar de Novo" })).toBeInTheDocument();
+  });
+
+  it("#1281: turma fora da faixa etária na prévia pede a confirmação, que vai no pedido seguinte", async () => {
+    onAgePending.mockReset();
+    const warning = { classId: CLASS, studentAge: 10, minAge: 13, maxAge: 17 };
+    const bodies: ConclusionRequest[] = [];
+    stub({
+      preview: (body) => {
+        bodies.push(body);
+        return HttpResponse.json({
+          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 0, monthlyCents: 15000 }],
+          units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: 15000, secondDueOn: "2026-11-10", secondChargeCents: 15000 }],
+          openDebt: { count: 0, totalCents: 0 },
+          ageWarnings: [warning],
+        }) as unknown as Response;
+      },
+    });
+    const user = userEvent.setup();
+    render(<Host />);
+    expect(await screen.findByText("Fora da faixa etária da turma: 10 anos, faixa 13 a 17")).toBeInTheDocument();
+    expect(onAgePending).toHaveBeenLastCalledWith(true);
+    const accept = screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" });
+    await user.click(accept);
+    expect(accept).toBeChecked();
+    expect(onAgePending).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(bodies.at(-1)!.modalities[0].ageConfirmations).toEqual([warning]));
+    await user.click(accept);
+    expect(onAgePending).toHaveBeenLastCalledWith(true);
   });
 });

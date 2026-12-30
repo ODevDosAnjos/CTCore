@@ -264,7 +264,7 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         clock.day("2026-06-26");
         var failing = spy(subs);
         doThrow(new IllegalStateException("x")).when(failing).load(bad.orgId(), true);
-        new SubscriptionDailyJob(tx, jdbc, failing, pay, new SubscriptionNotices(notifications), clock).run();
+        new SubscriptionDailyJob(tx, jdbc, failing, pay, notices, clock).run();
         assertThat(status(good)).isEqualTo("OVERDUE");
         assertThat(status(bad)).isEqualTo("AWAITING_PAYMENT");
     }
@@ -274,7 +274,7 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
     void statusLabels() {
         var t = opened();
         coordinator(t);
-        for (var s : SubscriptionSituation.values()) new SubscriptionNotices(notifications).statusChange(t.orgId(), s, LocalDate.parse("2026-06-16"));
+        for (var s : SubscriptionSituation.values()) notices.statusChange(t.orgId(), s, LocalDate.parse("2026-06-16"));
         assertThat(notices(t, "SUBSCRIPTION_STATUS_CHANGE")).isEqualTo(SubscriptionSituation.values().length);
     }
 

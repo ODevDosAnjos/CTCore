@@ -73,10 +73,11 @@ public class Subscriptions {
     private final Discounts discounts;
     private final AuditService audit;
     private final ApplicationEventPublisher events;
+    private final SubscriptionNotices notices;
     private final Clock clock;
 
     public Subscriptions(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Invoicing invoicing, Discounts discounts,
-            AuditService audit, ApplicationEventPublisher events, Clock clock) {
+            AuditService audit, ApplicationEventPublisher events, SubscriptionNotices notices, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -84,6 +85,7 @@ public class Subscriptions {
         this.discounts = discounts;
         this.audit = audit;
         this.events = events;
+        this.notices = notices;
         this.clock = clock;
     }
 
@@ -181,6 +183,7 @@ public class Subscriptions {
         audit.record(new AuditEntry(SYSTEM, "subscription.invoice_generated", "subscription_invoice", created.id().toString(), null, null,
                 Map.of("cycleStart", start.toString(), "cycleEnd", end.toString(), "totalCents", created.totalCents()), null, null));
         if (created.paid()) invoicePaid(org, created.id(), "FREE", SYSTEM, null);
+        else notices.invoiceGenerated(org, created.totalCents(), created.due()); // RN-ASS-07: fatura de R$ 0 não avisa
     }
 
     /**

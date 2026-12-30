@@ -1,5 +1,14 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "yaml";
+import { OTHER, REASON_CODES } from "@/features/reasons/reasons";
 import { resetMockSession, setScenarios } from "./handlers";
 import { ID } from "./cenarios/alunos";
+
+const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
+const reasonCodes = new Set<string>([...Object.values(REASON_CODES).flat(), OTHER]);
+// `reason` é código do catálogo ou nulo; texto livre só em `reasonText`.
+const notACode = (items: { reason: string | null }[]) => items.map((i) => i.reason).filter((r) => r !== null && !reasonCodes.has(r));
 
 const login = (email: string) => fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "segredo123" }) });
 const get = async (path: string) => (await fetch(`/api/v1${path}`)).json();
@@ -87,6 +96,25 @@ describe("cenário de cobranças (#449)", () => {
     expect(preview.count).toBeGreaterThan(0);
     expect(preview.totalCents).toBeGreaterThan(0);
     expect(preview.skipped).toEqual(expect.arrayContaining([expect.objectContaining({ studentId: ID.isadora, reason: "FULL_BENEFIT" })]));
+  });
+});
+
+describe("cenário de cobranças: motivo no formato do contrato (#1254)", () => {
+  it("benefícios: chaves do BenefitRow, motivo só como código e texto livre em reasonText", async () => {
+    const items = (await get("/benefits?size=100")).items as { student: { id: string }; reason: string | null; reasonText: string | null }[];
+    const required = [...(openapi.components.schemas.BenefitRow.required as string[])].sort();
+    for (const item of items) expect(Object.keys(item).sort()).toEqual(required);
+    expect(notACode(items)).toEqual([]);
+    expect(items.find((b) => b.student.id === ID.isadora)).toMatchObject({ reason: null, reasonText: "Bolsa integral do projeto social" });
+  });
+
+  it("cobranças: o motivo do painel é código ou nulo; a cancelada traz o texto em reasonText", async () => {
+    const charges = (await get("/charges?size=100")).items as { id: string; status: string }[];
+    const details = await Promise.all(charges.map((c) => get(`/charges/${c.id}`)));
+    expect(notACode(details)).toEqual([]);
+    const canceled = details.filter((_, i) => charges[i].status === "CANCELED");
+    expect(canceled).toHaveLength(1);
+    expect(canceled[0]).toMatchObject({ reason: null, reasonText: "Cobrança lançada em duplicidade" });
   });
 });
 

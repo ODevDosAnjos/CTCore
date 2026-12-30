@@ -67,9 +67,12 @@ public class PortalHome {
     private final PortalStudents portal;
     private final PortalTerms terms;
     private final PortalShell shell;
+    private final PortalNoticeReader reader;
     private final Clock clock;
 
-    public PortalHome(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PortalStudents portal, PortalTerms terms, PortalShell shell, Clock clock) {
+    public PortalHome(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PortalStudents portal, PortalTerms terms, PortalShell shell, PortalNoticeReader reader,
+            Clock clock) {
+        this.reader = reader;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.portal = portal;
@@ -146,7 +149,7 @@ public class PortalHome {
 
     // D4: o fixado vale até o fim de pinned_until, no fuso da unidade do aviso (sem unidade, a da matrícula do aluno).
     private Notices notices(UUID org, UUID account, UUID student, OffsetDateTime now) {
-        List<Notice> all = jdbc.sql("select a.id, a.title, a.sent_at, coalesce(a.pinned_until >= (cast(:now as timestamptz) at time zone coalesce(ua.timezone, su.timezone))::date, false), "
+        List<Notice> all = new ArrayList<>(jdbc.sql("select a.id, a.title, a.sent_at, coalesce(a.pinned_until >= (cast(:now as timestamptz) at time zone coalesce(ua.timezone, su.timezone))::date, false), "
                 + PortalShell.unread(":sid") + ", "
                 + "(select ac.name from account ac where ac.id = a.author_account_id) "
                 + "from announcement a join student st on st.organization_id = a.organization_id and st.id = :sid "
@@ -155,7 +158,9 @@ public class PortalHome {
                 + "where a.organization_id = :org and a.sent_at is not null and exists (select 1 from enrollment_modality em where " + ACTIVE_ROW + " and " + PortalShell.REACH + ")")
                 .param("org", org).param("sid", student).param("now", now).param("acc", account)
                 .query((rs, n) -> new Notice(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class), rs.getBoolean(4), rs.getBoolean(5),
-                        rs.getString(6))).list();
+                        rs.getString(6))).list());
+        // #1288: os automáticos não lidos entram na mesma ordem e no mesmo total; nunca ficam fixados.
+        all.addAll(reader.unread(org, account, student));
         int unread = (int) all.stream().filter(Notice::unread).count();
         List<Notice> items = new ArrayList<>(all.stream().filter(a -> a.unread() || a.pinned())
                 .sorted(Comparator.comparing((Notice a) -> !a.pinned()).thenComparing(Notice::sentAt, Comparator.reverseOrder()).thenComparing(Notice::id)).limit(NOTICES).toList());

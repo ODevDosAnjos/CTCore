@@ -63,7 +63,7 @@ describe("UnitRemindersTab (R5, RN-COB-17)", () => {
     expect(screen.getAllByRole("checkbox", { name: /^E-mail$/i })).toHaveLength(4);
     expect(screen.getByText("5 Dias Antes do Bloqueio")).toBeInTheDocument();
     expect(screen.getByText("Sempre Ligado")).toBeInTheDocument();
-    expect(screen.getByText(/Vai também por SMS se o aluno não abriu os e-mails/i)).toBeInTheDocument();
+    expect(screen.getByText("Fixo. Vai por e-mail.")).toBeInTheDocument();
     expect(screen.getByLabelText(/^Menores de Idade$/i)).toHaveValue("Vão para o responsável financeiro");
     expect(screen.getByLabelText(/^Menores de Idade$/i)).toHaveAttribute("readonly");
   });

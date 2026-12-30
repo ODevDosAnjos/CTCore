@@ -75,7 +75,7 @@ import { ListTabs } from "@/components/query/ListTabs";
 import { RecordField, RecordFields, RecordSection } from "@/components/record/RecordSection";
 
 // Vitrine só de desenvolvimento (D5): textos de exemplo fixos; a rota só existe sob import.meta.env.DEV.
-const VARIANTS = ["primary", "secondary", "ghost", "danger", "dangerSolid", "accent"] as const;
+const VARIANTS = ["primary", "secondary", "ghost", "ghostMuted", "danger", "dangerSolid", "accent"] as const;
 const SIZES = ["sm", "md", "lg"] as const;
 const STATUSES = ["ACTIVE", "DUE_SOON", "OVERDUE", "IN_REVIEW", "PENDING", "BIRTHDAY_TODAY"];
 const ROWS = [
@@ -235,6 +235,29 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
             )}
           </Field>
           <Field label="Observação">{(c) => <Textarea {...c} maxLength={100} />}</Field>
+          <Field label="Campo só de leitura">{(c) => <Input {...c} muted readOnly value="ana@exemplo.com" />}</Field>
+          <Field label="Campo com ação">
+            {(c) => (
+              <Input
+                {...c}
+                type="password"
+                autoComplete="off"
+                defaultValue="segredo"
+                action={
+                  <button type="button" className="rounded-md px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    Mostrar
+                  </button>
+                }
+              />
+            )}
+          </Field>
+          <Field label="Texto embutido em um quadro">
+            {(c) => (
+              <div className="overflow-hidden rounded-card border bg-card">
+                <Textarea {...c} embedded />
+              </div>
+            )}
+          </Field>
           <div className="flex flex-col gap-2">
             <Checkbox label="Caixa" />
             <Switch label="Chave" description="Explicação da chave" checked={on} onCheckedChange={setOn} />
@@ -245,11 +268,19 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
             <RadioCard name="plano" label="Anual" />
             <ChoiceCards legend="Motivo" required columns={2} value={choice} onChange={setChoice} options={[{ value: "a", label: "Horário" }, { value: "b", label: "Lesão" }]} />
             <SegmentedChoice label="Cobrança" value={choice === "a" ? "keep" : "cancel"} onChange={(v) => setChoice(v === "keep" ? "a" : "b")} options={[{ value: "keep", label: "Manter" }, { value: "cancel", label: "Cancelar" }]} />
+            <SegmentedChoice variant="soft" label="Turmas" value={choice === "a" ? "main" : "all"} onChange={(v) => setChoice(v === "main" ? "a" : "b")} options={[{ value: "main", label: "Minhas" }, { value: "all", label: "Todas" }]} />
             <ReasonSelect context="CANCEL_CHARGE" label="Motivo do cancelamento" value={reason} onChange={setReason} note="Fica na auditoria" />
           </div>
         </div>
       </Section>
       <ValueFields theme={theme} />
+      <Section heading="h2" title={`Cartões (${theme})`}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Card>Padrão</Card>
+          <Card padding="compact">Compacto</Card>
+          <Card padding="none">Sem respiro</Card>
+        </div>
+      </Section>
       <Section heading="h2" title={`Tabela, abas e filtros (${theme})`}>
         <div className="flex flex-wrap items-center gap-2">
           <SearchBox className="min-w-48 flex-1" aria-label="Busca" placeholder="Nome, CPF, e-mail ou telefone" value={search} onChange={setSearch} />

@@ -88,9 +88,11 @@ export function NotificationPanel({
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
         <div className="flex min-w-0 items-center gap-2">
           {phone && (
-            <Button variant="ghost" size="icon" className="-ml-2 min-h-11 min-w-11" aria-label={t("notifications.back")} onClick={onBack}>
-              <ArrowLeft aria-hidden="true" />
-            </Button>
+            <div className="-ml-2 flex">
+              <Button variant="ghost" size="icon" className="min-h-11 min-w-11" aria-label={t("notifications.back")} onClick={onBack}>
+                <ArrowLeft aria-hidden="true" />
+              </Button>
+            </div>
           )}
           <h2 className="font-heading text-xl font-semibold sm:uppercase">{t("notifications.title")}</h2>
         </div>

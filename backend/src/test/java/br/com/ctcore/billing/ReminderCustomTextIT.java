@@ -29,7 +29,7 @@ class ReminderCustomTextIT extends ReminderBase {
     }
 
     @Test
-    @DisplayName("CA3: com uma linha em text_model o lembrete sai com o texto da plataforma e o link da cobrança no portal")
+    @DisplayName("CA3: com uma linha em text_model o lembrete sai com o texto da plataforma e o link de pagamento da cobrança")
     void platformText() {
         var t = tenant();
         custom(t, "REMINDER_BEFORE", "Assunto de A", "Texto de A {nome}");
@@ -39,7 +39,7 @@ class ReminderCustomTextIT extends ReminderBase {
         var m = sent("rem-custom-b@example.com");
         assertThat(m.subject()).isEqualTo("Lembrete: sua cobrança vence em breve");
         assertThat(m.content()).contains("Lembrete de cobrança: ", ", no valor de ", ", com vencimento em 08/10/2026.").doesNotContain("Texto de A");
-        assertThat(m.content()).contains("Pagar agora", "https://app.test/portal/financeiro?cobranca=" + c).doesNotContain("Abrir o Link").doesNotContainIgnoringCase("taxa")
+        assertThat(m.content()).contains("Pagar agora", PayLinkFixtures.link(c)).doesNotContain("Abrir o Link").doesNotContainIgnoringCase("taxa")
                 .doesNotContainIgnoringCase("whatsapp");
     }
 }

@@ -51,6 +51,9 @@ export function formatDateTime(value: Input, timeZone = DEFAULT_TZ): string {
 
 export const formatCurrency = (cents: number): string => formatMoney(cents);
 
+/** Dinheiro com sinal: o `formatMoney` das máscaras não trata negativo. */
+export const signedMoney = (cents: number): string => (cents < 0 ? `-${formatCurrency(-cents)}` : formatCurrency(cents));
+
 // Número inválido volta o texto original.
 export function formatPhoneDisplay(raw: string): string {
   return isValidPhone(raw) ? formatPhone(raw) : raw;

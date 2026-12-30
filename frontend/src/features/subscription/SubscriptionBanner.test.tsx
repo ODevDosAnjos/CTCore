@@ -32,6 +32,11 @@ describe("SubscriptionBanner (RF-ASS-04)", () => {
     expect(await screen.findByRole("heading", { name: "Assinatura", level: 1 })).toBeInTheDocument();
   });
 
+  it("RN-ASS-28: a faixa de Somente leitura diz o que continua liberado", async () => {
+    setup("COORDINATOR", home, { view: as("READ_ONLY") });
+    expect(await banner()).toHaveTextContent("Você consulta, exporta e registra pagamentos; o resto volta quando a fatura for paga.");
+  });
+
   it("CA4: o Administrador vê só o aviso, sem botão nem valor", async () => {
     setup("ADMINISTRATOR", home, { view: admin("OVERDUE") });
     const region = await banner();

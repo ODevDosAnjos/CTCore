@@ -8,6 +8,7 @@ import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.UnitScope;
+import br.com.ctcore.payment.ReceivedMoney;
 import br.com.ctcore.trainingclass.TrainingClasses;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
@@ -18,6 +19,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +44,8 @@ public class AdministratorHome {
     public record UnitPendings(UUID id, String name, long overdueCount, long pendingProofs, long blockingSoonCount, long openRequests,
             long termPendingCount, long incompleteCount, long emailProblemCount, long classesWithoutHeadCount) {}
 
-    public record View(long receivedTodayCents, long receivedTodayCount, long dueTodayCents, long dueTodayCount, long termPendingCount,
+    /** {@code receivedTodayCents} já desconta {@code refundedTodayCents}, o devolvido hoje (issue 1265). */
+    public record View(long receivedTodayCents, long refundedTodayCents, long receivedTodayCount, long dueTodayCents, long dueTodayCount, long termPendingCount,
             long incompleteCount, long emailProblemCount, List<UnitPendings> units, List<Lesson> lessonsToday) {}
 
     private final JdbcClient jdbc;
@@ -50,15 +53,17 @@ public class AdministratorHome {
     private final UnitScope scope;
     private final TrainingClasses classes;
     private final CoordinatorHome aggregates;
+    private final ReceivedMoney money;
     private final Clock clock;
 
     public AdministratorHome(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, UnitScope scope, TrainingClasses classes,
-            CoordinatorHome aggregates, Clock clock) {
+            CoordinatorHome aggregates, ReceivedMoney money, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.scope = scope;
         this.classes = classes;
         this.aggregates = aggregates;
+        this.money = money;
         this.clock = clock;
     }
 
@@ -67,7 +72,7 @@ public class AdministratorHome {
         if (who == null || who.role() != Role.ADMINISTRATOR) throw new AccessDeniedException("Permission denied");
         List<UnitScope.Reachable> units = scope.reachable(who).units().stream().filter(u -> unitId == null || u.id().equals(unitId)).toList();
         if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-        if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, List.of(), List.of());
+        if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of());
         CoordinatorHome.PerUnit per = aggregates.perUnit(who, units);
         List<UnitPendings> pendings = per.units().stream().map(u -> new UnitPendings(u.id(), u.name(), u.overdueCount(),
                 u.pendingProofs(), u.blockingSoonCount(), u.openRequests(), u.termPendingCount(), u.incompleteCount(), u.emailProblemCount(),
@@ -77,12 +82,11 @@ public class AdministratorHome {
         Instant now = clock.instant();
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());
-        params.put("units", units.stream().map(UnitScope.Reachable::id).toList());
+        List<UUID> ids = units.stream().map(UnitScope.Reachable::id).toList();
+        params.put("units", ids);
         params.put("now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC));
         return transactions.execute(() -> {
-            long[] received = sumAndCount("select coalesce(sum(p.amount_cents), 0), count(*) from payment p join unit u on u.id = p.unit_id "
-                    + "and u.organization_id = p.organization_id where p.organization_id = :org and p.unit_id in (:units) and p.status = 'CONFIRMED' "
-                    + "and (p.paid_at at time zone u.timezone)::date = " + Charges.today("u"), params);
+            Collection<ReceivedMoney.Sum> received = money.perUnit(who.organizationId(), ids, ReceivedMoney.Window.TODAY, now).values();
             long[] due = sumAndCount("select coalesce(sum(c.amount_cents), 0), count(*)" + Charges.FROM + "where c.organization_id = :org "
                     + "and c.unit_id in (:units) and c.type = 'MONTHLY' and " + Charges.SITUATION + " = 'DUE_TODAY'", params);
             Map<UUID, Integer> activeByClass = new HashMap<>();
@@ -105,7 +109,8 @@ public class AdministratorHome {
                                 rs.getObject(13) == null ? null : new Ref(rs.getObject(13, UUID.class), rs.getString(14)),
                                 classId == null ? 0 : activeByClass.computeIfAbsent(classId, classes::activeStudentsOf));
                     }).list();
-            return new View(received[0], received[1], due[0], due[1], seals[0], seals[1], seals[2], pendings, lessons);
+            return new View(received.stream().mapToLong(ReceivedMoney.Sum::netCents).sum(), received.stream().mapToLong(ReceivedMoney.Sum::refundedCents).sum(),
+                    received.stream().mapToLong(ReceivedMoney.Sum::count).sum(), due[0], due[1], seals[0], seals[1], seals[2], pendings, lessons);
         });
     }
 

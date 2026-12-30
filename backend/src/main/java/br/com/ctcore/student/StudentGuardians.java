@@ -130,12 +130,13 @@ public class StudentGuardians {
             if (admin && (who.units() == null || who.units().isEmpty())) return new Found(head.found().name(), null, null, null);
             var query = jdbc.sql("select s.postal_code, s.street, s.number, s.complement, s.district, s.city, s.state from student_guardian sg "
                     + "join student s on s.organization_id = sg.organization_id and s.id = sg.student_id where sg.organization_id = :org and sg.guardian_id = :g "
-                    + "and s.anonymized_at is null" + (admin ? " and " + Students.inUnits(":reach") : "") + " order by s.created_at desc, s.id limit 1")
+                    // Endereço opcional: vale o do aluno mais novo que tem um. Quem não tem não sai do filtro, porque a linha também libera e-mail e celular.
+                    + "and s.anonymized_at is null" + (admin ? " and " + Students.inUnits(":reach") : "") + " order by (s.street is null), s.created_at desc, s.id limit 1")
                     .param("org", org).param("g", head.id());
             if (admin) query = query.param("reach", who.units());
             return query.query((rs, n) -> new Address(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
                     rs.getString(7))).optional()
-                    .map(address -> new Found(head.found().name(), head.found().email(), head.found().phone(), address))
+                    .map(address -> new Found(head.found().name(), head.found().email(), head.found().phone(), address.street() == null ? null : address))
                     .orElseGet(() -> new Found(head.found().name(), null, null, null));
         });
     }
