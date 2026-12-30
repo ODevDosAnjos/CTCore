@@ -8,8 +8,8 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.organization.ContactData;
 import br.com.ctcore.organization.HolderDocument;
-import br.com.ctcore.organization.NewUnit;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -44,14 +44,14 @@ public class SubscriptionSettings {
     /** Valida, grava titular, documento (só dígitos) e e-mail, sobe a versão da organização e audita com o documento mascarado. Vazio limpa o campo. */
     public Subscriptions.Billing changeBilling(AccountPrincipal who, String holderName, String holderDocument, String billingEmail, String ip) {
         requireCoordinator(who);
-        String name = NewUnit.limited("holderName", holderName, MAX_HOLDER_NAME);
+        String name = ContactData.limited("holderName", holderName, MAX_HOLDER_NAME);
         String document;
         try {
             document = HolderDocument.normalize(holderDocument);
         } catch (IllegalArgumentException e) {
             throw new ApiValidationException("holderDocument", e.getMessage());
         }
-        String email = NewUnit.email("billingEmail", billingEmail == null || billingEmail.isBlank() ? null : billingEmail.strip());
+        String email = ContactData.email("billingEmail", billingEmail == null || billingEmail.isBlank() ? null : billingEmail.strip());
         UUID org = who.organizationId();
         return Scope.run(transactions, org, () -> {
             if (subscriptions.load(org, false).isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);

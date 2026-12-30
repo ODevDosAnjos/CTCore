@@ -21,7 +21,7 @@ async function sairDaMoldura(page: Page) {
   await page.evaluate(`window.__queryDropInactive?.(); window.scrollTo(0, 0)`);
 }
 
-async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], unidadesCanvas?: "lista" | "unica", modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, modoSuporte = false) {
+async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, modoSuporte = false) {
   if (perfil) {
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(perfil);
@@ -207,8 +207,8 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         });
         // issue 1006: o campo "Conta que Recebe" lê as contas da organização
         override({ method: "get", path: "/payment-accounts", status: 200, body: [{ id: "00000000-0000-0000-0000-0000000000e1", nickname: "Matriz", status: "CONNECTED", statusAt: "2026-10-05T19:22:00Z", connectedBy: "Carla Mendes", isDefault: true, units: [], pendingPayments: 0 }] });
-        // Issue 97: a faixa vermelha da moldura lê as unidades da pessoa
-        override({ method: "get", path: "/units/mine", status: 200, body: [{ id: sul.id, name: "Tijuca", shortName: "Tijuca", city: "Rio de Janeiro", active: true, paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta] }] });
+        // Issue 97: a faixa vermelha da moldura lê a unidade da academia
+        override({ method: "get", path: "/units/current", status: 200, body: { id: sul.id, name: "Tijuca", coverUrl: null, paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta] } });
         (globalThis as unknown as EventTarget).dispatchEvent(new Event("ctcore:payment-connection-changed")); // a moldura já abriu: a faixa lê as unidades de novo
         override({
           method: "get",
@@ -217,20 +217,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
           body: { canManage: true, items: [{ ...jiu, offered: true, classCount: 5, planCount: 4, graduationEnabled: true }, { ...muay, offered: true, classCount: 1, planCount: 1, graduationEnabled: true }] },
         });
       }, unidadeCanvas);
-    }
-    if (unidadesCanvas) {
-      // #484: a lista do canvas (Tijuca, Barra e Méier desativada em 30/06/2026) ou só "Academia Leão · Tijuca"; a Barra tem 83 alunos e 5 turmas ativos, sem cobrança em conferência
-      await page.waitForFunction("window.__mswOverride");
-      await page.evaluate(async (cenario) => {
-        const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
-        const base = { shortNameAdjusted: false, city: "Rio de Janeiro/RJ", active: true, deactivatedAt: null as string | null };
-        const tijuca = { ...base, id: "00000000-0000-0000-0000-0000000004a1", name: "Tijuca", shortName: "academia-leao-tijuca", activeStudents: 131, administrators: [{ name: "Carla Mendes" }] };
-        const barra = { ...base, id: "00000000-0000-0000-0000-0000000004a2", name: "Barra", shortName: "academia-leao-barra", activeStudents: 83, administrators: [{ name: "Carla Mendes" }, { name: "Diego Alves" }] };
-        const meier = { ...base, id: "00000000-0000-0000-0000-0000000004a3", name: "Méier", shortName: "academia-leao-meier", activeStudents: 0, administrators: [], active: false, deactivatedAt: "2026-06-30T15:00:00Z" };
-        const unica = { ...tijuca, name: "Academia Leão · Tijuca", city: "Rio de Janeiro" };
-        override({ method: "get", path: "/units", status: 200, body: cenario === "unica" ? [unica] : [tijuca, barra, meier] });
-        override({ method: "get", path: `/units/${barra.id}/deactivation-check`, status: 200, body: { activeStudents: 83, activeClasses: 5, pendingProofs: 0, lastActiveUnit: false, canDeactivate: false } });
-      }, unidadesCanvas);
     }
     if (modalidadesCanvas) {
       // #485: Jiu-Jitsu (19 níveis) e Muay Thai (8) ativas em Tijuca e Barra, as outras do catálogo disponíveis; "desativar" recusa o Muay Thai (3 turmas e 63 alunos); "recusa" recusa desmarcar o Muay Thai na Tijuca (a turma da noite, 26 alunos)
@@ -905,7 +891,7 @@ for (const caso of casos) {
         await page.emulateMedia({ colorScheme: t.colorScheme, reducedMotion: "reduce" });
         await page.clock.setFixedTime(AGORA);
         if (caso.precoDoSite) await page.route("**/api/v1/public/prices", (r) => r.fulfill(caso.precoDoSite === "falha" ? { status: 503 } : { json: { baseCents: 15000 } }));
-        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.unidadesCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.modoSuporte);
+        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.modoSuporte);
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });

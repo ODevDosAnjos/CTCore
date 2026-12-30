@@ -59,7 +59,7 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
         adminJdbc().update("insert into account_link (id, account_id, organization_id, role, status) values (?, ?, ?, 'STUDENT', 'ACTIVE')", portalLink, a.account, t.orgId());
         adminJdbc().update("insert into account_session (id, account_id, token_hash, active_link_id, expires_at) values (?, ?, ?, ?, ?)",
                 portalSession, a.account, Codes.hash("portal-" + a.account), portalLink,
-                UnitCreateIT.FixedClock.NOW.plus(Duration.ofHours(1)).atOffset(ZoneOffset.UTC));
+                FixedClock.NOW.plus(Duration.ofHours(1)).atOffset(ZoneOffset.UTC));
         assertThat(withSession(MockMvcRequestBuilders.get("/api/v1/organization"), a).getStatus()).isEqualTo(200);
 
         var response = send(a, b.email, "TRANSFERIR", a.reauth);
@@ -83,7 +83,7 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
         adminJdbc().update("insert into account_link (account_id, organization_id, role, status, ends_on) values (?, ?, 'ADMINISTRATOR', 'ENDED', ?)", a.account, t.orgId(),
-                LocalDate.ofInstant(UnitCreateIT.FixedClock.NOW, ZoneOffset.UTC));
+                LocalDate.ofInstant(FixedClock.NOW, ZoneOffset.UTC));
 
         var response = send(a, b.email, "TRANSFERIR", a.reauth, t.unitId(), second);
 

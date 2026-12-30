@@ -1562,62 +1562,28 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /units:
+  /units/current:
     get:
-      summary: Lista as unidades da organização do vínculo ativo (RF-ORG-02). Coordenador todas; Administrador só as suas.
+      summary: A unidade da academia (issue 1268). Coordenador, Administrador e Professor.
       description: |
-        A organização é sempre a do vínculo ativo. Sem paginação (no máximo 10 unidades, RN-ORG-05). `administrators` traz só os
-        Administradores com vínculo ativo na unidade. `activeStudents` conta alunos distintos com modalidade ativa na unidade (RN-ORG-11).
-        O recorte segue a linha `UNIT_SETTINGS`: o Coordenador recebe todas, o Administrador só as unidades do seu vínculo.
-        Professor, portal e sessão sem organização recebem 403.
+        A unidade ativa da organização do vínculo ativo: para o Coordenador, pela organização; para Administrador e Professor, só a
+        do vínculo. `name` é o nome da academia (o da organização). `paymentAccount` só vem para quem configura a unidade (linha
+        `UNIT_SETTINGS`); para os demais é nulo. Vínculo sem unidade responde 404. Somente leitura, sem auditoria. `organizationId`
+        na consulta é ignorado. Portal recebe 403.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
-          description: Unidades da organização, em ordem de nome.
-          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/UnitSummary' } } } }
+          description: A unidade.
+          content: { application/json: { schema: { $ref: '#/components/schemas/CurrentUnit' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-    post:
-      summary: Cria uma unidade na organização do vínculo ativo (RF-ORG-03). Só o Coordenador.
-      description: |
-        Só `name` é obrigatório (até 120 caracteres). `postalCode` (8 dígitos, com ou sem hífen), `phone` (DDD + número),
-        `email`, `address` e `city` são opcionais e validados quando enviados. `latitude` e `longitude` (faixas -90..90 e -180..180)
-        vêm juntas; sem elas e com CEP, a porta de localização as obtém; sem resultado a unidade nasce sem coordenadas (RN-ORG-14).
-        O fuso vem do estado do CEP (sem CEP, `America/Sao_Paulo`). A unidade nasce com as configurações padrão.
-        No limite de 10 unidades responde 409 `UNIT_LIMIT_REACHED` e nada é criado (RN-ORG-05).
-        `administrator` (nome e e-mail, juntos) convida um Administrador vinculado só à nova unidade, depois de criada; se o convite
-        falhar, a unidade permanece e `invite` volta `FAILED`. Grava `unit.create` na auditoria, sem o e-mail do convidado.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/NewUnit' } } }
-      responses:
-        '201':
-          description: Unidade criada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/NewUnitResult' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
-  /units/mine:
-    get:
-      summary: Unidades que o vínculo pode configurar (RF-ORG-04). Coordenador e Administrador.
-      description: |
-        Unidades da organização do vínculo ativo sobre as quais há permissão de configuração (linha `UNIT_SETTINGS`):
-        todas para o Coordenador, só as suas para o Administrador. Professor e portal recebem 403.
-      security: [{ sessionCookie: [] }]
-      responses:
-        '200':
-          description: Unidades, em ordem de nome.
-          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/UnitChoice' } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /units/reachable:
     get:
-      summary: Unidades ao alcance do vínculo, para o seletor da barra superior (RF-ORG-05). Coordenador, Administrador e Professor.
+      summary: Unidades ao alcance do vínculo, para as telas que ainda pedem a unidade (RF-ORG-05). Coordenador, Administrador e Professor.
       description: |
-        Unidades ativas da organização do vínculo ativo: todas para o Coordenador (com `allUnits` verdadeiro, que habilita
-        "Todas as unidades" só para consulta); só as do vínculo para Administrador e Professor (`allUnits` falso). Em ordem de nome.
+        Unidades ativas da organização do vínculo ativo: todas para o Coordenador (com `allUnits` verdadeiro); só as do vínculo para
+        Administrador e Professor (`allUnits` falso). Em ordem de nome.
         Somente leitura, sem auditoria. `organizationId` na consulta é ignorado. Portal recebe 403.
       security: [{ sessionCookie: [] }]
       responses:
@@ -1757,54 +1723,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-  /units/{id}/deactivation-check:
-    get:
-      summary: O que impede desativar a unidade (RF-ORG-07). Só o Coordenador.
-      description: |
-        `canDeactivate` é verdadeiro só sem alunos com modalidade ativa, sem turmas ativas, sem cobranças em conferência e havendo outra
-        unidade ativa (`lastActiveUnit` falso). `activeStudents` (alunos distintos com modalidade ativa na unidade), `activeClasses` e
-        `pendingProofs` (cobranças `IN_REVIEW` da unidade) vêm do banco.
-        Unidade de outra organização ou inexistente responde 404.
-      security: [{ sessionCookie: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200':
-          description: Situação da unidade para a desativação.
-          content: { application/json: { schema: { $ref: '#/components/schemas/UnitDeactivationCheck' } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-  /units/{id}/deactivation:
-    post:
-      summary: Desativa a unidade (RF-ORG-07, RN-ORG-11). Só o Coordenador.
-      description: |
-        Exige `X-Reauth-Token` da ação `DEACTIVATE_UNIT` (uso único; sem token válido, 403 REAUTH_REQUIRED) e a confirmação digitada `DESATIVAR`
-        (sem diferenciar maiúsculas, sem espaços nas pontas; senão 400 VALIDATION_ERROR no campo `confirmation`).
-        Com aluno de modalidade ativa, turma ativa, cobrança em conferência ou sendo a única unidade ativa, responde 409 `UNIT_HAS_BLOCKERS`
-        e `fields` traz `activeStudents`, `activeClasses`, `pendingProofs` e `lastActiveUnit` (valores em texto); nada muda e o token não é gasto.
-        Unidade já desativada responde 409 `CONFLICT`; de outra organização ou inexistente, 404. Nada é apagado: a unidade segue em
-        `GET /units` com `active = false` e sai de `GET /units/reachable`. Grava `unit.deactivated` na auditoria, com antes e depois.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: X-Reauth-Token, in: header, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [confirmation]
-              properties:
-                confirmation: { type: string, description: 'DESATIVAR.' }
-      responses:
-        '204': { description: Unidade desativada. }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
   /payment-accounts:
     get:
       summary: Contas de recebimento da organização (RF-PAG-01). Só o Coordenador.
@@ -7675,7 +7593,7 @@ components:
       type: object
       required: [action, password]
       properties:
-        action: { type: string, enum: [TRANSFER_COORDINATION, CANCEL_SUBSCRIPTION, FULL_EXPORT, DISCONNECT_MERCADO_PAGO, ANONYMIZE_STUDENT, DEACTIVATE_UNIT, RESET_TWO_FACTOR] }
+        action: { type: string, enum: [TRANSFER_COORDINATION, CANCEL_SUBSCRIPTION, FULL_EXPORT, DISCONNECT_MERCADO_PAGO, ANONYMIZE_STUDENT, RESET_TWO_FACTOR] }
         password: { type: string, format: password }
         code: { type: string, description: Obrigatório quando as duas etapas estão ligadas. }
     EmailChangeRequest:
@@ -8057,10 +7975,8 @@ components:
             - UNPROCESSABLE
             - EDIT_CONFLICT
             - PRECONDITION_REQUIRED
-            - UNIT_LIMIT_REACHED
             - SUGGESTION_LIMIT_REACHED
             - SUPPORT_TICKET_LIMIT_REACHED
-            - UNIT_HAS_BLOCKERS
             - ANONYMIZATION_BLOCKED
             - STUDENT_ANONYMIZED
             - LAST_UNIT_ADMINISTRATOR
@@ -8609,15 +8525,6 @@ components:
             dueAt: { type: string, format: date-time }
         anonymized: { type: boolean }
         canAnonymize: { type: boolean }
-    UnitDeactivationCheck:
-      type: object
-      required: [activeStudents, activeClasses, pendingProofs, lastActiveUnit, canDeactivate]
-      properties:
-        activeStudents: { type: integer, minimum: 0 }
-        activeClasses: { type: integer, minimum: 0 }
-        pendingProofs: { type: integer, minimum: 0, description: 'Cobranças da unidade em conferência (IN_REVIEW).' }
-        lastActiveUnit: { type: boolean }
-        canDeactivate: { type: boolean }
     Modality:
       type: object
       required: [id, name, active, canManage, graduationEnabled, levelCount, offeredUnits, activeClasses, activeStudents]
@@ -10314,23 +10221,6 @@ components:
                     id: { type: string, format: uuid }
                     name: { type: string }
                     maxDegree: { type: integer, minimum: 0, maximum: 10 }
-    UnitSummary:
-      type: object
-      required: [id, name, city, activeStudents, administrators, active, deactivatedAt]
-      properties:
-        id: { type: string, format: uuid }
-        name: { type: string }
-        city: { type: string, nullable: true }
-        activeStudents: { type: integer, minimum: 0 }
-        administrators:
-          type: array
-          items:
-            type: object
-            required: [name]
-            properties:
-              name: { type: string }
-        active: { type: boolean, description: 'Verdadeiro = Ativa; falso = Desativada.' }
-        deactivatedAt: { type: string, format: date-time, nullable: true, description: 'Instante da desativação; nulo nas ativas e nas desativadas antes deste campo existir.' }
     StaffPermissions:
       type: object
       description: O que o Coordenador libera a um Administrador (RN-ACE-32).
@@ -10371,31 +10261,6 @@ components:
       required: [unitIds]
       properties:
         unitIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
-    NewUnit:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string, minLength: 1, maxLength: 120 }
-        postalCode: { type: string, nullable: true, pattern: '^[0-9]{5}-?[0-9]{3}$' }
-        address: { type: string, nullable: true, maxLength: 200 }
-        city: { type: string, nullable: true, maxLength: 100 }
-        latitude: { type: number, nullable: true, minimum: -90, maximum: 90 }
-        longitude: { type: number, nullable: true, minimum: -180, maximum: 180 }
-        phone: { type: string, nullable: true }
-        email: { type: string, nullable: true, format: email, maxLength: 254 }
-        administrator:
-          type: object
-          nullable: true
-          required: [name, email]
-          properties:
-            name: { type: string, maxLength: 120 }
-            email: { type: string, format: email, maxLength: 254 }
-    NewUnitResult:
-      type: object
-      required: [unit, invite]
-      properties:
-        unit: { $ref: '#/components/schemas/UnitSummary' }
-        invite: { type: string, enum: [NONE, SENT, FAILED], description: 'NONE = sem convite; SENT = enviado; FAILED = a unidade foi criada e o convite não.' }
     ReachableUnits:
       type: object
       required: [allUnits, units]
@@ -10410,15 +10275,14 @@ components:
               id: { type: string, format: uuid }
               name: { type: string }
               coverUrl: { type: string, nullable: true, description: "URL assinada e temporária da capa da unidade; nula sem capa ou com o arquivo ausente." }
-    UnitChoice:
+    CurrentUnit:
       type: object
-      required: [id, name, city, active]
+      required: [id, name, coverUrl, paymentAccount]
       properties:
         id: { type: string, format: uuid }
-        name: { type: string }
-        city: { type: string, nullable: true }
-        active: { type: boolean }
-        paymentAccount: { $ref: '#/components/schemas/PaymentAccountState' }
+        name: { type: string, description: 'Nome da academia.' }
+        coverUrl: { type: string, nullable: true, description: "URL assinada e temporária da capa; nula sem capa ou com o arquivo ausente." }
+        paymentAccount: { allOf: [{ $ref: '#/components/schemas/PaymentAccountState' }], nullable: true, description: 'Nulo para quem não configura a unidade.' }
     PaymentAccountState:
       type: string
       enum: [NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED, NOT_USED]

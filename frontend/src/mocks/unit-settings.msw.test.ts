@@ -11,7 +11,7 @@ const login = async (email: string, linkId?: string) => {
   await fetch("/api/v1/auth/login", { method: "POST", headers: json, body: JSON.stringify({ email, password: "segredo123" }) });
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
-const mine = () => fetch("/api/v1/units/mine");
+const current = () => fetch("/api/v1/units/current");
 const read = (id: string) => fetch(`/api/v1/units/${id}`);
 // Sem versão explícita lê a atual (RNF-15); null omite o If-Match.
 const put = async (id: string, body: unknown, ifMatch?: string | null) => {
@@ -54,17 +54,17 @@ const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) =>
 
 describe("configurações da unidade x OpenAPI (CA22)", () => {
   it("sem sessão as três rotas respondem o 401 do contrato", async () => {
-    expect((await mine()).status).toBe(401);
+    expect((await current()).status).toBe(401);
     expect((await read(FIRST)).status).toBe(401);
     expect((await put(FIRST, body())).status).toBe(401);
-    for (const [path, method] of [["/units/mine", "get"], ["/units/{id}", "get"], ["/units/{id}", "put"]] as const) expect(declared(path, method)).toContain("401");
+    for (const [path, method] of [["/units/current", "get"], ["/units/{id}", "get"], ["/units/{id}", "put"]] as const) expect(declared(path, method)).toContain("401");
   });
 
-  it("Coordenador: lista e leitura trazem as chaves do contrato e o PUT guarda, ordena e não toca no que é só leitura", async () => {
+  it("Coordenador: a unidade atual e a leitura trazem as chaves do contrato e o PUT guarda, ordena e não toca no que é só leitura", async () => {
     await login("ana@exemplo.com");
-    const choices = await (await mine()).json();
-    expect(choices).toHaveLength(2);
-    expect(Object.keys(choices[0]).sort()).toEqual(keys("UnitChoice"));
+    const unit = await (await current()).json();
+    expect(unit.id).toBe(FIRST);
+    expect(Object.keys(unit).sort()).toEqual(keys("CurrentUnit"));
     const detail = await (await read(FIRST)).json();
     expect(Object.keys(detail).sort()).toEqual(keys("UnitDetail"));
     expect(Object.keys(detail.settings).sort()).toEqual(keys("UnitSettingsView"));
@@ -160,8 +160,8 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
 
   it("Administrador vê só a sua unidade; na dos outros e Professor e portal, 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    const own = await (await mine()).json();
-    expect(own.map((u: { id: string }) => u.id)).toEqual([FIRST]);
+    const own = await (await current()).json();
+    expect(own.id).toBe(FIRST);
     expect((await read(FIRST)).status).toBe(200);
     expect((await put(FIRST, body())).status).toBe(200);
     for (const res of [await read(SECOND), await put(SECOND, body())]) {
@@ -171,9 +171,11 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect(declared("/units/{id}", "get")).toContain("403");
     for (const link of ["00000000-0000-0000-0000-000000000012", "00000000-0000-0000-0000-000000000013"]) {
       await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId: link }) });
-      for (const res of [await mine(), await read(FIRST), await put(FIRST, body())]) expect(res.status).toBe(403);
+      for (const res of [await read(FIRST), await put(FIRST, body())]) expect(res.status).toBe(403);
     }
-    expect(declared("/units/mine", "get")).toContain("403");
+    await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId: "00000000-0000-0000-0000-000000000012" }) });
+    expect((await current()).status).toBe(403);
+    expect(declared("/units/current", "get")).toContain("403");
   });
 });
 

@@ -32,7 +32,7 @@ class SupportModeFilterTest {
                 "POST /support-access", "POST /support-access/{id}/end", "POST /support-tickets",
                 "PUT /subscription/billing", "POST /subscription/cancel", "POST /subscription/invoices/{id}/payments",
                 "POST /organization/platform-terms", "POST /organization/coordination-transfer",
-                "DELETE /payment-accounts/{id}/connection", "POST /units/{id}/deactivation", "POST /students/{id}/anonymization",
+                "DELETE /payment-accounts/{id}/connection", "POST /students/{id}/anonymization",
                 "POST /users/coordinator-appointment", "PUT /notifications/preferences", "POST /notifications/read-all", "POST /notifications/{id}/read",
                 "GET /audit/export", "GET /students/{id}/data-export");
     }

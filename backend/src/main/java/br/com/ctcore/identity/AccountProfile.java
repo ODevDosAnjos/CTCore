@@ -9,8 +9,8 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.isolation.OrganizationContext;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.organization.ContactData;
 import br.com.ctcore.organization.LogoImage;
-import br.com.ctcore.organization.NewUnit;
 import br.com.ctcore.storage.FileStorage;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,7 +68,7 @@ public class AccountProfile {
         }
         String digits;
         try {
-            digits = NewUnit.phone("phone", phone);
+            digits = ContactData.phone("phone", phone);
         } catch (ApiValidationException e) {
             throw new ApiStatusException(ErrorCode.UNPROCESSABLE, e.fields);
         }

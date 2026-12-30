@@ -42,7 +42,7 @@ describe("consultaInvalida", () => {
   it("aceita ausente, vazio, parâmetro fora do contrato, rota sem regra e consulta válida", () => {
     for (const q of ["", "unitId=&page=", "days=60", `unitId=${ID},${ID}&sort=name,desc&page=2&size=50&weekday=7`]) expect(conferir("/classes", q)).toBeNull();
     expect(conferir("/plans", "validOtherUnits=true")).toBeNull();
-    expect(conferir("/units", "page=abc")).toBeNull();
+    expect(conferir("/units/current", "page=abc")).toBeNull();
   });
 
   it("recusa número malformado, data que não existe, faixa, lista longa e item inválido da lista", () => {

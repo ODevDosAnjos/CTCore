@@ -89,11 +89,6 @@ public class Organizations {
                 .param("org", organizationId).query().listOfRows().stream().findFirst());
     }
 
-    // An additional-unit writer must hold a lock on the organization in the same transaction.
-    public static void requireUnitCapacity(int currentUnits, boolean supportAuthorized) {
-        requireCapacity(currentUnits, 10, supportAuthorized);
-    }
-
     public static void requireManagementUserCapacity(int currentUsers, boolean supportAuthorized) {
         requireCapacity(currentUsers, 200, supportAuthorized);
     }

@@ -11,7 +11,7 @@ const groupIds = (role: string, catalog = allAvailable) => buildMenu(mockPermiss
 const itemIds = (role: string) => buildMenu(mockPermissions(role), t, allAvailable).flatMap((g) => g.items.map((i) => i.id));
 
 describe("buildMenu", () => {
-  it("CA11: Professor não vê Financeiro nem Configurações; Administrador vê Unidades (#746); Coordenador vê tudo", () => {
+  it("CA11: Professor não vê Financeiro nem Configurações; Administrador vê Unidade (#746); Coordenador vê tudo", () => {
     expect(groupIds("TEACHER")).toEqual(["home", "operation", "reports"]);
     expect(groupIds("TEACHER")).not.toContain("finance");
     expect(itemIds("ADMINISTRATOR")).toContain("units");

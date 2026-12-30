@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { addMockUnit } from "./handlers";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -411,7 +412,7 @@ describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
 
   it("tirar unidade com turma ativa dá 409 com turma e unidade; sem turma, sai do acesso", async () => {
     await login("ana@exemplo.com");
-    const { unit } = await (await call("POST", "/units", { name: "Unidade Fictícia" })).json(); // a Norte está desativada
+    const unit = { id: addMockUnit("Unidade Fictícia") }; // a Norte está desativada
     const inUse = await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [unit.id] });
     expect(inUse.status).toBe(409);
     expect(await inUse.json()).toMatchObject({ code: "TEACHER_UNIT_IN_USE", fields: [{ field: "class", message: "Jiu-Jitsu Adulto · Unidade Centro" }, { field: "class", message: "Judô Infantil · Unidade Centro" }] });
@@ -445,7 +446,7 @@ describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
   it("#1185: o Administrador tira o professor da única unidade dele (204) quando sobra outra ativa; senão 400", async () => {
     expect(Object.keys(openapi.paths["/teachers/{id}"].put.responses)).toContain("204");
     await login("ana@exemplo.com");
-    const { unit } = await (await call("POST", "/units", { name: "Unidade Fictícia" })).json();
+    const unit = { id: addMockUnit("Unidade Fictícia") };
     const body = { name: "Nova Professora", email: "nova@alfa.test", unitIds: [CENTRO, unit.id], modalities: [] };
     const { id } = await (await call("POST", "/teachers", body)).json();
     expect((await call("PUT", `/teachers/${id}`, { ...body, unitIds: [] })).status).toBe(400); // Coordenador

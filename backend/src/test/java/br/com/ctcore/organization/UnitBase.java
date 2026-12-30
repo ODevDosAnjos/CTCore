@@ -23,16 +23,8 @@ abstract class UnitBase extends OrganizationBase {
         truncateCascade(adminJdbc(), "organization", "account");
     }
 
-    protected static MockHttpServletRequestBuilder list() {
-        return MockMvcRequestBuilders.get("/api/v1/units");
-    }
-
-    protected static MockHttpServletRequestBuilder create(String json) {
-        return MockMvcRequestBuilders.post("/api/v1/units").contentType("application/json").content(json);
-    }
-
-    protected static MockHttpServletRequestBuilder mine() {
-        return MockMvcRequestBuilders.get("/api/v1/units/mine");
+    protected static MockHttpServletRequestBuilder current() {
+        return MockMvcRequestBuilders.get("/api/v1/units/current");
     }
 
     protected static MockHttpServletRequestBuilder read(UUID unitId) {

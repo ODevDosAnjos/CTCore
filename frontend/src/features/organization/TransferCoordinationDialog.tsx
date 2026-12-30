@@ -9,14 +9,14 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { CodeField } from "@/features/auth/CodeField";
 import { useSession, type SessionView } from "@/features/auth/SessionProvider";
-import type { UnitSummary } from "@/features/units/useUnits";
+import type { ReachableUnit } from "@/features/units/UnitScopeProvider";
 import type { StaffUser } from "@/features/users/useUsers";
 import { ApiError, api } from "@/lib/api";
 import { ActionError } from "@/components/errors/ActionError";
 
 type Phase = "form" | "sending" | "failed" | "forbidden";
 type Errors = { email?: string; confirmation?: string; password?: string; code?: string; form?: string };
-type Admins = { status: "loading" } | { status: "error" } | { status: "forbidden" } | { status: "ready"; list: StaffUser[]; units: UnitSummary[] };
+type Admins = { status: "loading" } | { status: "error" } | { status: "forbidden" } | { status: "ready"; list: StaffUser[]; units: ReachableUnit[] };
 
 const FORM_ID = "transfer-coordination-form";
 
@@ -40,8 +40,8 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    Promise.all([api<StaffUser[]>("/users?status=ACTIVE"), api<UnitSummary[]>("/units")]).then(
-      ([list, all]) => alive && setAdmins({ status: "ready", list: list.filter((u) => u.role === "ADMINISTRATOR" && u.status === "ACTIVE"), units: all.filter((u) => u.active) }),
+    Promise.all([api<StaffUser[]>("/users?status=ACTIVE"), api<{ units: ReachableUnit[] }>("/units/reachable")]).then(
+      ([list, reach]) => alive && setAdmins({ status: "ready", list: list.filter((u) => u.role === "ADMINISTRATOR" && u.status === "ACTIVE"), units: reach.units }),
       (e) => alive && setAdmins({ status: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" }),
     );
     return () => {

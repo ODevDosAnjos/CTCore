@@ -64,7 +64,7 @@ class ReauthIT extends AuthBase {
         MvcResult ok = post(REAUTH, Map.of("action", "FULL_EXPORT", "password", PASSWORD, "code", nextCode(on.secret())), s).andReturn();
         assertThat(ok.getResponse().getStatus()).isEqualTo(200);
         // a backup code serves as the code too
-        assertThat(post(REAUTH, Map.of("action", "DEACTIVATE_UNIT", "password", PASSWORD, "code", on.codes().get(0)), s).andReturn()
+        assertThat(post(REAUTH, Map.of("action", "CANCEL_SUBSCRIPTION", "password", PASSWORD, "code", on.codes().get(0)), s).andReturn()
                 .getResponse().getStatus()).isEqualTo(200);
         // 5 wrong passwords in a row lock the e-mail, here too
         for (int i = 0; i < 5; i++) {

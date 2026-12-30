@@ -3122,102 +3122,6 @@
       }
     }
   },
-  "units": {
-    "title": "Unidades",
-    "unit": "Unidade",
-    "city": "Cidade",
-    "noCity": "Não Informada",
-    "activeStudents": "Alunos Ativos",
-    "administrators": "Administradores",
-    "noAdministrators": "Nenhum Administrador",
-    "status": "Situação",
-    "active": "Ativa",
-    "inactive": "Desativada",
-    "inactiveOn": "Desativada em {{date}}",
-    "actions": "Ações",
-    "open": "Abrir",
-    "tableLabel": "Unidades da Organização",
-    "menuLabel": "Ações de {{name}}",
-    "studentsLine_one": "{{count}} aluno ativo",
-    "studentsLine_other": "{{count}} alunos ativos",
-    "emptyTitle": "Nenhuma Unidade",
-    "emptyText": "Quando a organização tiver unidades, elas aparecem aqui.",
-    "newButton": "Nova",
-    "newButtonLabel": "Nova unidade",
-    "limitReached": "Limite de 10 unidades. Para abrir outra, fale com o suporte.",
-    "deactivate": {
-      "button": "Desativar a {{name}}…",
-      "menu": "Desativar",
-      "title": "Desativar a {{name}}",
-      "summary": "Só dá para desativar sem alunos nem turmas ativas. O histórico fica.",
-      "blockedHead": "O que Impede Agora",
-      "students_one": "{{count}} aluno com modalidade ativa",
-      "students_other": "{{count}} alunos com modalidade ativa",
-      "studentsFree": "Nenhum Aluno com Modalidade Ativa",
-      "classes_one": "{{count}} turma ativa",
-      "classes_other": "{{count}} turmas ativas",
-      "classesFree": "Nenhuma Turma Ativa",
-      "proofs_one": "{{count}} cobrança em conferência",
-      "proofs_other": "{{count}} cobranças em conferência",
-      "proofsFree": "Nenhuma Cobrança em Conferência",
-      "seeStudents": "Ver Alunos",
-      "seeClasses": "Ver Turmas",
-      "guidance": "Transfira ou encerre as modalidades antes.",
-      "typeLabel": "Digite DESATIVAR para Confirmar",
-      "wordInvalid": "Digite a palavra DESATIVAR para confirmar.",
-      "confirm": "Desativar",
-      "confirmLabel": "Desativar unidade",
-      "done": "Unidade desativada. O histórico continua disponível para consulta.",
-      "only": {
-        "title": "A única unidade ativa não pode ser desativada",
-        "text": "É a única unidade ativa. Para parar de usar o ctcore, cancele a assinatura."
-      }
-    },
-    "new": {
-      "title": "Nova Unidade",
-      "steps": {
-        "unit": "Nome e Endereço",
-        "contact": "Contato",
-        "modalities": "Modalidades",
-        "admin": "Administrador"
-      },
-      "name": "Nome da Unidade",
-      "nameRequired": "Informe o nome da unidade.",
-      "nameTooLong": "Use no máximo 120 caracteres.",
-      "postalCode": "CEP",
-      "postalCodeInvalid": "Confira o CEP: são 8 números.",
-      "address": "Endereço",
-      "city": "Cidade",
-      "latitude": "Latitude",
-      "longitude": "Longitude",
-      "coordinatesInvalid": "Informe latitude entre -90 e 90 e longitude entre -180 e 180, as duas juntas.",
-      "phone": "Telefone",
-      "email": "E-mail da Unidade",
-      "emailInvalid": "Confira o e-mail: ele precisa ter o formato nome@dominio.com.",
-      "modalitiesHelp": "Escolha as modalidades que a unidade oferece. Nenhuma é obrigatória; dá para mudar depois.",
-      "modalitiesEmpty": "A organização ainda não tem modalidades ativas.",
-      "modalitiesError": "Não foi possível carregar as modalidades.",
-      "inviteTitle": "Convidar um Administrador (Opcional)",
-      "inviteName": "Nome do Administrador",
-      "inviteEmail": "E-mail do Administrador",
-      "inviteIncomplete": "Informe o nome e o e-mail juntos, ou deixe os dois vazios.",
-      "inviteSummary": "Vamos enviar um convite de Administrador desta unidade para {{name}} ({{email}}).",
-      "noInvite": "Nenhum convite será enviado agora.",
-      "continue": "Continuar",
-      "finish": "Criar",
-      "finishLabel": "Criar unidade",
-      "limitReached": "A organização já tem 10 unidades, o máximo do plano. Nada foi criado.",
-      "error": "Não foi possível criar a unidade. Confira os dados e tente de novo.",
-      "fieldError": "Confira o campo “{{field}}” na etapa “{{step}}”.",
-      "created": "Unidade {{name, unit}} criada.",
-      "inviteSent": "O convite foi enviado.",
-      "inviteFailed": "Unidade criada, mas o convite não saiu. Convide em Pessoas › Administradores.",
-      "modalitiesFailed": "Unidade criada, mas faltou ligar algumas modalidades. Abra a unidade para concluir.",
-      "toList": "Ir para a Lista de Unidades",
-      "toUnit": "Abrir",
-      "toUnitLabel": "Abrir a unidade"
-    }
-  },
   "unitModalities": {
     "title": "Modalidades Oferecidas na {{unit}}",
     "classes_zero": "0 turmas",
@@ -3493,7 +3397,7 @@
     "title": "Configurações",
     "items": {
       "organizationSettings": "Organização",
-      "units": "Unidades",
+      "units": "Unidade",
       "subscription": "Assinatura",
       "dataSecurity": "Dados e Segurança"
     }
@@ -3651,7 +3555,7 @@
       "benefits": "Benefícios",
       "reports": "Relatórios",
       "organizationSettings": "Organização",
-      "units": "Unidades",
+      "units": "Unidade",
       "subscription": "Assinatura",
       "dataSecurity": "Dados e Segurança"
     }
@@ -7801,13 +7705,6 @@
         "2": "Faça a alteração de novo e salve."
       }
     },
-    "UNIT_LIMIT_REACHED": {
-      "message": "A organização já tem 10 unidades, o máximo do plano. Nada foi criado.",
-      "steps": {
-        "1": "Confira se há unidade que já não é usada.",
-        "2": "Fale com o suporte se a academia precisa de mais unidades."
-      }
-    },
     "SUPPORT_TICKET_LIMIT_REACHED": {
       "message": "Você já abriu 10 chamados hoje, o máximo por dia. Nada foi salvo.",
       "steps": {
@@ -7820,13 +7717,6 @@
       "steps": {
         "1": "Guarde o texto da sugestão.",
         "2": "Envie de novo amanhã."
-      }
-    },
-    "UNIT_HAS_BLOCKERS": {
-      "message": "A unidade não pode ser desativada agora. Nada foi salvo.",
-      "steps": {
-        "1": "Transfira ou inative os alunos e desative as turmas da unidade.",
-        "2": "A única unidade ativa não pode ser desativada."
       }
     },
     "ANONYMIZATION_BLOCKED": {

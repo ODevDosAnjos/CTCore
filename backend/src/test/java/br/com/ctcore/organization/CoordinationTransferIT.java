@@ -76,7 +76,7 @@ class CoordinationTransferIT extends CoordinationTransferBase {
         a.token("FULL_EXPORT", "other-action");
         adminJdbc().update("insert into reauth_token (account_id, session_id, action, token_hash, expires_at) values (?, ?, 'TRANSFER_COORDINATION', ?, ?)",
                 a.account, a.session, Codes.hash("expired"),
-                UnitCreateIT.FixedClock.NOW.minus(Duration.ofMinutes(1)).atOffset(ZoneOffset.UTC));
+                FixedClock.NOW.minus(Duration.ofMinutes(1)).atOffset(ZoneOffset.UTC));
         for (String token : new String[] {null, "other-action", "expired", "unknown", b.reauth}) {
             var response = send(a, b.email, "TRANSFERIR", token);
             assertThat(response.getStatus()).as(String.valueOf(token)).isEqualTo(403);

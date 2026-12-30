@@ -1,5 +1,7 @@
 package br.com.ctcore.organization;
 
+import br.com.ctcore.api.error.ApiStatusException;
+import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -16,12 +18,17 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
-/** RF-ORG-05: unidades ativas ao alcance do vínculo (RN-ORG-08/09). Somente leitura; a organização é a do vínculo ativo. */
+/** RF-ORG-05: a unidade ativa ao alcance do vínculo (RN-ORG-08/09). Somente leitura; a organização é a do vínculo ativo. */
 @Service
 public class UnitScope {
     public record Reachable(UUID id, String name, String coverUrl) {}
 
     public record Result(boolean allUnits, List<Reachable> units) {}
+
+    /** A unidade da academia: o nome é o da organização; {@code paymentAccount} é nulo para quem não configura a unidade. */
+    public record Current(UUID id, String name, String coverUrl, UnitSettings.PaymentAccount paymentAccount) {}
+
+    private record Row(UUID id, String name, String cover, String payment) {}
 
     private static final Logger LOG = LoggerFactory.getLogger(UnitScope.class);
 
@@ -47,10 +54,35 @@ public class UnitScope {
         return load(who, true);
     }
 
-    private Result load(AccountPrincipal who, boolean covers) {
+    /**
+     * Issue 1268: a unidade do vínculo; o Coordenador a alcança pela organização da sessão. Vínculo sem unidade não vê nenhuma (404): nunca
+     * vale como "todas".
+     */
+    public Current current(AccountPrincipal who) {
+        requireManagement(who);
+        Row found = transactions.execute(() -> jdbc.sql("""
+                select u.id, o.name, u.cover_photo, p.state from unit u
+                join organization o on o.id = u.organization_id
+                join unit_payment_account p on p.unit_id = u.id
+                where u.organization_id = :org and u.active order by u.name, u.id""")
+                .param("org", who.organizationId())
+                .query((rs, i) -> new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4)))
+                .list())
+                .stream().filter(u -> who.role() == Role.COORDINATOR || who.units().contains(u.id())).findFirst()
+                .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+        UnitSettings.PaymentAccount payment = permissions.grant(who, Permission.UNIT_SETTINGS, found.id()) == Access.NONE ? null
+                : UnitSettings.PaymentAccount.valueOf(found.payment());
+        return new Current(found.id(), found.name(), coverUrl(found.cover()), payment);
+    }
+
+    private static void requireManagement(AccountPrincipal who) {
         if (who == null || who.organizationId() == null || who.role() == null || !who.role().management()) {
             throw new AccessDeniedException("Permission denied");
         }
+    }
+
+    private Result load(AccountPrincipal who, boolean covers) {
+        requireManagement(who);
         boolean all = permissions.grant(who, Permission.ALL_UNITS_CONSOLIDATED, null) != Access.NONE;
         List<Reachable> units = transactions.execute(() -> jdbc
                 .sql("select id, name, cover_photo from unit where organization_id = :org and active order by name, id")

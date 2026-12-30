@@ -618,15 +618,21 @@ const organizationAccess = (write: boolean) => {
   const allowed = role === "COORDINATOR" || (!write && role === "ADMINISTRATOR");
   return allowed ? null : error(403, "FORBIDDEN", "Sem permissão.");
 };
-// Unidades da organização (RF-ORG-02), em memória. Só o Coordenador cria, desativa e ajusta; nome "em-uso" simula nome de outra organização.
+// A unidade da academia (issue 1268), em memória. A Norte, desativada, é o dado fora de alcance das telas e dos testes.
 const initialUnits = () => [
-  { id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro", city: "Rio de Janeiro", activeStudents: 0, administrators: [{ name: "Bruno" }, { name: "Carla" }], active: true, deactivatedAt: null as string | null },
-  { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte", city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: false, deactivatedAt: "2026-06-30T15:00:00Z" as string | null },
+  { id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro", city: "Rio de Janeiro", active: true },
+  { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte", city: null as string | null, active: false },
 ];
 let units = initialUnits();
-// Data de criação da unidade no fuso dela (RF-COB-08, issue 652): as fixas nasceram em 2025-01-01; as criadas no simulado, no dia.
+/** Só para teste: uma segunda unidade, que a tela não cria mais (issue 1268), para provar o alcance. */
+export const addMockUnit = (name: string): string => {
+  const unit = { id: crypto.randomUUID(), name, city: null as string | null, active: true };
+  units = [...units, unit];
+  unitDetails[unit.id] = makeUnitDetail(unit);
+  return unit.id;
+};
+// Data de criação da unidade no fuso dela (RF-COB-08, issue 652).
 const UNIT_CREATED_ON = "2025-01-01";
-const unitCreatedOn = new Map<string, string>();
 const unitsAccess = () => {
   if (!loggedIn) return unauthenticated();
   return activeRole() === "COORDINATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
@@ -4582,85 +4588,6 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-ORG-02: o Coordenador vê todas; o Administrador, só a dele (ADMIN_UNIT).
-    method: "get",
-    path: "/units",
-    resolver: () => unitSettingsRole() ?? HttpResponse.json(activeRole() === "COORDINATOR" ? units : units.filter((u) => u.id === ADMIN_UNIT)),
-  },
-  {
-    // Limite de 10 (409 UNIT_LIMIT_REACHED); convite para "existente@exemplo.com" falha (invite FAILED); nome vazio ou longo é 400.
-    method: "post",
-    path: "/units",
-    resolver: async ({ request }) => {
-      const denied = unitsAccess();
-      if (denied) return denied;
-      const body = (await request.json()) as { name?: string; postalCode?: string | null; administrator?: { name?: string; email?: string } | null };
-      const name = body.name?.trim() ?? "";
-      if (name === "" || name.length > 120) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "name", message: "inválido" }]);
-      }
-      if (units.length >= 10) return error(409, "UNIT_LIMIT_REACHED", "Limite de unidades.");
-      const unit = { id: crypto.randomUUID(), name, city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: true, deactivatedAt: null as string | null };
-      units = [...units, unit];
-      const postalCode = body.postalCode ? body.postalCode.replace(/\D/g, "") : null;
-      unitDetails[unit.id] = { ...makeUnitDetail(unit), postalCode, timezone: unitTimezone(postalCode) };
-      unitCreatedOn.set(unit.id, new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
-      const admin = body.administrator;
-      const invite = !admin?.email ? "NONE" : admin.email === "existente@exemplo.com" ? "FAILED" : "SENT";
-      return HttpResponse.json({ unit, invite }, { status: 201 });
-    },
-  },
-  {
-    // RF-ORG-07: sem alunos nem turmas no mock; a única unidade ativa não pode ser desativada.
-    method: "get",
-    path: "/units/{id}/deactivation-check",
-    resolver: ({ params }) => {
-      const denied = unitsAccess();
-      if (denied) return denied;
-      const unit = units.find((u) => u.id === params.id);
-      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
-      const last = !units.some((u) => u.active && u.id !== unit.id);
-      return HttpResponse.json({ activeStudents: 0, activeClasses: 0, pendingProofs: 0, lastActiveUnit: last, canDeactivate: !last });
-    },
-  },
-  {
-    method: "post",
-    path: "/units/{id}/deactivation",
-    resolver: async ({ request, params }) => {
-      const denied = unitsAccess();
-      if (denied) return denied;
-      const unit = units.find((u) => u.id === params.id);
-      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (!unit.active) return error(409, "CONFLICT", "Conflito.");
-      const { confirmation } = (await request.json()) as { confirmation?: string };
-      if ((confirmation ?? "").trim().toLowerCase() !== "desativar") {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "confirmation", message: "digite DESATIVAR" }]);
-      }
-      if (!units.some((u) => u.active && u.id !== unit.id)) {
-        return error(409, "UNIT_HAS_BLOCKERS", "Única unidade ativa.", [
-          { field: "activeStudents", message: "0" },
-          { field: "activeClasses", message: "0" },
-          { field: "pendingProofs", message: "0" },
-          { field: "lastActiveUnit", message: "true" },
-        ]);
-      }
-      if (!request.headers.get("X-Reauth-Token")) return error(403, "REAUTH_REQUIRED", "Confirme sua senha para continuar.");
-      unit.active = false;
-      unit.deactivatedAt = new Date().toISOString();
-      return new HttpResponse(null, { status: 204 });
-    },
-  },
-  {
-    method: "get",
-    path: "/units/mine",
-    resolver: () => {
-      const denied = unitSettingsRole();
-      if (denied) return denied;
-      const own = activeRole() === "COORDINATOR" ? units : units.filter((u) => u.id === ADMIN_UNIT);
-      return HttpResponse.json(own.map(({ id, name, city, active }) => ({ id, name, city, active, paymentAccount: unitDetail(id).settings.paymentAccount })));
-    },
-  },
-  {
     // RF-PAG-01: contas de recebimento da organização (simulador); a referência da conta não existe aqui.
     method: "get",
     path: "/payment-accounts",
@@ -4977,6 +4904,20 @@ export const routes: Route[] = [
       const coordinator = role === "COORDINATOR";
       const own = units.filter((u) => u.active && (coordinator || u.id === ADMIN_UNIT));
       return HttpResponse.json({ allUnits: coordinator, units: own.map(({ id, name }) => ({ id, name, coverUrl: unitDetails[id] ? (unitDetails[id].coverPhoto?.url ?? null) : id === ADMIN_UNIT ? MOCK_PHOTO : null })) });
+    },
+  },
+  {
+    // Issue 1268: a unidade da academia, com o nome da organização; a conta só vai a quem configura a unidade.
+    method: "get",
+    path: "/units/current",
+    resolver: () => {
+      if (!loggedIn) return unauthenticated();
+      const role = activeRole();
+      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR" && role !== "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
+      const unit = units.find((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
+      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
+      const coverUrl = unitDetails[unit.id] ? (unitDetails[unit.id].coverPhoto?.url ?? null) : unit.id === ADMIN_UNIT ? MOCK_PHOTO : null;
+      return HttpResponse.json({ id: unit.id, name: organization.name, coverUrl, paymentAccount: role === "TEACHER" ? null : unitDetail(unit.id).settings.paymentAccount });
     },
   },
   {
@@ -7413,7 +7354,7 @@ export const routes: Route[] = [
       // RN-ACE-32 (D1): sem o faturamento, só o dia de hoje.
       if (reach && lacks("revenue") && !(from === today && to === today)) return notReleased();
       // Fora do alcance, since = today: não revela a criação da unidade.
-      const since = reach ? (unitCreatedOn.get(unitId) ?? UNIT_CREATED_ON) : today;
+      const since = reach ? (UNIT_CREATED_ON) : today;
       if (reach) {
         if (from > today) return studentBad("from", "não pode ser futura");
         if (to > today) return studentBad("to", "não pode ser futura");

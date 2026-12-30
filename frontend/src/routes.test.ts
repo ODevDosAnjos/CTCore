@@ -42,7 +42,6 @@ describe("mapa de rotas (CA4)", () => {
     expect(findRoute("/alunos/12/editar")?.id).toBe("studentEdit");
     expect(findRoute("/alunos/12/editar")?.trail).toBe("students.edit.title");
     expect(findRoute("/alunos/nova-matricula")?.id).toBe("enrollment");
-    expect(findRoute("/configuracoes/unidades/nova")?.trail).toBe("units.new.title");
     expect(findRoute("/cobrancas/previa")?.id).toBe("chargePreview");
     expect(findRoute("/cobrancas/c1")?.id).toBe("chargePanel");
     expect(findRoute("/contas-a-pagar/resumo")?.id).toBe("payablesSummary");
@@ -86,6 +85,8 @@ describe("mapa de rotas (CA4)", () => {
     expect(routeById("plansList").redirect).toBe("/planos");
     expect(routeById("staffUsers").redirect).toBe("/administradores");
     expect(routeById("permissionsTableOld").redirect).toBe("/configuracoes/unidade/permissoes");
+    // issue 1268: não há criação de unidade; o endereço antigo leva ao da academia.
+    expect(routeById("newUnit").redirect).toBe("/configuracoes/unidades");
     // issue 909 (CA10): Feriados e Recessos saiu do menu; os dois endereços antigos levam à Agenda.
     expect(routeById("noClassDaysOld").redirect).toBe("/agenda");
     expect(routeById("noClassDaysOlder").redirect).toBe("/agenda");
@@ -111,7 +112,7 @@ const ALL = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"];
 const GESTAO = ["COORDINATOR", "ADMINISTRATOR"];
 const legacy: Record<string, string[]> = {
   agenda: ALL, lesson: ALL, agendaEvent: ALL, teacherRecord: ["TEACHER"], teacherNotices: ["TEACHER"], newAnnouncement: GESTAO,
-  newUnit: ["COORDINATOR"], administrators: ["COORDINATOR"], administratorPanel: ["COORDINATOR"], administratorEdit: ["COORDINATOR"], dataSecurity: GESTAO,
+  administrators: ["COORDINATOR"], administratorPanel: ["COORDINATOR"], administratorEdit: ["COORDINATOR"], dataSecurity: GESTAO,
 };
 
 describe("equivalência do acesso por permissão com a lista de perfis de hoje (CA5, D1)", () => {

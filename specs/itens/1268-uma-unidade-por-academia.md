@@ -52,7 +52,7 @@ Migração nova: `V159` (V157 e V158 já usadas). A tabela de permissões tem 33
 - [x] Etapa 0: contagens, último commit com a função e este arquivo.
 - [x] Etapa 1: especificação, decisão e histórico.
 - [x] Etapa 2: a tela usa sempre a única unidade; saem seletor e "Todas as unidades"; nome da academia no menu; mocks com uma unidade.
-- [ ] Etapa 3: sai listar, criar e desativar unidade; entra `GET /units/current`.
+- [x] Etapa 3: sai listar, criar e desativar unidade; entra `GET /units/current`.
 - [ ] Etapa 4: convite, Auxiliares, professor na gestão e troca de Dono sem unidades.
 - [ ] Etapa 5: saem transferência, treinar em outra unidade, recesso múltiplo e alvo de comunicado; portal.
 - [ ] Etapa 6: conta de recebimento única e chave "Usar pagamento online".
@@ -93,6 +93,17 @@ Na etapa 2:
 - Filtros e colunas de unidade que só apareciam em "Todas as Unidades" saíram já nesta etapa, com os textos; os que aparecem sempre ficam para a etapa 8.
 - Saíram já os campos de unidade de turma, plano, matrícula, benefício, cobrança avulsa, termo e comunicado para alunos marcados: a tela usa a da academia.
 - Os kits de teste de professores, Auxiliares e matrícula seguem com duas unidades até as etapas 4 e 5, porque testam telas que ainda escolhem unidade.
+
+Na etapa 3:
+
+- `GET /units/reachable` fica por enquanto: é a lista que as telas de convite, Auxiliares, professor, transferência e troca de Dono ainda usam até as etapas 4 e 5. Sai quando a última escolha de unidade sair (até a etapa 8). Saíram `GET /units`, `POST /units`, `/units/mine` e as duas rotas de desativação.
+- `GET /units/current` leva também `paymentAccount` (nulo para quem não configura a unidade), para a faixa de pagamentos não precisar de outra rota. Vínculo sem unidade responde 404, nunca "todas".
+- O item "Unidades" do menu virou "Unidade" e `/configuracoes/unidades` leva direto às configurações dela; `/configuracoes/unidades/nova` redireciona para lá. A área Academia vem na etapa 7.
+- `NewUnit` virou `ContactData`: só sobraram as regras de contato, usadas por aluno, responsável, professor, conta e assinatura. Sai o limite de 10 unidades do código (`requireUnitCapacity`); a trava de uma por academia é da etapa 10.
+- A permissão `UNITS` fica na tabela, sem rota que a use, até a etapa 8.
+- Testes que ainda precisam de uma segunda unidade no simulado usam `addMockUnit` (e2e: `window.__mswAddUnit`), porque a tela não cria mais.
+- Testes removidos, porque a função saiu: `UnitListIT`, `UnitCreateIT`, `UnitCreateRouteIT`, `UnitDeactivationIT`, `UnitPendingProofsIT`, `UnitsPage`, `NewUnitPage`, `DeactivateUnitDialog`, `units.msw` e os e2e `unidades` e `nova-unidade`; as contagens de alunos e turmas só da desativação saíram de `EnrollmentCountsIT`, `ModalitySituationIT` e `TrainingClassIT`, e os casos de convite do Administrador na criação, de `ContactDataTest`.
+- Testes convertidos: alcance e isolamento da lista e de `/units/mine` passam para `CurrentUnitRouteIT`; `UnitRouteIT` prova que as rotas não existem; a prova de que o item do menu abre dentro da moldura e sem rolar a 360 px passa do e2e `unidades` para `configuracao-unidade`; as sondas de `SupportModeIT`, `SubscriptionGuardIT`, `ReauthIT` e afins usam outra rota ou ação.
 
 ## 7. Telas que este item pode mudar
 

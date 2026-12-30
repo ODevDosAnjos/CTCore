@@ -23,11 +23,9 @@ import { AuditRecordPage } from "@/features/data-security/AuditRecordPage";
 import { DataSecurityPage } from "@/features/data-security/DataSecurityPage";
 import { SubscriptionPage } from "@/features/subscription/SubscriptionPage";
 import { OrganizationSettingsPage } from "@/features/organization/OrganizationSettingsPage";
-import { NewUnitPage } from "@/features/units/NewUnitPage";
 import { LegacyUnitRedirect } from "@/features/units/LegacyUnitRedirect";
 import { UnitSettingsPage } from "@/features/units/UnitSettingsPage";
 import { SettingsIndexPage } from "@/features/units/SettingsIndexPage";
-import { UnitsPage } from "@/features/units/UnitsPage";
 import { AdministratorHomePage } from "@/features/home/AdministratorHomePage";
 import { TeacherHomePage } from "@/features/home/TeacherHomePage";
 import { CoordinatorHomePage } from "@/features/home/CoordinatorHomePage";
@@ -189,8 +187,7 @@ const screens: Record<string, ReactNode> = {
   subscription: <SubscriptionPage />,
   dataSecurity: <DataSecurityPage />,
   auditRecord: <AuditRecordPage />,
-  units: <UnitsPage />,
-  newUnit: <NewUnitPage />,
+  units: <LegacyUnitRedirect to="unitSettings" />,
   unitSettings: <UnitSettingsPage />,
   unitLegacy: <LegacyUnitRedirect to="unitSettings" />,
   administrators: <AdministratorsPage />,

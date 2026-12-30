@@ -208,3 +208,17 @@ test("@critical configurações da unidade: quatro abas, modalidades gravadas na
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Lembretes", "Pedidos pelo Portal", "Permissões do Professor"]);
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
+
+// RNF-56 e issue 1268: o item "Unidade" do menu leva direto às configurações da academia, dentro da moldura e sem rolar a 360 px.
+test("@critical o item Unidade do menu abre as configurações dentro da moldura", async ({ page }) => {
+  await loginAs(page, "ana@exemplo.com");
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Menu Principal" });
+  await nav.getByText("Configurações", { exact: true }).click();
+  await nav.getByRole("link", { name: "Unidade", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${UNIT}$`));
+  await expect(page.getByRole("heading", { name: "Unidade Centro", level: 1 })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Unidade", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+});

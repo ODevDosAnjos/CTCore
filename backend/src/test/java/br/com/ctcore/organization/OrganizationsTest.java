@@ -11,17 +11,11 @@ class OrganizationsTest {
     @Test
     @DisplayName("RN-ORG-05: inclusive operational ceilings, independent resources and explicit support exception")
     void capacity() {
-        assertThatCode(() -> Organizations.requireUnitCapacity(9, false)).doesNotThrowAnyException();
         assertThatCode(() -> Organizations.requireManagementUserCapacity(199, false)).doesNotThrowAnyException();
-        for (int count : new int[]{10, 11}) {
-            assertThatThrownBy(() -> Organizations.requireUnitCapacity(count, false)).isInstanceOf(IllegalStateException.class);
-            assertThatCode(() -> Organizations.requireUnitCapacity(count, true)).doesNotThrowAnyException();
-        }
         for (int count : new int[]{200, 201}) {
             assertThatThrownBy(() -> Organizations.requireManagementUserCapacity(count, false)).isInstanceOf(IllegalStateException.class);
             assertThatCode(() -> Organizations.requireManagementUserCapacity(count, true)).doesNotThrowAnyException();
         }
-        assertThatThrownBy(() -> Organizations.requireUnitCapacity(-1, true)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Organizations.requireManagementUserCapacity(-1, false)).isInstanceOf(IllegalArgumentException.class);
     }
 

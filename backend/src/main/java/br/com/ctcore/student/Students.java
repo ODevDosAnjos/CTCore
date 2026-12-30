@@ -447,7 +447,7 @@ public class Students {
         boolean hasCpf = rawCpf != null && !rawCpf.isBlank(), hasEmail = rawEmail != null && !rawEmail.isBlank();
         if (hasCpf == hasEmail) throw new ApiValidationException(hasCpf ? "email" : "cpf", "informe o CPF ou o e-mail, só um dos dois");
         String cpf = hasCpf ? StudentRegistration.cpf("cpf", rawCpf) : null;
-        String email = hasEmail ? br.com.ctcore.organization.NewUnit.email("email", rawEmail.strip()) : null;
+        String email = hasEmail ? br.com.ctcore.organization.ContactData.email("email", rawEmail.strip()) : null;
         return transactions.execute(() -> jdbc.sql("select s.id, s.name, s.photo, (select d.step from enrollment_draft d "
                 + "where d.organization_id = s.organization_id and d.cpf = s.cpf) from student s where s.organization_id = :org and "
                 + (cpf != null ? "s.cpf = :v" : "lower(s.email) = lower(:v)") + " order by s.created_at, s.id limit 1")

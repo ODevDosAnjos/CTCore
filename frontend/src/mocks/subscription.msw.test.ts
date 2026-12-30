@@ -94,10 +94,10 @@ describe("somente leitura no mock (RF-ASS-05)", () => {
   it("escrita da gestão volta 403 SUBSCRIPTION_READ_ONLY; GET, /subscription e /auth seguem livres", async () => {
     await login("ana@exemplo.com");
     setMockSubscriptionStatus("READ_ONLY");
-    const blocked = await send("POST", "/units", {});
+    const blocked = await send("POST", "/classes", {});
     expect(blocked.status).toBe(403);
     expect((await blocked.json()).code).toBe("SUBSCRIPTION_READ_ONLY");
-    expect((await send("GET", "/units")).status).not.toBe(403);
+    expect((await send("GET", "/units/current")).status).not.toBe(403);
     expect((await send("PUT", "/subscription/billing", { holderName: "A", holderDocument: null, billingEmail: null })).status).not.toBe(403);
     expect((await send("PUT", "/auth/session/link", { linkId: "x" })).status).not.toBe(403);
   });

@@ -209,7 +209,7 @@ describe("ManagementShell: aviso", () => {
 });
 
 describe("ManagementShell: aviso de conexão (issue 954 CA10)", () => {
-  const lost = () => server.use(http.get("/api/v1/units/mine", () => HttpResponse.json([{ id: "u1", name: "Tijuca", shortName: "Tijuca", city: null, active: true, paymentAccount: "DISCONNECTED" }])));
+  const lost = () => server.use(http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: "DISCONNECTED" })));
   const notice = () => screen.queryByRole("link", { name: "Reconectar" });
 
   it("Coordenador vê o aviso no Início e no Financeiro, e não vê em Alunos", async () => {

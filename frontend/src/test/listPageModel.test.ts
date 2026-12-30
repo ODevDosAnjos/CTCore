@@ -23,7 +23,6 @@ const TELAS = [
   "features/portal-requests/PortalRequestsPage.tsx",
   "features/payment-proofs/PaymentProofsPage.tsx",
   "features/users/AdministratorsPage.tsx",
-  "features/units/UnitsPage.tsx",
   "features/modalities/ModalitiesTab.tsx",
   "features/age-ranges/AgeRangesTab.tsx",
   "features/agenda/AgendaFilters.tsx",

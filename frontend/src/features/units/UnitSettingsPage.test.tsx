@@ -101,7 +101,7 @@ function setup(
     http.get("/api/v1/units/reachable", opts.reachable ?? (() => HttpResponse.json({ units: units.map(reach) }))),
     http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "m1", name: "Judô", offered: true, classCount: 1, planCount: 3, graduationEnabled: true }] })),
     http.get("/api/v1/payment-accounts", () => HttpResponse.json([])),
-    http.get("/api/v1/units/mine", () => HttpResponse.json([])), // a faixa de pagamentos da moldura (issue 97) lê as unidades; não é leitura da unidade aberta
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })), // a faixa de pagamentos da moldura (issue 97) lê as unidades; não é leitura da unidade aberta
     http.get("/api/v1/units/:id", opts.read ?? (({ params }) => HttpResponse.json(stored[String(params.id)]))),
     http.put("/api/v1/units/:id", async ({ request, params }) => {
       const body = (await request.json()) as Sent;

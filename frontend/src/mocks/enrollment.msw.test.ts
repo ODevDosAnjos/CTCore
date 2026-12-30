@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { addMockUnit } from "./handlers";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -162,7 +163,7 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
 
     it("transfere a mesma linha para a unidade nova, com turma, plano e vencimento dela", async () => {
       const id = await matricular();
-      const unit = (await (await send("POST", "/units", { name: "Unidade Sul" })).json()).unit.id as string;
+      const unit = addMockUnit("Unidade Sul");
       const teacher = await (await send("POST", "/teachers", { name: "Professora Sul", unitIds: [unit], modalities: [{ modalityId: "00000000-0000-0000-0000-000000000103" }] })).json();
       const klass = await (await send("POST", "/classes", { unitId: unit, modalityId: "00000000-0000-0000-0000-000000000103", headTeacherId: teacher.id, schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }] })).json();
       const plan = await (await send("POST", "/plans", { unitId: unit, modalityId: "00000000-0000-0000-0000-000000000103", name: "BJJ Sul", valueCents: 20000 })).json();

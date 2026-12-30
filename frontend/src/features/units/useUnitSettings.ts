@@ -5,12 +5,12 @@ import { useApiQuery } from "@/lib/useApiQuery";
 import { notifyPaymentConnection } from "./paymentConnectionEvents";
 
 // Espelham UnitDetail e UnitUpdate do OpenAPI (RF-ORG-04, docs/openapi.yaml). Valores em centavos.
-export interface UnitChoice {
+export interface CurrentUnit {
   id: string;
   name: string;
-  city: string | null;
-  active: boolean;
-  paymentAccount: PaymentAccountState;
+  coverUrl: string | null;
+  /** Nulo para quem não configura a unidade. */
+  paymentAccount: PaymentAccountState | null;
 }
 /** Situação da conexão de pagamentos da unidade (RF-PAG-01); a referência da conta nunca chega ao navegador. */
 export type PaymentAccountState = "NOT_CONNECTED" | "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED" | "NOT_USED";

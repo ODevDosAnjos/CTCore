@@ -9,7 +9,6 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.ModalityUsage;
 import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.organization.OrganizationBase;
-import br.com.ctcore.organization.UnitDeactivationBlockers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
@@ -30,7 +29,6 @@ class TrainingClassIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @Autowired OrganizationTransactions transactions;
     @Autowired ModalityUsage usage;
-    @Autowired UnitDeactivationBlockers blockers;
 
     private MockHttpServletResponse get(String query, AccountPrincipal who) throws Exception {
         return call(MockMvcRequestBuilders.get("/api/v1/classes" + query), who).getResponse();
@@ -323,13 +321,11 @@ class TrainingClassIT extends OrganizationBase {
         var preview = body(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + head + "/deactivation"), c).getResponse());
         assertThat(preview.get("headClasses").findValuesAsText("name")).containsExactly("Judô Adulto");
         assertThat(transactions.provision(t.orgId(), () -> usage.activeClasses(judo))).isEqualTo(1);
-        assertThat(transactions.provision(t.orgId(), () -> blockers.activeClasses(t.unitId()))).isEqualTo(1);
 
         adminJdbc().update("update training_class set status = 'INACTIVE' where id = ?", klass);
         teachers = body(call(MockMvcRequestBuilders.get("/api/v1/teachers"), c).getResponse()).get("items");
         assertThat(teachers.findValues("classCount").stream().map(JsonNode::asInt)).containsExactly(0, 0);
         assertThat(body(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + head), c).getResponse()).get("classes")).isEmpty();
         assertThat(transactions.provision(t.orgId(), () -> usage.activeClasses(judo))).isZero();
-        assertThat(transactions.provision(t.orgId(), () -> blockers.activeClasses(t.unitId()))).isZero();
     }
 }

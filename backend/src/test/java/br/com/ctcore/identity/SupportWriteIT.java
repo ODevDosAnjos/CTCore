@@ -96,7 +96,7 @@ class SupportWriteIT extends SupportBase {
         grant(coordinator);
         for (String path : List.of("/api/v1/support-access", "/api/v1/support-access/" + ZERO + "/end", "/api/v1/subscription/cancel",
                 "/api/v1/organization/platform-terms", "/api/v1/organization/coordination-transfer", "/api/v1/users/coordinator-appointment",
-                "/api/v1/units/" + ZERO + "/deactivation", "/api/v1/students/" + ZERO + "/anonymization", "/api/v1/notifications/read-all")) {
+                "/api/v1/students/" + ZERO + "/anonymization", "/api/v1/notifications/read-all")) {
             var refused = write(HttpMethod.POST, path, Map.of(), session, REASON);
             assertThat(refused.getResponse().getStatus()).as(path).isEqualTo(403);
             assertThat(code(refused)).as(path).isEqualTo("SUPPORT_ACTION_FORBIDDEN");

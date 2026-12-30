@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { addMockUnit } from "./handlers";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -100,7 +101,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
 
   it("#1179: o Administrador matricula aluno de outra unidade na dele; a ficha é 404 até concluir e unidade alheia é 403, nunca 409", async () => {
     await login("ana@exemplo.com");
-    const other = (await (await send("POST", "/units", { name: "Unidade Oeste Fictícia" })).json()).unit.id;
+    const other = addMockUnit("Unidade Oeste Fictícia");
     const person = { registeredUnitId: other, name: "Aluno do Norte Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: "24681357928", email: "norte@ficticia.example", phone: "11987654321" };
     const { id } = await (await send("POST", "/students", person)).json();
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");

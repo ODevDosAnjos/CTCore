@@ -6,7 +6,6 @@ const TELAS = [
   "features/teachers/TeacherNewPage.tsx",
   "features/teachers/TeacherEditPage.tsx",
   "features/classes/ClassFormPage.tsx",
-  "features/units/NewUnitPage.tsx",
   "features/students/StudentEditPage.tsx",
   "features/charges/RenegotiatePage.tsx",
 ];

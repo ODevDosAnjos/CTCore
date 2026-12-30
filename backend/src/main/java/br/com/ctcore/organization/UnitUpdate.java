@@ -115,11 +115,11 @@ public record UnitUpdate(String name, String postalCode, String address, String 
 
     public UnitUpdate validated() {
         if (settings == null) throw new ApiValidationException("settings", "obrigatório");
-        NewUnit data = new NewUnit(name, postalCode, address, city, latitude, longitude, phone, email, null).validated();
+        ContactData data = new ContactData(name, postalCode, address, city, latitude, longitude, phone, email).validated();
         String cnpjDigits = field("cnpj", () -> HolderDocument.normalizeCnpj(cnpj));
         return new UnitUpdate(data.name(), data.postalCode(), data.address(), data.city(), data.latitude(), data.longitude(), data.phone(),
-                data.email(), cnpjDigits, NewUnit.limited("legalName", legalName, MAX_LEGAL_NAME), settings.validated(),
-                NewUnit.limited("about", about, MAX_ABOUT), field("instagram", () -> WebLink.normalize(instagram)),
+                data.email(), cnpjDigits, ContactData.limited("legalName", legalName, MAX_LEGAL_NAME), settings.validated(),
+                ContactData.limited("about", about, MAX_ABOUT), field("instagram", () -> WebLink.normalize(instagram)),
                 OpeningHours.validated(openingHours));
     }
 

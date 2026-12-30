@@ -12,8 +12,8 @@ import br.com.ctcore.identity.LinkService;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
+import br.com.ctcore.organization.ContactData;
 import br.com.ctcore.organization.LogoImage;
-import br.com.ctcore.organization.NewUnit;
 import br.com.ctcore.payable.TeacherPay;
 import br.com.ctcore.storage.FileStorage;
 import br.com.ctcore.student.PersonalData;
@@ -118,7 +118,7 @@ public class TeacherWrite {
         String cpf = PersonalData.cpf("cpf", in.cpf());
         PersonalData.Address address = PersonalData.optionalAddress(in.postalCode(), in.street(), in.number(), in.complement(), in.district(),
                 in.city(), in.state());
-        return new Clean(name, NewUnit.email("email", blank(in.email())), NewUnit.phone("phone", in.phone()), bio, consent, declared,
+        return new Clean(name, ContactData.email("email", blank(in.email())), ContactData.phone("phone", in.phone()), bio, consent, declared,
                 units, modalities, cpf, address);
     }
 

@@ -52,6 +52,9 @@ const draftOf = (page: Page, cpf: string) =>
     return r.status === 200 ? ((await r.json()) as { step: string; data: { modalities?: { planId?: string }[] } }) : null;
   }, cpf);
 
+// Segunda unidade só no mock: a tela não cria unidade (issue 1268).
+const addUnit = (page: Page, name: string) => page.evaluate((n) => (globalThis as unknown as { __mswAddUnit: (name: string) => string }).__mswAddUnit(n), name);
+
 const schedule = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
 const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), headTeacherId: ANA, assistantIds: [] });
 
@@ -63,7 +66,7 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 
-  const { unit } = (await call(page, "POST", "/units", { name: "Unidade Leste" })) as { unit: { id: string } };
+  const unit = { id: await addUnit(page, "Unidade Leste") };
   await call(page, "PUT", `/teachers/${ANA}`, {
     name: "Ana Souza",
     email: null,
@@ -409,7 +412,7 @@ for (const scheme of ["light", "dark"] as const) test(`@critical Administrador m
   await call(page, "POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
-  const { unit } = (await call(page, "POST", "/units", { name: "Unidade Oeste Fictícia" })) as { unit: { id: string } };
+  const unit = { id: await addUnit(page, "Unidade Oeste Fictícia") };
   const { id } = (await call(page, "POST", "/students", { registeredUnitId: unit.id, name: "Aluno do Oeste Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: CPF_NOVO, email: "oeste@ficticia.example", phone: "11987654321" })) as { id: string };
   await call(page, "POST", "/auth/login", { email: "varios@exemplo.com", password: "segredo123" });
   await call(page, "PUT", "/auth/session/link", { linkId: "00000000-0000-0000-0000-000000000011" });

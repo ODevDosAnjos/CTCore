@@ -32,7 +32,7 @@ function setup(role = "COORDINATOR") {
   window.innerWidth = 1440;
   render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/configuracoes/unidades"]}>
+      <MemoryRouter initialEntries={["/configuracoes"]}>
         <SessionProvider>
           <App />
           <Where />

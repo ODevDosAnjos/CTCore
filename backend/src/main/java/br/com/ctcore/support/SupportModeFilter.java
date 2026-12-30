@@ -35,7 +35,7 @@ public class SupportModeFilter extends OncePerRequestFilter {
     /** D4: never written by the support, grant or not. The notifications are personal and the support has no link to hold them. */
     private static final Pattern FORBIDDEN_WRITE = Pattern.compile("/api/v1/(support-access|support-tickets|subscription|notifications)(/.*)?"
             + "|/api/v1/organization/(platform-terms|coordination-transfer)"
-            + "|/api/v1/units/[^/]+/deactivation|/api/v1/students/[^/]+/anonymization"
+            + "|/api/v1/students/[^/]+/anonymization"
             + "|/api/v1/users/coordinator-appointment"); // RN-ORG-07: would give the support a link of its own
     private static final Pattern DISCONNECT = Pattern.compile("/api/v1/payment-accounts/[^/]+/connection");
     /** D4: data leaving the system. */

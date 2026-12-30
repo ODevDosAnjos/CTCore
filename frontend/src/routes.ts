@@ -159,10 +159,11 @@ export const routes: AppRoute[] = [
   // RF-ORG-09: primeiro item de Configurações.
   m("organizationSettings", "/configuracoes/organizacao", "ORGANIZATION_SETTINGS", "settings", "Building"),
   m("units", "/configuracoes/unidades", "UNIT_SETTINGS", "settings", "MapPin"),
-  sub("newUnit", "/configuracoes/unidades/nova", "units", "UNITS", { trail: "units.new.title" }),
   // RF-ORG-04 (#746): a unidade é a do endereço; tela inteira, sem rota-pai.
   sub("unitSettings", "/configuracoes/unidades/:id", "units", "UNIT_SETTINGS"),
-  // Endereços antigos: o destino depende da unidade escolhida, por isso têm tela e não "redirect".
+  // Issue 1268: a academia tem uma unidade só; não há lista nem criação.
+  sub("newUnit", "/configuracoes/unidades/nova", "units", "UNIT_SETTINGS", { redirect: "/configuracoes/unidades" }),
+  // Endereços sem unidade: o destino depende da unidade da academia, por isso têm tela e não "redirect" (o do menu, /unidades, também).
   sub("unitLegacy", "/configuracoes/unidade", "units", "UNIT_SETTINGS"),
   // #747: viraram abas de Organização; os endereços antigos levam a elas.
   sub("modalities", "/configuracoes/modalidades", "organizationSettings", "ORGANIZATION_SETTINGS", { redirect: "/configuracoes/organizacao?aba=modalidades" }),

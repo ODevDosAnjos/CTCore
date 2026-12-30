@@ -339,13 +339,13 @@ describe("ReauthDialog (CA23)", () => {
         return body.password === "errada" ? err(401, "INVALID_CREDENTIALS") : err(401, "INVALID_TWO_FACTOR_CODE");
       }),
     );
-    wrap(<ReauthDialog open action="DEACTIVATE_UNIT" onClose={() => {}} onConfirmed={onConfirmed} />);
+    wrap(<ReauthDialog open action="ANONYMIZE_STUDENT" onClose={() => {}} onConfirmed={onConfirmed} />);
     const code = await screen.findByLabelText("Código do App ou de Reserva");
     await user.type(screen.getByLabelText("Senha"), "errada");
     await user.type(code, "123456");
     await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));
     expect(await screen.findByText("Senha incorreta.")).toBeInTheDocument();
-    expect(body).toEqual({ action: "DEACTIVATE_UNIT", password: "errada", code: "123456" });
+    expect(body).toEqual({ action: "ANONYMIZE_STUDENT", password: "errada", code: "123456" });
     await user.clear(screen.getByLabelText("Senha"));
     await user.type(screen.getByLabelText("Senha"), "certa");
     await user.click(screen.getByRole("button", { name: /^Confirmar$/i }));

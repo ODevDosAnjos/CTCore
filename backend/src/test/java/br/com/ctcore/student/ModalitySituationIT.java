@@ -93,7 +93,6 @@ class ModalitySituationIT extends SituationBase {
         JsonNode check = fetch(coord, "/students/" + s + "/anonymization-check");
         assertThat(check.get("activeModalities").asInt()).isEqualTo(1);
         assertThat(check.get("canAnonymize").asBoolean()).isFalse();
-        assertThat(fetch(coord, "/units/" + t.unitId() + "/deactivation-check").get("activeStudents").asInt()).isEqualTo(1);
         assertThat(send(coord, "POST", "/classes/" + a.klass() + "/deactivate", "{}")).isEqualTo(409);
         var offer = call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/units/" + t.unitId() + "/modalities/" + a.modality())
                 .contentType("application/json").content("{\"offered\":false}"), coord).getResponse();

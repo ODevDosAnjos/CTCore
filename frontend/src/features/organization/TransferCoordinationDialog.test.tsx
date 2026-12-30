@@ -42,10 +42,10 @@ const USERS = [
   staff({ linkId: "l-diego", name: "Diego Souza", email: "diego@alfa.test", role: "TEACHER", units: [{ id: "u1", name: "Tijuca" }] }),
 ];
 
+// As duas unidades só alimentam a escolha de "manter", que sai com a transferência sem unidades (etapa 4).
 const UNITS = [
-  { id: "u1", name: "Tijuca", active: true },
-  { id: "u2", name: "Barra", active: true },
-  { id: "u3", name: "Antiga", active: false },
+  { id: "u1", name: "Tijuca", coverUrl: null },
+  { id: "u2", name: "Barra", coverUrl: null },
 ];
 
 let role: string;
@@ -60,10 +60,10 @@ function setup({ users = USERS as unknown[], twoFactor = true, reauth, transfer,
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role, twoFactor))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: UNITS })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/organization", () => HttpResponse.json(view)),
     http.get("/api/v1/users", usersHandler ?? (() => HttpResponse.json(users))),
-    http.get("/api/v1/units", () => HttpResponse.json(UNITS)),
     http.post("/api/v1/auth/reauth", async ({ request }) => {
       reauths.push(await request.json());
       return reauth ? reauth() : HttpResponse.json({ reauthToken: "tok", expiresAt: "2030-01-01T00:00:00Z" });

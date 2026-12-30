@@ -43,7 +43,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class UnitSettings {
-    public record UnitChoice(UUID id, String name, String city, boolean active, PaymentAccount paymentAccount) {}
 
     /** RF-PAG-01 (D2): derivada da referência da conta e do motivo da perda; a referência nunca sai do servidor. */
     public enum PaymentAccount { NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED, NOT_USED }
@@ -122,20 +121,6 @@ public class UnitSettings {
         this.permissions = permissions;
         this.audit = audit;
         this.locator = locator;
-    }
-
-    /** Unidades sobre as quais o vínculo tem UNIT_SETTINGS: todas para o Coordenador, só as suas para o Administrador. */
-    public List<UnitChoice> mine(AccountPrincipal who) {
-        requireRole(who);
-        List<UnitChoice> all = transactions.execute(() -> jdbc
-                .sql("select u.id, u.name, u.city, u.active, p.state "
-                        + "from unit u join unit_payment_account p on p.unit_id = u.id "
-                        + "where u.organization_id = :org order by u.name, u.id")
-                .param("org", who.organizationId())
-                .query((rs, i) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4),
-                        PaymentAccount.valueOf(rs.getString(5))))
-                .list());
-        return all.stream().filter(u -> permissions.grant(who, Permission.UNIT_SETTINGS, u.id()) != Access.NONE).toList();
     }
 
     /** Acesso do vínculo a UNIT_SETTINGS na unidade; 404 se a unidade não é da organização da sessão (para quem guarda dados por unidade). */

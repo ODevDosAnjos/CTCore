@@ -1,7 +1,7 @@
 import { HttpResponse, http, type JsonBodyType } from "msw";
 import { setupWorker } from "msw/browser";
 import { queryClient } from "@/lib/queryClient";
-import { blockMockOverdue, handlers, restoreMockLogin, setScenarios } from "./handlers";
+import { addMockUnit, blockMockOverdue, handlers, restoreMockLogin, setScenarios } from "./handlers";
 
 export const worker = setupWorker(...handlers);
 
@@ -14,6 +14,7 @@ declare global {
     __mswReset?: () => void;
     __queryDropInactive?: () => void;
     __mswBlockOverdue?: () => void;
+    __mswAddUnit?: (name: string) => string;
     __mswTermo?: (pending: { id: string; name: string }[], term: { version: number; body: string }, imageUse: { version: number; body: string }) => void;
   }
 }
@@ -37,6 +38,8 @@ export function installE2eHook(w: typeof worker) {
       }),
     );
   };
+  // Issue 1268: a tela não cria unidade; o e2e que ainda precisa de uma segunda (alcance e transferência) a põe aqui.
+  window.__mswAddUnit = addMockUnit;
   // Issue 111: liga o cenário (há mensalidade em atraso) e bloqueia. Chamar antes do login, porque o cenário reinicia a sessão simulada.
   window.__mswBlockOverdue = () => {
     setScenarios(true);

@@ -77,23 +77,6 @@ class UnitSettingsIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("CA3: Coordenador vê as 3 unidades; Administrador só a sua; Professor 403")
-    void mineLists() throws Exception {
-        var a = tenant();
-        UUID second = addUnit(a, "Segunda", "segunda-" + a.orgId(), "Rio");
-        addUnit(a, "Terceira", "terceira-" + a.orgId(), null);
-        var all = body(call(mine(), coordinator(a)).getResponse());
-        assertThat(all).hasSize(3);
-        assertThat(all.get(0).fieldNames().next()).isNotNull();
-        assertThat(all.get(0).path("paymentAccount").asText()).isEqualTo("NOT_CONNECTED");
-        var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, Set.of(second));
-        var own = body(call(mine(), admin).getResponse());
-        assertThat(own).hasSize(1);
-        assertThat(own.get(0).path("id").asText()).isEqualTo(second.toString());
-        assertThat(call(mine(), who(a, Role.TEACHER)).getResponse().getStatus()).isEqualTo(403);
-    }
-
-    @Test
     @DisplayName("CA4 / CA6 / CA9 / CA10 / CA11 / CA13 / CA14: alteração válida volta nova na leitura; organizationId e shortName do corpo são ignorados")
     void updates() throws Exception {
         var a = tenant();
