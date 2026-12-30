@@ -43,8 +43,18 @@ const computer = (over: object) => ({
 
 describe("computadores confiáveis em Minha conta (issue 1285, RN-ACE-31)", () => {
   it("mostra carregando e, sem nenhum, explica como confiar", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.get(PATH, async () => {
+        await gate;
+        return HttpResponse.json([]);
+      }),
+    );
     await open();
     const card = await section();
+    expect(card.getByRole("status")).toHaveTextContent("Carregando…");
+    release();
     expect(await card.findByText("Nenhum computador confiável. Para confiar, marque a caixa na tela do código ao entrar.")).toBeInTheDocument();
   });
 
