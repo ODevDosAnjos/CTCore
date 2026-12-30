@@ -1234,7 +1234,7 @@
       "sections": {
         "photo": "Foto",
         "personal": "Dados pessoais",
-        "address": "Endereço do aluno"
+        "address": "Endereço do aluno (Opcional)"
       },
       "healthNote": "Não guardamos dados de saúde. Atestados ficam fora do sistema.",
       "stateChoose": "Escolha a UF",
@@ -6092,6 +6092,8 @@
   },
   "address": {
     "add": "Adicionar Endereço",
+    "clear": "Limpar Endereço",
+    "help": "Se informar o endereço, preencha CEP, rua, número, bairro, cidade e UF, ou deixe tudo em branco.",
     "searching": "Buscando o CEP…",
     "notFound": "Não achamos o CEP; preencha o endereço."
   },
@@ -7435,7 +7437,7 @@
       "saved": "Dados de contato salvos.",
       "save": "Salvar",
       "cancel": "Cancelar",
-      "address": "Endereço",
+      "address": "Endereço (Opcional)",
       "note": "Nome, CPF e nascimento só a academia altera. Para trocar o e-mail, use Minha conta.",
       "mobileCancel": "Cancelar"
     },

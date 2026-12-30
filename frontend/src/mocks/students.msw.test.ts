@@ -316,4 +316,16 @@ describe("cadastro rápido no mock (RF-MAT-06, CA17)", () => {
     expect((await quick([adult])).status).toBe(409);
     expect((await quick([{ ...adult, confirmDuplicate: true }])).status).toBe(201);
   });
+
+  it("issue 1292: cadastra sem endereço com os campos nulos; endereço parcial é 400 no primeiro que falta", async () => {
+    await login("ana@exemplo.com");
+    const keys = ["postalCode", "street", "number", "complement", "district", "city", "state"];
+    const noAddress = Object.fromEntries(Object.entries(adultBody()).filter(([k]) => !keys.includes(k)));
+    const partial = await send("POST", "/students", { ...noAddress, postalCode: "01001000" });
+    expect(partial.status).toBe(400);
+    expect((await partial.json()).fields[0].field).toBe("street");
+    const created = await send("POST", "/students", { ...noAddress, street: " ", complement: "" });
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject(Object.fromEntries(keys.map((k) => [k, null])));
+  });
 });
