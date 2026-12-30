@@ -138,8 +138,8 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
   it("CA8: aniversário e pedido de nova modalidade não repetem \"Unidade\" no nome da unidade", () => {
     const r = request({ kind: "NEW_MODALITY", targetUnit: "Unidade Norte" });
     for (const text of [requestSummary(i18n.t, r), requestDetail(i18n.t, r)]) expect(text).toBe("Judô");
-    for (const key of ["birthdays.messageStudent", "birthdays.messageGuardian"]) expect(i18n.t(key, { unit: "Unidade Norte", name: "Ana", contact: "Bia" })).toContain("A equipe da unidade Norte ");
-    expect(i18n.t("announcements.targetList.UNIT", { name: "Unidade Norte" })).toBe("Unidade · Norte");
+    for (const key of ["birthdays.messageStudent", "birthdays.messageGuardian"]) expect(i18n.t(key, { unit: "Unidade Norte", name: "Ana", contact: "Bia" })).toContain("Um abraço da equipe Norte.");
+    expect(i18n.t("announcements.targetList.UNIT", { name: "Unidade Norte" })).toBe("Toda a Academia");
   });
 
   it("CA4: prazo no último dia vira expira hoje, no encerramento e nos demais", () => {

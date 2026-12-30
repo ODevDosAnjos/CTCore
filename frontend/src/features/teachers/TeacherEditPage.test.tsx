@@ -106,7 +106,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
       classes: [
         { id: "c1", name: "Jiu-Jitsu Adulto · Manhã", role: "HEAD", modalityId: "m1", unitName: "Centro", schedule: [] },
         { id: "c2", name: "Jiu-Jitsu Kids", role: "HEAD", modalityId: "m1", unitName: "Centro", schedule: [] },
-        { id: "c3", name: "Jiu-Jitsu Adulto · Noite", role: "ASSISTANT", modalityId: "m1", unitName: "Norte", schedule: [] },
+        { id: "c3", name: "Jiu-Jitsu Adulto · Noite", role: "ASSISTANT", modalityId: "m1", unitName: "Centro", schedule: [] },
       ],
     });
     await screen.findByLabelText("Nome Completo *");

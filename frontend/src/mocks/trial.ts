@@ -10,7 +10,7 @@ const unit = {
   shortName: "unidade-centro",
   organizationName: "Academia Alfa",
   logoUrl: null,
-  unitName: "Unidade Centro",
+  unitName: "Academia Alfa",
   address: "Rua Fictícia, 100, Centro, Rio de Janeiro",
   phone: "(21) 90000-0000",
   accepting: true,

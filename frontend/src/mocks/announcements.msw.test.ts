@@ -62,7 +62,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     const body = await (await send("GET", "/announcements")).json();
     expect(body.total).toBe(4);
     expect(body.items.map((i: { id: string }) => i.id)).toEqual([SCHEDULED_TEACHER, SCHEDULED_UNIT, SENT_ALL, SENT_CLASS]);
-    expect(body.items[1]).toMatchObject({ status: "SCHEDULED", recipients: null, reads: 0, target: { kind: "UNIT", name: "Unidade Centro" } });
+    expect(body.items[1]).toMatchObject({ status: "SCHEDULED", recipients: null, reads: 0, target: { kind: "UNIT", name: "Academia Alfa" } });
     expect(body.items[2]).toMatchObject({ status: "SENT", recipients: 40, reads: 18, target: { kind: "ORGANIZATION", id: null, name: null } });
     expect(body.items[3]).toMatchObject({ author: "Ana", type: "CANCELED_CLASS", target: { kind: "CLASS", name: "Jiu-Jitsu Adulto" } });
     expect(await titles("?sort=title,asc")).toEqual(["Aula de sexta cancelada", "Novo horário a partir de novembro", "Professor substituto", "Recesso de fim de ano"]);
@@ -77,7 +77,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     expect(await titles("?from=2099-01-01")).toEqual(["Professor substituto", "Novo horário a partir de novembro"]);
   });
 
-  it("o Administrador vê os da unidade dele e o da academia inteira; o Professor vê o que enviou e o da turma dele", async () => {
+  it("o Administrador vê os da unidade da academia e o da academia inteira; o Professor vê o que enviou e o da turma dele", async () => {
     await login("varios@exemplo.com", ADMIN_LINK);
     expect(await titles()).toEqual(["Professor substituto", "Novo horário a partir de novembro", "Recesso de fim de ano", "Aula de sexta cancelada"]);
     const management = (await (await send("GET", "/announcements")).json()).items;

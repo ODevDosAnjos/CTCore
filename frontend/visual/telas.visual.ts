@@ -42,7 +42,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await expect(page.getByRole("region", { name: "Modo suporte" })).toBeVisible();
     }
     if (oferta) {
-      // a Coordenação liga Jiu-Jitsu na unidade Centro para o assistente oferecer a modalidade
+      // a Coordenação liga Jiu-Jitsu na unidade da academia para o assistente oferecer a modalidade
       await page.evaluate(async () => {
         await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ana@exemplo.com", password: "segredo123" }) });
         await fetch("/api/v1/modalities/00000000-0000-0000-0000-000000000103/activation", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: true }) });
@@ -764,7 +764,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       }, perfil);
     }
     if (feriadoHoje) {
-      // #688: o mock não trata mais "hoje" como dia sem aula; o caso lança o feriado de hoje (AGORA) na unidade Centro e volta ao perfil do caso
+      // #688: o mock não trata mais "hoje" como dia sem aula; o caso lança o feriado de hoje (AGORA) na unidade da academia e volta ao perfil do caso
       await page.evaluate(async (email) => {
         const call = (url: string, body: unknown) => fetch(`/api/v1${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         await call("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });

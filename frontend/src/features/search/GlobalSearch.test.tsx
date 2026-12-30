@@ -70,7 +70,7 @@ describe("GlobalSearch", () => {
     await user.type(box, "adulto");
     const option = await screen.findByRole("option", { name: /Fictício Aluno · 35 anos/ });
     expect(option).toHaveTextContent("Aluno · 35 anos");
-    expect(option).not.toHaveTextContent("Unidade Centro");
+    expect(option).not.toHaveTextContent("Academia Alfa");
     await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(`/alunos/${ADULTO}`));
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();

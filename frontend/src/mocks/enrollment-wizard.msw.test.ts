@@ -12,8 +12,8 @@ const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${p
 const ADULT = "00000000-0000-0000-0000-000000000701";
 const MINOR = "00000000-0000-0000-0000-000000000702";
 const CENTRO = "00000000-0000-0000-0000-000000000021";
-const NORTE = "00000000-0000-0000-0000-000000000022"; // fora do alcance do Administrador
-const NORTE_CLASS = "00000000-0000-0000-0000-000000000603";
+const FOREIGN_UNIT = "00000000-0000-0000-0000-000000000022"; // id que não é da academia
+const FOREIGN_CLASS = "00000000-0000-0000-0000-0000000009ff";
 const BJJ_CLASS = "00000000-0000-0000-0000-000000000601";
 const BJJ_PLAN = "00000000-0000-0000-0000-000000000602";
 const JUDO_KIDS = "00000000-0000-0000-0000-000000000602"; // turma Judô Infantil (4 a 12 anos)
@@ -109,15 +109,15 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     const warnings = await send("GET", `/students/${id}/enrollment/class-warnings?classId=${BJJ_CLASS}`);
     expect(warnings.status).toBe(200);
     expect(Object.keys(await warnings.json()).sort()).toEqual(["ageOutOfRange", "ageRange", "studentAge"]); // issue 1282: só a faixa etária
-    expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${NORTE_CLASS}`)).status).toBe(403);
+    expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${FOREIGN_CLASS}`)).status).toBe(404);
     expect((await send("POST", `/students/${id}/enrollment/preview`, body)).status).toBe(200);
     for (const path of ["enrollment/preview", "enrollment/conclude", "modalities"]) {
-      expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: NORTE })] })).status).toBe(403);
+      expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(403);
     }
     expect((await send("POST", `/students/${id}/enrollment/conclude`, body)).status).toBe(201);
     expect((await (await send("GET", `/students/${id}/enrollment`)).json()).modalities).toHaveLength(1);
-    // já ativo na Centro: a unidade fora do alcance continua 403, antes do 409 da modalidade repetida
-    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: NORTE })] })).status).toBe(403);
+    // já ativo na academia: a unidade fora do alcance continua 403, antes do 409 da modalidade repetida
+    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(403);
     expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj()] })).status).toBe(409);
   });
 

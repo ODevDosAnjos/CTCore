@@ -25,7 +25,7 @@ test.describe("aceite do termo no portal a 360 px", () => {
       await expect(page.getByRole("heading", { name: "Termo de Matrícula", level: 1 })).toBeVisible();
       // RN-MAT-21: o termo vem preenchido com a unidade da matrícula.
       const text = page.getByRole("region", { name: "Matrícula", exact: true });
-      await expect(text).toContainText("Unidade: Unidade Centro");
+      await expect(text).toContainText("Academia: Academia Alfa");
       await expect(text).not.toContainText("{");
       await expect(page.getByRole("region", { name: "Uso de Imagem" })).toBeVisible();
       const image = page.getByLabel(/Autorizo o uso de imagem/);

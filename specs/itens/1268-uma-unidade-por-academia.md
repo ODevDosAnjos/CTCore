@@ -174,7 +174,15 @@ Na etapa 10 (**não compilado, lint e tipos pendentes**):
 - Seed com uma unidade por organização e uma conta de recebimento; algumas combinações de plano mudaram para não repetir. A homologação é recriada porque o seed mudou.
 - Teste que usava segunda unidade para provar isolamento passa a usar outra academia ou vínculo sem unidade. Vínculo sem unidade continua sem alcançar nada.
 - `PortalPayments`: saiu a recusa de "cobranças de academias diferentes", que não tem mais como acontecer (e quebraria a cobertura de 100% de pagamentos); o 409 saiu do contrato.
-- Ficou código que não é mais alcançável (turma de outra unidade em turmas e recesso, `OUT_OF_REACH` na desativação de professor, restrição de identidade por `Teachers.inReach`, retirada parcial em `TeacherAccess`) e o MSW ainda tem dados de várias unidades (`src/mocks/cenarios`, "Unidade Norte"): conferir na etapa 11.
+- Ficou código que não é mais alcançável (turma de outra unidade em turmas e recesso, `OUT_OF_REACH` na desativação de professor, restrição de identidade por `Teachers.inReach`, retirada parcial em `TeacherAccess`). O MSW passou a ter uma unidade depois da etapa 10 (abaixo).
+
+Depois da etapa 10 (conferência do coordenador):
+
+- As conferências de alcance no servidor, inclusive `OUT_OF_REACH` na desativação de professor, ficam: são a segunda barreira de permissão e não custam nada.
+- Simplificação futura, fora deste item: a retirada parcial em `TeacherAccess` e a recusa de turma de outra unidade (turmas e recesso) não têm mais como acontecer com uma unidade por academia e ficam como estão.
+- O mock e os testes do front têm uma unidade por academia, com o nome da academia; "Unidade Sul", "Unidade Norte" e professores com duas unidades saíram. Os ids e o endereço público (`unidade-centro`) não mudam.
+- `OUT_OF_REACH` saiu do mock e dos testes: o servidor não consegue mais devolvê-lo (`Teachers.find` já responde 404 ao Auxiliar sem unidade; com unidade, as do professor estão dentro das dele). O tipo, o texto da tela e o contrato continuam, porque o servidor mantém o ramo. Pelo mesmo motivo saíram do mock a restrição de identidade do professor e a retirada parcial de acesso.
+- Testes que só provavam situação que não existe mais saíram: "CA11: remoção parcial não fala em unidades nem em sessões" e o caso "quem dá aula fora do alcance" (`TeacherPanel.test`).
 
 ## 7. Telas que este item pode mudar
 
@@ -193,6 +201,6 @@ Casos visuais que saem: `configuracoes-unidades`, `configuracoes-unidade-nova`, 
 
 Os testes ficam para o CI do PR. Local: `lint`, `typecheck` e `test-compile` até a etapa 7.
 
-Da etapa 8 em diante (etapas 9 e 10 também) a máquina ficou só para trabalho leve: **não compilado, lint e tipos pendentes** até ser liberado. Só leitura, busca e `numeracao.sh`.
+Da etapa 8 em diante (etapas 9 e 10 e a conferência seguinte também) a máquina ficou só para trabalho leve: **não compilado, lint e tipos pendentes** até ser liberado. Só leitura, busca e `numeracao.sh`.
 
 Na etapa 10, antes dessa restrição, o seed, a V160 (sucesso e falha) e o `referencia.sql` (duas vezes) rodaram num banco descartável. Depois mudaram duas frases do seed (`37` e `38`) e os testes, sem nova execução.

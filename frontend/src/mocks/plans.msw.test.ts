@@ -27,9 +27,9 @@ describe("resumo de planos x OpenAPI (RF-PLA-01, CA10)", () => {
     expect(data.benefits).toEqual({ active: 3 });
   });
 
-  it("Administrador só vê a unidade dele; Professor e portal recebem 403", async () => {
+  it("Administrador vê os planos da academia; Professor e portal recebem 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await (await summary()).json()).plans).toMatchObject({ active: 2, inactive: 1 });
+    expect((await (await summary()).json()).plans).toMatchObject({ active: 3, inactive: 1 });
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await summary()).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
@@ -71,9 +71,9 @@ describe("tabela de planos x OpenAPI (RF-PLA-02, CA8)", () => {
     expect(await names()).toEqual(before);
   });
 
-  it("Administrador só vê a unidade dele; Professor 403", async () => {
+  it("Administrador vê a tabela da academia; Professor 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await (await list()).json()).total).toBe(3);
+    expect((await (await list()).json()).total).toBe(4);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await list()).status).toBe(403);
   });
@@ -109,7 +109,7 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect((await fetch("/api/v1/plans/options")).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await send("", "POST", input({ unitId: "00000000-0000-0000-0000-000000000022" }))).status).toBe(403);
-    expect((await send("/00000000-0000-0000-0000-000000000603", "PUT", input({ name: "X1" }))).status).toBe(404);
+    expect((await send("/00000000-0000-0000-0000-0000000009ff", "PUT", input({ name: "X1" }))).status).toBe(404);
   });
 
   it("opções, criar, editar, impacto, desativar e ativar no formato do servidor", async () => {
@@ -120,7 +120,7 @@ describe("janela de plano x OpenAPI (RF-PLA-03, CA17)", () => {
     expect(options.units.map((u: { id: string }) => u.id)).toEqual([UNIT]);
     expect(options.ageRanges.map((a: { name: string }) => a.name)).toEqual(["Infantil", "Juvenil", "Adulto"]);
     const infantil = options.ageRanges[0].id;
-    // RN-PLA-02: o Jiu-Jitsu do Centro tem turma ativa em segunda e quarta (2 dias); Judô, em terça e quinta; sem turma, 0.
+    // RN-PLA-02: o Jiu-Jitsu tem turma ativa em segunda e quarta (2 dias); Judô, em terça e quinta; sem turma, 0.
     const days = Object.fromEntries(options.units[0].modalities.map((m: { id: string; classDays: number }) => [m.id, m.classDays]));
     expect(days[JIU]).toBe(2);
     expect(Object.values(days).filter((n) => n === 0).length).toBeGreaterThan(0);

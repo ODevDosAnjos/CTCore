@@ -38,7 +38,7 @@ const student = (over: Partial<StudentRow>): StudentRow => ({
 });
 const bjj = { id: "mod1", unit: { id: "u1", name: "Centro" }, modality: { id: "m1", name: "Jiu-Jitsu" }, primaryClass: { id: "k1", name: "Turma Noite" }, blocked: false, level: null };
 const judo = { id: "mod2", unit: { id: "u1", name: "Centro" }, modality: { id: "m3", name: "Judô" }, primaryClass: { id: "k2", name: "Turma Manhã" }, blocked: false, level: null };
-const all = [student({ seals: ["INCOMPLETE_REGISTRATION", "BIRTHDAY_TODAY"], status: "ACTIVE", modalities: [bjj, judo] }), student({ id: "s2", name: "João Pereira", birthDate: "1990-03-10", age: 36, minor: false, ageRange: null, registeredUnit: { id: "u2", name: "Norte" } })];
+const all = [student({ seals: ["INCOMPLETE_REGISTRATION", "BIRTHDAY_TODAY"], status: "ACTIVE", modalities: [bjj, judo] }), student({ id: "s2", name: "João Pereira", birthDate: "1990-03-10", age: 36, minor: false, ageRange: null, registeredUnit: { id: "u1", name: "Centro" } })];
 
 let calls: URLSearchParams[];
 

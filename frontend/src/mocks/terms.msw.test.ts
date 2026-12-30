@@ -67,7 +67,7 @@ describe("termos x OpenAPI (RF-MAT-05, CA11)", () => {
     }
     expect((await publish("IMAGE_USE", { body: "Uso de imagem com {telefone solto.", reaccept: true })).status).toBe(400);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await (await read("ENROLLMENT")).json()).units.map((u: { name: string }) => u.name)).toEqual(["Unidade Centro"]);
+    expect((await (await read("ENROLLMENT")).json()).units.map((u: { name: string }) => u.name)).toEqual(["Academia Alfa"]);
   });
 
   it("Administrador lê com canManage falso e recebe 403 ao publicar; Professor recebe 403 em tudo", async () => {

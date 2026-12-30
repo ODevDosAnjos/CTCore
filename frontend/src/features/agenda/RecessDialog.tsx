@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { brShort, todayIso } from "./agendaDates";
 import { useActiveClasses } from "./useLessonActions";
 import { ApiError } from "@/lib/api";
-import { createDay, updateDay, usePreview, type Choice, type NoClassDayItem } from "./useRecess";
+import { createDay, updateDay, usePreview, type NoClassDayItem } from "./useRecess";
 import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceCards } from "@/components/ui/choice-cards";
@@ -21,13 +21,11 @@ const FIELDS = ["startsOn", "endsOn", "reason", "reasonText", "classIds"];
 // RF-AGE-05: o Evento do tipo Recesso (novo e edição), da academia inteira ou só de algumas turmas. O servidor reconfere tudo.
 // O aviso não é escolha: sai um na hora e outro na véspera (RN-AGE-10, issue 909). `header` traz a escolha do tipo do Novo evento.
 export function RecessDialog({
-  unit,
   item,
   header,
   onClose,
   onSaved,
 }: {
-  unit: Choice;
   item?: NoClassDayItem;
   header?: ReactNode;
   onClose: () => void;

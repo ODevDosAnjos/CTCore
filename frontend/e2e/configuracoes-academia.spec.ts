@@ -134,7 +134,7 @@ test("@critical termos: cabeçalho sem seletor de unidade e publicar o corpo", a
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
 
   const header = page.getByTestId("terms-header");
-  await expect(header).toContainText("Unidade: Unidade Centro");
+  await expect(header).toContainText("Academia: Academia Alfa");
   await expect(page.getByLabel("Academia", { exact: true })).toHaveCount(0);
 
   await page.getByLabel("Texto do Termo").fill("Contratante deste termo de matrícula.");

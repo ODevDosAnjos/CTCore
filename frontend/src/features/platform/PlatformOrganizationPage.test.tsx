@@ -74,7 +74,7 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     expect(block("Dados da Academia").getByText("Marcos Rocha")).toBeInTheDocument();
     expect(block("Primeiros Passos").getByText("5 de 10")).toBeInTheDocument();
     expect(block("Primeiros Passos").queryByRole("link")).not.toBeInTheDocument();
-    expect(block("Cadastro da Academia").getAllByRole("row")).toHaveLength(4);
+    expect(block("Cadastro da Academia").getAllByRole("row")).toHaveLength(2);
     const people = block("Equipe");
     expect(people.getByText("Auxiliares: 2")).toBeInTheDocument();
     expect(people.getByText("Convite pendente")).toBeInTheDocument();

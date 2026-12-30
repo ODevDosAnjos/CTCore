@@ -36,7 +36,7 @@ describe("aceite do termo no portal x OpenAPI (#85)", () => {
     const pending = await (await send("GET", "/portal/term")).json();
     expect(pending).toHaveLength(1);
     expect(pending[0]).toMatchObject({ id: ADULT, imageUse: { granted: false } });
-    expect(pending[0].term.body).toContain("Academia: Unidade Centro");
+    expect(pending[0].term.body).toContain("Academia: Academia Alfa");
     expect(pending[0].term.body).not.toContain("{");
     expect(Object.keys(pending[0].term).sort()).toEqual([...openapi.components.schemas.PortalTermText.required].sort());
     const stale = await send("POST", `/portal/students/${ADULT}/term-acceptance`, { version: pending[0].term.version, hash: "antigo" });

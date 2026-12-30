@@ -568,7 +568,7 @@ await waitFor(() => expect(dialog.querySelector('[data-skeleton="record"]')).not
     await user.click(within(dialog).getByRole("tab", { name: /^Histórico$/i }));
     expect(await within(dialog).findByText("Responsável Desligado")).toBeInTheDocument();
     expect(within(dialog).getByText(/10\/01\/2026 23:30|10\/01\/2026 23h30/)).toBeInTheDocument();
-    expect(within(dialog).getByText("Ana Coordenadora · Coordenador")).toBeInTheDocument();
+    expect(within(dialog).getByText("Ana Coordenadora · Dono")).toBeInTheDocument();
     expect(within(dialog).getByText("Sistema")).toBeInTheDocument();
     expect(within(dialog).getByText("Motivo: saiu da família")).toBeInTheDocument();
     expect(within(dialog).getByText("Alteração Registrada")).toBeInTheDocument();

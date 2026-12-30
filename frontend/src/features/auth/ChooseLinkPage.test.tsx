@@ -307,7 +307,7 @@ describe("ChooseLinkPage: dados do canvas (R12, D2, D6)", () => {
     setup({
       account: { id: "a", email: "x@x.com", name: "Carla Mendes" },
       links: [
-        { ...L("l1", "Academia Leão", "ADMINISTRATOR"), unitNames: ["Tijuca", "Barra"], lastAccessAt: "2026-10-02T15:00:00Z" },
+        { ...L("l1", "Academia Leão", "ADMINISTRATOR"), unitNames: ["Tijuca"], lastAccessAt: "2026-10-02T15:00:00Z" },
         { ...L("l2", "Dojô Kaizen", "TEACHER"), unitNames: ["Méier"], lastAccessAt: null },
       ],
     });

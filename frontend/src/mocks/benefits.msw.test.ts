@@ -67,9 +67,9 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
     expect((await benefits("?studentId=x")).status).toBe(400);
   });
 
-  it("Administrador só vê a unidade dele; Professor e portal recebem 403", async () => {
+  it("Administrador vê os benefícios da academia; Professor e portal recebem 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await (await benefits()).json()).total).toBe(3);
+    expect((await (await benefits()).json()).total).toBe(5);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await benefits()).status).toBe(403);
   });

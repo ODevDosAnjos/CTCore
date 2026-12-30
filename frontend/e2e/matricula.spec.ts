@@ -376,7 +376,7 @@ test("@critical Começar de Novo apaga o rascunho uma vez só", async ({ page })
   expect(await draftOf(page, cpf)).toBeNull();
 });
 
-// #1179 (RN-ALU-06): o Administrador do Centro matricula um aluno cadastrado e sem modalidade e abre a ficha.
+// #1179 (RN-ALU-06): o Administrador matricula um aluno cadastrado e sem modalidade e abre a ficha.
 for (const scheme of ["light", "dark"] as const) test(`@critical Administrador matricula aluno sem modalidade (${scheme})`, async ({ page }) => {
   await page.emulateMedia({ colorScheme: scheme });
   await page.clock.install({ time: AGORA });

@@ -193,7 +193,7 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
 
   it("computador: 7 colunas de domingo a sábado, com a faixa de dia sem aula, os avisos em cada dia, sem nome de unidade", async () => {
     viewport(true);
-    serve(schedule({ events: [{ id: "e1", kind: "SEMINAR", date: "2026-10-25", startsAt: "10:00", endsAt: "11:00", title: "Raspagens", notes: "Trazer kimono", unit: { id: "u2", name: "Norte" } }] }));
+    serve(schedule({ events: [{ id: "e1", kind: "SEMINAR", date: "2026-10-25", startsAt: "10:00", endsAt: "11:00", title: "Raspagens", notes: "Trazer kimono", unit: { id: "u1", name: "Centro" } }] }));
     setup();
     const wed = await screen.findByRole("region", { name: "Qua 28/10" });
     expect(screen.getAllByRole("region", { name: / \d\d\/\d\d$/ })).toHaveLength(7);

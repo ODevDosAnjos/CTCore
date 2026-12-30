@@ -56,7 +56,7 @@ test.describe("pagamento pelo portal a 360 px", () => {
       await page.emulateMedia({ colorScheme: scheme });
       await login(page, "familia@exemplo.com");
       await page.waitForFunction("window.__mswOverride");
-      // No cenário do MSW os dois filhos estudam em unidades diferentes: o Financeiro da família e as opções vêm com uma cobrança de cada um, na mesma unidade conectada.
+      // Sobrepõe o simulado: o Financeiro da família e as opções vêm com uma cobrança de cada filho, na unidade conectada da academia.
       await page.evaluate(async () => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride(spec);
         const base = (await (await fetch("/api/v1/portal/finance?scope=FAMILY")).json()) as { students: { id: string; name: string }[] } & Record<string, unknown>;

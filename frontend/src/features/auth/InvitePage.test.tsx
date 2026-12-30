@@ -51,7 +51,8 @@ describe("InvitePage", () => {
     expect(screen.getByText("Convite da Academia Alfa · vale até 31/12/2026")).toBeInTheDocument();
     expect(screen.getByText("Auxiliar na Academia Alfa")).toBeInTheDocument();
     expect(screen.getByText("convite de Ana")).toBeInTheDocument();
-    expect(screen.queryByText(/Unidade Centro/)).toBeNull();
+    // Issue 1268: o nome da academia só nessas duas frases; o cartão não lista unidade à parte.
+    expect(screen.getAllByText(/Academia Alfa/)).toHaveLength(2);
   });
 
   it("CA1: convite sem nome não mostra o campo Nome", async () => {

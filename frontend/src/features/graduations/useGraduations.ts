@@ -42,7 +42,7 @@ export interface GraduationOptions {
   classes: (Choice & { modalityId: string })[];
 }
 
-// Query da tela (RNF-27) -> GET /graduations; a unidade vem da barra e o resumo do filtro inteiro vai em `counts`. Erro sobe com o status (403 vira "sem permissão").
+// Query da tela (RNF-27) -> GET /graduations; o resumo do filtro inteiro vai em `counts`. Erro sobe com o status (403 vira "sem permissão").
 export async function fetchGraduations(q: Query): Promise<Page<GraduationRow>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho), ...q.filtros });
   if (q.q) p.set("q", q.q);

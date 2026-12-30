@@ -35,7 +35,7 @@ const staff = (over: Record<string, unknown>) => ({
   canManage: true,
   ...over,
 });
-const CARLA = staff({ linkId: "l-carla", name: "Carla Mendes", email: "carla@alfa.test", units: [{ id: "u1", name: "Tijuca" }, { id: "u2", name: "Barra" }] });
+const CARLA = staff({ linkId: "l-carla", name: "Carla Mendes", email: "carla@alfa.test", units: [{ id: "u1", name: "Tijuca" }] });
 const USERS = [
   CARLA,
   staff({ linkId: "l-bruno", name: "Bruno Alves", email: "bruno@alfa.test", units: [{ id: "u1", name: "Tijuca" }], status: "PENDING" }),

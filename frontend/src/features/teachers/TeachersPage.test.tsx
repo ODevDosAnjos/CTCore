@@ -33,7 +33,7 @@ const teacher = (over: Partial<Teacher>): Teacher => ({
 });
 const all = [
   teacher({}),
-  teacher({ id: "t2", name: "João Pereira", modalities: [{ id: "m2", name: "Judô", levelId: null, level: null, degree: null, levelColor: null, levelSecondaryColor: null }], units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }], status: "INACTIVE" }),
+  teacher({ id: "t2", name: "João Pereira", modalities: [{ id: "m2", name: "Judô", levelId: null, level: null, degree: null, levelColor: null, levelSecondaryColor: null }], units: [{ id: "u1", name: "Centro" }], status: "INACTIVE" }),
 ];
 
 let calls: URLSearchParams[];
@@ -119,7 +119,7 @@ describe("TeachersPage", () => {
     const other = screen.getByText("João Pereira").closest("tr")!;
     expect(within(other).getByText("Judô")).toBeInTheDocument();
     expect(within(other).getByText("—")).toBeInTheDocument();
-    expect(within(other).queryByText("Centro, Norte")).toBeNull();
+    expect(within(other).queryByText("Centro")).toBeNull();
     expect(within(other).getByText("Inativo")).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Professor", "Modalidades", "Graduação", "Turmas", "Situação"]);
     expect(calls.at(-1)!.get("page")).toBe("1");

@@ -104,7 +104,7 @@ export function cobrancasCenario(ctx: CobrancasCtx, alunos: ReturnType<typeof al
   // Bolsa integral: a prévia da geração mostra a Isadora em "não será cobrado".
   const judoRow = alunos.enrollments[ID.isadora].modalities[0];
   const benefits: MockBenefit[] = [{
-    id: "00000000-0000-0000-0000-000000000b01", student: { id: ID.isadora, name: nameOf(ID.isadora) }, unit: { id: centro, name: "Unidade Centro" }, modality: { id: judoRow.modalityId, name: "Judô" },
+    id: "00000000-0000-0000-0000-000000000b01", student: { id: ID.isadora, name: nameOf(ID.isadora) }, unit: { id: centro, name: "Academia Alfa" }, modality: { id: judoRow.modalityId, name: "Judô" },
     type: "PERCENT", value: 100, reason: null, reasonText: "Bolsa integral do projeto social", grantedBy: "Gestora Fictícia", validUntil: null, status: "ACTIVE", monthlyValueCents: 0, rowId: judoRow.id,
     plan: { id: judoRow.planId, name: "Judô · 2x por semana" },
   }];

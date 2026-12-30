@@ -49,9 +49,9 @@ describe("turmas x OpenAPI (RF-TUR-01, CA11)", () => {
     expect((await (await list("?status=INACTIVE&q=boxe")).json()).counts).toEqual({ active: 2, inactive: 1 });
   });
 
-  it("Administrador só vê as turmas da unidade dele; Professor e portal recebem 403", async () => {
+  it("Administrador vê as turmas da academia; Professor e portal recebem 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect(names(await (await list("?sort=name")).json())).toEqual(["Jiu-Jitsu Adulto", "Judô Infantil"]);
+    expect(names(await (await list("?sort=name")).json())).toEqual(["Boxe Noturno", "Jiu-Jitsu Adulto", "Judô Infantil"]);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await list()).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
@@ -104,11 +104,11 @@ describe("painel da turma x OpenAPI (RF-TUR-02, CA10)", () => {
     expect((await deactivate(BOXE)).status).toBe(409);
   });
 
-  it("Administrador só abre turma da unidade dele (404 fora); Professor e portal 403", async () => {
+  it("Administrador abre turma da academia (404 em id de fora dela); Professor e portal 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await detail(JJ)).status).toBe(200);
-    expect((await detail(BOXE)).status).toBe(404);
-    expect((await deactivate(BOXE)).status).toBe(404);
+    expect((await detail("00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
+    expect((await deactivate("00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await detail(JJ)).status).toBe(403);
     expect((await deactivate(JJ)).status).toBe(403);
@@ -223,7 +223,7 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     expect((await send("PUT", `/classes/${BOXE}`, ok({ modalityId }))).status).toBe(409);
     expect((await send("PUT", "/classes/00000000-0000-0000-0000-0000000009ff", ok({ modalityId }))).status).toBe(404);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await send("PUT", `/classes/${BOXE}`, ok({ modalityId }))).status).toBe(404);
+    expect((await send("PUT", "/classes/00000000-0000-0000-0000-0000000009ff", ok({ modalityId }))).status).toBe(404);
     expect((await send("POST", "/classes", ok({ modalityId, unitId: "00000000-0000-0000-0000-000000000022" }))).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await send("POST", "/classes", ok({ modalityId }))).status).toBe(403);

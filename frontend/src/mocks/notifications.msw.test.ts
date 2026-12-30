@@ -101,7 +101,7 @@ describe("notificações x OpenAPI (RF-NOT-01, CA18)", () => {
   it("cada notificação traz unitName (nulo nas da organização) e o contador do sino é o da lista, sem filtro de unidade (RN-NOT-08)", async () => {
     await login("ana@exemplo.com");
     const all = await (await list()).json();
-    expect(all.items.map((n: { unitName: string | null }) => n.unitName)).toEqual(["Unidade Centro", "Unidade Norte", "Unidade Centro", null, "Unidade Norte"]);
+    expect(all.items.map((n: { unitName: string | null }) => n.unitName)).toEqual(["Academia Alfa", "Academia Alfa", "Academia Alfa", null, "Academia Alfa"]);
     expect(await (await fetch("/api/v1/notifications/unread-count")).json()).toEqual({ count: all.unreadCount });
     for (const path of ["/notifications", "/notifications/unread-count"]) {
       expect((openapi.paths[path].get.parameters ?? []).map((p: { name?: string }) => p.name)).not.toContain("unitId");

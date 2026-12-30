@@ -12,7 +12,7 @@ export type Caso = {
   perfil?: string;
   fullPage?: boolean;
   matricula?: boolean; // #443: antes do print, matricula o aluno fictício na turma do Professor (o MSW começa sem matrículas)
-  oferta?: boolean; // #469: antes do print, a Unidade Centro passa a oferecer Jiu-Jitsu (o MSW começa sem modalidade ligada nas unidades)
+  oferta?: boolean; // #469: antes do print, a unidade da academia passa a oferecer Jiu-Jitsu (o MSW começa sem modalidade ligada nas unidades)
   dias?: boolean; // #474, issue 657: antes do print, lança os recessos que o canvas mostra (o MSW começa sem recessos; os feriados são automáticos)
   titularInativo?: boolean; // #475: antes do print, a turma 607 (Jiu-Jitsu Manhã) responde com o titular inativo; só no caso, sem mexer no cenário compartilhado
   planosCanvas?: boolean; // #480: antes de abrir a tela, a lista só com os quatro planos ativos e o desativado do canvas e o resumo 4 e 14 (o cenário compartilhado tem mais planos)
@@ -31,7 +31,7 @@ export type Caso = {
   financeiroCanvas?: boolean; // #497: antes de abrir a tela, o Financeiro do canvas (Bruno Carvalho: 3 abertas, histórico de 2026 e chave Pix CNPJ da Tijuca)
   informacoesCanvas?: boolean; // #498: antes de abrir a tela, Meus dados e Minha conta do canvas (Bruno Carvalho: dados, Jiu-Jitsu e Muay Thai com plano, termos e duas sessões)
   pedidosAprovar?: boolean; // #661: antes de abrir a tela, um pedido de troca de plano e um de nova modalidade (Capoeira) do aluno adulto, além dos pedidos de sempre
-  feriadoHoje?: boolean; // #688: antes de abrir a tela, hoje (29/10, o relógio do teste) é um dia sem aula "Feriado sintético" na unidade Centro
+  feriadoHoje?: boolean; // #688: antes de abrir a tela, hoje (29/10, o relógio do teste) é um dia sem aula "Feriado sintético" na unidade da academia
   reduzidoCanvas?: boolean; // #501: antes de abrir a tela, o Financeiro reduzido do canvas (Gabriel Rocha, Academia Leão, Tijuca: Muay Thai ago/2026 vencida e o recibo de jul/2026)
   pedidosCanvas?: "lista" | "turma" | "plano" | "modalidade" | "encerrar" | "bloqueado" | "desligado"; // desligado (issue 639): troca de turma desligada na Tijuca; #500: antes de abrir a tela, Bruno Carvalho com Jiu-Jitsu e Muay Thai (Tijuca), os três pedidos do canvas e a unidade Tijuca da Academia Leão; o variante decide o que a janela mostra (bloqueado: encerramento aberto no Muay Thai; modalidade: só o Jiu-Jitsu e a oferta do Muay Thai)
   naoLidas?: number; // #891: antes de abrir a tela, o sino da barra responde com este número de não lidas
@@ -288,7 +288,7 @@ export const casos: Caso[] = [
   { nome: "configuracoes-unidade-regras", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true, passos: [{ clicar: "Regras", papel: "tab" }] },
   // issue 638: um lembrete desligado, com o dia guardado no campo; o canvas não tem esse estado (sem comparação)
   { nome: "configuracoes-unidade-regras-desligado", rota: UNIDADE, perfil: ana, unidadeCanvas: "conectada", fullPage: true, passos: [{ clicar: "Regras", papel: "tab" }, { clicar: "3 dias depois", papel: "switch" }] },
-  // Recebimento visto pelo Administrador; a unidade dele no MSW é a Centro.
+  // Recebimento visto pelo Administrador, na unidade da academia.
   { nome: "configuracoes-unidade-pagamentos-admin", rota: "/configuracoes/academia", perfil: admin, fullPage: true, passos: [{ clicar: "Recebimento", papel: "tab" }] },
   { nome: "configuracoes-modalidades", rota: "/configuracoes/academia?aba=modalidades", perfil: ana, modalidadesCanvas: "lista" },
   { nome: "configuracoes-faixas-etarias", rota: "/configuracoes/academia?aba=faixas-etarias", perfil: ana, faixasCanvas: true },
@@ -478,7 +478,7 @@ export const casos: Caso[] = [
   // Item 659: sem a etapa Vencimento (RN-MAT-22), Continuar em Modalidades leva direto ao Resumo.
   { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
   { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
-  // #1281: o Heitor (10 anos no relógio do teste) na turma de adultos do Centro.
+  // #1281: o Heitor (10 anos no relógio do teste) na turma de adultos.
   { nome: "matricula-fora-da-faixa", rota: "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000727", perfil: ana, oferta: true, passos: [{ escolher: ["Modalidade", "Jiu-Jitsu"] }, { escolher: ["Turma principal", "Jiu-Jitsu Adulto"] }, { escolher: ["Plano", "Jiu-Jitsu Livre"] }], aguardar: "label:has-text('Confirmo a entrada')" },
   { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },
   { nome: "conta-aluno-sessoes", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true, fullPage: true }, // issue 817: a página inteira, com "Encerrar todas" no fim das sessões a 390 px

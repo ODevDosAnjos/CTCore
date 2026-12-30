@@ -2,7 +2,7 @@ import { fold } from "@/features/search/searchScreens";
 import type { SearchCharge, SearchClass, SearchPerson, SearchResult } from "@/features/search/types";
 
 // RF-BUS-01: dados fictícios da busca global. Os ids de aluno, professor e turma são os do simulado, para a ficha abrir de verdade.
-const UNIT_NAME = "Unidade Centro";
+const UNIT_NAME = "Academia Alfa";
 const LIMIT = 5;
 
 const person = (type: SearchPerson["type"], id: string, name: string, extra: Partial<SearchPerson> = {}): SearchPerson => ({

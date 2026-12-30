@@ -14,7 +14,7 @@ const ADULT = "00000000-0000-0000-0000-000000000701";
 const MINOR = "00000000-0000-0000-0000-000000000702";
 const GUARDIAN = "00000000-0000-0000-0000-000000000801";
 const CENTRO = "00000000-0000-0000-0000-000000000021";
-const NORTE = "00000000-0000-0000-0000-000000000022";
+const FOREIGN_UNIT = "00000000-0000-0000-0000-000000000022"; // id que não é da academia
 const adultBody = (extra: Record<string, unknown> = {}) => ({
   registeredUnitId: CENTRO, name: "Novo Aluno", birthDate: "1991-02-03", postalCode: "01001-000", street: "Rua", number: "5", district: "Centro", city: "Rio", state: "rj",
   cpf: "111.444.777-35", email: "novo@alfa.test", phone: "(21) 91234-5678", ...extra,
@@ -40,7 +40,7 @@ describe("alunos e responsáveis x OpenAPI (RF-ALU-01, CA23)", () => {
     expect((await send("POST", "/students", adultBody())).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await send("GET", `/students/${ADULT}`)).status).toBe(200);
-    expect((await send("POST", "/students", adultBody({ registeredUnitId: NORTE }))).status).toBe(400);
+    expect((await send("POST", "/students", adultBody({ registeredUnitId: FOREIGN_UNIT }))).status).toBe(400);
     await login("ana@exemplo.com");
     const other = await (await send("POST", "/students", adultBody())).json();
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
@@ -275,10 +275,10 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect(await (await send("GET", `/students/simple?classId=${BJJ_CLASS}`)).json()).toEqual(mine);
     expect((await send("GET", `/students/simple?classId=${JUDO_CLASS}`)).status).toBe(404);
-    // Administrador: só a turma da unidade dele.
+    // Administrador: a turma da academia; turma de fora dela, 404.
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await send("GET", `/students/simple?classId=${BJJ_CLASS}`)).status).toBe(200);
-    expect((await send("GET", `/students/simple?classId=00000000-0000-0000-0000-000000000603`)).status).toBe(404);
+    expect((await send("GET", `/students/simple?classId=00000000-0000-0000-0000-0000000009ff`)).status).toBe(404);
   });
 });
 

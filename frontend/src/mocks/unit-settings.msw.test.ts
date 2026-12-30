@@ -6,7 +6,7 @@ import { parse } from "yaml";
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
 const FIRST = "00000000-0000-0000-0000-000000000021";
-const SECOND = "00000000-0000-0000-0000-000000000022";
+const FOREIGN_UNIT = "00000000-0000-0000-0000-000000000022"; // id que não é da academia
 const login = async (email: string, linkId?: string) => {
   await fetch("/api/v1/auth/login", { method: "POST", headers: json, body: JSON.stringify({ email, password: "segredo123" }) });
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
@@ -69,6 +69,8 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect(Object.keys(detail).sort()).toEqual(keys("UnitDetail"));
     expect(Object.keys(detail.settings).sort()).toEqual(keys("UnitSettingsView"));
     expect(detail.settings).not.toHaveProperty("feesCents");
+    // Padrões: limite de aulas experimentais (RN-AEX-02), pedidos pelo portal ligados (RN-MAT-16a) e Pix de contingência (RN-PAG-17a).
+    expect(detail.settings).toMatchObject({ trialLimit: 2, portalRequests: { classChange: true, newModality: true, planChange: true }, pixKeyFallbackEnabled: true });
 
     const saved = await put(FIRST, body((b) => Object.assign(b, { timezone: "Europe/Lisbon", cnpj: "11.222.333/0001-81", postalCode: "01001-000" })));
     expect(saved.status).toBe(200);
@@ -83,20 +85,17 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect(next.settings.paymentAccount).toBe("NOT_CONNECTED");
     expect(await (await read(FIRST)).json()).toEqual(next);
     expect((await (await put(FIRST, body((b) => (b.settings.enrollmentFeeEnabled = false)))).json()).settings.enrollmentFeeCents).toBe(0);
-    // RN-AEX-02: o limite é de cada unidade.
+    // RN-AEX-02: o limite.
     expect((await (await put(FIRST, body((b) => (b.settings.trialLimit = 3)))).json()).settings.trialLimit).toBe(3);
-    expect((await (await read(SECOND)).json()).settings.trialLimit).toBe(2);
-    // RN-MAT-16a: chaves dos pedidos pelo portal, de cada unidade, ligadas por padrão.
+    // RN-MAT-16a: chaves dos pedidos pelo portal.
     expect(Object.keys(next.settings.portalRequests).sort()).toEqual(keys("PortalRequestSwitches"));
     const off = { classChange: true, newModality: false, planChange: true };
     expect((await (await put(FIRST, body((b) => (b.settings.portalRequests = off)))).json()).settings.portalRequests).toEqual(off);
-    expect((await (await read(SECOND)).json()).settings.portalRequests).toEqual({ classChange: true, newModality: true, planChange: true });
-    // RN-PAG-04a e 17a: meios online e chave Pix de contingência, de cada unidade.
+    // RN-PAG-04a e 17a: meios online e chave Pix de contingência.
     expect(Object.keys(next.settings.onlineMethods).sort()).toEqual(keys("OnlineMethodSwitches"));
     const onlinePix = { pix: true, creditCard: false, debitCard: false, bankSlip: true };
     const withOnline = await (await put(FIRST, body((b) => { b.settings.onlineMethods = onlinePix; b.settings.pixKeyFallbackEnabled = false; }))).json();
     expect(withOnline.settings).toMatchObject({ onlineMethods: onlinePix, pixKeyFallbackEnabled: false });
-    expect((await (await read(SECOND)).json()).settings).toMatchObject({ pixKeyFallbackEnabled: true });
   });
 
   it("#638 CA4: os limites 1, 30 e 60 passam", async () => {
@@ -157,15 +156,15 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect((await put("00000000-0000-0000-0000-0000000000ff", body())).status).toBe(404);
   });
 
-  it("Administrador vê só a sua unidade; na dos outros e Professor e portal, 403", async () => {
+  it("Administrador vê a unidade da academia; id de fora dela 404; Professor e portal 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     const own = await (await current()).json();
     expect(own.id).toBe(FIRST);
     expect((await read(FIRST)).status).toBe(200);
     expect((await put(FIRST, body())).status).toBe(200);
-    for (const res of [await read(SECOND), await put(SECOND, body())]) {
-      expect(res.status).toBe(403);
-      expect((await res.json()).code).toBe("FORBIDDEN");
+    for (const res of [await read(FOREIGN_UNIT), await put(FOREIGN_UNIT, body())]) {
+      expect(res.status).toBe(404);
+      expect((await res.json()).code).toBe("NOT_FOUND");
     }
     expect(declared("/units/{id}", "get")).toContain("403");
     for (const link of ["00000000-0000-0000-0000-000000000012", "00000000-0000-0000-0000-000000000013"]) {
@@ -300,9 +299,9 @@ describe("dados públicos e fotos da unidade x OpenAPI (issue 627)", () => {
     }
   });
 
-  it("CA11: Administrador na unidade dos outros e Professor recebem 403", async () => {
+  it("CA11: Administrador em id de fora da academia recebe 404; Professor, 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await add(SECOND)).status).toBe(403);
+    expect((await add(FOREIGN_UNIT)).status).toBe(404);
     expect((await add(FIRST)).status).toBe(201);
     await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId: "00000000-0000-0000-0000-000000000012" }) });
     expect((await add(FIRST)).status).toBe(403);

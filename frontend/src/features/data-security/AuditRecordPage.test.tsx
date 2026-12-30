@@ -63,7 +63,6 @@ describe("Painel do registro de auditoria (RF-AUD-02)", () => {
     expect(rows(d)).toEqual([
       ["Nome", "Aluno Antigo", "Aluno Fictício"],
       ["Telefone", "Informado", "Alterado"],
-      ["Cadastro da Academia", "Unidade Norte", "Unidade Centro, Unidade Norte"],
     ]);
     expect(d).toHaveTextContent("Ana (Dono)");
     expect(within(d).queryByText("Motivo")).toBeNull();

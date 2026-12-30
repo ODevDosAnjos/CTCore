@@ -1,7 +1,7 @@
 import { HttpResponse } from "msw";
 import type { Route } from "./handlers";
 
-// RF-CPG-01 (#792): contas a pagar em memória, no formato do OpenAPI. Coordenador e Administrador (este só na unidade Centro); o resto recebe 403.
+// RF-CPG-01 (#792): contas a pagar em memória, no formato do OpenAPI. Coordenador e Administrador (este só na unidade da academia); o resto recebe 403.
 // Cenário: uma conta em cada situação (a pagar fixa, variável a confirmar, vencida, paga com comprovante, cancelada). A paga já teve um pagamento desfeito (RN-CPG-07).
 type Kind = "FIXED" | "VARIABLE" | "ONE_TIME";
 type Payable = {

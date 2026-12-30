@@ -9,6 +9,7 @@ const login = async (email: string, linkId?: string) => {
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
 const list = (query = "") => fetch(`/api/v1/teachers${query}`);
+const FOREIGN_ID = "00000000-0000-0000-0000-0000000009ff"; // professor que não é da academia
 const names = (data: { items: { name: string }[] }) => data.items.map((i) => i.name);
 
 describe("professores x OpenAPI (RF-PRO-01, CA10)", () => {
@@ -42,9 +43,9 @@ describe("professores x OpenAPI (RF-PRO-01, CA10)", () => {
     expect(second.items).toEqual([]);
   });
 
-  it("Administrador só vê os da unidade dele; Professor e portal recebem 403", async () => {
+  it("Administrador vê os da academia; Professor e portal recebem 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect(names(await (await list("?sort=name")).json())).toEqual(["Ana Souza", "João Pereira"]);
+    expect(names(await (await list("?sort=name")).json())).toEqual(["Ana Souza", "João Pereira", "Marcos Lima"]);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await list()).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
@@ -69,21 +70,21 @@ describe("painel do professor x OpenAPI (RF-PRO-02, CA10)", () => {
     expect(Object.keys(data).sort()).toEqual([...openapi.components.schemas.TeacherDetail.required, "lastChange"].sort());
     expect(data.lastChange).toEqual({ at: expect.any(String), by: expect.any(String) });
     expect(data).toMatchObject({ email: "joao.pereira@alfa.test", classes: [{ id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", role: "ASSISTANT" }, { id: "00000000-0000-0000-0000-000000000602", name: "Judô Infantil", role: "HEAD" }], upcomingClasses: [], access: "NONE" });
-    expect(data.classes[0]).toMatchObject({ unitName: "Unidade Centro", schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }, { weekday: 3, startsAt: "19:00", endsAt: "20:00" }] });
+    expect(data.classes[0]).toMatchObject({ unitName: "Academia Alfa", schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }, { weekday: 3, startsAt: "19:00", endsAt: "20:00" }] });
     expect(data).toMatchObject({ substitutions: [], lastAccessAt: null });
     expect((await (await fetch(`/api/v1/teachers/${ANA}`)).json()).lastAccessAt).toEqual(expect.any(String));
     expect((await fetch("/api/v1/teachers/00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
   });
 
-  it("Administrador só abre professor com a unidade dele; Professor recebe 403", async () => {
+  it("Administrador abre professor da academia (404 em id de fora dela); Professor recebe 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await fetch(`/api/v1/teachers/${JOAO}`)).status).toBe(200);
-    expect((await fetch(`/api/v1/teachers/${MARCOS}`)).status).toBe(404);
+    expect((await fetch(`/api/v1/teachers/${FOREIGN_ID}`)).status).toBe(404);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await fetch(`/api/v1/teachers/${JOAO}`)).status).toBe(403);
   });
 
-  it("dar acesso: recusas (sem e-mail 400, inativo 409, professor fora do alcance 404) e sucesso; a unidade do corpo não conta (issue 1268) deixa access PENDING; reenviar só com PENDING", async () => {
+  it("dar acesso: recusas (sem e-mail 400, inativo 409, professor de fora da academia 404) e sucesso; a unidade do corpo não conta (issue 1268) deixa access PENDING; reenviar só com PENDING", async () => {
     await login("ana@exemplo.com");
     expect((await post(`${MARCOS}/access`)).status).toBe(400);
     expect((await post(`${JOAO}/access/resend`)).status).toBe(409);
@@ -95,8 +96,8 @@ describe("painel do professor x OpenAPI (RF-PRO-02, CA10)", () => {
     for (let i = 0; i < 3; i++) expect((await post(`${JOAO}/access/resend`)).status).toBe(204);
     expect((await post(`${JOAO}/access/resend`)).status).toBe(429);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    // Marcos só tem a unidade de fora do alcance: mandar a própria no corpo não muda nada.
-    expect((await post(`${MARCOS}/access`, { unitIds: ["00000000-0000-0000-0000-000000000021"] })).status).toBe(404);
+    // Mandar a própria unidade no corpo não traz professor de fora da academia.
+    expect((await post(`${FOREIGN_ID}/access`, { unitIds: ["00000000-0000-0000-0000-000000000021"] })).status).toBe(404);
   });
 });
 
@@ -161,22 +162,22 @@ describe("cadastro e edição do professor x OpenAPI (RF-PRO-03, CA13)", () => {
     }
   });
 
-  it("Administrador cria na unidade dele, o que o corpo mandar não conta, e o PUT mantém as unidades de fora do alcance", async () => {
+  it("Administrador cria na unidade da academia, o que o corpo mandar não conta, e o PUT não a muda", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     const made = await send("POST", "", valid({ unitIds: ["00000000-0000-0000-0000-000000000022"] }));
     expect(made.status).toBe(201);
     expect((await made.json()).units.map((u: { id: string }) => u.id)).toEqual([CENTRO]);
     const res = await send("PUT", `/${JOAO}`, valid({ name: "João P.", email: "joao.pereira@alfa.test", modalities: [{ modalityId: JUDO, levelId: null, degree: null }, { modalityId: JIU, levelId: null, degree: null }] }));
     expect(res.status).toBe(200);
-    expect((await res.json()).units.map((u: { id: string }) => u.id).sort()).toEqual([CENTRO, "00000000-0000-0000-0000-000000000022"]);
-    expect((await send("PUT", `/${MARCOS}`, valid())).status).toBe(404);
+    expect((await res.json()).units.map((u: { id: string }) => u.id)).toEqual([CENTRO]);
+    expect((await send("PUT", `/${FOREIGN_ID}`, valid())).status).toBe(404);
   });
 
   it("PUT: substitui o cadastro, mantém situação e acesso, funciona em inativo; 404 inexistente", async () => {
     await login("ana@exemplo.com");
     const res = await send("PUT", `/${MARCOS}`, valid({ name: "Marcos L." }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ name: "Marcos L.", status: "INACTIVE", access: "ENDED", units: [{ id: "00000000-0000-0000-0000-000000000022" }] });
+    expect(await res.json()).toMatchObject({ name: "Marcos L.", status: "INACTIVE", access: "ENDED", units: [{ id: CENTRO }] });
     expect((await send("PUT", "/00000000-0000-0000-0000-0000000009ff", valid())).status).toBe(404);
     void JIU;
   });
@@ -234,8 +235,8 @@ describe("inativar professor x OpenAPI (RF-PRO-04, CA10)", () => {
     expect(Object.keys(preview).sort()).toEqual([...openapi.components.schemas.TeacherDeactivationPreview.required].sort());
     expect(preview).toMatchObject({
       canDeactivate: true,
-      headClasses: [{ name: "Judô Infantil", role: "HEAD", unitName: "Unidade Centro", candidates: [] }],
-      assistantClasses: [{ name: "Jiu-Jitsu Adulto", role: "ASSISTANT", unitName: "Unidade Centro" }],
+      headClasses: [{ name: "Judô Infantil", role: "HEAD", unitName: "Academia Alfa", candidates: [] }],
+      assistantClasses: [{ name: "Jiu-Jitsu Adulto", role: "ASSISTANT", unitName: "Academia Alfa" }],
     });
     // Corpo: motivo de 3 a 200 e troca só por professor ativo da unidade que ensina a modalidade; nada muda no 400.
     expect((await post(`${JOAO}/deactivate`)).status).toBe(400);
@@ -254,10 +255,11 @@ describe("inativar professor x OpenAPI (RF-PRO-04, CA10)", () => {
     expect((await post("00000000-0000-0000-0000-0000000009ff/deactivate")).status).toBe(404);
   });
 
-  it("Administrador só inativa quem tem só a unidade dele (403 e canDeactivate falso senão); Professor 403", async () => {
+  it("Administrador inativa professor da academia; id de fora dela 404; Professor 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await (await fetch(`/api/v1/teachers/${JOAO}/deactivation`)).json()).canDeactivate).toBe(false);
-    expect((await post(`${JOAO}/deactivate`, { reason: "RESIGNED" })).status).toBe(403);
+    expect((await (await fetch(`/api/v1/teachers/${JOAO}/deactivation`)).json()).canDeactivate).toBe(true);
+    expect((await fetch(`/api/v1/teachers/${FOREIGN_ID}/deactivation`)).status).toBe(404);
+    expect((await post(`${FOREIGN_ID}/deactivate`, { reason: "RESIGNED" })).status).toBe(404);
     expect((await post(`${ANA}/deactivate`, { reason: "RESIGNED" })).status).toBe(200);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await post(`${JOAO}/deactivate`, { reason: "RESIGNED" })).status).toBe(403);
@@ -288,17 +290,13 @@ describe("remover acesso do professor x OpenAPI (RN-PRO-02, CA14)", () => {
     expect((await del("00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
   });
 
-  it("Administrador tira só a unidade dele e o acesso das outras continua; Professor 403", async () => {
+  it("Administrador remove o acesso por inteiro, também o pendente; Professor 403", async () => {
     await login("ana@exemplo.com");
     await post(`${JOAO}/access`);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    const plan = await summary(JOAO);
-    expect(plan).toMatchObject({ removed: [{ id: CENTRO }], endsAccess: false });
-    expect(plan.kept).toHaveLength(1);
-    expect(await (await del(JOAO)).json()).toMatchObject({ access: "PENDING" });
+    expect(await summary(JOAO)).toMatchObject({ removed: [{ id: CENTRO }], kept: [], endsAccess: true });
+    expect(await (await del(JOAO)).json()).toMatchObject({ access: "ENDED" });
     expect((await del(JOAO)).status).toBe(409);
-    await login("ana@exemplo.com");
-    expect(await summary(JOAO)).toMatchObject({ removed: [{}], kept: [], endsAccess: true });
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await del(JOAO)).status).toBe(403);
   });
@@ -309,7 +307,7 @@ describe("chave de gestão do professor x OpenAPI (RN-ACE-27, CA1, CA3, CA8, CA9
   const JOAO = "00000000-0000-0000-0000-000000000502";
   const MARCOS = "00000000-0000-0000-0000-000000000503";
   const CENTRO = "00000000-0000-0000-0000-000000000021";
-  const NORTE = "00000000-0000-0000-0000-000000000022";
+  const FOREIGN_UNIT = "00000000-0000-0000-0000-000000000022";
   const put = (id: string, enabled: unknown, extra: Record<string, unknown> = {}) =>
     fetch(`/api/v1/teachers/${id}/management`, { method: "PUT", headers: json, body: JSON.stringify({ enabled, ...extra }) });
   const detail = async (id: string) => (await fetch(`/api/v1/teachers/${id}`)).json();
@@ -350,7 +348,7 @@ describe("chave de gestão do professor x OpenAPI (RN-ACE-27, CA1, CA3, CA8, CA9
     expect((await put(MARCOS, true)).status).toBe(409);
     expect((await put(ANA, "sim")).status).toBe(400);
     expect((await put("00000000-0000-0000-0000-0000000009ff", true)).status).toBe(404);
-    expect((await put(ANA, true, { unitIds: [NORTE], unitId: NORTE })).status).toBe(200);
+    expect((await put(ANA, true, { unitIds: [FOREIGN_UNIT], unitId: FOREIGN_UNIT })).status).toBe(200);
     expect((await staff()).find((s) => s.email === "ana.souza@alfa.test")).toMatchObject({ units: [{ id: CENTRO }] });
     expect((await put(ANA, false)).status).toBe(200);
   });
@@ -359,7 +357,7 @@ describe("chave de gestão do professor x OpenAPI (RN-ACE-27, CA1, CA3, CA8, CA9
     expect((await put(ANA, true)).status).toBe(401);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await detail(JOAO)).management.canChange).toBe(false);
-    expect((await fetch(`/api/v1/teachers/${MARCOS}`)).status).toBe(404);
+    expect((await fetch(`/api/v1/teachers/${FOREIGN_ID}`)).status).toBe(404);
     expect((await put(JOAO, true)).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await put(JOAO, true)).status).toBe(403);
@@ -367,7 +365,6 @@ describe("chave de gestão do professor x OpenAPI (RN-ACE-27, CA1, CA3, CA8, CA9
 });
 
 describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
-  const NORTE = "00000000-0000-0000-0000-000000000022";
   const ADMIN_LINK = "00000000-0000-0000-0000-000000000011";
   const call = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
   const joao = { name: "João Pereira", email: "joao.pereira@alfa.test", modalities: [{ modalityId: JIU, levelId: null, degree: null }, { modalityId: JUDO, levelId: null, degree: null }] };
@@ -390,19 +387,19 @@ describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
     await login("varios@exemplo.com", ADMIN_LINK);
     expect(await preview(ANA)).toMatchObject({ canDeactivate: false, blockedBy: "MANAGEMENT", endsManagement: false });
     expect((await call("POST", `/teachers/${ANA}/deactivate`, { reason: "RESIGNED" })).status).toBe(403);
-    expect((await preview(JOAO)).blockedBy).toBe("OUT_OF_REACH");
+    expect(await preview(JOAO)).toMatchObject({ canDeactivate: true, blockedBy: null }); // sem gestão, inativa
     await login("ana@exemplo.com");
     expect((await call("DELETE", `/users/${bruno.linkId}`)).status).toBeLessThan(300);
     expect(await preview(ANA)).toMatchObject({ canDeactivate: true, blockedBy: null, endsManagement: true });
     expect((await call("POST", `/teachers/${ANA}/deactivate`, { reason: "RESIGNED" })).status).toBe(200);
   });
 
-  it("issue 1268: o PUT não muda as unidades do professor, mande o que mandar; para o Administrador ele segue à vista", async () => {
+  it("issue 1268: o PUT não muda a unidade do professor, mande o que mandar; para o Administrador ele segue à vista", async () => {
     await login("ana@exemplo.com");
     const unit = { id: "99999999-0000-0000-0000-000000000021" }; // unidade de outra academia
     const units = async () => (await (await call("GET", `/teachers/${JOAO}`)).json()).units.map((u: { id: string }) => u.id).sort();
     for (const unitIds of [[unit.id], []]) expect((await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds })).status).toBe(200);
-    expect(await units()).toEqual([CENTRO, NORTE]);
+    expect(await units()).toEqual([CENTRO]);
     await login("varios@exemplo.com", ADMIN_LINK);
     expect((await call("PUT", `/teachers/${JOAO}`, { ...joao, unitIds: [] })).status).toBe(200);
     expect((await call("GET", `/teachers/${JOAO}`)).status).toBe(200);
@@ -421,12 +418,11 @@ describe("acesso, unidades e cadastro no simulado (issue 1184)", () => {
     expect((await call("POST", "/teachers", body)).status).toBe(201);
   });
 
-  it("e-mail e CPF de quem dá aula fora do alcance só o Coordenador muda; trocar o e-mail cancela o convite", async () => {
-    await login("varios@exemplo.com", ADMIN_LINK);
-    expect((await (await call("GET", `/teachers/${JOAO}`)).json()).canChangeIdentity).toBe(false);
-    expect((await call("PUT", `/teachers/${JOAO}`, { ...joao, email: "outro@alfa.test" })).status).toBe(403);
+  it("o Administrador muda o e-mail de quem dá aula; trocar o e-mail cancela o convite", async () => {
     await login("ana@exemplo.com");
     await call("POST", `/teachers/${JOAO}/access`, {});
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await (await call("GET", `/teachers/${JOAO}`)).json()).canChangeIdentity).toBe(true);
     const changed = await (await call("PUT", `/teachers/${JOAO}`, { ...joao, email: "outro@alfa.test" })).json();
     expect(changed).toMatchObject({ access: "NONE", canChangeIdentity: true });
   });

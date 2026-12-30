@@ -82,12 +82,12 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
     const rowId = await enroll();
     const all = await (await send("GET", "/billing/generation-preview")).json();
     expect(all).toEqual(await preview());
-    expect(all.days[0].lines[0].unit).toBe("Unidade Centro");
+    expect(all.days[0].lines[0].unit).toBe("Academia Alfa");
     vi.setSystemTime(new Date("2026-07-10T15:00:00Z"));
     expect((await send("POST", `${next}/${rowId}/end`, { reason: "OTHER", reasonText: "Mudança" })).status).toBeLessThan(300);
     const after = await preview();
     expect(after.count).toBe(0);
-    expect(after.skipped).toEqual([expect.objectContaining({ reason: "MODALITY_ENDED", unit: "Unidade Centro" })]);
+    expect(after.skipped).toEqual([expect.objectContaining({ reason: "MODALITY_ENDED", unit: "Academia Alfa" })]);
     expect(Object.keys(after.skipped[0]).sort()).toEqual([...openapi.components.schemas.GenerationPreview.properties.skipped.items.required].sort());
     vi.setSystemTime(new Date("2026-08-10T15:00:00Z"));
     expect((await preview()).skipped).toEqual([]);

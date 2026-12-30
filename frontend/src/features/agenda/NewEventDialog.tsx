@@ -42,6 +42,6 @@ export function NewEventDialog({
       <ChoiceCards legend={t("agenda.event.kindLegend")} columns={2} value={kind} onChange={(v) => setKind(v as NewEventKind)} options={kinds.map((k) => ({ value: k, label: t(`agenda.event.kinds.${k}`) }))} />
     ) : undefined;
   if (kind === "LESSON") return <NewLessonDialog unit={unit} modalities={modalities} teachers={teachers} header={header} onClose={onClose} onSaved={onLesson} />;
-  if (kind === "RECESS") return <RecessDialog unit={unit} header={header} onClose={onClose} onSaved={onRecess} />;
+  if (kind === "RECESS") return <RecessDialog header={header} onClose={onClose} onSaved={onRecess} />;
   return <EventFormDialog key={kind} unit={unit} kind={kind as EventKind} header={header} onClose={onClose} onSaved={onEvent} />;
 }

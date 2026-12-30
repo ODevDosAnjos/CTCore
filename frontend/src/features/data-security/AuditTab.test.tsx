@@ -109,12 +109,14 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("CA10: o Administrador vê o item no menu e sem a aba Duas etapas, com os registros da unidade", async () => {
+  it("CA10: o Administrador vê o item no menu e sem a aba Duas etapas, com os registros da unidade e sem os da organização", async () => {
     await login("admin@exemplo.com");
     open("?aba=duas-etapas");
     await screen.findAllByText("Cobrança Cancelada · Aluna Fictícia");
     expect(tabNames()).toEqual(["Auditoria", "Importar e Exportar"]);
-    expect(screen.queryByText("Aulas Geradas")).toBeNull();
+    expect(screen.getAllByText("Aulas Geradas").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Dados da Academia Alterados")).toBeNull();
+    expect(screen.queryByText("Cortesia Concedida")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Dados e Segurança" }).length).toBeGreaterThan(0);
   });
 

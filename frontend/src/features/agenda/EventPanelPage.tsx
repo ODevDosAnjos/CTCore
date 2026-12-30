@@ -234,7 +234,6 @@ function RecessPanel({ recess, onChanged }: { recess: NoClassDayItem; onChanged:
       </DrawerShell>
       {dialog === "edit" && (
         <RecessDialog
-          unit={recess.unit}
           item={recess}
           onClose={() => setDialog(undefined)}
           onSaved={() => {

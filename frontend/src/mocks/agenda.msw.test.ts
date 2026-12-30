@@ -67,7 +67,7 @@ describe("agenda x OpenAPI (RF-AGE-01, CA17)", () => {
   it("issue 655 CA6: o filtro de modalidade traz só as modalidades que a unidade oferece", async () => {
     await login("ana@exemplo.com");
     const names = async () => (await (await get(week())).json()).modalities.map((m: { name: string }) => m.name);
-    // Boxe é modalidade da organização, mas a Unidade Centro não a oferece (a turma de Boxe é da Norte): fica de fora.
+    // Boxe é modalidade da organização, mas a turma de Boxe está desativada: fica de fora.
     expect(await names()).toEqual(["Jiu-Jitsu", "Judô"]);
   });
 

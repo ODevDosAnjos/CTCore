@@ -697,7 +697,7 @@ describe("AccountPage do portal: janelas sem violações no axe (CA13)", () => {
 });
 
 describe("AccountPage: Perfil, Meus vínculos (#762 CA5)", () => {
-  const base = { unitIds: [], unitNames: ["Centro", "Norte"], studentNames: [] as string[], startsOn: "2026-02-10" as string | null };
+  const base = { unitIds: [], unitNames: ["Centro"], studentNames: [] as string[], startsOn: "2026-02-10" as string | null };
   const links: SessionView["links"] = [
     { ...base, id: "l1", organizationId: "o1", organizationName: "Alfa", role: "ADMINISTRATOR" },
     { ...base, id: "l2", organizationId: "o2", organizationName: "Beta", role: "GUARDIAN", studentNames: ["Ana Fictícia", "Beto Fictício"] },

@@ -17,7 +17,7 @@ const CLASS = "00000000-0000-0000-0000-000000000601";
 const OTHER_CLASS = "00000000-0000-0000-0000-000000000602";
 const INACTIVE_CLASS = "00000000-0000-0000-0000-000000000603";
 const UNIT = "00000000-0000-0000-0000-000000000021";
-const NORTE = "00000000-0000-0000-0000-000000000022";
+const FOREIGN_UNIT = "00000000-0000-0000-0000-000000000022"; // id que não é da academia
 const MISSING = "00000000-0000-0000-0000-0000000000de";
 const valid = { targetKind: "CLASS", classId: CLASS, type: "GENERAL", title: "Aviso", body: "Texto **importante**", channels: ["EMAIL"] };
 const put = (id: string, body: unknown) => fetch(`/api/v1/announcements/${id}`, { method: "PUT", headers: json, body: JSON.stringify(body) });
@@ -43,7 +43,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect((await post("/announcements", valid)).status).toBe(403);
   });
 
-  it("destinos: o Coordenador vê tudo; o Administrador, a unidade dele; o Professor não acessa (403, issue 904)", async () => {
+  it("destinos: o Coordenador vê tudo; o Administrador, a unidade da academia; o Professor não acessa (403, issue 904)", async () => {
     await login("ana@exemplo.com");
     const all = await (await get("/announcements/targets")).json();
     expect(all.organization).toBe(true);
@@ -109,7 +109,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect((await post("/announcements", { ...valid, body: "[ok](https://exemplo.test)" })).status).toBe(201);
   });
 
-  it("alcance: o Professor não envia (403); o Administrador envia para a academia inteira, e não a outra unidade", async () => {
+  it("alcance: o Professor não envia (403); o Administrador envia para a academia inteira, e não para uma unidade de fora dela", async () => {
     await login("varios@exemplo.com", TEACHER_LINK);
     expect((await post("/announcements", valid)).status).toBe(403);
     expect((await post("/announcements", { ...valid, classId: OTHER_CLASS })).status).toBe(403);
@@ -117,7 +117,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(403);
     await login("varios@exemplo.com", ADMIN_LINK);
     expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(201);
-    expect((await post("/announcements", { ...valid, targetKind: "UNIT", unitId: NORTE })).status).toBe(403);
+    expect((await post("/announcements", { ...valid, targetKind: "UNIT", unitId: FOREIGN_UNIT })).status).toBe(403);
     expect((await post("/announcements", { ...valid, targetKind: "UNIT", unitId: UNIT })).status).toBe(201);
     await login("ana@exemplo.com");
     expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(201);
@@ -181,13 +181,13 @@ describe("comunicados: editar o agendado x OpenAPI (RN-COM-06, issue 375)", () =
     expect([sent.status, (await sent.json()).code]).toEqual([409, "ANNOUNCEMENT_ALREADY_SENT"]);
   });
 
-  it("Professor e Aluno: 403; o Administrador abre para a academia, e não leva para outra unidade", async () => {
+  it("Professor e Aluno: 403; o Administrador abre para a academia, e não leva para uma unidade de fora dela", async () => {
     await login("varios@exemplo.com", TEACHER_LINK);
     expect((await put(SCHEDULED, edit)).status).toBe(403);
     await login("varios@exemplo.com", STUDENT_LINK);
     expect((await put(SCHEDULED, edit)).status).toBe(403);
     await login("varios@exemplo.com", ADMIN_LINK);
-    expect((await put(SCHEDULED, { ...edit, targetKind: "UNIT", unitId: NORTE })).status).toBe(403);
+    expect((await put(SCHEDULED, { ...edit, targetKind: "UNIT", unitId: FOREIGN_UNIT })).status).toBe(403);
     expect((await put(SCHEDULED, { ...edit, targetKind: "ORGANIZATION" })).status).toBe(200);
     expect((await put(SCHEDULED, edit)).status).toBe(200);
   });
