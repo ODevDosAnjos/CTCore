@@ -21,8 +21,6 @@ export interface TrainingClass {
   head: Choice;
   assistants: Choice[];
   activeStudents: number;
-  capacity: number | null;
-  overCapacity: boolean;
   status: "ACTIVE" | "INACTIVE";
   // RN-PRO-05: turma ativa com o titular inativo; `head` continua com o nome dele.
   withoutActiveHead: boolean;
@@ -78,7 +76,6 @@ export interface ClassInput {
   modalityId: string;
   ageRangeId: string | null;
   schedule: { weekday: number; startsAt: string; endsAt: string }[];
-  capacity: number;
   headTeacherId: string;
   assistantIds: string[];
   notifyClass?: boolean;

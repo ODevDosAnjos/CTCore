@@ -15,7 +15,7 @@ public class Invoicing {
 
     public record Composition(long baseCents, UUID discountId, long discountCents, long totalCents) {}
 
-    public record Created(UUID id, long totalCents, boolean paid) {}
+    public record Created(UUID id, long totalCents, boolean paid, LocalDate due) {}
 
     private final JdbcClient jdbc;
     private final Prices prices;
@@ -51,6 +51,6 @@ public class Invoicing {
                 .param("d", c.discountId(), java.sql.Types.OTHER).param("dc", c.discountCents())
                 .param("t", c.totalCents()).param("st", free ? "PAID" : "OPEN").param("paid", free ? OffsetDateTime.now(clock) : null).query(UUID.class).single();
         if (c.discountId() != null) discounts.spend(org, c.discountId());
-        return new Created(id, c.totalCents(), free);
+        return new Created(id, c.totalCents(), free, due);
     }
 }

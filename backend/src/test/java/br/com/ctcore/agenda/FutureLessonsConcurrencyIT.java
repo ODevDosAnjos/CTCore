@@ -88,6 +88,20 @@ class FutureLessonsConcurrencyIT extends FutureLessonsBase {
     }
 
     @Test
+    @DisplayName("CA14a (issue 1282): mudando só um dia com a edição aberta, o gerador espera e não duplica nem perde a aula do outro dia")
+    void generatorWaitsForTheOneDayEdit() throws Exception {
+        Setup s = setup(MONDAY, FRIDAY);
+        UUID gate = lesson(s.t(), s.klass(), s.ana(), next(FRIDAY, 0), "19:00", "20:00", false, false);
+        var coord = who(s.t(), Role.COORDINATOR);
+        var r = crossing(LESSON, gate, () -> putClass(s.klass(), weekBody(s, s.beto(), "1 20:00-21:00", "5 19:00-20:00"), coord).getStatus(), () -> generate(s.t()));
+        assertThat(r.first()).isEqualTo(200);
+        assertThat(ahead(s.klass(), "teacher_id = ? and starts_at = '20:00' and extract(isodow from lesson_date) = 1", s.beto())).isEqualTo(8);
+        assertThat(ahead(s.klass(), "teacher_id = ? and starts_at = '19:00' and extract(isodow from lesson_date) = 5", s.beto())).isEqualTo(8);
+        assertThat(at(s.klass(), next(FRIDAY, 0))).isEqualTo(gate);
+        assertThat(count("class_id = ?", s.klass())).isEqualTo(16);
+    }
+
+    @Test
     @DisplayName("CA14b: a segunda edição da turma compara com o que a primeira gravou")
     void secondEditSeesTheFirst() throws Exception {
         Setup s = generated(MONDAY, FRIDAY);

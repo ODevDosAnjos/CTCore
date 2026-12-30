@@ -19,7 +19,7 @@ const session = (role: string): SessionView => ({
   twoFactor: { enabled: false, required: false },
 });
 const totals = (month: string, over: Partial<MonthTotals> = {}): MonthTotals => ({
-  month, receivedCents: 480000, receivedCount: 12, paidCents: 200000, paidCount: 4,
+  month, receivedCents: 480000, refundedCents: 0, receivedCount: 12, paidCents: 200000, paidCount: 4,
   paidByCategory: [{ category: "RENT", totalCents: 150000, count: 1 }, { category: "ENERGY", totalCents: 30000, count: 1 }, { category: "OTHER", totalCents: 20000, count: 2 }],
   resultCents: 280000, toPayCents: 60000, toPayCount: 3, toConfirmCount: 1, ...over,
 });
@@ -108,6 +108,16 @@ describe("PayablesSummaryPage (RF-CPG-03)", () => {
     expect(screen.getAllByText("Mês anterior: —")).toHaveLength(4);
     const note = screen.getByText("-R$ 400,00").parentElement!.querySelector("[data-tone]");
     expect(note).toHaveAttribute("data-tone", "danger");
+  });
+
+  it.each([
+    [totals("2026-11", { receivedCents: 450000 }), "Devolvido: R$ 150,00 · Mês anterior: R$ 4.500,00"],
+    [null, "Devolvido: R$ 150,00 · Mês anterior: —"],
+  ])("1265: com devolução no mês, a nota do Recebido diz quanto saiu (anterior: %o)", async (previous, note) => {
+    setup({ summary: () => HttpResponse.json(summary({ previous, current: totals("2026-12", { receivedCents: -5000, refundedCents: 15000 }) })) });
+    const value = await screen.findByText("-R$ 50,00");
+    expect(value.parentElement!.querySelector("[data-tone]")).toHaveTextContent(note);
+    expect(screen.getAllByText(/Devolvido/)).toHaveLength(1);
   });
 
   it("CA18: com uma unidade escolhida no topo a consulta leva o unitId", async () => {

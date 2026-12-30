@@ -1,5 +1,6 @@
 package br.com.ctcore.plan;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.benefit.Benefits;
@@ -118,7 +119,6 @@ class PlanRateNoticeIT extends OrganizationBase {
         b.put("weeklyFrequency", frequency);
         b.put("validOtherUnits", false);
         b.put("unpaidCharges", unpaid);
-        b.put("paidFutureDifference", false);
         var coordinator = who(s.t(), Role.COORDINATOR); // conta de verdade: quem reajusta assina o cancelamento da mensalidade zerada
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", coordinator.accountId(), "coord-" + coordinator.accountId() + "@example.com");
         return call(MockMvcRequestBuilders.put("/api/v1/plans/" + s.plan()).contentType("application/json").content(json.writeValueAsString(b)), coordinator)
@@ -271,5 +271,36 @@ class PlanRateNoticeIT extends OrganizationBase {
                 .containsEntry("plan_cents", 15010L).containsEntry("amount_cents", 150L);
         assertThat(mail(address(s.rows()[0]))).contains(NEXT).doesNotContain("A mensalidade", UPCOMING);
         assertThat(mail(address(s.rows()[1]))).contains("de R$ 150,00 para R$ 150,10.", UPCOMING).doesNotContain(NEXT);
+    }
+
+    @Test
+    @DisplayName("#1288: o reajuste grava no portal de quem paga o mesmo conteúdo do e-mail, sem o nome do aluno; textos iguais saem num aviso só")
+    void portalNotices() throws Exception {
+        var s = setup();
+        UUID first = PortalNoticeFixtures.studentAccount(adminJdbc(), student(s.rows()[0]));
+        UUID second = PortalNoticeFixtures.studentAccount(adminJdbc(), student(s.rows()[1]));
+        PortalNoticeFixtures.guardianLinks(adminJdbc(), student(s.rows()[2]));
+        UUID payer = adminJdbc().queryForObject("select account_id from guardian where id = ?", UUID.class, s.guardian());
+        charge(s, s.rows()[2]);
+        assertThat(put(s, 2, 15000)).isEqualTo(200);
+        assertThat(PortalNoticeFixtures.count(adminJdbc())).isZero();
+
+        assertThat(put(s, 2, 17000, "ADJUST")).isEqualTo(200);
+
+        var rows = PortalNoticeFixtures.rows(adminJdbc(), "PLAN_PRICE_CHANGED");
+        assertThat(rows).extracting(n -> n.get("account_id")).containsExactlyInAnyOrder(first, second, payer);
+        assertThat(rows.stream().map(n -> n.get("notice_id")).distinct()).hasSize(2);
+        assertThat(rows).allSatisfy(n -> {
+            assertThat(n.get("title")).isEqualTo("O valor do plano mudou");
+            assertThat((String) n.get("body")).doesNotContain("Aluno", "desconto do aluno");
+        });
+        assertThat(rows).filteredOn(n -> payer.equals(n.get("account_id"))).singleElement().satisfies(n -> assertThat(plain(n)).containsSubsequence("O valor do plano ",
+                " passou a ser R$ 170,00.", "A mensalidade 01/2100, com vencimento em 10/01/2100, ainda não foi paga e também mudou: de R$ 150,00 para R$ 170,00.", UPCOMING)
+                .doesNotContain(NEXT));
+        assertThat(rows).filteredOn(n -> first.equals(n.get("account_id"))).singleElement().satisfies(n -> assertThat(plain(n)).endsWith(NEXT).doesNotContain("A mensalidade"));
+    }
+
+    private static String plain(Map<String, Object> notice) {
+        return ((String) notice.get("body")).replace('\u00a0', ' ');
     }
 }

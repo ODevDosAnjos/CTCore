@@ -127,4 +127,30 @@ class NotificationRetentionJobIT extends OrganizationBase {
         assertThat(count(a)).isEqualTo(1);
         assertThat(count(b)).isEqualTo(4);
     }
+
+    private void portalNotice(Tenant t, UUID account, String createdAt, boolean withRecipient) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into portal_notice (id, organization_id, type, category, title, body, created_at) values (?, ?, 'CLASS_CLOSED', 'CLASS', 'T', 'B', ?::timestamptz)",
+                id, t.orgId(), createdAt);
+        if (!withRecipient) return;
+        UUID student = br.com.ctcore.billing.BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno " + id, "1990-01-01");
+        adminJdbc().update("insert into portal_notice_recipient (organization_id, notice_id, account_id, student_id) values (?, ?, ?, ?)", t.orgId(), id, account, student);
+    }
+
+    @Test
+    @DisplayName("RF-POR-06 (#1288): some o aviso do portal com 12 meses ou mais e o que ficou sem destinatário; o da véspera fica, em todas as organizações")
+    void purgesPortalNotices() {
+        var a = tenant();
+        var b = tenant();
+        for (var t : new Tenant[] {a, b}) {
+            UUID account = linked(t.orgId(), Role.COORDINATOR, "retnot-").accountId();
+            portalNotice(t, account, "2025-06-15T12:00:01Z", true); // um segundo antes dos 12 meses: fica
+            portalNotice(t, account, "2025-06-15T12:00:00Z", true); // 12 meses exatos: some
+            portalNotice(t, account, "2026-06-01T12:00:00Z", false); // sem destinatário: some
+        }
+        new NotificationRetentionJob(transactions, jdbc, clock).runOnce();
+        assertThat(adminJdbc().queryForList("select created_at::text from portal_notice order by 1", String.class)).hasSize(2)
+                .allSatisfy(c -> assertThat(c).startsWith("2025-06-15"));
+        assertThat(adminJdbc().queryForObject("select count(*) from portal_notice_recipient", Integer.class)).isEqualTo(2);
+    }
 }

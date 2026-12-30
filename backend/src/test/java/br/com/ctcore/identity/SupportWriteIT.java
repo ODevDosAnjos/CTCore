@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
+import br.com.ctcore.billing.BillingFixtures;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
@@ -124,5 +125,28 @@ class SupportWriteIT extends SupportBase {
         admin.update("update subscription set status = 'READ_ONLY' where organization_id = ?", org);
         assertThat(code(write(HttpMethod.POST, "/api/v1/age-ranges", RANGE, session, REASON))).isEqualTo("SUBSCRIPTION_READ_ONLY");
         assertThat(actions(org)).doesNotContain("support.changed");
+    }
+
+    @Test
+    @DisplayName("RN-ASS-28: em somente leitura o suporte registra pagamento com liberação e motivo; sem liberação, não")
+    void paymentInReadOnly() throws Exception {
+        UUID org = subscribed("Alfa");
+        UUID unit = unit(org);
+        admin.update("insert into unit_settings (organization_id, unit_id) values (?, ?)", org, unit);
+        UUID charge = BillingFixtures.oneOff(admin, org, unit, BillingFixtures.student(admin, org, unit, "Maria Souza"), 5000, "OPEN");
+        Cookie session = supporting(org);
+        Cookie coordinator = member("COORDINATOR", org);
+        String path = "/api/v1/charges/" + charge + "/payments";
+        admin.update("update subscription set status = 'READ_ONLY' where organization_id = ?", org);
+        assertThat(code(write(HttpMethod.POST, path, Map.of("method", "CASH"), session, REASON))).isEqualTo("SUPPORT_ACCESS_REQUIRED");
+        assertThat(count("select count(*) from payment")).isZero();
+
+        // A liberação é dada com a assinatura em dia: criar a liberação continua recusado em somente leitura.
+        admin.update("update subscription set status = 'ACTIVE' where organization_id = ?", org);
+        grant(coordinator);
+        admin.update("update subscription set status = 'READ_ONLY' where organization_id = ?", org);
+        assertThat(write(HttpMethod.POST, path, Map.of("method", "CASH"), session, REASON).getResponse().getStatus()).isEqualTo(201);
+        assertThat(count("select count(*) from payment where charge_id = ?", charge)).isEqualTo(1);
+        assertThat(actions(org)).contains("payment.registered", "support.changed");
     }
 }

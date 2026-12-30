@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -31,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 class AuthController {
     record LoginRequest(@NotBlank String email, @NotBlank String password, String challengeToken) {}
-    record TwoFactorLoginRequest(@NotBlank String ticket, @NotBlank String code) {}
+    record TwoFactorLoginRequest(@NotBlank String ticket, @NotBlank String code, Boolean trustComputer) {}
     record AcceptRequest(@NotBlank String password) {}
     record ResetRequest(@NotBlank String email, String challengeToken) {}
     record ResetBody(@NotBlank String password) {}
@@ -47,9 +48,11 @@ class AuthController {
     private final EmailPreferences preferences;
     private final AccountActivity activity;
     private final CsrfTokenRepository csrf;
+    private final TrustedComputers trusted;
 
     AuthController(AuthService auth, SessionService sessions, InviteService invites, EmailChangeService emailChanges,
-            MessageSource messages, EmailPreferences preferences, AccountActivity activity, CsrfTokenRepository csrf) {
+            MessageSource messages, EmailPreferences preferences, AccountActivity activity, CsrfTokenRepository csrf, TrustedComputers trusted) {
+        this.trusted = trusted;
         this.csrf = csrf;
         this.activity = activity;
         this.preferences = preferences;
@@ -87,23 +90,40 @@ class AuthController {
                 .body(sessions.view(created.accountId(), created.activeLinkId()));
     }
 
+    /** RN-ACE-31: read only after the password was right, when the account is known. */
+    private static Function<UUID, String> trustedCode(HttpServletRequest request) {
+        return accountId -> TrustedComputerCookie.read(request, accountId);
+    }
+
     /** 200 with the session, or 200 {twoFactorRequired, ticket} when the account has two-step on (RN-ACE-17). */
     private ResponseEntity<?> answer(AuthService.LoginOutcome outcome, HttpServletRequest request, HttpServletResponse response) {
         if (outcome.ticket() != null) {
-            return ResponseEntity.ok(Map.of("twoFactorRequired", true, "ticket", outcome.ticket(), "backupCodesRemaining", outcome.backupCodesRemaining()));
+            return ResponseEntity.ok(Map.of("twoFactorRequired", true, "ticket", outcome.ticket(), "backupCodesRemaining", outcome.backupCodesRemaining(),
+                    "canTrustComputer", outcome.canTrustComputer()));
         }
         return started(outcome.session(), request, response);
     }
 
     @PostMapping("/login")
     ResponseEntity<?> login(@Valid @RequestBody LoginRequest r, HttpServletRequest request, HttpServletResponse response) {
-        return answer(auth.login(r.email(), r.password(), r.challengeToken(), request.getRemoteAddr(), device(request)), request, response);
+        return answer(auth.login(r.email(), r.password(), r.challengeToken(), trustedCode(request), request.getRemoteAddr(), device(request)),
+                request, response);
     }
 
     @PostMapping("/login/two-factor")
     ResponseEntity<SessionService.SessionView> loginTwoFactor(@Valid @RequestBody TwoFactorLoginRequest r, HttpServletRequest request,
             HttpServletResponse response) {
-        return started(auth.loginSecondFactor(r.ticket(), r.code(), request.getRemoteAddr(), device(request)), request, response);
+        AuthService.SecondFactor entered = auth.loginSecondFactor(r.ticket(), r.code(), Boolean.TRUE.equals(r.trustComputer()), trustedCode(request),
+                request.getRemoteAddr(), device(request));
+        ResponseEntity<SessionService.SessionView> session = started(entered.session(), request, response);
+        if (entered.trustedCode() == null) {
+            return session;
+        }
+        // A copy: the headers of a built response are read-only, and this one gains a second Set-Cookie.
+        HttpHeaders headers = new HttpHeaders();
+        session.getHeaders().forEach((name, values) -> values.forEach(value -> headers.add(name, value)));
+        headers.add(HttpHeaders.SET_COOKIE, TrustedComputerCookie.create(entered.session().accountId(), entered.trustedCode()).toString());
+        return ResponseEntity.ok().headers(headers).body(session.getBody());
     }
 
     @PostMapping("/logout")
@@ -133,7 +153,7 @@ class AuthController {
     @PostMapping("/invitations/{code}/accept")
     ResponseEntity<?> accept(@PathVariable String code, @Valid @RequestBody AcceptRequest r, HttpServletRequest request,
             HttpServletResponse response) {
-        return answer(auth.acceptInvite(code, r.password(), request.getRemoteAddr(), device(request)), request, response);
+        return answer(auth.acceptInvite(code, r.password(), trustedCode(request), request.getRemoteAddr(), device(request)), request, response);
     }
 
     @PostMapping("/password-reset")
@@ -192,6 +212,23 @@ class AuthController {
     ResponseEntity<Void> endOtherSessions(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request) {
         sessions.endOthers(require(principal).accountId(), principal.sessionId(), request.getRemoteAddr());
         return ResponseEntity.noContent().build();
+    }
+
+    /** RN-ACE-31: the trusted computers of the own account; "current" is the one whose cookie came with the request. */
+    @GetMapping("/trusted-computers")
+    List<TrustedComputers.Item> listTrustedComputers(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request) {
+        UUID account = require(principal).accountId();
+        return trusted.list(account, TrustedComputerCookie.read(request, account));
+    }
+
+    /** Only takes access away, so no password nor code is asked and no session ends. */
+    @DeleteMapping("/trusted-computers/{id}")
+    ResponseEntity<Void> forgetTrustedComputer(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            HttpServletRequest request) {
+        UUID account = require(principal).accountId();
+        boolean here = trusted.forget(account, id, TrustedComputerCookie.read(request, account), request.getRemoteAddr());
+        var answer = ResponseEntity.noContent();
+        return (here ? answer.header(HttpHeaders.SET_COOKIE, TrustedComputerCookie.clear(account).toString()) : answer).build();
     }
 
     record EmailPreferencesRequest(Object announcements) {}

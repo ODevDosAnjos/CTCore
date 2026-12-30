@@ -412,6 +412,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     await user.click(screen.getByRole("menuitem", { name: /^Trocar Turma$/i }));
     const janela = await screen.findByRole("dialog", { name: /^Trocar Turma$/i });
     await user.selectOptions(await within(janela).findByLabelText("Nova Turma Principal"), "k3");
+    await waitFor(() => expect(within(janela).getByRole("button", { name: /^Trocar turma$/i })).toBeEnabled());
     await user.click(within(janela).getByRole("button", { name: /^Trocar turma$/i }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0].url).toBe("/api/v1/students/s1/modalities/m1/class");

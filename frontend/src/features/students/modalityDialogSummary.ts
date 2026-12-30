@@ -14,7 +14,6 @@ export interface ClassChoice {
   name: string;
   schedule?: Slot[];
   activeStudents?: number;
-  capacity?: number | null;
   ageRange?: { name?: string; minAge: number; maxAge: number | null } | null;
 }
 
@@ -29,9 +28,9 @@ export interface PlanChoice {
   weeklyFrequency?: 2 | 3 | null;
 }
 
-/** "Jiu-Jitsu Adulto · Ter e Qui 7h · 18 de 25": o nome da turma já traz o horário (RN-TUR-01), então ele não se repete entre parênteses (issue 954). */
+/** "Jiu-Jitsu Adulto · Ter e Qui 7h · 18 alunos": o nome da turma já traz o horário (RN-TUR-01), então ele não se repete entre parênteses (issue 954). */
 export function classLabel(t: TFunction, c: ClassChoice): string {
-  const filled = c.activeStudents === undefined ? "" : ` · ${c.capacity != null ? t(`${k}occupancy`, { count: c.activeStudents, max: c.capacity }) : t(`${k}enrolled`, { count: c.activeStudents })}`;
+  const filled = c.activeStudents === undefined ? "" : ` · ${t(`${k}enrolled`, { count: c.activeStudents })}`;
   return `${c.name}${filled}`;
 }
 

@@ -1,5 +1,6 @@
 // RF-MAT-06: regras puras da grade do cadastro rápido (colagem, formatos, idade, limite). O servidor confere de novo.
 import { formatPhone, isValidPhone, onlyDigits, parseDate } from "@/components/fields/masks";
+import type { AgeConfirmation } from "../ageRange";
 import type { QuickRegistrationRow } from "../types";
 
 /** Ordem das colunas, a mesma da colagem (D5). */
@@ -10,7 +11,7 @@ export type ListColumn = (typeof LISTS)[number];
 export const MAX_ROWS = 200;
 
 /** Nas colunas de lista, o valor é o id escolhido ou o texto colado, resolvido pelo nome quando a lista chega. */
-export type QuickRow = Record<Column, string> & { key: number; confirmDuplicate: boolean };
+export type QuickRow = Record<Column, string> & { key: number; confirmDuplicate: boolean; /** Turma fora da faixa etária confirmada (RN-MAT-23). */ ageConfirmation?: AgeConfirmation };
 export type Option = { id: string; name: string };
 export type RowError = "name" | "birthDate" | "phone" | "email" | "required" | "allOrNothing" | "notFound";
 
@@ -57,6 +58,7 @@ export function withValue(row: QuickRow, column: Column, value: string): QuickRo
   const next = { ...row, [column]: column === "birthDate" ? maskBirth(value) : column === "phone" || column === "guardianPhone" ? formatPhone(value) : value };
   if (column === "modalityId" && value !== row.modalityId) Object.assign(next, { classId: "", planId: "" });
   if (column === "name" || column === "birthDate") next.confirmDuplicate = false;
+  if (column === "birthDate" || column === "modalityId" || column === "classId") delete next.ageConfirmation;
   return next;
 }
 
@@ -115,6 +117,7 @@ export function toPayload(row: QuickRow, resolved: Partial<Record<ListColumn, st
     guardianPhone: minor ? onlyDigits(row.guardianPhone) : undefined,
     ...(full ? resolved : {}),
     confirmDuplicate: row.confirmDuplicate || undefined,
+    ageConfirmation: row.ageConfirmation,
   };
 }
 

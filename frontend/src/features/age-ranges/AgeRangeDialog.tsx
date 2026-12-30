@@ -114,9 +114,11 @@ export function AgeRangeDialog({
       footer={
         <>
           {onDelete && (
-            <Button writes type="button" variant="dangerSolid" className="mr-auto" disabled={busy} onClick={onDelete}>
-              {t("ageRanges.delete")}
-            </Button>
+            <div className="mr-auto flex">
+              <Button writes type="button" variant="dangerSolid" disabled={busy} onClick={onDelete}>
+                {t("ageRanges.delete")}
+              </Button>
+            </div>
           )}
           <Button type="button" variant="outline" onClick={onClose}>
             {t("common.cancel")}

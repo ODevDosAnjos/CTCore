@@ -6,6 +6,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { setScenarios } from "@/mocks/handlers";
 import { mockPermissions } from "@/mocks/permissions";
 import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
@@ -267,5 +268,29 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     const { container } = setup();
     await screen.findByText("Davi Nogueira");
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+// #1254: sem as rotas trocadas do `setup()`, a tela lê o servidor simulado com cenários, como no `npm run dev`. O `setup.ts` os desliga depois de cada teste.
+describe("BenefitsPage com o cenário do mock (#1254)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
+    setScenarios(true);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("o benefício antigo, sem código de motivo, mostra o texto", async () => {
+    await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ana@exemplo.com", password: "segredo123" }) });
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={["/beneficios"]}>
+          <SessionProvider>
+            <App />
+          </SessionProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    expect((await screen.findAllByText("Bolsa integral do projeto social")).length).toBeGreaterThan(0);
   });
 });

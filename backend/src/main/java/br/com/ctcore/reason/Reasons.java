@@ -36,7 +36,9 @@ public final class Reasons {
         REFUND("STUDENT_REQUEST", "DUPLICATE_PAYMENT", "WRONG_VALUE", "AGREEMENT", "SERVICE_NOT_PROVIDED"),
         /** RF-PNL-14: the platform Owner turns off the two-step of an account. */
         RESET_TWO_FACTOR("DEVICE_LOST", "DEVICE_REPLACED"),
-        CANCEL_PAYABLE("ENTERED_BY_MISTAKE", "DUPLICATE", "NOT_OWED", "SERVICE_CANCELED");
+        CANCEL_PAYABLE("ENTERED_BY_MISTAKE", "DUPLICATE", "NOT_OWED", "SERVICE_CANCELED"),
+        /** RN-CPG-07: own codes, because WRONG_VALUE already means "Valor diferente do devido". */
+        UNDO_PAYABLE_PAYMENT("PAID_WRONG_ACCOUNT", "PAID_WRONG_VALUE", "PAID_WRONG_DATE_OR_METHOD");
 
         private final List<String> codes;
 
@@ -85,7 +87,9 @@ public final class Reasons {
             Map.entry("ABOVE_LEVEL_SKILL", "Nível técnico acima do atual"), Map.entry("UNRECORDED_GRADUATION", "Graduação anterior não registrada"),
             Map.entry("DUPLICATE_PAYMENT", "Pagamento em duplicidade"), Map.entry("SERVICE_NOT_PROVIDED", "Serviço não prestado"),
             Map.entry("DEVICE_LOST", "Perdeu o celular ou foi roubado"), Map.entry("DEVICE_REPLACED", "Trocou de celular ou apagou o aplicativo"),
-            Map.entry("SERVICE_CANCELED", "Serviço cancelado"), Map.entry("WRONG_LEVEL_OR_DEGREE", "Nível ou grau errado"), Map.entry("WRONG_DATE", "Data errada"), Map.entry("DUPLICATE_RECORD", "Registro em duplicidade"));
+            Map.entry("SERVICE_CANCELED", "Serviço cancelado"),
+            Map.entry("PAID_WRONG_ACCOUNT", "Paguei a conta errada"), Map.entry("PAID_WRONG_VALUE", "Valor errado"), Map.entry("PAID_WRONG_DATE_OR_METHOD", "Data ou meio errado"),
+            Map.entry("WRONG_LEVEL_OR_DEGREE", "Nível ou grau errado"), Map.entry("WRONG_DATE", "Data errada"), Map.entry("DUPLICATE_RECORD", "Registro em duplicidade"));
 
     private Reasons() {}
 

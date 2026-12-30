@@ -1,4 +1,5 @@
 import type { ReasonValue } from "@/features/reasons/reasons";
+import type { AgeConfirmation } from "../ageRange";
 import type { Enrollment, StudentInput } from "../types";
 
 // Espelha EnrollmentConclusionRequest, EnrollmentPreview, EnrollmentConcluded e OriginProofStored do OpenAPI (RF-MAT-01, #67). Valores em centavos.
@@ -23,6 +24,7 @@ export interface ConclusionModality {
   planId: string;
   benefit?: BenefitInput | null;
   origin?: OriginInput | null;
+  ageConfirmations?: AgeConfirmation[];
 }
 export interface ConclusionUnit {
   unitId: string;
@@ -67,6 +69,8 @@ export interface EnrollmentPreview {
   modalities: PreviewModality[];
   units: PreviewUnit[];
   openDebt: OpenDebt;
+  /** Turmas escolhidas fora da faixa etária; a conclusão pede a confirmação de cada uma (RN-MAT-23). */
+  ageWarnings: AgeConfirmation[];
 }
 export interface EnrollmentCharge {
   id: string;
@@ -115,6 +119,8 @@ export interface ModalityDraft {
   planId: string;
   benefit: BenefitDraft;
   origin: OriginDraft;
+  /** Turmas fora da faixa etária que a gestão confirmou; cai ao reabrir o rascunho. */
+  ageConfirmations?: AgeConfirmation[];
 }
 export interface UnitDraft {
   feeExempt: boolean;
@@ -146,9 +152,6 @@ export interface ClassWarnings {
   studentAge: number;
   ageRange: { id: string; name: string; minAge: number; maxAge: number | null } | null;
   ageOutOfRange: boolean;
-  capacity: number | null;
-  activeStudents: number;
-  overCapacity: boolean;
 }
 
 // Rascunho da etapa 1 (fica no Wizard para não se perder ao voltar). CPF e celular são só dígitos.

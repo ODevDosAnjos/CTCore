@@ -34,4 +34,8 @@ describe("FileField (CA3, CA4, CA10)", () => {
     expect(await axeViolations(container)).toEqual([]);
     document.documentElement.classList.remove("dark");
   });
+  it("817: a classe de quem usa soma ao alinhamento padrão", () => {
+    const { container } = render(<FileField aria-label="Comprovante" className="justify-center" />);
+    expect(container.firstElementChild).toHaveClass("flex", "flex-wrap", "items-center", "gap-3", "justify-center");
+  });
 });

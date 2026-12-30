@@ -138,6 +138,7 @@ public class ManualDeactivation {
                 jdbc.sql("update charge set block_from = :today, block_pause_days = 0 where organization_id = :org and enrollment_modality_id = :row")
                         .param("today", LocalDate.ofInstant(clock.instant(), ZoneId.of(r.timezone()))).param("org", org).param("row", r.id()).update();
                 record(who, r, "student.modality_reactivated", "ACTIVE", reason, ip);
+                notice.record(org, r.student(), r.id(), SituationNotice.Change.REACTIVATED);
             }
             return rows;
         });
@@ -177,7 +178,10 @@ public class ManualDeactivation {
         jdbc.sql("update enrollment_modality set status = 'BLOCKED_MANAGEMENT', blocked_at = :now where organization_id = :org and id in (:ids)")
                 .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("org", who.organizationId())
                 .param("ids", rows.stream().map(Row::id).toList()).update();
-        rows.forEach(r -> record(who, r, "student.modality_inactivated", "BLOCKED_MANAGEMENT", reason, ip));
+        rows.forEach(r -> {
+            record(who, r, "student.modality_inactivated", "BLOCKED_MANAGEMENT", reason, ip);
+            notice.record(who.organizationId(), r.student(), r.id(), SituationNotice.Change.BLOCKED);
+        });
     }
 
     private void record(AccountPrincipal who, Row r, String action, String status, Clean reason, String ip) {

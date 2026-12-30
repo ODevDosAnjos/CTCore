@@ -22,6 +22,8 @@ import org.springframework.mock.env.MockEnvironment;
 @ExtendWith(OutputCaptureExtension.class)
 class EnvironmentGuardTest {
     private static final EnvironmentGuard.RoleCheck PLAIN = (url, user, password) -> false;
+    /** Base64 de 32 letras "b": fictício, e diferente do valor do perfil local. */
+    private static final String PAY_LINK_KEY = "YmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmI=";
 
     private static MockEnvironment nothingSet() throws Exception {
         MockEnvironment env = new MockEnvironment();
@@ -34,7 +36,7 @@ class EnvironmentGuardTest {
                 .withProperty("DB_MIGRATION_USER", "owner_role").withProperty("DB_MIGRATION_PASSWORD", "synthetic-owner")
                 .withProperty("APP_BASE_URL", "https://app.ctcore.example").withProperty("STORAGE_ENDPOINT", "https://files.ctcore.example")
                 .withProperty("STORAGE_ACCESS_KEY", "synthetic-access").withProperty("STORAGE_SECRET_KEY", "synthetic-storage")
-                .withProperty("TWO_FACTOR_ENCRYPTION_KEY", "synthetic-key");
+                .withProperty("TWO_FACTOR_ENCRYPTION_KEY", "synthetic-key").withProperty("PAYMENT_LINK_KEY", PAY_LINK_KEY);
     }
 
     @Test
@@ -51,7 +53,7 @@ class EnvironmentGuardTest {
         assertThatThrownBy(() -> EnvironmentGuard.check(env, (url, user, password) -> {
             throw new AssertionError("não deveria conectar");
         })).isInstanceOf(IllegalStateException.class).hasMessageContainingAll("APP_BASE_URL", "DB_HOST", "DB_RUNTIME_PASSWORD", "DB_MIGRATION_PASSWORD",
-                "STORAGE_ENDPOINT", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY", "TWO_FACTOR_ENCRYPTION_KEY");
+                "STORAGE_ENDPOINT", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY", "TWO_FACTOR_ENCRYPTION_KEY", "PAYMENT_LINK_KEY");
     }
 
     @ParameterizedTest
@@ -64,6 +66,8 @@ class EnvironmentGuardTest {
             "APP_BASE_URL, https://endereço inválido, APP_BASE_URL",
             "STORAGE_ENDPOINT, http://localhost:8333, STORAGE_ENDPOINT", "STORAGE_ENDPOINT, http://[::1]:8333, STORAGE_ENDPOINT", "STORAGE_ENDPOINT, '', STORAGE_ENDPOINT",
             "STORAGE_ACCESS_KEY, dev, STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY, dev-secret, STORAGE_SECRET_KEY", "TWO_FACTOR_ENCRYPTION_KEY, '', TWO_FACTOR_ENCRYPTION_KEY",
+            "PAYMENT_LINK_KEY, '', PAYMENT_LINK_KEY", "PAYMENT_LINK_KEY, YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=, PAYMENT_LINK_KEY",
+            "PAYMENT_LINK_KEY, YWJj, PAYMENT_LINK_KEY", "PAYMENT_LINK_KEY, não é base64, PAYMENT_LINK_KEY",
     })
     @DisplayName("CA12, CA14: cada valor de desenvolvimento, sozinho, impede a subida e cita só a própria variável")
     void eachProblemAlone(String variable, String value, String expected) throws Exception {
@@ -91,6 +95,23 @@ class EnvironmentGuardTest {
         assertThatCode(() -> EnvironmentGuard.check(env, (url, user, password) -> true)).doesNotThrowAnyException();
         assertThat(output.getAll()).contains("APP_BASE_URL", "STORAGE_SECRET_KEY", "BYPASSRLS", "ERROR");
         for (String value : List.of("ctcore.example", "app_role", "owner_role", "synthetic", "dev-secret")) assertThat(output.getAll()).doesNotContain(value);
+    }
+
+    @Test
+    @DisplayName("Issue 1290: a homologação sobe sem PAYMENT_LINK_KEY e registra o nome da variável")
+    void stagingStartsWithoutThePayLinkKey(CapturedOutput output) throws Exception {
+        MockEnvironment env = complete().withProperty("CTCORE_SEED", "homologacao").withProperty("PAYMENT_LINK_KEY", "");
+        assertThatCode(() -> EnvironmentGuard.check(env, PLAIN)).doesNotThrowAnyException();
+        assertThat(output.getAll()).contains("PAYMENT_LINK_KEY", "ERROR");
+    }
+
+    @Test
+    @DisplayName("Issue 1290: o perfil local e os testes usam o mesmo valor fixo que a produção recusa")
+    void localPayLinkKeyIsTheRefusedOne() throws Exception {
+        for (String file : new String[] {"application-local.yml", "config/application.properties"}) {
+            assertThat(new ClassPathResource(file).getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).as(file)
+                    .contains(EnvironmentGuard.LOCAL_PAYMENT_LINK_KEY);
+        }
     }
 
     @ParameterizedTest

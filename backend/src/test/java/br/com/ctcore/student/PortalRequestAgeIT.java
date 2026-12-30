@@ -13,7 +13,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RN-MAT-16, RN-MAT-23 (#1181): o portal marca e o servidor recusa a turma e o plano fora da faixa etária do aluno. Hoje é 16/12/2026. */
+/**
+ * RN-MAT-16, RN-MAT-23 (#1181, issue 1281): o portal marca e o servidor recusa a turma e o plano fora da faixa etária do aluno; ao aprovar, a gestão
+ * confirma a turma fora da faixa. Hoje é 16/12/2026.
+ */
 @Import(PortalClock.class)
 class PortalRequestAgeIT extends PortalRequestBase {
     private record World(Tenant t, UUID kid, Setup m, AccountPrincipal who) {}
@@ -108,7 +111,7 @@ class PortalRequestAgeIT extends PortalRequestBase {
     }
 
     @Test
-    @DisplayName("CA6: pedido antigo de turma fora da faixa é recusado ao aprovar e segue aberto; o de plano fica a critério da gestão")
+    @DisplayName("CA6: pedido antigo de turma fora da faixa só é aprovado com a confirmação e sem ela segue aberto; o de plano fica a critério da gestão")
     void alreadyOpen() throws Exception {
         World w = world("2017-03-10");
         String klass = body(request(w.who(), w.kid(), classChange(w.m()))).get("id").asText(), plan = body(request(w.who(), w.kid(), planChange(w.m()))).get("id").asText();
@@ -118,12 +121,19 @@ class PortalRequestAgeIT extends PortalRequestBase {
         var admin = manager(w.t(), Role.ADMINISTRATOR, w.t().unitId());
 
         String base = "/api/v1/students/" + w.kid() + "/modalities/" + w.m().row();
-        var byClass = call(MockMvcRequestBuilders.put(base + "/class").contentType("application/json")
-                .content("{\"primaryClassId\":\"" + w.m().otherClass() + "\",\"otherClassIds\":[],\"portalRequestId\":\"" + klass + "\"}"), admin).getResponse();
-        assertThat(byClass.getStatus()).as(byClass.getContentAsString()).isEqualTo(422);
-        assertThat(byClass.getContentAsString()).contains("primaryClassId").contains("faixa etária");
+        String change = "{\"primaryClassId\":\"" + w.m().otherClass() + "\",\"otherClassIds\":[],\"portalRequestId\":\"" + klass + "\"%s}";
+        var byClass = call(MockMvcRequestBuilders.put(base + "/class").contentType("application/json").content(change.formatted("")), admin).getResponse();
+        assertThat(byClass.getStatus()).as(byClass.getContentAsString()).isEqualTo(409);
+        assertThat(byClass.getContentAsString()).contains("AGE_RANGE_NOT_CONFIRMED", "primaryClassId", "9 anos, faixa 18 ou mais");
         assertThat(requests("id = ?::uuid and status = 'OPEN'", klass)).isEqualTo(1);
-        assertThat(manage("POST", "/" + klass + "/refuse", admin, "{\"reason\":\"OTHER\",\"reasonText\":\"Turma de outra idade\"}").getStatus()).isEqualTo(200);
+        assertThat(auditsOf("student.class_changed", w.kid().toString())).isZero();
+
+        String seen = ",\"ageConfirmations\":[{\"classId\":\"" + w.m().otherClass() + "\",\"studentAge\":9,\"minAge\":18,\"maxAge\":null}]";
+        var confirmed = call(MockMvcRequestBuilders.put(base + "/class").contentType("application/json").content(change.formatted(seen)), admin).getResponse();
+        assertThat(confirmed.getStatus()).as(confirmed.getContentAsString()).isEqualTo(200);
+        assertThat(requests("id = ?::uuid and status = 'APPROVED'", klass)).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select after_data -> 'ageRangeConfirmed' -> 0 ->> 'studentAge' from audit_log where action = 'student.class_changed' "
+                + "and entity_id = ?", String.class, w.kid().toString())).isEqualTo("9");
 
         var byPlan = call(MockMvcRequestBuilders.put(base + "/plan").contentType("application/json")
                 .content("{\"planId\":\"" + w.m().otherPlan() + "\",\"portalRequestId\":\"" + plan + "\"}"), admin).getResponse();

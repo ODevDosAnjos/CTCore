@@ -136,6 +136,8 @@ export const routes: AppRoute[] = [
   m("dailyReceipts", "/cobrancas/recebimentos", "COLLECTIONS", "finance", "Receipt"),
   // RF-CPG-02 (issues 793 e 795): Financeiro › Contas a Pagar.
   m("payables", "/contas-a-pagar", "COLLECTIONS", "finance", "FileText"),
+  // RN-CPG-07 (issue 1278): histórico da conta, em gaveta sobre a lista.
+  sub("payablePanel", "/contas-a-pagar/:id", "payables", "COLLECTIONS", { parent: "payables" }),
   sub("chargePanel", "/cobrancas/:id", "collections", "COLLECTIONS", { parent: "collections" }),
   sub("chargeRenegotiate", "/cobrancas/:id/renegociar", "collections", "COLLECTIONS", { trail: "charges.renegotiate.title" }),
   sub("chargePreview", "/cobrancas/previa", "upcomingCharges", "COLLECTIONS", { redirect: "/cobrancas/proximas-mensalidades" }),

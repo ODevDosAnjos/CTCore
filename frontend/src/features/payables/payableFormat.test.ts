@@ -25,10 +25,10 @@ describe("payableFormat (RF-CPG-02)", () => {
   });
 
   it("payableActions: regra de cada situação (D6)", () => {
-    expect(payableActions({ status: "PAYABLE", amountCents: 1, recurrenceActive: false })).toEqual({ pay: true, confirm: false, edit: true, cancel: true, stop: false });
-    expect(payableActions({ status: "OVERDUE", amountCents: null, recurrenceActive: true })).toEqual({ pay: false, confirm: true, edit: true, cancel: true, stop: true });
-    expect(payableActions({ status: "PAID", amountCents: 1, recurrenceActive: true })).toEqual({ pay: false, confirm: false, edit: false, cancel: false, stop: true });
-    expect(payableActions({ status: "CANCELED", amountCents: 1, recurrenceActive: false })).toEqual({ pay: false, confirm: false, edit: false, cancel: false, stop: false });
+    expect(payableActions({ status: "PAYABLE", amountCents: 1, recurrenceActive: false })).toEqual({ pay: true, undo: false, confirm: false, edit: true, cancel: true, stop: false });
+    expect(payableActions({ status: "OVERDUE", amountCents: null, recurrenceActive: true })).toEqual({ pay: false, undo: false, confirm: true, edit: true, cancel: true, stop: true });
+    expect(payableActions({ status: "PAID", amountCents: 1, recurrenceActive: true })).toEqual({ pay: false, undo: true, confirm: false, edit: false, cancel: false, stop: true });
+    expect(payableActions({ status: "CANCELED", amountCents: 1, recurrenceActive: false })).toEqual({ pay: false, undo: false, confirm: false, edit: false, cancel: false, stop: false });
   });
 
   it("fetchPayables: aba, período do vencimento e total do filtro vão como o contrato pede", async () => {

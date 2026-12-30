@@ -95,6 +95,36 @@ test("Recebimentos: período no endereço e período fora do limite é recusado"
   await expect(page.getByRole("alert").filter({ hasText: "Escolha um período entre" })).toContainText("até 366 dias");
 });
 
+// RF-COB-08 (issue 1265): o estorno não muda o que entrou no dia; aparece como "Devolvido" e o recebido do período desconta, na moldura e a 360 px.
+test("Recebimentos: estorno parcial aparece como Devolvido e sai do recebido", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-10-20T12:00:00") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  const charge = await enroll(page);
+  const statuses = await page.evaluate(async (id) => {
+    const post = (path: string, body: unknown) => fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.status);
+    return [
+      await post(`/charges/${id}/payments`, { method: "CASH" }),
+      await post(`/charges/${id}/refund`, { key: crypto.randomUUID(), kind: "PARTIAL", amountCents: 5000, reason: "STUDENT_REQUEST" }),
+    ];
+  }, charge);
+  expect(statuses).toEqual([201, 200]);
+  await open(page, "/cobrancas/recebimentos");
+  await expect(page.getByRole("heading", { name: "Recebimentos", level: 1 })).toBeVisible();
+  await pickUnit(page);
+  const total = page.getByText("Recebido no período").locator("..");
+  await expect(total).toContainText(/R\$\s150,00/);
+  await expect(total).toContainText("Devolvido");
+  await expect(page.getByRole("row").filter({ hasText: "Devolvido" }).first()).toContainText(/-R\$\s50,00/);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(total).toContainText(/-R\$\s50,00/);
+  expect(await noSideScroll(page)).toBe(true);
+  expect(await violations(page)).toEqual([]);
+});
+
 // RF-COB-03 (issue 915): no menu; o endereço antigo leva ao novo; a linha do dia lista os alunos, com os valores à direita, e o nome abre a ficha.
 test("Próximas mensalidades: menu, endereço antigo, linha do dia até a ficha", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -216,6 +246,70 @@ test("Cobranças: cancelar em lote pela barra de seleção", async ({ page }) =>
   await expect(page.getByText("1 cobrança cancelada.")).toBeVisible();
   await expect(page.getByText("1 selecionado")).toHaveCount(0);
 });
+
+// Issue 1279 (RN-COB-11, RF-COB-04): cobrança avulsa para uma turma e para os marcados em Alunos, e pagamento de várias, a 360 px e dentro da moldura; axe nos dois temas.
+for (const scheme of ["light", "dark"] as const) {
+  test(`Cobrança em grupo e pagamento em grupo a 360 px (${scheme})`, async ({ page }) => {
+    const ADULT = "00000000-0000-0000-0000-000000000701";
+    const MINOR = "00000000-0000-0000-0000-000000000702";
+    const CLASS = "00000000-0000-0000-0000-000000000601";
+    await page.emulateMedia({ colorScheme: scheme });
+    await login(page);
+    await enroll(page);
+    await page.setViewportSize({ width: 360, height: 800 });
+    // O MSW sem cenários não tem alunos na turma: a resposta dela leva o matriculado e mais um, que a pessoa tira da lista.
+    await page.waitForFunction("window.__mswOverride");
+    const roster = { id: CLASS, unit: { id: CENTRO, name: "Unidade Centro" }, students: [{ id: ADULT, name: "Aluno Adulto Fictício" }, { id: MINOR, name: "Aluno Menor Fictício" }] };
+    await page.evaluate(`window.__mswOverride({ method: "get", path: "/classes/${CLASS}", status: 200, body: ${JSON.stringify(roster)} })`);
+    const fill = async (description: string) => {
+      const dialog = page.getByRole("dialog", { name: "Nova Cobrança Avulsa" });
+      await dialog.getByLabel(/Descrição/).fill(description);
+      await dialog.getByLabel(/Valor/).fill("12000");
+      await dialog.getByLabel(/Vencimento/).fill("2099-01-31");
+      return dialog;
+    };
+
+    await open(page, "/cobrancas");
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible(); // dentro da moldura
+    await page.getByRole("button", { name: "Nova cobrança", exact: true }).click();
+    const byClass = page.getByRole("dialog", { name: "Nova Cobrança Avulsa" });
+    await byClass.getByText("Uma turma", { exact: true }).click();
+    const unit = byClass.getByRole("combobox", { name: /Unidade/ });
+    if (await unit.isVisible()) await unit.selectOption(CENTRO);
+    await byClass.getByRole("combobox", { name: /^Turma/ }).selectOption(CLASS);
+    await byClass.getByRole("checkbox", { name: "Aluno Menor Fictício" }).uncheck();
+    await fill("Exame de faixa");
+    await expect(byClass.getByText("1 cobrança · R$ 120,00")).toBeVisible();
+    expect(await noSideScroll(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
+    await byClass.getByRole("button", { name: "Criar cobranças" }).click();
+    await expect(page.getByText("1 cobrança criada.").first()).toBeVisible();
+
+    await open(page, "/alunos");
+    await page.getByRole("checkbox", { name: "Selecionar Aluno Adulto Fictício" }).check();
+    await page.getByRole("button", { name: "Nova Cobrança", exact: true }).click();
+    const marked = await fill("Camiseta");
+    await expect(marked.getByRole("checkbox", { name: "Aluno Adulto Fictício" })).toBeChecked();
+    expect(await violations(page)).toEqual([]);
+    await marked.getByRole("button", { name: "Criar cobranças" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // A mensalidade da matrícula e as duas avulsas.
+    await open(page, "/cobrancas");
+    const boxes = page.getByRole("checkbox", { name: /^Selecionar cobrança de/ });
+    await expect(boxes.nth(2)).toBeVisible();
+    const marcadas = await boxes.all();
+    for (const box of marcadas) await box.check();
+    await page.getByRole("button", { name: "Registrar Pagamento", exact: true }).click();
+    const pay = page.getByRole("dialog", { name: "Registrar Pagamentos" });
+    await expect(pay.getByRole("region", { name: "Cobranças marcadas" })).toBeVisible();
+    expect(await noSideScroll(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
+    await pay.getByRole("button", { name: "Registrar pagamentos" }).click();
+    await expect(page.getByText(new RegExp(`^${marcadas.length} pagamentos registrados\\.`)).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Registrar Pagamento", exact: true })).toHaveCount(0); // a seleção foi limpa
+  });
+}
 
 // Issue 1287 (RN-ACE-32): o Administrador sem as liberações não vê cancelar nem o faturamento. A sessão simulada vive na página:
 // a Ana matricula o aluno pela API e, sem recarregar, quem entra pela tela é o Administrador sem nada liberado.

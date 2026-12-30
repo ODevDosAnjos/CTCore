@@ -62,11 +62,10 @@
   },
   "precos": {
     "titulo": "Preços · ctcore",
-    "descricao": "R$ 150,00 por mês por organização, com todas as unidades e toda a equipe incluídas. Alunos não pagam.",
+    "descricao": "Um valor mensal único por organização, com todas as unidades e toda a equipe incluídas. Alunos não pagam.",
     "h1": "Preços",
     "texto": "Um valor único por organização. Unidades, equipe e alunos não mudam o valor.",
     "baseNome": "Assinatura",
-    "baseValor": "R$ 150,00",
     "baseUnidade": "por mês",
     "baseTexto": "Inclui a organização, todas as unidades e toda a equipe.",
     "incluidoTitulo": "Tudo incluído",
@@ -79,6 +78,12 @@
       "Suporte por e-mail em até 1 dia útil"
     ],
     "nota": "Sem plano anual. A assinatura é cobrada todo mês.",
+    "carregando": "Carregando o preço…",
+    "indisponivel": "Preço indisponível no momento",
+    "falha": "Não foi possível carregar os preços agora.",
+    "tentar": "Tentar de novo",
+    "ajuda": "Se continuar assim, escreva para",
+    "semScript": "Ative o JavaScript para ver os preços ou escreva para",
     "cta": "Criar minha academia"
   },
   "contato": {

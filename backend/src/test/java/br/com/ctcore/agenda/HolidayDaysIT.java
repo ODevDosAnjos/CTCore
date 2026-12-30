@@ -205,7 +205,6 @@ class HolidayDaysIT extends NoClassDayBase {
         slot.put("endsAt", "19:00");
         Map<String, Object> klass = new LinkedHashMap<>();
         klass.put("unitId", s.t().unitId());
-        klass.put("capacity", 20);
         klass.put("modalityId", s.judo());
         klass.put("schedule", List.of(slot));
         klass.put("headTeacherId", s.teacher());

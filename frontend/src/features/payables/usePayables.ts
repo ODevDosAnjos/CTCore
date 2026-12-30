@@ -31,6 +31,7 @@ export const updatePayable = (id: string, body: PayableInput) => api<Payable>(`/
 export const confirmAmount = (id: string, amountCents: number) => post<Payable>(`/payables/${id}/confirm-amount`, { amountCents });
 export const cancelPayable = (id: string, body: { reason?: string; reasonText?: string }) => post<Payable>(`/payables/${id}/cancel`, body);
 export const stopRecurrence = (id: string) => post<Payable>(`/payables/${id}/stop-recurrence`);
+export const undoPayment = (id: string, body: { paidAt: string | null; reason?: string; reasonText?: string }) => post<Payable>(`/payables/${id}/undo-payment`, body);
 /** Multipart: `paidOn`, `method` e, se houver, `file` (comprovante). */
 export function payPayable(id: string, body: { paidOn: string; method: string; file?: File }) {
   const form = new FormData();

@@ -1,5 +1,6 @@
 package br.com.ctcore.student;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.billing.BillingFixtures;
@@ -39,6 +40,7 @@ class PortalRequestJobIT extends PortalRequestBase {
         var who = portal(t, acc, Role.STUDENT);
         String old = body(request(who, s, planChange(a))).get("id").asText();
         String recent = body(request(who, s, planChange(b))).get("id").asText();
+        PortalNoticeFixtures.link(adminJdbc(), t.orgId(), acc, "STUDENT");
         age(old, 30);
         age(recent, 29);
 
@@ -55,6 +57,10 @@ class PortalRequestJobIT extends PortalRequestBase {
         assertThat(job.runOnce()).isZero();
         assertThat(mails("aluno@portal.example")).isEqualTo(1);
         assertThat(auditsOf("portal_request.expired", old)).isEqualTo(1);
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "REQUEST_EXPIRED")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(acc);
+            assertThat(n.get("body")).isEqualTo("O seu pedido de troca de plano ficou sem resposta por 30 dias e venceu. Nada foi alterado na sua matrícula.");
+        });
     }
 
     @Test
@@ -76,6 +82,7 @@ class PortalRequestJobIT extends PortalRequestBase {
         adminJdbc().update("update charge set due_on = ? where id = ?", requested.minusDays(3), earlier);
         adminJdbc().update("update charge set due_on = ? where id = ?", requested.plusDays(2), later);
         UUID benefit = BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), s, a.row(), "PERCENT", 10, null, "ACTIVE");
+        PortalNoticeFixtures.link(adminJdbc(), t.orgId(), acc, "STUDENT");
 
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(status(due)).isEqualTo("CLOSED");
@@ -93,6 +100,11 @@ class PortalRequestJobIT extends PortalRequestBase {
 
         assertThat(job.runOnce()).isZero();
         assertThat(mails("aluno@portal.example")).isEqualTo(1);
+        // #1288: um aviso só, o do pedido; a situação da modalidade não repete.
+        String modality = adminJdbc().queryForObject("select name from modality where id = ?", String.class, a.modality());
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "REQUEST_CLOSED")).singleElement()
+                .satisfies(n -> assertThat(n.get("body")).isEqualTo("A modalidade " + modality + " foi encerrada, a seu pedido."));
+        assertThat(PortalNoticeFixtures.count(adminJdbc())).isEqualTo(1);
     }
 
     @Test

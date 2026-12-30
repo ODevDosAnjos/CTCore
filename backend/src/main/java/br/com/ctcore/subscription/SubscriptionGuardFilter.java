@@ -9,6 +9,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,9 +17,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * RN-ASS-08 e 14: com a assinatura Somente leitura, os perfis de gestão não gravam (portal e pagamento do aluno seguem); Suspensa, Cancelada e Encerrada bloqueiam tudo.
+ * RN-ASS-28: em Somente leitura a gestão ainda registra pagamento de aluno e confirma ou recusa comprovante.
  * Lê a situação gravada (D5). Organização sem assinatura não sofre restrição (D3). A tela e as rotas da assinatura, a sessão e o aviso do provedor ficam liberados.
  */
 public class SubscriptionGuardFilter extends OncePerRequestFilter {
+    private static final String ID = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
+    /** RN-ASS-28: as únicas escritas da gestão em Somente leitura. Ficam fora de {@code exempt()}, que também abriria a Suspensa. */
+    private static final Pattern PAYMENT_WRITE = Pattern.compile("/api/v1/(?:charges/(?:" + ID + "/)?payments|payment-proofs/" + ID + "/(?:confirm|refuse))");
+
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
     private final SecurityErrorHandlers errors;
@@ -33,12 +39,17 @@ public class SubscriptionGuardFilter extends OncePerRequestFilter {
     static ErrorCode decide(SubscriptionSituation status, String method, boolean management, String path) {
         if (status == null || exempt(path)) return null;
         if (status.blocksAll()) return ErrorCode.SUBSCRIPTION_SUSPENDED;
-        if (status.blocksWrites() && writes(method) && management) return ErrorCode.SUBSCRIPTION_READ_ONLY;
+        if (status.blocksWrites() && writes(method) && management && !paymentWrite(method, path)) return ErrorCode.SUBSCRIPTION_READ_ONLY;
         return null;
     }
 
     private static boolean writes(String method) {
         return !(method.equals("GET") || method.equals("HEAD") || method.equals("OPTIONS"));
+    }
+
+    /** Só POST e só o caminho inteiro: barra final, sufixo, letra codificada ou id que não é UUID continuam recusados. */
+    private static boolean paymentWrite(String method, String path) {
+        return method.equals("POST") && PAYMENT_WRITE.matcher(path).matches();
     }
 
     static boolean exempt(String path) {

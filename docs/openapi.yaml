@@ -47,6 +47,7 @@ paths:
         5 senhas erradas seguidas travam o e-mail por 15 minutos e há limite por IP (TOO_MANY_REQUESTS, 429).
         Desafio recusado: CHALLENGE_FAILED (400), sem contar como senha errada.
         Conta com duas etapas ligadas e senha certa não ganha sessão: recebe `{twoFactorRequired:true, ticket}` e conclui em `POST /auth/login/two-factor` (RN-ACE-17).
+        A única dispensa é a do computador confiável (RN-ACE-31): com o cookie dele, válido e desta conta, a sessão começa só com a senha.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } }
@@ -255,12 +256,15 @@ paths:
         Recebe o bilhete devolvido pelo login, pela nova senha ou pelo aceite de convite e um código TOTP de 6 dígitos ou um código de reserva. O bilhete vale 5 minutos, é de uso único e
         morre depois de 5 erros. A resposta de erro é a mesma para código errado, usado ou vencido (INVALID_TWO_FACTOR_CODE).
         Os erros contam na trava de 15 minutos do e-mail e no limite por IP (TOO_MANY_REQUESTS, 429).
+        Com `trustComputer: true`, fora da equipe da plataforma, a resposta traz também o cookie do computador confiável (RN-ACE-31):
+        `TRUSTED_<16 caracteres da conta>`, um código aleatório novo (no servidor, só o hash), `HttpOnly; Secure; SameSite=Strict;
+        Path=/api/v1/auth; Max-Age=604800`. Nos 7 dias seguintes o login daquela conta naquele navegador pede só e-mail e senha.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/TwoFactorLoginRequest' } } }
       responses:
         '200':
-          description: Sessão iniciada; cookie SESSION na resposta.
+          description: Sessão iniciada; cookie SESSION na resposta e, com trustComputer, o do computador confiável.
           content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { description: "Código inválido (INVALID_TWO_FACTOR_CODE) ou bilhete vencido, usado ou desconhecido (TWO_FACTOR_TICKET_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -472,6 +476,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: "Sessão não encontrada (NOT_FOUND).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: "É a sessão em uso (SESSION_CURRENT).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/trusted-computers:
+    get:
+      summary: Computadores confiáveis da própria conta (RN-ACE-31, RF-ACE-04).
+      description: |
+        Só os que ainda valem, o mais novo primeiro. Sem o código, o hash e o nome do cookie. `current` marca o deste navegador, pelo
+        cookie que veio no pedido. A equipe da plataforma recebe a lista vazia.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Computadores confiáveis.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TrustedComputer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/trusted-computers/{id}:
+    delete:
+      summary: Deixa de confiar num computador da própria conta (RN-ACE-31).
+      description: |
+        Não pede senha nem código (só reduz acesso) e não encerra sessão. Se for o deste navegador, apaga o cookie dele. Computador de
+        outra conta, vencido ou inexistente responde 404. Grava `account.computer_untrusted`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: O computador volta a pedir o código. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "Computador não encontrado (NOT_FOUND).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/email-preferences:
     get:
       summary: Preferência de e-mail do vínculo ativo (RN-COM-13).
@@ -588,7 +618,8 @@ paths:
       description: |
         Só leitura, sem auditoria. Resumo das unidades ativas da organização do vínculo, em ordem de nome (só a de `unitId`, quando dado):
         alunos ativos (aluno distinto com ao menos uma modalidade ativa), dinheiro do mês corrente no fuso de cada unidade e pendências.
-        `receivedCents` soma os pagamentos confirmados no mês; `receivedPreviousCents` os do mês anterior até o mesmo dia; `monthDueCents`
+        `receivedCents` é o recebido no mês: os pagamentos pela data do pagamento, menos o devolvido pela data da devolução (`refundedCents`); `receivedPreviousCents`
+        o mesmo no mês anterior até o mesmo dia; os dois podem ser negativos; `monthDueCents`
         as cobranças com vencimento no mês, fora canceladas, renegociadas e estornadas; `overdueCents` e `overdueCount` as em atraso, de
         qualquer mês. Valores em centavos. `studentsIn` e `studentsOut` comparam, por aluno distinto, quem estava ativo no início do mês com
         quem está ativo agora (modalidade bloqueada hoje fica fora dos dois lados). Por unidade: `pendingProofs` conta os comprovantes
@@ -610,8 +641,8 @@ paths:
     get:
       summary: Início do Administrador (RF-INI-02). Só o Administrador.
       description: |
-        Só leitura, sem auditoria. Resumo das unidades ativas do vínculo do Administrador (só a de `unitId`, quando dado): pagamentos confirmados
-        hoje (`receivedTodayCents`, `receivedTodayCount`), mensalidades (`MONTHLY`) em aberto que vencem hoje (`dueTodayCents`, `dueTodayCount`,
+        Só leitura, sem auditoria. Resumo das unidades ativas do vínculo do Administrador (só a de `unitId`, quando dado): o recebido hoje
+        (`receivedTodayCents`: pagamentos de hoje menos o devolvido hoje, `refundedTodayCents`, e pode ser negativo; `receivedTodayCount` conta os pagamentos), mensalidades (`MONTHLY`) em aberto que vencem hoje (`dueTodayCents`, `dueTodayCount`,
         como o `total` de `GET /billing/charges?quick=DUE_TODAY&type=MONTHLY`), o que pede ação por unidade (`units`, contagens como as das listas de
         destino; `termPendingCount`, `incompleteCount` e `emailProblemCount` são o `total` de `GET /students` ativos com o selo) e as aulas do dia
         (`lessonsToday`, em ordem de horário e depois nome da unidade; canceladas e já concluídas entram). Hoje é o dia no fuso de cada unidade.
@@ -1130,6 +1161,13 @@ paths:
       responses:
         '200': { description: Documento., content: { application/json: { schema: { type: object, properties: { kind: { type: string }, version: { type: integer }, publishedAt: { type: string, format: date-time, nullable: true }, body: { type: string } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+  /public/prices:
+    get:
+      summary: Preço da assinatura em vigor hoje (RF-PNL-06, RN-SIT-03). Rota pública, sem sessão, com CORS liberado.
+      description: "Valores em centavos, na data de Brasília. O preço programado não aparece antes da data de início. Sem cache."
+      security: []
+      responses:
+        '200': { description: Preço em vigor., content: { application/json: { schema: { $ref: '#/components/schemas/PublicPrices' } } } }
   /organization/platform-terms:
     get:
       summary: Documentos da plataforma que o Coordenador ainda precisa aceitar (RF-PNL-07).
@@ -2351,7 +2389,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(daysLate|amount|student),(asc|desc)$' } }
-        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade, parcela de mensalidade ou diferença de reajuste, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade ou parcela de mensalidade, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -2464,7 +2502,9 @@ paths:
       summary: Muda a turma principal de vários alunos (RN-MAT-15, RN-MAT-23). Coordenador e Administrador da unidade da turma.
       description: |
         De 1 a 100 ids sem repetir; tudo ou nada. Os outros horários ficam (sem repetir a nova principal) e quem já está na turma entra em `unchanged`.
-        Aluno sem a modalidade ativa na unidade, fora da faixa etária ou anonimizado: 400 em `studentIds[n]` com o nome. Turma inativa: 400 em `classId`.
+        Aluno sem a modalidade ativa na unidade ou anonimizado: 400 em `studentIds[n]` com o nome. Turma inativa: 400 em `classId`.
+        Aluno fora da faixa etária da turma (RN-MAT-23) pede a confirmação em `ageConfirmations`: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` com todos os
+        pendentes em `studentIds[n]`, depois das demais recusas e sem trocar ninguém. Quem já treina na turma, como outro horário, não precisa confirmar.
         Turma de unidade fora do alcance: 403. Turma ou aluno de outra organização ou fora do alcance: 404. Cada troca grava `student.class_changed`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
@@ -2478,6 +2518,37 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Fora da faixa etária sem a confirmação (AGE_RANGE_NOT_CONFIRMED); `fields` traz `studentIds[n]`. Ninguém troca.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /charges/one-off:
+    post:
+      summary: Cria a mesma cobrança avulsa para vários alunos marcados ou uma turma (RN-COB-11, RNF-63). `COLLECTIONS` completo na unidade informada.
+      description: |
+        Uma cobrança `ONE_OFF` por aluno, com a mesma descrição, valor e vencimento, com a mesma regra, o mesmo pagador e a mesma auditoria da individual; tudo ou
+        nada (RNF-13). Sem `classId`, de 1 a 100 alunos; com ele, de 1 a 200 alunos da turma (matrícula Ativa, como principal ou outro horário), sem repetir (400 em
+        `studentIds`). Idempotente (RNF-12): `requestId` obrigatório; o mesmo pedido devolve 200 com o mesmo resultado, sem criar nem auditar de novo, mesmo com a
+        lista em outra ordem; o mesmo `requestId` com outro corpo, ou de outra pessoa, é 409 sem campos. Unidade ou turma fora do alcance, turma de outra unidade,
+        aluno inexistente ou de outra organização: 404, sem dizer qual. Os demais problemas vêm todos de uma vez em `studentIds[n]` (posição na lista enviada):
+        sem matrícula na unidade (sem o nome) e menor sem responsável financeiro são 422; cadastro anonimizado (sem o nome) e quem saiu da turma são 409, e o
+        status é 409 se houver algum desses. Recusada com a assinatura em Somente leitura.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/OneOffBatchInput' } } }
+      responses:
+        '200':
+          description: Repetição do mesmo `requestId`; o resultado já gravado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OneOffBatchResult' } } }
+        '201':
+          description: As cobranças criadas.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OneOffBatchResult' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Algum aluno sem matrícula na unidade ou menor sem responsável financeiro (UNPROCESSABLE, `studentIds[n]`). Nada é gravado.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /charges/cancel:
     post:
       summary: Cancela várias cobranças em aberto com o mesmo motivo (RN-COB-10). Coordenador e Administrador da unidade.
@@ -2568,6 +2639,35 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /charges/payments:
+    post:
+      summary: Registra o pagamento no balcão de várias cobranças em aberto, com o mesmo meio e a mesma data (RF-COB-04, RNF-63). Coordenador e Administrador da unidade.
+      description: |
+        De 1 a 100 cobranças sem repetir (400 em `items`), cada uma com o `amountCents` que a pessoa confirmou. Meio, data e observação seguem as regras de
+        `/charges/{id}/payments`. Tudo ou nada (RNF-13): um pagamento e um recibo por cobrança, com o número seguido de cada unidade, e a mesma auditoria do
+        pagamento de uma só; a reativação (RN-INA-05) roda a cada baixa. Cobrança inexistente, de outra organização ou de unidade fora do alcance: 404 do lote
+        inteiro, sem dizer qual. Os demais problemas vêm todos de uma vez em `items[n]` (posição na lista enviada): cobrança que não está em aberto é
+        409 `CHARGE_NOT_PAYABLE` e valor diferente do confirmado é 409 `CONFLICT` (se houver os dois, `CHARGE_NOT_PAYABLE`). Idempotente (RNF-12): `requestId`
+        obrigatório; o mesmo pedido devolve 200 com o mesmo resultado, sem pagar, avisar nem auditar de novo; o mesmo `requestId` com outro corpo, ou de outra
+        pessoa, é 409 `CONFLICT` sem campos. Com `sendReceipt`, o e-mail de cada recibo (e o de reativação) entra na fila e sai pela tarefa de envio, fora do
+        pedido; `receipts` conta os que entraram na fila e os de pagador sem e-mail ou com o endereço "Com problema". Funciona com a assinatura em
+        Somente leitura (RN-ASS-28).
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PaymentBatchInput' } } }
+      responses:
+        '200':
+          description: Repetição do mesmo `requestId`; o resultado já gravado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentBatchResult' } } }
+        '201':
+          description: Os pagamentos registrados.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentBatchResult' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /charges/{id}/payments:
     post:
       summary: Registra o pagamento no balcão do valor total de uma cobrança em aberto (RN-COB-12, RN-MAT-06). Coordenador e Administrador da unidade.
@@ -2577,6 +2677,7 @@ paths:
         `amountCents`, se vier, tem de ser igual ao da cobrança (senão 422): não há pagamento parcial. A cobrança passa a `PAID` e o recibo nasce na mesma
         transação, com número sequencial da unidade e código de conferência. Segunda chamada, ou cobrança cancelada, renegociada, estornada ou em conferência:
         409 `CHARGE_NOT_PAYABLE`. Cobrança de outra organização ou de unidade fora do alcance: 404. Grava `payment.registered` na auditoria, sem a observação.
+        Funciona com a assinatura em Somente leitura (RN-ASS-28).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2651,9 +2752,10 @@ paths:
     get:
       summary: Recebimentos da unidade em um período (RF-COB-08, RN-COB-12). `COLLECTIONS` com algum acesso.
       description: |
-        Pagamentos `CONFIRMED` cujo `paid_at`, no fuso da unidade, cai de `from` a `to` (AAAA-MM-DD, os dois dias inclusos; `from` padrão hoje no fuso da unidade e `to` padrão `from`): total, quantidade, total por meio,
+        Pagamentos (confirmados ou estornados depois) cujo `paid_at`, no fuso da unidade, cai de `from` a `to` (AAAA-MM-DD, os dois dias inclusos; `from` padrão hoje no fuso da unidade e `to` padrão `from`): total, quantidade, total por meio,
         total por pessoa que lançou (pagamento sem lançador, como o do portal, forma uma linha com `registeredBy` nulo), cada pessoa com a quebra por
-        meio. Só os totais: a lista de pagamentos não vem (issue 112). Estornados ficam fora. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
+        meio. Só os totais: a lista de pagamentos não vem (issue 112). A devolução não muda o dia do pagamento: conta no dia em que aconteceu (`refundedCents`,
+        no total e no meio do pagamento original, sem pessoa) e `netCents` é `totalCents` menos ela. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
         `today` e `since` (hoje e a data de criação da unidade, no fuso dela) limitam o calendário da tela. Unidade fora do alcance: resposta vazia,
         com `since` igual a `today` (não revela a data de criação).
         O Administrador sem a chave de faturamento (RN-ACE-32) só lê hoje, no fuso da unidade: qualquer outro período é 403.
@@ -2833,6 +2935,44 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: "A unidade não está recebendo pedidos (CONFLICT).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Limite de envios por IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/charges/{code}:
+    get:
+      summary: Cobrança do link de pagamento do e-mail (RN-COB-21). Rota pública, sem sessão.
+      description: |
+        `code` é o código do endereço `/pagar/{code}`; o banco só guarda o hash dele. Devolve o mínimo para pagar aquela cobrança: sem id, sobrenome, CPF, contato,
+        nome do pagador, outras cobranças nem endereço de boleto. `status`: `OPEN` (dá para pagar, se `online`), `IN_REVIEW` (comprovante de Pix em conferência),
+        `PAID` (com `paidAt` e `receipt`), `CLOSED` (cancelada, renegociada ou estornada) e `UNAVAILABLE` (academia suspensa ou encerrada); nos dois últimos todo o
+        resto é nulo ou falso. Código malformado, inexistente ou enviado a quem não paga mais a cobrança: o mesmo 404. Cada 404 conta no limite do IP (30 por hora);
+        passado o limite, as duas rotas respondem 429. A resposta é a mesma com ou sem sessão, não altera cobrança nem pagamento e não é guardada em cache.
+      security: []
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: A cobrança.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PublicCharge' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { description: "Muitos códigos errados deste IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/charges/{code}/payments:
+    post:
+      summary: Inicia o pagamento online da cobrança do link (RN-COB-21, RN-PAG-03, RN-PAG-06). Rota pública, sem sessão, com CSRF.
+      description: |
+        Sem corpo: nada do que o navegador mande é usado, e o id da tentativa é gerado no servidor. Usa a mesma tentativa do portal (link de 15 minutos, reaproveitado
+        quando ainda vale; um segundo pagamento vira duplicidade, nunca outra baixa), sem conta: a auditoria grava o ator `SITE` com o IP e o recibo vai ao pagador da
+        cobrança. Limite de 20 por hora por IP, além do limite de códigos errados. Somente leitura da assinatura não impede o pagamento.
+      security: []
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '201':
+          description: Link da página de pagamento.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PublicChargePayment' } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "A cobrança não está em aberto (CHARGE_NOT_PAYABLE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: "Unidade não conectada (PAYMENT_ACCOUNT_NOT_CONNECTED) ou sem meio ligado (PAYMENT_METHOD_DISABLED).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "Limite de pagamentos iniciados ou de códigos errados deste IP na última hora (TOO_MANY_REQUESTS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "Provedor desligado ou sem resposta, ou academia suspensa ou encerrada (PAYMENT_UNAVAILABLE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /public/signup/options:
     get:
       summary: Opções do cadastro da organização (RF-CAD-01). Rota pública, sem sessão.
@@ -3217,7 +3357,8 @@ paths:
       summary: Edita a aula (RF-AGE-03). Coordenador, Administrador e Professor com `AGENDA_EDIT`.
       description: |
         `scope` `THIS` muda só a aula; `FOLLOWING` aplica horário e professor a ela e às seguintes (as seguintes que já têm substituto gravado mantêm o professor e o `substitute`; só data e horário mudam) da turma ainda não iniciadas (nem canceladas
-        nem concluídas) e desloca a data de cada uma pelo mesmo número de dias da mudança desta; tudo ou nada. O professor é ativo, da organização
+        nem concluídas) e desloca a data de cada uma pelo mesmo número de dias da mudança desta; tudo ou nada. Com horários diferentes por dia na turma, o horário novo vale só nas
+        aulas cujo dia original tem na turma o mesmo horário do dia da aula editada (se esse dia já saiu da turma, só nas do mesmo dia da semana); as outras mantêm o próprio horário. O professor é ativo, da organização
         e ensina a modalidade da turma, o titular inclusive (outro: 422 em `teacherId`); se não for o titular, `substitute` fica verdadeiro, e o titular da turma não muda.
         A aula editada fica com `manually_edited`. Início no passado ou `endsAt` antes de `startsAt`: 400; mesmo dia e início de outra aula da turma:
         409. Cancelada: 409. Concluída: só Coordenador e Administrador, em até 30 dias do término, só o professor (data e horário iguais), com
@@ -3387,7 +3528,7 @@ paths:
         Ordenada pela criação, mais recente primeiro (RNF-51); `sort=name` ordena pelo nome; o id desempata. O Coordenador vê todas as unidades; o Administrador, as dele (`unitId` fora do alcance
         some do resultado, sem erro). Professor, Aluno e Responsável recebem 403. Sem `status` traz `ACTIVE` e `INACTIVE`. `q` ignora acento e
         maiúsculas; `teacherId` casa titular e auxiliar; `weekday` vai de 1 (segunda) a 7 (domingo); os filtros combinam (E).
-        `activeStudents` conta alunos distintos com modalidade ativa na turma, principal ou outro horário; `overCapacity` só avisa (RN-TUR-02). A resposta não traz link do grupo nem contato. `counts.active` e `counts.inactive` trazem as turmas ativas e desativadas do alcance e da unidade escolhida, sem os demais filtros.
+        `activeStudents` conta alunos distintos com modalidade ativa na turma, principal ou outro horário; a turma não tem limite de alunos. A resposta não traz link do grupo nem contato. `counts.active` e `counts.inactive` trazem as turmas ativas e desativadas do alcance e da unidade escolhida, sem os demais filtros.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, schema: { type: string } }
@@ -3414,7 +3555,7 @@ paths:
         Nasce `ACTIVE` na `unitId` informada. O `name` é gerado pelo servidor (RN-TUR-01), "Modalidade · Faixa etária · Variação · dias e hora de início"
         (ex.: "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h"), sem a faixa e a variação quando não houver; `name` enviado é ignorado. O nome gerado é único
         entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `variation` opcional, da lista fixa (outro valor: 400 em `variation`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um dia (um item por dia de 1 a 7, `HH:mm`,
-        término depois do início; `startsAt` e `endsAt` iguais em todos os itens, senão 400 em `schedule`); `capacity` obrigatória, de 1 a 30, e nunca bloqueia matrícula (RN-TUR-02); `headTeacherId` obrigatório; titular e auxiliares são
+        término depois do início; cada dia pode ter o próprio horário); sem limite de alunos; `headTeacherId` obrigatório; titular e auxiliares são
         professores ativos da unidade que ensinam a modalidade da turma (RN-TUR-05; outro: 400 em `headTeacherId` ou `assistantIds`). O Administrador só cria em unidade dele (outra: 403).
         Grava `class.created`. Sem presença nem frequência (RN-TUR-06).
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -3450,11 +3591,10 @@ paths:
       summary: Edita a turma (RF-TUR-03). Coordenador e Administrador.
       description: |
         Substitui os campos de `ClassInput`, menos `unitId` (ignorado: a unidade não muda); horários e auxiliares são o conjunto completo.
-        `startsAt` e `endsAt` são iguais em todos os itens de `schedule` (senão 400 em `schedule`).
-        Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Capacidade abaixo dos alunos ativos salva
-        (só avisa). Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário, são refeitas, menos as canceladas à mão,
-        as alteradas e as com substituto (RN-AGE-02); mudou o titular, passam a ele, menos as com substituto.
-        Com `notifyClass` (padrão verdadeiro) e aula futura afetada, a turma recebe um e-mail com o que mudou, um só quando horário e titular mudam juntos.
+        Cada item de `schedule` tem o horário do próprio dia.
+        Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário de um dia (ou o dia entrou ou saiu), são refeitas só as daquele dia, menos as canceladas à mão,
+        as alteradas e as com substituto (RN-AGE-02); as dos outros dias mantêm o `id`; mudou o titular, passam a ele, menos as com substituto.
+        Com `notifyClass` (padrão verdadeiro) e aula futura afetada, a turma recebe um e-mail com o que mudou (o horário novo inteiro, agrupado por início e término), um só quando horário e titular mudam juntos.
         Trocar `modalityId` de turma com aluno (matrícula não encerrada, na turma principal ou em outro horário) dá 409 em `modalityId` (RN-TUR-01). Grava `class.updated`, sem o link do grupo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4367,9 +4507,9 @@ paths:
         Altera `ageRangeId`, `valueCents`, `weeklyFrequency` e `validOtherUnits` e gera o nome de novo (RN-PLA-07; `name` enviado é ignorado); `unitId`
         e `modalityId`, se enviados, têm de ser os atuais (senão 400). `weeklyFrequency` acima de `classDays` dá 400 só quando a frequência muda (plano antigo vale até mudar). Plano desativado: 409. Outro plano ativo na unidade com a mesma modalidade,
         frequência e faixa etária: 409 `CONFLICT` sem campo, nada muda. Id de outra organização ou fora do alcance: 404. Com valor diferente, grava nova linha de histórico e aceita
-        `unpaidCharges` (`KEEP` padrão, `ADJUST`) e `paidFutureDifference` (`false` padrão); as escolhas vão para a auditoria `plan.updated`.
+        `unpaidCharges` (`KEEP` padrão, `ADJUST`); a escolha vai para a auditoria `plan.updated`.
         `ADJUST` recalcula as mensalidades em aberto com vencimento de hoje em diante, com o benefício que cada uma guardou ao nascer; a que ficaria em
-        R$ 0,00 é cancelada (RN-PLA-05). Sem mudança de valor as escolhas são ignoradas. Não há rota de exclusão.
+        R$ 0,00 é cancelada (RN-PLA-05). Sem mudança de valor a escolha é ignorada. O que já foi pago não gera cobrança nova. Não há rota de exclusão.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4528,10 +4668,12 @@ paths:
         qualquer erro em qualquer linha e nada é gravado (RNF-13). Zero ou mais de 200 linhas, 400. Cada linha traz nome (2 a 80), nascimento (data no passado) e, opcionais,
         telefone (com DDD) e e-mail. Menor de 18 anos (no fuso da unidade) exige `guardianName` e `guardianPhone` (responsável provisório, guardado no aluno, sem conta nem
         convite); adulto com campo de responsável, erro. `modalityId`, `classId` e `planId` são tudo ou nada: preenchidos, a linha vira matrícula pelo mesmo caminho de
-        `POST /students/{id}/enrollment/conclude` (inclusive a faixa etária da turma, a primeira cobrança e a taxa da unidade); vazios, o aluno é só cadastrado. O aluno nasce
-        sem CPF e sem endereço, com o selo `INCOMPLETE_REGISTRATION`; adulto com e-mail recebe convite do portal pendente, sem e-mail enviado (o link sai pela ficha); sem
+        `POST /students/{id}/enrollment/conclude` (inclusive a primeira cobrança e a taxa da unidade); vazios, o aluno é só cadastrado. O aluno nasce
+        sem CPF, com o selo `INCOMPLETE_REGISTRATION`, e sem endereço (que não gera selo); adulto com e-mail recebe convite do portal pendente, sem e-mail enviado (o link sai pela ficha); sem
         e-mail, ou com e-mail que já é de outra pessoa da academia no portal (RN-ACE-28), sem convite. Mesmo nome (sem acento nem caixa) e nascimento de aluno da organização ou de outra linha do lote: 409 `STUDENT_POSSIBLE_DUPLICATE` com `rows[i]`
         em `fields`, repetível com `confirmDuplicate` igual a `true` na linha. Erro de regra de uma linha: 422 com `fields` no formato `rows[i].<campo>` (todos de uma vez).
+        Turma fora da faixa etária (RN-MAT-23) não é erro da linha: a conferência a devolve em `ageWarning` e a gravação sem o mesmo valor em `ageConfirmation`
+        responde 409 `AGE_RANGE_NOT_CONFIRMED` com `rows[i].classId`, depois dos erros e da duplicidade.
         Com `dryRun` igual a `true` nada é gravado (nem aluno, conta, convite, cobrança ou auditoria) e a resposta é 200 com os erros e a duplicidade de cada linha.
         Grava `student.created` por aluno, `student.modality_added` por matrícula e `student.access_granted` por conta ligada, sem CPF, e-mail, telefone nem dados do responsável.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -4550,7 +4692,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Possível duplicidade (STUDENT_POSSIBLE_DUPLICATE); `fields` traz `rows[i]`. Nada é gravado.
+          description: Possível duplicidade (STUDENT_POSSIBLE_DUPLICATE, `fields` com `rows[i]`) ou faixa etária sem confirmação (AGE_RANGE_NOT_CONFIRMED, `rows[i].classId`). Nada é gravado.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa uma ou mais linhas (UNPROCESSABLE); `fields` traz `rows[i].<campo>`. Nada é gravado.
@@ -4818,7 +4960,7 @@ paths:
         encerradas; `reopenedAt` passa a valer). Tudo ou nada. O alcance é o da unidade de cada modalidade do pedido, não o do aluno, que pode ser de
         qualquer unidade da organização (RN-ALU-06); a unidade é conferida antes de qualquer resposta que dependa do aluno. Cada modalidade exige unidade ativa e no alcance de quem chama (403 fora dele),
         modalidade ativa e oferecida pela unidade, turma principal ativa da unidade e da modalidade, `otherClassIds` opcional (turmas ativas da
-        mesma unidade e modalidade, diferentes da principal) e plano ativo da unidade e da modalidade. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. O vencimento é o dia da unidade (RN-COB-01):
+        mesma unidade e modalidade, diferentes da principal) e plano ativo da unidade e da modalidade. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) pede a confirmação da gestão em `ageConfirmations`: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` com todos os pendentes em `primaryClassId` ou `otherClassIds`, depois das demais recusas; confirmada, grava e a auditoria leva `ageRangeConfirmed`. O vencimento é o dia da unidade (RN-COB-01):
         `dueDay` enviado é ignorado. Até 10 modalidades ativas (422 em `modalities`); a mesma
         modalidade ativa duas vezes, 409; turma, plano ou unidade de outra organização, 404. Grava `student.enrolled` ou `student.enrollment_reopened` e
         `student.modality_added`, sem CPF, e-mail nem telefone.
@@ -4837,7 +4979,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: O aluno já tem esta modalidade ativa (CONFLICT).
+          description: O aluno já tem esta modalidade ativa (CONFLICT) ou a faixa etária não foi confirmada (AGE_RANGE_NOT_CONFIRMED).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.
@@ -4847,7 +4989,7 @@ paths:
       summary: Troca a turma principal e os outros horários de uma modalidade (RN-MAT-15). Coordenador e Administrador.
       description: |
         Vale na hora: a leitura seguinte já mostra a turma nova. Os outros horários enviados substituem os anteriores. As turmas seguem as regras da
-        matrícula (ativas, da unidade e da modalidade da linha, outros horários diferentes da principal; 422). Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. O Administrador só altera modalidade da
+        matrícula (ativas, da unidade e da modalidade da linha, outros horários diferentes da principal; 422). Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) pede a confirmação da gestão em `ageConfirmations`: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` com todos os pendentes em `primaryClassId` ou `otherClassIds`, depois das demais recusas; confirmada, grava e a auditoria leva `ageRangeConfirmed`. Só a turma em que o aluno entra pede: a que ele já tem, como principal ou outro horário, não. O Administrador só altera modalidade da
         sua unidade (403 nas demais, RN-ALU-07). Modalidade encerrada, de outro aluno ou de outra organização, 404. Grava `student.class_changed` com o motivo quando vem (código de SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED ou OTHER, mais `reasonText` de 3 a 200 só no OTHER; senão 400).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4899,7 +5041,7 @@ paths:
       summary: Transfere uma modalidade para outra unidade da organização (RN-MAT-20, RN-ORG-12). Coordenador e Administrador.
       description: |
         Mantém a mesma linha (histórico, graduação e data de início) com a unidade, a turma principal, os outros horários, e o plano
-        da unidade nova; o plano agendado é descartado. O vencimento passa a ser o dia da unidade nova (RN-COB-01); `dueDay` enviado é ignorado. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. Unidade igual à atual, inativa, turma, ou plano da unidade antiga, 422; unidade de outra
+        da unidade nova; o plano agendado é descartado. O vencimento passa a ser o dia da unidade nova (RN-COB-01); `dueDay` enviado é ignorado. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) pede a confirmação da gestão em `ageConfirmations`: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` com todos os pendentes em `primaryClassId` ou `otherClassIds`, depois das demais recusas; confirmada, grava e a auditoria leva `ageRangeConfirmed`. Unidade igual à atual, inativa, turma, ou plano da unidade antiga, 422; unidade de outra
         organização, 404. O Administrador precisa de alcance na origem e no destino (403). Cobranças já geradas ficam na unidade de origem.
         Grava `student.modality_transferred` com origem e destino e o `reason` quando vem (3 a 200 caracteres, senão 400).
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -4917,6 +5059,9 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Fora da faixa etária sem a confirmação (AGE_RANGE_NOT_CONFIRMED). Nada muda.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada muda.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -4967,7 +5112,7 @@ paths:
         benefício e mensalidade. Por unidade: dia de vencimento (o da unidade, RN-COB-01), data da primeira cobrança (hoje no fuso da unidade, com 5 dias de tolerância), taxa de
         matrícula (0 se a unidade não cobra, se o aluno já teve modalidade ali sem ser retorno, ou se isentada), total da primeira cobrança e data
         da segunda cobrança (RN-MAT-22: o primeiro vencimento da unidade depois do mês da matrícula e a pelo menos 15 dias dela; `secondDueOn` enviado é ignorado) e o valor dela (`secondChargeCents`; 0 quando aquele mês não gera mensalidade, RN-COB-04). Exige `STUDENT_MANAGE` em cada unidade do pedido (403), conferido antes de qualquer resposta que dependa do aluno; o aluno pode ser de qualquer unidade da organização (RN-ALU-06) e a prévia só traz valores, taxa e débito das unidades do pedido. Aluno, unidade, turma ou plano de outra
-        organização, 404. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23), 422 em `primaryClassId` ou `otherClassIds`. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
+        organização, 404. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) não recusa a prévia: vem em `ageWarnings`, para a gestão confirmar antes de concluir. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -4987,12 +5132,11 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /students/{id}/enrollment/class-warnings:
     get:
-      summary: Avisos da turma na matrícula (RF-MAT-02, RN-MOD-07, RN-TUR-02). Coordenador e Administrador.
+      summary: Avisos da turma na matrícula (RF-MAT-02, RN-MOD-07). Coordenador e Administrador.
       description: |
         Só lê (nada é gravado nem auditado). `ageOutOfRange` é verdadeiro quando a turma tem faixa etária e a idade do aluno hoje, no fuso da unidade
-        da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). `overCapacity` é verdadeiro quando a turma tem capacidade e os alunos ativos
-        mais esta matrícula passam dela; aluno já ativo na turma não conta de novo. A capacidade só avisa; a faixa etária fora impede a matrícula e a troca de
-        turma (RN-MAT-23: a conclusão, a prévia, a adição, a troca e a transferência respondem 422). Exige `STUDENT_MANAGE` na
+        da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). A turma não tem limite de alunos. A faixa etária só avisa (RN-MAT-23): a conclusão,
+        a adição, a troca e a transferência pedem a confirmação (409 `AGE_RANGE_NOT_CONFIRMED`) e a prévia traz o aviso. Exige `STUDENT_MANAGE` na
         unidade da turma (403), conferido antes do aluno, que pode ser de qualquer unidade da organização (RN-ALU-06); aluno ou turma de outra organização, 404; `classId` ausente ou inválido, 400.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -5010,7 +5154,7 @@ paths:
     post:
       summary: Conclui a nova matrícula (RF-MAT-01, RN-MAT-04, 08, 09, 12). Coordenador e Administrador.
       description: |
-        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`, inclusive o alcance pela unidade do pedido, RN-ALU-06, e a faixa etária da turma, RN-MAT-23), o benefício de cada modalidade que trouxer `benefit`
+        Grava tudo ou nada: as modalidades (mesmas regras de `POST /students/{id}/modalities`, inclusive o alcance pela unidade do pedido, RN-ALU-06, e a confirmação da turma fora da faixa etária em `ageConfirmations`, RN-MAT-23: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` e nada é gravado), o benefício de cada modalidade que trouxer `benefit`
         (mesmas regras de `POST /benefits`), a graduação de origem (`origin`, só em modalidade com graduação ligada; com a exigência de comprovante
         ligada, `origin.proofKey` é obrigatório, 422; nível de outra modalidade, grau acima do máximo ou data futura, 422), e por unidade a taxa
         a cobrar ou a isenção com motivo e a data da segunda cobrança (`enrollment_start`, para a Sprint 08; nenhuma cobrança nasce aqui). Ao concluir
@@ -5035,7 +5179,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: O aluno já tem uma das modalidades ativas (CONFLICT).
+          description: O aluno já tem uma das modalidades ativas (CONFLICT) ou a faixa etária não foi confirmada (AGE_RANGE_NOT_CONFIRMED).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.
@@ -5158,7 +5302,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: CPF já cadastrado (STUDENT_CPF_EXISTS), possível duplicidade sem CPF (STUDENT_POSSIBLE_DUPLICATE) ou conflito de responsável.
+          description: CPF já cadastrado (STUDENT_CPF_EXISTS), possível duplicidade sem CPF (STUDENT_POSSIBLE_DUPLICATE), conflito de responsável ou faixa etária não confirmada (AGE_RANGE_NOT_CONFIRMED).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.
@@ -5842,7 +5986,7 @@ paths:
       summary: Edita telefone, endereço e contato de emergência pelo portal (RN-ALU-11, RN-ALU-03, RF-POR-07). Responsável e Aluno.
       description: |
         Corpo com `phone`, `postalCode`, `street`, `number`, `complement`, `district`, `city`, `state`, `emergencyName`, `emergencyRelationship` e
-        `emergencyPhone`, com as mesmas validações do cadastro (celular com DDD, CEP, UF, endereço completo, contato de emergência completo ou vazio). Campo fora da
+        `emergencyPhone`, com as mesmas validações do cadastro (celular com DDD, CEP, UF, endereço completo ou vazio, contato de emergência completo ou vazio). Campo fora da
         lista (nome, CPF, nascimento, e-mail ou qualquer outro) é 422 e nada muda. Vale para qualquer conta ligada ao aluno (o próprio adulto ou um dos responsáveis do
         menor). Aluno não ligado à conta ou de outra organização: 404. Gestão e Professor: 403. Com termo pendente: 403 `TERM_PENDING`. Grava `student.updated` com
         ator `PORTAL`, só com os campos mudados (sem o valor); repetir o mesmo corpo não grava. Resposta `Cache-Control: private, no-store`.
@@ -5858,13 +6002,13 @@ paths:
               additionalProperties: false
               properties:
                 phone: { type: string, nullable: true }
-                postalCode: { type: string }
-                street: { type: string }
-                number: { type: string }
+                postalCode: { type: string, nullable: true }
+                street: { type: string, nullable: true }
+                number: { type: string, nullable: true }
                 complement: { type: string, nullable: true }
-                district: { type: string }
-                city: { type: string }
-                state: { type: string }
+                district: { type: string, nullable: true }
+                city: { type: string, nullable: true }
+                state: { type: string, nullable: true }
                 emergencyName: { type: string, nullable: true }
                 emergencyRelationship: { type: string, nullable: true }
                 emergencyPhone: { type: string, nullable: true }
@@ -5943,17 +6087,20 @@ paths:
     get:
       summary: Avisos do aluno (RF-POR-06, RN-POR-01, RN-POR-02). Responsável e Aluno.
       description: |
-        Comunicados enviados (nunca o agendado) que alcançam o aluno escolhido por uma modalidade ativa, com o mesmo alcance do Início e do sino. Fixados no topo
-        (`pinned_until` ainda valendo no fuso da unidade do aviso), depois do mais recente ao mais antigo. `filter` `ALL` (padrão), `UNREAD` ou `MODALITY` (com
-        `modalityId` de modalidade ativa do aluno); `filter` desconhecido ou `modalityId` que o aluno não pratica: 400. `page` a partir de 1 e `size` padrão 20,
-        limitado a 50. `unread` é verdadeiro sem leitura do aluno e sem "limpo" da conta; `unreadCount` não depende do filtro. Com o portal reduzido, 200 com `reduced`
-        e lista vazia. `studentId` de aluno não ligado à conta ou de outra organização: 404. Gestão e Professor: 403. Com termo pendente: 403 `TERM_PENDING`.
-        Sem contato do professor, presença, frequência, progresso nem dado financeiro. Não altera dado. Cada item traz `pinnedUntil`, `summary`, `modality` e `unit`;
-        a resposta traz `allCount` e `modalities[].count` (avisos que o aluno alcança, sem o filtro).
+        Comunicados enviados (nunca o agendado) que alcançam o aluno escolhido por uma modalidade ativa, com o mesmo alcance do Início e do sino, mais os avisos
+        automáticos da conta sobre esse aluno (`origin` `AUTOMATIC`: cobrança, pagamento, aula, pedido, graduação, situação e 18 anos), com menos de 12 meses.
+        Comunicados fixados no topo (`pinned_until` ainda valendo no fuso da unidade do aviso), depois do mais recente ao mais antigo; o automático nunca é fixado.
+        `filter` `ALL` (padrão), `UNREAD`, `MODALITY` (com `modalityId` de modalidade ativa do aluno), `ACADEMY` (só comunicados) ou `FINANCIAL` (só automáticos de
+        categoria `FINANCIAL`); `filter` desconhecido ou `modalityId` que o aluno não pratica: 400. `page` a partir de 1 e `size` padrão 20, limitado a 50.
+        `unread` é verdadeiro sem leitura e sem "limpo"; as contagens não dependem do filtro. Com o portal reduzido, 200 com `reduced` e lista vazia.
+        `studentId` de aluno não ligado à conta ou de outra organização: 404. Gestão e Professor: 403. Com termo pendente: 403 `TERM_PENDING`.
+        Sem contato do professor, presença, frequência nem progresso; valor de cobrança só no aviso automático de quem paga. Não altera dado. Cada item traz
+        `pinnedUntil`, `summary`, `modality`, `unit`, `origin` e `category`; a resposta traz `allCount`, `academyCount`, `financialCount`, `modalities[].count` e
+        `students[].unreadCount`.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: studentId, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: filter, in: query, required: false, schema: { type: string, enum: [ALL, UNREAD, MODALITY], default: ALL } }
+        - { name: filter, in: query, required: false, schema: { type: string, enum: [ALL, UNREAD, MODALITY, ACADEMY, FINANCIAL], default: ALL } }
         - { name: modalityId, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: page, in: query, required: false, description: Abaixo de 1 vale 1., schema: { type: integer, default: 1 } }
         - { name: size, in: query, required: false, description: Fora de 1 a 50 é ajustado para o limite mais próximo., schema: { type: integer, default: 20 } }
@@ -5973,6 +6120,10 @@ paths:
         responsável conta uma vez); repetir não duplica nem muda a abertura. Aviso que não alcança o aluno, agendado, de outra organização ou com o portal
         reduzido: 404, sem distinguir. Audita `portal_announcement.opened` na primeira abertura, sem título nem texto. Gestão e Professor: 403. Com termo pendente:
         403 `TERM_PENDING`.
+        Aviso automático: abre só para a conta destinatária, pelo aluno dela (sem `studentId`, o primeiro cartão que o tem); com 12 meses ou mais, 404. A leitura
+        vale para todos os alunos da conta no mesmo aviso. A resposta traz `situation` e `action`, calculados na hora: cobrança em aberto e a conta paga, `PAY`
+        (`chargeId` nulo quando são várias); em aberto e a conta não paga, sem botão; em conferência, `CHARGE`; paga, `RECEIPT`; cancelada, renegociada, estornada
+        ou apagada, `CLOSED` sem botão. Nos demais tipos `situation` é nulo.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5988,7 +6139,7 @@ paths:
     post:
       summary: Marcar todos os avisos como lidos (RF-POR-06, RN-COM-08). Responsável e Aluno.
       description: |
-        Limpa, para a conta, todos os avisos hoje não lidos de qualquer aluno ligado a ela; grava só uma marca de "limpo", nunca uma leitura (a gestão continua
+        Limpa, para a conta, todos os avisos hoje não lidos (comunicados e automáticos) de qualquer aluno ligado a ela; grava só uma marca de "limpo", nunca uma leitura (a gestão continua
         vendo zero leitores). Aviso enviado depois volta a contar. Responde com quantos foram limpos; repetir responde 0. Audita `portal_announcement.read_all`
         só se limpou algo. Com o portal reduzido, 0 sem gravar. Gestão e Professor: 403. Com termo pendente: 403 `TERM_PENDING`.
       security: [{ sessionCookie: [] }]
@@ -6009,7 +6160,8 @@ paths:
       summary: Moldura do portal (RF-POR-01, RN-POR-08). Responsável, Aluno e Professor.
       description: |
         Marca da organização do vínculo (`logoUrl` é a URL temporária assinada, nulo sem logo), `reduced` (a conta tem aluno matriculado e nenhum com modalidade
-        ativa) e `unreadAnnouncements` (comunicados enviados e ainda não lidos por algum aluno ligado à conta e não limpos por "Marcar todos como lidos"; 0 no portal reduzido). Considera só os alunos
+        ativa) e `unreadAnnouncements` (comunicados enviados e ainda não lidos por algum aluno ligado à conta e não limpos por "Marcar todos como lidos", mais os avisos
+        automáticos da conta não lidos e não limpos, com menos de 12 meses; cada aviso conta uma vez; 0 no portal reduzido). Considera só os alunos
         da conta da sessão. Com termo pendente que a conta deve aceitar: 403 `TERM_PENDING`. Não altera dado.
         `unitId` (opcional): escolhe, entre as `units` da pessoa, a unidade do rodapé (`unit`); id que não é dela é ignorado e vale a primeira.
         Professor (RF-ACE-05): a mesma moldura, sem termo de portal; traz a marca da organização do vínculo, `reduced` falso, `unit` nulo e
@@ -6531,6 +6683,7 @@ paths:
         Cria o pagamento da cobrança (meio `PIX_KEY`, origem `PORTAL`, valor da cobrança, data do envio do comprovante, lançado por quem confirmou) com recibo numerado,
         marca a cobrança `PAID` e o comprovante `CONFIRMED`. `sendReceipt` (padrão falso) manda o recibo por e-mail depois de gravar. Comprovante já decidido: 409
         `PROOF_NOT_PENDING`, sem segundo pagamento. Fora do alcance ou de outra organização: 404. Grava `payment_proof.confirmed` e `payment.registered`.
+        Funciona com a assinatura em Somente leitura (RN-ASS-28).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6553,6 +6706,7 @@ paths:
         `reason` obrigatório, um código de UNREADABLE, WRONG_VALUE, WRONG_CHARGE, NOT_RECEIVED ou OTHER (com `reasonText` de 3 a 200 só no OTHER; senão 400 e o comprovante segue pendente). O comprovante fica `REFUSED`, a cobrança volta a `OPEN` e os dias em conferência
         (data local da unidade) somam em `block_pause_days`, adiando o bloqueio (RN-INA-02); o motivo vai por e-mail à conta que enviou. Comprovante já decidido: 409
         `PROOF_NOT_PENDING`. Fora do alcance ou de outra organização: 404. Grava `payment_proof.refused`.
+        Funciona com a assinatura em Somente leitura (RN-ASS-28).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6709,7 +6863,7 @@ paths:
     get:
       summary: Resumo do mês das contas a pagar (RF-CPG-03). Coordenador e Administrador.
       description: |
-        Recebido (pagamentos `CONFIRMED` pela data do pagamento no fuso de cada unidade; estornado por inteiro não entra), Pago (contas `PAID` pela data do pagamento, por
+        Recebido (pagamentos pela data do pagamento, menos o devolvido pela data da devolução, `refundedCents`, no fuso de cada unidade; pode ser negativo), Pago (contas `PAID` pela data do pagamento, por
         categoria), Resultado (recebido menos pago) e A pagar até o fim do mês (vencimento até o último dia, nem paga nem cancelada até o fim desse dia; a variável sem valor
         fica fora da soma e é contada em `toConfirmCount`), do mês pedido e do anterior. Sem `unitId`, soma as unidades do alcance (o Administrador, as dele); com `unitId`,
         só a unidade (de outra organização: 404; fora do alcance do Administrador: 403). O Administrador sem a chave de faturamento (RN-ACE-32) recebe 403. Sem `month`, vale o mês corrente da unidade (em "todas", o mais adiantado). Mês futuro,
@@ -6729,15 +6883,15 @@ paths:
         '422': { description: 'Mês inválido (UNPROCESSABLE, com `fields` em `month`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /payables/{id}:
     get:
-      summary: Uma conta a pagar, com pagamento, cancelamento e comprovante (RF-CPG-01). Coordenador e Administrador.
-      description: "`receiptUrl` é URL assinada e temporária (nula sem comprovante ou se o arquivo sumiu). Conta de outra organização ou de unidade fora do alcance do Administrador: 404. Professor e perfis de portal: 403."
+      summary: Uma conta a pagar, com pagamento, cancelamento, comprovante e pagamentos desfeitos (RF-CPG-01, RN-CPG-07). Coordenador e Administrador.
+      description: "`receiptUrl`, da conta e de cada item de `undonePayments`, é URL assinada e temporária (nula sem comprovante ou se o arquivo sumiu). Conta de outra organização ou de unidade fora do alcance do Administrador: 404. Professor e perfis de portal: 403."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200':
           description: A conta.
-          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/PayableDetail' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -6815,6 +6969,31 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'Data, meio ou arquivo inválido (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /payables/{id}/undo-payment:
+    post:
+      summary: Desfaz um pagamento registrado errado (RN-CPG-07). Coordenador e Administrador.
+      description: |
+        Só conta `PAID`. `paidAt` é o do pagamento que a pessoa viu, como a API o devolveu: outro valor, ausente, conta em aberto ou cancelada (inclusive o segundo clique e o
+        pagamento refeito por outra pessoa): 409 `PAYABLE_PAYMENT_CHANGED`, sem mudar nada. A conta volta a ficar em aberto (a pagar ou vencida); valor, data, meio,
+        comprovante, autor e hora do pagamento vão, na mesma transação, para `undonePayments` do detalhe. Recorrência, valor e vencimento não mudam. `reason` obrigatório,
+        um código de PAID_WRONG_ACCOUNT, PAID_WRONG_VALUE, PAID_WRONG_DATE_OR_METHOD ou OTHER (com `reasonText` de 3 a 200 só no OTHER; senão 422). Quem desfez vem da
+        sessão. Grava `payable.payment_undone`, sem a chave do arquivo.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PayableUndoPaymentInput' } } }
+      responses:
+        '200':
+          description: Conta de novo em aberto.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Payable' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Motivo ausente, fora da lista ou Outro sem texto (UNPROCESSABLE, campos `reason` e `reasonText`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /payables/{id}/cancel:
     post:
       summary: Cancela uma conta em aberto com motivo (RN-CPG-05, RNF-47). Coordenador e Administrador.
@@ -7048,6 +7227,11 @@ components:
         organizations:
           type: array
           items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+    PublicPrices:
+      type: object
+      required: [baseCents]
+      properties:
+        baseCents: { type: integer, format: int64 }
     PlatformPrices:
       type: object
       required: [current, scheduled]
@@ -7204,7 +7388,7 @@ components:
       properties:
         holderName: { type: string, nullable: true, maxLength: 160, description: 'Aparado; vazio, nulo ou omitido limpa.' }
         holderDocument: { type: string, nullable: true, description: 'CPF ou CNPJ, com ou sem máscara; vazio, nulo ou omitido limpa.' }
-        billingEmail: { type: string, nullable: true, maxLength: 254, description: 'Vazio, nulo ou omitido limpa.' }
+        billingEmail: { type: string, nullable: true, maxLength: 254, description: 'Recebe os avisos da RN-ASS-07. Vazio, nulo ou omitido limpa.' }
     SubscriptionDiscount:
       type: object
       required: [kind, value]
@@ -7390,17 +7574,19 @@ components:
         studentNames: { type: array, items: { type: string }, description: "Só no vínculo de Responsável: nomes dos alunos ligados à própria conta, em ordem alfabética; vazia nos demais papéis." }
     TwoFactorRequired:
       type: object
-      required: [twoFactorRequired, ticket, backupCodesRemaining]
+      required: [twoFactorRequired, ticket, backupCodesRemaining, canTrustComputer]
       properties:
         twoFactorRequired: { type: boolean, enum: [true] }
         ticket: { type: string, description: "Bilhete de uso único, 5 minutos, para POST /auth/login/two-factor." }
         backupCodesRemaining: { type: integer, minimum: 0, description: "Códigos de reserva ainda não usados da conta (a senha ou o link já foi conferido)." }
+        canTrustComputer: { type: boolean, description: "Se a tela do código oferece confiar neste computador por 7 dias (RN-ACE-31); falso para a equipe da plataforma." }
     TwoFactorLoginRequest:
       type: object
       required: [ticket, code]
       properties:
         ticket: { type: string }
         code: { type: string, description: Código TOTP de 6 dígitos ou código de reserva. }
+        trustComputer: { type: boolean, default: false, description: "Confiar neste computador por 7 dias (RN-ACE-31)." }
     TwoFactorSetup:
       type: object
       required: [secret, otpauthUri]
@@ -7456,6 +7642,16 @@ components:
         createdAt: { type: string, format: date-time }
         lastUsedAt: { type: string, format: date-time }
         current: { type: boolean }
+    TrustedComputer:
+      type: object
+      required: [id, device, createdAt, expiresAt, current]
+      properties:
+        id: { type: string, format: uuid }
+        device: { type: string, description: 'Rótulo do navegador ("Chrome em Windows").' }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, description: "7 dias depois de marcado; o uso não renova." }
+        lastUsedAt: { type: string, format: date-time, nullable: true, description: "Última entrada só com a senha; vazio se ainda não usado." }
+        current: { type: boolean, description: "É o deste navegador." }
     AccountActivity:
       type: object
       required: [at, result, device]
@@ -7676,8 +7872,19 @@ components:
                   declaredByManagement: { type: boolean }
         access:
           type: object
-          required: [attempts, sessions]
+          required: [attempts, sessions, trustedComputers]
           properties:
+            trustedComputers:
+              type: array
+              description: Computadores confiáveis da conta (RN-ACE-31), sem o código nem o hash.
+              items:
+                type: object
+                required: [device, createdAt, expiresAt]
+                properties:
+                  device: { type: string }
+                  createdAt: { type: string, format: date-time }
+                  expiresAt: { type: string, format: date-time }
+                  lastUsedAt: { type: string, format: date-time, nullable: true }
             attempts:
               type: array
               items:
@@ -7857,6 +8064,8 @@ components:
             - SUPPORT_ACTION_FORBIDDEN
             - PAYABLE_NOT_OPEN
             - PAYABLE_AMOUNT_NOT_CONFIRMED
+            - PAYABLE_PAYMENT_CHANGED
+            - AGE_RANGE_NOT_CONFIRMED
             - RECURRENCE_NOT_ACTIVE
             - INVALID_POSTAL_CODE
             - POSTAL_CODE_NOT_FOUND
@@ -7910,11 +8119,12 @@ components:
         by: { type: string, nullable: true }
     CoordinatorHome:
       type: object
-      required: [activeStudents, receivedCents, receivedPreviousCents, monthDueCents, studentsIn, studentsOut, overdueCents, overdueCount, termPendingCount, incompleteCount, emailProblemCount, units, deletionRequests]
+      required: [activeStudents, receivedCents, receivedPreviousCents, refundedCents, monthDueCents, studentsIn, studentsOut, overdueCents, overdueCount, termPendingCount, incompleteCount, emailProblemCount, units, deletionRequests]
       properties:
         activeStudents: { type: integer, minimum: 0, description: Alunos distintos com ao menos uma modalidade ativa nas unidades. }
-        receivedCents: { type: integer, format: int64, minimum: 0 }
-        receivedPreviousCents: { type: integer, format: int64, minimum: 0 }
+        receivedCents: { type: integer, format: int64, description: 'Recebido no mês, já sem o devolvido; pode ser negativo.' }
+        receivedPreviousCents: { type: integer, format: int64, description: 'O mesmo no mês anterior até o mesmo dia; pode ser negativo.' }
+        refundedCents: { type: integer, format: int64, minimum: 0, description: Devolvido no mês corrente. }
         monthDueCents: { type: integer, format: int64, minimum: 0 }
         studentsIn: { type: integer, minimum: 0 }
         studentsOut: { type: integer, minimum: 0 }
@@ -7951,8 +8161,8 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         activeStudents: { type: integer, minimum: 0 }
-        receivedCents: { type: integer, format: int64, minimum: 0 }
-        receivedPreviousCents: { type: integer, format: int64, minimum: 0 }
+        receivedCents: { type: integer, format: int64, description: 'Recebido no mês, já sem o devolvido; pode ser negativo.' }
+        receivedPreviousCents: { type: integer, format: int64 }
         overdueCents: { type: integer, format: int64, minimum: 0 }
         overdueCount: { type: integer, minimum: 0 }
         dueTodayCount: { type: integer, minimum: 0 }
@@ -7981,9 +8191,10 @@ components:
               unitId: { type: string, format: uuid, nullable: true }
     AdministratorHome:
       type: object
-      required: [receivedTodayCents, receivedTodayCount, dueTodayCents, dueTodayCount, termPendingCount, incompleteCount, emailProblemCount, units, lessonsToday]
+      required: [receivedTodayCents, refundedTodayCents, receivedTodayCount, dueTodayCents, dueTodayCount, termPendingCount, incompleteCount, emailProblemCount, units, lessonsToday]
       properties:
-        receivedTodayCents: { type: integer, format: int64, minimum: 0 }
+        receivedTodayCents: { type: integer, format: int64, description: 'Recebido hoje, já sem o devolvido; pode ser negativo.' }
+        refundedTodayCents: { type: integer, format: int64, minimum: 0, description: Devolvido hoje. }
         receivedTodayCount: { type: integer, minimum: 0 }
         dueTodayCents: { type: integer, format: int64, minimum: 0 }
         dueTodayCount: { type: integer, minimum: 0 }
@@ -8622,6 +8833,37 @@ components:
         observation: { type: string, maxLength: 200 }
         amountCents: { type: integer, format: int64, description: 'Se vier, tem de ser igual ao valor da cobrança (senão 422).' }
         sendReceipt: { type: boolean, default: false, description: 'Envia o recibo por e-mail ao pagador.' }
+    PaymentBatchInput:
+      type: object
+      required: [requestId, method, items]
+      properties:
+        requestId: { type: string, format: uuid, description: Chave de repetição; gerada ao abrir a janela e reaproveitada nas tentativas. }
+        method: { type: string, enum: [CASH, PIX_KEY, CARD_MACHINE, TRANSFER] }
+        paidAt: { type: string, format: date-time, description: 'Padrão agora; não pode ser futuro.' }
+        observation: { type: string, maxLength: 200 }
+        sendReceipt: { type: boolean, default: false, description: 'Envia o recibo de cada cobrança por e-mail ao pagador dela.' }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [chargeId, amountCents]
+            properties:
+              chargeId: { type: string, format: uuid }
+              amountCents: { type: integer, format: int64, description: 'O valor que a pessoa confirmou; diferente do da cobrança é 409.' }
+    PaymentBatchResult:
+      type: object
+      required: [paid, totalCents, receipts]
+      properties:
+        paid: { type: integer }
+        totalCents: { type: integer, format: int64 }
+        receipts:
+          type: object
+          required: [queued, withoutAddress]
+          properties:
+            queued: { type: integer, description: Recibos que entraram na fila de e-mail. }
+            withoutAddress: { type: integer, description: 'Recibos de pagador sem e-mail ou com o endereço "Com problema".' }
     ReceiptRef:
       type: object
       required: [number, code]
@@ -8802,6 +9044,46 @@ components:
         message: { type: string, nullable: true, maxLength: 500 }
         acceptPrivacy: { type: boolean }
         challengeToken: { type: string, nullable: true }
+    PublicCharge:
+      type: object
+      required: [status, academyName, studentFirstName, reference, dueOn, amountCents, online, paymentUnderReview, pendingBoleto, paidAt, timezone, receipt]
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [OPEN, IN_REVIEW, PAID, CLOSED, UNAVAILABLE] }
+        academyName: { type: string, nullable: true }
+        studentFirstName: { type: string, nullable: true }
+        reference: { type: string, nullable: true, description: '"Jiu-Jitsu · nov/2026" na mensalidade; a descrição nos demais tipos.' }
+        dueOn: { type: string, format: date, nullable: true }
+        amountCents: { type: integer, format: int64, nullable: true }
+        online: { type: boolean, description: 'Só em aberto: a unidade recebe pelo provedor agora.' }
+        paymentUnderReview: { type: boolean, description: 'Há dinheiro recebido sem baixa, em conferência pela academia.' }
+        pendingBoleto:
+          type: object
+          nullable: true
+          required: [dueOn]
+          additionalProperties: false
+          description: 'Há boleto gerado e a vencer; o endereço dele não sai aqui.'
+          properties:
+            dueOn: { type: string, format: date }
+        paidAt: { type: string, format: date-time, nullable: true }
+        timezone: { type: string, nullable: true, description: 'Fuso da unidade, para mostrar paidAt como no recibo.' }
+        receipt:
+          type: object
+          nullable: true
+          required: [number, suffix, code]
+          additionalProperties: false
+          description: 'Recibo vigente; o PDF público é /public/receipts/{code}/pdf, com o CPF mascarado.'
+          properties:
+            number: { type: integer }
+            suffix: { type: string, pattern: '^[A-Z]?$' }
+            code: { type: string }
+    PublicChargePayment:
+      type: object
+      required: [checkoutUrl, expiresAt]
+      additionalProperties: false
+      properties:
+        checkoutUrl: { type: string, description: 'Página de pagamento do provedor (no simulado, endereço relativo do ctcore).' }
+        expiresAt: { type: string, format: date-time }
     PublicReceipt:
       type: object
       required: [unit, number, suffix, reference, amountCents, paidAt, payerInitials, note, canceled, canceledAt]
@@ -8892,23 +9174,26 @@ components:
         name: { type: string }
     DailyReceipts:
       type: object
-      required: [from, to, today, since, totalCents, count, byMethod, byRegistrar]
+      required: [from, to, today, since, totalCents, refundedCents, netCents, count, byMethod, byRegistrar]
       properties:
         from: { type: string, format: date }
         to: { type: string, format: date }
         today: { type: string, format: date, description: Hoje no fuso da unidade; última data que o calendário aceita. }
         since: { type: string, format: date, description: Data de criação da unidade no fuso dela; primeira data que o calendário aceita. }
-        totalCents: { type: integer, format: int64 }
-        count: { type: integer }
+        totalCents: { type: integer, format: int64, description: O que entrou no período (pela data do pagamento). }
+        refundedCents: { type: integer, format: int64, minimum: 0, description: O que foi devolvido no período (pela data da devolução). }
+        netCents: { type: integer, format: int64, description: 'Recebido: `totalCents` menos `refundedCents`; pode ser negativo.' }
+        count: { type: integer, description: Pagamentos que entraram no período; a devolução não diminui. }
         byMethod:
           type: array
           items:
             type: object
-            required: [method, count, totalCents]
+            required: [method, count, totalCents, refundedCents]
             properties:
               method: { type: string, enum: [PIX_MP, CREDIT_CARD, DEBIT_CARD, BOLETO, MP_BALANCE, PIX_KEY, CASH, CARD_MACHINE, TRANSFER] }
               count: { type: integer }
               totalCents: { type: integer, format: int64 }
+              refundedCents: { type: integer, format: int64, minimum: 0, description: 'Devolvido dos pagamentos deste meio; o meio só com devolução vem com `count` 0.' }
         byRegistrar:
           type: array
           items:
@@ -8962,7 +9247,7 @@ components:
         access: { type: string, enum: [NONE, PENDING, ACTIVE, ENDED], description: Estado do vínculo TEACHER da conta; NONE sem conta ou sem vínculo. }
     ClassRow:
       type: object
-      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, capacity, overCapacity, status, withoutActiveHead]
+      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, status, withoutActiveHead]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -8991,8 +9276,6 @@ components:
         head: { $ref: '#/components/schemas/ClassRef' }
         assistants: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
         activeStudents: { type: integer, minimum: 0 }
-        capacity: { type: integer, minimum: 1, maximum: 30, description: Turmas existentes sem capacidade ou acima de 30 passaram a 30 (#656). }
-        overCapacity: { type: boolean, description: Verdadeiro quando `activeStudents` passa de `capacity`; só avisa. }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
         withoutActiveHead: { type: boolean, description: Turma ativa cujo titular está inativo (RN-PRO-05); `head` continua com o nome dele. }
     Agenda:
@@ -9076,7 +9359,7 @@ components:
         canEdit: { type: boolean }
         canCancel: { type: boolean }
         canViewClass: { type: boolean, description: Verdadeiro só para quem gerencia turmas (`CLASSES_MANAGE`). }
-        followingEdited: { type: integer, minimum: 0, description: "Aulas seguintes da turma, ainda agendadas, alteradas à mão ou com substituto gravado, que editar \"esta e as seguintes\" (RN-AGE-04) atingiria: data e horário mudam, e as com substituto mantêm o substituto; 0 na aula avulsa." }
+        followingEdited: { type: integer, minimum: 0, description: "Aulas seguintes da turma, ainda agendadas, alteradas à mão ou com substituto gravado, que editar \"esta e as seguintes\" (RN-AGE-04) atingiria: a data muda (e o horário, nos dias de mesmo horário na turma), e as com substituto mantêm o substituto; 0 na aula avulsa." }
         followingCount: { type: integer, minimum: 0, description: "Aulas da turma ainda não iniciadas e não canceladas que editar \"esta e as seguintes\" gravaria, contando a atual (mesmo corte de `followingEdited`); 0 na aula avulsa." }
         followingUntil: { type: string, format: date, nullable: true, description: "Data da última dessas aulas (a da própria aula, se não há seguintes); nula na aula avulsa." }
         createdBy: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, description: "Conta que criou a aula avulsa (RNF-46); nulo na aula gerada da turma e na aula avulsa antiga (a tela escreve 'Sistema')." }
@@ -9225,7 +9508,7 @@ components:
       enum: [GI, NO_GI, BEGINNER, INTERMEDIATE, ADVANCED, COMPETITION, WOMEN]
     ClassInput:
       type: object
-      required: [modalityId, schedule, capacity, headTeacherId]
+      required: [modalityId, schedule, headTeacherId]
       description: Sem `name`, gerado pelo servidor (RN-TUR-01); se vier, é ignorado.
       properties:
         unitId: { type: string, format: uuid, description: Obrigatório na criação; ignorado na edição. }
@@ -9242,7 +9525,6 @@ components:
               weekday: { type: integer, minimum: 1, maximum: 7 }
               startsAt: { type: string, example: '19:00' }
               endsAt: { type: string, example: '20:00' }
-        capacity: { type: integer, minimum: 1, maximum: 30 }
         headTeacherId: { type: string, format: uuid }
         assistantIds: { type: array, items: { type: string, format: uuid } }
         notifyClass: { type: boolean, description: Só na edição; padrão verdadeiro quando os horários ou o titular mudam; ignorado quando nenhum dos dois muda. }
@@ -9704,7 +9986,6 @@ components:
         weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3, 4, 5, 6], description: "Nulo é livre; só informativo. Até os dias da semana (segunda a sábado) com turma ativa da modalidade na unidade (RN-PLA-02)." }
         validOtherUnits: { type: boolean, description: 'Ignorado (grava falso) quando `crossUnitTraining` não é `plan`.' }
         unpaidCharges: { type: string, enum: [KEEP, ADJUST], default: KEEP, description: 'Só no PUT com valor diferente (RN-PLA-05).' }
-        paidFutureDifference: { type: boolean, default: false, description: 'Só no PUT com valor diferente (RN-PLA-05).' }
     PlanOptions:
       type: object
       required: [crossUnitTraining, units, ageRanges]
@@ -9733,12 +10014,11 @@ components:
                         classDays: { type: integer, minimum: 0, maximum: 6, description: "Dias distintos de segunda a sábado com turma ativa da modalidade na unidade; limite da frequência (RN-PLA-02)." }
     PlanValueImpact:
       type: object
-      required: [studentsAffected, effectiveFrom, unpaidCharges, paidFutureCharges]
+      required: [studentsAffected, effectiveFrom, unpaidCharges]
       properties:
         studentsAffected: { type: integer, minimum: 0 }
         effectiveFrom: { type: string, enum: [NEXT_CHARGE] }
         unpaidCharges: { type: integer, minimum: 0, description: "Mensalidades em aberto do plano com vencimento de hoje em diante (RN-PLA-05)." }
-        paidFutureCharges: { type: integer, minimum: 0, description: "Mensalidades pagas do plano com mês de referência depois do mês de hoje (RN-PLA-05)." }
     TeacherList:
       allOf:
         - $ref: '#/components/schemas/Page'
@@ -10317,18 +10597,18 @@ components:
         canRemoveAccess: { type: boolean }
     StudentInput:
       type: object
-      required: [registeredUnitId, name, birthDate, postalCode, street, number, district, city, state]
+      required: [registeredUnitId, name, birthDate]
       properties:
         registeredUnitId: { type: string, format: uuid }
         name: { type: string, minLength: 2, maxLength: 80 }
         birthDate: { type: string, format: date }
-        postalCode: { type: string }
-        street: { type: string }
-        number: { type: string }
+        postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos." }
+        street: { type: string, nullable: true, maxLength: 120 }
+        number: { type: string, nullable: true, maxLength: 20 }
         complement: { type: string, nullable: true }
-        district: { type: string }
-        city: { type: string }
-        state: { type: string, description: UF. }
+        district: { type: string, nullable: true, maxLength: 80 }
+        city: { type: string, nullable: true, maxLength: 80 }
+        state: { type: string, nullable: true, description: UF. }
         cpf: { type: string, nullable: true, description: Obrigatório para adulto. }
         email: { type: string, nullable: true, description: Obrigatório para adulto. }
         phone: { type: string, nullable: true, description: Celular com DDD; obrigatório para adulto. }
@@ -10345,17 +10625,17 @@ components:
     StudentUpdate:
       type: object
       description: Dados pessoais do aluno (RF-ALU-04); os mesmos de `StudentInput`, sem unidade de cadastro nem responsáveis.
-      required: [name, birthDate, postalCode, street, number, district, city, state]
+      required: [name, birthDate]
       properties:
         name: { type: string, minLength: 2, maxLength: 80 }
         birthDate: { type: string, format: date }
-        postalCode: { type: string }
-        street: { type: string }
-        number: { type: string }
+        postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos. Na edição, ausente, nulo ou vazio nos sete campos apaga o endereço gravado." }
+        street: { type: string, nullable: true, maxLength: 120 }
+        number: { type: string, nullable: true, maxLength: 20 }
         complement: { type: string, nullable: true }
-        district: { type: string }
-        city: { type: string }
-        state: { type: string, description: UF. }
+        district: { type: string, nullable: true, maxLength: 80 }
+        city: { type: string, nullable: true, maxLength: 80 }
+        state: { type: string, nullable: true, description: UF. }
         cpf: { type: string, nullable: true, description: Obrigatório para adulto. }
         email: { type: string, nullable: true, description: Obrigatório para adulto. }
         phone: { type: string, nullable: true, description: Celular com DDD; obrigatório para adulto. }
@@ -10486,7 +10766,7 @@ components:
             name: { type: string }
             photoUrl: { type: string, nullable: true, description: URL temporária assinada; nulo sem foto. }
         unit: { $ref: '#/components/schemas/EnrollmentNamed' }
-        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] }
+        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF], description: "`READJUSTMENT_DIFF` só em cobrança antiga; nada mais a cria (RN-PLA-05)." }
         modality: { type: object, nullable: true, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } }, description: Nulo em taxa e avulsa. }
         referenceMonth: { type: string, format: date, nullable: true }
         description: { type: string, nullable: true }
@@ -10518,6 +10798,24 @@ components:
         classId: { type: string, format: uuid }
         reason: { type: string }
         reasonText: { type: string, maxLength: 200 }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/StudentAgeConfirmation' }, description: 'RN-MAT-23: a confirmação de cada aluno fora da faixa etária da turma.' }
+    OneOffBatchInput:
+      type: object
+      required: [requestId, unitId, studentIds, description, amountCents, dueOn]
+      properties:
+        requestId: { type: string, format: uuid, description: Chave de repetição; gerada ao abrir a janela e reaproveitada nas tentativas. }
+        unitId: { type: string, format: uuid }
+        classId: { type: string, format: uuid, description: 'Turma de onde saiu a lista; ausente nos alunos marcados.' }
+        studentIds: { type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: { type: string, format: uuid }, description: 'Até 100 sem `classId`; até 200 com ele.' }
+        description: { type: string, minLength: 1, maxLength: 80 }
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 10000000 }
+        dueOn: { type: string, format: date, description: 'De hoje em diante, no fuso da unidade.' }
+    OneOffBatchResult:
+      type: object
+      required: [created, totalCents]
+      properties:
+        created: { type: integer }
+        totalCents: { type: integer, format: int64 }
     ChargeBatchCancelInput:
       type: object
       required: [chargeIds, reason]
@@ -10549,7 +10847,7 @@ components:
       required: [id, type, referenceMonth, dueOn, amountCents, status]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] }
+        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF], description: "`READJUSTMENT_DIFF` só em cobrança antiga; nada mais a cria (RN-PLA-05)." }
         referenceMonth: { type: string, format: date, nullable: true }
         dueOn: { type: string, format: date }
         amountCents: { type: integer, format: int64 }
@@ -10559,9 +10857,9 @@ components:
       required: [kind, channel, status, reason, createdAt, sentBy]
       properties:
         kind: { type: string, enum: [SCHEDULED, BLOCK_WARNING, MANUAL, CHARGE_CREATED], description: "CHARGE_CREATED é o aviso de cobrança nova (RN-COM-11); não conta como lembrete." }
-        channel: { type: string, enum: [EMAIL, SMS] }
+        channel: { type: string, enum: [EMAIL, SMS], description: "SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
         status: { type: string, enum: [SENT, SKIPPED] }
-        reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT], description: "Por que não foi enviado; nulo quando enviado." }
+        reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT], description: "Por que não foi enviado; nulo quando enviado. SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
         createdAt: { type: string, format: date-time }
         sentBy: { type: object, nullable: true, required: [id, name], description: "Quem enviou, só no manual.", properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
     OverdueCharge:
@@ -10574,7 +10872,7 @@ components:
           required: [id, name, photoUrl]
           properties: { id: { type: string, format: uuid }, name: { type: string }, photoUrl: { type: string, nullable: true } }
         unit: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
-        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] }
+        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF], description: "`READJUSTMENT_DIFF` só em cobrança antiga; nada mais a cria (RN-PLA-05)." }
         referenceMonth: { type: string, format: date, nullable: true }
         description: { type: string, nullable: true }
         amountCents: { type: integer, format: int64 }
@@ -10588,9 +10886,9 @@ components:
           description: Último lembrete de qualquer resultado (enviado ou não).
           properties:
             at: { type: string, format: date-time }
-            channel: { type: string, enum: [EMAIL, SMS] }
+            channel: { type: string, enum: [EMAIL, SMS], description: "SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
             status: { type: string, enum: [SENT, SKIPPED] }
-            reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT] }
+            reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT], description: "SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
         modality:
           type: object
           nullable: true
@@ -11022,6 +11320,24 @@ components:
         step: { type: string, enum: [STUDENT, MODALITIES, SUMMARY] }
         data: { type: object, additionalProperties: true }
         updatedAt: { type: string, format: date-time }
+    AgeConfirmation:
+      type: object
+      description: "RN-MAT-23: turma fora da faixa etária, como a gestão viu e confirmou. Só vale se o servidor, hoje, vê os quatro valores iguais; senão, 409 `AGE_RANGE_NOT_CONFIRMED`."
+      required: [classId, studentAge, minAge, maxAge]
+      properties:
+        classId: { type: string, format: uuid }
+        studentAge: { type: integer, minimum: 0 }
+        minAge: { type: integer }
+        maxAge: { type: integer, nullable: true, description: Nula na faixa sem teto. }
+    StudentAgeConfirmation:
+      type: object
+      description: "RN-MAT-23 no lote: a turma é uma só, então cada confirmação aponta o aluno."
+      required: [studentId, studentAge, minAge, maxAge]
+      properties:
+        studentId: { type: string, format: uuid }
+        studentAge: { type: integer, minimum: 0 }
+        minAge: { type: integer }
+        maxAge: { type: integer, nullable: true }
     EnrollmentModalityInput:
       type: object
       required: [unitId, modalityId, primaryClassId, planId]
@@ -11031,6 +11347,7 @@ components:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: o que a gestão confirmou das turmas fora da faixa etária; o que sobra é ignorado.' }
     EnrollmentAdd:
       type: object
       required: [modalities]
@@ -11042,6 +11359,7 @@ components:
       properties:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid }, description: Substitui os outros horários; vazio ou ausente remove todos. }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: o que a gestão confirmou das turmas fora da faixa etária; o que sobra é ignorado.' }
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de troca de turma desta modalidade (RN-MAT-16): na mesma transação da troca ele vira `APPROVED`. Inexistente, de outra organização ou fora do alcance, 404; já decidido ou expirado, 409 `REQUEST_NOT_OPEN`; de outro aluno, tipo ou modalidade, 422 em `portalRequestId`." }
@@ -11061,6 +11379,7 @@ components:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: o que a gestão confirmou das turmas fora da faixa etária; o que sobra é ignorado.' }
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     ModalityEndInput:
@@ -11121,7 +11440,7 @@ components:
         endedAt: { type: string, format: date-time, nullable: true }
         canEdit: { type: boolean }
         closureRequestedAt: { type: string, format: date-time, nullable: true, description: "Instante do pedido de encerramento aberto (RN-MAT-18); a modalidade aparece como Encerramento solicitado." }
-        blocksOn: { type: string, format: date, nullable: true, description: "Modalidade ativa com mensalidade, parcela ou diferença de reajuste em atraso: dia em que o bloqueio vale (RN-INA-01). Nulo sem atraso." }
+        blocksOn: { type: string, format: date, nullable: true, description: "Modalidade ativa com mensalidade ou parcela em atraso: dia em que o bloqueio vale (RN-INA-01). Nulo sem atraso." }
         blockedAt: { type: string, format: date-time, nullable: true, description: "Quando a modalidade foi bloqueada (RN-INA-07); nulo quando ativa." }
         reactivableOn: { type: string, format: date, nullable: true, description: "Só na bloqueada pela gestão: primeiro dia em que a reativação manual vale." }
     ModalitySituationInput:
@@ -11173,6 +11492,7 @@ components:
         primaryClassId: { type: string, format: uuid }
         otherClassIds: { type: array, items: { type: string, format: uuid } }
         planId: { type: string, format: uuid }
+        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: o que a gestão confirmou das turmas fora da faixa etária; o que sobra é ignorado.' }
         benefit: { allOf: [{ $ref: '#/components/schemas/EnrollmentBenefitInput' }], nullable: true }
         origin: { allOf: [{ $ref: '#/components/schemas/EnrollmentOriginInput' }], nullable: true }
     EnrollmentConclusionUnit:
@@ -11219,7 +11539,7 @@ components:
         secondChargeCents: { type: integer, format: int64, minimum: 0, description: 'Soma das mensalidades da unidade no dia 1º do mês de `secondDueOn`, com o benefício ainda válido nesse dia; 0 quando esse mês não gera mensalidade (RN-COB-04) e não há segunda cobrança a anunciar.' }
     ClassWarnings:
       type: object
-      required: [studentAge, ageRange, ageOutOfRange, capacity, activeStudents, overCapacity]
+      required: [studentAge, ageRange, ageOutOfRange]
       properties:
         studentAge: { type: integer, minimum: 0 }
         ageRange:
@@ -11233,9 +11553,6 @@ components:
             minAge: { type: integer }
             maxAge: { type: integer, nullable: true }
         ageOutOfRange: { type: boolean }
-        capacity: { type: integer, nullable: true }
-        activeStudents: { type: integer, minimum: 0 }
-        overCapacity: { type: boolean }
     OpenDebt:
       type: object
       description: RN-MAT-19, cobranças em aberto do aluno nas unidades do pedido (a decisão por cobrança é da #73).
@@ -11245,11 +11562,12 @@ components:
         totalCents: { type: integer, format: int64, minimum: 0 }
     EnrollmentPreview:
       type: object
-      required: [modalities, units, openDebt]
+      required: [modalities, units, openDebt, ageWarnings]
       properties:
         modalities: { type: array, items: { $ref: '#/components/schemas/EnrollmentPreviewModality' } }
         units: { type: array, items: { $ref: '#/components/schemas/EnrollmentPreviewUnit' } }
         openDebt: { $ref: '#/components/schemas/OpenDebt' }
+        ageWarnings: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: turmas do pedido fora da faixa etária, confirmadas ou não.' }
     EnrollmentCharge:
       type: object
       description: Cobrança criada pela conclusão da matrícula (RN-MAT-05).
@@ -11275,17 +11593,17 @@ components:
     NewStudentInput:
       type: object
       description: Os dados de `StudentInput` sem unidade de cadastro nem "Como conheceu" (#900).
-      required: [name, birthDate, postalCode, street, number, district, city, state]
+      required: [name, birthDate]
       properties:
         name: { type: string, minLength: 2, maxLength: 80 }
         birthDate: { type: string, format: date }
-        postalCode: { type: string }
-        street: { type: string }
-        number: { type: string }
+        postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos." }
+        street: { type: string, nullable: true, maxLength: 120 }
+        number: { type: string, nullable: true, maxLength: 20 }
         complement: { type: string, nullable: true }
-        district: { type: string }
-        city: { type: string }
-        state: { type: string, description: UF. }
+        district: { type: string, nullable: true, maxLength: 80 }
+        city: { type: string, nullable: true, maxLength: 80 }
+        state: { type: string, nullable: true, description: UF. }
         cpf: { type: string, nullable: true, description: Obrigatório para adulto. }
         email: { type: string, nullable: true, description: Obrigatório para adulto. }
         phone: { type: string, nullable: true, description: Celular com DDD; obrigatório para adulto. }
@@ -11391,6 +11709,7 @@ components:
         classId: { type: string, format: uuid, nullable: true }
         planId: { type: string, format: uuid, nullable: true }
         confirmDuplicate: { type: boolean, description: "Marca \"É outra pessoa\": aceita a duplicidade desta linha." }
+        ageConfirmation: { $ref: '#/components/schemas/AgeConfirmation' }
     QuickRegistrationInput:
       type: object
       required: [unitId, rows]
@@ -11426,6 +11745,7 @@ components:
                   name: { type: string }
                   photoUrl: { type: string, nullable: true }
               duplicateOfRow: { type: integer, minimum: 0, description: Primeira linha do lote com o mesmo nome e nascimento. }
+              ageWarning: { allOf: [{ $ref: '#/components/schemas/AgeConfirmation' }], description: 'RN-MAT-23: a turma da linha está fora da faixa etária; não é erro. Devolvido em `ageConfirmation` na gravação.' }
     QuickRegistrationCreated:
       type: object
       required: [created, students]
@@ -11658,7 +11978,7 @@ components:
               id: { type: string, format: uuid }
               studentId: { type: string, format: uuid }
               studentName: { type: string }
-              type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF] }
+              type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE, ONE_OFF, INSTALLMENT, READJUSTMENT_DIFF], description: "`READJUSTMENT_DIFF` só em cobrança antiga; nada mais a cria (RN-PLA-05)." }
               description: { type: string, nullable: true }
               referenceLabel: { type: string }
               referenceMonth: { type: string, format: date, nullable: true }
@@ -12070,11 +12390,18 @@ components:
               unit: { $ref: '#/components/schemas/PortalHomeRef' }
     PortalAnnouncementItem:
       type: object
-      required: [id, title, type, sentAt, pinned, unread, destination, author, pinnedUntil, summary, modality, unit]
+      required: [id, title, type, sentAt, pinned, unread, destination, author, pinnedUntil, summary, modality, unit, origin, category]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
-        type: { type: string, enum: [CANCELED_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL] }
+        type:
+          type: string
+          description: Os cinco primeiros são de comunicado; os demais, de aviso automático.
+          enum: [CANCELED_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL, CHARGE_CREATED, REMINDER_BEFORE, REMINDER_DUE, REMINDER_OVERDUE, BLOCK_WARNING,
+            PAYMENT_CONFIRMED, PAYMENT_REFUSED, PROOF_REFUSED, PLAN_PRICE_CHANGED, LESSON_CANCELED, CLASS_CHANGED, CLASS_CLOSED, REQUEST_APPROVED, REQUEST_REFUSED,
+            REQUEST_EXPIRED, REQUEST_CLOSED, GRADUATION, MODALITY_BLOCKED, MODALITY_REACTIVATED, MODALITY_ENDED, STUDENT_MAJORITY]
+        origin: { type: string, enum: [ANNOUNCEMENT, AUTOMATIC] }
+        category: { type: string, enum: [FINANCIAL, CLASS, REQUEST, GRADUATION, SITUATION], nullable: true, description: 'Assunto do aviso automático; nulo no comunicado.' }
         sentAt: { type: string, format: date-time }
         pinned: { type: boolean }
         unread: { type: boolean }
@@ -12093,27 +12420,39 @@ components:
       allOf:
         - $ref: '#/components/schemas/PortalAnnouncementItem'
         - type: object
-          required: [body, authorRole, timeZone]
+          required: [body, authorRole, timeZone, situation, action]
           properties:
+            situation: { type: string, enum: [OPEN, IN_REVIEW, PAID, CLOSED], nullable: true, description: 'Situação atual da cobrança do aviso automático; nulo nos demais.' }
+            action:
+              type: object
+              nullable: true
+              description: Botão do aviso automático; nulo no comunicado e quando não há o que fazer.
+              required: [kind, chargeId, date, studentId]
+              properties:
+                kind: { type: string, enum: [PAY, CHARGE, RECEIPT, FINANCE, LESSON, AGENDA, REQUESTS, GRADUATION, CONTACT] }
+                chargeId: { type: string, format: uuid, nullable: true }
+                date: { type: string, format: date, nullable: true, description: 'Dia da aula cancelada (`LESSON`).' }
+                studentId: { type: string, format: uuid, description: Aluno da tela de destino. }
             body: { type: string, description: 'Texto puro com quebras de linha, sem os sinais do formato (o link vira `texto (endereço)`); nunca HTML.' }
             authorRole: { type: string, enum: [COORDINATOR, ADMINISTRATOR, TEACHER], nullable: true, description: 'Papel de gestão mais alto do autor na organização (Coordenador, Administrador, Professor); nulo se não houver.' }
             timeZone: { type: string, description: 'Fuso IANA da unidade do aviso (sem unidade, o da unidade de matrícula do aluno); data e hora do aviso aberto são mostradas nele (America/Sao_Paulo, por exemplo).' }
     PortalAnnouncements:
       type: object
-      required: [reduced, students, studentId, filter, modalityId, modalities, unreadCount, allCount, items, page, size, total]
+      required: [reduced, students, studentId, filter, modalityId, modalities, unreadCount, allCount, academyCount, financialCount, items, page, size, total]
       properties:
         reduced: { type: boolean }
         students:
           type: array
           items:
             type: object
-            required: [id, name, self]
+            required: [id, name, self, unreadCount]
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
               self: { type: boolean }
+              unreadCount: { type: integer, minimum: 0, description: 'Não lidos deste aluno para a conta, comunicados e automáticos.' }
         studentId: { type: string, format: uuid }
-        filter: { type: string, enum: [ALL, UNREAD, MODALITY] }
+        filter: { type: string, enum: [ALL, UNREAD, MODALITY, ACADEMY, FINANCIAL] }
         modalityId: { type: string, format: uuid, nullable: true }
         modalities:
           type: array
@@ -12126,7 +12465,9 @@ components:
               name: { type: string }
               count: { type: integer, minimum: 0 }
         unreadCount: { type: integer, minimum: 0, description: 'Não lidos do aluno, independente do filtro.' }
-        allCount: { type: integer, minimum: 0, description: 'Total de avisos enviados que o aluno alcança, independente do filtro e da página.' }
+        allCount: { type: integer, minimum: 0, description: 'Total de avisos (comunicados e automáticos) do aluno, independente do filtro e da página.' }
+        academyCount: { type: integer, minimum: 0, description: 'Comunicados do aluno ("Da academia").' }
+        financialCount: { type: integer, minimum: 0, description: 'Avisos automáticos de categoria `FINANCIAL` do aluno.' }
         items: { type: array, items: { $ref: '#/components/schemas/PortalAnnouncementItem' } }
         page: { type: integer, minimum: 1 }
         size: { type: integer, minimum: 1, maximum: 50 }
@@ -12427,6 +12768,35 @@ components:
       properties:
         reason: { type: string, enum: [ENTERED_BY_MISTAKE, DUPLICATE, NOT_OWED, SERVICE_CANCELED, OTHER] }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+    PayableUndoPaymentInput:
+      type: object
+      required: [paidAt, reason]
+      properties:
+        paidAt: { type: string, format: date-time, nullable: true, description: "O `paidAt` da conta que a pessoa viu, sem arredondar; nulo só em conta paga sem hora registrada." }
+        reason: { type: string, enum: [PAID_WRONG_ACCOUNT, PAID_WRONG_VALUE, PAID_WRONG_DATE_OR_METHOD, OTHER] }
+        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
+    PayableUndonePayment:
+      type: object
+      required: [id, amountCents, paidOn, method, receiptUrl, paidBy, paidAt, reason, reasonText, undoneBy, undoneAt]
+      properties:
+        id: { type: string, format: uuid }
+        amountCents: { type: integer, format: int64, description: "O valor da conta quando foi paga." }
+        paidOn: { type: string, format: date }
+        method: { $ref: '#/components/schemas/PayableMethod' }
+        receiptUrl: { type: string, nullable: true, description: "URL assinada e temporária do comprovante daquele pagamento." }
+        paidBy: { type: string, nullable: true, description: Nome de quem pagou. }
+        paidAt: { type: string, format: date-time, nullable: true }
+        reason: { type: string, enum: [PAID_WRONG_ACCOUNT, PAID_WRONG_VALUE, PAID_WRONG_DATE_OR_METHOD, OTHER] }
+        reasonText: { type: string, nullable: true }
+        undoneBy: { type: string, nullable: true, description: Nome de quem desfez. }
+        undoneAt: { type: string, format: date-time }
+    PayableDetail:
+      allOf:
+        - $ref: '#/components/schemas/Payable'
+        - type: object
+          required: [undonePayments]
+          properties:
+            undonePayments: { type: array, description: "Do mais novo para o mais antigo.", items: { $ref: '#/components/schemas/PayableUndonePayment' } }
     Payable:
       type: object
       required: [id, unitId, unitName, description, category, categoryText, teacherId, teacherName, amountCents, referenceAmountCents, dueOn, status, kind, observation, recurrenceId, recurrenceActive, sourcePayableId, paidOn, method, receiptUrl, paidBy, paidAt, cancelReason, cancelReasonText, canceledBy, canceledAt, createdBy, createdAt]
@@ -12544,10 +12914,11 @@ components:
         count: { type: integer }
     PayableMonthTotals:
       type: object
-      required: [month, receivedCents, receivedCount, paidCents, paidCount, paidByCategory, resultCents, toPayCents, toPayCount, toConfirmCount]
+      required: [month, receivedCents, refundedCents, receivedCount, paidCents, paidCount, paidByCategory, resultCents, toPayCents, toPayCount, toConfirmCount]
       properties:
         month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
-        receivedCents: { type: integer, format: int64, description: "Pagamentos confirmados no mês (data do pagamento no fuso da unidade)." }
+        receivedCents: { type: integer, format: int64, description: "Pagamentos do mês (data do pagamento no fuso da unidade) menos o devolvido no mês; pode ser negativo." }
+        refundedCents: { type: integer, format: int64, minimum: 0, description: "Devolvido no mês (data da devolução)." }
         receivedCount: { type: integer }
         paidCents: { type: integer, format: int64, description: "Contas pagas no mês (data do pagamento)." }
         paidCount: { type: integer }
