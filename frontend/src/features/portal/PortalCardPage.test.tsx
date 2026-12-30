@@ -129,7 +129,7 @@ describe("PortalCardPage (RF-POR-03)", () => {
     expect(container).toBeTruthy();
   });
 
-  it("CA3, CA8: aluno sem modalidade ativa mostra o selo Inativo e o texto de sem modalidades; sem memberSince não há linha de "Aluno desde"", async () => {
+  it("CA3, CA8: aluno sem modalidade ativa mostra o selo Inativo e o texto de sem modalidades; sem memberSince não há linha de Aluno desde", async () => {
     serve(card({ status: "INACTIVE", modalities: [], memberSince: null }));
     setup();
     const article = await screen.findByRole("article");

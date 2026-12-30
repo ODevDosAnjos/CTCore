@@ -109,7 +109,7 @@ describe("GlobalSearch", () => {
     await user.click(await screen.findByRole("option", { name: "Ver todos de Pessoas" }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/alunos?q=silva"));
     // O servidor diz que há mais de 5, mas o termo tem dígito: a lista não filtra por ele.
-    server.use(http.get("/api/v1/search", () => HttpResponse.json(mockSearch("silva", null))));
+    server.use(http.get("/api/v1/search", () => HttpResponse.json(mockSearch("silva"))));
     const again = await open(user);
     await user.type(again, "silva 1");
     await screen.findAllByRole("option");
@@ -191,7 +191,7 @@ describe("GlobalSearch", () => {
     let calls = 0;
     server.use(http.get("/api/v1/search", ({ request }) => {
       calls++;
-      return HttpResponse.json(mockSearch(new URL(request.url).searchParams.get("q"), null));
+      return HttpResponse.json(mockSearch(new URL(request.url).searchParams.get("q")));
     }));
     const box = await open(user);
     await user.type(box, "a");

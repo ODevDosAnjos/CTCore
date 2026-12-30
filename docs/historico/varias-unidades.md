@@ -4,7 +4,7 @@
 
 **Não é regra em vigor.** A regra atual está em `docs/especificacao/`. O agente não constrói nada a partir daqui sem uma issue do dono.
 
-**Onde está o código.** O retrato usado é o commit [`bf5de503`](https://github.com/ODevDosAnjos/ctcore/tree/bf5de503b3de49f6d77504192890488c3145ec3a) da `dev`, de 30/12/2026, o último com tudo ainda funcionando. Para ler um arquivo como era: `git show bf5de503:<caminho>`.
+**Onde está o código.** O retrato usado é o commit [`0e96916f`](https://github.com/ODevDosAnjos/ctcore/tree/0e96916f03710251d1f2fcb7144418af4d7c0290) da `dev`, de 30/12/2026, o último com tudo ainda funcionando. Para ler um arquivo como era: `git show 0e96916f:<caminho>`.
 
 ## 1. Por que existia
 
@@ -130,7 +130,7 @@ A tabela `unit` e a coluna `unit_id` **continuam no banco**, com uma linha por a
 
 ## 7. O que foi retirado
 
-Retirada feita na issue #1268, em 30/12/2026. Último commit da `dev` com a função: `bf5de503`. O PR é o que fecha a issue.
+Retirada feita na issue #1268, em 30/12/2026. Último commit da `dev` com a função: `0e96916f`. O PR é o que fecha a issue.
 
 O que mudou em relação às seções anteriores, que descrevem o retrato de 29/12/2026:
 

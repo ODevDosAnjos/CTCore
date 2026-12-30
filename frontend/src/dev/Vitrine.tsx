@@ -137,15 +137,15 @@ const REPORT_MONTHS = [
 
 function ReportPieces({ theme }: { theme: string }) {
   const [period, setPeriod] = useState<[string, string]>(["", ""]);
-  const centro = { name: "Centro", values: [18, 24, 12] };
+  const adulto = { name: "Adulto", values: [18, 24, 12] };
   return (
     <Section heading="h2" title={`Relatórios (${theme})`}>
       <div className="flex min-w-0 flex-col gap-4">
         <PeriodFilter variant="report" now={REPORT_DAY} from={period[0]} to={period[1]} onChange={(a, b) => setPeriod([a, b])} />
-        <ReportChart title={`Matrículas, uma unidade (${theme})`} categories={REPORT_MONTHS} series={[centro]} format={String} />
-        <ReportChart title={`Matrículas, duas unidades (${theme})`} categories={REPORT_MONTHS} series={[centro, { name: "Zona Sul", values: [9, 15, 7] }]} format={String} total />
+        <ReportChart title={`Matrículas, uma série (${theme})`} categories={REPORT_MONTHS} series={[adulto]} format={String} />
+        <ReportChart title={`Matrículas, duas séries (${theme})`} categories={REPORT_MONTHS} series={[adulto, { name: "Infantil", values: [9, 15, 7] }]} format={String} total />
         <div>
-          <ReportExport summary="Os meses e as unidades da tela." onExport={async () => ({ fileName: "exemplo.csv", header: ["Mês"], rows: [] })} />
+          <ReportExport summary="Os meses e as séries da tela." onExport={async () => ({ fileName: "exemplo.csv", header: ["Mês"], rows: [] })} />
         </div>
       </div>
     </Section>
@@ -405,7 +405,7 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
         {/* Menu do avatar (RF-ACE-10): o mesmo na gestão e no portal; clique no avatar abre Minha conta, Trocar academia ou área, Tema e Sair. */}
         <ThemeProvider>
           <div className="mt-4 flex flex-wrap items-start gap-4">
-            <UserMenu name="Ana Souza" roleLabel="Coordenador" onLogout={noop} switchLink />
+            <UserMenu name="Ana Souza" roleLabel="Dono" onLogout={noop} switchLink />
             <div className="rounded-card bg-sidebar p-2 text-sidebar-foreground">
               <UserMenu bar name="Ana Souza" roleLabel="Aluno" onLogout={noop} switchLink />
             </div>
@@ -578,7 +578,7 @@ function FichaDemo({ theme }: { theme: string }) {
     <RecordPage
       avatar={<PersonAvatar name="Ana Souza" photoUrl={null} size="lg" />}
       title="Ana Souza"
-      subtitle="Professora · Unidade Centro · Com acesso"
+      subtitle="Professora · Com acesso"
       badges={<StatusBadge status="ACTIVE" label="Ativo" />}
       primaryAction={<RecordEditButton onClick={noop} />}
       actions={[{ key: "resend", label: "Reenviar convite", onSelect: noop }]}

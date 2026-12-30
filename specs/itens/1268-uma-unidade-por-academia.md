@@ -4,7 +4,7 @@ Origem: issue #1268 (decisão do dono de 29/12/2026), épico #1296. Branch: `ite
 
 Tempos: não medidos
 
-Último commit da `dev` com as funções de várias unidades funcionando: `bf5de503` (30/12/2026). Se os PRs da base entrarem na `dev` antes deste item, o histórico passa a apontar o último commit anterior à retirada (etapa 11).
+Último commit da `dev` com as funções de várias unidades funcionando: `0e96916f` (30/12/2026), já com os PRs da base mesclados.
 
 ## 1. Objetivo
 
@@ -167,7 +167,7 @@ Na etapa 9:
 - D9: o cabeçalho do termo passa a "Academia: …"; termos já aceitos guardam o texto da época. O endereço público gerado de um nome sem letras passa a `academia`.
 - A especificação continua dizendo Coordenador, Administrador, organização e unidade nas regras (glossário de `00`); mudam só a tabela de permissões e o guia de textos.
 
-Na etapa 10 (**não compilado, lint e tipos pendentes**):
+Na etapa 10:
 
 - V160: índice único `unit_one_per_organization`; `unit.name` passa a ser o nome da organização (`short_name`, o endereço público, não muda); com mais de uma unidade numa organização a migração para, informa só a quantidade e não muda nada.
 - A V160 publica versões novas dos Termos e do acordo de dados (só os nomes), sem pedir novo aceite (D9). O cadastro usa sempre a versão em vigor, que passa a ser a 3 nos dois: os testes que enviavam a 2 foram ajustados.
@@ -199,8 +199,6 @@ Casos visuais que saem: `configuracoes-unidades`, `configuracoes-unidade-nova`, 
 
 ## 8. Prova
 
-Os testes ficam para o CI do PR. Local: `lint`, `typecheck` e `test-compile` até a etapa 7.
+Os testes ficam para o CI do PR. Local, sobre a branch já mesclada com a `dev` (`0e96916f`): `test-compile`, `lint`, `typecheck` e `numeracao.sh` verdes.
 
-Da etapa 8 em diante (etapas 9 e 10 e a conferência seguinte também) a máquina ficou só para trabalho leve: **não compilado, lint e tipos pendentes** até ser liberado. Só leitura, busca e `numeracao.sh`.
-
-Na etapa 10, antes dessa restrição, o seed, a V160 (sucesso e falha) e o `referencia.sql` (duas vezes) rodaram num banco descartável. Depois mudaram duas frases do seed (`37` e `38`) e os testes, sem nova execução.
+Na etapa 10, o seed, a V160 (sucesso e falha) e o `referencia.sql` (duas vezes) rodaram num banco descartável. Depois mudaram duas frases do seed (`37` e `38`) e os testes; a prova dessas mudanças é o CI.
