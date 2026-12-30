@@ -96,6 +96,20 @@ describe("Minhas informações do portal x OpenAPI (RF-POR-07, #94)", () => {
     expect((await send("PUT", "/portal/students/00000000-0000-0000-0000-000000000701/contact", contact)).status).toBe(404);
   });
 
+  it("issue 1292: contato sem endereço apaga o gravado; parcial é 422 e nada muda", async () => {
+    await login("familia@exemplo.com");
+    const keys = ["postalCode", "street", "number", "complement", "district", "city", "state"];
+    const noAddress = Object.fromEntries(Object.entries(contact).filter(([k]) => !keys.includes(k)));
+    const partial = await send("PUT", `/portal/students/${MINOR}/contact`, { ...noAddress, complement: "Apto 2" });
+    expect(partial.status).toBe(422);
+    expect((await partial.json()).fields[0].field).toBe("postalCode");
+    const erased = await send("PUT", `/portal/students/${MINOR}/contact`, noAddress);
+    expect(erased.status).toBe(200);
+    expect((await erased.json()).address).toEqual(Object.fromEntries(keys.map((k) => [k, null])));
+    const props = openapi.paths["/portal/students/{id}/contact"].put.requestBody.content["application/json"].schema.properties;
+    for (const k of keys) expect(props[k].nullable, k).toBe(true);
+  });
+
   it("foto: PNG troca, outro tipo 422, DELETE remove", async () => {
     await login("familia@exemplo.com");
     // FormData e File do jsdom não passam pelo fetch do Node; o corpo multipart vai montado à mão.

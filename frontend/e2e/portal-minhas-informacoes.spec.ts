@@ -83,6 +83,32 @@ for (const [width, height] of [
       });
     }
 
+    // Issue 1292: apagar o endereço é deixar tudo em branco (ou "Limpar Endereço") e salvar.
+    for (const scheme of ["light", "dark"] as const) {
+      test(`@critical responsável apaga o endereço e salva, e depois troca só o celular (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await login(page, "familia@exemplo.com");
+        await openTab(page);
+        const edit = page.getByRole("button", { name: width < 640 ? "Editar" : "Editar Contato", exact: true });
+        const dialog = page.getByRole("dialog", { name: "Editar Contato" });
+        await edit.click();
+        await dialog.getByRole("button", { name: "Limpar Endereço" }).click();
+        await expect(dialog.getByLabel("Logradouro")).toHaveValue("");
+        expect(await noOverflow(page)).toBe(true);
+        expect(await violations(page)).toEqual([]);
+        await waitInfo(page, () => dialog.getByRole("button", { name: "Salvar" }).click());
+        await expect(dialog).toBeHidden();
+        await expect(page.getByText(/Rua Fictícia, \d/)).toHaveCount(0);
+
+        await edit.click();
+        await expect(dialog.getByRole("button", { name: "Limpar Endereço" })).toHaveCount(0);
+        await dialog.getByLabel("Celular").fill("21977776666");
+        await waitInfo(page, () => dialog.getByRole("button", { name: "Salvar" }).click());
+        await expect(dialog).toBeHidden();
+        await expect(page.getByText("(21) 97777-6666")).toBeVisible();
+      });
+    }
+
     test("@critical o endereço antigo leva a Meus dados e mantém o aluno", async ({ page }) => {
       await login(page, "familia@exemplo.com");
       await waitInfo(page, () => page.goto(`/portal/minhas-informacoes?aluno=${CHILD_TWO}`));

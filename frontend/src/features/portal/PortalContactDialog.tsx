@@ -4,6 +4,7 @@ import { Select } from "@/components/ui/field";
 import { useTranslation } from "react-i18next";
 import { PhoneField } from "@/components/fields/fields";
 import { formatCep, isValidPhone, onlyDigits } from "@/components/fields/masks";
+import { addressBody, addressErrors, hasAddress } from "@/components/forms/address";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -29,6 +30,8 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
   const [district, setDistrict] = useState(a.district ?? "");
   const [city, setCity] = useState(a.city ?? "");
   const [state, setState] = useState(a.state ?? "");
+  const address = { postalCode, street, number, complement, district, city, state };
+  const clearAddress = () => [setPostalCode, setStreet, setNumber, setComplement, setDistrict, setCity, setState].forEach((set) => set(""));
   const [emergencyName, setEmergencyName] = useState(e.name ?? "");
   const [emergencyRelationship, setEmergencyRelationship] = useState(e.relationship ?? "");
   const [emergencyPhone, setEmergencyPhone] = useState(onlyDigits(e.phone ?? ""));
@@ -37,14 +40,7 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
   const [failure, setFailure] = useState<unknown>(null);
 
   function validate(): Errors {
-    const found: Errors = {};
-    const need = (field: string, value: string) => !value.trim() && (found[field] = t(`${k}required`));
-    need("street", street);
-    need("number", number);
-    need("district", district);
-    need("city", city);
-    need("state", state);
-    if (onlyDigits(postalCode).length !== 8) found.postalCode = t(`${k}postalCodeInvalid`);
+    const found: Errors = { ...addressErrors(address, { required: t(`${k}required`), postalCode: t(`${k}postalCodeInvalid`) }) };
     if (phone && !isValidPhone(phone)) found.phone = t("fields.phoneInvalid");
     if (emergencyPhone && !isValidPhone(emergencyPhone)) found.emergencyPhone = t("fields.phoneInvalid");
     const filled = [emergencyName.trim(), emergencyRelationship.trim(), emergencyPhone].filter(Boolean).length;
@@ -65,13 +61,7 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
     try {
       await savePortalContact(studentId, {
         phone: phone || null,
-        postalCode: onlyDigits(postalCode),
-        street: street.trim(),
-        number: number.trim(),
-        complement: complement.trim() || null,
-        district: district.trim(),
-        city: city.trim(),
-        state,
+        ...addressBody(address),
         emergencyName: emergencyName.trim() || null,
         emergencyRelationship: emergencyRelationship.trim() || null,
         emergencyPhone: emergencyPhone || null,
@@ -125,6 +115,7 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
             </p>
           )}
         </div>
+        <p className="text-sm text-muted-foreground">{t("address.help")}</p>
         <Text label={t(`${k}postalCode`)} value={postalCode} onChange={(v) => setPostalCode(formatCep(v))} error={errors.postalCode} inputMode="numeric" autoComplete="postal-code" />
         <fieldset className="flex flex-col gap-3">
           <legend className="text-sm font-medium">{t(`${k}address`)}</legend>
@@ -150,6 +141,11 @@ export function PortalContactDialog({ studentId, personal, onClose, onSaved }: {
           </div>
         </fieldset>
         <Text label={t(`${k}complement`)} value={complement} onChange={setComplement} error={errors.complement} />
+        {hasAddress(address) && (
+          <Button type="button" variant="ghost" size="sm" className="self-start" onClick={clearAddress}>
+            {t("address.clear")}
+          </Button>
+        )}
         <fieldset className="flex flex-col gap-3">
           <legend className="text-sm font-medium">{t(`${k}emergency`)}</legend>
           <Text label={t(`${k}emergencyName`)} value={emergencyName} onChange={setEmergencyName} error={errors.emergencyName} />
