@@ -1,6 +1,11 @@
-import { formatCurrency, formatDate, formatDateTime, formatPhoneDisplay, formatTime, isCalendarDate, relativeDay } from "./format";
+import { formatCurrency, formatDate, formatDateTime, formatPhoneDisplay, formatTime, isCalendarDate, relativeDay, signedMoney } from "./format";
 
 describe("formatadores (RNF-23)", () => {
+  it("dinheiro com sinal: o recebido e o resultado podem ser negativos", () => {
+    expect(signedMoney(150000)).toBe("R$ 1.500,00");
+    expect(signedMoney(-150050)).toBe("-R$ 1.500,50");
+    expect(signedMoney(0)).toBe("R$ 0,00");
+  });
   it("CA1 RNF-23: data, hora e data e hora em Brasília", () => {
     const i = "2026-10-08T22:30:00Z";
     expect(formatDate(i)).toBe("08/10/2026");

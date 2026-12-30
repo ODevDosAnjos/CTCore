@@ -1,8 +1,8 @@
-import { isQuiet, monthLabel, monthOptions, signedMoney, validMonth } from "./summaryFormat";
+import { isQuiet, monthLabel, monthOptions, validMonth } from "./summaryFormat";
 import type { MonthTotals } from "./types";
 
 const totals = (over: Partial<MonthTotals> = {}): MonthTotals => ({
-  month: "2026-12", receivedCents: 0, receivedCount: 0, paidCents: 0, paidCount: 0, paidByCategory: [], resultCents: 0, toPayCents: 0, toPayCount: 0, toConfirmCount: 0, ...over,
+  month: "2026-12", receivedCents: 0, refundedCents: 0, receivedCount: 0, paidCents: 0, paidCount: 0, paidByCategory: [], resultCents: 0, toPayCents: 0, toPayCount: 0, toConfirmCount: 0, ...over,
 });
 
 describe("summaryFormat (RF-CPG-03)", () => {
@@ -22,16 +22,12 @@ describe("summaryFormat (RF-CPG-03)", () => {
     expect(monthOptions("2027-01", "2026-12")).toEqual([]);
   });
 
-  it("dinheiro com sinal para o resultado negativo", () => {
-    expect(signedMoney(150000)).toBe("R$ 1.500,00");
-    expect(signedMoney(-150050)).toBe("-R$ 1.500,50");
-    expect(signedMoney(0)).toBe("R$ 0,00");
-  });
-
   it("sem movimento só quando nada se moveu no mês nem no anterior", () => {
     expect(isQuiet(totals(), null)).toBe(true);
     expect(isQuiet(totals(), totals())).toBe(true);
     expect(isQuiet(totals(), totals({ receivedCount: 1 }))).toBe(false);
     expect(isQuiet(totals({ toConfirmCount: 1 }), null)).toBe(false);
+    // Mês só com devolução (1265) tem movimento, mesmo sem nenhum pagamento.
+    expect(isQuiet(totals({ receivedCents: -500, refundedCents: 500 }), totals())).toBe(false);
   });
 });

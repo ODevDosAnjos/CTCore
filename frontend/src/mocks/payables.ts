@@ -152,7 +152,7 @@ export function payableRoutes(deps: Deps): Route[] {
           const [receivedCents, receivedCount] = unit && unit !== centro ? [0, 0] : month === current ? [480000, 12] : month === shift(current, -1) ? [450000, 11] : [0, 0];
           const paidCents = byCategory.reduce((s, c) => s + c.totalCents, 0);
           return {
-            month, receivedCents, receivedCount, paidCents, paidCount: paid.length, paidByCategory: byCategory, resultCents: receivedCents - paidCents,
+            month, receivedCents, refundedCents: 0, receivedCount, paidCents, paidCount: paid.length, paidByCategory: byCategory, resultCents: receivedCents - paidCents,
             toPayCents: open.reduce((s, p) => s + (p.amountCents ?? 0), 0), toPayCount: open.filter((p) => p.amountCents !== null).length, toConfirmCount: open.filter((p) => p.kind === "VARIABLE" && p.amountCents === null).length,
           };
         };
