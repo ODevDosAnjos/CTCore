@@ -113,7 +113,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
   const anonymized = !!data.anonymizedAt;
   const content: Record<Tab, ReactNode> = {
     summary: <RecordSummary record={data} modalities={enrollment.data?.modalities} charges={charges.status === "ready" ? charges.data : undefined} canCollect={canEdit && canCollect} benefits={shownBenefits} canManage={canEdit} onChanged={reload} />,
-    enrollment: <RecordEnrollment studentId={id} studentName={data.name} canGrant={canGrant} enrollment={enrollment} overdue={lateCharges.data?.items} canCancel={permissions?.COLLECTIONS === "FULL"} onChanged={() => { reload(); benefits.reload(); charges.reload(); }} />,
+    enrollment: <RecordEnrollment studentId={id} studentName={data.name} canGrant={canGrant} enrollment={enrollment} overdue={lateCharges.data?.items} canCancel={permissions?.CHARGE_CANCEL === "FULL"} onChanged={() => { reload(); benefits.reload(); charges.reload(); }} />,
     financial: <StudentFinancialTab page={chargePage} size={chargeSize} charges={charges} benefits={shownBenefits} onChanged={() => undefined} onCharge={canEdit && canCollect ? () => setCharging(true) : undefined} />,
     graduations: <RecordGraduations studentId={id} studentName={data.name} canRegister={!!permissions && permissions.GRADUATION === "FULL"} onChanged={reload} />,
     guardians: <RecordGuardians record={data} onChanged={reload} canManage={canEdit} />,

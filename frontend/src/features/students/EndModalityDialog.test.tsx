@@ -2,7 +2,9 @@ import { pickReason } from "@/test/reason";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { mockPermissions, NO_KEYS } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
+import { PermissionsFrame } from "@/test/PermissionsFrame";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
@@ -61,6 +63,32 @@ describe("janela Encerrar modalidade (RF-MAT-03, CA9, CA10)", () => {
       </ThemeProvider>,
     );
     expect(await screen.findByText("Muay Thai continua Ativa: Ana segue como aluno Ativo.")).toBeInTheDocument();
+  });
+
+  it("RN-ACE-32: sem a liberação de cancelar não há a opção Cancelar e as cobranças ficam mantidas", async () => {
+    const user = userEvent.setup();
+    bodies = [];
+    server.use(
+      preview([open("c1", "2026-03-05")]),
+      http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("ADMINISTRATOR", NO_KEYS) })),
+      http.post("/api/v1/students/s1/modalities/m1/end", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(enrollmentOf([modalityRow({ status: "ENDED", endedAt: "2026-02-01T12:00:00Z" })]));
+      }),
+    );
+    render(
+      <ThemeProvider>
+        <PermissionsFrame>
+          <EndModalityDialog studentId="s1" studentName="Ana Souza" row={modalityRow()} onClose={onClose} onDone={onDone} />
+        </PermissionsFrame>
+      </ThemeProvider>,
+    );
+    expect(await screen.findByRole("cell", { name: "Manter" })).toBeInTheDocument();
+    expect(screen.getByText("Para de gerar cobranças. As já geradas ficam mantidas.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("radio")).toBeNull());
+    await pickReason(user, screen, "FINANCIAL", undefined, /^Motivo$/);
+    await user.click(screen.getByRole("button", { name: "Encerrar Modalidade" }));
+    await waitFor(() => expect(bodies).toEqual([{ reason: "FINANCIAL", charges: [{ chargeId: "c1", action: "KEEP" }] }]));
   });
 
   it("lista as cobranças em aberto quando existirem", async () => {

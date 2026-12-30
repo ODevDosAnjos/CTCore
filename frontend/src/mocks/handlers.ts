@@ -452,6 +452,8 @@ const isPortal = () => activeRole() === "STUDENT" || activeRole() === "GUARDIAN"
 // RN-ACE-32 (issue 1287): o que o Dono liberou ao vínculo ativo; só o Administrador depende disto.
 const RESTRICTED_LINK = "00000000-0000-0000-0000-00000000001b";
 const sessionKeys = () => (current.activeLinkId === RESTRICTED_LINK ? NO_KEYS : ALL_KEYS);
+const lacks = (key: keyof MockKeys) => activeRole() === "ADMINISTRATOR" && !sessionKeys()[key];
+const notReleased = () => error(403, "FORBIDDEN", "Sem permissão.");
 // RF-COM-04 (issue 925): dados fictícios, com datas fixas (Enviado, Não entregue, lido no portal e endereço Com problema).
 const emailRow = (n: number, recipient: string, subject: string, sentAt: string, status: "SENT" | "NOT_DELIVERED", kind: "ANNOUNCEMENT" | "AUTOMATIC", read: boolean | null = null, emailProblem = false) =>
   ({ id: `00000000-0000-0000-0000-0000000009${String(n).padStart(2, "0")}`, recipient, subject, sentAt, status, kind, read, emailProblem });
@@ -2001,7 +2003,7 @@ const chargeDetail = (c: MockCharge) => {
         }]
       : [],
     refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: f.origin ?? "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
-    reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, refund: c.status === "PAID" },
+    reminders: remindersOf(c.id), actions: { cancel: open && !lacks("cancelCharge"), renegotiate: open, registerPayment: open, refund: c.status === "PAID" && !lacks("refund") },
   };
 };
 const cancelMock = (c: MockCharge, body: { reason?: unknown; reasonText?: unknown }) => {
@@ -6769,7 +6771,7 @@ export const routes: Route[] = [
       if (studentId && !mockStudents.some((s) => s.id === studentId && studentInReach(s))) return error(404, "NOT_FOUND", "Não encontrado.");
       if (unitIds?.some((id) => !units.some((u) => u.id === id)) || modalityIds?.some((id) => !modalityCatalog.some((m) => m.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       if (role === "ADMINISTRATOR" && unitIds && !unitIds.every((id) => id === ADMIN_UNIT))
-        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: 0, paidCents: 0, openCents: 0, overdueCents: 0 } });
+        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: lacks("revenue") && !p.get("studentId") ? null : 0, paidCents: lacks("revenue") && !p.get("studentId") ? null : 0, openCents: 0, overdueCents: 0 } });
       const today = isoDay(new Date());
       const rowOf = (c: MockCharge) => ({
         c, row: mockEnrollments[c.studentId]?.modalities.find((m) => m.id === c.modalityRowId), name: mockStudents.find((s) => s.id === c.studentId)!.name,
@@ -6800,10 +6802,12 @@ export const routes: Route[] = [
           return (sortDir === "asc" ? by : -by) || a.c.id.localeCompare(b.c.id);
         });
       const sumOf = (statuses: string[]) => found.filter((r) => statuses.includes(r.view.status)).reduce((sum, r) => sum + r.c.amountCents, 0);
+      // RN-ACE-32 (D2): sem o faturamento e sem filtro por aluno, o total e o pago não saem.
+      const hidden = lacks("revenue") && !studentId;
       const totals = {
         count: found.length,
-        amountCents: found.reduce((sum, r) => sum + r.c.amountCents, 0),
-        paidCents: sumOf(["PAID", "PAID_LATE"]),
+        amountCents: hidden ? null : found.reduce((sum, r) => sum + r.c.amountCents, 0),
+        paidCents: hidden ? null : sumOf(["PAID", "PAID_LATE"]),
         openCents: sumOf(["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW"]),
         overdueCents: sumOf(["OVERDUE"]),
       };
@@ -6929,6 +6933,7 @@ export const routes: Route[] = [
       if (!batchIds(ids)) return studentBad("chargeIds", "de 1 a 100, sem repetir");
       const found = ids.map((id) => mockCharges.find((c) => c.id === id && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT)));
       if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (lacks("cancelCharge")) return notReleased();
       const n = found.findIndex((c) => c!.status !== "OPEN" && c!.status !== "CANCELED");
       if (n >= 0) return error(409, "CONFLICT", "Conflito.", [{ field: `chargeIds[${n}]`, message: "a cobrança não está em aberto" }]);
       const open = found.filter((c) => c!.status === "OPEN") as MockCharge[];
@@ -6946,6 +6951,7 @@ export const routes: Route[] = [
       const body = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string };
       const bad = reasonCheck("CANCEL_CHARGE", body.reason, body.reasonText);
       if (bad) return studentBad(bad.field, bad.message);
+      if (lacks("cancelCharge")) return notReleased();
       if (c.status === "OPEN") cancelMock(c, body);
       else if (c.status !== "CANCELED") return conflict();
       return HttpResponse.json(chargeDetail(c));
@@ -6964,6 +6970,7 @@ export const routes: Route[] = [
       if (!Number.isInteger(b.amountCents) || b.amountCents! <= 0) return studentBad("amountCents", "maior que zero");
       const bad = reasonCheck("REFUND", b.reason, b.reasonText);
       if (bad) return studentBad(bad.field, bad.message);
+      if (lacks("refund")) return notReleased();
       const used = mockReceipts.find((r) => r.refunds?.some((f) => f.key === b.key));
       if (used) return used.chargeId === c.id ? HttpResponse.json(chargeDetail(c)) : conflict();
       const r = mockReceipts.find((x) => x.chargeId === c.id);
@@ -7183,6 +7190,8 @@ export const routes: Route[] = [
       const to = wantedTo || from;
       if (to < from) return studentBad("to", "anterior ao início");
       const reach = activeRole() === "COORDINATOR" || unitId === ADMIN_UNIT;
+      // RN-ACE-32 (D1): sem o faturamento, só o dia de hoje.
+      if (reach && lacks("revenue") && !(from === today && to === today)) return notReleased();
       // Fora do alcance, since = today: não revela a criação da unidade.
       const since = reach ? (unitCreatedOn.get(unitId) ?? UNIT_CREATED_ON) : today;
       if (reach) {
@@ -7225,6 +7234,7 @@ export const routes: Route[] = [
       const body = ((await request.json().catch(() => ({}))) as { reason?: unknown; reasonText?: unknown; referenceMonth?: string }) ?? {};
       const bad = reasonCheck("CANCEL_CHARGE", body.reason, body.reasonText);
       if (bad) return studentBad(bad.field, bad.message);
+      if (lacks("cancelCharge")) return notReleased();
       if ((body.referenceMonth ?? found.ref) !== nextMonth(firstOfMonth(isoDay(new Date()))) || found.ref !== nextMonth(firstOfMonth(isoDay(new Date())))) return conflict();
       const c: MockCharge = {
         id: crypto.randomUUID(), type: "MONTHLY", studentId: params.id as string, unitId: found.row.unitId, modalityRowId: found.row.id, referenceMonth: found.ref,
@@ -7374,6 +7384,7 @@ export const routes: Route[] = [
         const bad = d.action === "CANCEL" ? reasonCheck("CANCEL_CHARGE", d.reason, d.reasonText, { codeField: `charges[${i}].reason`, textField: `charges[${i}].reasonText` }) : null;
         if (bad) return studentBad(bad.field, bad.message);
       }
+      if (decisions.some((d) => d.action === "CANCEL") && lacks("cancelCharge")) return notReleased();
       // RN-MAT-18 (#86): com pedido de encerramento aberto, as cobranças com vencimento depois dele saem canceladas, sem escolha.
       for (const c of mockCharges) if (c.modalityRowId === found.row.id && c.status === "OPEN" && afterClosure(found.row.id, c.dueOn)) cancelMock(c, { reason: "OTHER", reasonText: "Encerramento solicitado pelo aluno" });
       for (const d of decisions) if (d.action === "CANCEL" && open(d.chargeId)) cancelMock(open(d.chargeId)!, d);
@@ -8676,7 +8687,7 @@ export const routes: Route[] = [
   ...signupRoutes,
   ...onboardingRoutes({ access: () => organizationAccess(true), email: () => current.account.email }),
   ...simulatorRoutes,
-  ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
+  ...payableRoutes({ access: studentAccess, role: activeRole, revenue: () => !lacks("revenue"), unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
   ...importRoutes({ access: auditRole, role: activeRole, centro: ADMIN_UNIT, actor: session.account.name }),
   {
     method: "post",

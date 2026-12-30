@@ -42,7 +42,10 @@ function Content() {
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState(false);
   // RF-COB-07: "Nova cobrança" só para quem tem cobranças completo; o servidor segue sendo a barreira.
-  const canCreate = usePermissions().permissions?.COLLECTIONS === "FULL";
+  const { permissions } = usePermissions();
+  const canCreate = permissions?.COLLECTIONS === "FULL";
+  // Cancelar é a única ação em lote: sem a liberação (RN-ACE-32), não há o que selecionar.
+  const canSelect = canCreate && permissions?.CHARGE_CANCEL !== "NONE";
   // A unidade vem da barra: "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
   const { unitId } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchCharges(q, unitId), [unitId]);
@@ -91,6 +94,10 @@ function Content() {
     const shortcut = (id: string, label: string, value: number, statuses: string, hint?: string) => ({
       id, label, value: formatCurrency(value), hint, active: get("status") === statuses, onClick: () => set("status", get("status") === statuses ? "" : statuses),
     });
+    // RN-ACE-32 (D2): sem o faturamento não há Total nem Pago; o que está em aberto e vencido continua.
+    const hidden = c !== undefined && c.totalCents === undefined;
+    const openCard = () => shortcut("open", t("charges.cards.open"), open, OPEN_STATUSES, t("charges.cards.overdue", { value: formatCurrency(c?.overdueCents ?? 0) }));
+    if (hidden) return <TotalsCards cards={[openCard()]} />;
     return (
       <TotalsCards
         cards={[
@@ -106,7 +113,7 @@ function Content() {
             ],
             help: other > 0 ? t("charges.cards.otherHelp") : undefined,
           },
-          shortcut("open", t("charges.cards.open"), open, OPEN_STATUSES, t("charges.cards.overdue", { value: formatCurrency(c?.overdueCents ?? 0) })),
+          openCard(),
           shortcut("paid", t("charges.cards.paid"), paid, PAID_STATUSES),
         ]}
       />
@@ -128,10 +135,10 @@ function Content() {
           <ChargeCard
             row={r}
             onOpen={open}
-            select={canCreate ? <RowSelect label={t("charges.bulk.selectOne", { student: r.student.name, reference: reference(r) })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} /> : undefined}
+            select={canSelect ? <RowSelect label={t("charges.bulk.selectOne", { student: r.student.name, reference: reference(r) })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} /> : undefined}
           />
         )}
-        selectable={canCreate}
+        selectable={canSelect}
         selected={selection.keys}
         onSelectionChange={selection.select}
         selectionBar={selectionBar}

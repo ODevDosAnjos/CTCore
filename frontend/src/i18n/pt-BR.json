@@ -1535,6 +1535,7 @@
         "end": {
           "title": "Encerrar {{modality}}",
           "effect": "Para de gerar cobranças. Decida abaixo o que fazer com as já geradas.",
+          "effectKeep": "Para de gerar cobranças. As já geradas ficam mantidas.",
           "charges": "Cobranças em Aberto Desta Modalidade",
           "colCharge": "Cobrança",
           "colValue": "Valor",

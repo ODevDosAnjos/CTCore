@@ -216,3 +216,47 @@ test("Cobranças: cancelar em lote pela barra de seleção", async ({ page }) =>
   await expect(page.getByText("1 cobrança cancelada.")).toBeVisible();
   await expect(page.getByText("1 selecionado")).toHaveCount(0);
 });
+
+// Issue 1287 (RN-ACE-32): o Administrador sem as liberações não vê cancelar nem o faturamento. A sessão simulada vive na página:
+// a Ana matricula o aluno pela API e, sem recarregar, quem entra pela tela é o Administrador sem nada liberado.
+for (const scheme of ["light", "dark"] as const) {
+  test(`Cobranças sem liberação: sem Cancelar, sem Total nem Pago e Recebimentos só de hoje, a 360 px (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/entrar");
+    await expect(page.getByLabel("E-mail")).toBeVisible();
+    const signedIn = await page.evaluate(async () => (await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ana@exemplo.com", password: "segredo123" }) })).status);
+    expect(signedIn).toBeLessThan(300);
+    const charge = await enroll(page);
+    await page.getByLabel("E-mail").fill("restrito@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("heading", { name: /^(Olá|Bem-vindo)/ })).toBeVisible();
+
+    await open(page, "/cobrancas");
+    const totals = page.getByRole("group", { name: "Totais da lista" });
+    await expect(totals.getByRole("button", { name: /^Em aberto/ })).toBeVisible();
+    await expect(totals.getByRole("button")).toHaveCount(1);
+    await expect(totals).not.toContainText(/Total|Pago/);
+    await expect(page.getByRole("main").getByRole("checkbox")).toHaveCount(0);
+    await page.setViewportSize({ width: 360, height: 740 });
+    expect(await noSideScroll(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
+
+    await open(page, `/cobrancas/${charge}`);
+    const drawer = page.getByRole("dialog").first();
+    await expect(drawer.getByRole("button", { name: "Registrar Pagamento", exact: true })).toBeVisible();
+    await drawer.getByRole("button", { name: /^Ações de / }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Renegociar"]);
+    expect(await violations(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+
+    await open(page, "/cobrancas/recebimentos");
+    await expect(page.getByRole("heading", { name: "Recebimentos", level: 1 })).toBeVisible();
+    await pickUnit(page);
+    for (const name of ["Ontem", "Escolher Datas"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
+    expect(await noSideScroll(page)).toBe(true);
+    expect(await violations(page)).toEqual([]);
+  });
+}

@@ -44,6 +44,8 @@ function Content() {
   const { unitId, all } = useSelectedUnit();
   const { search } = useLocation();
   const canWrite = !all && !!permissions && permissions.COLLECTIONS === "FULL";
+  // RN-ACE-32: o Resumo do mês é faturamento; sem a liberação o botão não aparece (RNF-57).
+  const canSeeRevenue = permissions?.REVENUE !== "NONE";
   const [dialog, setDialog] = useState<Dialog>();
   const [creating, setCreating] = useState(false);
   const [version, setVersion] = useState(0);
@@ -143,12 +145,14 @@ function Content() {
           <PageHeader
             title={t("payables.title")}
             actions={
-              <Button asChild variant="outline" className="min-h-11">
-                <Link to={hrefOf("payablesSummary")} state={{ listSearch: listSearch(search) }}>
-                  <ChartColumn aria-hidden="true" />
-                  {t("payables.summary.open")}
-                </Link>
-              </Button>
+              canSeeRevenue && (
+                <Button asChild variant="outline" className="min-h-11">
+                  <Link to={hrefOf("payablesSummary")} state={{ listSearch: listSearch(search) }}>
+                    <ChartColumn aria-hidden="true" />
+                    {t("payables.summary.open")}
+                  </Link>
+                </Button>
+              )
             }
           />
         )}
