@@ -23,9 +23,9 @@ function Host({ age, initial }: { age?: number; initial?: Partial<ModalityDraft>
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const BJJ = "00000000-0000-0000-0000-000000000103";
 const slot = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
-const kids = { id: "k1", name: "Jiu-Jitsu Kids", schedule: slot(1), activeStudents: 3, capacity: 20, ageRange: { name: "Infantil", minAge: 4, maxAge: 12 } };
-const adults = { id: "a1", name: "Jiu-Jitsu Adulto", schedule: slot(2), activeStudents: 18, capacity: 25, ageRange: { name: "Adulto", minAge: 18, maxAge: null } };
-const free = { id: "f1", name: "Jiu-Jitsu Livre", schedule: slot(4), activeStudents: 5, capacity: null, ageRange: null };
+const kids = { id: "k1", name: "Jiu-Jitsu Kids", schedule: slot(1), activeStudents: 3, ageRange: { name: "Infantil", minAge: 4, maxAge: 12 } };
+const adults = { id: "a1", name: "Jiu-Jitsu Adulto", schedule: slot(2), activeStudents: 18, ageRange: { name: "Adulto", minAge: 18, maxAge: null } };
+const free = { id: "f1", name: "Jiu-Jitsu Livre", schedule: slot(4), activeStudents: 5, ageRange: null };
 function classes(items: unknown[]) {
   server.use(http.get("/api/v1/classes", () => HttpResponse.json({ items, total: items.length, page: 0, size: 100 })));
 }
@@ -74,10 +74,19 @@ describe("etapa 2: cartão da modalidade (CA10 a CA12)", () => {
     expect(screen.getByRole("button", { name: "Remover" })).toBeInTheDocument();
   });
 
-  it("CA10: turma acima da capacidade mostra o banner âmbar e não bloqueia", async () => {
-    server.use(http.get("/api/v1/students/:id/enrollment/class-warnings", () => HttpResponse.json({ studentAge: 30, ageRange: null, ageOutOfRange: false, capacity: 25, activeStudents: 25, overCapacity: true })));
+  it("issue 1282: turma com 31 alunos mostra o número na lista e não traz aviso de lotação", async () => {
+    let warnings = 0;
+    server.use(
+      http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "a1", name: "Jiu-Jitsu Adulto", activeStudents: 31 }], total: 1, page: 0, size: 100 })),
+      http.get("/api/v1/students/:id/enrollment/class-warnings", () => {
+        warnings++;
+        return HttpResponse.json({ studentAge: 30, ageRange: null, ageOutOfRange: false });
+      }),
+    );
     await open();
-    expect(await screen.findByText("Com esta matrícula, a turma fica com 26 de 25.")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Jiu-Jitsu Adulto · 31 alunos" })).toBeInTheDocument();
+    expect(screen.queryByText(/a turma fica com|capacidade/i)).toBeNull();
+    expect(warnings).toBe(0);
   });
 
   it("CA11 e CA12: benefício em porcentagem e em valor recalculam a mensalidade e pedem motivo, sem Decidido por", async () => {
@@ -201,7 +210,7 @@ describe("etapa 2: turma principal primeiro e faixa etária (item 659)", () => {
     classes([adults, free]);
     const { pick } = await mount({ age: 30 });
     await pick("Modalidade", "Jiu-Jitsu");
-    expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Adulto · 18 de 25/ })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /^Jiu-Jitsu Adulto · 18 alunos/ })).toBeInTheDocument();
     expect(screen.queryByLabelText("Plano")).toBeNull();
     expect(screen.queryByLabelText("Benefício (Opcional)")).toBeNull();
     expect(screen.queryByText("Outros Horários")).toBeNull();

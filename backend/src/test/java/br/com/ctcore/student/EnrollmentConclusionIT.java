@@ -475,13 +475,13 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-MAT-02 CA6 e RN-MAT-23 (#659): a conclusão aceita turma acima da capacidade, mas recusa a turma fora da faixa etária")
+    @DisplayName("RF-MAT-02 CA6 e RN-MAT-23 (#659): a turma não tem limite de alunos, mas a fora da faixa etária é recusada (issue 1282)")
     void warningsDoNotBlock() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
         UUID range = UUID.randomUUID();
         adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Faixa Adulta T2', 'faixa adulta t2', 18, null)", range, t.orgId());
-        adminJdbc().update("update training_class set age_range_id = ?, capacity = 1 where id = ?", range, o.klass());
+        adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, o.klass());
         try {
             var first = adult(t);
             ok(post(first, "conclude", body(modality(o, 10)), coordinator(t)), 201);
