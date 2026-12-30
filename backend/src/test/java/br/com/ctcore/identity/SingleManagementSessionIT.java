@@ -68,7 +68,7 @@ class SingleManagementSessionIT extends AuthBase {
         UUID orgA = org(), orgB = org();
         UUID ana = account("ana@x.com");
         UUID linkA = link(ana, orgA, "ADMINISTRATOR", "ACTIVE");
-        UUID linkB = link(ana, orgB, "TEACHER", "ACTIVE");
+        UUID linkB = link(ana, orgB, "ADMINISTRATOR", "ACTIVE");
         Cookie a1 = sessionOf("ana@x.com");
         choose(a1, linkA);
 
@@ -103,6 +103,42 @@ class SingleManagementSessionIT extends AuthBase {
         choose(p2, student);
         assertThat(code(m2)).isEqualTo("200");
         assertThat(body(get(SESSIONS, m2).andReturn())).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("RN-ACE-23 (issue 1286): a área do Professor não é gestão: dois aparelhos do Professor convivem, sem registro de sessão encerrada")
+    void teacherIsNotReplaced() throws Exception {
+        link(account("ana@x.com"), org(), "TEACHER", "ACTIVE");
+
+        Cookie a1 = sessionOf("ana@x.com");
+        Cookie a2 = sessionOf("ana@x.com");
+
+        assertThat(code(a1)).isEqualTo("200");
+        assertThat(code(a2)).isEqualTo("200");
+        assertThat(count("select count(*) from account_session where area = 'PORTAL'")).isEqualTo(2);
+        assertThat(count("select count(*) from audit_log where action = 'account.session_replaced'")).isZero();
+        assertThat(count("select count(*) from login_attempt where result = 'SESSION_REPLACED'")).isZero();
+    }
+
+    @Test
+    @DisplayName("RN-ACE-23 (issue 1286): Administrador e Professor na mesma conta: entrar na gestão derruba só a sessão de gestão, não a do Professor")
+    void onlyTheManagementSessionFalls() throws Exception {
+        UUID orgA = org(), orgB = org();
+        UUID ana = account("ana@x.com");
+        UUID manage = link(ana, orgA, "ADMINISTRATOR", "ACTIVE");
+        UUID teach = link(ana, orgB, "TEACHER", "ACTIVE");
+        Cookie desk = sessionOf("ana@x.com");
+        choose(desk, manage);
+        Cookie phone = sessionOf("ana@x.com");
+        choose(phone, teach);
+        assertThat(code(desk)).isEqualTo("200");
+
+        Cookie other = sessionOf("ana@x.com");
+        choose(other, manage);
+
+        assertThat(code(desk)).isEqualTo("401|SESSION_REPLACED");
+        assertThat(code(phone)).isEqualTo("200");
+        assertThat(code(other)).isEqualTo("200");
     }
 
     @Test

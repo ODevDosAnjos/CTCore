@@ -328,6 +328,19 @@
       "other": "Entrar com Outra Conta",
       "otherNote": "O que você preencheu nesta tela será descartado."
     },
+    "code": {
+      "entry": "Entrar com um Código",
+      "title": "Entrar com um Código",
+      "subtitle": "Para aluno e responsável: um código de 6 números chega no seu e-mail.",
+      "send": "Enviar Código",
+      "sending": "Enviando…",
+      "sent": "Se este e-mail for de aluno ou responsável, o código chega em instantes. Ele vale 10 minutos.",
+      "label": "Código do E-mail",
+      "resend": "Enviar Outro Código",
+      "password": "Entrar com a Senha",
+      "required": "Informe os 6 números do código.",
+      "invalid": "Código inválido ou vencido. Confira o e-mail mais recente ou peça outro código."
+    },
     "coordinationTransferred": "Coordenação transferida. Você não tem mais acesso à gestão desta organização.",
     "lockedNote": "A trava vale só para este e-mail. Quem já está dentro continua normalmente.",
     "errors": {
@@ -391,7 +404,8 @@
       "intro": "Digite o código de 6 números do seu app autenticador.",
       "introAfter": {
         "reset": "Senha nova criada. Para entrar, digite o código de 6 números do seu app autenticador.",
-        "invite": "Convite aceito. Para entrar, digite o código de 6 números do seu app autenticador."
+        "invite": "Convite aceito. Para entrar, digite o código de 6 números do seu app autenticador.",
+        "code": "Código do e-mail confirmado. Para entrar, digite o código de 6 números do seu app autenticador."
       },
       "introBackup": "Use um dos 10 códigos que você guardou ao ativar as duas etapas.",
       "backupHint": "Cada código vale uma vez.",
@@ -404,7 +418,7 @@
       "submit": "Confirmar",
       "sending": "Confirmando…",
       "invalid": "Código incorreto, já usado ou vencido. Confira e tente de novo.",
-      "expired": "A verificação venceu. Entre de novo com o seu e-mail e a sua senha.",
+      "expired": "A verificação venceu. Entre de novo.",
       "note": "O código não vem por e-mail e muda a cada 30 segundos no app. Você tem 5 minutos e 5 tentativas para terminar o login.",
       "trust": "Confiar neste Computador por 7 Dias",
       "trustHelp": "Não marque em computador de uso comum.",
@@ -423,7 +437,7 @@
       "keyLabel": "Chave para Digitar",
       "codeLabel": "Digite o código de 6 números que aparece no app",
       "placeholder": "000 000",
-      "warning": "Não existe código por e-mail ou SMS. Guarde os códigos de reserva da próxima etapa.",
+      "warning": "O código das duas etapas não chega por e-mail nem SMS. Guarde os códigos de reserva da próxima etapa.",
       "submit": "Confirmar",
       "sending": "Confirmando…",
       "later": "Agora Não",
@@ -6576,6 +6590,7 @@
         "SIGNED_IN": "Entrou",
         "WRONG_PASSWORD": "Senha Errada",
         "WRONG_CODE": "Código de Duas Etapas Errado",
+        "WRONG_EMAIL_CODE": "Código do E-mail Errado",
         "LOCKED": "Conta Travada",
         "SESSION_REPLACED": "Sessão Encerrada por Outro Aparelho"
       },
@@ -8222,11 +8237,18 @@
         "2": "Ou use um código de reserva."
       }
     },
+    "INVALID_LOGIN_CODE": {
+      "message": "Código inválido ou vencido.",
+      "steps": {
+        "1": "Confira o e-mail mais recente.",
+        "2": "Se o código venceu, peça outro."
+      }
+    },
     "TWO_FACTOR_TICKET_INVALID": {
       "message": "Esta etapa venceu.",
       "steps": {
         "1": "Volte à tela de entrada.",
-        "2": "Entre de novo com e-mail e senha."
+        "2": "Entre de novo."
       }
     },
     "TWO_FACTOR_SETUP_REQUIRED": {
@@ -8403,6 +8425,8 @@
       "account_email_change_requested": "Troca de E-mail Pedida",
       "account_email_changed": "E-mail Trocado",
       "account_email_preferences_changed": "Preferências de E-mail Alteradas",
+      "account_login_code_requested": "Código de Entrada Pedido",
+      "account_login_code_used": "Entrada com Código por E-mail",
       "account_looked_up": "Conta Consultada pelo Suporte",
       "account_news_seen": "Novidades Vistas",
       "account_password_changed": "Senha Trocada",

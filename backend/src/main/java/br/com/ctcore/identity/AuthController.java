@@ -1,5 +1,6 @@
 package br.com.ctcore.identity;
 
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.WebUtils;
 
 /** Account routes (RN-ACE-04: none of them creates an account). Public ones are listed in SecurityConfig. */
 @RestController
@@ -35,6 +37,8 @@ class AuthController {
     record TwoFactorLoginRequest(@NotBlank String ticket, @NotBlank String code, Boolean trustComputer) {}
     record AcceptRequest(@NotBlank String password) {}
     record ResetRequest(@NotBlank String email, String challengeToken) {}
+    record LoginCodeRequest(@NotBlank @Size(max = 254) String email, String challengeToken) {}
+    record LoginCodeBody(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 20) String code) {}
     record ResetBody(@NotBlank String password) {}
     record ChangePassword(@NotBlank String currentPassword, @NotBlank String newPassword) {}
     record LinkRequest(@NotNull UUID linkId) {}
@@ -86,7 +90,7 @@ class AuthController {
     /** 200 with the session view, the SESSION cookie and a new XSRF-TOKEN. */
     private ResponseEntity<SessionService.SessionView> started(SessionService.Created created, HttpServletRequest request, HttpServletResponse response) {
         renewCsrf(request, response);
-        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, SessionCookie.create(created.token()).toString())
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, SessionCookie.create(created.token(), created.persistent()).toString())
                 .body(sessions.view(created.accountId(), created.activeLinkId()));
     }
 
@@ -126,6 +130,18 @@ class AuthController {
         return ResponseEntity.ok().headers(headers).body(session.getBody());
     }
 
+    /** RN-ACE-30: the same phrase for any e-mail; the account is only read after the answer is on its way. */
+    @PostMapping("/login/code/request")
+    Map<String, String> requestLoginCode(@Valid @RequestBody LoginCodeRequest r, HttpServletRequest request) {
+        auth.requestLoginCode(r.email(), r.challengeToken(), request.getRemoteAddr(), device(request));
+        return Map.of("message", messages.getMessage("auth.login-code.requested", null, Locale.forLanguageTag("pt-BR")));
+    }
+
+    @PostMapping("/login/code")
+    ResponseEntity<?> loginCode(@Valid @RequestBody LoginCodeBody r, HttpServletRequest request, HttpServletResponse response) {
+        return answer(auth.loginWithCode(r.email(), r.code(), request.getRemoteAddr(), device(request)), request, response);
+    }
+
     @PostMapping("/logout")
     ResponseEntity<Void> logout(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request, HttpServletResponse response) {
         sessions.end(require(principal).sessionId());
@@ -133,9 +149,17 @@ class AuthController {
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, SessionCookie.clear().toString()).build();
     }
 
+    /** RN-ACE-19: the front reads this on opening and on coming back to the tab, so here the cookie gets its 30 days again (or loses them). */
     @GetMapping("/session")
-    SessionService.SessionView session(@AuthenticationPrincipal AccountPrincipal principal) {
-        return sessions.view(require(principal));
+    ResponseEntity<SessionService.SessionView> session(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request) {
+        SessionService.SessionView view = sessions.view(require(principal));
+        var answer = ResponseEntity.ok();
+        Cookie sent = WebUtils.getCookie(request, SessionCookie.NAME);
+        if (sent != null) {
+            sessions.cookieRenewal(principal.accountId(), principal.sessionId())
+                    .ifPresent(persistent -> answer.header(HttpHeaders.SET_COOKIE, SessionCookie.renew(sent.getValue(), persistent).toString()));
+        }
+        return answer.body(view);
     }
 
     @PutMapping("/session/link")

@@ -200,12 +200,12 @@ class AccountActivityIT extends AuthBase {
     }
 
     @Test
-    @DisplayName("RN-ACE-25: CA4: SUCCESS, CHALLENGE_FAILED, IP_LIMITED e RESET_REQUEST ficam fora, e os novos registros não mexem na trava")
+    @DisplayName("RN-ACE-25: CA4: SUCCESS, CHALLENGE_FAILED, IP_LIMITED, RESET_REQUEST e CODE_REQUEST ficam fora, e os novos registros não mexem na trava")
     void ignoredResultsAndLockUnchanged() throws Exception {
         person("ana@x.com", "STUDENT");
         Cookie session = sessionWith("ana@x.com", FIREFOX);
         admin.update("delete from login_attempt");
-        for (String result : new String[]{"SUCCESS", "CHALLENGE_FAILED", "IP_LIMITED", "RESET_REQUEST"}) {
+        for (String result : new String[]{"SUCCESS", "CHALLENGE_FAILED", "IP_LIMITED", "RESET_REQUEST", "CODE_REQUEST"}) {
             attempt("ana@x.com", null, clock.now.minusSeconds(600), result);
         }
         assertThat(activity(session)).isEmpty();

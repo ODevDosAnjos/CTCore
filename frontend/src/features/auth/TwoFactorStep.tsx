@@ -20,11 +20,14 @@ export interface TwoFactorRequired {
   canTrustComputer?: boolean;
 }
 
-/** Estado do roteador com que a nova senha e o convite chegam a /entrar: recarregar a página mantém o passo do código. */
+/** Estado do roteador com que a nova senha, o convite e o código por e-mail chegam a /entrar: recarregar a página mantém o passo do autenticador. */
 export interface SecondStepState {
   secondStep: TwoFactorRequired;
-  after: "reset" | "invite";
+  after: "reset" | "invite" | "code";
 }
+
+/** O que /entrar e /entrar/codigo trocam pelo roteador: o passo do autenticador e o e-mail já digitado. */
+export type LoginState = Partial<SecondStepState> & { email?: string };
 
 // RF-ACE-01 (canvas LoginDuasEtapas e LoginCodigoReserva): segundo passo do login com o bilhete devolvido pela senha certa.
 export function TwoFactorStep({

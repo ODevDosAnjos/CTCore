@@ -16,6 +16,12 @@ public interface AccountMailer {
 
     void passwordChanged(String to);
 
+    /** RN-ACE-30: the code to enter. It must not be stored, logged or put in the subject. */
+    default void loginCode(String to, String code) {}
+
+    /** RN-ACE-30: who asked for a code and enters only with the password. */
+    default void loginCodeUsePassword(String to) {}
+
     /** RN-ACE-15: link sent to the new address. */
     default void emailChange(String to, String code) {}
 

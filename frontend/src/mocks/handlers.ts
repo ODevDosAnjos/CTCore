@@ -173,6 +173,7 @@ const accountActivity = [
   { at: "2026-10-15T22:10:00Z", result: "LOCKED", device: "Firefox em Linux", city: null as string | null, ip: "2001:db8:abcd::/48" as string | null },
   { at: "2026-10-15T22:05:00Z", result: "WRONG_PASSWORD", device: "Firefox em Linux", city: null as string | null, ip: "2001:db8:abcd::/48" as string | null },
   { at: "2026-10-14T07:30:00Z", result: "WRONG_CODE", device: "Aparelho desconhecido", city: null as string | null, ip: null as string | null },
+  { at: "2026-10-13T07:30:00Z", result: "WRONG_EMAIL_CODE", device: "Chrome em Android", city: null as string | null, ip: "203.0.113" as string | null },
 ];
 let announcementEmail = true;
 
@@ -219,6 +220,9 @@ const askCode = (email: string) => {
   ticketAccount = email;
   return HttpResponse.json({ twoFactorRequired: true, ticket: email === "vencida@exemplo.com" ? "vencido" : "bilhete", backupCodesRemaining: 8, canTrustComputer: canTrust(email) });
 };
+
+/** RN-ACE-10: a trava, com a hora em que acaba. */
+const locked = () => error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.", [{ field: "retryAt", message: new Date(Date.now() + 15 * 60_000).toISOString() }]);
 
 // Cenários (#449): massa de dados fictícios para `npm run dev` e o teste visual. Desligado por padrão; os dados entram em `cenarios/`.
 let scenariosOn = false;
@@ -3588,9 +3592,7 @@ export const routes: Route[] = [
     resolver: async ({ request }) => {
       const { email, password } = (await request.json()) as { email?: string; password?: string };
       // "limite@exemplo.com": trava com horário de liberação (#445); senha "limite" em outro e-mail: 429 sem horário.
-      if (email === "limite@exemplo.com") {
-        return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.", [{ field: "retryAt", message: new Date(Date.now() + 15 * 60_000).toISOString() }]);
-      }
+      if (email === "limite@exemplo.com") return locked();
       if (password === "limite") return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
       if (password === "errada") return error(401, "INVALID_CREDENTIALS", "E-mail ou senha incorretos.");
       const account = accounts[email ?? ""];
@@ -3599,6 +3601,34 @@ export const routes: Route[] = [
       newOnboardingSession();
       current = account ?? (email === many.account.email ? { ...many } : session);
       if (email !== many.account.email) rememberLogin(email);
+      return HttpResponse.json(sessionView(current));
+    },
+  },
+  // RN-ACE-30: a resposta do pedido é a mesma para qualquer e-mail; "limite@exemplo.com" está travado e "pedidos@exemplo.com" passou do limite de pedidos.
+  {
+    method: "post",
+    path: "/auth/login/code/request",
+    resolver: async ({ request }) => {
+      const { email } = (await request.json()) as { email?: string };
+      if (email === "limite@exemplo.com") return locked();
+      if (email === "pedidos@exemplo.com") return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
+      return HttpResponse.json({ message: "Se este e-mail for de aluno ou responsável, o código chega em instantes. Ele vale 10 minutos." });
+    },
+  },
+  // Código válido: 123456. Com as duas etapas, o autenticador é sempre pedido, também em computador confiável.
+  {
+    method: "post",
+    path: "/auth/login/code",
+    resolver: async ({ request }) => {
+      const { email, code } = (await request.json()) as { email?: string; code?: string };
+      if (email === "limite@exemplo.com") return locked();
+      if (code !== "123456") return error(401, "INVALID_LOGIN_CODE", "Código inválido ou vencido.");
+      const account = accounts[email ?? ""];
+      if (account?.twoFactor.enabled) return askCode(account.account.email);
+      loggedIn = true;
+      newOnboardingSession();
+      current = account ?? session;
+      rememberLogin(email);
       return HttpResponse.json(sessionView(current));
     },
   },
