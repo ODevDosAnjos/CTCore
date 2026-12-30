@@ -63,6 +63,11 @@ function useAges() {
           : t("ageRanges.range", { min, max });
 }
 
+// A segunda cor como ponta da amostra (issue 1318); o pai precisa ser "relative overflow-hidden".
+export function Tip({ color }: { color: string | null }) {
+  return color ? <span aria-hidden data-testid="level-tip" className="absolute inset-y-0 right-0 w-2.5" style={{ backgroundColor: color }} /> : null;
+}
+
 // R10: a sequência das cores, na ordem gravada.
 export function ColorSequence({ rows }: { rows: Row[] }) {
   const { t } = useTranslation();
@@ -70,7 +75,9 @@ export function ColorSequence({ rows }: { rows: Row[] }) {
     <ol aria-label={t("modalities.graduation.sequence")} className="flex flex-wrap gap-1">
       {rows.map((r) => (
         <li key={r.key}>
-          <span role="img" aria-label={r.name || t("modalities.graduation.newLevel")} className="block h-2.5 w-8 rounded-sm border" style={{ backgroundColor: r.color }} />
+          <span role="img" aria-label={r.name || t("modalities.graduation.newLevel")} className="relative block h-2.5 w-8 overflow-hidden rounded-sm border" style={{ backgroundColor: r.color }}>
+            <Tip color={r.secondaryColor} />
+          </span>
         </li>
       ))}
     </ol>
@@ -98,6 +105,15 @@ export function LevelGroups({ rows, groups, errors, open, onOpen, onPatch, onMov
   const [dragging, setDragging] = useState<{ group: number; from: number } | null>(null);
   // Posição do primeiro nível de cada grupo na ordem gravada (numera os rótulos e os erros "levels[i]").
   const firsts = groups.map((_, i) => groups.slice(0, i).reduce((n, g) => n + g.indices.length, 0));
+  // Erro novo reabre o grupo recolhido em que ele está (R12); ajuste durante a renderização, para o grupo não fechar de novo ao digitar.
+  const [seen, setSeen] = useState<Props["errors"] | null>(null);
+  if (seen !== errors) {
+    setSeen(errors);
+    const failing = groups
+      .filter((g, i) => g.indices.some((_, k) => Object.keys(errors).some((f) => f.startsWith(`levels[${firsts[i] + k}]`))))
+      .map((g) => g.range?.id ?? "");
+    if (failing.some((id) => closed.has(id))) setClosed(new Set([...closed].filter((id) => !failing.includes(id))));
+  }
 
   const err = (field: string, id: string) =>
     errors[field] ? (
@@ -110,7 +126,7 @@ export function LevelGroups({ rows, groups, errors, open, onOpen, onPatch, onMov
     <div className="flex flex-col gap-3">
       {groups.map((g, gi) => {
         const id = g.range?.id ?? "";
-        const hidden = closed.has(id);
+        const hidden = !flat && closed.has(id);
         const title = flat ? t("modalities.levels", { count: g.indices.length }) : [
           g.range?.name ?? t("modalities.graduation.noRange"),
           g.range ? ages(g.range.minAge, g.range.maxAge) : null,
@@ -172,7 +188,9 @@ export function LevelGroups({ rows, groups, errors, open, onOpen, onPatch, onMov
                           className="flex min-h-11 min-w-0 flex-1 cursor-grab items-center gap-3 rounded-md text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => onOpen(expanded ? null : r.key)}
                         >
-                          <span aria-hidden className="h-2.5 w-11 shrink-0 rounded-sm border" style={{ backgroundColor: r.color }} />
+                          <span aria-hidden className="relative h-2.5 w-11 shrink-0 overflow-hidden rounded-sm border" style={{ backgroundColor: r.color }}>
+                            <Tip color={r.secondaryColor} />
+                          </span>
                           <span className="flex min-w-0 flex-col gap-x-3 sm:flex-row sm:items-baseline">
                             <span className="break-words font-medium">{r.name || t("modalities.graduation.newLevel")}</span>
                             <span className="text-xs text-muted-foreground">{summary}</span>
