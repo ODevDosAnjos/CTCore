@@ -603,7 +603,7 @@
       "payables": "contas a pagar, conta, contas, despesa, despesas, aluguel, fornecedor",
       "plans": "plano, planos, preço, valor",
       "benefits": "benefício, benefícios, desconto, bolsa, cortesia",
-      "academySettings": "academia, organização, unidade, endereço, horário de funcionamento, modalidades, faixas etárias, recebimento, regras, termos, textos",
+      "academySettings": "academia, organização, unidade, endereço, horário de funcionamento, modalidades, faixas etárias, recebimento, regras, termos, textos, funções, ligar, desligar",
       "subscription": "assinatura, plano do sistema, fatura do ctcore, pagamento do sistema",
       "dataSecurity": "dados, segurança, duas etapas, senha, lgpd, privacidade, importar, planilha, modelo"
     },
@@ -3265,7 +3265,39 @@
       "faixas-etarias": "Faixas Etárias",
       "recebimento": "Recebimento",
       "regras": "Regras",
-      "termos": "Termos"
+      "termos": "Termos",
+      "funcoes": "Funções"
+    }
+  },
+  "academyFunctions": {
+    "readOnly": "Só o Dono liga e desliga.",
+    "emptyText": "Nenhuma função para ligar ou desligar nesta academia.",
+    "turnedOn": "{{name}}: função ligada.",
+    "turnedOff": "{{name}}: função desligada.",
+    "confirmTitle": "Desligar {{name}}?",
+    "actionYes": "Sim, desligar",
+    "keeps": "Nada é apagado: ligando de novo, tudo volta como estava.",
+    "pendingNone": "Nada fica pendente.",
+    "total": "Total: {{total}}.",
+    "noAmount": "sem valor",
+    "more_zero": "Nenhuma a mais.",
+    "more_one": "E mais {{count}}.",
+    "more_other": "E mais {{count}}.",
+    "pending": {
+      "OPEN_PAYABLES_zero": "Nenhuma conta em aberto.",
+      "OPEN_PAYABLES_one": "{{count}} conta em aberto fica guardada.",
+      "OPEN_PAYABLES_other": "{{count}} contas em aberto ficam guardadas.",
+      "RECURRING_PAYABLES_zero": "Nenhuma conta mensal.",
+      "RECURRING_PAYABLES_one": "{{count}} conta mensal para de ser criada.",
+      "RECURRING_PAYABLES_other": "{{count}} contas mensais param de ser criadas.",
+      "TEACHER_PAY_zero": "Nenhum professor com remuneração.",
+      "TEACHER_PAY_one": "{{count}} professor com remuneração deixa de gerar conta.",
+      "TEACHER_PAY_other": "{{count}} professores com remuneração deixam de gerar conta."
+    },
+    "payables": {
+      "name": "Contas a Pagar",
+      "description": "Aluguel, luz, professores e outras despesas da academia.",
+      "off": "Contas a Pagar sai do menu e a remuneração sai da ficha dos professores, para todos."
     }
   },
   "graduationBatch": {
@@ -8564,7 +8596,8 @@
       "canRefund": "Pode Estornar",
       "canCancelCharge": "Pode Cancelar Cobrança",
       "canSeeRevenue": "Vê o Faturamento",
-      "onlinePayment": "Pagamento Online"
+      "onlinePayment": "Pagamento Online",
+      "payables": "Contas a Pagar"
     },
     "values": {
       "WELCOME": "Boas-vindas",

@@ -21,6 +21,8 @@ import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { ALL_KEYS, mockPermissions, NO_KEYS, type MockKeys } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
+import { functionOff, functionRoutes, mockFunctions, resetMockFunctions } from "./functions";
+import { MANAGEMENT_ROLES } from "@/routes";
 import { importRoutes, resetImports } from "./imports";
 import { resetSupportTickets, supportTicketRoutes } from "./supportTickets";
 import { platformSuggestionRoutes, resetSuggestions, suggestionRoutes } from "./suggestions";
@@ -358,6 +360,7 @@ export const resetMockSession = () => {
   resetPlatformAccounts();
   resetPlatformCatalog();
   resetSuggestions();
+  resetMockFunctions();
   resetSupport();
   resetSupportTickets();
   resetImports();
@@ -1302,7 +1305,7 @@ const teacherDetail = (t: MockTeacher) => {
     .filter((c) => c.status === "ACTIVE" && (c.head === id || c.assistants.includes(id)))
     .map((c) => ({ id: c.id, name: c.name, role: c.head === id ? "HEAD" : "ASSISTANT", modalityId: c.modalityId, unitName: units.find((u) => u.id === c.unitId)?.name ?? "", schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })) }));
   // Último acesso fixo para quem tem conta ativa; o simulado não gera aulas, então substituições e próximas aulas vêm vazias.
-  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, canChangeIdentity: true, management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
+  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, canChangeIdentity: true, management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" && !functionOff("payables") ? (teacherPays[id] ?? NO_PAY) : null };
 };
 // RN-ACE-27: o vínculo de Administrador da mesma conta é a linha de /users com o e-mail do cadastro (aberta: PENDING ou ACTIVE).
 const adminRowOf = (t: MockTeacher) => {
@@ -4155,7 +4158,7 @@ export const routes: Route[] = [
     path: "/permissions",
     resolver: () =>
       loggedIn
-        ? HttpResponse.json({ permissions: mockPermissions(current.links.find((l) => l.id === current.activeLinkId)?.role, sessionKeys()) })
+        ? HttpResponse.json({ permissions: mockPermissions(activeRole(), sessionKeys()), functions: MANAGEMENT_ROLES.includes(activeRole() ?? "") ? mockFunctions() : {} })
         : unauthenticated(),
   },
   {
@@ -5880,7 +5883,7 @@ export const routes: Route[] = [
       const body = (await request.json().catch(() => ({}))) as TeacherInput;
       const made = teacherFromInput(body, null);
       if (made instanceof Response) return made;
-      const refused = payBad(body.remuneration, made.units.map((u) => u.id), true) ?? teacherTaken(made.contact, null);
+      const refused = (body.remuneration ? functionOff("payables") : null) ?? payBad(body.remuneration, made.units.map((u) => u.id), true) ?? teacherTaken(made.contact, null);
       if (refused) return refused;
       const { contact, ...fields } = made;
       const created: MockTeacher = { id: crypto.randomUUID(), photoUrl: null, classCount: 0, status: "ACTIVE", access: "NONE", ...fields };
@@ -5900,7 +5903,7 @@ export const routes: Route[] = [
       const body = (await request.json().catch(() => ({}))) as TeacherInput;
       const made = teacherFromInput(body, found);
       if (made instanceof Response) return made;
-      const refused = payBad(body.remuneration, made.units.map((u) => u.id), found.status === "ACTIVE");
+      const refused = (body.remuneration ? functionOff("payables") : null) ?? payBad(body.remuneration, made.units.map((u) => u.id), found.status === "ACTIVE");
       if (refused) return refused;
       const old = teacherContacts[found.id];
       const newEmail = (made.contact.email ?? "").toLowerCase() !== (old?.email ?? "").toLowerCase();
@@ -8640,7 +8643,8 @@ export const routes: Route[] = [
   ...signupRoutes,
   ...onboardingRoutes({ access: () => organizationAccess(true), email: () => current.account.email }),
   ...simulatorRoutes,
-  ...payableRoutes({ access: studentAccess, role: activeRole, revenue: () => !lacks("revenue"), unitNames: { [ADMIN_UNIT]: ACADEMY }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
+  ...payableRoutes({ access: studentAccess, role: activeRole, revenue: () => !lacks("revenue"), unitNames: { [ADMIN_UNIT]: ACADEMY }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" }, teacherPays: () => Object.values(teacherPays).filter((p) => p.kind !== "NONE").length }),
+  ...functionRoutes({ access: studentAccess, role: activeRole, actor: session.account.name }),
   ...importRoutes({ access: auditRole, role: activeRole, centro: ADMIN_UNIT, actor: session.account.name }),
   {
     method: "post",

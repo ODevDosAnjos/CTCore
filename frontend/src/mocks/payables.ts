@@ -1,4 +1,5 @@
 import { HttpResponse } from "msw";
+import { functionOff, setPending } from "./functions";
 import type { Route } from "./handlers";
 
 // RF-CPG-01 (#792): contas a pagar em memória, no formato do OpenAPI. Coordenador e Administrador (este só na unidade da academia); o resto recebe 403.
@@ -15,7 +16,7 @@ type Undone = {
   id: string; amountCents: number; paidOn: string; method: string; receiptUrl: string | null; paidBy: string | null; paidAt: string | null;
   reason: string; reasonText: string | null; undoneBy: string | null; undoneAt: string;
 };
-type Deps = { access: () => Response | null; role: () => string | undefined; revenue: () => boolean; unitNames: Record<string, string>; centro: string; actor: string; teacher: { id: string; name: string } };
+type Deps = { access: () => Response | null; role: () => string | undefined; revenue: () => boolean; unitNames: Record<string, string>; centro: string; actor: string; teacher: { id: string; name: string }; teacherPays: () => number };
 
 const CATEGORIES = ["RENT", "ENERGY", "WATER", "INTERNET_PHONE", "PROPERTY_TAX", "TEACHER_PAY", "MATERIAL_EQUIPMENT", "CLEANING_MAINTENANCE", "OTHER"];
 const METHODS = ["PIX", "TRANSFER", "CASH", "CARD", "BOLETO", "OTHER"];
@@ -32,7 +33,9 @@ const bad = (field: string, message: string) => error(422, "UNPROCESSABLE", [{ f
 const uuid = (n: number) => `00000000-0000-0000-0000-0000000c${String(n).padStart(4, "0")}`;
 
 export function payableRoutes(deps: Deps): Route[] {
-  const { access, role, unitNames, centro, actor } = deps;
+  const { role, unitNames, centro, actor } = deps;
+  // RN-ORG-18: com a função desligada, toda rota daqui recusa, depois da sessão e do perfil.
+  const access = () => deps.access() ?? functionOff("payables");
   const base = (n: number, p: Partial<Payable>): Payable => ({
     id: uuid(n), unitId: centro, unitName: unitNames[centro], description: "Conta", category: "RENT", categoryText: null, teacherId: null, teacherName: null, amountCents: 100000,
     referenceAmountCents: null, dueOn: day(10), status: "PAYABLE", kind: "ONE_TIME", observation: null, recurrenceId: null, recurrenceActive: false, sourcePayableId: null,
@@ -73,6 +76,18 @@ export function payableRoutes(deps: Deps): Route[] {
     ...p, description: String(b.description).trim(), category: b.category as string, categoryText: b.category === "OTHER" ? String(b.categoryText).trim() : null,
     teacherId: b.category === "TEACHER_PAY" ? (b.teacherId as string) : null, teacherName: b.category === "TEACHER_PAY" ? deps.teacher.name : null,
     dueOn: b.dueOn as string, observation: (b.observation as string | null) || null,
+  });
+
+  setPending("payables", () => {
+    const open = rows.filter((p) => p.status === "PAYABLE").sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+    const chains = new Set(rows.filter((p) => p.recurrenceActive).map((p) => p.recurrenceId)).size;
+    const teachers = deps.teacherPays();
+    return [
+      ...(open.length ? [{ kind: "OPEN_PAYABLES" as const, count: open.length, amountCents: open.reduce((sum, p) => sum + (p.amountCents ?? 0), 0),
+        items: open.slice(0, 5).map((p) => ({ id: p.id, label: p.description, date: p.dueOn, amountCents: p.amountCents })) }] : []),
+      ...(chains ? [{ kind: "RECURRING_PAYABLES" as const, count: chains, amountCents: null, items: [] }] : []),
+      ...(teachers ? [{ kind: "TEACHER_PAY" as const, count: teachers, amountCents: null, items: [] }] : []),
+    ];
   });
 
   return [
