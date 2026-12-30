@@ -16,6 +16,8 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.identity.ScopedAudit;
 import br.com.ctcore.isolation.OrganizationContext;
 import br.com.ctcore.permission.Permissions;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
  * RN-INA-01, 03, 12 (#1275): the block for overdue is a function of the academy; nobody is blocked by surprise. Fixed clock: today is 2026-10-05, 9h in São
@@ -32,6 +35,7 @@ import org.springframework.security.access.AccessDeniedException;
  */
 class OverdueBlockSwitchIT extends ReminderBase {
     @Autowired AuditService audit;
+    @Autowired ObjectMapper json;
     @Autowired Permissions permissions;
     @Autowired SituationNotice notice;
     @Autowired UnpaidAlerts alerts;
@@ -216,6 +220,35 @@ class OverdueBlockSwitchIT extends ReminderBase {
         adminJdbc().update("update charge set status = 'CANCELED' where id = ?", second);
         block("2026-10-07");
         assertThat(inAlert(student)).isZero();
+    }
+
+    @Test
+    @DisplayName("RN-INA-12: the alert shows in Atrasos and in the Home only for the academy that does not block, and only its own")
+    void alertInTheListAndInTheHome() throws Exception {
+        Tenant t = connected(), other = connected();
+        UUID student = adult(t, "list@example.com");
+        UUID first = monthly(t, student, "2020-07-10"), second = monthly(t, student, "2020-08-10");
+        adminJdbc().update("update charge set full_months = 1 where id in (?, ?)", first, second);
+        monthly(t, adult(t, "single@example.com"), "2020-07-10");
+        AccountPrincipal owner = staff(t, Role.COORDINATOR), outsider = staff(other, Role.COORDINATOR);
+
+        JsonNode list = read(owner, "/charges/overdue?faixa=TWO_UNPAID");
+        assertThat(list.get("total").asInt()).isEqualTo(2);
+        assertThat(list.at("/items/0/daysToBlock").isNull()).isTrue();
+        assertThat(list.at("/items/0/blocked").asBoolean()).isFalse();
+        assertThat(list.at("/items/0/modalityRowId").asText()).isNotBlank();
+        assertThat(read(owner, "/home/coordinator").at("/units/0/unpaidStudentsCount").asInt()).isEqualTo(1);
+        assertThat(read(outsider, "/charges/overdue?faixa=TWO_UNPAID").get("total").asInt()).isZero();
+
+        OverdueBlockFixtures.on(t.orgId());
+        assertThat(read(owner, "/charges/overdue?faixa=TWO_UNPAID").get("total").asInt()).isZero();
+        assertThat(read(owner, "/home/coordinator").at("/units/0/unpaidStudentsCount").asInt()).isZero();
+    }
+
+    private JsonNode read(AccountPrincipal who, String path) throws Exception {
+        var response = call(MockMvcRequestBuilders.get("/api/v1" + path), who).getResponse();
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        return json.readTree(response.getContentAsString());
     }
 
     private int alertsOf(Tenant t) {

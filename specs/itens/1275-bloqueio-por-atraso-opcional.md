@@ -63,4 +63,5 @@ Fora do escopo: Pausar (#1276 cuida do prazo que recomeça e da pausa), renomear
 
 - Rodado: `tsc` (app e node) e `eslint` dos arquivos alterados, pela trava. `contratoConsultas.json` regerado por script equivalente ao teste.
 - Não rodou local, fica para o CI: compilação Java, testes Java (`OverdueBlockSwitchIT`, `OverdueBlockFunctionRouteIT`, caso novo em `PortalAnnouncementsIT` e os existentes ajustados), Vitest, e2e, visual e build.
+- Sem teste próprio no servidor: tolerância e plano de vários meses no alerta, a contestação perdida, a reativação pela gestão limpando a data segurada, e o recomeço disparado pela rota da conta de recebimento e pela volta da assinatura (o método `restart` é testado).
 - Os ITs com mensalidade dependem de as fixtures gravarem o período da V161, o que é da #1269.
