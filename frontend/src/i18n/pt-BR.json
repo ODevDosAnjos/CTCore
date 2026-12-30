@@ -1005,6 +1005,9 @@
       "orgSettings": {
         "label": "Nome, Marca e Redes da Academia"
       },
+      "functions": {
+        "label": "Funções"
+      },
       "subscription": {
         "label": "Assinatura e Faturas"
       },
